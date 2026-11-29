@@ -1,11 +1,15 @@
 import Foundation
 import CryptoKit
+import CoreFoundation
 
 struct MacDomesticCredential: Codable {
     var mode: String, key: String = "", secret: String = "", package: String = "", port: Int = 5494
     func validate(provider: String) throws {
         guard MacDomesticSources.modes(provider).contains(where: { $0.0 == mode }) else { throw MacTab5LocalError.invalid("不支持此账户读取方式。") }
         if MacDomesticSources.isWeb(mode) { return }
+        if provider == "xiaomi" && !MacDomesticSources.isMiMoPersonalKey(key) {
+            throw MacTab5LocalError.invalid("请输入个人 Token Plan 的 tp- Key。")
+        }
         guard (1...2048).contains(key.utf8.count), key.utf8.allSatisfy({ (33...126).contains($0) }), secret.utf8.count <= 2048, secret.utf8.allSatisfy({ (33...126).contains($0) }) else { throw MacTab5LocalError.invalid("请填写有效凭据，不包含空白或控制字符。") }
         if provider == "qwen" || provider == "baidu" { guard !secret.isEmpty else { throw MacTab5LocalError.invalid("请填写 Access Key 和 Secret Key。") } }
         if mode == "package" { guard MacProfileValidation.text(package,limit:128) else { throw MacTab5LocalError.invalid("请填写模型资源包 ID。") } }
@@ -30,11 +34,17 @@ enum MacDomesticSources {
         case "zhipu": return [("plan","Coding Plan"),("console","API 账户余额")]
         case "stepfun": return [("coding","Coding Plan"),("api","开放平台 API 余额")]
         case "baidu": return [("token","Token Plan"),("package","模型资源包（AK/SK）"),("balance","百度云现金余额（AK/SK）")]
-        case "xiaomi": return [("console","Token Plan")]
+        case "xiaomi": return [("console","网页登录"),("api","官方 API")]
         case "volcengine": return [("coding","Coding Plan")]
         case "tencent": return [("coding","Coding Plan"),("token","Token Plan")]
         case "huawei": return [("token","Token Plan")]
         default: return []
+        }
+    }
+    static func isMiMoPersonalKey(_ key: String) -> Bool {
+        key.hasPrefix("tp-") && key.utf8.count > 3 && key.utf8.allSatisfy {
+            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
+                || [45,95,46,126,43,47,61].contains($0)
         }
     }
     static func isWeb(_ mode: String) -> Bool { ["console","coding","token"].contains(mode) }
@@ -62,6 +72,12 @@ enum MacDomesticSources {
     private static func hmac(_ key: String, _ text: String) -> String { HMAC<SHA256>.authenticationCode(for:Data(text.utf8),using:SymmetricKey(data:Data(key.utf8))).map { String(format:"%02x",$0) }.joined() }
     static func request(_ provider: String, _ c: MacDomesticCredential, now: Date = Date(), nonce: String = UUID().uuidString) throws -> URLRequest {
         try c.validate(provider:provider)
+        if provider == "xiaomi", c.mode == "api" {
+            var request = URLRequest(url:URL(string:"https://token-plan-cn.xiaomimimo.com/v1/platform/token_plan")!)
+            request.httpMethod = "GET"; request.httpShouldHandleCookies = false
+            request.setValue("Bearer " + c.key,forHTTPHeaderField:"Authorization")
+            return request
+        }
         let endpoints = ["deepseek":"https://api.deepseek.com/user/balance","minimax":"https://www.minimax.cn/v1/token_plan/remains","stepfun":"https://api.stepfun.com/v1/accounts","zhipu":"https://open.bigmodel.cn/api/monitor/usage/quota/limit","kimi":c.mode == "local" ? "http://127.0.0.1:\(c.port)/api/v1/oauth/usage":"https://api.moonshot.cn/v1/users/me/balance"]
         if let endpoint = endpoints[provider], !isWeb(c.mode) {
             var r = URLRequest(url:URL(string:endpoint)!); r.setValue(provider == "zhipu" ? c.key:"Bearer " + c.key,forHTTPHeaderField:"Authorization"); return r
@@ -210,6 +226,31 @@ enum MacDomesticSources {
                 var value = quota(name,planPercent:(total-remaining)/total*100,planReset:date(row["resetTime"] ?? row["ResetTime"]) ?? period.0); value.planWindowSeconds = period.1; return value
             } }; throw MacDomesticQuotaParser.Failure.invalid
         case "xiaomi":
+            if mode == "api" {
+                guard root["object"] as? String == "token_plan",
+                      let counters = root["quota"] as? [String:Any],
+                      let period = root["period"] as? [String:Any] else { throw MacDomesticQuotaParser.Failure.invalid }
+                func credits(_ key: String) throws -> Int64 {
+                    guard let raw = counters[key] as? NSNumber, CFGetTypeID(raw) != CFBooleanGetTypeID(),
+                          let count = Int64(raw.stringValue), count >= 0 else { throw MacDomesticQuotaParser.Failure.invalid }
+                    return count
+                }
+                func utc(_ key: String) throws -> Date {
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier:"en_US_POSIX"); formatter.calendar = Calendar(identifier:.gregorian)
+                    formatter.timeZone = TimeZone(secondsFromGMT:0); formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"; formatter.isLenient = false
+                    guard let raw = period[key] as? String, let result = formatter.date(from:raw),
+                          formatter.string(from:result) == raw else { throw MacDomesticQuotaParser.Failure.invalid }
+                    return result
+                }
+                let total = try credits("total_credits"), used = try credits("used_credits"), remaining = try credits("remaining_credits")
+                let start = try utc("start_at"), end = try utc("end_at"), duration = end.timeIntervalSince(start)
+                guard total > 0, remaining == max(0,total-used), start <= now, now < end,
+                      duration > 0, duration <= 2147483647, duration.rounded() == duration else { throw MacDomesticQuotaParser.Failure.invalid }
+                var value = quota("Token Plan",planPercent:Double(min(used,total))/Double(total)*100,planReset:end)
+                value.planWindowSeconds = Int64(duration)
+                return value
+            }
             if let code = root["code"], !["0","200"].contains(String(describing:code)) { throw MacDomesticQuotaParser.Failure.invalid }
             if let success = root["success"], !MacTab5Protocol.isBoolean(success) || success as? Bool != true { throw MacDomesticQuotaParser.Failure.invalid }
             let row = try mimoRow(root); var candidates: [Double] = []

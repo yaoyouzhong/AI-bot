@@ -92,61 +92,176 @@ actor MacDomesticQuotaService {
     private var sourceNoteModes: [String:String] = [:]
     private var refreshingSources = false
     private var attemptedCredentials = Set<String>()
-    init(store: MacDataStore) {
-        self.store = store
+    private let defaults: UserDefaults
+    private let readMiMoCredential: (String) throws -> Data?
+    private let saveMiMoCredential: (String, Data) throws -> Void
+    private let mimoTransport: ((URLRequest) async throws -> (Data, URLResponse))?
+    private let clock: () -> Date
+    private var mimoInFlight = Set<Int>()
+    private var mimoBackoff: (generation: Int, until: Date)?
+    private var mimoNote: (generation: Int, text: String)?
+    static let mimoAccount = "domestic-provider-v1-xiaomi-api"
+
+    init(store: MacDataStore, defaults: UserDefaults = .standard,
+         readMiMoCredential: @escaping (String) throws -> Data? = MacKeychainAccess.read,
+         saveMiMoCredential: @escaping (String, Data) throws -> Void = { try MacKeychainAccess.save($0,$1) },
+         mimoTransport: ((URLRequest) async throws -> (Data, URLResponse))? = nil,
+         clock: @escaping () -> Date = Date.init) {
+        self.store = store; self.defaults = defaults
+        self.readMiMoCredential = readMiMoCredential; self.saveMiMoCredential = saveMiMoCredential
+        self.mimoTransport = mimoTransport; self.clock = clock
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15; configuration.timeoutIntervalForResource = 20
         session = URLSession(configuration: configuration, delegate: MacQuotaNoRedirect(), delegateQueue: nil)
     }
-    func diagnostic() -> String { (UserDefaults.standard.string(forKey:"domestic_source_deepseek") == nil ? [note]:[]) .joined(separator:"\n") + "\n" + MacDeviceRegistry.providers.compactMap { sourceNotes[$0.0].map { $0 } }.joined(separator:"\n") }
+    func diagnostic() -> String {
+        let legacy = defaults.string(forKey:"domestic_source_deepseek") == nil ? [note]:[]
+        let notes = MacDeviceRegistry.providers.compactMap { sourceNotes[$0.0] }
+        return (legacy + notes + [diagnostic(provider:"xiaomi")]).filter { !$0.isEmpty }.joined(separator:"\n")
+    }
     func diagnostic(provider: String) -> String {
+        if provider == "xiaomi" {
+            guard store.selectedDomesticMode(provider) == "api",
+                  let mimoNote, mimoNote.generation == store.domesticGeneration(provider) else { return "" }
+            return mimoNote.text
+        }
         if provider != "deepseek", sourceNoteModes[provider] != store.selectedDomesticMode(provider) { return "" }
         return sourceNotes[provider] ?? (provider == "deepseek" ? note : "")
     }
-    private var legacyDeepSeek: Bool { UserDefaults.standard.string(forKey:"domestic_fingerprint_deepseek") == nil && UserDefaults.standard.bool(forKey:"deepseek_quota_enabled") }
+    private var legacyDeepSeek: Bool { defaults.string(forKey:"domestic_fingerprint_deepseek") == nil && defaults.bool(forKey:"deepseek_quota_enabled") }
     func useSeparateDeepSeek() -> Bool {
-        guard legacyDeepSeek || UserDefaults.standard.string(forKey:"domestic_fingerprint_deepseek") != nil else { return false }
-        if UserDefaults.standard.string(forKey:"domestic_source_deepseek") != "separate" {
+        guard legacyDeepSeek || defaults.string(forKey:"domestic_fingerprint_deepseek") != nil else { return false }
+        if defaults.string(forKey:"domestic_source_deepseek") != "separate" {
             revision += 1; revisions["deepseek",default:0] += 1
             store.clearDomestic("deepseek")
-            UserDefaults.standard.set("separate",forKey:"domestic_source_deepseek")
+            defaults.set("separate",forKey:"domestic_source_deepseek")
         }
         return true
     }
     func saveCredential(_ credential: MacDomesticCredential, provider: String, expectedGeneration: Int? = nil) throws {
         try credential.validate(provider:provider)
+        if provider == "xiaomi" {
+            guard credential.mode == "api", store.selectedDomesticMode(provider) == "api",
+                  expectedGeneration == nil || expectedGeneration == store.domesticGeneration(provider) else { throw MacDomesticQuotaParser.Failure.invalid }
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+            let bytes = try encoder.encode(MacDomesticCredential(mode:"api",key:credential.key))
+            try saveMiMoCredential(Self.mimoAccount,bytes)
+            let scope = MacTab5Protocol.sha256(bytes)
+            if defaults.string(forKey:"domestic_fingerprint_xiaomi-api") != scope {
+                store.clearDomesticContent(provider,mode:"api")
+            }
+            defaults.set(scope,forKey:"domestic_fingerprint_xiaomi-api")
+            credentials["xiaomi-api"] = MacDomesticCredential(mode:"api",key:credential.key)
+            mimoBackoff = nil; mimoNote = nil
+            return
+        }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]; let bytes = try encoder.encode(credential)
         let scoped = provider != "deepseek"
         if scoped, let expectedGeneration, store.domesticGeneration(provider) != expectedGeneration { throw MacDomesticQuotaParser.Failure.invalid }
         let credentialID = scoped ? provider+"-"+credential.mode:provider
         try MacKeychainAccess.save("domestic-provider-v1-" + credentialID, bytes)
         let fingerprint = MacTab5Protocol.sha256(bytes), key = "domestic_fingerprint_" + credentialID
-        if (UserDefaults.standard.string(forKey:key) ?? (scoped ? UserDefaults.standard.string(forKey:"domestic_fingerprint_"+provider):nil)) != fingerprint {
+        if (defaults.string(forKey:key) ?? (scoped ? defaults.string(forKey:"domestic_fingerprint_"+provider):nil)) != fingerprint {
             if scoped { store.clearDomesticContent(provider,mode:credential.mode) } else { store.clearDomestic(provider) }
         }
-        UserDefaults.standard.set(fingerprint,forKey:key)
+        defaults.set(fingerprint,forKey:key)
         if scoped {
             if expectedGeneration == nil { store.selectDomesticContent(provider,mode:credential.mode) }
         }
-        else { UserDefaults.standard.set(credential.mode,forKey:"domestic_source_" + provider) }
+        else { defaults.set(credential.mode,forKey:"domestic_source_" + provider) }
         credentials[credentialID] = credential; revisions[provider,default:0] += 1
         if provider == "deepseek" { revision += 1 }
     }
     func useConsole(_ provider: String) {
         if provider != "deepseek" { store.selectDomesticContent(provider,mode:"console"); return }
         guard MacDomesticSources.modes(provider).contains(where:{$0.0 == "console"}) else { return }
-        guard UserDefaults.standard.string(forKey:"domestic_source_"+provider) != "console" else { return }
-        revisions[provider,default:0] += 1; UserDefaults.standard.set("console",forKey:"domestic_source_"+provider)
+        guard defaults.string(forKey:"domestic_source_"+provider) != "console" else { return }
+        revisions[provider,default:0] += 1; defaults.set("console",forKey:"domestic_source_"+provider)
         if provider == "deepseek" { revision += 1; store.clearDomestic("deepseek") }
         store.markDomesticStale(provider)
     }
+    // Independent of other providers: changing source or Key can start a new
+    // generation even while the previous request is awaiting its response.
+    func refreshMiMo() async {
+        let provider = "xiaomi"
+        guard store.selectedDomesticMode(provider) == "api" else { return }
+        var generation = store.domesticGeneration(provider)
+        let credential: MacDomesticCredential
+        do {
+            if let saved = credentials["xiaomi-api"] { credential = saved }
+            else {
+                guard let bytes = try readMiMoCredential(Self.mimoAccount) else {
+                    if store.domesticContentSnapshot(provider,mode:"api",now:clock()) != nil {
+                        store.clearDomesticContent(provider,mode:"api")
+                        generation = store.domesticGeneration(provider)
+                    }
+                    mimoNote = (generation,"请配置个人 Token Plan 的 tp- Key。"); return
+                }
+                credential = try JSONDecoder().decode(MacDomesticCredential.self,from:bytes)
+                guard credential.mode == "api" else { throw MacDomesticQuotaParser.Failure.invalid }
+                try credential.validate(provider:provider)
+                let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+                let scope = MacTab5Protocol.sha256(try encoder.encode(MacDomesticCredential(mode:"api",key:credential.key)))
+                if defaults.string(forKey:"domestic_fingerprint_xiaomi-api") != scope {
+                    store.clearDomesticContent(provider,mode:"api")
+                    defaults.set(scope,forKey:"domestic_fingerprint_xiaomi-api")
+                    generation = store.domesticGeneration(provider)
+                }
+                credentials["xiaomi-api"] = credential
+            }
+            try credential.validate(provider:provider)
+        } catch {
+            mimoNote = (generation,"无法读取个人套餐 Key，请重新保存有效凭据。"); return
+        }
+        func current() -> Bool { store.selectedDomesticMode(provider) == "api" && store.domesticGeneration(provider) == generation }
+        guard current() else { return }
+        if let backoff = mimoBackoff, backoff.generation == generation, clock() < backoff.until { return }
+        guard mimoInFlight.insert(generation).inserted else { return }
+        defer { mimoInFlight.remove(generation) }
+        mimoNote = (generation,"正在查询 MiMo 官方额度…")
+        do {
+            let request = try MacDomesticSources.request(provider,credential)
+            let data: Data, response: URLResponse
+            if let mimoTransport { (data,response) = try await mimoTransport(request) }
+            else {
+                let (stream,reply) = try await session.bytes(for:request)
+                response = reply
+                var bytes = Data()
+                for try await byte in stream {
+                    guard bytes.count < 1048576 else { throw MacDomesticQuotaParser.Failure.invalid }
+                    bytes.append(byte)
+                }
+                data = bytes
+            }
+            guard current() else { return }
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard code == 200 else {
+                store.markDomesticContentStale(provider,mode:"api",generation:generation)
+                if code == 429 {
+                    mimoBackoff = (generation,clock().addingTimeInterval(300))
+                    mimoNote = (generation,"官方接口限流，5 分钟后自动重试；保留上次数据。")
+                } else {
+                    mimoNote = (generation,"官方额度查询失败（HTTP \(code)），保留上次数据。")
+                }
+                return
+            }
+            let value = try MacDomesticSources.parse(provider,mode:"api",bytes:data,now:clock())
+            guard store.updateDomesticContent(value,provider:provider,mode:"api",generation:generation) else { return }
+            mimoBackoff = nil; mimoNote = (generation,"MiMo 官方额度已更新。")
+        } catch {
+            guard current() else { return }
+            store.markDomesticContentStale(provider,mode:"api",generation:generation)
+            mimoNote = (generation,"网络或数据异常，保留上次数据。")
+        }
+    }
     func refresh() async {
+        await refreshMiMo()
         guard !refreshingSources else { return }; refreshingSources = true; defer { refreshingSources = false }
-        let deepSeekMode = UserDefaults.standard.string(forKey:"domestic_source_deepseek")
+        let deepSeekMode = defaults.string(forKey:"domestic_source_deepseek")
         let useLegacy = deepSeekMode == nil || (deepSeekMode == "separate" && legacyDeepSeek)
         if useLegacy { await refreshDeepSeek() }
-        for (provider,name) in MacDeviceRegistry.providers {
-            guard let mode = UserDefaults.standard.string(forKey:"domestic_source_" + provider), !MacDomesticSources.isWeb(mode) else { continue }
+        for (provider,name) in MacDeviceRegistry.providers where provider != "xiaomi" {
+            guard let mode = defaults.string(forKey:"domestic_source_" + provider), !MacDomesticSources.isWeb(mode) else { continue }
             let scoped = provider != "deepseek"
             let credentialID = scoped ? provider+"-"+mode:provider
             sourceNoteModes[provider] = mode
@@ -191,15 +306,15 @@ actor MacDomesticQuotaService {
         }
         try MacKeychainAccess.save(Self.account, Data(value.utf8))
         let fingerprint = MacTab5Protocol.sha256(Data(value.utf8))
-        if UserDefaults.standard.string(forKey: "deepseek_quota_key_hash") != fingerprint {
+        if defaults.string(forKey: "deepseek_quota_key_hash") != fingerprint {
             store.clearDeepSeekForNewAccount()
-            UserDefaults.standard.set(fingerprint, forKey: "deepseek_quota_key_hash")
+            defaults.set(fingerprint, forKey: "deepseek_quota_key_hash")
         }
         key = value; loadedKey = true; revision += 1
-        UserDefaults.standard.set(true, forKey: "deepseek_quota_enabled")
+        defaults.set(true, forKey: "deepseek_quota_enabled")
     }
     private func refreshDeepSeek() async {
-        guard UserDefaults.standard.bool(forKey: "deepseek_quota_enabled"), !refreshing else { return }
+        guard defaults.bool(forKey: "deepseek_quota_enabled"), !refreshing else { return }
         refreshing = true
         let requestedRevision = revision
         defer {
