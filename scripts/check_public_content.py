@@ -190,6 +190,7 @@ REVIEWED_PRODUCT_MEDIA = frozenset({
     "docs/assets/product-intro/AI-bot-cover.png",
     "docs/assets/product-intro/AI-bot-cover-4x3.png",
     "docs/assets/product-intro/AI-bot-cover-3x4.png",
+    "docs/assets/product-intro/github-social-preview.png",
     "docs/assets/product-intro/AI-bot-onboarding-cover.png",
     "docs/assets/product-intro/AI-bot-mac-authorization-cover.png",
 })
