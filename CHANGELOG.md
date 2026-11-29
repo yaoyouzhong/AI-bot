@@ -2,11 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## 0.6.36 - 2026-11-29
+
+### Windows and Apple Silicon Mac
+
+- **Check personal Xiaomi MiMo Token Plan credits with a `tp-` key.** Open **Model Accounts → Xiaomi MiMo** and choose **Official API** or **Web sign-in**. Each source keeps its own last successful reading. The API shows the actual billing period and reset time, including for annual subscriptions. [Setup guide](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/DOMESTIC_QUOTA_SETUP.md)
+- MiMo quota queries and device status updates passed simulated tests. Live subscription and device checks are pending until a subscribed account is available.
 
 ### Windows
 
-- **Check personal MiMo Token Plan credits with a `tp-` key.** In Model Accounts, choose Official API or Web sign-in. Each source keeps its own last successful reading. The API uses the actual billing period, including annual plans.
+- **Use One-click Update from an internal test build.** Update Center now recognizes local build suffixes and offers a newer public bridge version after verifying the installer.
 
 ## 0.6.35 - 2026-11-27
 
