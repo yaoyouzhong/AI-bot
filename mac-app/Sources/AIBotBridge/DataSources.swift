@@ -120,7 +120,7 @@ final class MacDataStore {
         for provider in MacModelAccountCatalog.all.map(\.id) where provider != "deepseek" && !initializedDomestic.contains(provider) {
             if let legacy = domesticQuotas?[provider], let mode = defaults.string(forKey:"domestic_source_"+provider) {
                 // A previous release could leave a different source's data in its single cache.
-                if Self.matchesContent(legacy,provider:provider,mode:mode) {
+                if !(provider == "xiaomi" && mode == "api"), Self.matchesContent(legacy,provider:provider,mode:mode) {
                     domesticContent[provider+"|"+mode] = Self.normalizedDomestic(legacy)
                 }
                 initializedDomestic.insert(provider)
@@ -138,7 +138,7 @@ final class MacDataStore {
         for provider in initializedDomestic.intersection(Set(MacDeviceRegistry.providers.map(\.0))) {
             let mode = selectedDomesticModeLocked(provider)
             if visibleDomestic == nil { visibleDomestic = DomesticQuotaSnapshot(alibaba:nil,kimi:nil,miniMax:nil,deepSeek:nil) }
-            visibleDomestic?[provider] = domesticContent[provider+"|"+mode]
+            visibleDomestic?[provider] = Self.visibleDomesticContent(domesticContent[provider+"|"+mode],provider:provider,mode:mode,now:now)
         }
         for provider in MacDeviceRegistry.providers.map(\.0) {
             let normalized = visibleDomestic?[provider].map(Self.normalizedDomestic)
@@ -201,7 +201,7 @@ final class MacDataStore {
         guard MacDomesticSources.modes(provider).contains(where:{$0.0 == mode}) else { return -1 }
         if !initializedDomestic.contains(provider), let legacy = domesticQuotas?[provider] {
             let oldMode = selectedDomesticModeLocked(provider)
-            if Self.matchesContent(legacy,provider:provider,mode:oldMode) {
+            if !(provider == "xiaomi" && oldMode == "api"), Self.matchesContent(legacy,provider:provider,mode:oldMode) {
                 domesticContent[provider+"|"+oldMode] = Self.normalizedDomestic(legacy)
             }
         }
@@ -216,10 +216,10 @@ final class MacDataStore {
     func domesticGeneration(_ provider: String) -> Int {
         lock.lock(); defer { lock.unlock() }; return domesticGenerations[provider,default:0]
     }
-    func domesticContentSnapshot(_ provider: String, mode: String) -> DomesticProviderQuotaSnapshot? {
+    func domesticContentSnapshot(_ provider: String, mode: String, now: Date = Date()) -> DomesticProviderQuotaSnapshot? {
         lock.lock(); defer { lock.unlock() }
-        if let value = domesticContent[provider+"|"+mode] { return value }
-        if !initializedDomestic.contains(provider), selectedDomesticModeLocked(provider) == mode,
+        if let value = domesticContent[provider+"|"+mode] { return Self.visibleDomesticContent(value,provider:provider,mode:mode,now:now) }
+        if !(provider == "xiaomi" && mode == "api"), !initializedDomestic.contains(provider), selectedDomesticModeLocked(provider) == mode,
            let legacy = domesticQuotas?[provider], Self.matchesContent(legacy,provider:provider,mode:mode) { return Self.normalizedDomestic(legacy) }
         return nil
     }
@@ -245,11 +245,19 @@ final class MacDataStore {
         if selectedDomesticModeLocked(provider) == mode { domesticGenerations[provider,default:0] += 1 }
         initializedDomestic.insert(provider); persistDomesticContent()
     }
+    private static func visibleDomesticContent(_ input: DomesticProviderQuotaSnapshot?, provider: String, mode: String, now: Date) -> DomesticProviderQuotaSnapshot? {
+        guard var value = input else { return nil }
+        if provider == "xiaomi", mode == "api", let end = value.planResetsAt, now >= end {
+            value.planPercent = nil; value.planResetsAt = nil; value.planWindowSeconds = nil; value.stale = true
+        }
+        return value
+    }
     private static func matchesContent(_ value: DomesticProviderQuotaSnapshot, provider: String, mode: String) -> Bool {
         guard value.provider == (provider == "qwen" ? "alibaba":provider) else { return false }
         let wallet = mode == "balance" || (provider == "zhipu" && mode == "console") || (provider == "stepfun" && mode == "api")
         if wallet { return value.balance != nil && value.primaryPercent == nil && value.weeklyPercent == nil && value.planPercent == nil }
         guard value.balance == nil, value.primaryPercent != nil || value.weeklyPercent != nil || value.planPercent != nil else { return false }
+        if provider == "xiaomi", mode == "api" { return value.planPercent != nil && value.planResetsAt != nil && value.planWindowSeconds != nil }
         if provider == "qwen" { return (mode == "coding") == (MacDomesticSources.displayName(value.plan) == "Coding Plan") }
         return true
     }
