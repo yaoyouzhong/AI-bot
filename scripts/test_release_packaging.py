@@ -1,5 +1,6 @@
 """Packaging boundaries: reject corrupt/incomplete sets and stale release notes."""
 import hashlib
+import os
 import shutil
 from pathlib import Path
 import subprocess
@@ -121,6 +122,85 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(guides[0].get('Condition'), "'$(LocalArt)' == 'true'")
         verifier = (ROOT / 'scripts/verify_release_local.ps1').read_text(encoding='utf-8')
         self.assertIn("$_ -notlike 'docs/art-guides/*'", verifier)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows PowerShell and file locking required')
+    def test_windows_release_scratch_lifecycle(self):
+        artifacts = ROOT / 'artifacts'
+        artifacts.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='release-scratch-test-', dir=artifacts) as directory:
+            fixture = Path(directory)
+            probe = fixture / 'verify.ps1'
+            probe.write_text(r'''param([string]$Helper, [string]$FixtureRoot)
+$ErrorActionPreference = 'Stop'
+. $Helper
+
+$kept = Join-Path $FixtureRoot 'artifacts/accepted'
+New-Item -ItemType Directory -Path $kept -Force | Out-Null
+Set-Content (Join-Path $kept 'installer.zip') 'preserved package'
+Set-Content (Join-Path $kept 'acceptance.json') 'preserved acceptance'
+$before = @(Get-Content -LiteralPath (Join-Path $kept 'installer.zip'), (Join-Path $kept 'acceptance.json') -Raw)
+
+$active = New-ReleaseScratch $FixtureRoot
+$abandoned = New-ReleaseScratch $FixtureRoot
+$unowned = Join-Path (Split-Path $abandoned.Path) 'w-aaaaaaaaaaaa'
+New-Item -ItemType Directory -Path $unowned | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $abandoned.Path 'unpacked') | Out-Null
+Set-Content (Join-Path $abandoned.Path 'unpacked/fixture.txt') 'interrupted task'
+$longPath = '\\?\' + $abandoned.Path + '\' + (('deep-' + ('x' * 55) + '\') * 4)
+[IO.Directory]::CreateDirectory($longPath) | Out-Null
+[IO.File]::WriteAllText(($longPath + 'test.log'), 'long path left by self-test')
+[IO.File]::SetAttributes(($longPath + 'test.log'), [IO.FileAttributes]::ReadOnly)
+$abandonedLease = $abandoned.Lease.Name
+$abandoned.Lease.Dispose()
+
+$next = New-ReleaseScratch $FixtureRoot
+if (!(Test-Path -LiteralPath $active.Path) -or !(Test-Path -LiteralPath $unowned) -or
+    (Test-Path -LiteralPath $abandoned.Path) -or (Test-Path -LiteralPath $abandonedLease)) {
+    throw 'Retry did not preserve the active and unrelated directories or remove the abandoned task'
+}
+$nextLease = $next.Lease.Name
+try {
+    Set-Content (Join-Path $next.Path 'build.txt') 'failed task'
+    throw 'fixture build failure'
+} catch {
+    if ($_.Exception.Message -ne 'fixture build failure') { throw }
+} finally {
+    Clear-ReleaseScratch $next.Lease
+}
+if ((Test-Path -LiteralPath $next.Path) -or (Test-Path -LiteralPath $nextLease)) {
+    throw 'Failed build left its scratch directory or lease'
+}
+
+$activeLease = $active.Lease.Name
+$lockedFile = [IO.File]::Open((Join-Path $active.Path 'locked.txt'), 'CreateNew', 'ReadWrite', 'None')
+$cleanupFailed = $false
+try {
+    Clear-ReleaseScratch $active.Lease
+} catch {
+    $cleanupFailed = $true
+} finally {
+    $lockedFile.Dispose()
+}
+if (!$cleanupFailed -or !(Test-Path -LiteralPath $active.Path) -or !(Test-Path -LiteralPath $activeLease)) {
+    throw 'A blocked cleanup did not retain its lease for retry'
+}
+$retry = New-ReleaseScratch $FixtureRoot
+$retryLease = $retry.Lease.Name
+Clear-ReleaseScratch $retry.Lease
+if ((Test-Path -LiteralPath $active.Path) -or (Test-Path -LiteralPath $activeLease) -or
+    (Test-Path -LiteralPath $retry.Path) -or (Test-Path -LiteralPath $retryLease)) {
+    throw 'Task cleanup did not complete after the lock was released'
+}
+$after = @(Get-Content -LiteralPath (Join-Path $kept 'installer.zip'), (Join-Path $kept 'acceptance.json') -Raw)
+if (Compare-Object $before $after) { throw 'Cleanup changed the accepted package or evidence' }
+''', encoding='ascii')
+            result = subprocess.run(
+                ['powershell', '-NoProfile', '-File', str(probe),
+                 str(ROOT / 'scripts/release_scratch.ps1'), str(fixture)],
+                capture_output=True, text=True, timeout=45,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('RELEASE_SCRATCH_CLEAN_OK', result.stdout)
 
     def seed(self, directory):
         for name in ("AIBotBridge-0.1.0-setup-win-x64.exe",

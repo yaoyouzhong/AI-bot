@@ -1,7 +1,13 @@
-param([switch]$Firmware)
+param([switch]$Firmware, [string]$ScratchDirectory)
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path $PSScriptRoot
-$auditPath = Join-Path $repoPath ('artifacts\release-check-' + [Guid]::NewGuid().ToString('N'))
+. (Join-Path $PSScriptRoot 'release_scratch.ps1')
+$scratch = $null
+if (!$ScratchDirectory) {
+    $scratch = New-ReleaseScratch $repoPath
+    $ScratchDirectory = $scratch.Path
+}
+$auditPath = Join-Path $ScratchDirectory 'src'
 
 # Never build over the resident bridge's files or send it an exit signal.
 Push-Location $repoPath
@@ -61,5 +67,17 @@ try {
         })
         $sourceManifest | Set-Content -LiteralPath (Join-Path $auditPath 'SOURCE_FILES.sha256') -Encoding utf8
     } finally { Pop-Location }
-    Write-Output "LOCAL_RELEASE_CHECK_OK evidence=$auditPath firmware=$Firmware"
-} finally { Pop-Location }
+    if ($scratch) {
+        $evidence = Join-Path $repoPath ('artifacts\release-verification-' + (Split-Path $scratch.Path -Leaf))
+        New-Item -ItemType Directory -Path $evidence | Out-Null
+        Copy-Item -LiteralPath (Join-Path $auditPath 'SOURCE_FILES.sha256') -Destination $evidence
+    }
+} finally {
+    Pop-Location
+    if ($scratch) { Clear-ReleaseScratch $scratch.Lease }
+}
+if ($scratch) {
+    Write-Output "LOCAL_RELEASE_CHECK_OK evidence=$evidence firmware=$Firmware"
+} else {
+    Write-Output "LOCAL_RELEASE_CHECK_OK snapshot=$auditPath firmware=$Firmware"
+}
