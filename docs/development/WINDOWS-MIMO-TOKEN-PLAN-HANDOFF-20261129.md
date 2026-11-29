@@ -2,9 +2,9 @@
 
 ## 范围
 
-- 发起端 Windows，接收端 macOS。对齐初判：需要，macOS 目前只有网页采集。开发分支 `codex/windows-mimo-token-plan-api` 从 `b86f5b69fddadc8c0d1238032a564dd401bb620c` 起步，源码提交与本文同批，可用 `git log -1 --format=%H -- docs/development/WINDOWS-MIMO-TOKEN-PLAN-HANDOFF-20261129.md` 定位。
+- Windows 发起，macOS 接收。macOS 目前只有网页采集，需要对齐。开发分支为 `codex/windows-mimo-token-plan-api`，Windows 实现及本机测试对应源码提交 `3c6544765ad8a2c50eb9db64b52172528d25d8db`。
 - 共同要求是按用户选择读取官方 API 或网页登录额度。复用现有额度字段和设备协议。Windows 使用凭据管理器，macOS 应使用本端的凭据存储及界面。
-- 本轮交付为本地开发提交及交接说明，未推送、未合并。版本、候选包与公开发布留给后续流程。macOS 接收后先核对个人 API 契约和网页缓存边界，再开展本端对齐。
+- Windows 实现和本交接说明随同一 PR 合入 `main`。macOS 接收后先核对个人 API 契约和网页缓存边界，再开展本端对齐。候选包和发布走后续流程。
 
 ## 界面设计
 
@@ -39,7 +39,7 @@
 - Windows Release 构建 0 警告、0 错误，`--status-once` 验证状态 `version=1`。隔离 `--self-test-domestic-quota` 通过模拟 HTTP、缓存重载、来源切换和 TAB5 状态映射。设备侧仍沿用现有百分比、重置时间及周期秒数字段。
 - UI 预览由 `--self-test-coding-plan-ui artifacts/mimo-token-plan-ui` 生成。覆盖网页和 API 两种来源的 100%、125%、175% 测试布局，检查最小窗体的来源下拉、凭据区和操作按钮。没有使用真实凭据。
 - `--self-test-public` 在全新的测试输出目录运行通过（`PUBLIC_SELF_TEST_OK`），包括 Windows 原生窗口后台刷新焦点、设备协议和 MiMo 模拟回归。重跑请在空目录启动 Release 可执行文件，避免 Wi-Fi 自测读取上一次留下的模拟启用状态。真实套餐和实机不属于此自测。
-- 本轮无安装包、发布版本及签名验收。交接与代码放在同一开发提交，接收端在后续正常流程核对并回填。
+- 接收端在合入后核对以下场景并回填结果。安装包与签名验收随候选版本进行。
 
 待验收：Windows｜真实个人 MiMo 套餐开通后核对额度、凭据保存、自动刷新和过期恢复
 
