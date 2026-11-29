@@ -2,18 +2,22 @@
 set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
-output="${1:?Usage: bash scripts/package_macos.sh NEW_OUTPUT_DIRECTORY}"
-[[ ! -e "$output" ]] || { echo 'Use a new output directory' >&2; exit 1; }
+if [[ "${1:-}" != --scratch-task ]]; then
+    output="${1:?Usage: bash scripts/package_macos.sh NEW_OUTPUT_DIRECTORY}"
+    [[ ! -e "$output" && ! -L "$output" ]] || { echo 'Use a new output directory' >&2; exit 1; }
+    python3 scripts/macos_release_scratch.py "$repo_root" "$repo_root/scripts/package_macos.sh" "$output"
+    echo "MAC_PACKAGE_OK output=$output"
+    exit 0
+fi
+scratch="$2"
+output="$3"
 [[ "$(uname -m)" == arm64 ]] || { echo 'This candidate targets Apple Silicon only' >&2; exit 1; }
 python3 scripts/check_version.py --component bridge
 python3 scripts/check_public_content.py
 python3 scripts/collect_distribution_materials.py verify
-swift test --package-path mac-app
-mkdir -p "$output"
-mkdir -p "$repo_root/artifacts"
-output="$(cd "$output" && pwd)"
-stage="$(mktemp -d "$repo_root/artifacts/mac-package.XXXXXX")"
-bash scripts/build_macos_app.sh "$stage/AIBotBridge.app"
+swift test --package-path mac-app --scratch-path "$scratch/swift"
+stage="$scratch/stage"
+bash scripts/build_macos_app.sh --scratch-task "$scratch" "$stage/AIBotBridge.app"
 signature="$(codesign --display --verbose=4 "$stage/AIBotBridge.app" 2>&1)"
 if [[ "$signature" == *'Signature=adhoc'* ]]; then
     signing=adhoc
@@ -22,18 +26,24 @@ else
 fi
 printf '{"mode":"%s","notarized":false}\n' "$signing" > "$stage/MAC_SIGNING.json"
 python3 scripts/test_flash_tool_bundle.py
-lipo "$stage/AIBotBridge.app/Contents/MacOS/AIBotBridge" -verify_arch arm64
 cp LICENSE THIRD_PARTY_NOTICES.md "$stage/"
 cp docs/MAC_PACKAGE.md "$stage/README.md"
 version="$(tr -d '\r\n' < VERSION)"
-archive="$output/$(python3 scripts/artifact_names.py macos "$version")"
+archive_name="$(python3 scripts/artifact_names.py macos "$version")"
+archive="$scratch/$archive_name"
 (cd "$stage" && find . -type f ! -name FILES.sha256 -exec shasum -a 256 {} \; > FILES.sha256)
 ditto -c -k "$stage" "$archive"
-unpacked="$(mktemp -d "$repo_root/artifacts/mac-unpacked.XXXXXX")"
+unpacked="$scratch/unpacked"
+mkdir "$unpacked"
 ditto -x -k "$archive" "$unpacked"
 (cd "$unpacked" && shasum -a 256 -c FILES.sha256)
+lipo "$unpacked/AIBotBridge.app/Contents/MacOS/AIBotBridge" -verify_arch arm64
 plutil -lint "$unpacked/AIBotBridge.app/Contents/Info.plist"
 codesign --verify --deep --strict --verbose=2 "$unpacked/AIBotBridge.app"
 "$unpacked/AIBotBridge.app/Contents/MacOS/AIBotBridge" --self-test-flash-tool
-(cd "$output" && shasum -a 256 "$(basename "$archive")" > "$(basename "$archive").sha256")
-echo "MAC_PACKAGE_OK zip=$archive; signing=$signing; not notarized; interactive acceptance pending"
+(cd "$scratch" && shasum -a 256 "$archive_name" > "$archive_name.sha256")
+mkdir -p "$(dirname "$output")"
+mkdir "$output"
+cp "$archive" "$archive.sha256" "$output/"
+(cd "$output" && shasum -a 256 -c "$archive_name.sha256")
+echo "MAC_PACKAGE_VERIFIED zip=$output/$archive_name; signing=$signing; not notarized; interactive acceptance pending"
