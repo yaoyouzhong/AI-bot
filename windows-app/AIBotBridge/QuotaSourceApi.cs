@@ -11,19 +11,24 @@ internal static class QuotaSourceApi
 {
     internal sealed record CloudCredentials(string AccessKey,string SecretKey);
     private static readonly HttpClient Client=new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(20)};
+    private static readonly HttpClient XiaomiClient = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        { Timeout = TimeSpan.FromSeconds(20) };
     internal static async Task<DomesticProviderQuotaSnapshot> FetchAsync(string provider,string credential,HttpClient? client=null)
     {
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var request=CreateRequest(provider,credential,DateTimeOffset.UtcNow,Guid.NewGuid().ToString("N"));
-        using var response=await (client??Client).SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
+        using var response=await (client ?? (provider == "xiaomi" ? XiaomiClient : Client))
+            .SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
         if(!response.IsSuccessStatusCode)throw new HttpRequestException("Quota source request failed.",null,response.StatusCode);
         await using var input=await response.Content.ReadAsStreamAsync(timeout.Token);
         using var bytes=new MemoryStream();var buffer=new byte[8192];int count;
         while((count=await input.ReadAsync(buffer,timeout.Token))>0){if(bytes.Length+count>1024*1024)throw new JsonException("Quota response too large.");bytes.Write(buffer,0,count);}
-        using var json=JsonDocument.Parse(bytes.ToArray());return Parse(provider,json.RootElement);
+        using var json=JsonDocument.Parse(bytes.ToArray());
+        return provider == "xiaomi" ? XiaomiPlanApi.Parse(json.RootElement, DateTimeOffset.UtcNow) : Parse(provider,json.RootElement);
     }
     internal static HttpRequestMessage CreateRequest(string provider,string credential,DateTimeOffset now,string nonce)
     {
+        if (provider == "xiaomi") return XiaomiPlanApi.CreateRequest(credential);
         if(provider is "kimi" or "zhipu"){
             if(string.IsNullOrWhiteSpace(credential)||credential.Any(char.IsControl))throw new FormatException("Invalid credential.");
             var request=new HttpRequestMessage(HttpMethod.Get,provider=="kimi"?"https://api.moonshot.cn/v1/users/me/balance":"https://open.bigmodel.cn/api/monitor/usage/quota/limit");

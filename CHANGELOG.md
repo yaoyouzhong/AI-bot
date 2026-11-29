@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Windows
+
+- **Check personal MiMo Token Plan credits with a `tp-` key.** In Model Accounts, choose Official API or Web sign-in. Each source keeps its own last successful reading. The API uses the actual billing period, including annual plans.
+
 ## 0.6.35 - 2026-11-27
 
 ### Windows and Apple Silicon Mac

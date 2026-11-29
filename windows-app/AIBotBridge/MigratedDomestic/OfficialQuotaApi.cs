@@ -7,24 +7,37 @@ sealed partial class DomesticQuotaService
 {
     internal readonly QuotaRefreshHealth RefreshHealth = new();
     private readonly HashSet<string> _apiBusy = new();
-    internal static bool SupportsOfficialApi(string provider) => provider is "deepseek" or "minimax" or "kimi" or "stepfun" or "baidu" or "zhipu";
+    internal static bool SupportsOfficialApi(string provider) => provider is "deepseek" or "minimax" or "kimi" or "stepfun" or "baidu" or "zhipu" or "xiaomi";
     private static string Target(string provider) => provider switch {
         "deepseek" => "AI-bot/DeepSeekApiKey", "kimi" => "AI-bot/KimiLocalUsageToken",
         "stepfun" => "AI-bot/StepFunApiKey", "baidu" => "AI-bot/BaiduModelPackage",
         "zhipu" => "AI-bot/ZhipuCodingPlanKey",
+        "xiaomi" => "AI-bot/MiMoPersonalTokenPlanKey",
         "minimax" => MiniMaxCredentialTarget, _ => throw new ArgumentOutOfRangeException(nameof(provider)) };
-    private static string ApiKey(string provider) => provider == "minimax" ? MiniMaxApiKey() : CredentialStore.Read(Target(provider)).Trim();
-    internal bool HasOfficialApi(string provider) => SupportsSelectedApi(provider) && ApiKey(provider).Length > 0;
-    internal bool UsesOnlyOfficialApi(string provider) => provider!="deepseek" && HasOfficialApi(provider);
-    private static string DeepSeekKeyScope() {
+    private string ApiKey(string provider) => provider switch
+    {
+        "minimax" => MiniMaxApiKey(),
+        "xiaomi" when _xiaomiTestKey != null => _xiaomiTestKey(),
+        _ => CredentialStore.Read(Target(provider)).Trim()
+    };
+    internal bool HasOfficialApi(string provider) => SupportsSelectedApi(provider)
+        && (provider == "xiaomi" ? XiaomiPlanApi.IsPersonalKey(ApiKey(provider)) : ApiKey(provider).Length > 0);
+    internal bool UsesOnlyOfficialApi(string provider) => provider == "xiaomi" ? XiaomiUsesApi : provider != "deepseek" && HasOfficialApi(provider);
+    private string DeepSeekKeyScope() {
         var key=ApiKey("deepseek");
         return key.Length==0?"web":Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
     }
     internal void SaveOfficialApiKey(string provider, string key)
     {
         if (string.IsNullOrWhiteSpace(key)) return;
-        CredentialStore.Write(Target(provider), key.Trim());
-        lock (_lock) _backoffUntil.Remove(provider);
+        key = key.Trim();
+        if (provider == "xiaomi" && !XiaomiPlanApi.IsPersonalKey(key)) throw new FormatException("Invalid MiMo personal plan key.");
+        lock (_lock)
+        {
+            CredentialStore.Write(Target(provider), key);
+            _backoffUntil.Remove(provider);
+            if (provider == "xiaomi") RefreshHealth.Recover(provider);
+        }
     }
     internal static int KimiPort => int.TryParse(Settings.Get("kimi_usage_port"), out var port) && port is >=1024 and <=65535 ? port : 58627;
     internal async Task<(bool Success, string Message)> RefreshOfficialApi(string provider)
@@ -33,6 +46,7 @@ sealed partial class DomesticQuotaService
             if (_backoffUntil.TryGetValue(provider,out var until) && until > DateTime.UtcNow) return (false,"接口限流退避中，请稍后重试。");
             if (!_apiBusy.Add(provider)) return (false,"正在查询，请稍候。");
         }
+        string? xiaomiKey = null;
         try
         {
             if (!SupportsSelectedApi(provider)) return (false,"当前统计内容使用网页登录查询。");
@@ -61,6 +75,21 @@ sealed partial class DomesticQuotaService
                 SetPlan(provider, "coding", value);
                 result = (true,"智谱 Coding Plan 额度已更新（个人版）。");
             }
+            else if (provider == "xiaomi")
+            {
+                xiaomiKey = key;
+                if (!XiaomiPlanApi.IsPersonalKey(key)) return (false, "请输入个人 Token Plan 的 tp- Key。");
+                var value = await QuotaSourceApi.FetchAsync(provider, key, _xiaomiTestClient);
+                lock (_lock)
+                {
+                    if (!XiaomiRequestCurrent(key)) return (false, "额度来源或凭据已更换，请重新查询。");
+                    _snapshot.XiaomiApiQuota = value;
+                    _snapshot.XiaomiApiKeyScope = XiaomiKeyScope(key);
+                    Save();
+                    RefreshHealth.Recover(provider);
+                }
+                return (true, "小米 Token Plan 额度已更新。");
+            }
             else if (provider is "stepfun" or "baidu") {
                 var value = await AdditionalQuotaApi.FetchAsync(provider, key);
                 if (key != ApiKey(provider) || Product(provider) != selectedProduct) return (false,"配置已更换，请重新查询。");
@@ -71,6 +100,10 @@ sealed partial class DomesticQuotaService
             if (result.Success) RefreshHealth.Recover(provider);
             else RefreshHealth.Fail(provider,result.Message);
             return result;
+        }
+        catch (Exception) when (xiaomiKey != null && !XiaomiRequestCurrent(xiaomiKey))
+        {
+            return (false, "额度来源或凭据已更换，请重新查询。");
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests) {
             BackOff(provider);
@@ -92,6 +125,7 @@ sealed partial class DomesticQuotaService
     }
     internal bool WasAuthorized(string provider)
     {
+        if (provider == "xiaomi" && XiaomiUsesApi) return HasOfficialApi(provider);
         if (SelectedIsPlan(provider) && provider is not ("minimax" or "kimi" or "xiaomi") && !(provider == "qwen" && Product(provider) == "token"))
             return Plan(provider) != null;
         var s = Snapshot;
@@ -105,7 +139,8 @@ sealed partial class DomesticQuotaService
             RefreshHealth.Fail("deepseek-web",message);
             if(HasOfficialApi(provider))return;
         }
-        if (DomesticProviderCatalog.All.FirstOrDefault(x=>x.Id==provider)?.CaptureSupported!=true || HasOfficialApi(provider)) return;
+        if (DomesticProviderCatalog.All.FirstOrDefault(x=>x.Id==provider)?.CaptureSupported!=true
+            || HasOfficialApi(provider) || provider == "xiaomi" && XiaomiUsesApi) return;
         var s = Snapshot;
         bool configured = WasAuthorized(provider) || provider switch { "qwen" => s.QwenFetchedAt.HasValue, "kimi" => s.KimiFetchedAt.HasValue,
             "minimax" => s.MiniMaxFetchedAt.HasValue, "deepseek" => s.DeepSeekFetchedAt.HasValue, "zhipu" => s.Zhipu != null, "xiaomi" => s.XiaomiFetchedAt.HasValue, _ => false };

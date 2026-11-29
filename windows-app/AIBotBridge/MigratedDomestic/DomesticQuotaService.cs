@@ -44,6 +44,8 @@ sealed class DomesticQuotaSnapshot
     public double? QwenWeeklyPct;
     public double? QwenFiveHourPct;
     public double? XiaomiPlanPct;
+    public DomesticProviderQuotaSnapshot XiaomiApiQuota;
+    public string XiaomiApiKeyScope;
     public double? KimiWeeklyPct;
     public double? KimiFiveHourPct;
     public double? KimiPlanPct;
@@ -122,6 +124,8 @@ sealed partial class DomesticQuotaService
                 QwenWeeklyPct = _snapshot.QwenWeeklyPct,
                 QwenFiveHourPct = _snapshot.QwenFiveHourPct,
                 XiaomiPlanPct = _snapshot.XiaomiPlanPct,
+                XiaomiApiQuota = _snapshot.XiaomiApiQuota,
+                XiaomiApiKeyScope = _snapshot.XiaomiApiKeyScope,
                 KimiWeeklyPct = _snapshot.KimiWeeklyPct,
                 KimiFiveHourPct = _snapshot.KimiFiveHourPct,
                 KimiPlanPct = _snapshot.KimiPlanPct,
@@ -195,6 +199,7 @@ sealed partial class DomesticQuotaService
     {
         var provider = DomesticProviderCatalog.All.FirstOrDefault(x => x.Id == providerId);
         if (provider?.CaptureSupported != true || providerId is "stepfun" or "baidu" && !SelectedIsPlan(providerId) && !HasOfficialApi(providerId)) return;
+        if (providerId == "xiaomi" && XiaomiUsesApi && (webOnly || !HasOfficialApi(providerId))) return;
         lock (_lock)
         {
             var now = DateTime.UtcNow;
@@ -209,6 +214,7 @@ sealed partial class DomesticQuotaService
             _ = RefreshOfficialApi(providerId);
             return;
         }
+        if (providerId == "xiaomi" && XiaomiUsesApi) return;
         if (_form == null || _form.IsDisposed)
             _form = new DomesticQuotaAuthForm(this, initialProviderId: providerId);
         _form.RefreshInBackground(providerId);
@@ -342,8 +348,9 @@ sealed partial class DomesticQuotaService
     {
         var pct=value.PlanPercent??double.NaN;
         if (!double.IsFinite(pct) || pct < 0 || pct > 100) throw new JsonException("Invalid MiMo usage.");
-        RefreshHealth.Recover("xiaomi");
-        lock (_lock) { _snapshot.XiaomiPlanPct = Clamp(pct); _snapshot.XiaomiFetchedAt = DateTime.UtcNow;
+        lock (_lock) { if (XiaomiUsesApi) return;
+            RefreshHealth.Recover("xiaomi");
+            _snapshot.XiaomiPlanPct = Clamp(pct); _snapshot.XiaomiFetchedAt = DateTime.UtcNow;
             _snapshot.XiaomiPlanResetAt=value.PlanResetsAt;_snapshot.XiaomiPlanWindowSeconds=value.PlanWindowSeconds;Save(); }
     }
 
@@ -765,6 +772,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         refresh.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
         refresh.Click += async (_, _) => {
             if(_activeProvider is null)return;
+            if (_activeProvider.Id == "xiaomi" && _service.XiaomiUsesApi) { await Navigate(_activeProvider); return; }
             if(_service.HasOfficialApi(_activeProvider.Id)) {
                 var result=await _service.RefreshOfficialApi(_activeProvider.Id);_status.Text=result.Message;UpdateDeepSeekSources();
             } else await ReloadWebView();
@@ -1156,11 +1164,13 @@ sealed partial class DomesticQuotaAuthForm : Form
                 _miniMaxApiKey.Clear();
             }
             if (!_service.HasOfficialApi(provider)) { _status.Text="请填写当前厂商的接口凭据。"; return; }
-            ++_navigationGeneration; // Cancel stale DOM capture before changing the authoritative source.
+            var generation = ++_navigationGeneration; // Cancel stale DOM capture before querying the API.
             _status.Text="正在通过官方接口查询…";
             var result=await _service.RefreshOfficialApi(provider);
-            if (_activeProvider?.Id==provider && !IsDisposed) { _capturedForNavigation=result.Success; _status.Text=result.Message; UpdatePlanSummary(); }
+            if (generation == _navigationGeneration && _activeProvider?.Id==provider && !IsDisposed) { _capturedForNavigation=result.Success; _status.Text=result.Message; UpdatePlanSummary(); }
         }
+        catch (FormatException) when (provider == "xiaomi")
+        { if (!IsDisposed) _status.Text = "请输入个人 Token Plan 的 tp- Key。"; }
         catch { if(!IsDisposed) _status.Text="接口凭据保存失败，请检查 Windows 凭据管理器。"; }
         finally { if(!IsDisposed) { _miniMaxSaveKey.Enabled=true;UpdateDeepSeekSources(); } }
     }
@@ -1176,6 +1186,11 @@ sealed partial class DomesticQuotaAuthForm : Form
         _zhipuReportRequested = false;
         if (_service.UsesOnlyOfficialApi(provider.Id)) {
             _web.Visible=false;
+            if (provider.Id == "xiaomi" && !_service.HasOfficialApi(provider.Id))
+            {
+                _status.Text = "请输入个人 Token Plan 的 tp- Key，再点「保存并测试」。";
+                return;
+            }
             _status.Text="正在通过官方接口查询…";
             var result=await _service.RefreshOfficialApi(provider.Id);
             if(generation==_navigationGeneration && !IsDisposed) { _capturedForNavigation=result.Success; _status.Text=result.Message; UpdateDeepSeekSources(); UpdatePlanSummary(); }
@@ -1188,6 +1203,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         }
         _web.Visible=true;
         await EnsureWebView();
+        if (generation != _navigationGeneration || IsDisposed) return;
         _status.Text = _service.SelectedIsPlan(provider.Id)
             ? "请登录官方平台并打开已订阅套餐的用量页；取得额度后会自动缓存。"
             : provider.Id == "minimax" && _service.HasMiniMaxApiKey
@@ -1349,7 +1365,7 @@ sealed partial class DomesticQuotaAuthForm : Form
     {
         try
         {
-            if (_web.CoreWebView2 == null || _activeProvider?.Id == "zhipu")
+            if (_web.CoreWebView2 == null || _activeProvider?.Id is "zhipu" or "xiaomi")
                 await Navigate(_activeProvider ?? ProviderById(_initialProviderId));
             else
                 _web.CoreWebView2.Reload();
