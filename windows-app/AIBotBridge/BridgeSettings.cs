@@ -10,7 +10,7 @@ internal sealed class BridgeSettings
         "device_host", "display_mode", "display_cycle_enabled", "display_cycle_interval_seconds",
         "display_cycle_pages", "domestic_provider", "qweather_api_host", "kimi_membership",
         "screensaver_previous_mode", "screensaver_timeout_minutes", "serial_port",
-        "kimi_usage_port", "stock_symbols", "weather_animation", "weather_auto_location", "weather_city",
+        "kimi_usage_port", "mimo_quota_source", "stock_symbols", "weather_animation", "weather_auto_location", "weather_city",
         "weather_latitude", "weather_longitude", "weather_provider", "weather_location_prompted_for"
     };
 
@@ -86,6 +86,11 @@ internal sealed class BridgeSettings
                 && !CodingPlanSources.Products(pair.Key["domestic_product_".Length..]).Any(p => p.Id == pair.Value))
             {
                 error = "请选择有效的套餐或账户统计内容。";
+                return false;
+            }
+            if (pair.Key == "mimo_quota_source" && pair.Value is not ("web" or "api"))
+            {
+                error = "请选择有效的小米额度来源。";
                 return false;
             }
             values[pair.Key] = pair.Value;

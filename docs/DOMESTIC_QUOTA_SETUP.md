@@ -129,9 +129,11 @@ StepFun uses its ordinary API key and documented `GET /v1/accounts` endpoint for
 Volcengine Ark, Tencent Hunyuan, Huawei Pangu, iFlytek Spark, Baichuan and Yi remain pending: no verified model-specific adapter is enabled. A login link alone is not completed collection. Current users have no purchased plans for live browser verification. Firmware adds two display modes; flashing and hardware acceptance are pending. macOS only adds protocol compatibility, not native acquisition for these providers.
 
 
-## 小米 MiMo（网页登录，待真实套餐验证）
+## 小米 MiMo（个人额度 API 与网页登录）
 
-入口：设备中心 → 账号数据 → 模型账号 → 小米 MiMo。在内嵌官方页面登录并打开 Token Plan 用量页。显示的是套餐 Credits 的**已用比例**，不是人民币余额，也不是按量调用的 Token 数。当前未确认有公开 API Key 用量查询契约，因此没有增加伪造的 Key 查询入口。
+入口为「设备中心 → 账号数据 → 模型账号 → 小米 MiMo」。默认「网页登录」，在内嵌官方页面登录后打开 Token Plan 用量页。Windows 开发分支新增「官方 API」。切换后输入个人套餐专用的 `tp-` Key，再点「保存并测试」。Key 只保存到 Windows 凭据管理器。按量 `sk-`、团队 `ttp-` 不适用此接口。
+
+API 以官方返回的 Credits 总量计算已用比例。总量已包含补偿积分，剩余量需符合接口公式。周期按 UTC 解析，直接使用真实起止时间，包括年付。API 与网页缓存独立，API 缓存绑定当前 Key。请求失败、字段缺失或额度不一致时保留该来源的最后成功记录。API 周期结束后隐藏旧比例，等待新周期。见[官方额度 API](https://mimo.mi.com/docs/zh-CN/api/asset/credits-get)及[Windows 交接](development/WINDOWS-MIMO-TOKEN-PLAN-HANDOFF-20261129.md)。
 
 已接通官方控制台 `/api/v1/tokenPlan/usage` 响应采集、缓存、后台刷新、失效状态、Windows 镜像及 ESP8266 `domestic_xiaomi` 页面。地址必须是 HTTPS 官方精确主机与路径；HTTP 错误、登录错误、字段不明确、冲突计数和无套餐响应不覆盖旧值。解析规则仅接收明确的 `usagePercent`/`usedPercent`（0–100）、`usageRate`/`usedRate`（0–1），或 `totalCredits` 配合 `usedCredits`/`remainingCredits`，不递归猜测通用 `ratio`、钱款或限速字段。这些字段兼容规则已通过模拟测试，当前真实账号响应结构仍待验证；不匹配会明确报失败。
 
@@ -139,7 +141,9 @@ Volcengine Ark, Tencent Hunyuan, Huawei Pangu, iFlytek Spark, Baichuan and Yi re
 
 ### MiMo and reminder scope
 
-MiMo has a console-session adapter, cached plan utilization, refresh health, mirror rendering and optional ESP8266 mode `domestic_xiaomi`. Sign in using the official embedded Token Plan page; no undocumented API-key endpoint is presented. This displays plan utilization, not wallet funds. Only the exact HTTPS console host and usage path are accepted. The parser supports legacy percentage/rate/Credits fields and the current `usage.items` primary row, converts its 0–1 ratio to percent and checks supplied counters. Compensation is separate; multiple primary rows, conflicts and unknown shapes retain old data and report failure. Cycle bounds must belong to the selected row. Simulated contracts passed; live subscribed-account acceptance is pending.
+MiMo retains Web sign-in through its official console and existing `domestic_xiaomi` display. The Windows development branch adds the official personal Token Plan API for `tp-` keys stored in Windows Credential Manager. Web and API caches are independent, and API readings are scoped to the current key. The official total includes compensation, and the reported UTC bounds determine the actual period, including annual subscriptions. An expired API reading no longer supplies a current percentage. Live subscribed-account acceptance is pending.
+
+The Web parser accepts the exact official HTTPS console host and usage path. It supports the existing percentage, rate and Credits fields or a single primary row in `usage.items`. Web compensation rows are excluded. Multiple primary rows, conflicts and unknown shapes retain the last successful Web reading. Cycle bounds must belong to the selected row.
 
 2026-11-01 Windows 兼容补充：MiMo 支持 `usage.items` 中唯一主额度行的比例，`compensation_total_token` 单列且不合并；多主额度行不任取第一项。MiniMax 的 `end_time/weekly_end_time` 按绝对毫秒时间戳处理，存在但无效时不拿旧倒计时兜底；缺失时保留旧格式。`*_total_percent` 扩容额度按 `used / total` 归一化，例如 120 / 200 为 60%，上限为 100%。新入口 `--self-test-domestic-quota` 在隔离配置中运行额度契约、缓存及周期自测，不打开窗口、不发起真实账户请求。两家真实套餐刷新仍待验证，详见 [接口审计](development/DOMESTIC-QUOTA-INTERFACE-AUDIT-20261101.md)。
 
