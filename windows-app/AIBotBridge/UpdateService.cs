@@ -68,7 +68,12 @@ internal sealed class UpdateService : IDisposable
     internal static string? Blocked(UpdateDevice device,ComponentUpdate? release) {
         if(!device.Enabled)return "设备未启用";
         if(release is null)return "暂无可确认的正式版本";
-        if(!ComponentUpdateCatalog.TryNumber(device.Version,release.Component=="tab5",out var installed))return "连接设备后确认运行版本";
+        string installedVersion = device.Version;
+        // Internal bridge builds retain their full identity in the UI and handoff checks.
+        if (device.Component == "bridge" && release.Component == "bridge" &&
+            Regex.Match(installedVersion, @"\A([0-9]+\.[0-9]+\.[0-9]+)-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*\z") is { Success: true } internalBuild)
+            installedVersion = internalBuild.Groups[1].Value;
+        if(!ComponentUpdateCatalog.TryNumber(installedVersion,release.Component=="tab5",out var installed))return "连接设备后确认运行版本";
         if(release.Number==installed)return "已是最新版本";
         if(release.Number<installed)return "当前版本较新，保留现有版本";
         if(release.Package is null||release.Checksums is null)return "发布包缺少可信下载或校验信息";
