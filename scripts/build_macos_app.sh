@@ -3,6 +3,17 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 package_root="$repo_root/mac-app"
+if [[ "${1:-}" != --scratch-task ]]; then
+    app_root="${1:-$repo_root/artifacts/AIBotBridge.app}"
+    [[ ! -e "$app_root" && ! -L "$app_root" ]] || { echo "Use a new app output path: $app_root" >&2; exit 1; }
+    exec python3 "$repo_root/scripts/macos_release_scratch.py" "$repo_root" "$repo_root/scripts/build_macos_app.sh" "$app_root"
+fi
+scratch="$2"
+final_app="$3"
+app_root="$final_app"
+if [[ "$final_app" != "$scratch/"* ]]; then
+    app_root="$scratch/app/$(basename "$final_app")"
+fi
 # A local certificate fingerprint is not a credential. Keep this machine's
 # choice outside the checkout so CI and other developers remain independent.
 identity_file="$HOME/Library/Application Support/AI-bot/local-code-signing-identity.txt"
@@ -34,16 +45,17 @@ if [[ "$sign_identity" != '-' && -n "${AIBOT_MAC_SIGN_KEYCHAIN:-}" ]]; then
     sign_options+=(--keychain "$AIBOT_MAC_SIGN_KEYCHAIN")
 fi
 # Never silently fall back to ad-hoc signing after a fixed identity is selected.
-app_root="${1:-$repo_root/artifacts/AIBotBridge.app}"
-if [[ -e "$app_root" ]]; then
+if [[ -e "$app_root" || -L "$app_root" ]]; then
     echo "Use a new app output path: $app_root" >&2
     exit 1
 fi
 contents="$app_root/Contents"
 
-swift build -c release --package-path "$package_root"
+swift_args=(--package-path "$package_root" --scratch-path "$scratch/swift" -c release)
+swift build "${swift_args[@]}"
+bin_path="$(swift build "${swift_args[@]}" --show-bin-path)"
 mkdir -p "$contents/MacOS"
-install -m 755 "$package_root/.build/release/AIBotBridge" "$contents/MacOS/AIBotBridge"
+install -m 755 "$bin_path/AIBotBridge" "$contents/MacOS/AIBotBridge"
 install -m 644 "$package_root/Info.plist" "$contents/Info.plist"
 mkdir -p "$contents/Resources"
 python3 "$repo_root/scripts/build_macos_app_icon.py" "$contents/Resources/AppIcon.icns"
@@ -63,7 +75,7 @@ if ! git -C "$repo_root" diff --quiet -- mac-app; then
 fi
 python3 "$repo_root/scripts/bundle_flash_tool.py" macos "$contents/Resources/flash-tools"
 mkdir -p "$contents/Helpers"
-bash "$repo_root/scripts/build_macos_keychain_helper.sh" "$contents/Helpers/AIBotKeychainHelper" "$sign_identity"
+bash "$repo_root/scripts/build_macos_keychain_helper.sh" "$contents/Helpers/AIBotKeychainHelper" "$sign_identity" "$bin_path/AIBotKeychainHelper"
 plutil -lint "$contents/Info.plist"
 if [[ "$sign_identity" == "-" ]]; then
     echo "Ad-hoc candidate: changed builds may require fresh macOS authorization." >&2
@@ -75,4 +87,11 @@ if [[ "$sign_mode" == fixed ]]; then
     codesign --verify --strict -R="identifier \"io.github.yaoyouzhong.aibot.bridge\" and certificate leaf = H\"$sign_identity\"" "$app_root"
 fi
 
-echo "$app_root"
+if [[ "$final_app" != "$app_root" ]]; then
+    # Standalone builds also stage the bundle until signing succeeds.
+    mkdir -p "$(dirname "$final_app")"
+    mkdir "$final_app"
+    ditto "$app_root" "$final_app"
+    codesign --verify --deep --strict "$final_app"
+fi
+echo "$final_app"
