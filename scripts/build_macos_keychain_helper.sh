@@ -3,7 +3,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 output="$1"
 identity="$2"
-binary="$repo_root/mac-app/.build/release/AIBotKeychainHelper"
+binary="${3:-$repo_root/mac-app/.build/release/AIBotKeychainHelper}"
 helper_id=io.github.yaoyouzhong.aibot.bridge.keychain
 mkdir -p "$(dirname "$output")"
 if [[ "$identity" == "-" ]]; then

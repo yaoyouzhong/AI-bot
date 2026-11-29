@@ -1,5 +1,6 @@
 """Packaging boundaries: reject corrupt/incomplete sets and stale release notes."""
 import hashlib
+import os
 import shutil
 from pathlib import Path
 import subprocess
@@ -121,6 +122,122 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(guides[0].get('Condition'), "'$(LocalArt)' == 'true'")
         verifier = (ROOT / 'scripts/verify_release_local.ps1').read_text(encoding='utf-8')
         self.assertIn("$_ -notlike 'docs/art-guides/*'", verifier)
+
+    @unittest.skipUnless(sys.platform in ('darwin', 'linux'), 'POSIX shell and file locking required')
+    def test_macos_release_scratch_lifecycle(self):
+        import fcntl
+        from macos_release_scratch import lease_claim, scratch_root
+
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory).resolve()
+            root = scratch_root(repo)
+            output = repo / 'candidate'
+            accepted = repo / 'accepted.zip'
+            accepted.write_bytes(b'kept release')
+            evidence = repo / 'acceptance.json'
+            evidence.write_bytes(b'kept evidence')
+            fixture = repo / 'task.sh'
+            fixture.write_text(
+                'set -eu\n'
+                'test "$1" = --scratch-task\n'
+                'mkdir -p "$2/swift" "$2/unpacked"\n'
+                'printf package > "$2/unpacked/sample"\n'
+                'if [ "$FAIL_TASK" = 1 ]; then exit 17; fi\n'
+                'mkdir "$3"; cp "$2/unpacked/sample" "$3/"\n',
+                encoding='ascii',
+            )
+            command = [sys.executable, str(ROOT / 'scripts/macos_release_scratch.py'),
+                       str(repo), str(fixture), str(output)]
+            active = root / 'mac-aaaaaaaaaaaa'
+            active.mkdir()
+            unowned = root / 'mac-bbbbbbbbbbbb'
+            unowned.mkdir()
+            abandoned = root / 'mac-cccccccccccc'
+            abandoned.mkdir()
+            (abandoned / 'external.zip').symlink_to(accepted)
+            abandoned.with_suffix('.lease').write_bytes(lease_claim(abandoned.lstat()))
+            impostor = root / 'mac-dddddddddddd'
+            impostor.mkdir()
+            impostor_lease = impostor.with_suffix('.lease')
+            impostor_lease.write_bytes(lease_claim(unowned.lstat()))
+            protected = root / 'mac-eeeeeeeeeeee'
+            protected.symlink_to(repo, target_is_directory=True)
+            protected_lease = protected.with_suffix('.lease')
+            protected_lease.write_bytes(lease_claim(protected.lstat()))
+            alias = repo / 'alias'
+            alias.symlink_to(root, target_is_directory=True)
+            rejected = subprocess.run([*command[:-1], str(alias / 'output')], capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn('Release output must be outside scratch', rejected.stderr)
+            self.assertFalse((root / 'output').exists())
+
+            with active.with_suffix('.lease').open('wb') as lease:
+                fcntl.flock(lease, fcntl.LOCK_EX)
+                lease.write(lease_claim(active.lstat()))
+                lease.flush()
+                for fail, expected_exit in ((True, 17), (False, 0)):
+                    result = subprocess.run(
+                        command, env={**os.environ, 'FAIL_TASK': str(int(fail))},
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, expected_exit, result.stderr)
+                    self.assertIn('MAC_RELEASE_SCRATCH_CLEAN_OK', result.stdout)
+                    self.assertEqual(set(root.iterdir()), {
+                        unowned, active, active.with_suffix('.lease'),
+                        impostor, impostor_lease, protected, protected_lease,
+                    })
+                    self.assertEqual(output.exists(), not fail)
+            self.assertEqual((output / 'sample').read_bytes(), b'package')
+            self.assertEqual(accepted.read_bytes(), b'kept release')
+            self.assertEqual(evidence.read_bytes(), b'kept evidence')
+
+    @unittest.skipUnless(sys.platform in ('darwin', 'linux'), 'POSIX shell and file locking required')
+    def test_macos_release_scratch_recovers_after_supervisor_interruption(self):
+        import time
+        from macos_release_scratch import scratch_root
+
+        def wait_until(check):
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if check():
+                    return
+                time.sleep(0.02)
+            self.fail('Timed out waiting for the interrupted task fixture')
+
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory).resolve()
+            root = scratch_root(repo)
+            ready, release, done = (repo / name for name in ('ready', 'release', 'done'))
+            slow = repo / 'slow.sh'
+            slow.write_text(
+                'set -eu\n'
+                'echo "$2" > "$3/ready"\n'
+                'until [ -f "$3/release" ]; do sleep 0.02; done\n'
+                'touch "$3/done"\n',
+                encoding='ascii',
+            )
+            fast = repo / 'fast.sh'
+            fast.write_text('exit 0\n', encoding='ascii')
+            runner = [sys.executable, str(ROOT / 'scripts/macos_release_scratch.py'), str(repo)]
+            process = subprocess.Popen([*runner, str(slow), str(repo)], stdout=subprocess.DEVNULL)
+            try:
+                wait_until(lambda: ready.exists() and ready.stat().st_size > 0)
+                interrupted = Path(ready.read_text().strip())
+                self.assertEqual(interrupted.parent, root)
+                lease = interrupted.with_suffix('.lease')
+                process.kill()
+                process.wait(timeout=10)
+                subprocess.run([*runner, str(fast), str(repo)], check=True, capture_output=True, timeout=10)
+                self.assertEqual(set(root.iterdir()), {interrupted, lease})
+            finally:
+                release.touch()
+                process.wait(timeout=10)
+                wait_until(done.exists)
+            # The final child may still be exiting just after creating done.
+            def recovered():
+                subprocess.run([*runner, str(fast), str(repo)], check=True, capture_output=True, timeout=10)
+                return not any(root.iterdir())
+            wait_until(recovered)
 
     def seed(self, directory):
         for name in ("AIBotBridge-0.1.0-setup-win-x64.exe",
