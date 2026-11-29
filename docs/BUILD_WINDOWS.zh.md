@@ -32,7 +32,7 @@ dotnet windows-app/AIBotBridge/bin/Release/net8.0-windows10.0.19041.0/AIBotBridg
 powershell -NoProfile -File scripts/package_windows_local.ps1
 ```
 
-脚本在 `artifacts/scratch/` 下为每次任务创建独立目录，供源码快照、安装器编译及解包验证使用。Windows 安装 EXE、ZIP、源码包和 SHA-256 文件在复制并核对字节后保留到 `-OutputDirectory`，未指定时由脚本创建 `artifacts/windows-package-<任务号>/`。成功或失败后都会尝试清理临时目录，并用 `RELEASE_SCRATCH_CLEAN_OK` 记录它确实消失。若任务中断或文件被占用，下一次打包或本地验证会重试清理有任务锁记录的目录。`-Firmware` 可额外构建 ESP8266 材料包，使用脚本所调用 Python 环境中的 PlatformIO。它不会替换正在运行的程序，也不会上传或公开发布。
+脚本在 `artifacts/scratch/` 下为每次任务创建独立目录，供源码快照、安装器编译及解包验证使用。Windows 安装 EXE、ZIP、源码包和 SHA-256 文件在复制并核对字节后保留到 `-OutputDirectory`，未指定时由脚本创建 `artifacts/windows-package-<任务号>/`。成功或失败后都会尝试清理临时目录，并用 `RELEASE_SCRATCH_CLEAN_OK` 记录它确实消失。若任务中断或文件被占用，下一次打包或本地验证会重试。只在工作进程及其子进程全部退出、实际目录身份与任务锁记录相符时清理。`-Firmware` 可额外构建 ESP8266 材料包，使用脚本所调用 Python 环境中的 PlatformIO。它不会替换正在运行的程序，也不会上传或公开发布。
 
 本地 ZIP 命名为 `AIBotBridge-0.6.1-local-candidate-win-x64.zip`；正式下载优先安装器。完整解压后保留 DLL、`runtimes/`、`licenses/` 等配套文件，不能只复制 EXE。ZIP 旁 `.sha256` 可与以下结果比对：
 
@@ -58,4 +58,4 @@ Get-FileHash -Algorithm SHA256 -LiteralPath 'C:\下载目录\AIBotBridge-0.6.1-l
 
 ## English
 
-Build Windows 0.6.1 with the SDK pinned in global.json, then run the status-once command and isolated public tests as appropriate. The Windows packaging script uses one task directory under `artifacts/scratch/` for the source snapshot, build and archive verification. It copies the checked packages and SHA-256 files to `-OutputDirectory`, or to a new `artifacts/windows-package-<task-id>/` when the option is omitted. It verifies scratch deletion on exit and retries leftovers identified by its task leases on the next run. The script does not deploy or publish the packages. Runtime use starts from Device Center; installation and current UI paths are maintained in the linked installation and feature guides. Windows verification does not establish physical-device or Mac acceptance.
+Build Windows 0.6.1 with the SDK pinned in global.json, then run the status-once command and isolated public tests as appropriate. The Windows packaging script uses one task directory under `artifacts/scratch/` for the source snapshot, build and archive verification. It copies the checked packages and SHA-256 files to `-OutputDirectory`, or to a new `artifacts/windows-package-<task-id>/` when the option is omitted. It verifies scratch deletion on exit and retries leftovers on the next run after the worker and its descendants have exited and the directory identity matches the lease. The script does not deploy or publish the packages. Runtime use starts from Device Center; installation and current UI paths are maintained in the linked installation and feature guides. Windows verification does not establish physical-device or Mac acceptance.

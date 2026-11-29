@@ -1,7 +1,8 @@
-param([switch]$Firmware, [string]$OutputDirectory)
+param([switch]$Firmware, [string]$OutputDirectory, [string]$ScratchDirectory, [switch]$ScratchWorker)
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'release_scratch.ps1')
+if ($ScratchWorker) { Enter-ReleaseScratchWorker $ScratchDirectory }
 $scratchRoot = Join-Path $repoPath 'artifacts\scratch'
 if ($OutputDirectory) {
     $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
@@ -11,33 +12,39 @@ if ($OutputDirectory) {
     }
     if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new output directory' }
 }
-$scratch = New-ReleaseScratch $repoPath
+if (!$ScratchWorker) {
+    $workerArguments = @()
+    if ($Firmware) { $workerArguments += '-Firmware' }
+    if ($OutputDirectory) { $workerArguments += @('-OutputDirectory', $OutputDirectory) }
+    Invoke-ReleaseScratchTask $repoPath $PSCommandPath $workerArguments 'LOCAL_WINDOWS_PACKAGE_OK'
+    return
+}
 Push-Location $repoPath
 try {
     if (!$OutputDirectory) {
-        $OutputDirectory = Join-Path $repoPath ('artifacts\windows-package-' + (Split-Path $scratch.Path -Leaf))
+        $OutputDirectory = Join-Path $repoPath ('artifacts\windows-package-' + (Split-Path $ScratchDirectory -Leaf))
     }
     # The verified source copy is also the source of the publish operation.
-    $verifyArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'verify_release_local.ps1'), '-ScratchDirectory', $scratch.Path)
+    $verifyArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'verify_release_local.ps1'), '-ScratchDirectory', $ScratchDirectory)
     if ($Firmware) { $verifyArguments += '-Firmware' }
     & powershell @verifyArguments
     if ($LASTEXITCODE -ne 0) { throw 'Local verification failed' }
-    $sourceRoot = Join-Path $scratch.Path 'src'
-    $deliverableStage = Join-Path $scratch.Path 'out'
+    $sourceRoot = Join-Path $ScratchDirectory 'src'
+    $deliverableStage = Join-Path $ScratchDirectory 'out'
     function ArtifactName([string]$key,[string]$componentVersion) {
         $name = & python (Join-Path $sourceRoot 'scripts\artifact_names.py') $key $componentVersion
         if ($LASTEXITCODE -ne 0) { throw 'Artifact naming failed' }
         return $name
     }
-    $stage = Join-Path $scratch.Path 'stage'
-    dotnet publish (Join-Path $sourceRoot 'windows-app\AIBotBridge\AIBotBridge.csproj') -c Release -r win-x64 --self-contained false -o $stage
+    $stage = Join-Path $ScratchDirectory 'stage'
+    dotnet publish (Join-Path $sourceRoot 'windows-app\AIBotBridge\AIBotBridge.csproj') -c Release -r win-x64 --self-contained false --disable-build-servers -o $stage
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
     if (Test-Path -LiteralPath (Join-Path $stage 'Assets/DailyArt')) { throw 'Public package must not contain local artwork resources' }
     @{edition='standard';optionalArt=$true;bundledArt=$false;version=(Get-Content (Join-Path $sourceRoot 'VERSION') -Raw).Trim()} |
         ConvertTo-Json | Set-Content (Join-Path $stage 'EDITION.json') -Encoding utf8
     python (Join-Path $sourceRoot 'scripts\collect_distribution_materials.py') windows --stage $stage
     if ($LASTEXITCODE -ne 0) { throw 'Distribution materials failed validation' }
-    & (Join-Path $sourceRoot 'scripts\build_windows_installer.ps1') -StageDirectory $stage -OutputDirectory $deliverableStage -CacheDirectory (Join-Path $repoPath 'artifacts\installer-tools') -ScratchDirectory $scratch.Path
+    & (Join-Path $sourceRoot 'scripts\build_windows_installer.ps1') -StageDirectory $stage -OutputDirectory $deliverableStage -CacheDirectory (Join-Path $repoPath 'artifacts\installer-tools') -ScratchDirectory $ScratchDirectory
     python -c "import pathlib,sys; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import manifest; manifest(pathlib.Path(sys.argv[2]))" $PSScriptRoot $stage
     if ($LASTEXITCODE -ne 0) { throw 'Windows file manifest failed' }
     $version = (Get-Content (Join-Path $sourceRoot 'VERSION') -Raw).Trim()
@@ -48,7 +55,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP creation failed' }
     ((Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($zip)) | Set-Content -LiteralPath ($zip + '.sha256') -Encoding ascii
     # Keep the test profile and packaged Python tool beneath a short task path.
-    $extracted = Join-Path $scratch.Path 'zip'
+    $extracted = Join-Path $ScratchDirectory 'zip'
     python -c "import pathlib,sys,zipfile; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import filesystem_path; archive=zipfile.ZipFile(filesystem_path(pathlib.Path(sys.argv[2]))); archive.extractall(filesystem_path(pathlib.Path(sys.argv[3]))); archive.close()" $PSScriptRoot $zip $extracted
     if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP extraction failed' }
     python -c "import hashlib,pathlib,sys; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import filesystem_path; root=filesystem_path(pathlib.Path(sys.argv[2])); entries=[line.split('  ',1) for line in (root/'FILES.sha256').read_text(encoding='ascii').splitlines()]; assert all(hashlib.sha256((root/name).read_bytes()).hexdigest()==expected for expected,name in entries), 'Extracted archive mismatch'; print('WINDOWS_ARCHIVE_BYTES_OK',len(entries))" $PSScriptRoot $extracted
@@ -86,8 +93,5 @@ try {
     }
     $manifestCount = @(Get-Content -LiteralPath (Join-Path $stage 'FILES.sha256') -Encoding ascii).Count
     $packageZip = Join-Path $OutputDirectory (Split-Path $zip -Leaf)
-} finally {
-    Pop-Location
-    Clear-ReleaseScratch $scratch.Lease
-}
+} finally { Pop-Location }
 Write-Output "LOCAL_WINDOWS_PACKAGE_OK zip=$packageZip files=$manifestCount"

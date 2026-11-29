@@ -1,11 +1,13 @@
-param([switch]$Firmware, [string]$ScratchDirectory)
+param([switch]$Firmware, [string]$ScratchDirectory, [switch]$ScratchWorker)
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'release_scratch.ps1')
-$scratch = $null
+if ($ScratchWorker) { Enter-ReleaseScratchWorker $ScratchDirectory }
 if (!$ScratchDirectory) {
-    $scratch = New-ReleaseScratch $repoPath
-    $ScratchDirectory = $scratch.Path
+    $workerArguments = @()
+    if ($Firmware) { $workerArguments += '-Firmware' }
+    Invoke-ReleaseScratchTask $repoPath $PSCommandPath $workerArguments 'LOCAL_RELEASE_CHECK_OK'
+    return
 }
 $auditPath = Join-Path $ScratchDirectory 'src'
 
@@ -50,7 +52,7 @@ try {
     }
     Push-Location $auditPath
     try {
-        dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release --nologo
+        dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release --nologo --disable-build-servers
         if ($LASTEXITCODE -ne 0) { throw 'Isolated Windows build failed' }
         # Use the console host so PowerShell waits and preserves output/exit codes.
         powershell -NoProfile -File scripts/run_public_self_test.ps1 -BridgeDll .\windows-app\AIBotBridge\bin\Release\net8.0-windows10.0.19041.0\AIBotBridge.dll
@@ -67,16 +69,13 @@ try {
         })
         $sourceManifest | Set-Content -LiteralPath (Join-Path $auditPath 'SOURCE_FILES.sha256') -Encoding utf8
     } finally { Pop-Location }
-    if ($scratch) {
-        $evidence = Join-Path $repoPath ('artifacts\release-verification-' + (Split-Path $scratch.Path -Leaf))
+    if ($ScratchWorker) {
+        $evidence = Join-Path $repoPath ('artifacts\release-verification-' + (Split-Path $ScratchDirectory -Leaf))
         New-Item -ItemType Directory -Path $evidence | Out-Null
         Copy-Item -LiteralPath (Join-Path $auditPath 'SOURCE_FILES.sha256') -Destination $evidence
     }
-} finally {
-    Pop-Location
-    if ($scratch) { Clear-ReleaseScratch $scratch.Lease }
-}
-if ($scratch) {
+} finally { Pop-Location }
+if ($ScratchWorker) {
     Write-Output "LOCAL_RELEASE_CHECK_OK evidence=$evidence firmware=$Firmware"
 } else {
     Write-Output "LOCAL_RELEASE_CHECK_OK snapshot=$auditPath firmware=$Firmware"
