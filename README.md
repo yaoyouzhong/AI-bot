@@ -1,25 +1,17 @@
-# AI-bot
+# AI-bot · 桌面助手与日常看板
 
-**AI 状态，一屏掌握。** AI-bot 是一款搭配电脑使用的桌面 AI 助手，将 AI 任务状态、多平台账户额度和日常信息集中呈现在独立屏幕上，减少来回切换窗口。支持查看 Claude Code / Codex 的工作进度，以及 DeepSeek、智谱、Kimi、MiniMax、阿里百炼等国产模型服务的套餐用量或 API 余额。
+搭配 Windows 或 macOS 桥接，支持 M5Stack TAB5 触控屏和兼容的 ESP8266 小屏。
 
-Windows 和 Mac 桥接 0.6.35 在「模型账号」中分开统计套餐、API 余额和适用的资源包。五家控制台的网页采集已通过模拟验证，真实订阅页面仍待核对。详见[套餐设置](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts)。
+- **任务状态**　查看 Codex、Claude Code 是否在运行、完成或等待输入。
+- **模型额度**　查 DeepSeek 余额，以及智谱 GLM、Kimi、MiniMax、阿里百炼等国产服务的套餐用量或余额。可用项目取决于服务、设备和账号授权。
+- **日常看板**　看时钟、天气、自选股票、音乐和电脑状态。TAB5 还支持日程待办与提醒、每日名画与书法。
 
-工作之外，它也是桌边的时钟与信息看板，按需展示天气、行情、音乐和电脑运行状态。TAB5 还可搭配每日名画、每日书法图库，让屏幕在闲暇时展示艺术作品。
+**[下载安装](DOWNLOADS.md)** · [首次安装图文](docs/FIRST-INSTALL.zh.md) · [看演示](#宣传视频) · [选设备](#选择适合你的桌面屏幕)
 
-[下载与搭配](#下载与搭配) · [宣传视频](#宣传视频) · [完整下载中心](DOWNLOADS.md) · [首次安装图文](docs/FIRST-INSTALL.zh.md) · [更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44) · [English](README.en.md)
+[看全部功能](#能做什么) · [给 Agent 的项目速查](docs/for-agents.md) · [English](README.en.md)
 
-**源码：** [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
-
-**Windows 和 Mac 桥接 0.6.35**　TAB5 升级前会区分消息待核对送达和草稿未同步。仍有未知回执或草稿冲突时，保留草稿并暂停升级。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44)
-
-**TAB5 0.2.324-ui**　首页更新日历、天气和模型卡，Codex 可看周额度剩余和重置进度。天气地点过长时优先显示地名，十二月历用金底红字标出节气。[固件更新](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
-
-搭配桥接 0.6.35，TAB5 可以在气象来源提供相应分指数时显示 PM2.5 等级。积累同地点、同来源、同口径的观测后，可显示近 3 小时气压变化。[查看 TAB5 界面](docs/FEATURES.zh.md#tab5)
-
-**精选图库 2026.2** 更新名画和书法各 366 件的导览、赏析和出处，提供标准版与高清版。[图库下载](docs/GALLERY-PACKS.md)
-
-<p><img src="docs/assets/screens/tab5-companion-savers-headphones-preview.png" width="880" alt="Codex 和戴耳机的 Claude 萌宠屏保预览"></p>
-<sub>两种屏保分别渲染，时钟为演示数据。右侧展示 Claude 工作时的戴耳机形象。<a href="licenses/companion-art/NOTICE.md#native-preview-media">图片来源</a></sub>
+<p><img src="docs/assets/screens/tab5-overview-0324.png" width="760" alt="M5Stack TAB5 原生总览，显示任务进度、Codex 周额度、模型余额、时钟和天气"></p>
+<sub>TAB5 0.2.324-ui 原生界面，使用演示数据。<a href="docs/SCREENSHOTS.md">截图来源</a></sub>
 
 ## 选择适合你的桌面屏幕
 
@@ -77,6 +69,10 @@ AI-bot 由电脑端软件与桌面屏幕配合使用，两类设备按需选择�
 [观看或下载 1080p MP4](https://raw.githubusercontent.com/yaoyouzhong/AI-bot/main/docs/assets/product-intro/AI-bot-overview-20261127.mp4) · [视频与来源](docs/PRODUCT_VIDEO.md)
 
 ## 能做什么
+
+国产服务的配置方式和验证范围见[模型额度设置](docs/DOMESTIC_QUOTA_SETUP.md)。
+
+TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以在电脑上全屏欣赏。
 
 <table>
 <thead><tr><th width="120" nowrap="nowrap">功能</th><th>说明</th></tr></thead>
@@ -140,6 +136,21 @@ AI-bot 由电脑端软件与桌面屏幕配合使用，两类设备按需选择�
 
 </details>
 
+<p><img src="docs/assets/screens/tab5-companion-savers-headphones-preview.png" width="880" alt="Codex 和戴耳机的 Claude 萌宠屏保预览"></p>
+<sub>两种屏保分别渲染，时钟为演示数据。右侧展示 Claude 工作时的戴耳机形象。<a href="licenses/companion-art/NOTICE.md#native-preview-media">图片来源</a></sub>
+
+## 最新更新
+
+**Windows 和 Mac 桥接 0.6.35**　TAB5 升级前会区分消息待核对送达和草稿未同步。仍有未知回执或草稿冲突时，保留草稿并暂停升级。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44)
+
+Windows 和 Mac 桥接 0.6.35 在「模型账号」中分开统计套餐、API 余额和适用的资源包。五家控制台的网页采集已通过模拟验证，真实订阅页面仍待核对。详见[套餐设置](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts)。
+
+**TAB5 0.2.324-ui**　首页更新日历、天气和模型卡，Codex 可看周额度剩余和重置进度。天气地点过长时优先显示地名，十二月历用金底红字标出节气。[固件更新](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
+
+搭配桥接 0.6.35，TAB5 可以在气象来源提供相应分指数时显示 PM2.5 等级。积累同地点、同来源、同口径的观测后，可显示近 3 小时气压变化。[查看 TAB5 界面](docs/FEATURES.zh.md#tab5)
+
+**精选图库 2026.2** 更新名画和书法各 366 件的导览、赏析和出处，提供标准版与高清版。[图库下载](docs/GALLERY-PACKS.md)
+
 ## 下载与搭配
 
 <!-- downloads:start -->
@@ -181,6 +192,8 @@ Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查
 [首次添加设备短片](docs/ONBOARDING_VIDEO.md)：Windows 接入入口与 Mac USB 配对路径。
 
 ## 更多资料
+
+**源码：** [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
 
 - **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **数据与隐私：** [数据来源](docs/DATA_SOURCES.md) · [额度趋势统计边界](docs/QUOTA_TRENDS.md)。活动统计提取本地状态与 Token 元数据，账户额度来自厂商接口，两者分开统计。

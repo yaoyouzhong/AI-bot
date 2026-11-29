@@ -22,5 +22,5 @@
 | Daily Painting · standard | 2026.2 (package 2026.11.12.1) | [Download · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-painting-standard-2026.11.12.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) |
 | Daily Painting · complete HD | 2026.2 (package 2026.11.12.1) | [Download · 2.93 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#painting) |
 
-[Illustrated first install](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md) · [English quick start](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/INSTALL.zh.md#english-quick-start) · [Artwork collections](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-PACKS.md)
+[English quick start](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/QUICKSTART.en.md) · [Illustrated guide (中文)](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md) · [Artwork collections](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-PACKS.md)
 <!-- downloads:end -->
