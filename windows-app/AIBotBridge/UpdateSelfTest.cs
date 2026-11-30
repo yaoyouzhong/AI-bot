@@ -37,11 +37,13 @@ internal static class UpdateSelfTest
     }
     private static async Task CheckDesktopDownloadAsync()
     {
-        const string name = "AI-bot-bridge-v0.6.28-windows-x64-setup.exe";
+        const string version = "0.6.35";
+        const string internalVersion = "0.6.32-weather.20261126";
+        const string name = "AI-bot-bridge-v" + version + "-windows-x64-setup.exe";
         byte[] bytes = new byte[32045638];
         bytes[0] = (byte)'M'; bytes[1] = (byte)'Z';
         string hash = Convert.ToHexString(SHA256.HashData(bytes));
-        string catalog = JsonSerializer.Serialize(new[] { Release("bridge","0.6.28",name,bytes,productTag:"v0.6.28",digest:"sha256:"+hash.ToLowerInvariant()) });
+        string catalog = JsonSerializer.Serialize(new[] { Release("bridge",version,name,bytes,productTag:"v1.0.44",digest:"sha256:"+hash.ToLowerInvariant()) });
         int ranges = 0, checksumRequests = 0;
         var handler = new Handler();
         handler.Reply = (request, _) => {
@@ -60,15 +62,28 @@ internal static class UpdateSelfTest
         };
         using var service = new UpdateService(handler);
         await service.CheckAsync(default);
-        var downloaded = await service.DownloadAsync(service.Available["bridge"], "0.6.27", null, default);
+        var release = service.Available["bridge"];
+        var installed = new UpdateDevice("bridge","AI-bot",internalVersion,"运行中",true,"bridge","打开安装程序");
+        Check(UpdateService.PreparationBlocked(installed,release) is null &&
+            UpdateService.SameTarget(installed,installed,release),
+            "Internal Windows bridge version did not qualify for the newer official installer");
+        Check(UpdateService.PreparationBlocked(installed with {Version="0.6.35-weather.20261126"},release) == "已是最新版本",
+            "A same-base release must remain blocked");
+        Check(UpdateService.PreparationBlocked(installed with {Version="0.6.36-preview"},release) == "当前版本较新，保留现有版本",
+            "A newer internal bridge must not be downgraded");
+        Check(UpdateService.PreparationBlocked(installed with {Version="0.6.32-weather..20261126"},release) is not null,
+            "Malformed internal bridge version was accepted");
+        Check(UpdateService.PreparationBlocked(installed,release with {Checksums=null}) is not null,
+            "Internal bridge bypassed the installer checksum requirement");
+        var downloaded = await service.DownloadAsync(release, internalVersion, null, default);
         downloaded.VerifyUnchanged();
         Check(ranges == 4 && checksumRequests==1, "Initial installer transfer or checksum verification failed");
         using var reopened = new UpdateService(new Handler { Reply=handler.Reply });
         await reopened.CheckAsync(default);
-        var cached=await reopened.DownloadAsync(reopened.Available["bridge"],"0.6.27",null,default);
+        var cached=await reopened.DownloadAsync(reopened.Available["bridge"],internalVersion,null,default);
         Check(cached.File==downloaded.File && ranges==4 && checksumRequests==1, "Restart did not prefer the verified cached installer");
         using(var changed=File.OpenWrite(cached.File)){changed.WriteByte(0);}
-        var repaired=await reopened.DownloadAsync(reopened.Available["bridge"],"0.6.27",null,default);
+        var repaired=await reopened.DownloadAsync(reopened.Available["bridge"],internalVersion,null,default);
         repaired.VerifyUnchanged();
         Check(ranges==8 && checksumRequests==2, "Damaged installer was not downloaded and verified again");
     }

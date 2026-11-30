@@ -44,7 +44,7 @@ public enum BridgeKeychain {
     }
     public static func allowed(_ account: String) -> Bool {
         if ["qwen", "kimi", "minimax", "deepseek", "zhipu", "stepfun", "baidu", "xiaomi"].contains(where: { account == "domestic-provider-v1-" + $0 }) { return true }
-        if ["pairing-token", "tab5-pairing-v1", "tab5-private-v1", "deepseek-api-key-v1", "tab5-mac-unlock-v1"].contains(account) { return true }
+        if ["domestic-provider-v1-xiaomi-api", "pairing-token", "tab5-pairing-v1", "tab5-private-v1", "deepseek-api-key-v1", "tab5-mac-unlock-v1"].contains(account) { return true }
         let prefix = "qweather-api-key-v1:"
         guard account.hasPrefix(prefix) else { return false }
         let host = String(account.dropFirst(prefix.count))

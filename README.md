@@ -64,9 +64,9 @@ AI-bot 由电脑端软件与桌面屏幕配合使用，两类设备按需选择�
 
 11 月 27 日版（2 分 08 秒）更新了 TAB5 额度、天气实况、电脑状态、行情、总览、会话提醒和十二月历画面。0:49 可看新版总览，1:39 可看金底红字节气徽章，1:51 起仍可看电脑端全屏欣赏莫奈《睡莲》和苏轼《黄州寒食诗帖》。
 
-<a href="https://raw.githubusercontent.com/yaoyouzhong/AI-bot/main/docs/assets/product-intro/AI-bot-overview-20261127.mp4"><img src="docs/assets/product-intro/AI-bot-cover.png" width="560" alt="播放 AI-bot 产品视频"></a>
+https://github.com/user-attachments/assets/37675bb2-ba13-4d87-bf98-5132362f7dc2
 
-[观看或下载 1080p MP4](https://raw.githubusercontent.com/yaoyouzhong/AI-bot/main/docs/assets/product-intro/AI-bot-overview-20261127.mp4) · [视频与来源](docs/PRODUCT_VIDEO.md)
+[独立观看](https://github.com/yaoyouzhong/AI-bot/issues/8#issuecomment-7235115480) · [下载 1080p 原版](https://raw.githubusercontent.com/yaoyouzhong/AI-bot/main/docs/assets/product-intro/AI-bot-overview-20261127.mp4) · [视频与来源](docs/PRODUCT_VIDEO.md)
 
 ## 能做什么
 
@@ -141,13 +141,13 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 ## 最新更新
 
-**Windows 和 Mac 桥接 0.6.35**　TAB5 升级前会区分消息待核对送达和草稿未同步。仍有未知回执或草稿冲突时，保留草稿并暂停升级。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44)
+**Windows 和 Mac 桥接 0.6.36**　小米 MiMo 个人 Token Plan 新增官方 API 额度查询，在「模型账号 → 小米 MiMo」中可选择官方 API 或网页登录。Windows 更新中心也能识别内部测试版的版本后缀，完成正式安装包校验后进入升级确认。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 
-Windows 和 Mac 桥接 0.6.35 在「模型账号」中分开统计套餐、API 余额和适用的资源包。五家控制台的网页采集已通过模拟验证，真实订阅页面仍待核对。详见[套餐设置](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts)。
+MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费周期显示额度，包含年付套餐。额度查询已通过模拟测试，真实订阅和设备显示待有账号后核验。[套餐设置](docs/DOMESTIC_QUOTA_SETUP.md)
 
 **TAB5 0.2.324-ui**　首页更新日历、天气和模型卡，Codex 可看周额度剩余和重置进度。天气地点过长时优先显示地名，十二月历用金底红字标出节气。[固件更新](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
 
-搭配桥接 0.6.35，TAB5 可以在气象来源提供相应分指数时显示 PM2.5 等级。积累同地点、同来源、同口径的观测后，可显示近 3 小时气压变化。[查看 TAB5 界面](docs/FEATURES.zh.md#tab5)
+搭配桥接 0.6.35 或更高版本，TAB5 可以在气象来源提供相应分指数时显示 PM2.5 等级。积累同地点、同来源、同口径的观测后，可显示近 3 小时气压变化。[查看 TAB5 界面](docs/FEATURES.zh.md#tab5)
 
 **精选图库 2026.2** 更新名画和书法各 366 件的导览、赏析和出处，提供标准版与高清版。[图库下载](docs/GALLERY-PACKS.md)
 
@@ -158,8 +158,8 @@ Windows 和 Mac 桥接 0.6.35 在「模型账号」中分开统计套餐、API �
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.35 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/AI-bot-bridge-v0.6.35-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/SHA256SUMS.txt) |
-| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.35 | [下载 · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/AI-bot-bridge-v0.6.35-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.36 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/AI-bot-bridge-v0.6.36-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/SHA256SUMS.txt) |
+| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.36 | [下载 · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/AI-bot-bridge-v0.6.36-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/SHA256SUMS.txt) |
 | ESP8266 小屏 · 首刷／升级通用 | 0.5.8 | [下载 · 384 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) |
 | TAB5 · 出厂系统首次安装 | 0.2.324-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/AI-bot-tab5-0.2.324-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/SHA256SUMS.txt) |
 | TAB5 · 已有 AI-bot 升级 | 0.2.324-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/AI-bot-tab5-0.2.324-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/SHA256SUMS.txt) |

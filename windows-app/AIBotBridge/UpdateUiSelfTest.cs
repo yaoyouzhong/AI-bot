@@ -10,11 +10,12 @@ internal static class UpdateUiSelfTest
         byte[] package=UpdateSelfTest.Zip(new(){["VERSION"]="0.6.0"u8.ToArray(),["firmware.bin"]=firmware});
         string name="AI-bot-0.6.0-firmware-materials.zip",hash=Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant();
         byte[] installer="MZ offline test fixture"u8.ToArray();
-        string installerName="AIBotBridge-0.5.1-setup-win-x64.exe";
+        const string installedBridge="0.6.32-weather.20261126", releasedBridge="0.6.35", bridgeTag="v1.0.44";
+        string installerName=$"AI-bot-bridge-v{releasedBridge}-windows-x64-setup.exe";
         string installerHash=Convert.ToHexString(SHA256.HashData(installer)).ToLowerInvariant();
         string releases=JsonSerializer.Serialize(new[]{UpdateSelfTest.Release("esp8266","0.6.0",name,package),
             UpdateSelfTest.Release("tab5","0.2.133-ui","TAB5-upgrade-0.2.133-ui.zip",[]),
-            UpdateSelfTest.Release("bridge","0.5.1",installerName,installer),
+            UpdateSelfTest.Release("bridge",releasedBridge,installerName,installer,productTag:bridgeTag),
             UpdateSelfTest.Release("gallery","2026.11.01","AI-bot-gallery-painting-standard-2026.11.01.zip",[1])});
         string installedPath=Path.Combine(GalleryPack.Root,"painting","PACK.json");
         Directory.CreateDirectory(Path.GetDirectoryName(installedPath)!);
@@ -29,14 +30,14 @@ internal static class UpdateUiSelfTest
             if (path.EndsWith(installerName)) Interlocked.Increment(ref installerRequests);
             if(hold&&path.EndsWith("SHA256SUMS.txt"))await waiting.Task.WaitAsync(token);
             byte[] data=path.EndsWith("SHA256SUMS.txt")
-                ?Encoding.UTF8.GetBytes(path.Contains("/bridge-v")?installerHash+"  "+installerName+"\n":hash+"  "+name+"\n")
+                ?Encoding.UTF8.GetBytes(path.Contains($"/{bridgeTag}/")?installerHash+"  "+installerName+"\n":hash+"  "+name+"\n")
                 :path.EndsWith(".zip")?package:path.EndsWith(".exe")?(badInstaller?installer.Select((b,i)=>i==0?(byte)(b^0xff):b).ToArray():installer):Encoding.UTF8.GetBytes(releases);
             return new(HttpStatusCode.OK){Content=new ByteArrayContent(data)};
         };
         var clock=new UpdateSelfTest.Clock();
         using var service=new UpdateService(handler,clock);
         var (manager,esp)=EspUpdateSelfTest.Fixture();EspUpdateSelfTest.Usb(manager,"0.5.0");
-        UpdateDevice[] devices=[new("bridge","电脑端 AI-bot","0.5.1","运行中",true,"bridge","安装程序"),new("tab","M5Stack TAB5","0.2.131-ui","在线",true,"upgrade-tab5","在设备上确认安装"),UpdateDevice.From(esp,manager.View(esp))];
+        UpdateDevice[] devices=[new("bridge","电脑端 AI-bot",releasedBridge,"运行中",true,"bridge","安装程序"),new("tab","M5Stack TAB5","0.2.131-ui","在线",true,"upgrade-tab5","在设备上确认安装"),UpdateDevice.From(esp,manager.View(esp))];
         int handoffs=0;string? target=null;
         using var form=new UpdateCenterForm(()=>devices,(d,p)=>{p.VerifyUnchanged();target=d.Id;if(d.Component=="bridge")return Task.FromResult(false);handoffs++;return Task.FromResult(true);},service);
         form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.ShowInTaskbar=false;
@@ -57,7 +58,7 @@ internal static class UpdateUiSelfTest
         await Wait(()=>Volatile.Read(ref catalogRequests)>requestsBeforeFocus&&checkButton.Enabled);
         if(Volatile.Read(ref catalogRequests)!=requestsBeforeFocus+1)throw new Exception("Opening with a stale catalog did not check exactly once");
         string? SelectedName()=>grid.CurrentRow?.Cells[0].Value?.ToString();
-        devices[0]=devices[0] with {Version="0.5.0"};
+        devices[0]=devices[0] with {Version=installedBridge};
         using(var focused=new UpdateCenterForm(()=>devices,(_,_)=>Task.FromResult(true),service)){
             focused.StartPosition=FormStartPosition.Manual;focused.Location=new(-30000,-30000);focused.ShowInTaskbar=false;focused.Show();
             var list=(DataGridView)focused.Controls.Find("updates",true).Single();
@@ -107,6 +108,8 @@ internal static class UpdateUiSelfTest
         if(!openedGallery||target is not null)throw new Exception("Gallery action went to the device installer instead of gallery management");
         form.FocusUpdate("bridge");
         await Wait(()=>action.Enabled&&SelectedName()==devices[0].Name);
+        if(action.Text!="一键升级"||grid.CurrentRow?.Cells[3].Value?.ToString()!="有更新")
+            throw new Exception("Internal bridge did not expose the one-click official upgrade");
         async Task ConfirmDesktop(bool approve,bool escape=false) {
             int prompts=0;
             using var timer=new System.Windows.Forms.Timer { Interval=25 };
@@ -116,7 +119,7 @@ internal static class UpdateUiSelfTest
                 prompts++;
                 var labels=Descendants(dialog).OfType<Label>().Select(l=>l.Text).ToArray();
                 if(action.Enabled||target is not null||state.Text!="安装包已校验，等待确认安装。"||
-                    !labels.Any(t=>t.Contains("0.5.0")&&t.Contains("0.5.1"))||
+                    !labels.Any(t=>t.Contains(installedBridge)&&t.Contains(releasedBridge))||
                     !labels.Any(t=>t.Contains("自动打开"))||
                     ((Button)dialog.AcceptButton!).Text!="安装并重启"||((Button)dialog.CancelButton!).Text!="稍后")
                     throw new Exception("Verified installer confirmation must show versions, restart details and explicit actions before handoff");
@@ -172,7 +175,7 @@ internal static class UpdateUiSelfTest
         Console.WriteLine("ALIGNMENT-PASS WinUpgradeConfirmedAfterVerification");
         Console.WriteLine("ALIGNMENT-PASS WinUpgradeVerifiedCacheReuse");
         using(var capture=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(capture,new(Point.Empty,form.Size));capture.Save(Path.Combine(directory,"installer-cancelled.png"));}
-        devices[0]=devices[0] with {Version="0.5.1"};
+        devices[0]=devices[0] with {Version=releasedBridge};
         // Use row identities from here on: available rows can move as the device reconnects.
         void Select(string name){
             var row=grid.Rows.Cast<DataGridViewRow>().Single(r=>r.Cells[0].Value?.ToString()==name);

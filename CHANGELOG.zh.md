@@ -2,6 +2,17 @@
 
 本文件记录项目的重要变更。
 
+## 0.6.36 - 2026-11-29
+
+### Windows 和 Apple Silicon Mac
+
+- **用 `tp-` Key 查询小米 MiMo 个人 Token Plan 额度。** 打开「模型账号 → 小米 MiMo」，可选择「官方 API」或「网页登录」。两种来源各自保留上次成功结果。API 按实际套餐周期显示额度和重置时间，支持年付套餐。[配置指南](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/DOMESTIC_QUOTA_SETUP.md)
+- MiMo 额度查询和设备状态传递已通过模拟测试。真实订阅查询和设备显示待有账号后核验。
+
+### Windows
+
+- **内部测试版可以一键升级到较新的正式版。** 更新中心可识别本机版本的测试后缀，校验安装包后进入安装确认。
+
 ## 0.6.35 - 2026-11-27
 
 ### Windows 和 Apple Silicon Mac

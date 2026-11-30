@@ -26,6 +26,7 @@ sealed partial class DomesticQuotaService
 
     internal bool SelectedIsPlan(string provider) => Product(provider) is { Length: > 0 } p && CodingPlanSources.IsPlan(p);
     internal bool SupportsSelectedApi(string provider) => SupportsOfficialApi(provider)
+        && (provider != "xiaomi" || XiaomiUsesApi)
         && (provider != "zhipu" || Product(provider) == "coding")
         && (provider != "stepfun" || Product(provider) == "wallet")
         && (provider != "baidu" || Product(provider) == "package");
@@ -34,6 +35,7 @@ sealed partial class DomesticQuotaService
     {
         if (!SelectedIsPlan(provider)) return null;
         var snapshot = Snapshot;
+        if (provider == "xiaomi") return XiaomiDisplay(snapshot, DateTimeOffset.UtcNow);
         var value = snapshot.Plans.GetValueOrDefault(CodingPlanSources.Key(provider, Product(provider)));
         if (value != null) return value;
         var legacy = LegacyDisplayCache.ParseDomestic(JsonSerializer.SerializeToElement(snapshot, new JsonSerializerOptions { IncludeFields = true }));
@@ -42,7 +44,6 @@ sealed partial class DomesticQuotaService
             "qwen" when Product(provider) == "token" => legacy.Alibaba,
             "kimi" => legacy.Kimi,
             "minimax" => legacy.MiniMax,
-            "xiaomi" => XiaomiQuota.Snapshot(snapshot.XiaomiPlanPct, snapshot.XiaomiFetchedAt, snapshot.XiaomiPlanResetAt, snapshot.XiaomiPlanWindowSeconds),
             _ => null
         };
     }
@@ -109,6 +110,21 @@ sealed partial class DomesticQuotaAuthForm
             using var image = new Bitmap(form.Width, form.Height);
             form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
             image.Save(Path.Combine(directory, $"{provider}-{scale:0.00}.png"));
+            if (provider == "xiaomi")
+            {
+                if (!form._xiaomiSource.Visible || form._miniMaxKeyPanel.Visible)
+                    throw new InvalidOperationException("MiMo defaults to Web login.");
+                service.Value.SelectXiaomiSource(api: true);
+                form.ConfigureProviderDisplay(ProviderById(provider));
+                form.PerformLayout();
+                var sourceBounds = new Rectangle(form.PointToClient(form._xiaomiSource.PointToScreen(Point.Empty)), form._xiaomiSource.Size);
+                if (!form.ClientRectangle.Contains(sourceBounds) || form._xiaomiSource.SelectedIndex != 1
+                    || !form._miniMaxKeyPanel.Visible || !form._miniMaxApiKey.UseSystemPasswordChar)
+                    throw new InvalidOperationException("MiMo API source or masked credentials missing.");
+                form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
+                image.Save(Path.Combine(directory, $"xiaomi-api-{scale:0.00}.png"));
+                service.Value.SelectXiaomiSource(api: false);
+            }
             form.Hide();
         }
         var status = SessionActivityReader.Capture() with { DomesticQuotas = new AIBotBridge.DomesticQuotaSnapshot(null, null, null, null, Zhipu: service.Value.Plan("zhipu")) };
@@ -125,6 +141,8 @@ sealed partial class DomesticQuotaAuthForm
     }
 
     readonly ComboBox _productChoice = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, AccessibleName = "统计内容" };
+    readonly Label _xiaomiSourceLabel = new() { Text = "额度来源", AutoSize = true, Margin = new Padding(12, 5, 8, 0), Visible = false };
+    readonly ComboBox _xiaomiSource = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 128, AccessibleName = "小米额度来源", Visible = false };
     readonly Label _planSummary = new() { AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 8, 0, 0) };
     FlowLayoutPanel? _productRow;
     int _planCaptureGeneration = -1;
@@ -135,6 +153,21 @@ sealed partial class DomesticQuotaAuthForm
         _productRow = new() { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 8, 0, 0) };
         _productRow.Controls.Add(new Label { Text = "统计内容", AutoSize = true, Margin = new Padding(0, 5, 12, 0) });
         _productRow.Controls.Add(_productChoice);
+        _xiaomiSource.Items.AddRange(["网页登录", "官方 API"]);
+        _productRow.Controls.Add(_xiaomiSourceLabel);
+        _productRow.Controls.Add(_xiaomiSource);
+        _xiaomiSource.SelectionChangeCommitted += async (_, _) =>
+        {
+            if (_activeProvider?.Id != "xiaomi" || _xiaomiSource.SelectedIndex < 0) return;
+            try { _service.SelectXiaomiSource(_xiaomiSource.SelectedIndex == 1); }
+            catch (IOException)
+            {
+                _xiaomiSource.SelectedIndex = _service.XiaomiUsesApi ? 1 : 0;
+                _status.Text = "未能保存额度来源，请重试。";
+                return;
+            }
+            await SelectProvider(ProviderById("xiaomi"));
+        };
         header.Controls.Add(_productRow, 0, 3); header.SetColumnSpan(_productRow, 2);
         header.Controls.Add(_planSummary, 0, 4); header.SetColumnSpan(_planSummary, 2);
         _productChoice.SelectionChangeCommitted += async (_, _) =>
@@ -160,11 +193,18 @@ sealed partial class DomesticQuotaAuthForm
             _productChoice.Items.Clear(); _productChoice.Items.AddRange(products);
             _productChoice.SelectedItem = products.FirstOrDefault(p => p.Id == _service.Product(provider.Id));
             if (_productRow != null) _productRow.Visible = products.Length > 0;
+            _xiaomiSourceLabel.Visible = _xiaomiSource.Visible = provider.Id == "xiaomi";
+            _xiaomiSource.SelectedIndex = _service.XiaomiUsesApi ? 1 : 0;
             _miniMaxKeyPanel.Visible = _service.SupportsSelectedApi(provider.Id);
             if (provider.Id == "zhipu" && _service.SelectedIsPlan(provider.Id))
             {
                 _miniMaxApiKey.PlaceholderText = "智谱个人版 Coding Plan API Key；留空测试已保存 Key";
                 _providerState.Text = "个人版套餐可保存 Key 查询；团队版请登录对应的用量页。";
+            }
+            else if (provider.Id == "xiaomi" && _service.XiaomiUsesApi)
+            {
+                _miniMaxApiKey.PlaceholderText = "个人 Token Plan 的 tp- Key";
+                _providerState.Text = "使用个人版套餐专用 Key 查询 Credits。";
             }
             else if (_service.SelectedIsPlan(provider.Id) && provider.Id is not ("minimax" or "kimi"))
                 _providerState.Text = "登录官方套餐用量页读取已用比例；真实订阅账号待验证。";
@@ -179,6 +219,18 @@ sealed partial class DomesticQuotaAuthForm
         _planSummary.Visible = _service.SelectedIsPlan(_activeProvider.Id);
         if (!_planSummary.Visible) return;
         var plan = _service.Plan(_activeProvider.Id);
+        if (_activeProvider.Id == "xiaomi" && _service.XiaomiUsesApi)
+        {
+            _planSummary.Text = plan switch
+            {
+                null => "此 Key 尚无 API 额度记录。",
+                { PlanPercent: null } => "上个 API 周期已结束，请刷新额度。",
+                _ => CodingPlanPage.Summary(plan)
+                    + (_service.RefreshHealth.Failed("xiaomi") || DateTimeOffset.UtcNow - plan.UpdatedAt > TimeSpan.FromMinutes(6)
+                        ? " 缓存数据，等待更新。" : "")
+            };
+            return;
+        }
         _planSummary.Text = CodingPlanPage.Summary(plan)
             + (plan != null && (_service.RefreshHealth.Failed(_activeProvider.Id) || DateTimeOffset.UtcNow - plan.UpdatedAt > TimeSpan.FromMinutes(6)) ? " 缓存数据，等待更新。" : "");
     }

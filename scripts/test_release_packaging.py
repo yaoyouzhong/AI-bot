@@ -1,5 +1,6 @@
 """Packaging boundaries: reject corrupt/incomplete sets and stale release notes."""
 import hashlib
+import os
 import shutil
 from pathlib import Path
 import subprocess
@@ -121,6 +122,325 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(guides[0].get('Condition'), "'$(LocalArt)' == 'true'")
         verifier = (ROOT / 'scripts/verify_release_local.ps1').read_text(encoding='utf-8')
         self.assertIn("$_ -notlike 'docs/art-guides/*'", verifier)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows PowerShell and file locking required')
+    def test_windows_release_scratch_lifecycle(self):
+        artifacts = ROOT / 'artifacts'
+        artifacts.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='release-scratch-test-', dir=artifacts) as directory:
+            fixture = Path(directory)
+            probe = fixture / 'verify.ps1'
+            probe.write_text(r'''param([string]$Helper, [string]$FixtureRoot)
+$ErrorActionPreference = 'Stop'
+. $Helper
+
+$kept = Join-Path $FixtureRoot 'artifacts/accepted'
+New-Item -ItemType Directory -Path $kept -Force | Out-Null
+Set-Content (Join-Path $kept 'installer.zip') 'preserved package'
+Set-Content (Join-Path $kept 'acceptance.json') 'preserved acceptance'
+$before = @(Get-Content -LiteralPath (Join-Path $kept 'installer.zip'), (Join-Path $kept 'acceptance.json') -Raw)
+
+$active = New-ReleaseScratch $FixtureRoot
+$abandoned = New-ReleaseScratch $FixtureRoot
+$unowned = Join-Path (Split-Path $abandoned.Path) 'w-aaaaaaaaaaaa'
+New-Item -ItemType Directory -Path $unowned | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $abandoned.Path 'unpacked') | Out-Null
+Set-Content (Join-Path $abandoned.Path 'unpacked/fixture.txt') 'interrupted task'
+$longPath = '\\?\' + $abandoned.Path + '\' + (('deep-' + ('x' * 55) + '\') * 4)
+[IO.Directory]::CreateDirectory($longPath) | Out-Null
+[IO.File]::WriteAllText(($longPath + 'test.log'), 'long path left by self-test')
+[IO.File]::SetAttributes(($longPath + 'test.log'), [IO.FileAttributes]::ReadOnly)
+$abandonedLease = $abandoned.Lease.Name
+$abandoned.Lease.Dispose()
+
+$next = New-ReleaseScratch $FixtureRoot
+if (!(Test-Path -LiteralPath $active.Path) -or !(Test-Path -LiteralPath $unowned) -or
+    (Test-Path -LiteralPath $abandoned.Path) -or (Test-Path -LiteralPath $abandonedLease)) {
+    throw 'Retry did not preserve the active and unrelated directories or remove the abandoned task'
+}
+$nextLease = $next.Lease.Name
+try {
+    Set-Content (Join-Path $next.Path 'build.txt') 'failed task'
+    throw 'fixture build failure'
+} catch {
+    if ($_.Exception.Message -ne 'fixture build failure') { throw }
+} finally {
+    Clear-ReleaseScratch $next.Lease
+}
+if ((Test-Path -LiteralPath $next.Path) -or (Test-Path -LiteralPath $nextLease)) {
+    throw 'Failed build left its scratch directory or lease'
+}
+
+$activeLease = $active.Lease.Name
+$lockedFile = [IO.File]::Open((Join-Path $active.Path 'locked.txt'), 'CreateNew', 'ReadWrite', 'None')
+$cleanupFailed = $false
+try {
+    Clear-ReleaseScratch $active.Lease
+} catch {
+    $cleanupFailed = $true
+} finally {
+    $lockedFile.Dispose()
+}
+if (!$cleanupFailed -or !(Test-Path -LiteralPath $active.Path) -or !(Test-Path -LiteralPath $activeLease)) {
+    throw 'A blocked cleanup did not retain its lease for retry'
+}
+$retry = New-ReleaseScratch $FixtureRoot
+$retryLease = $retry.Lease.Name
+Clear-ReleaseScratch $retry.Lease
+if ((Test-Path -LiteralPath $active.Path) -or (Test-Path -LiteralPath $activeLease) -or
+    (Test-Path -LiteralPath $retry.Path) -or (Test-Path -LiteralPath $retryLease)) {
+    throw 'Task cleanup did not complete after the lock was released'
+}
+$after = @(Get-Content -LiteralPath (Join-Path $kept 'installer.zip'), (Join-Path $kept 'acceptance.json') -Raw)
+if (Compare-Object $before $after) { throw 'Cleanup changed the accepted package or evidence' }
+''', encoding='ascii')
+            result = subprocess.run(
+                ['powershell', '-NoProfile', '-File', str(probe),
+                 str(ROOT / 'scripts/release_scratch.ps1'), str(fixture)],
+                capture_output=True, text=True, timeout=45,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('RELEASE_SCRATCH_CLEAN_OK', result.stdout)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows Job Objects required')
+    def test_windows_release_scratch_preserves_running_descendant_after_interruption(self):
+        import signal
+        import time
+
+        artifacts = ROOT / 'artifacts'
+        artifacts.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='release-scratch-worker-', dir=artifacts) as directory:
+            fixture = Path(directory)
+            helper = ROOT / 'scripts/release_scratch.ps1'
+            shell = ['powershell', '-NoProfile', '-NonInteractive']
+            supervisor = fixture / 'supervisor.ps1'
+            supervisor.write_text(r'''param([string]$Fixture, [string]$Helper, [string]$ScratchDirectory, [switch]$ScratchWorker)
+$ErrorActionPreference = 'Stop'
+. $Helper
+if (!$ScratchWorker) {
+    Invoke-ReleaseScratchTask $Fixture $PSCommandPath @('-Fixture', $Fixture, '-Helper', $Helper) 'WORKER_OK'
+    return
+}
+Enter-ReleaseScratchWorker $ScratchDirectory
+Set-Content -LiteralPath (Join-Path $ScratchDirectory 'input') 'checked input'
+Set-Content -LiteralPath (Join-Path $Fixture 'task-path') $ScratchDirectory
+Set-Content -LiteralPath (Join-Path $Fixture 'worker-pid') $PID
+& powershell -NoProfile -NonInteractive -File (Join-Path $Fixture 'consumer.ps1') $Fixture $ScratchDirectory
+Write-Output 'WORKER_OK fixture'
+''', encoding='ascii')
+            (fixture / 'consumer.ps1').write_text(r'''param([string]$Fixture, [string]$ScratchDirectory)
+$ErrorActionPreference = 'Stop'
+Set-Content -LiteralPath (Join-Path $Fixture 'consumer-pid') $PID
+$deadline = [DateTime]::UtcNow.AddSeconds(45)
+while (!(Test-Path -LiteralPath (Join-Path $Fixture 'resume')) -and [DateTime]::UtcNow -lt $deadline) {
+    Start-Sleep -Milliseconds 50
+}
+$received = Get-Content -LiteralPath (Join-Path $ScratchDirectory 'input')
+Set-Content -LiteralPath (Join-Path $Fixture 'result') $received
+''', encoding='ascii')
+            retry = fixture / 'retry.ps1'
+            retry.write_text(r'''param([string]$Fixture, [string]$Helper)
+$ErrorActionPreference = 'Stop'
+. $Helper
+$next = New-ReleaseScratch $Fixture
+Clear-ReleaseScratch $next.Lease
+''', encoding='ascii')
+
+            def wait_for_text(name):
+                path = fixture / name
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    try:
+                        value = path.read_text(encoding='ascii').strip()
+                        if value:
+                            return value
+                    except (FileNotFoundError, PermissionError):
+                        pass
+                    time.sleep(0.05)
+                self.fail(f'Timed out waiting for {name}')
+
+            def run_retry():
+                return subprocess.run([*shell, '-File', str(retry), str(fixture), str(helper)],
+                                      check=True, capture_output=True, text=True, timeout=15)
+
+            with subprocess.Popen([*shell, '-File', str(supervisor), '-Fixture', str(fixture), '-Helper', str(helper)],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+                try:
+                    consumer = int(wait_for_text('consumer-pid'))
+                    worker = int(wait_for_text('worker-pid'))
+                    task = Path(wait_for_text('task-path'))
+                    lease = task.with_suffix('.lease')
+                    process.kill()
+                    process.wait(timeout=10)
+                    os.kill(worker, signal.SIGTERM)
+                    first_retry = run_retry()
+                    self.assertIn('worker group is still active', first_retry.stdout)
+                    self.assertTrue(lease.is_file())
+                    self.assertEqual((task / 'input').read_text().strip(), 'checked input')
+                    (fixture / 'resume').touch()
+                    self.assertEqual(wait_for_text('result'), 'checked input')
+                    subprocess.run([*shell, '-Command',
+                                    f'$p = Get-Process -Id {consumer} -ErrorAction SilentlyContinue; '
+                                    'if ($p) { $p | Wait-Process -Timeout 10 -ErrorAction Stop }; exit 0'],
+                                   check=True, timeout=15)
+                    run_retry()
+                    self.assertFalse(task.exists())
+                    self.assertFalse(lease.exists())
+                finally:
+                    (fixture / 'resume').touch()
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait(timeout=10)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows directory identity required')
+    def test_windows_release_scratch_preserves_replaced_directory(self):
+        artifacts = ROOT / 'artifacts'
+        artifacts.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='release-scratch-identity-', dir=artifacts) as directory:
+            fixture = Path(directory)
+            probe = fixture / 'verify.ps1'
+            probe.write_text(r'''param([string]$Fixture, [string]$Helper)
+$ErrorActionPreference = 'Stop'
+. $Helper
+$old = New-ReleaseScratch $Fixture
+$lease = $old.Lease.Name
+$old.Lease.Dispose()
+$original = Join-Path $Fixture 'original'
+if ((Split-Path $old.Path) -ne (Join-Path $Fixture 'artifacts\scratch')) { throw 'Unexpected fixture path' }
+[IO.Directory]::Move($old.Path, $original)
+[IO.Directory]::CreateDirectory($old.Path) | Out-Null
+$replacement = Join-Path $old.Path 'keep.txt'
+Set-Content -LiteralPath $replacement 'unrelated directory'
+$next = New-ReleaseScratch $Fixture
+Clear-ReleaseScratch $next.Lease
+if (!(Test-Path -LiteralPath $lease) -or !(Test-Path -LiteralPath $original) -or
+    (Get-Content -LiteralPath $replacement) -ne 'unrelated directory') {
+    throw 'Cleanup removed a directory that no longer matches its lease'
+}
+''', encoding='ascii')
+            result = subprocess.run(
+                ['powershell', '-NoProfile', '-NonInteractive', '-File', str(probe), str(fixture),
+                 str(ROOT / 'scripts/release_scratch.ps1')],
+                capture_output=True, text=True, timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('directory identity changed', result.stdout)
+
+    @unittest.skipUnless(sys.platform in ('darwin', 'linux'), 'POSIX shell and file locking required')
+    def test_macos_release_scratch_lifecycle(self):
+        import fcntl
+        from macos_release_scratch import lease_claim, scratch_root
+
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory).resolve()
+            root = scratch_root(repo)
+            output = repo / 'candidate'
+            accepted = repo / 'accepted.zip'
+            accepted.write_bytes(b'kept release')
+            evidence = repo / 'acceptance.json'
+            evidence.write_bytes(b'kept evidence')
+            fixture = repo / 'task.sh'
+            fixture.write_text(
+                'set -eu\n'
+                'test "$1" = --scratch-task\n'
+                'mkdir -p "$2/swift" "$2/unpacked"\n'
+                'printf package > "$2/unpacked/sample"\n'
+                'if [ "$FAIL_TASK" = 1 ]; then exit 17; fi\n'
+                'mkdir "$3"; cp "$2/unpacked/sample" "$3/"\n',
+                encoding='ascii',
+            )
+            command = [sys.executable, str(ROOT / 'scripts/macos_release_scratch.py'),
+                       str(repo), str(fixture), str(output)]
+            active = root / 'mac-aaaaaaaaaaaa'
+            active.mkdir()
+            unowned = root / 'mac-bbbbbbbbbbbb'
+            unowned.mkdir()
+            abandoned = root / 'mac-cccccccccccc'
+            abandoned.mkdir()
+            (abandoned / 'external.zip').symlink_to(accepted)
+            abandoned.with_suffix('.lease').write_bytes(lease_claim(abandoned.lstat()))
+            impostor = root / 'mac-dddddddddddd'
+            impostor.mkdir()
+            impostor_lease = impostor.with_suffix('.lease')
+            impostor_lease.write_bytes(lease_claim(unowned.lstat()))
+            protected = root / 'mac-eeeeeeeeeeee'
+            protected.symlink_to(repo, target_is_directory=True)
+            protected_lease = protected.with_suffix('.lease')
+            protected_lease.write_bytes(lease_claim(protected.lstat()))
+            alias = repo / 'alias'
+            alias.symlink_to(root, target_is_directory=True)
+            rejected = subprocess.run([*command[:-1], str(alias / 'output')], capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn('Release output must be outside scratch', rejected.stderr)
+            self.assertFalse((root / 'output').exists())
+
+            with active.with_suffix('.lease').open('wb') as lease:
+                fcntl.flock(lease, fcntl.LOCK_EX)
+                lease.write(lease_claim(active.lstat()))
+                lease.flush()
+                for fail, expected_exit in ((True, 17), (False, 0)):
+                    result = subprocess.run(
+                        command, env={**os.environ, 'FAIL_TASK': str(int(fail))},
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, expected_exit, result.stderr)
+                    self.assertIn('MAC_RELEASE_SCRATCH_CLEAN_OK', result.stdout)
+                    self.assertEqual(set(root.iterdir()), {
+                        unowned, active, active.with_suffix('.lease'),
+                        impostor, impostor_lease, protected, protected_lease,
+                    })
+                    self.assertEqual(output.exists(), not fail)
+            self.assertEqual((output / 'sample').read_bytes(), b'package')
+            self.assertEqual(accepted.read_bytes(), b'kept release')
+            self.assertEqual(evidence.read_bytes(), b'kept evidence')
+
+    @unittest.skipUnless(sys.platform in ('darwin', 'linux'), 'POSIX shell and file locking required')
+    def test_macos_release_scratch_recovers_after_supervisor_interruption(self):
+        import time
+        from macos_release_scratch import scratch_root
+
+        def wait_until(check):
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if check():
+                    return
+                time.sleep(0.02)
+            self.fail('Timed out waiting for the interrupted task fixture')
+
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory).resolve()
+            root = scratch_root(repo)
+            ready, release, done = (repo / name for name in ('ready', 'release', 'done'))
+            slow = repo / 'slow.sh'
+            slow.write_text(
+                'set -eu\n'
+                'echo "$2" > "$3/ready"\n'
+                'until [ -f "$3/release" ]; do sleep 0.02; done\n'
+                'touch "$3/done"\n',
+                encoding='ascii',
+            )
+            fast = repo / 'fast.sh'
+            fast.write_text('exit 0\n', encoding='ascii')
+            runner = [sys.executable, str(ROOT / 'scripts/macos_release_scratch.py'), str(repo)]
+            process = subprocess.Popen([*runner, str(slow), str(repo)], stdout=subprocess.DEVNULL)
+            try:
+                wait_until(lambda: ready.exists() and ready.stat().st_size > 0)
+                interrupted = Path(ready.read_text().strip())
+                self.assertEqual(interrupted.parent, root)
+                lease = interrupted.with_suffix('.lease')
+                process.kill()
+                process.wait(timeout=10)
+                subprocess.run([*runner, str(fast), str(repo)], check=True, capture_output=True, timeout=10)
+                self.assertEqual(set(root.iterdir()), {interrupted, lease})
+            finally:
+                release.touch()
+                process.wait(timeout=10)
+                wait_until(done.exists)
+            # The final child may still be exiting just after creating done.
+            def recovered():
+                subprocess.run([*runner, str(fast), str(repo)], check=True, capture_output=True, timeout=10)
+                return not any(root.iterdir())
+            wait_until(recovered)
 
     def seed(self, directory):
         for name in ("AIBotBridge-0.1.0-setup-win-x64.exe",

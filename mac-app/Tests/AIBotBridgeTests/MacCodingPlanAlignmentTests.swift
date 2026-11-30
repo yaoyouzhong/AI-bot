@@ -1,6 +1,7 @@
 import XCTest
 import AppKit
 import WebKit
+import MacKeychainSupport
 @testable import AIBotBridge
 
 final class MacCodingPlanAlignmentTests: XCTestCase {
@@ -324,5 +325,471 @@ final class MacCodingPlanAlignmentTests: XCTestCase {
         XCTAssertThrowsError(try MacDomesticPlanPage.parse("tencent",mode:"coding",rows:invalid))
         store.markDomesticContentStale("tencent",mode:"coding",generation:generation)
         XCTAssertEqual(store.domesticContentSnapshot("tencent",mode:"coding")?.weeklyPercent,20)
+    }
+}
+
+// All MiMo API traffic and credential storage in these tests are synthetic.
+// The real settings window, bridge service, cache and device mapping are used.
+extension MacCodingPlanAlignmentTests {
+    private final class MiMoFixture {
+        var now = ISO8601DateFormatter().date(from:"2026-06-01T12:00:00Z")!
+        var saved: Data?
+        var writes = 0
+        var requests: [URLRequest] = []
+        var code = 200
+        var networkFailure = false
+        var body = MiMoFixture.payload()
+        var duringRequest: (() async throws -> Void)?
+        static func payload(total: Int = 1250, used: Int = 500, remaining: Int = 750,
+                            start: String = "2026-01-01 00:00:00", end: String = "2027-01-01 00:00:00") -> Data {
+            try! JSONSerialization.data(withJSONObject:[
+                "object":"token_plan",
+                "quota":["total_credits":total,"used_credits":used,"remaining_credits":remaining],
+                "period":["start_at":start,"end_at":end]
+            ])
+        }
+        func service(_ store: MacDataStore, _ prefs: UserDefaults) -> MacDomesticQuotaService {
+            MacDomesticQuotaService(store:store,defaults:prefs,readMiMoCredential:{ account in
+                XCTAssertEqual(account,MacDomesticQuotaService.mimoAccount)
+                try BridgeKeychain.Request(operation:"read",account:account).validate()
+                return self.saved
+            },saveMiMoCredential:{ account,bytes in
+                XCTAssertEqual(account,MacDomesticQuotaService.mimoAccount)
+                try BridgeKeychain.Request(operation:"save",account:account,value:bytes).validate()
+                self.saved = bytes; self.writes += 1
+            },mimoTransport:{ request in
+                self.requests.append(request)
+                let body = self.body, code = self.code
+                let hook = self.duringRequest; self.duringRequest = nil
+                try await hook?()
+                if self.networkFailure { throw URLError(.notConnectedToInternet) }
+                return (body,HTTPURLResponse(url:request.url!,statusCode:code,httpVersion:nil,
+                                             headerFields:code == 302 ? ["Location":"https://example.invalid/"]:nil)!)
+            },clock:{ self.now })
+        }
+        func value(_ store: MacDataStore) -> DomesticProviderQuotaSnapshot? {
+            store.snapshot(now:now).domesticQuotas?.xiaomi
+        }
+        func activate(_ store: MacDataStore, _ service: MacDomesticQuotaService) async throws {
+            store.selectDomesticContent("xiaomi",mode:"api")
+            try await service.saveCredential(.init(mode:"api",key:"tp-fixture-one"),provider:"xiaomi")
+        }
+        func web(_ store: MacDataStore, used: Int = 25) throws {
+            let gen = store.selectDomesticContent("xiaomi",mode:"console")
+            let data = Data("{\"data\":{\"totalCredits\":100,\"usedCredits\":\(used)}}".utf8)
+            let value = try MacDomesticSources.parse("xiaomi",mode:"console",bytes:data,now:now)
+            XCTAssertTrue(store.updateDomesticContent(value,provider:"xiaomi",mode:"console",generation:gen))
+        }
+    }
+    @MainActor func testMiMoPersonalKeyQuery() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        let window = MacDomesticQuotaWindow(service:service,store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false); window.selectContentMode("api")
+        let field = try mimoKeyField(window)
+        field.stringValue = "tp-fixture-one"
+        await window.saveCredential()
+        XCTAssertTrue(field.stringValue.isEmpty)
+        XCTAssertTrue(window.accountSummary.contains("40.0%"))
+        XCTAssertTrue(window.accountSummary.contains("365 天"))
+        XCTAssertEqual(fixture.writes,1)
+        let saved = try JSONDecoder().decode(MacDomesticCredential.self,from:XCTUnwrap(fixture.saved))
+        XCTAssertEqual(saved.key,"tp-fixture-one")
+        XCTAssertEqual(fixture.requests.count,1)
+        let request = try XCTUnwrap(fixture.requests.first)
+        XCTAssertEqual(request.url?.absoluteString,"https://token-plan-cn.xiaomimimo.com/v1/platform/token_plan")
+        XCTAssertEqual(request.httpMethod,"GET"); XCTAssertNil(request.httpBody)
+        XCTAssertFalse(request.httpShouldHandleCookies)
+        XCTAssertEqual(request.value(forHTTPHeaderField:"Authorization"),"Bearer tp-fixture-one")
+        XCTAssertEqual(fixture.value(store)?.planPercent,40)
+        XCTAssertFalse(String(describing:prefs.dictionaryRepresentation()).contains("tp-fixture-one"))
+        let diagnostic = await service.diagnostic(provider:"xiaomi")
+        XCTAssertTrue(diagnostic.contains("已更新"))
+    }
+    // Offline counterpart of the live personal-subscription comparison.
+    // Both responses are independently specified synthetic samples of one
+    // subscription, not captures of a real account or a live console login.
+    @MainActor func testMiMoPersonalSubscriptionConsoleParity() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        let window = MacDomesticQuotaWindow(service:service,store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false)
+        window.selectContentMode("console")
+        let browser = MacDomesticBrowser(provider:"xiaomi",store:store,persistent:false,contentMode:"console",
+            captureEnabled:{store.selectedDomesticMode("xiaomi") == "console"},note:{_ in})
+        defer { browser.stop() }
+        let console = Data(#"{"code":0,"data":{"usage":{"items":[{"name":"compensation_total_token","percent":0.8},{"name":"total_token","percent":0.375,"used":600,"limit":1600,"cycleStartAt":"2026-06-01T08:00:00+08:00","cycleEndAt":"2026-07-01T08:00:00+08:00"}]}}}"#.utf8)
+        let expectedEnd = try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-07-01T00:00:00Z"))
+        let formatter = DateFormatter(); formatter.dateFormat = "MM-dd HH:mm"
+        let expectedReset = "重置 " + formatter.string(from:expectedEnd)
+        browser.receive(status:200,bytes:console,now:fixture.now,
+            url:URL(string:"https://platform.xiaomimimo.com/api/v1/tokenplan/usage")!)
+        let web = try XCTUnwrap(fixture.value(store))
+        XCTAssertEqual(web.planPercent,37.5)
+        XCTAssertEqual(web.planResetsAt,expectedEnd)
+        XCTAssertEqual(web.planWindowSeconds,30*86400)
+        XCTAssertTrue(window.accountSummary.contains("37.5%"))
+        XCTAssertTrue(window.accountSummary.contains(expectedReset))
+
+        window.selectContentMode("api")
+        XCTAssertNil(fixture.value(store))
+        XCTAssertFalse(window.accountSummary.contains("37.5%"))
+        XCTAssertFalse(window.accountSummary.contains(expectedReset))
+        fixture.body = MiMoFixture.payload(total:1600,used:600,remaining:1000,
+            start:"2026-06-01 00:00:00",end:"2026-07-01 00:00:00")
+        fixture.duringRequest = {
+            await MainActor.run {
+                XCTAssertEqual(window.selectedContentMode,"api")
+                XCTAssertTrue(window.accountStatus.contains("正在查询"))
+                XCTAssertFalse(window.accountSummary.contains("37.5%"))
+                XCTAssertFalse(window.accountSummary.contains(expectedReset))
+            }
+        }
+        let field = try mimoKeyField(window)
+        field.stringValue = "tp-fixture-one"
+        await window.saveCredential()
+        XCTAssertEqual(fixture.requests.count,1)
+        XCTAssertEqual(fixture.requests.first?.value(forHTTPHeaderField:"Authorization"),"Bearer tp-fixture-one")
+        let api = try XCTUnwrap(fixture.value(store))
+        XCTAssertEqual(api.planPercent,37.5)
+        XCTAssertEqual(api.planResetsAt,expectedEnd)
+        XCTAssertEqual(api.planPercent,web.planPercent)
+        XCTAssertEqual(api.planResetsAt,web.planResetsAt)
+        XCTAssertEqual(api.planWindowSeconds,web.planWindowSeconds)
+        XCTAssertTrue(window.accountSummary.contains("37.5%"))
+        XCTAssertTrue(window.accountSummary.contains(expectedReset))
+        XCTAssertTrue(window.accountSummary.contains("30 天"))
+
+        window.selectContentMode("console")
+        XCTAssertEqual(fixture.value(store)?.planPercent,web.planPercent)
+        XCTAssertEqual(fixture.value(store)?.planResetsAt,expectedEnd)
+        XCTAssertTrue(window.accountSummary.contains(expectedReset))
+        window.selectContentMode("api")
+        XCTAssertEqual(fixture.value(store)?.planPercent,api.planPercent)
+        XCTAssertEqual(fixture.value(store)?.planResetsAt,expectedEnd)
+        XCTAssertTrue(window.accountSummary.contains(expectedReset))
+        XCTAssertEqual(fixture.requests.count,1)
+    }
+    @MainActor private func mimoKeyField(_ window: MacDomesticQuotaWindow) throws -> NSSecureTextField {
+        func fields(_ view: NSView) -> [NSSecureTextField] {
+            (view as? NSSecureTextField).map { [$0] } ?? view.subviews.flatMap(fields)
+        }
+        return try XCTUnwrap(fields(XCTUnwrap(window.window?.contentView)).first { $0.placeholderString?.contains("tp-") == true })
+    }
+    @MainActor func testMiMoRejectsInvalidKeys() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        let window = MacDomesticQuotaWindow(service:service,store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false); window.selectContentMode("api")
+        let field = try mimoKeyField(window)
+        for bad in ["sk-fixture","ttp-fixture","","tp-","tp-fake\r\na: b","tp-中文","tp-x!"," tp-x"] {
+            field.stringValue = bad
+            await window.saveCredential()
+            XCTAssertTrue(window.accountStatus.contains("Key") || window.accountStatus.contains("凭据"))
+            do {
+                try await service.saveCredential(.init(mode:"api",key:bad),provider:"xiaomi")
+                XCTFail("Invalid Key accepted")
+            } catch {}
+            XCTAssertThrowsError(try MacDomesticSources.request("xiaomi",.init(mode:"api",key:bad)))
+            await service.refreshMiMo()
+        }
+        XCTAssertEqual(fixture.writes,0); XCTAssertTrue(fixture.requests.isEmpty)
+        XCTAssertNil(fixture.value(store))
+    }
+    @MainActor func testMiMoFailureKeepsSelectedCache() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try fixture.web(store); try await fixture.activate(store,service)
+        await service.refreshMiMo()
+        let initial = try XCTUnwrap(fixture.value(store))
+        let window = MacDomesticQuotaWindow(service:service,store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false)
+        XCTAssertTrue(window.accountSummary.contains("40.0%"))
+        fixture.networkFailure = true
+        await window.refreshSelectedMiMo()
+        XCTAssertTrue(window.accountStatus.contains("网络"))
+        XCTAssertTrue(window.accountSummary.contains("40.0%"))
+        XCTAssertEqual(fixture.value(store)?.planPercent,40)
+        var diagnostic = await service.diagnostic(provider:"xiaomi")
+        XCTAssertTrue(diagnostic.contains("网络"))
+        fixture.networkFailure = false
+        fixture.body = MiMoFixture.payload(total:100,used:90,remaining:10)
+        for code in [401,403,302,502] {
+            fixture.code = code
+            let count = fixture.requests.count
+            await window.refreshSelectedMiMo()
+            XCTAssertEqual(window.selectedContentMode,"api")
+            XCTAssertTrue(window.accountSummary.contains("40.0%"))
+            XCTAssertTrue(window.accountStatus.contains("HTTP"))
+            XCTAssertEqual(fixture.requests.count,count+1)
+            XCTAssertEqual(store.selectedDomesticMode("xiaomi"),"api")
+            XCTAssertEqual(fixture.value(store)?.planPercent,40)
+            XCTAssertEqual(fixture.value(store)?.updatedAt,initial.updatedAt)
+            XCTAssertEqual(fixture.value(store)?.stale,true)
+            diagnostic = await service.diagnostic(provider:"xiaomi")
+            XCTAssertTrue(diagnostic.contains("HTTP \(code)"))
+            XCTAssertTrue(diagnostic.contains("保留"))
+        }
+    }
+    func testMiMoRateLimitAndRecovery() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service); await service.refreshMiMo()
+        fixture.code = 429; await service.refreshMiMo()
+        let count = fixture.requests.count
+        fixture.code = 200; fixture.body = MiMoFixture.payload(total:100,used:60,remaining:40)
+        fixture.now = fixture.now.addingTimeInterval(299)
+        await service.refreshMiMo()
+        XCTAssertEqual(fixture.requests.count,count)
+        XCTAssertEqual(fixture.value(store)?.planPercent,40)
+        let diagnostic = await service.diagnostic(provider:"xiaomi")
+        XCTAssertTrue(diagnostic.contains("限流"))
+        fixture.now = fixture.now.addingTimeInterval(1)
+        await service.refreshMiMo()
+        XCTAssertEqual(fixture.requests.count,count+1)
+        XCTAssertEqual(fixture.value(store)?.planPercent,60)
+        XCTAssertEqual(fixture.value(store)?.stale,false)
+    }
+    func testMiMoCompensationZeroAndOveruse() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service)
+        for (total,used,left,expected) in [(1250,500,750,40.0),(100,0,100,0.0),(100,120,0,100.0)] {
+            fixture.body = MiMoFixture.payload(total:total,used:used,remaining:left)
+            await service.refreshMiMo()
+            XCTAssertEqual(fixture.value(store)?.planPercent,expected)
+        }
+    }
+    func testMiMoAnnualPeriodOnDeviceStatus() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service); await service.refreshMiMo()
+        let end = ISO8601DateFormatter().date(from:"2027-01-01T00:00:00Z")!
+        let reader = SessionActivityReader(metadata:MacActivitySampler(scan:{ _ in MacActivityTotals() }))
+        let device = reader.capture(extras:store.deviceSnapshot(now:fixture.now))
+        XCTAssertEqual(device.domesticQuotas?.xiaomi?.planResetsAt,end)
+        XCTAssertEqual(device.domesticQuotas?.xiaomi?.planWindowSeconds,365*86400)
+        let esp = try JSONSerialization.jsonObject(with:JSONEncoder().encode(device)) as! [String:Any]
+        let quotas = try XCTUnwrap(esp["domesticQuotas"] as? [String:Any])
+        // ESP status uses the same subscription snapshot; TAB5 additionally maps
+        // the exact UTC end and full cycle length to its existing wire fields.
+        let espMiMo = try XCTUnwrap(quotas["xiaomi"] as? [String:Any])
+        XCTAssertEqual(espMiMo["planPercent"] as? Double,40)
+        XCTAssertEqual(espMiMo["planWindowSeconds"] as? Int64,365*86400)
+        let packet = try MacTab5Protocol.snapshot(device,device:"001122334455",session:"fixture",sequence:1,command:nil)
+        let data = try XCTUnwrap(try MacTab5Protocol.object(packet)["data"] as? [String:Any])
+        let rows = try XCTUnwrap(data["quotaDetails"] as? [[String:Any]])
+        let mimo = try XCTUnwrap(rows.first { $0["id"] as? String == "xiaomi" })
+        XCTAssertEqual(mimo["planPercent"] as? Double,40)
+        XCTAssertEqual(mimo["planResetEpoch"] as? Int64,Int64(end.timeIntervalSince1970))
+        XCTAssertEqual(mimo["planWindowSeconds"] as? Int64,365*86400)
+        XCTAssertEqual(mimo["billingMode"] as? String,"subscription")
+    }
+    func testMiMoMalformedSamplesPreserveCache() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service); await service.refreshMiMo()
+        let old = try XCTUnwrap(fixture.value(store))
+        let raw = String(decoding:fixture.body,as:UTF8.self)
+        let samples = [Data("{}".utf8), Data("{".utf8),
+                       Data(raw.replacingOccurrences(of:"total_credits",with:"unknown").utf8),
+                       Data(raw.replacingOccurrences(of:"remaining_credits",with:"unknown").utf8),
+                       Data(raw.replacingOccurrences(of:"used_credits",with:"unknown").utf8),
+                       Data(raw.replacingOccurrences(of:"end_at",with:"unknown").utf8),
+                       MiMoFixture.payload(total:0,used:0,remaining:0),
+                       MiMoFixture.payload(total:100,used:-1,remaining:101),
+                       MiMoFixture.payload(remaining:749),
+                       MiMoFixture.payload(end:"2027-02-30 00:00:00"),
+                       MiMoFixture.payload(end:"2026-05-01 00:00:00"),
+                       MiMoFixture.payload(start:"2026-07-01 00:00:00"),
+                       MiMoFixture.payload(start:"2027-01-02 00:00:00")]
+        for sample in samples {
+            fixture.body = sample
+            await service.refreshMiMo()
+            XCTAssertEqual(fixture.value(store)?.planPercent,old.planPercent)
+            XCTAssertEqual(fixture.value(store)?.planResetsAt,old.planResetsAt)
+            XCTAssertEqual(fixture.value(store)?.updatedAt,old.updatedAt)
+            XCTAssertEqual(fixture.value(store)?.stale,true)
+        }
+    }
+    @MainActor func testMiMoExpiryHidesProgressButKeepsHistory() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service); await service.refreshMiMo()
+        let old = try XCTUnwrap(fixture.value(store)), end = try XCTUnwrap(old.planResetsAt)
+        let window = MacDomesticQuotaWindow(service:service,store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false)
+        XCTAssertTrue(window.accountSummary.contains("40.0%"))
+        fixture.now = end
+        XCTAssertNil(fixture.value(store)?.planPercent)
+        XCTAssertNil(fixture.value(store)?.planResetsAt)
+        XCTAssertNil(fixture.value(store)?.planWindowSeconds)
+        XCTAssertEqual(fixture.value(store)?.updatedAt,old.updatedAt)
+        XCTAssertEqual(fixture.value(store)?.stale,true)
+        XCTAssertTrue(window.accountSummary.contains("上个 API 周期已结束"))
+        XCTAssertFalse(window.accountSummary.contains("40.0%"))
+        XCTAssertFalse(window.accountSummary.contains("重置"))
+        XCTAssertEqual(store.snapshot(now:end.addingTimeInterval(-1)).domesticQuotas?.xiaomi?.planPercent,40)
+        XCTAssertNil(store.deviceSnapshot(now:end).domesticQuotas?.xiaomi?.planResetsAt)
+    }
+    @MainActor func testMiMoNewPeriodRestoresDisplay() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service); await service.refreshMiMo()
+        fixture.now = try XCTUnwrap(fixture.value(store)?.planResetsAt)
+        XCTAssertNil(fixture.value(store)?.planPercent)
+        let window = MacDomesticQuotaWindow(service:service,store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false)
+        XCTAssertTrue(window.accountSummary.contains("上个 API 周期已结束"))
+        fixture.body = MiMoFixture.payload(total:100,used:10,remaining:90,start:"2027-01-01 00:00:00",end:"2027-02-01 00:00:00")
+        await window.refreshSelectedMiMo()
+        XCTAssertTrue(window.accountSummary.contains("10.0%"))
+        XCTAssertTrue(window.accountSummary.contains("31 天"))
+        XCTAssertTrue(window.accountSummary.contains("重置"))
+        XCTAssertFalse(window.accountSummary.contains("上个 API 周期已结束"))
+        XCTAssertEqual(fixture.value(store)?.planPercent,10)
+        XCTAssertEqual(fixture.value(store)?.planResetsAt,ISO8601DateFormatter().date(from:"2027-02-01T00:00:00Z"))
+        XCTAssertEqual(fixture.value(store)?.planWindowSeconds,31*86400)
+        XCTAssertEqual(fixture.value(store)?.stale,false)
+    }
+    @MainActor func testMiMoDefaultWebAndUnconfiguredAPIWindow() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let legacy = try MacDomesticSources.parse("xiaomi",mode:"console",bytes:Data(#"{"data":{"totalCredits":100,"usedCredits":25}}"#.utf8),now:fixture.now)
+        store.updateDomestic(legacy)
+        let window = MacDomesticQuotaWindow(service:fixture.service(store,prefs),store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false)
+        XCTAssertEqual(window.selectedContentMode,"console")
+        XCTAssertEqual(window.selectedContentLabels,["网页登录","官方 API"])
+        XCTAssertFalse(window.credentialVisible)
+        XCTAssertTrue(window.accountSummary.contains("25.0%"))
+        let view = try XCTUnwrap(window.window?.contentView)
+        func preview(_ name: String, height: CGFloat) throws {
+            window.window?.setContentSize(NSSize(width:940,height:height))
+            view.layoutSubtreeIfNeeded()
+            let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in:view.bounds))
+            view.cacheDisplay(in:view.bounds,to:bitmap)
+            XCTAssertGreaterThan(bitmap.pixelsWide,0)
+            let png = try XCTUnwrap(bitmap.representation(using:.png,properties:[:]))
+            try png.write(to:URL(fileURLWithPath:NSTemporaryDirectory()).appendingPathComponent(name))
+        }
+        try preview("aibot-mac-mimo-web-preview.png",height:620)
+        window.selectContentMode("api")
+        XCTAssertTrue(window.credentialVisible)
+        XCTAssertTrue(window.credentialPlaceholder?.contains("tp-") == true)
+        XCTAssertFalse(window.accountSummary.contains("25.0%"))
+        XCTAssertTrue(window.accountStatus.contains("个人 Token Plan"))
+        XCTAssertNil(fixture.value(store))
+        try preview("aibot-mac-mimo-api-preview.png",height:800)
+        let field = try mimoKeyField(window)
+        XCTAssertFalse(field.isHidden)
+        XCTAssertGreaterThan(field.bounds.width,0)
+        XCTAssertTrue(view.bounds.contains(field.convert(field.bounds,to:view)))
+        window.selectContentMode("console")
+        XCTAssertTrue(window.accountSummary.contains("25.0%"))
+        XCTAssertFalse(window.credentialVisible)
+    }
+    func testMiMoSourcesRestoreAfterRestart() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try fixture.web(store); try await fixture.activate(store,service); await service.refreshMiMo()
+        store.selectDomesticContent("xiaomi",mode:"console")
+        XCTAssertEqual(fixture.value(store)?.planPercent,25)
+        store.selectDomesticContent("xiaomi",mode:"api")
+        XCTAssertEqual(fixture.value(store)?.planPercent,40)
+        let restored = MacDataStore(defaults:prefs), restoredService = fixture.service(restored,prefs)
+        XCTAssertEqual(restored.selectedDomesticMode("xiaomi"),"api")
+        XCTAssertEqual(fixture.value(restored)?.planPercent,40)
+        await restoredService.refreshMiMo()
+        XCTAssertEqual(fixture.value(restored)?.planPercent,40)
+        restored.selectDomesticContent("xiaomi",mode:"console")
+        XCTAssertEqual(fixture.value(restored)?.planPercent,25)
+    }
+    func testMiMoLateAPIResponseCannotReplaceCache() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try fixture.web(store); try await fixture.activate(store,service); await service.refreshMiMo()
+        fixture.body = MiMoFixture.payload(total:100,used:80,remaining:20)
+        fixture.duringRequest = {
+            store.selectDomesticContent("xiaomi",mode:"console")
+            XCTAssertEqual(fixture.value(store)?.planPercent,25)
+        }
+        await service.refreshMiMo()
+        XCTAssertEqual(fixture.value(store)?.planPercent,25)
+        store.selectDomesticContent("xiaomi",mode:"api")
+        XCTAssertEqual(fixture.value(store)?.planPercent,40)
+    }
+    @MainActor func testMiMoLateWebResponseCannotReplaceCache() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try fixture.web(store)
+        let browser = MacDomesticBrowser(provider:"xiaomi",store:store,persistent:false,contentMode:"console",
+            captureEnabled:{store.selectedDomesticMode("xiaomi") == "console"},note:{_ in})
+        defer { browser.stop() }
+        try await fixture.activate(store,service); await service.refreshMiMo()
+        let url = URL(string:"https://platform.xiaomimimo.com/api/v1/tokenplan/usage")!
+        browser.receive(status:200,bytes:Data(#"{"data":{"totalCredits":100,"usedCredits":95}}"#.utf8),now:fixture.now,url:url)
+        XCTAssertEqual(fixture.value(store)?.planPercent,40)
+        store.selectDomesticContent("xiaomi",mode:"console")
+        // Even switching back cannot resurrect a capture from an older generation.
+        browser.receive(status:200,bytes:Data(#"{"data":{"totalCredits":100,"usedCredits":95}}"#.utf8),now:fixture.now,url:url)
+        XCTAssertEqual(fixture.value(store)?.planPercent,25)
+    }
+    func testMiMoKeyRotationRejectsLateResponse() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service); await service.refreshMiMo()
+        fixture.body = MiMoFixture.payload(total:100,used:90,remaining:10)
+        fixture.duringRequest = {
+            try await service.saveCredential(.init(mode:"api",key:"tp-fixture-two"),provider:"xiaomi")
+            XCTAssertNil(fixture.value(store))
+        }
+        await service.refreshMiMo()
+        XCTAssertNil(fixture.value(store))
+        fixture.body = MiMoFixture.payload(total:100,used:15,remaining:85)
+        await service.refreshMiMo()
+        XCTAssertEqual(fixture.requests.last?.value(forHTTPHeaderField:"Authorization"),"Bearer tp-fixture-two")
+        XCTAssertEqual(fixture.value(store)?.planPercent,15)
+    }
+    @MainActor func testMiMoManualAndBackgroundRefreshUseSelectedSource() async throws {
+        _ = NSApplication.shared
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try fixture.web(store); try await fixture.activate(store,service)
+        let window = MacDomesticQuotaWindow(service:service,store:store,defaults:prefs,loadPages:false,clock:{fixture.now})
+        defer { window.stop(); window.window?.close() }
+        window.selectProvider("xiaomi",userAction:false)
+        await window.refreshSelectedMiMo()
+        XCTAssertTrue(window.accountSummary.contains("40.0%"))
+        fixture.body = MiMoFixture.payload(total:100,used:60,remaining:40)
+        await service.refresh()
+        XCTAssertTrue(window.accountSummary.contains("60.0%"))
+        let count = fixture.requests.count
+        window.selectContentMode("console")
+        await window.refreshSelectedMiMo(); await service.refresh()
+        XCTAssertEqual(fixture.requests.count,count)
+        XCTAssertTrue(window.accountSummary.contains("25.0%"))
+        let browser = MacDomesticBrowser(provider:"xiaomi",store:store,persistent:false,contentMode:"console",
+            captureEnabled:{store.selectedDomesticMode("xiaomi") == "console"},note:{_ in})
+        defer { browser.stop() }
+        browser.receive(status:200,bytes:Data(#"{"data":{"totalCredits":100,"usedCredits":35}}"#.utf8),now:fixture.now,
+                        url:URL(string:"https://platform.xiaomimimo.com/api/v1/tokenplan/usage")!)
+        XCTAssertTrue(window.accountSummary.contains("35.0%"))
+        window.selectContentMode("api")
+        XCTAssertTrue(window.accountSummary.contains("60.0%"))
     }
 }
