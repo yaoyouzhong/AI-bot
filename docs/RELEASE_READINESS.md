@@ -65,7 +65,7 @@ python scripts/check_public_content.py --self-test
 python scripts/check_public_content.py --history
 ```
 
-脚本将当前可提交源码复制到新的 `artifacts/release-check-*`，不带原有 bin/obj/.pio、Git 历史或私有缓存。Windows Release 从副本还原依赖并编译；`--self-test-public` 在初始化前选择空白测试用户目录，屏蔽 Windows 凭据和厂商环境密钥，再执行空状态页面及合成数据回归。仅合成 LAN 测试使用随机 loopback 端口；不启动托盘、串口、真实授权窗口，也不调用运行实例的退出信号。构建仍使用本机 SDK/包管理器，不是完全封闭的容器环境。
+脚本将当前可提交源码复制到 `artifacts/scratch/w-*/src`，不带原有 bin/obj/.pio、Git 历史或私有缓存。Windows Release 从副本还原依赖并编译；`--self-test-public` 在初始化前选择空白测试用户目录，屏蔽 Windows 凭据和厂商环境密钥，再执行空状态页面及合成数据回归。仅合成 LAN 测试使用随机 loopback 端口；不启动托盘、串口、真实授权窗口，也不调用运行实例的退出信号。构建仍使用本机 SDK/包管理器，不是完全封闭的容器环境。单独运行验证脚本时，源码摘要清单保留在 `artifacts/release-verification-w-*/SOURCE_FILES.sha256`，脚本清理任务目录后才报告成功。
 
 本次证据：
 

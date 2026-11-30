@@ -80,6 +80,7 @@ internal static class PublicSelfTest
         Tab5PinSelfTest.Run(Path.Combine(Environment.CurrentDirectory,"artifacts","public-tab5-pin"));
         ComputerControlSelfTest.Run(Path.Combine(Environment.CurrentDirectory,"artifacts","public-computer-control"));
         Task.Run(Tab5Service.WirelessBootSelfTestAsync).GetAwaiter().GetResult();
+        Task.Run(XiaomiPlanApiSelfTest.RunAsync).GetAwaiter().GetResult();
         Console.WriteLine("PUBLIC_SELF_TEST_OK fresh profile, empty pages, fixture regressions; no real credentials, USB or production bridge");
     }
 }

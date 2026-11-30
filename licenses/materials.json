@@ -43,6 +43,7 @@
     "toolchain-xtensa": "2.100300.220621"
   },
   "sourceAssets": {
+    "docs/assets/product-intro/github-social-preview.png": "3ff56060bf167c34b1f5822ececf92e789001dfe9e19d25c8a73bc9ea42d295c",
     "docs/assets/screens/tab5-calendar-0324.png": "06c58634933bfbadcda43ed48e3f87b495bfd7b70c21737dd62815b914ee55df",
     "docs/assets/screens/tab5-dialogue-claude-0324.png": "47b3a38217af1941288a9a28ce0c6bb2d11b26d42226017fe3360c2fd6b68cd3",
     "docs/assets/screens/tab5-dialogue-codex-0324.png": "4320eed0dc9790e305aa1fb3b6d63df913a454dc2e4c303b89681adef6b7b2fa",

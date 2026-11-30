@@ -66,8 +66,11 @@ AIBOT_MAC_SIGN_MODE=fixed AIBOT_MAC_SIGN_IDENTITY='<40 位证书指纹>' \
   bash scripts/package_macos.sh artifacts/<新候选目录>
 ```
 
+Mac 打包在 `artifacts/scratch/mac-*/` 下用同一个任务目录运行 Swift 测试、构建、归档和解包验证。测试通过的 ZIP 与 SHA-256 文件输出到命令指定的新目录。成功和失败退出时都清理任务目录并确认消失，中断遗留仅在下次运行核对目录身份和锁、确认没有活跃进程后清理；未知目录与符号链接目标不跟随。单独运行 `build_macos_app.sh` 使用相同的清理流程，应用保留在指定输出位置。发布原包与验收记录保存在正式归档位置。
+
 - 迁移：使用已公开的临时签名旧包，保持原安装位置，通过内置更新装入固定签名候选。旧版本可能没有迁移说明，应在对应发布说明同时解释：重启后仅补办确实失效的系统权限，钥匙串确认单独核对，不承诺全部无提示。
 - 连续升级：使用同一张证书和 Bundle ID 构建一个不同版本，通过内置更新复验自动重启和当前进程的辅助功能状态。不以系统开关外观代替实测；下载包的 Gatekeeper 放行与权限继承单列。固定签名版拒绝通过内置更新退回临时签名或换证书；确需轮换需单独设计迁移与验收，不把手动回退当作保留权限。
+- Mac packaging and standalone app builds use an isolated scratch directory for Swift build products and temporary bundles. Successful and failed tasks clean up; interrupted tasks are retried only after verifying ownership and that no worker holds the lease. Verified outputs remain outside scratch.
 - Use the same code-signing certificate and bundle identifier across builds. `fixed` requires the certificate fingerprint and never falls back to ad-hoc. First adoption can require renewed system permissions; subsequent in-app updates reject signer changes or ad-hoc packages. This package is not notarized. Verify Gatekeeper, Accessibility and Keychain separately, and do not publish with the isolated test certificate.
 
 ## 维护与回退

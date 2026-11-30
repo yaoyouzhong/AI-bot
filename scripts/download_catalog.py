@@ -242,7 +242,7 @@ def guidance(language):
     gallery = REPO + "/blob/main/docs/GALLERY-PACKS.md"
     if language == "zh":
         return f"[首次安装图文指南]({FIRST_INSTALL_GUIDE}) · [升级与排错]({REPO}/blob/main/docs/INSTALL.zh.md) · [书画精选图库]({gallery})"
-    return f"[Illustrated first install]({FIRST_INSTALL_GUIDE}) · [English quick start]({REPO}/blob/main/docs/INSTALL.zh.md#english-quick-start) · [Artwork collections]({gallery})"
+    return f"[English quick start]({REPO}/blob/main/docs/QUICKSTART.en.md) · [Illustrated guide (中文)]({FIRST_INSTALL_GUIDE}) · [Artwork collections]({gallery})"
 
 
 def block(data, language):

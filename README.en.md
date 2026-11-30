@@ -1,25 +1,17 @@
-# AI-bot
+# AI-bot · Desktop companion and everyday dashboard
 
-**Your AI status, all on one screen.** AI-bot is a desktop AI companion that works with your computer, bringing AI task status, account quotas across providers and everyday information to a dedicated display, with fewer trips between windows. Follow Claude Code / Codex progress and view plan usage or API balances for Chinese AI services including DeepSeek, Zhipu, Kimi, MiniMax and Alibaba Model Studio.
+Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your computer with the Windows or macOS bridge.
 
-In Windows and Mac bridge 0.6.35, Model Accounts tracks plan usage, API wallets and supported resource packages separately. Five console adapters have passed simulated checks and still await subscribed-account verification. See [plan setup](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts).
+- **Task status.** See when Codex or Claude Code is working, has finished, or is waiting for input.
+- **Model quotas.** Check DeepSeek balances and view plan usage or account balances from Chinese AI services including Zhipu GLM, Kimi, MiniMax and Alibaba Cloud Model Studio. Availability varies by service, device and account authorization.
+- **Everyday dashboard.** Check the clock, weather, stock watchlist, now-playing details and computer status. Tab5 also supports reminders and to-dos, plus optional daily painting and calligraphy collections.
 
-Beyond work, AI-bot serves as a desk clock and information display for weather, stocks, music and computer activity. Optional daily painting and calligraphy collections turn the TAB5 into an art display during quieter moments.
+**[Download](DOWNLOADS.en.md)** · [English quick start](docs/QUICKSTART.en.md) · [Watch the demo](#product-video) · [Choose a display](#choose-your-desktop-display) · [See all features](#what-it-does)
 
-[Downloads and device pairing](#downloads-and-device-pairing) · [Product video](#product-video) · [Complete downloads](DOWNLOADS.en.md) · [Illustrated first install](docs/FIRST-INSTALL.zh.md) · [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44) · [简体中文](README.md)
+[Project reference for agents](docs/for-agents.md) · [简体中文](README.md)
 
-**Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
-
-**Windows and Mac bridge 0.6.35**　Before a TAB5 update, the bridge distinguishes unverified message delivery from unsynced drafts. It preserves drafts and pauses the update when delivery is uncertain or a draft conflicts. [Bridge release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44)
-
-**TAB5 0.2.324-ui**　The overview updates the calendar, weather and model cards. See remaining Codex weekly quota and time to reset. Long weather locations take priority, and gold badges mark solar terms in the monthly screensaver. [Firmware release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
-
-With bridge 0.6.35, TAB5 can show the PM2.5 category when the weather provider supplies the matching sub-index. The three-hour pressure trend appears after enough readings from the same location, source and pressure reference. [See the TAB5 screens](docs/FEATURES.zh.md#tab5)
-
-**Artwork edition 2026.2** updates guides, appreciation and sources for 366 paintings and 366 calligraphy works. Standard and HD editions are available. [Artwork downloads](docs/GALLERY-PACKS.md)
-
-<p><img src="docs/assets/screens/tab5-companion-savers-headphones-preview.png" width="880" alt="Codex and the headphone-wearing Claude screensavers"></p>
-<sub>The screensavers were rendered separately with a demonstration clock. On the right, Claude wears headphones while working. <a href="licenses/companion-art/NOTICE.md#native-preview-media">Image sources</a></sub>
+<p><img src="docs/assets/screens/tab5-overview-0324.png" width="760" alt="Native M5Stack Tab5 overview showing task progress, Codex weekly quota, model balances, a clock and weather"></p>
+<sub>TAB5 0.2.324-ui native UI with demonstration data. <a href="docs/SCREENSHOTS.md">Screenshot credits</a></sub>
 
 ## Choose your desktop display
 
@@ -77,6 +69,10 @@ https://github.com/user-attachments/assets/37675bb2-ba13-4d87-bf98-5132362f7dc2
 [Watch separately](https://github.com/yaoyouzhong/AI-bot/issues/8#issuecomment-7235115480) · [Download the 1080p original](https://raw.githubusercontent.com/yaoyouzhong/AI-bot/main/docs/assets/product-intro/AI-bot-overview-20261127.mp4) · [Media credits](docs/PRODUCT_VIDEO.md)
 
 ## What it does
+
+See [model account setup and verification](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts) for details on each Chinese AI service.
+
+Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a daily display on Tab5 and full-screen viewing on the computer.
 
 <table>
 <thead><tr><th width="160" nowrap="nowrap">Feature</th><th>Details</th></tr></thead>
@@ -140,6 +136,21 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 </details>
 
+<p><img src="docs/assets/screens/tab5-companion-savers-headphones-preview.png" width="880" alt="Codex and the headphone-wearing Claude screensavers"></p>
+<sub>The screensavers were rendered separately with a demonstration clock. On the right, Claude wears headphones while working. <a href="licenses/companion-art/NOTICE.md#native-preview-media">Image sources</a></sub>
+
+## Recent updates
+
+**Windows and Mac bridge 0.6.36**　Use the official API or web sign-in to check Xiaomi MiMo personal Token Plan credits in Model Accounts → Xiaomi MiMo. Windows Update Center now recognizes internal build suffixes and verifies the public installer before showing the upgrade confirmation. [Bridge release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
+
+MiMo keeps the last successful result for each source. The API reports credits for the actual billing period, including annual plans. Simulated quota checks passed. Live subscription and device checks are pending. [Plan setup](docs/DOMESTIC_QUOTA_SETUP.md)
+
+**TAB5 0.2.324-ui**　The overview updates the calendar, weather and model cards. See remaining Codex weekly quota and time to reset. Long weather locations take priority, and gold badges mark solar terms in the monthly screensaver. [Firmware release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
+
+With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather provider supplies the matching sub-index. The three-hour pressure trend appears after enough readings from the same location, source and pressure reference. [See the TAB5 screens](docs/FEATURES.zh.md#tab5)
+
+**Artwork edition 2026.2** updates guides, appreciation and sources for 366 paintings and 366 calligraphy works. Standard and HD editions are available. [Artwork downloads](docs/GALLERY-PACKS.md)
+
 ## Downloads and device pairing
 
 <!-- downloads:start -->
@@ -147,8 +158,8 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.35 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/AI-bot-bridge-v0.6.35-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.35 | [Download · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/AI-bot-bridge-v0.6.35-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.44/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.36 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/AI-bot-bridge-v0.6.36-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.36 | [Download · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/AI-bot-bridge-v0.6.36-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.8 | [Download · 384 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) |
 | TAB5 · first install from factory system | 0.2.324-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/AI-bot-tab5-0.2.324-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/SHA256SUMS.txt) |
 | TAB5 · upgrade existing AI-bot | 0.2.324-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/AI-bot-tab5-0.2.324-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/SHA256SUMS.txt) |
@@ -162,7 +173,7 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 | Daily Painting · standard | 2026.2 (package 2026.11.12.1) | [Download · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-painting-standard-2026.11.12.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) |
 | Daily Painting · complete HD | 2026.2 (package 2026.11.12.1) | [Download · 2.93 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#painting) |
 
-[Illustrated first install](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md) · [English quick start](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/INSTALL.zh.md#english-quick-start) · [Artwork collections](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-PACKS.md)
+[English quick start](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/QUICKSTART.en.md) · [Illustrated guide (中文)](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md) · [Artwork collections](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-PACKS.md)
 <!-- downloads:end -->
 
 [Artwork downloads and import](docs/GALLERY-PACKS.md#english)
@@ -173,12 +184,14 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 ## Setup and future updates
 
 1. **Install and open the computer app.** On Windows, right-click the tray icon and open Device Center. Existing users should exit the bridge and install to the original location.
-2. **Add your device.** Use a USB data cable and follow the [illustrated first-install guide](docs/FIRST-INSTALL.zh.md) for initial flashing, registration and pairing. Devices already running AI-bot can be verified and added directly.
+2. **Add your device.** Use a USB data cable and follow the [English quick start](docs/QUICKSTART.en.md) for initial flashing, registration and pairing. Devices already running AI-bot can be verified and added directly.
 3. **Choose what to display.** Configure accounts, everyday information and cycling pages. Import a collection before using its TAB5 art screensaver; keep the computer and bridge running during initial synchronization. Completed TF libraries remain available offline.
 
 On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware to see versions and release notes. Select an item and click One-Click Update to download and verify the package. For a bridge update, choose Install and restart or Later. Enable automatic checks for new-version notifications. Download and import artwork collections separately as needed. [Full update steps](docs/UPDATES.md)
 
 ## Further reading
+
+**Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
 - **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.

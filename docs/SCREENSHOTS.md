@@ -1,5 +1,11 @@
 # 当前截图来源 / Screenshot provenance
 
+## GitHub 分享预览图 / GitHub social preview
+
+[分享预览图 / Social preview](assets/product-intro/github-social-preview.png) 使用 TAB5 0.2.324-ui R16 原生总览截图和演示数据。外框为示意，无硬件照片。截图仅缩放显示，未重绘界面。截图来源见下一节，SHA-256 登记于 [素材清单](../licenses/materials.json)。
+
+The social preview uses the TAB5 0.2.324-ui R16 native overview with demonstration data in an illustrated frame. The screenshot is scaled for display. See the next section for its source and the [materials inventory](../licenses/materials.json) for the SHA-256 digest.
+
 ## 2026-11-27 · TAB5 0.2.324-ui 界面 / Screens
 
 `tab5-overview-0324.png` 取自 R16 原生 LVGL 离屏渲染，展示新版日历、Codex 周额度小钟和温湿度天气卡。数据为演示内容，PPM 转 PNG 保持像素。摘要登记在 `licenses/materials.json`。

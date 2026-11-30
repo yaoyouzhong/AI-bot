@@ -166,6 +166,7 @@ internal static class Program
         if(args.Length==1&&args[0]=="--self-test-domestic-quota") {
             AppPaths.BeginPublicSelfTest();
             OfficialQuotaApiSelfTest.Run();AdditionalQuotaSelfTest.Run();XiaomiQuotaSelfTest.Run();DomesticQuotaCycleSelfTest.Run();CodingPlanSelfTest.Run();
+            XiaomiPlanApiSelfTest.RunAsync().GetAwaiter().GetResult();
             return;
         }
         if(args.Length is 1 or 2&&args[0]=="--inspect-tab5-windows-followup"){Tab5WindowsFollowupInspection.RunAsync(args.Length==2?args[1]:null).GetAwaiter().GetResult();return;}

@@ -28,15 +28,14 @@ internal sealed class MigratedDomesticBridge : IDisposable
             {
                 if (current is null || fallback is not null && fallback.UpdatedAt > current.UpdatedAt) current = fallback;
                 if (current is null) return null;
-                return current with { Plan = CodingPlanSources.DisplayName(current.Plan), Stale = _service.RefreshHealth.Failed(healthKey ?? (current.Provider == "alibaba" ? "qwen" : current.Provider)) || current.UpdatedAt < _startedAt || DateTimeOffset.UtcNow - current.UpdatedAt > _staleAfter };
+                return current with { Plan = CodingPlanSources.DisplayName(current.Plan), Stale = (current.Provider == "xiaomi" && current.Stale) || _service.RefreshHealth.Failed(healthKey ?? (current.Provider == "alibaba" ? "qwen" : current.Provider)) || current.UpdatedAt < _startedAt || DateTimeOffset.UtcNow - current.UpdatedAt > _staleAfter };
             }
             return new(_service.Product("qwen") == "coding" ? Pick(_service.Plan("qwen"), null) : Pick(parsed.Alibaba, _fallback?.Alibaba), Pick(parsed.Kimi, _fallback?.Kimi),
                 Pick(parsed.MiniMax, _fallback?.MiniMax), Pick(DeepSeekWebDisplay(source, DateTimeOffset.UtcNow), null, "deepseek-web"),
                 _service.SelectedIsPlan("zhipu") ? Pick(_service.Plan("zhipu"), null) : ZhipuBalance.Normalize(Pick(_service.Snapshot.Zhipu, _fallback?.Zhipu)),
                 Pick(_service.SelectedIsPlan("stepfun") ? _service.Plan("stepfun") : _service.Snapshot.StepFun, null),
                 Pick(_service.SelectedIsPlan("baidu") ? _service.Plan("baidu") : _service.Snapshot.Baidu, null),
-                Pick(XiaomiQuota.Snapshot(_service.Snapshot.XiaomiPlanPct, _service.Snapshot.XiaomiFetchedAt,
-                    _service.Snapshot.XiaomiPlanResetAt,_service.Snapshot.XiaomiPlanWindowSeconds), null));
+                Pick(_service.XiaomiDisplay(source, DateTimeOffset.UtcNow), null));
         }
     }
     // Devices use one web response for both amounts, independently of an API key.

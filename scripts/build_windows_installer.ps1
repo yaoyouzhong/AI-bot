@@ -1,7 +1,9 @@
 param(
     [Parameter(Mandatory=$true)][string]$StageDirectory,
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
-    [Parameter(Mandatory=$true)][string]$CacheDirectory
+    [Parameter(Mandatory=$true)][string]$CacheDirectory,
+    [string]$ScratchDirectory,
+    [switch]$ScratchWorker
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -11,13 +13,22 @@ $output = [IO.Path]::GetFullPath($OutputDirectory)
 $cache = [IO.Path]::GetFullPath($CacheDirectory)
 $version = (Get-Content (Join-Path $root 'VERSION') -Raw).Trim()
 if (!(Test-Path (Join-Path $stage 'AIBotBridge.exe'))) { throw 'Publish the complete application first' }
+. (Join-Path $PSScriptRoot 'release_scratch.ps1')
+if ($ScratchWorker) { Enter-ReleaseScratchWorker $ScratchDirectory }
+if (!$ScratchDirectory) {
+    $workerArguments = @('-StageDirectory', $stage, '-OutputDirectory', $output, '-CacheDirectory', $cache)
+    Invoke-ReleaseScratchTask $root $PSCommandPath $workerArguments 'WINDOWS_INSTALLER_OK'
+    return
+}
 New-Item -ItemType Directory -Force -Path $cache,$output | Out-Null
 
 function Get-Download([string]$Url, [string]$Path) {
     if (!(Test-Path -LiteralPath $Path)) {
-        $partial = $Path + '.download'
+        $partial = Join-Path $ScratchDirectory ((Split-Path $Path -Leaf) + '.download')
         Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $partial -TimeoutSec 600
-        Move-Item -LiteralPath $partial -Destination $Path -Force
+        # A competing build may have filled the cache during the download.
+        try { [IO.File]::Move($partial, $Path) }
+        catch [IO.IOException] { if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw } }
     }
 }
 function Assert-MicrosoftSignature([string]$Path) {
@@ -32,7 +43,7 @@ $tool = Join-Path $cache 'tools.innosetup.6.4.3.nupkg'
 Get-Download 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/6.4.3/tools.innosetup.6.4.3.nupkg' $tool
 $toolHash = '9d67a2b1155ca5bc825475ceb907aa357c5feb42e474cfd5347eddeef5ad92a5'
 if ((Get-FileHash $tool -Algorithm SHA256).Hash -ne $toolHash) { throw 'Inno Setup package hash mismatch' }
-$compilerDir = Join-Path $cache ('inno-' + [Guid]::NewGuid().ToString('N'))
+$compilerDir = Join-Path $ScratchDirectory 'inno'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::ExtractToDirectory($tool, $compilerDir)
 $compiler = @(Get-ChildItem -LiteralPath $compilerDir -Recurse -Filter ISCC.exe)
@@ -74,7 +85,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Installer file manifest failed' }
 # Inno Setup still encounters MAX_PATH for dependency notices in nested audit
 # directories. Compile a byte-verified copy at a short, private temporary path;
 # keep the original stage and requested output as the authoritative artifacts.
-$compileRoot = Join-Path ([IO.Path]::GetTempPath()) ('aib-' + [Guid]::NewGuid().ToString('N').Substring(0,12))
+$compileRoot = Join-Path $ScratchDirectory 'is'
 $compileStage = Join-Path $compileRoot 'stage'
 $compileOutput = Join-Path $compileRoot 'out'
 $copyScript = @'
@@ -108,11 +119,10 @@ if ((Get-FileHash -LiteralPath $compiledSetup).Hash -ne (Get-FileHash -LiteralPa
 
 # Exercise the actual compiled Pascal version rules and this host's detection
 # without installing anything or starting the resident application.
-$test = Join-Path $output ('selftest-' + [Guid]::NewGuid().ToString('N') + '.txt')
+$test = Join-Path $compileRoot 'selftest.txt'
 $process = Start-Process -FilePath $setup -ArgumentList "/SELFTEST=`"$test`"",'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru -WindowStyle Hidden
 if (!(Test-Path $test) -or (Get-Content $test -Raw) -ne 'INSTALLER_SELFTEST_OK') { throw 'Compiled installer self-test failed' }
-Remove-Item -LiteralPath $test
-$check = Join-Path $output ('check-' + [Guid]::NewGuid().ToString('N') + '.txt')
+$check = Join-Path $compileRoot 'check.txt'
 Start-Process -FilePath $setup -ArgumentList "/CHECKONLY=`"$check`"",'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -WindowStyle Hidden
 if (!(Test-Path $check)) { throw 'Installer environment detection did not return a report' }
 $detected = Get-Content $check -Encoding UTF8
@@ -120,11 +130,4 @@ $detected = Get-Content $check -Encoding UTF8
 # check of actual registry-view detection, not only a version-parser unit test.
 if ($detected[0] -ne 'desktopInstalled=1') { throw 'Installer missed the build host .NET 8 Desktop Runtime' }
 Write-Output ("INSTALLER_ENVIRONMENT_OK " + $detected[0] + ' ' + $detected[1])
-Remove-Item -LiteralPath $check
-# Only remove this invocation's unique temporary directory after validation.
-$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
-$resolvedCompileRoot = [IO.Path]::GetFullPath($compileRoot)
-if (!$resolvedCompileRoot.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -or
-    [IO.Path]::GetFileName($resolvedCompileRoot) -notmatch '^aib-[0-9a-f]{12}$') { throw 'Unexpected installer temporary path' }
-Remove-Item -LiteralPath $resolvedCompileRoot -Recurse -Force
 Write-Output "WINDOWS_INSTALLER_OK setup=$setup"
