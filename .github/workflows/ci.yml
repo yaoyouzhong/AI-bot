@@ -66,6 +66,7 @@ jobs:
           PYTHON
       - name: Release contracts and public content; no product rebuild
         run: |
+          python scripts/test_check_commit_origin.py
           python scripts/check_version.py --component all
           python scripts/check_public_content.py --self-test
           python scripts/check_public_content.py
