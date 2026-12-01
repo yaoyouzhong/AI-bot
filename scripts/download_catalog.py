@@ -296,9 +296,15 @@ def release_intro(tag=None):
 
 
 def main():
+    global ROOT, CATALOG, HD_CATALOG
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, help="checkout containing the download documents")
     parser.add_argument("command", choices=("refresh", "sync", "check", "verify-online"))
     args = parser.parse_args()
+    if args.root:
+        ROOT = args.root.resolve()
+        CATALOG = ROOT / "download-catalog.json"
+        HD_CATALOG = ROOT / "gallery-hd-downloads.json"
     if args.command == "refresh":
         data = discover(public_releases())
         verify_online(data)
