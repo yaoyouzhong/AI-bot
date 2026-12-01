@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.38 - 2026-12-01
+
+### Windows
+
+- The bridge now runs from the same path after each upgrade, so new versions no longer create separate entries in Windows location settings. Windows may ask for permission once when you upgrade from an older version.
+- If you dismiss the location prompt, open Weather and Location and select the location authorization button to try again. If Windows remembers a denial, the prompt includes a link to system location settings.
+- The update dialog gives the action buttons more space and makes the installed and available versions easier to distinguish. Weather, stocks and voice settings also have more space below their buttons.
+
 ## 0.6.37 - 2026-12-01
 
 ### Windows
