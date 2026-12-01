@@ -192,11 +192,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _ = Task.Run(() => server.RunAsync(_runtime.Capture, _shutdown.Token));
         try{_services.ApplyAsync(_devices.Snapshot).GetAwaiter().GetResult();UpdateDemandAsync().GetAwaiter().GetResult();}
         catch(Exception ex){_tab5Error=ex.Message;}
-        _flashActions.Enqueue(()=> {
+        _flashActions.Enqueue(async ()=> {
             try{if(_tab5Error is not null)throw new InvalidOperationException(_tab5Error);}
             catch(Exception ex){_tab5Error=ex.Message;MessageBox.Show(ex.Message,"设备服务未启动");ShowDevices();}
             if(_devices.Snapshot.Devices.Length==0||_devices.Snapshot.LegacyDecisionPending)ShowDevices();
-            _ = RequestStartupWeatherLocationAsync();
+            var token=_shutdown.Token;
+            await RequestStartupWeatherLocationAsync();
+            Tab5VoicePermission.OfferAtStartup(Tab5VoicePermission.RelevantAtStartup(_devices.Snapshot),_center,token);
         });
     }
 
@@ -252,7 +254,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         using var dialog=new AddDeviceForm(_devices.Snapshot);
         if(dialog.ShowDialog(SettingsWindow.DialogOwner(_center))!=DialogResult.OK||dialog.Added is not {} device)return;
         try{_devices.Add(device);await _services.ApplyAsync(_devices.Snapshot);await UpdateDemandAsync();RebuildMenu();if(_center is {IsDisposed:false})_center.SelectDevice(device.Id);}
-        catch(Exception ex){_devices.Remove(device.Id);await _services.ApplyAsync(_devices.Snapshot);MessageBox.Show(ex.Message,"设备添加未完成");RebuildMenu();}
+        catch(Exception ex){_devices.Remove(device.Id);await _services.ApplyAsync(_devices.Snapshot);MessageBox.Show(ex.Message,"设备添加未完成");RebuildMenu();return;}
+        if(device.Kind==HardwareKind.Tab5)Tab5VoicePermission.OfferAtStartup(_tab5?.HasPairedDevice==true,_center,_shutdown.Token);
         }catch(Exception ex){MessageBox.Show(ex.Message,"添加设备未完成");}finally{_changingDevices=false;}
     }
     private async Task ChangeDeviceAsync(RegisteredDevice device,bool remove) {
@@ -385,6 +388,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "devices": ShowDevices();break;
                 case "add-device": AddDevice();break;
                 case "bridge-settings": ShowCommonSettings(true);break;
+                case "microphone-permission": Tab5VoicePermission.ShowManually(PanelOwner(),Tab5VoiceSettings.Load().Provider=="doubao");break;
                 case "accounts": ShowCommonSettings(false);break;
                 case "refresh":
                     if(_refreshBusy)return;_refreshBusy=true;
@@ -747,6 +751,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _settingsForm?.Close();
         _weatherSettings?.Close();
         _tab5Form?.Close();
+        Tab5VoicePermission.Close();
         _shutdown.Cancel();
         _updates.Dispose();
         await _otaControlTask;

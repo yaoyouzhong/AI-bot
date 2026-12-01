@@ -1,0 +1,222 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R4";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R5";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/ota_update.c
++++ b/firmware/main/ota_update.c
+@@ -415,8 +415,9 @@
+     writing=true;
+     char reception[96];snprintf(reception,sizeof(reception),"已接收镜像 %d / %d KB",
+         (atomic_load(&download_bytes)+1023)/1024,(offer->size+1023)/1024);report(reception);
+-    mbedtls_sha256_context sha;mbedtls_sha256_init(&sha);mbedtls_sha256_starts(&sha,0);
+-    while(received<offer->size) {
++    mbedtls_sha256_context sha;mbedtls_sha256_init(&sha);
++    int hash_error=mbedtls_sha256_starts(&sha,0);
++    while(!hash_error&&received<offer->size) {
+         ota_trace_update(OTA_TRACE_READ,received,0);
+         if(received) {
+             ready_started=esp_timer_get_time();have_block=ota_queue(reader->ready_blocks,&block,false,reader);
+@@ -437,7 +438,8 @@
+             if(error!=ESP_OK)break;
+             erased=end;
+         }
+-        mbedtls_sha256_update(&sha,chunk,filled);
++        hash_error=mbedtls_sha256_update(&sha,chunk,filled);
++        if(hash_error)break;
+         ota_trace_update(OTA_TRACE_WRITE,received,0);
+         int64_t began=esp_timer_get_time();
+         for(int at=0;at<filled;) {
+@@ -478,10 +480,20 @@
+         atomic_store(&verifying,true);
+         report("正在校验固件");
+     }
+-    uint8_t digest[32];mbedtls_sha256_finish(&sha,digest);mbedtls_sha256_free(&sha);
++    uint8_t digest[32];
++    if(!hash_error&&received==offer->size)hash_error=mbedtls_sha256_finish(&sha,digest);
++    mbedtls_sha256_free(&sha);
++    if(hash_error){error=hash_error;snprintf(failure,sizeof(failure),"固件校验失败，原版本保持可用");goto finish;}
+     if(received!=offer->size||atomic_load(&offer_withdrawn)||reader->host_epoch!=device_host_epoch()||device_host_changing()||device_get_config().mode!=reader->mode){snprintf(failure,sizeof(failure),"固件下载中断，原版本保持可用");goto finish;}
+     char actual[65];for(int i=0;i<32;i++)sprintf(actual+i*2,"%02x",digest[i]);
+     if(strcmp(actual,offer->sha)){snprintf(failure,sizeof(failure),"固件校验失败，原版本保持可用");goto finish;}
++    // The image verifier runs two full passes. Release transfer storage and
++    // sockets before either validation pass needs its own resources.
++    if(client){esp_http_client_close(client);esp_http_client_cleanup(client);client=NULL;opened=false;}
++    ota_reader_free(reader);reader=NULL;
++    if(flash_buffer!=flash_fallback)free(flash_buffer);
++    flash_buffer=NULL;
++    if(wifi_bulk){wifi_performance_bulk(false);wifi_bulk=false;}
+     verify_started=esp_timer_get_time();
+     ota_trace_update(OTA_TRACE_IMAGE,received,0);
+     int operation_core=xPortGetCoreID();
+@@ -517,11 +529,6 @@
+     ota_trace_phases(&phases);
+     printf("TAB5_OTA_PHASES transport=%d prepareMs=%u writeMs=%u freeWaitMs=%u readyWaitMs=%u verifyMs=%u installMs=%u\n",
+         phases.transport,phases.prepare_ms,phases.write_ms,phases.free_wait_ms,phases.ready_wait_ms,phases.verify_ms,phases.install_ms);
+-    if(client){esp_http_client_close(client);esp_http_client_cleanup(client);client=NULL;opened=false;}
+-    ota_reader_free(reader);reader=NULL;
+-    if(flash_buffer!=flash_fallback)free(flash_buffer);
+-    flash_buffer=NULL;
+-    if(wifi_bulk)wifi_performance_bulk(false);
+     free(offer);
+     report("3 秒后自动重启");
+     atomic_store(&progress_percent,100);
+diff --git a/scripts/apply-sha-dma-fallback.py b/scripts/apply-sha-dma-fallback.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/apply-sha-dma-fallback.py
+@@ -0,0 +1,85 @@
++"""Use the existing peripheral block mode if the pinned P4 SHA DMA path fails."""
++from pathlib import Path
++import sys
++
++
++def transform(source: str) -> str:
++    marker = "// TAB5: only this unprocessed chunk needs the peripheral block path."
++    if source.count(marker) == 1:
++        return source
++
++    replacements = [
++        (
++            "/* Hash the input block by block, using non-DMA mode */",
++            """/* The peripheral reads words, including for unaligned PSRAM inputs. */
++static void tab5_sha_block(esp_sha_type type, const uint8_t *block, size_t size, bool first)
++{
++    uint32_t aligned[128 / sizeof(uint32_t)];
++    if ((uintptr_t)block & (sizeof(uint32_t) - 1)) {
++        memcpy(aligned, block, size);
++        block = (const uint8_t *)aligned;
++    }
++    sha_hal_hash_block(type, block, size / sizeof(uint32_t), first);
++}
++
++/* Hash the input block by block, using non-DMA mode */""",
++        ),
++        ("    size_t blk_word_len = 0;\n", ""),
++        ("    blk_word_len =  blk_len / 4;\n", ""),
++        (
++            "sha_hal_hash_block(sha_type, buf, blk_word_len, is_first_block);",
++            "tab5_sha_block(sha_type, buf, blk_len, is_first_block);",
++        ),
++        (
++            "sha_hal_hash_block(sha_type, input + blk_len * i, blk_word_len, is_first_block);",
++            "tab5_sha_block(sha_type, input + blk_len * i, blk_len, is_first_block);",
++        ),
++        (
++            """    int ret = 0;
++    unsigned char *dma_cap_buf = NULL;""",
++            """    unsigned char *dma_cap_buf = NULL;""",
++        ),
++        (
++            """            ret = -1;
++            goto cleanup;
++        }
++        memcpy(dma_cap_buf, buf, buf_len);""",
++            """            esp_sha_block_mode(sha_type, input, ilen, buf, buf_len, is_first_block);
++            return 0;
++        }
++        memcpy(dma_cap_buf, buf, buf_len);""",
++        ),
++        (
++            """        ret = esp_sha_dma_process(sha_type, input, dma_chunk_len, buf, buf_len, is_first_block);
++
++        if (ret != 0) {
++            goto cleanup;
++        }""",
++            """        // TAB5: only this unprocessed chunk needs the peripheral block path.
++        // DMA setup errors occur before sha_hal_hash_dma starts the chunk.
++        if (esp_sha_dma_process(sha_type, input, dma_chunk_len, buf, buf_len, is_first_block) != ESP_OK) {
++            esp_sha_block_mode(sha_type, input, dma_chunk_len, buf, buf_len, is_first_block);
++        }""",
++        ),
++        (
++            """cleanup:
++    free(dma_cap_buf);
++    return ret;""",
++            """    free(dma_cap_buf);
++    return 0;""",
++        ),
++    ]
++    for old, new in replacements:
++        if source.count(old) != 1:
++            raise RuntimeError(f"Unexpected ESP-IDF SHA DMA source near {old.splitlines()[0]}")
++        source = source.replace(old, new, 1)
++    return source
++
++
++if __name__ == "__main__":
++    path = Path(sys.argv[1]) / "components/mbedtls/port/sha/dma/sha.c"
++    before = path.read_text(encoding="utf-8")
++    after = transform(before)
++    if after != before:
++        path.write_text(after, encoding="utf-8")
++    print("TAB5_SHA_DMA_FALLBACK_READY")
+--- a/scripts/build.ps1
++++ b/scripts/build.ps1
+@@ -23,6 +23,8 @@
+ if ($LASTEXITCODE) { throw 'JPEG DMA memory patch failed' }
+ python "$PSScriptRoot/apply-camera-dma-memory.py" "$env:IDF_PATH"
+ if ($LASTEXITCODE) { throw 'CSI DMA memory patch failed' }
++python "$PSScriptRoot/apply-sha-dma-fallback.py" "$env:IDF_PATH"
++if ($LASTEXITCODE) { throw 'SHA DMA fallback patch failed' }
+ # A fresh checkout has no managed components. Resolve the pinned dependencies
+ # before applying patches to their sources; never commit the generated directory.
+ $managedSources = @(
+--- a/scripts/build-macos.sh
++++ b/scripts/build-macos.sh
+@@ -21,7 +21,7 @@
+ # Background scheduling plus two shared compile/link slots is local to this
+ # process tree. macOS has no supported per-process physical-core affinity mask.
+ source "$IDF_PATH/export.sh" >/dev/null
+-for patch in display-diagnostics nvs-blob-safety usb-gpio-routing jpeg-dma-memory camera-dma-memory; do
++for patch in display-diagnostics nvs-blob-safety usb-gpio-routing jpeg-dma-memory camera-dma-memory sha-dma-fallback; do
+     python "$tab5_root/scripts/apply-$patch.py" "$IDF_PATH"
+ done
+ tab5_args=(-C "$tab5_root/firmware" -B "$tab5_root/firmware/build-macos"
+--- a/tests/ui-preview/ota_update_test.c
++++ b/tests/ui-preview/ota_update_test.c
+@@ -84,7 +84,7 @@
+ typedef struct {char project_name[32],version[32];} esp_app_desc_t;
+ static esp_app_desc_t running_description={"aibot_tab5","previous"};
+ static const esp_app_desc_t *esp_app_get_description(void){return &running_description;}
+-enum {SUCCESS,OPEN_FAIL,SHORT_READ,WRITE_FAIL,HASH_FAIL,END_FAIL,IDENTITY_FAIL,BOOT_FAIL,BEGIN_FAIL,UI_NO_RENDER,BUFFER_FAIL,SECOND_BUFFER_FAIL,READER_START_FAIL,FLASH_BUFFER_FAIL,FLASH_LOW_MEMORY,FLASH_FRAGMENTED_16,FLASH_FRAGMENTED_8,PREFETCH_LOW_MEMORY,PREFETCH_EXTRA_FAIL,UI_PREPARE_NO_RENDER,STEP_ERASE_FAIL};
++enum {SUCCESS,OPEN_FAIL,SHORT_READ,WRITE_FAIL,HASH_FAIL,END_FAIL,IDENTITY_FAIL,BOOT_FAIL,BEGIN_FAIL,UI_NO_RENDER,BUFFER_FAIL,SECOND_BUFFER_FAIL,READER_START_FAIL,FLASH_BUFFER_FAIL,FLASH_LOW_MEMORY,FLASH_FRAGMENTED_16,FLASH_FRAGMENTED_8,PREFETCH_LOW_MEMORY,PREFETCH_EXTRA_FAIL,UI_PREPARE_NO_RENDER,STEP_ERASE_FAIL,SHA_START_FAIL,SHA_UPDATE_FAIL,SHA_FINISH_FAIL};
+ static int allocations;
+ static int fault,aborts,boot_changes,restarts,transfer_size,write_at;
+ static bool compressed_http;
+@@ -224,9 +224,9 @@
+ // This facade tests integrity-failure control flow, not the platform SHA primitive.
+ typedef struct {uint8_t sum;} mbedtls_sha256_context;
+ static void mbedtls_sha256_init(mbedtls_sha256_context *c){c->sum=0;}
+-static void mbedtls_sha256_starts(mbedtls_sha256_context *c,int n){(void)n;c->sum=0;}
+-static void mbedtls_sha256_update(mbedtls_sha256_context *c,const void *p,size_t n){const uint8_t *b=p;for(size_t i=0;i<n;i++)c->sum^=b[i];}
+-static void mbedtls_sha256_finish(mbedtls_sha256_context *c,uint8_t out[32]){memset(out,c->sum,32);}
++static int mbedtls_sha256_starts(mbedtls_sha256_context *c,int n){(void)n;c->sum=0;return fault==SHA_START_FAIL?-90:0;}
++static int mbedtls_sha256_update(mbedtls_sha256_context *c,const void *p,size_t n){if(fault==SHA_UPDATE_FAIL)return -91;const uint8_t *b=p;for(size_t i=0;i<n;i++)c->sum^=b[i];return 0;}
++static int mbedtls_sha256_finish(mbedtls_sha256_context *c,uint8_t out[32]){if(fault==SHA_FINISH_FAIL)return -92;memset(out,c->sum,32);return 0;}
+ static void mbedtls_sha256_free(mbedtls_sha256_context *c){(void)c;}
+ static void (*worker)(void *);static void *worker_arg;
+ typedef struct {void (*fn)(void *);void *arg;} test_thread;
+@@ -348,7 +348,7 @@
+       test_link=mode%4==3?LINK_WIFI:(link_kind)(mode%4);compressed_http=mode%4==3;
+       transfer_size=sizes[s];
+       snprintf(offer,sizeof(offer),"{\"data\":{\"ota\":{\"sha256\":\"0101010101010101010101010101010101010101010101010101010101010101\",\"size\":%d,\"version\":\"test\",\"offerId\":\"11111111111111111111111111111111\"}}}",transfer_size);
+-      for(fault=SUCCESS;fault<=STEP_ERASE_FAIL;fault++) {
++      for(fault=SUCCESS;fault<=SHA_FINISH_FAIL;fault++) {
+         prepare_http_payload();
+         last_offer[0]=0;pending_offer.size=0;atomic_store(&busy,false);worker=NULL;
+         read_at=write_calls=write_at=aborts=boot_changes=restarts=yields=0;
+@@ -389,6 +389,10 @@
+         if(fault==WRITE_FAIL)assert(write_at==(transfer_size/2/49152)*49152&&trace_offset==(unsigned)write_at);
+         if(fault==BUFFER_FAIL||fault==SECOND_BUFFER_FAIL)assert(!read_at&&!write_calls&&!aborts);
+         if(fault==READER_START_FAIL||fault==OPEN_FAIL||fault==UI_PREPARE_NO_RENDER)assert(!erased&&!write_calls&&!aborts);
++        if(fault>=SHA_START_FAIL) {
++            assert(trace_error==-90-(fault-SHA_START_FAIL)&&!measured_performance.verify_valid_mask&&aborts==1);
++            assert(write_at==(fault==SHA_FINISH_FAIL?transfer_size:0));
++        }
+         if(fault==END_FAIL)assert(measured_performance.verify_valid_mask==1);
+         if(fault==IDENTITY_FAIL)assert(measured_performance.verify_valid_mask==3);
+         if(fault==BOOT_FAIL)assert(measured_performance.verify_valid_mask==7);

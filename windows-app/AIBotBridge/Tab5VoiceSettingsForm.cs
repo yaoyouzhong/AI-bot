@@ -46,6 +46,7 @@ internal sealed class Tab5VoiceSettingsForm : Form
     private readonly Button _cancel=new(){Name="voice-cancel",Text="取消",CausesValidation=false};
     private readonly Button _refresh=new(){Name="voice-refresh",Text="刷新设备"};
     private readonly LinkLabel _install=new(){Name="voice-install-doubao",Text="安装豆包输入法…",AutoSize=true,LinkColor=SettingsWindow.Accent,Margin=new(0,12,0,0)};
+    private readonly LinkLabel _permission=new(){Name="voice-microphone-permission",Text="麦克风权限…",AutoSize=true,LinkColor=SettingsWindow.Accent,Margin=new(0,12,0,0)};
     private readonly ToolTip _tooltip=new();
     private Tab5VoiceEnvironment? _environment;
     private string _selected;
@@ -84,7 +85,7 @@ internal sealed class Tab5VoiceSettingsForm : Form
         ConfigurePicker(_provider);ConfigurePicker(_inputs);
         fields.Controls.Add(new Label{Text="识别方式",AutoSize=true,Margin=new(0,5,12,12)},0,0);fields.Controls.Add(_provider,1,0);
         fields.Controls.Add(new Label{Text="录音麦克风",AutoSize=true,Margin=new(0,5,12,0)},0,1);_inputs.Margin=Padding.Empty;fields.Controls.Add(_inputs,1,1);Add(fields);
-        Add(_guidance);Add(new Label{Text="收音状态",AutoSize=true,Font=SettingsWindow.SectionFont(),Margin=new(0,22,0,0)});Add(_availability);Add(_install);
+        Add(_guidance);Add(new Label{Text="收音状态",AutoSize=true,Font=SettingsWindow.SectionFont(),Margin=new(0,22,0,0)});Add(_availability);Add(_install);Add(_permission);
         shell.Controls.Add(_status,0,1);
         var actions=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=3,Padding=new(24,8,24,20),Margin=Padding.Empty,Name="voice-actions"};
         actions.ColumnStyles.Add(new(SizeType.Percent,100));actions.ColumnStyles.Add(new(SizeType.AutoSize));actions.ColumnStyles.Add(new(SizeType.AutoSize));
@@ -96,6 +97,7 @@ internal sealed class Tab5VoiceSettingsForm : Form
         _refresh.Click+=async(_,_)=>await ReloadAsync();_save.Click+=async(_,_)=>await SaveAsync();
         _cancel.Click+=(_,_)=>{if(_embeddedOwner is null)Close();else{_selected=_baseline.DjiId;SelectProvider(_baseline.Provider);BindChoices();_status.Text="";}};
         _install.LinkClicked+=(_,_)=>Process.Start(new ProcessStartInfo("https://srf.doubao.com/pc"){UseShellExecute=true});
+        _permission.LinkClicked+=(_,_)=>Tab5VoicePermission.ShowManually(_embeddedOwner??this,_speechProvider=="doubao");
         _inputs.Items.Add(new Tab5AudioDevice(_selected,"正在读取麦克风…"));_inputs.SelectedIndex=0;
         _provider.Enabled=_inputs.Enabled=_save.Enabled=false;_install.Visible=false;_status.Text="正在读取麦克风…";
         AcceptButton=_save;CancelButton=_cancel;if(!preview&&embeddedOwner is null)SettingsWindow.FitScreen(this);ResumeLayout(true);

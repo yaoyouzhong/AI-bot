@@ -109,7 +109,7 @@ internal static class DeviceCenterSelfTest
                         "Update arrow remained after clearing the update count");
                 }
                 form.Show();Application.DoEvents();
-                foreach(var (label,route) in new[]{("服务状态","status"),("关于应用","about")}) {
+                foreach(var (label,route) in new[]{("服务状态","status"),("麦克风权限","microphone-permission"),("关于应用","about")}) {
                     Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().Single(b=>b.Text==label).PerformClick();Check(action==route,"Bridge action route lost: "+label);
                 }
                 ((StartupSettingControl)form.Controls.Find("startup-setting",true).Single()).ChangeAsync().GetAwaiter().GetResult();Check(action=="startup","Startup setting action route lost");

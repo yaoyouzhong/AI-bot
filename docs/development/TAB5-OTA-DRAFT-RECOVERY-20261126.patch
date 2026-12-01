@@ -1,0 +1,368 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/codex_remote.c
++++ b/firmware/main/codex_remote.c
+@@ -20,7 +20,7 @@
+ 
+ static char selected_client[7]="codex";
+ void codex_remote_set_client(const char *client){if(client&&(!strcmp(client,"codex")||!strcmp(client,"claude")))snprintf(selected_client,sizeof(selected_client),"%s",client);}
+-typedef struct { char client[7],task_id[37], message[2001], session[40],op[16],request_id[37],expected_turn[37],images[3][37]; link_kind transport; int64_t issued_at; bool read_only; int page,turn_offset; uint8_t *image;size_t image_size; unsigned host_generation;int mode; } codex_job;
++typedef struct { char client[7],task_id[37], message[2001], session[40],op[16],request_id[37],expected_turn[37],images[3][37]; link_kind transport; int64_t issued_at; bool read_only,preserve_draft; int page,turn_offset; uint8_t *image;size_t image_size; unsigned host_generation;int mode; } codex_job;
+ #include "photo_upload_retry.h"
+ static char result[96];
+ static char result_task[37];
+@@ -137,6 +137,7 @@
+     cJSON_AddStringToObject(json, "taskId", job->task_id);
+     cJSON_AddStringToObject(json, "message", job->message);
+     cJSON_AddStringToObject(json,"op",job->op);
++    if(job->preserve_draft)cJSON_AddBoolToObject(json,"preserveDraft",true);
+     cJSON_AddStringToObject(json,"requestId",job->request_id);
+     cJSON_AddStringToObject(json,"expectedTurn",job->expected_turn);
+     cJSON *images=cJSON_AddArrayToObject(json,"images");
+@@ -267,7 +268,7 @@
+     vTaskDeleteWithCaps(NULL);
+ }
+ bool codex_remote_busy(void){xSemaphoreTake(device_mutex,portMAX_DELAY);bool value=busy;xSemaphoreGive(device_mutex);return value;}
+-static bool start_job(const char *op,const char *task_id,const char *message,const char *session,int64_t issued_at,int page,const char *request_id,const char *expected_turn,const char images[3][37],const uint8_t *image,size_t image_size,int turn_offset) {
++static bool start_job(const char *client,bool preserve_draft,const char *op,const char *task_id,const char *message,const char *session,int64_t issued_at,int page,const char *request_id,const char *expected_turn,const char images[3][37],const uint8_t *image,size_t image_size,int turn_offset) {
+     unsigned host_generation=device_host_epoch();int mode=device_get_config().mode;
+     link_kind transport=image?rpc_image_link_select(session):!strcmp(op,"read")?rpc_read_link_select():rpc_link_select();
+     bool read_only=!strcmp(op,"read")||!strcmp(op,"draft-load")||!strcmp(op,"receipt");
+@@ -283,7 +284,8 @@
+     if(image&&image_size)photo_tx_begin();
+     codex_job *job = calloc(1, sizeof(*job));
+     if (job) {
+-        job->transport=transport;snprintf(job->client,sizeof(job->client),"%s",selected_client);
++        job->transport=transport;snprintf(job->client,sizeof(job->client),"%s",client);
++        job->preserve_draft=preserve_draft;
+         job->host_generation=host_generation;job->mode=mode;
+         if(images)memcpy(job->images,images,sizeof(job->images));
+         if(image&&image_size){job->image=heap_caps_malloc(image_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);if(job->image){photo_tx_copy(job->image,image,image_size);job->image_size=image_size;}}
+@@ -305,11 +307,19 @@
+     }
+     return true;
+ }
+-bool codex_remote_submit(const char *id,const char *message,const char *session,int64_t issued_at) {return start_job("send",id,message,session,issued_at,-1,NULL,NULL,NULL,NULL,0,0);}
+-bool codex_remote_read(const char *id,const char *session,int64_t issued_at) {return start_job("read",id,"",session,issued_at,-1,NULL,NULL,NULL,NULL,0,0);}
+-bool codex_remote_read_page(const char *id,const char *session,int64_t issued_at,int page) {return start_job("read",id,"",session,issued_at,page,NULL,NULL,NULL,NULL,0,0);}
+-bool codex_remote_request(const char *op,const char *id,const char *message,const char *session,int64_t epoch,const char *request_id,const char *expected_turn) {return start_job(op,id,message,session,epoch,-1,request_id,expected_turn,NULL,NULL,0,0);}
+-bool codex_remote_with_images(const char *op,const char *id,const char *message,const char *session,int64_t epoch,const char *request_id,const char *expected_turn,const char images[3][37]) {return start_job(op,id,message,session,epoch,-1,request_id,expected_turn,images,NULL,0,0);}
+-bool codex_remote_upload(const char *id,const char *session,int64_t epoch,const char *image_id,const uint8_t *data,size_t size) {return start_job("image-upload",id,"",session,epoch,-1,image_id,NULL,NULL,data,size,0);}
+-
+-bool codex_remote_read_turn(const char *id,const char *session,int64_t epoch,int page,const char *turn,int offset) {return start_job("read",id,"",session,epoch,page,NULL,turn,NULL,NULL,0,offset);}
++bool codex_remote_submit(const char *id,const char *message,const char *session,int64_t issued_at) {return start_job(selected_client,false,"send",id,message,session,issued_at,-1,NULL,NULL,NULL,NULL,0,0);}
++bool codex_remote_read(const char *id,const char *session,int64_t issued_at) {return start_job(selected_client,false,"read",id,"",session,issued_at,-1,NULL,NULL,NULL,NULL,0,0);}
++bool codex_remote_read_page(const char *id,const char *session,int64_t issued_at,int page) {return start_job(selected_client,false,"read",id,"",session,issued_at,page,NULL,NULL,NULL,NULL,0,0);}
++bool codex_remote_request(const char *op,const char *id,const char *message,const char *session,int64_t epoch,const char *request_id,const char *expected_turn) {return start_job(selected_client,false,op,id,message,session,epoch,-1,request_id,expected_turn,NULL,NULL,0,0);}
++bool codex_remote_with_images(const char *op,const char *id,const char *message,const char *session,int64_t epoch,const char *request_id,const char *expected_turn,const char images[3][37]) {return start_job(selected_client,false,op,id,message,session,epoch,-1,request_id,expected_turn,images,NULL,0,0);}
++bool codex_remote_upload(const char *id,const char *session,int64_t epoch,const char *image_id,const uint8_t *data,size_t size) {return start_job(selected_client,false,"image-upload",id,"",session,epoch,-1,image_id,NULL,NULL,data,size,0);}
++
++bool codex_remote_read_turn(const char *id,const char *session,int64_t epoch,int page,const char *turn,int offset) {return start_job(selected_client,false,"read",id,"",session,epoch,page,NULL,turn,NULL,NULL,0,offset);}
++
++
++bool codex_remote_ota_draft(unsigned client,bool receipt,const char *task,const char *value,
++                           const char *session,int64_t epoch,const char *request,const char images[3][37]) {
++    if(client>1||(!receipt&&!value))return false;
++    return start_job(client?"claude":"codex",true,receipt?"receipt":"draft-save",
++                     task,value,session,epoch,-1,request,NULL,images,NULL,0,0);
++}
+--- a/firmware/main/codex_remote.h
++++ b/firmware/main/codex_remote.h
+@@ -24,3 +24,9 @@
+ void codex_remote_set_client(const char *client);
+ 
+ bool codex_remote_delivery_final(void);
++
++
++// Restricted to checking a receipt without clearing the host draft, or
++// persisting a non-empty draft. Uses the draft's original client.
++bool codex_remote_ota_draft(unsigned client,bool receipt,const char *task,const char *value,
++                           const char *session,int64_t epoch,const char *request,const char images[3][37]);
+--- a/firmware/main/ota_remote.inc
++++ b/firmware/main/ota_remote.inc
+@@ -33,9 +33,7 @@
+         if(strcmp(remote_ota_wait_id,id)) {
+             snprintf(remote_ota_wait_id,sizeof(remote_ota_wait_id),"%s",id);remote_ota_wait_at=now;
+         }
+-        if(ota_background_busy()&&now-remote_ota_wait_at<12000) {
+-            ota_feedback_set("正在等待读取或草稿同步完成…");return;
+-        }
++        if(ota_wait_for_preflight(now,remote_ota_wait_at+12000))return;
+     }
+     // A fresh frame may reach LVGL before the network worker updates the offer cache.
+     // Wait within the command's existing deadline; never reject or write the other image.
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -228,6 +228,17 @@
+     preview_sync_count++;return preview_submit_enabled;
+ }
+ static bool codex_remote_with_images(const char *op,const char *id,const char *message,const char *session,int64_t epoch,const char *request,const char *turn,const char images[3][37]){(void)images;return codex_remote_request(op,id,message,session,epoch,request,turn);}
++static unsigned preview_ota_draft_client;
++static bool preview_ota_draft_empty;
++static bool preview_ota_draft_receipt,preview_ota_draft_started,preview_ota_draft_final;
++static bool codex_remote_ota_draft(unsigned client,bool receipt,const char *task,const char *value,
++                                  const char *session,int64_t epoch,const char *request,const char images[3][37]) {
++    (void)task;(void)session;(void)epoch;(void)request;
++    preview_ota_draft_client=client;preview_ota_draft_receipt=receipt;
++    preview_ota_draft_empty=!receipt&&!value[0]&&(!images||!images[0][0]);
++    preview_ota_draft_started=true;
++    return true;
++}
+ static bool preview_photo_fixture;
+ static unsigned preview_photo_uploads;
+ static char preview_photo_upload_id[37];
+@@ -1350,7 +1361,7 @@
+     }
+     // Desktop Quick Console owns a separate composer. Finish any previous
+     // request above, but do not keep launching hidden draft jobs during a visit.
+-    if(photo_flow||quick_visible||photo_open_pending||codex_voice_start_pending||codex_reading||codex_syncing||codex_send_queued||now<codex_sync_next)return;
++    if(ota_local_preparing||ota_remote_preparing||photo_flow||quick_visible||photo_open_pending||codex_voice_start_pending||codex_reading||codex_syncing||codex_send_queued||now<codex_sync_next)return;
+     codex_draft *d=NULL;
+     if(codex_drafts)for(int i=0;i<80;i++)if(codex_drafts[i].client==workspace_client&&codex_drafts[i].dirty&&!codex_drafts[i].request[0]){d=&codex_drafts[i];break;}
+     // A queued client choice has priority over starting another background
+@@ -2493,7 +2504,7 @@
+         if(strcmp(d->id,codex_recovery_task)||strcmp(d->request,codex_recovery_request)||device_host_epoch()!=codex_recovery_host)visible(codex_recovery_dialog,false);
+         else return;
+     }
+-    if(current_page!=8||quick_visible||saver||photo_flow||photo_open_pending||codex_waiting||codex_send_queued||codex_voice_waiting||codex_voice_start_pending||
++    if(current_page!=8||ota_local_preparing||ota_remote_preparing||quick_visible||saver||photo_flow||photo_open_pending||codex_waiting||codex_send_queued||codex_voice_waiting||codex_voice_start_pending||
+        codex_reading||codex_syncing||codex_load_waiting||codex_remote_busy()||now<codex_retry_at)return;
+     codex_auto_query=true;codex_begin_action("receipt");
+     if(codex_waiting){
+@@ -3636,16 +3647,126 @@
+     return !codex_voice_waiting&&!codex_waiting&&!codex_send_queued&&!photo_flow&&!camera_preview_busy()&&
+         (codex_reading||codex_syncing||codex_load_waiting);
+ }
++// OTA maintenance never calls a send, receipt-confirm, or an empty draft-save.
++typedef enum { OTA_DRAFT_NONE, OTA_DRAFT_RECEIPT, OTA_DRAFT_RETAIN, OTA_DRAFT_SYNC } ota_draft_phase;
++static struct {
++    ota_draft_phase phase;
++    bool in_flight;
++    unsigned client,revision,host;
++    char task[37],request[37];
++    int64_t retry;
++} ota_draft_job;
++
++static codex_draft *ota_blocked_draft(void) {
++    codex_draft *dirty=NULL;
++    if(codex_drafts)for(int i=0;i<80;i++) {
++        codex_draft *draft=&codex_drafts[i];
++        if(draft->request[0])return draft;
++        if(draft->dirty&&!dirty)dirty=draft;
++    }
++    return dirty;
++}
++
++static bool ota_has_draft(const codex_draft *draft) {
++    return (draft->text&&draft->text[0])||draft->images[0][0];
++}
++
++static codex_draft *ota_draft_current(void) {
++    codex_draft *draft=codex_draft_for_client(ota_draft_job.client,ota_draft_job.task,false);
++    return draft&&draft->revision==ota_draft_job.revision&&ota_draft_job.host==device_host_epoch()&&
++        !strcmp(draft->request,ota_draft_job.request)?draft:NULL;
++}
++
++static void ota_draft_retained(codex_draft *draft) {
++    bool dirty=draft->dirty;
++    draft->dirty=false;
++    if(!draft->request[0])return;
++    // Commit only the receipt marker. The text and attachments remain intact.
++    draft->request[0]=0;
++    if(!codex_checkpoint_write()) {
++        memcpy(draft->request,ota_draft_job.request,sizeof(draft->request));
++        draft->dirty=dirty;
++        return;
++    }
++    if(draft->client==workspace_client&&!strcmp(draft->id,codex_selected))
++        lv_obj_remove_state(codex_input,LV_STATE_DISABLED);
++}
++
++static void ota_draft_finish(int64_t now) {
++    if(!ota_draft_job.in_flight)return;
++    char status[96];
++    int code=codex_remote_status(ota_draft_job.task,status,sizeof(status));
++    if(codex_remote_busy())return;
++    ota_draft_job.in_flight=false;
++    ota_draft_phase phase=ota_draft_job.phase;
++    ota_draft_job.phase=OTA_DRAFT_NONE;
++    ota_draft_job.retry=now+1200;
++    if(code<=0)return;
++    codex_draft *draft=ota_draft_current();
++    if(!draft)return;
++    if(phase==OTA_DRAFT_RECEIPT) {
++#ifdef TAB5_UI_PREVIEW
++        bool final=preview_ota_draft_final;
++#else
++        bool final=codex_remote_delivery_final();
++#endif
++        if(code!=202&&!final)return;
++        if(ota_has_draft(draft)) {
++            // Keep the unresolved checkpoint until the exact payload has
++            // also been stored on its bridge, even for another conversation.
++            ota_draft_job.phase=OTA_DRAFT_RETAIN;
++        } else ota_draft_retained(draft);
++    } else if(code==200)ota_draft_retained(draft);
++}
++
++static bool ota_wait_for_preflight(int64_t now,int64_t deadline) {
++    if(now>=deadline)return false;
++    if(ota_background_busy()) {
++        ota_feedback_set("正在等待读取或草稿同步完成…");
++        return true;
++    }
++    if(ota_draft_job.in_flight)return true;
++    if(ota_update_busy()||flash_benchmark_busy()||codex_voice_waiting||codex_waiting||codex_send_queued||
++       quick_visible||photo_flow||camera_preview_busy()||workspace_stopping||codex_voice_start_pending)return false;
++
++    codex_draft *draft=ota_blocked_draft();
++    if(!draft)return false;
++    bool retain=ota_draft_job.phase==OTA_DRAFT_RETAIN&&draft==ota_draft_current();
++    bool receipt=draft->request[0]&&!retain;
++    const char *session=text(item(shown,"pcInput"),"session");
++    int64_t age=now-last_received;
++    if(age<0||age>6000||!session[0]||!strcmp(session,"--")||
++       num(item(shown,"connectionHealth"),"otaReceiptPreserveDraft")!=1)return false;
++    ota_feedback_set(receipt?"正在核对消息送达，保留草稿…":"正在同步草稿，保留内容…");
++    if(now<ota_draft_job.retry||codex_remote_busy())return true;
++    ota_draft_job.client=draft->client;
++    ota_draft_job.host=device_host_epoch();
++    ota_draft_job.revision=draft->revision;
++    memcpy(ota_draft_job.task,draft->id,sizeof(draft->id));
++    memcpy(ota_draft_job.request,draft->request,sizeof(draft->request));
++    char id[37];
++    if(receipt)memcpy(id,draft->request,sizeof(id));else codex_uuid(id);
++    ota_draft_job.phase=receipt?OTA_DRAFT_RECEIPT:retain?OTA_DRAFT_RETAIN:OTA_DRAFT_SYNC;
++    ota_draft_job.in_flight=codex_remote_ota_draft(draft->client,receipt,draft->id,
++        receipt||!draft->text?"":draft->text,session,(int64_t)num(shown,"epochMilliseconds")+age,
++        id,receipt?NULL:draft->images);
++    ota_draft_job.retry=now+1200;
++    return true;
++}
++
+ static const char *ota_prepare(void) {
+     if(ota_update_busy()||flash_benchmark_busy()){ota_feedback_set("设备正在升级或测速，请稍后重试。");return "device_busy";}
+     if(codex_voice_waiting||codex_waiting||codex_reading||codex_send_queued||codex_syncing||codex_load_waiting||photo_flow||camera_preview_busy()) {
+         ota_feedback_set("操作尚未结束，升级未开始，请稍后重试。");return "device_busy";
+     }
+-    if(codex_drafts)for(int i=0;i<80;i++) {
+-        if(codex_drafts[i].request[0]){ota_feedback_set("尚有消息未确认送达，请先查询送达结果。");return "draft_pending";}
+-        if(codex_drafts[i].dirty&&strcmp(codex_drafts[i].id,codex_selected)) {
+-            ota_feedback_set("其他会话的草稿正在同步，请稍后升级。");return "draft_pending";
+-        }
++    codex_draft *draft=ota_blocked_draft();
++    if(draft) {
++        bool pending=draft->request[0]!=0;
++        if(pending)
++            ota_feedback_set(draft->client?"Claude 有消息待核对送达。":"Codex 有消息待核对送达。");
++        else
++            ota_feedback_set(draft->client?"Claude 草稿尚未同步，已保留。":"Codex 草稿尚未同步，已保留。");
++        return pending?"delivery_unconfirmed":"draft_unsynced";
+     }
+     if(!codex_save_draft()){ota_feedback_set("草稿保存失败，升级未开始。");return "draft_save_failed";}
+     if(rpc_ota_link_select()==LINK_NONE){ota_feedback_set("固件升级请连接 Wi-Fi、USB 或蓝牙。");return "no_link";}
+@@ -3681,7 +3802,7 @@
+     if(current_page!=9||!ota_update_offer_matches(ota_local_offer,ota_local_sha)) {
+         ota_local_preparing=false;ota_feedback_set("升级准备已取消，请重新确认固件。");return;
+     }
+-    if(ota_background_busy()&&now<ota_local_deadline)return;
++    if(ota_wait_for_preflight(now,ota_local_deadline))return;
+     ota_local_preparing=false;
+     (void)ota_begin(ota_local_offer,ota_local_sha);
+ }
+@@ -3690,7 +3811,7 @@
+     visible(ota_confirm,false);
+     if(install) {
+         if(ota_update_offer_matches(ota_confirm_id,ota_confirm_sha)) {
+-            if(ota_background_busy()) {
++            if(ota_background_busy()||ota_blocked_draft()) {
+                 snprintf(ota_local_offer,sizeof(ota_local_offer),"%s",ota_confirm_id);
+                 snprintf(ota_local_sha,sizeof(ota_local_sha),"%s",ota_confirm_sha);
+                 ota_local_preparing=true;ota_local_deadline=esp_timer_get_time()/1000+12000;
+@@ -3771,7 +3892,9 @@
+ static void tick_work(lv_timer_t *timer) {
+     ui_automation_tick(shown,last_link,esp_timer_get_time()/1000,last_received);
+     claude_reader_tick();
+-    ota_remote_tick(shown,last_link,esp_timer_get_time()/1000,last_received);
++    int64_t ota_now=esp_timer_get_time()/1000;
++    ota_draft_finish(ota_now);
++    ota_remote_tick(shown,last_link,ota_now,last_received);
+     boot_verify_tick(shown,last_link,esp_timer_get_time()/1000,last_received);
+     runtime_diagnostics_tick(shown,last_link,esp_timer_get_time()/1000,last_received);
+     screen_preview_tick(shown,last_link,esp_timer_get_time()/1000,last_received);
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2865,6 +2865,55 @@
+         assert(!strstr(codex_rejection_feedback("untrusted-reason"),"untrusted-reason"));
+         puts("CODEX_REJECTION_OK draft retained and failure not success");return 0;
+     }
++    if(getenv("TAB5_OTA_DRAFT_RECOVERY_ONLY")) {
++        page(9);settings_select(3);preview_ota_available=true;wifi_connected=true;
++        codex_reading=codex_waiting=codex_syncing=codex_load_waiting=codex_voice_waiting=codex_send_queued=false;
++        cJSON *health=item(shown,"connectionHealth");
++        if(!health)health=cJSON_AddObjectToObject(shown,"connectionHealth");
++        const char *task="00000000-0000-0000-0000-000000000991",*request="00000000-0000-0000-0000-000000000992";
++        codex_draft *draft=codex_draft_for_client(1,task,true);assert(draft);
++        assert(codex_store_text(draft,"草稿样例",true));
++        snprintf(draft->request,sizeof(draft->request),"%s",request);
++        assert(!strcmp(ota_prepare(),"delivery_unconfirmed"));
++        ui_text(ota_hint,ota_feedback);capture("ota-delivery-unconfirmed");
++        assert(!ota_wait_for_preflight(last_received,last_received+12000)); // Older bridge.
++        draft->request[0]=0;draft->dirty=true;
++        assert(!ota_wait_for_preflight(last_received,last_received+12000)); // Older save can overwrite.
++        snprintf(draft->request,sizeof(draft->request),"%s",request);
++        cJSON_AddNumberToObject(health,"otaReceiptPreserveDraft",1);
++        int64_t now=last_received;
++        assert(!ota_wait_for_preflight(now,now)); // Deadline does not launch work.
++        assert(ota_wait_for_preflight(now,now+12000)&&preview_ota_draft_started&&preview_ota_draft_receipt&&preview_ota_draft_client==1);
++        preview_result_code=504;ota_draft_finish(now+100);
++        assert(!strcmp(draft->request,request)&&!strcmp(draft->text,"草稿样例"));
++        now+=1500;
++        assert(ota_wait_for_preflight(now,now+10000)&&preview_ota_draft_receipt);
++        preview_result_code=202;ota_draft_finish(now+100);
++        assert(!strcmp(draft->request,request)&&!strcmp(draft->text,"草稿样例"));
++        now+=1500;
++        assert(ota_wait_for_preflight(now,now+10000)&&!preview_ota_draft_receipt);
++        preview_result_code=200;preview_checkpoint_ok=false;ota_draft_finish(now+100);
++        assert(!strcmp(draft->request,request)&&!strcmp(draft->text,"草稿样例"));
++        preview_checkpoint_ok=true;now+=1500;
++        assert(ota_wait_for_preflight(now,now+9000)&&preview_ota_draft_receipt);
++        preview_result_code=202;ota_draft_finish(now+100);now+=1500;last_received=now;
++        assert(ota_wait_for_preflight(now,now+9000)&&!preview_ota_draft_receipt);
++        preview_result_code=200;ota_draft_finish(now+100);
++        assert(!draft->request[0]&&!draft->dirty&&!strcmp(draft->text,"草稿样例")&&workspace_client==0);
++        draft->dirty=true;last_received=now;
++        assert(!strcmp(ota_prepare(),"draft_unsynced"));
++        ui_text(ota_hint,ota_feedback);capture("ota-draft-unsynced");
++        now+=1500;assert(ota_wait_for_preflight(now,now+9000)&&!preview_ota_draft_receipt);
++        draft->revision++;ota_draft_finish(now+100);
++        assert(draft->dirty&&!strcmp(draft->text,"草稿样例"));
++        assert(codex_store_text(draft,"",true));last_received=now;now+=1500;
++        assert(ota_wait_for_preflight(now,now+9000)&&preview_ota_draft_empty);
++        preview_result_code=409;ota_draft_finish(now+100);assert(draft->dirty);
++        now+=1500;assert(ota_wait_for_preflight(now,now+9000)&&preview_ota_draft_empty);
++        preview_result_code=200;ota_draft_finish(now+100);assert(!draft->dirty);
++        puts("OTA_DRAFT_RECOVERY_OK reasons, original client, old bridge, unknown receipt, durable retention, revision guard, verified empty state");
++        return 0;
++    }
+     if(getenv("TAB5_OTA_REMOTE_WAIT_ONLY")) {
+         preview_ota_available=true;wifi_connected=true;
+         codex_voice_waiting=codex_waiting=codex_send_queued=codex_syncing=codex_load_waiting=false;
+@@ -2927,9 +2976,9 @@
+         draft->loaded=true;codex_set_text("keep this draft");
+         strcpy(draft->request,"33333333-3333-4333-8333-333333333333");
+         ota_action(NULL);lv_obj_send_event(confirm,LV_EVENT_CLICKED,NULL);tick(NULL);
+-        assert(preview_ota_starts==starts&&strstr(lv_label_get_text(ota_hint),"未确认送达"));
++        assert(preview_ota_starts==starts&&strstr(lv_label_get_text(ota_hint),"待核对送达"));
+         assert(draft->request[0]&&!strcmp(lv_textarea_get_text(codex_input),"keep this draft"));
+-        capture("ota-pending-message");draft->request[0]=0;
++        capture("ota-pending-message");draft->request[0]=0;draft->dirty=false;
+         preview_checkpoint_ok=false;ota_action(NULL);lv_obj_send_event(confirm,LV_EVENT_CLICKED,NULL);
+         assert(preview_ota_starts==starts&&strstr(lv_label_get_text(ota_hint),"草稿保存失败"));preview_checkpoint_ok=true;
+         draft->dirty=false;draft->loaded=false;codex_sync_next=0;last_received=esp_timer_get_time()/1000;

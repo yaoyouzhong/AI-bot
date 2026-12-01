@@ -15,17 +15,32 @@ internal static class BridgeElevation
         if(!OpenProcessToken(process.Handle,8,out var token))throw new Win32Exception(Marshal.GetLastWin32Error());
         using(token)using(var identity=new WindowsIdentity(token.DangerousGetHandle()))return identity.User?.Value;
     }
+    internal static bool MayInstallOnLaunch(string? sourceVersion,string? installedVersion)=>
+        Version.TryParse(sourceVersion,out var source)&&Version.TryParse(installedVersion,out var installed)&&source>installed;
+
     internal static bool EnsureTray(){
         AppProfileGuard.EnsureDesktopProfile();
         string[] arguments=Environment.GetCommandLineArgs().Skip(1).ToArray();
         if(arguments.Length>=2&&arguments[0]=="--elevated-tray")arguments=arguments.Skip(2).ToArray();
-        if(IsAdministrator){
-            if(arguments.Length==0&&!BridgeInstallation.TrustedExecutable(Environment.ProcessPath!,Owner)){
+        string current=Environment.ProcessPath??throw new IOException("bridge_executable_unavailable");
+        string? installed=StartupRegistration.InstalledExecutable();
+        bool administrator=IsAdministrator;
+        bool currentIsInstalled=string.Equals(current,installed,StringComparison.OrdinalIgnoreCase);
+        if(installed is not null&&(!administrator||!currentIsInstalled)&&
+            (currentIsInstalled||!MayInstallOnLaunch(FileVersionInfo.GetVersionInfo(typeof(BridgeElevation).Assembly.Location).FileVersion,
+                FileVersionInfo.GetVersionInfo(Path.ChangeExtension(installed,".dll")).FileVersion))) {
+            if(BridgeInstallation.Read(installed,Owner) is null)throw new IOException("bridge_installed_payload_unverified");
+            if(arguments.Length==0)StartupRegistration.StartInstalled(installed);
+            else if(administrator)Start(installed,arguments,false);
+            else Start(installed,new[]{"--elevated-tray",Owner}.Concat(arguments),true);
+            return false;
+        }
+        if(administrator){
+            if(arguments.Length==0&&!BridgeInstallation.TrustedExecutable(current,Owner)){
                 BridgeUpgrade.InstallAndStart();return false;
             }
             // A task launched just after upgrade already has its protected payload and registration.
-            string current = Environment.ProcessPath!;
-            if (string.Equals(current, StartupRegistration.InstalledExecutable(), StringComparison.OrdinalIgnoreCase)
+            if (currentIsInstalled
                 && BridgeInstallation.Read(current, Owner) is {} verified && BridgeInstallation.IsCurrentPayload(verified))
             {
                 if (Environment.GetEnvironmentVariable("AIBOT_HTTP_PORT") is null && verified.HttpPort is {} configuredPort)
@@ -43,11 +58,8 @@ internal static class BridgeElevation
             else Start(path,arguments,false);
             return false;
         }
-        // Only the fixed, protected product action can be launched without a
-        // new prompt. No task arguments, commands or caller-selected paths.
-        if(arguments.Length==0&&StartupRegistration.TryStartInstalled())return false;
         var elevatedArgs=new List<string>{"--elevated-tray",Owner};elevatedArgs.AddRange(arguments);
-        Start(Environment.ProcessPath??throw new IOException("bridge_executable_unavailable"),elevatedArgs,true);
+        Start(current,elevatedArgs,true);
         return false;
     }
     internal static int Start(string path,IEnumerable<string> arguments,bool elevate,bool wait=false){
