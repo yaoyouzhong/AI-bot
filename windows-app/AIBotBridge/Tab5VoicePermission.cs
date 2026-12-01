@@ -1,0 +1,170 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Windows.Security.Authorization.AppCapabilityAccess;
+
+namespace AIBotBridge;
+
+// Request access on the UI thread. Checking or requesting access does not open an audio endpoint.
+internal static class Tab5VoicePermission
+{
+    internal enum State { Unknown, PromptRequired, Denied, SystemBlocked, Allowed }
+    internal const string RecordingHint="请在电脑授权麦克风后重试";
+    private const string DeferredKey="voice_permission_startup_deferred_for";
+    private static Tab5VoicePermissionForm? _shown;
+    private static bool _requesting;
+
+    internal static State Map(AppCapabilityAccessStatus access)=>access switch {
+        AppCapabilityAccessStatus.Allowed=>State.Allowed,
+        AppCapabilityAccessStatus.UserPromptRequired=>State.PromptRequired,
+        AppCapabilityAccessStatus.DeniedByUser=>State.Denied,
+        AppCapabilityAccessStatus.DeniedBySystem=>State.SystemBlocked,
+        _=>State.Unknown
+    };
+    private static bool AccessError(Exception ex)=>ex is COMException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or OperationCanceledException;
+    internal static State Check() {
+        try{return Map(AppCapability.Create("microphone").CheckAccess());}
+        catch(Exception ex) when(AccessError(ex)){return State.Unknown;}
+    }
+    internal static async Task<State> RequestAsync(){
+        try{return Map(await AppCapability.Create("microphone").RequestAccessAsync());}
+        catch(Exception ex) when(AccessError(ex)){return Check();}
+    }
+    internal static bool RelevantAtStartup(DeviceRegistry registry)=>registry.Devices.Length==0||
+        registry.Devices.Any(d=>d.Kind==HardwareKind.Tab5&&d.Enabled);
+    internal static bool NeedsAttention(State state)=>state is State.PromptRequired or State.Denied or State.SystemBlocked;
+    internal static bool UsesDesktopPermission(Tab5VoiceSettings settings,bool forceTab5=false)=>settings.Provider=="doubao"||
+        settings.Provider=="windows"&&!forceTab5&&settings.DjiId!=Tab5VoiceAudio.Tab5Selection;
+    internal static bool ShouldOffer(bool relevant,Tab5VoiceSettings settings,State state,bool deferred)=>
+        relevant&&!deferred&&UsesDesktopPermission(settings)&&NeedsAttention(state);
+
+    private static string Identity()=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes(Application.ExecutablePath.ToUpperInvariant())));
+    internal static void OfferAtStartup(bool relevant,Form? owner,CancellationToken token) {
+        if(!relevant||token.IsCancellationRequested||AppPaths.IsPublicSelfTest||Environment.GetEnvironmentVariable("AIBOT_TAB5_MIC_DIAGNOSTIC")=="1")return;
+        var config=BridgeSettings.Load();string identity=Identity();var voice=Tab5VoiceSettings.Load();
+        bool deferred=config.Get(DeferredKey)==identity;
+        if(deferred)return;
+        var state=Check();
+        if(!ShouldOffer(relevant,voice,state,deferred))return;
+        void Defer(){
+            if(!token.IsCancellationRequested)
+                BridgeSettings.Load().SaveEditable(new Dictionary<string,string>{{DeferredKey,identity}},out _);
+        }
+        if(!TryRequestNative(state,RequestAsync,result=>{if(result!=State.Allowed)Defer();}))
+            Show(owner,voice.Provider=="doubao",state,Defer);
+    }
+    internal static bool GuideRecording(Tab5VoiceSettings settings,bool forceTab5){
+        if(AppPaths.IsPublicSelfTest||!UsesDesktopPermission(settings,forceTab5))return false;
+        var state=Check();if(!NeedsAttention(state))return false;
+        if(!TryRequestNative(state,RequestAsync))Show(null,settings.Provider=="doubao",state,null);
+        return true;
+    }
+    internal static void ShowManually(Form owner,bool doubao){
+        var state=Check();
+        if(!TryRequestNative(state,RequestAsync))Show(owner,doubao,state,null);
+    }
+    internal static bool TryRequestNative(State state,Func<Task<State>> request,Action<State>? completed=null){
+        if(_requesting)return true;
+        if(state!=State.PromptRequired)return false;
+        _requesting=true;
+        _=RequestAndFinishAsync();
+        return true;
+
+        async Task RequestAndFinishAsync(){
+            try{
+                var result=await request();
+                completed?.Invoke(result);
+            }
+            finally{_requesting=false;}
+        }
+    }
+    private static void Show(Form? owner,bool doubao,State state,Action? defer){
+        if(_shown is {IsDisposed:false} existing){SettingsWindow.Present(existing);return;}
+        var form=new Tab5VoicePermissionForm(state,doubao,Check,OpenSettings,defer);
+        _shown=form;
+        if(SettingsWindow.DialogOwner(owner) is {} parent)form.Owner=parent;
+        form.FormClosed+=(_,_)=>{if(ReferenceEquals(_shown,form))_shown=null;};
+        SettingsWindow.Present(form);
+    }
+    internal static void Close() { _shown?.Dispose();_shown=null; }
+    private static void OpenSettings()=>Process.Start(new ProcessStartInfo("ms-settings:privacy-microphone"){UseShellExecute=true})?.Dispose();
+}
+
+internal sealed class Tab5VoicePermissionForm : Form
+{
+    private readonly Func<Tab5VoicePermission.State> _check;
+    private readonly Action _settings;
+    private readonly Action? _defer;
+    private Tab5VoicePermission.State _state;
+    private bool _openedSettings;
+    private readonly bool _preview;
+    private readonly Label _status=new(){Name="microphone-status",AutoSize=true,Margin=new(0,0,0,10)};
+    private readonly Label _instruction=new(){AutoSize=true,Margin=new(0,0,0,8),ForeColor=SettingsWindow.Muted};
+    private readonly Button _primary=new(){Name="microphone-primary"},_later=new(){Name="microphone-later"};
+    private readonly FlowLayoutPanel _footer;
+    internal Tab5VoicePermissionForm(Tab5VoicePermission.State state,bool doubao,Func<Tab5VoicePermission.State> check,
+        Action settings,Action? defer=null,bool preview=false) {
+        _state=state;_check=check;_settings=settings;_defer=defer;_preview=preview;
+        Text="AI-bot · 麦克风权限";Font=SettingsWindow.BodyFont();
+        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
+        ClientSize=new Size(488,228);MinimumSize=new Size(420,250);MinimizeBox=MaximizeBox=false;
+        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty};
+        layout.RowStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.Absolute,1));layout.RowStyles.Add(new(SizeType.AutoSize));
+        Controls.Add(layout);
+        var body=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Margin=new(24,20,12,8)};
+        layout.Controls.Add(body,0,0);SettingsWindow.FitFlow(body);
+        var title=SettingsWindow.Title("TAB5 语音输入");title.Margin=new(0,0,0,12);
+        body.Controls.Add(title);
+        body.Controls.Add(_status);
+        body.Controls.Add(_instruction);
+        if(doubao)body.Controls.Add(new Label{Name="doubao-permission-help",AutoSize=true,ForeColor=SettingsWindow.Muted,
+            Text="豆包需要单独授权。可先在电脑输入框试一次豆包语音。",Margin=Padding.Empty});
+        layout.Controls.Add(new Panel{Dock=DockStyle.Fill,BackColor=SettingsWindow.Border,Margin=Padding.Empty},0,1);
+        _footer=new FlowLayoutPanel{Name="microphone-actions",AutoSize=true,WrapContents=false,Dock=DockStyle.Fill,
+            FlowDirection=FlowDirection.RightToLeft,Padding=new(24,14,24,22),BackColor=SettingsWindow.Surface,Margin=Padding.Empty};
+        _primary.Margin=Padding.Empty;_footer.Controls.AddRange([_primary,_later]);layout.Controls.Add(_footer,0,2);
+        SettingsWindow.StyleButton(_primary,true);SettingsWindow.StyleButton(_later);SettingsWindow.FitScreen(this);
+        _primary.Click+=(_,_)=>Primary();_later.Click+=(_,_)=>Close();
+        AcceptButton=_primary;CancelButton=_later;
+        Activated+=(_,_)=>{if(_openedSettings){_state=_check();_openedSettings=_state!=Tab5VoicePermission.State.Allowed;Render();}};
+        FormClosing+=(_,e)=>{if(_state!=Tab5VoicePermission.State.Allowed&&e.CloseReason==CloseReason.UserClosing)_defer?.Invoke();};
+        Render();
+    }
+    protected override bool ShowWithoutActivation=>_preview;
+    protected override void OnLoad(EventArgs e){
+        base.OnLoad(e);float scale=DeviceDpi/96f;
+        ClientSize=new Size((int)(488*scale),(int)(228*scale));
+        MinimumSize=new Size((int)(420*scale),(int)(250*scale));
+        SizeActions(DeviceDpi);
+    }
+    protected override void OnDpiChanged(DpiChangedEventArgs e){
+        base.OnDpiChanged(e);
+        SizeActions(e.DeviceDpiNew);
+    }
+    private void SizeActions(int dpi){
+        int Scale(int dip)=>dip*dpi/96;
+        _footer.Padding=new Padding(Scale(24),Scale(14),Scale(24),Scale(22));
+        _primary.MinimumSize=_later.MinimumSize=new Size(Scale(64),Scale(36));
+        _later.Margin=new Padding(0,0,Scale(8),0);
+    }
+    private void Primary(){
+        if(_state==Tab5VoicePermission.State.Allowed){Close();return;}
+        try{_openedSettings=true;_settings();}
+        catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException){
+            _openedSettings=false;_status.Text="请在 Windows 设置 → 隐私 → 麦克风中检查权限。";
+        }
+    }
+    private void Render(){
+        bool allowed=_state==Tab5VoicePermission.State.Allowed;
+        _later.Visible=!allowed;_later.Text=_defer is null?"关闭":"稍后";
+        _primary.Text=allowed?"完成":"打开麦克风设置";
+        _status.Text=_state switch {
+            Tab5VoicePermission.State.Allowed=>"Windows 已允许 AI-bot 访问麦克风。",
+            Tab5VoicePermission.State.SystemBlocked=>"Windows 当前阻止访问麦克风。请检查系统设置或组织策略。",
+            Tab5VoicePermission.State.Denied=>"Windows 未允许麦克风访问。请到设置中更改。",
+            Tab5VoicePermission.State.PromptRequired=>"Windows 尚未允许 AI-bot 访问麦克风。",
+            _=>"无法读取授权状态。可在 Windows 设置中检查。"
+        };
+        _instruction.Text=allowed?"可在 TAB5 重新点击麦克风。":"允许后，请回到 TAB5 重新点击麦克风。";
+    }
+}

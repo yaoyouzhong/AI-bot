@@ -19,6 +19,10 @@ internal static class BridgeAdminSelfTest
     }
     internal static void Run(){
         int checks=0;void Check(bool ok,string reason){checks++;if(!ok)throw new InvalidOperationException(reason);}
+        Check(!BridgeElevation.MayInstallOnLaunch("0.6.31.0","0.6.36.0"),"an old shortcut must keep the currently installed bridge");
+        Check(!BridgeElevation.MayInstallOnLaunch("0.6.36.0","0.6.36.0"),"a sibling build requires an explicit installation");
+        Check(BridgeElevation.MayInstallOnLaunch("0.6.37.0","0.6.36.0"),"a newer package may still install on first launch");
+        Check(!BridgeElevation.MayInstallOnLaunch(null,"0.6.36.0")&&!BridgeElevation.MayInstallOnLaunch("0.6.37.0","invalid"),"an unreadable version cannot authorize a replacement");
         var owners=new Dictionary<int,ClaudeConsoleOwners.Owner>{
             [10]=new(10,20,300,"claude.exe","owner",1,8192),
             [11]=new(11,99,400,"bridge.exe","owner",1,8192),

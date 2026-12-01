@@ -239,16 +239,19 @@ internal sealed class Tab5VoiceHost : ITab5VoiceEndpoint
     private ITab5VoiceAudio _audio;
     private WindowsSpeechBackend? _native;
     private readonly bool _allowNativeBackend;
+    private readonly Func<Tab5VoiceSettings,bool,bool>? _guidePermission;
     private bool _disposed;
     private readonly bool _usesDraft;
     private bool _preparing;
     private Tab5VoicePreparation? _preparation;
-    internal Tab5VoiceHost(Tab5VoiceSettings? settings=null,ITab5VoiceAudio? audio=null,ITab5VoiceEditor? editor=null,Func<string,bool>? physicalToggle=null) {
+    internal Tab5VoiceHost(Tab5VoiceSettings? settings=null,ITab5VoiceAudio? audio=null,ITab5VoiceEditor? editor=null,Func<string,bool>? physicalToggle=null,
+        Func<Tab5VoiceSettings,bool,bool>? guidePermission=null) {
         // Retain the legacy field for file compatibility; recording is explicitly
         // initiated by the user and no longer needs a second enable switch.
         _settings=(settings??Tab5VoiceSettings.Load()) with {Enabled=true};
         _usesDraft=editor is null;
         _allowNativeBackend=audio is null&&editor is null;
+        _guidePermission=guidePermission??(_allowNativeBackend?Tab5VoicePermission.GuideRecording:null);
         _dispatcher.CreateControl();
         _draft=new(()=>_settings.Shortcut,physicalToggle);_draft.InitializeDraft();
         _audio=audio??new Tab5VoiceAudio(()=>_settings.DjiId);
@@ -302,6 +305,9 @@ internal sealed class Tab5VoiceHost : ITab5VoiceEndpoint
                 if(_preparing)throw new Tab5VoiceRequestException("语音正在准备，请稍候");
                 bool starts=!_session.Active&&request.TryGetProperty("op",out var startOp)&&startOp.GetString()=="start"&&
                     request.TryGetProperty("taskId",out var startTask)&&startTask.ValueKind==JsonValueKind.String&&Guid.TryParseExact(startTask.GetString(),"D",out _);
+                if(starts&&_guidePermission?.Invoke(_settings,Tab5VoiceSession.ForceTab5(request))==true){
+                    completion.TrySetResult(new("",request.GetProperty("taskId").GetString()!,"","error",Tab5VoicePermission.RecordingHint,""));return;
+                }
                 if(starts)SelectBackend();
                 if(_native is {} native){
                     if(starts){_preparing=true;ownsPreparation=true;await native.PrepareAsync(token);}

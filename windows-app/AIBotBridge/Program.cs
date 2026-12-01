@@ -141,6 +141,7 @@ internal static class Program
         if(args.Length==2&&args[0]=="--self-test-claude-approval-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();ClaudeApprovalFormSelfTest.Run(args[1]);return;}
         if(args.Length==2&&args[0]=="--self-test-claude-native"){AppPaths.BeginPublicSelfTest();ClaudeWorkspaceSelfTest.RunNativeAsync(args[1]).GetAwaiter().GetResult();return;}
         if(args.Length==2&&args[0]=="--self-test-voice-draft-ui"){AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();Tab5VoiceSelfTest.RunDraftLayout(Path.GetFullPath(args[1]));return;}
+        if(args.Length==2&&args[0]=="--self-test-tab5-voice-permission"){AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();Tab5VoicePermissionSelfTest.Run(Path.GetFullPath(args[1]));return;}
         if(args.Length==1&&args[0]=="--self-test-doubao-microphone"){AppPaths.BeginPublicSelfTest();Tab5DoubaoMicrophoneSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args.Length==4&&args[0] is "--tab5-native-suite" or "--tab5-native-suite-probe"){
             Environment.ExitCode=Tab5NativeAcceptance.Run(args[1],args[2],args[3],args[0]=="--tab5-native-suite-probe");return;

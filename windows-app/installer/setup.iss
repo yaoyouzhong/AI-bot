@@ -127,7 +127,7 @@ Name: "{userprograms}\AI-bot 小屏刷机"; Filename: "{app}\AIBotBridge.exe"; P
 Name: "{userdesktop}\AI-bot"; Filename: "{app}\AIBotBridge.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\AIBotBridge.exe"; Description: "启动 AI-bot（在右下角托盘运行）"; Flags: nowait postinstall skipifsilent; Check: OfferBridgeLaunch
+Filename: "{app}\AIBotBridge.exe"; Parameters: "--upgrade-admin-bridge"; Description: "启动 AI-bot（在右下角托盘运行）"; Flags: nowait postinstall skipifsilent; Check: OfferBridgeLaunch
 
 [Code]
 const
