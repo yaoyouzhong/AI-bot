@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import ci_scope
 import pr_preflight
 import release_closeout
 import release_handoff
@@ -21,6 +22,25 @@ import test_release_pipeline as fixtures
 
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+
+
+class MetadataCITests(unittest.TestCase):
+    def test_only_verified_merge_and_successful_required_job_can_be_reused(self):
+        head, merge = "a" * 40, "b" * 40
+        run = {"head_sha": head, "display_title": f"PR 90 {merge} code", "id": 123,
+               "status": "completed", "conclusion": "success", "run_attempt": 2}
+        def verify(*responses):
+            with patch.object(ci_scope, "actions_api", side_effect=responses), patch.object(ci_scope.time, "sleep"):
+                return ci_scope.verified_pr_run("owner/repo", 90, head, merge)
+        success = {"jobs": [{"name": "alignment-check", "conclusion": "success"}]}
+        self.assertTrue(verify({"workflow_runs": [dict(run, status="in_progress")]}, run, success))
+        for title in (f"PR 91 {merge} code", f"PR 90 {head} code", f"PR 90 {merge} metadata"):
+            self.assertFalse(verify({"workflow_runs": [dict(run, display_title=title)]}))
+        for result in ("failure", "cancelled", "skipped"):
+            with self.assertRaisesRegex(ValueError, result):
+                verify({"workflow_runs": [dict(run, conclusion=result)]})
+        with self.assertRaisesRegex(ValueError, "no successful required check"):
+            verify({"workflow_runs": [run]}, {"jobs": [{"name": "alignment-check", "conclusion": "skipped"}]})
 
 
 class DeliveryTests(unittest.TestCase):

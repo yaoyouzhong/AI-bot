@@ -1,4 +1,5 @@
 name: CI
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} {1} {2}', github.event.pull_request.number, github.sha, github.event.action == 'edited' && !github.event.changes.base && 'metadata' || 'code') || github.event.head_commit.message }}
 
 on:
   push:
@@ -17,8 +18,11 @@ concurrency:
 
 jobs:
   changes:
-    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 35
     outputs:
       windows: ${{ steps.scope.outputs.windows }}
       macos: ${{ steps.scope.outputs.macos }}
@@ -41,6 +45,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          METADATA_PR: ${{ github.event.action == 'edited' && !github.event.changes.base && github.event.pull_request.number || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: python scripts/ci_scope.py --base "$BASE_SHA" --head "$HEAD_SHA"
 
   tooling:
@@ -140,8 +146,7 @@ jobs:
         run: python -m platformio run -d esp8266
 
   alignment-check:
-    name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'pr-metadata-only' || 'alignment-check' }}
-    if: always() && github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base)
+    if: always() && github.event_name == 'pull_request'
     needs: [changes, tooling, windows, macos, firmware]
     runs-on: ubuntu-latest
     steps:
