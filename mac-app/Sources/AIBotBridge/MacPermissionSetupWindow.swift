@@ -15,6 +15,7 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
     private let progress = MacBridgeSettingsStyle.note("")
     private var rows: [Step: (view: NSView, detail: NSTextField, status: NSTextField, button: NSButton)] = [:]
     private var visibleSteps = Step.allCases
+    private(set) var isVoiceRepair = false
     private var notificationRequestPending = false
     private var offerNotificationAfterGuide = false
     private var notificationTask: Task<Void, Never>?
@@ -35,6 +36,8 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
         window.contentView = MacBridgeSettingsShell(body: page, status: progress,
                                                     actions: [closeButton, revealAppButton, notificationSettingsButton])
         progress.identifier = .init("permission-summary")
+        subtitle.identifier = .init("permission-subtitle")
+        closeButton.identifier = .init("permission-close")
         page.heading("系统授权")
         page.add(subtitle)
         configurePresentation()
@@ -79,17 +82,31 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
     }
 
-    func configurePresentation(mode: MacPermissionSetup.LaunchMode? = nil, steps: [Step] = Step.allCases) {
+    func configurePresentation(mode: MacPermissionSetup.LaunchMode? = nil, steps: [Step] = Step.allCases, voiceRepair: Bool = false) {
         let upgrade = mode == .upgrade
-        visibleSteps = upgrade ? steps : Step.allCases
-        subtitle.stringValue = upgrade
+        isVoiceRepair = voiceRepair
+        visibleSteps = upgrade || voiceRepair ? steps : Step.allCases
+        subtitle.stringValue = voiceRepair
+            ? "请在系统设置中补办下列权限，完成后回到 TAB5 重新点击麦克风。不会自动开始录音。"
+            : upgrade
             ? "这些权限需要在升级后重新确认。也可稍后从「设备中心 → 桥接设置」补办。"
             : "请依次确认 macOS 提示，并按指引在系统设置中开启辅助功能。也可稍后从「设备中心 → 桥接设置」补办。"
         for (step, row) in rows { row.view.isHidden = !visibleSteps.contains(step) }
     }
 
-    func open(initial: [Step: State]? = nil, steps: [Step] = Step.allCases, mode: MacPermissionSetup.LaunchMode? = nil) {
-        configurePresentation(mode: mode, steps: steps)
+    func openVoiceRepair(steps: [Step]) {
+        guard !steps.isEmpty else { return }
+        open(steps: steps, voiceRepair: true)
+    }
+
+    func open(initial: [Step: State]? = nil, steps: [Step] = Step.allCases, mode: MacPermissionSetup.LaunchMode? = nil, voiceRepair: Bool = false) {
+        if voiceRepair || isVoiceRepair { refreshTask?.cancel() }
+        configurePresentation(mode: mode, steps: steps, voiceRepair: voiceRepair)
+        if voiceRepair {
+            // The click already observed denied/restricted status. Show the
+            // matching Settings actions immediately, then refresh live state.
+            display(Dictionary(uniqueKeysWithValues: steps.map { ($0, State.settings) }))
+        }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

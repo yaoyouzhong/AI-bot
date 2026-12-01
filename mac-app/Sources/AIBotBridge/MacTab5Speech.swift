@@ -29,6 +29,17 @@ final class MacTab5Speech {
             AVCaptureDevice.requestAccess(for: .audio) { allowed in DispatchQueue.main.async { completion(allowed) } }
         }
     }
+    // A previously denied/restricted permission needs Settings, not another
+    // native consent request. TAB5 PCM never needs Mac microphone access.
+    static func blockedPermissions(source: String,
+                                   speech: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus(),
+                                   microphone: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)) -> [MacPermissionSetup.Step] {
+        var steps: [MacPermissionSetup.Step] = []
+        if speech == .denied || speech == .restricted { steps.append(.speech) }
+        if source == "pc", microphone == .denied || microphone == .restricted { steps.append(.microphone) }
+        return steps
+    }
+
     // Request only the capabilities this explicit take needs. Always finish
     // asynchronously; a device RPC never waits for a system consent dialog.
     static func preparePermission(source: String, current: @escaping () -> Bool, completion: @escaping (Bool) -> Void) -> Bool {

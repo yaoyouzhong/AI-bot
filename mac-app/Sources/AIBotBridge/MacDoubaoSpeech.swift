@@ -287,6 +287,8 @@ final class MacSpeechRouter {
                   let route = try tab5 ? MacVoiceRoute(source: .tab5, input: nil) : settings.route(requested: requested, inputs: MacAudioInputs.devices(), defaultInput: MacAudioInputs.defaultInputID())
                   plannedInput = route.input; plannedDoubao = settings.provider == "doubao"
                   return route.source.rawValue
+              }, blockedPermissions: { [self] source in
+                  plannedDoubao ? [] : MacTab5Speech.blockedPermissions(source: source)
               }, preparePermission: { [self] source, current, completion in
                   !plannedDoubao && MacTab5Speech.preparePermission(source: source, current: current, completion: completion)
               })
