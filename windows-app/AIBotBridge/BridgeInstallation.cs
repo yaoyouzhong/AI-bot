@@ -13,6 +13,8 @@ internal static class BridgeInstallation
 {
     internal sealed record Manifest(int Version,string Owner,Dictionary<string,string> Files,int? HttpPort=null);
     internal static string Root=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"AI-bot");
+    internal static string MachineExecutable => Path.Combine(Root, "AIBotBridge.exe");
+    internal static bool IsMachineExecutable(string? path) => string.Equals(path, MachineExecutable, StringComparison.OrdinalIgnoreCase);
     internal static string ActiveDirectory(string owner)=>Path.Combine(Root,"current-"+new SecurityIdentifier(owner).Value);
     internal static string ArchiveExecutable(Manifest manifest)=>Path.Combine(Root,"v1-"+Identity(manifest.Files)+"-"+manifest.Owner,"AIBotBridge.exe");
     internal static bool IsActive(string executable,string owner)=>string.Equals(executable,Path.Combine(ActiveDirectory(owner),"AIBotBridge.exe"),StringComparison.OrdinalIgnoreCase);
@@ -39,18 +41,20 @@ internal static class BridgeInstallation
     internal static bool TrustedExecutable(string executable,string owner){
         try{
             string directory=Path.GetDirectoryName(executable)??"";
-            return Path.GetFileName(executable).Equals("AIBotBridge.exe",StringComparison.OrdinalIgnoreCase)&&(IsActive(executable,owner)||OwnedPath(directory,owner))&&
+            return Path.GetFileName(executable).Equals("AIBotBridge.exe",StringComparison.OrdinalIgnoreCase)&&(IsMachineExecutable(executable)||IsActive(executable,owner)||OwnedPath(directory,owner))&&
                 HelperContract.Trusted(new DirectoryInfo(Root))&&HelperContract.Trusted(new DirectoryInfo(directory))&&HelperContract.Trusted(new FileInfo(executable));
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException){return false;}
     }
     internal static Manifest? Read(string executable,string owner){
         try{
             if(!TrustedExecutable(executable,owner))return null;
-            string directory=Path.GetDirectoryName(executable)!;var file=new FileInfo(Path.Combine(directory,"bridge-install.json"));
+            string directory=Path.GetDirectoryName(executable)!;
+            bool machine=IsMachineExecutable(executable);
+            var file=new FileInfo(Path.Combine(directory,machine?"FILES.sha256":"bridge-install.json"));
             if(!file.Exists||file.Length>2*1024*1024||!HelperContract.Trusted(file))return null;
-            var manifest=JsonSerializer.Deserialize<Manifest>(File.ReadAllBytes(file.FullName));
+            var manifest=machine ? MachineManifest(file.FullName,owner) : JsonSerializer.Deserialize<Manifest>(File.ReadAllBytes(file.FullName));
             if(manifest is not {Version:1,Files:not null}||manifest.Owner!=owner||manifest.Files.Count is <4 or >10000||manifest.HttpPort is <1 or >65535||
-                Required.Any(r=>!manifest.Files.ContainsKey(r))||(!IsActive(executable,owner)&&Path.GetFileName(directory).Substring(3,64)!=Identity(manifest.Files)))return null;
+                Required.Any(r=>!manifest.Files.ContainsKey(r))||(!machine&&!IsActive(executable,owner)&&Path.GetFileName(directory).Substring(3,64)!=Identity(manifest.Files)))return null;
             var verifiedDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var pair in manifest.Files){
                 var item=new FileInfo(Resolve(directory,pair.Key));
@@ -64,6 +68,29 @@ internal static class BridgeInstallation
             return manifest;
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException or System.Security.SecurityException){return null;}
     }
+    private const string PortKey = @"Software\AI-bot\Bridge";
+
+    private static Manifest MachineManifest(string inventory, string owner)
+    {
+        var files = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string line in File.ReadLines(inventory))
+        {
+            if (line.Length < 67 || line.Substring(64, 2) != "  ") throw new IOException("Invalid distribution inventory");
+            string name = line[66..].Replace('/', Path.DirectorySeparatorChar);
+            string top = name.Split(Path.DirectorySeparatorChar)[0];
+            if (top == name && (Required.Contains(name) || name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || name is "LICENSE" or "THIRD_PARTY_NOTICES.md")
+                || top is "Assets" or "runtimes" or "LoginHelper" or "licenses")
+            {
+                if (!files.TryAdd(name, line[..64].ToUpperInvariant())) throw new IOException("Duplicate distribution file");
+            }
+        }
+        if (!files.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(Payload(Root).Select(p => Path.GetRelativePath(Root,p))))
+            throw new IOException("Unexpected installed payload");
+        using var settings = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(PortKey);
+        int? port = settings?.GetValue("HttpPort") as int?;
+        return new Manifest(1, owner, files, port is > 0 and <= 65535 ? port : null);
+    }
+
     private static DirectorySecurity Acl(string owner){
         var acl=new DirectorySecurity();acl.SetAccessRuleProtection(true,false);acl.SetOwner(new SecurityIdentifier("S-1-5-32-544"));
         foreach(string sid in new[]{"S-1-5-18","S-1-5-32-544"})acl.AddAccessRule(new(new SecurityIdentifier(sid),FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
@@ -114,6 +141,22 @@ internal static class BridgeInstallation
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
         string owner=BridgeElevation.Owner,source=AppContext.BaseDirectory;
         if (previous is not null && previousManifest is null) throw new IOException("bridge_previous_installation_unverified");
+        if (File.Exists(MachineExecutable))
+        {
+            var installed = Read(MachineExecutable, owner) ?? throw new IOException("bridge_machine_installation_unverified");
+            int? port = previousManifest?.HttpPort ?? installed.HttpPort;
+            if (int.TryParse(Environment.GetEnvironmentVariable("AIBOT_HTTP_PORT"), out int configuredPort) && configuredPort is > 0 and <= 65535)
+                port = configuredPort;
+            using var machineFirewall = BridgeFirewall.Prepare(previous, MachineExecutable, port ?? BridgeFirewall.DefaultHttpPort);
+            if (port.HasValue)
+            {
+                using var settings = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(PortKey);
+                settings.SetValue("HttpPort", port.Value);
+            }
+            StartupRegistration.ConfigureInstalled(MachineExecutable);
+            machineFirewall.Commit();
+            return MachineExecutable;
+        }
         var files=SourceFiles.Value;
         string directory=Path.Combine(Root,"v1-"+Identity(files)+"-"+owner),executable=Path.Combine(directory,"AIBotBridge.exe");
         DirectoryProtected(Root,owner);

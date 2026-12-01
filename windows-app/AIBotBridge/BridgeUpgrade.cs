@@ -23,7 +23,7 @@ internal static class BridgeUpgrade
         BridgeInstallation.Manifest? manifest=null;
         if(previous is not null){
             manifest=BridgeInstallation.Read(previous,owner)??throw new IOException("bridge_previous_installation_unverified");
-            if(BridgeInstallation.IsActive(previous,owner)&&BridgeInstallation.MatchesSource(manifest)){StartupRegistration.StartInstalled(previous);return previous;}
+            if(BridgeInstallation.IsMachineExecutable(previous)||(BridgeInstallation.IsActive(previous,owner)&&!File.Exists(BridgeInstallation.MachineExecutable)&&BridgeInstallation.MatchesSource(manifest))){StartupRegistration.StartInstalled(previous);return previous;}
         }
         bool restartPrevious=previous is not null&&StartupRegistration.IsRunning(previous);
         try{

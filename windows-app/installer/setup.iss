@@ -1,4 +1,4 @@
-#ifndef AppVersion
+﻿#ifndef AppVersion
   #error AppVersion is required
 #endif
 #ifndef StageDir
@@ -22,9 +22,13 @@ AppId={{8B24B155-4218-4B40-AD4A-6185901D351B}
 AppName=AI-bot
 AppVersion={#AppVersion}
 AppPublisher=AI-bot contributors
-DefaultDirName={localappdata}\Programs\AI-bot
+DefaultDirName={commonpf64}\AI-bot
+UsePreviousAppDir=no
+DisableDirPage=yes
 DefaultGroupName=AI-bot
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
+; /CURRENTUSER is used only for non-installing compiler diagnostics.
+PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
@@ -117,14 +121,18 @@ Filename: "{app}\AIBotBridge.exe"; Parameters: "--configure-login-helper uninsta
 Filename: "{app}\AIBotBridge.exe"; Parameters: "--tightvnc-uninstall-prompt"; Flags: runhidden; RunOnceId: "TightVNC-component-removal"
 
 [Files]
+Source: "prepare_machine_directory.ps1"; Flags: dontcopy
 ; A missing WebView2 runtime must be installable before unpacking the bridge.
 Source: "{#DependencyDir}\webview2-bootstrapper.exe"; Flags: dontcopy
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: solidbreak ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\AI-bot"; Filename: "{app}\AIBotBridge.exe"
-Name: "{userprograms}\AI-bot 小屏刷机"; Filename: "{app}\AIBotBridge.exe"; Parameters: "--flash"; IconFilename: "{app}\Assets\flash-icon.ico"
+Name: "{userprograms}\{code:StartMenuName}"; Filename: "{app}\AIBotBridge.exe"
 Name: "{userdesktop}\AI-bot"; Filename: "{app}\AIBotBridge.exe"; Tasks: desktopicon
+
+[InstallDelete]
+Type: files; Name: "{userprograms}\AI-bot 小屏刷机.lnk"
+Type: files; Name: "{userprograms}\AI-bot.lnk"; Check: KeepPinnedAlias
 
 [Run]
 Filename: "{app}\AIBotBridge.exe"; Parameters: "--upgrade-admin-bridge"; Description: "启动 AI-bot（在右下角托盘运行）"; Flags: nowait postinstall skipifsilent; Check: OfferBridgeLaunch
@@ -142,6 +150,16 @@ var
   PreserveUnlockSettings: Boolean;
   UnlockSetupIncomplete: Boolean;
   BridgeStoppedForInstall: Boolean;
+
+function KeepPinnedAlias: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{userprograms}\AIBotBridge.lnk'));
+end;
+
+function StartMenuName(Param: String): String;
+begin
+  if KeepPinnedAlias then Result := 'AIBotBridge' else Result := 'AI-bot';
+end;
 
 function IsDesktop8Version(Value: String): Boolean;
 begin
@@ -253,7 +271,8 @@ function ExistingBridgeInstallation: Boolean;
 var InstallDirectory: String;
 begin
   Result := False;
-  if RegQueryStringValue(HKCU64, UninstallKey, 'InstallLocation', InstallDirectory) then
+  if RegQueryStringValue(HKLM64, UninstallKey, 'InstallLocation', InstallDirectory) or
+     RegQueryStringValue(HKCU64, UninstallKey, 'InstallLocation', InstallDirectory) then
     if InstallDirectory <> '' then
       Result := FileExists(AddBackslash(InstallDirectory) + 'AIBotBridge.exe');
 end;
@@ -265,6 +284,9 @@ begin
   if CurStep = ssInstall then
     PreserveUnlockSettings := BridgeStoppedForInstall or BridgeUpdateRequested or ExistingBridgeInstallation;
   if CurStep = ssPostInstall then begin
+    if not Exec(ExpandConstant('{app}\AIBotBridge.exe'), '--install-admin-bridge',
+        ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      RaiseException('无法注册固定路径的 AI-bot 登录任务。');
     if PreserveUnlockSettings then
       Log('Preserving existing computer unlock configuration during bridge upgrade.')
     else begin
@@ -329,7 +351,7 @@ begin
       RaiseException('Cannot write self-test report');
     Result := False; Exit;
   end;
-  Result := True;
+  Result := IsAdminInstallMode;
 end;
 
 #include "bridge_shutdown.iss"
@@ -356,6 +378,15 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code, ShowMode: Integer; RuntimeArgs: String;
 begin
   Result := '';
+  if CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), ExpandConstant('{commonpf64}\AI-bot')) <> 0 then begin
+    Result := 'AI-bot 需要安装在 Program Files 下的 AI-bot 目录。'; Exit;
+  end;
+  ExtractTemporaryFile('prepare_machine_directory.ps1');
+  if not Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\prepare_machine_directory.ps1') + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then begin
+    Result := 'AI-bot 安装目录安全检查未通过。'; Exit;
+  end;
   if not DesktopInstalled then begin
     Result := DownloadDesktop;
     if Result <> '' then Exit;
