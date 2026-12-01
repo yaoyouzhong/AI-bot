@@ -158,11 +158,11 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.36 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/AI-bot-bridge-v0.6.36-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.36 | [Download · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/AI-bot-bridge-v0.6.36-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.45/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.37 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-bridge-v0.6.37-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.37 | [Download · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-bridge-v0.6.37-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.8 | [Download · 384 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.324-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/AI-bot-tab5-0.2.324-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.324-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/AI-bot-tab5-0.2.324-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.35/SHA256SUMS.txt) |
+| TAB5 · first install from factory system | 0.2.325-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-tab5-0.2.325-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.325-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-tab5-0.2.325-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
