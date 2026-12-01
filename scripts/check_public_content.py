@@ -293,6 +293,7 @@ PUBLISHED_TAB5_FILES = published_tab5_files()
 REVIEWED_SOURCE_ARCHIVE = "docs/development/TAB5-0.2.89-ui-source.zip"
 REVIEWED_SOURCE_ARCHIVES = frozenset({
     REVIEWED_SOURCE_ARCHIVE,
+    "docs/development/tab5-325-source/AI-bot-tab5-0.2.325-ui-source.zip",
     "docs/development/tab5-324-source/AI-bot-tab5-0.2.324-ui-source.zip",
     "docs/development/tab5-283-source/AI-bot-tab5-0.2.283-ui-source.zip",
     "docs/development/tab5-312-source/AI-bot-tab5-0.2.312-ui-source.zip",

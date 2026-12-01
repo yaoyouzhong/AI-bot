@@ -1,3 +1,11 @@
+# TAB5 0.2.325-ui 对应源码 / Corresponding source
+
+[完整 .325 工程、许可和核验说明](tab5-325-source/README.md)对应本地修订 R9。首刷和升级包使用相同的应用镜像，构建输入和镜像摘要见包内清单。
+
+[The complete .325 project, licenses, and verification record](tab5-325-source/README.md) correspond to R9. The first-install and upgrade packages contain the same application image. The archive records its digest and build inputs.
+
+---
+
 # TAB5 0.2.324-ui 对应源码 / Corresponding source
 
 [完整 .324 工程、许可和核验说明](tab5-324-source/README.md)对应本地修订 R16。首刷和升级包使用相同的应用镜像，构建输入和镜像摘要见包内清单。
