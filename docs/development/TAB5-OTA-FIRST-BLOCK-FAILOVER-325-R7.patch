@@ -1,0 +1,264 @@
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R6";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R7";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/ota_update.c b/firmware/main/ota_update.c
+--- a/firmware/main/ota_update.c
++++ b/firmware/main/ota_update.c
+@@ -283,6 +283,7 @@
+     int64_t install_started=esp_timer_get_time(),verify_started=0;
+     ota_phase_timing phases={.transport=LINK_NONE};
+     ota_trace_begin(offer->size);
++    unsigned owner=device_host_epoch();
+     device_config cfg=device_get_config();
+     const esp_partition_t *next=esp_ota_get_next_update_partition(NULL);
+     const esp_partition_t *running=esp_ota_get_running_partition();
+@@ -290,28 +291,32 @@
+     esp_http_client_handle_t client=NULL;
+     bool opened=false,writing=false;
+     link_kind transport=rpc_ota_link_select();
+-    phases.transport=transport;
+     ota_performance_t performance;
+-    ota_performance_reset(&performance,transport,next?next->address:0,0);
+-    bool wifi_bulk=transport==LINK_WIFI;
+-    if(wifi_bulk)wifi_performance_bulk(true);
++    bool wifi_bulk=false,alternate_used=false;
+     int received=0;esp_err_t error=ESP_OK;
+     uint8_t *chunk=NULL,*flash_buffer=NULL;size_t flash_capacity=0;ota_reader *reader=NULL;
+     // Known image size lets the SDK erase aligned flash blocks independently
+     // of the internal staging capacity. The final partial block stays bounded.
+     int64_t transfer_started=0,read_us=0,write_us=0,prepare_us=0,ready_wait_us=0;
+     char failure[96]="固件更新失败，请检查连接后重新发起";
++retry_transport:
++    phases.transport=transport;
++    ota_performance_reset(&performance,transport,next?next->address:0,0);
++    if(atomic_load(&offer_withdrawn)||owner!=device_host_epoch()||device_host_changing()||
++       device_get_config().mode!=cfg.mode){error=-409;goto finish;}
++    wifi_bulk=transport==LINK_WIFI;
++    if(wifi_bulk)wifi_performance_bulk(true);
+     if(transport==LINK_NONE) {
+         snprintf(failure,sizeof(failure),"所选连接尚未就绪，请连接电脑");goto finish;
+     }
+-    if(!cfg.paired||transport==LINK_NONE||(transport==LINK_WIFI&&(!cfg.host[0]||cfg.port<=0))||!next||!running||
++    if(!cfg.paired||(transport==LINK_WIFI&&(!cfg.host[0]||cfg.port<=0))||!next||!running||
+         next->address==running->address||offer->size>(int)next->size) {
+         snprintf(failure,sizeof(failure),"当前分区或配对状态不支持升级");goto finish;
+     }
+     // Reception stays in PSRAM; flash writes always use internal staging.
+     reader=ota_reader_create(offer->size);
+     if(!reader){snprintf(failure,sizeof(failure),"升级缓冲不足，请稍后重试");goto finish;}
+-    reader->host_epoch=device_host_epoch();reader->mode=cfg.mode;
++    reader->host_epoch=owner;reader->mode=cfg.mode;
+     reader->recovery.started_ms=esp_timer_get_time()/1000;
+     xSemaphoreTake(device_mutex,portMAX_DELAY);
+     cJSON *resume_cap=cJSON_GetObjectItemCaseSensitive(device_snapshots[LINK_WIFI],"rpcOtaResume");
+@@ -340,14 +345,15 @@
+     snprintf(url,sizeof(url),"http://%s:%d/tab5/v1/ota/%s",cfg.host,cfg.port,offer->sha);
+     esp_http_client_config_t options={.url=url,.timeout_ms=10000,.disable_auto_redirect=true,.buffer_size=4096,.event_handler=ota_http_event,.user_data=reader};
+     ota_trace_update(OTA_TRACE_CONNECT,0,0);
+-    client=esp_http_client_init(&options);if(!client)goto finish;
++    client=esp_http_client_init(&options);
++    if(!client){error=ESP_ERR_NO_MEM;goto finish;}
+     esp_http_client_set_header(client,"X-AIBot-Device",cfg.id);
+     esp_http_client_set_header(client,"X-AIBot-Nonce",nonce);
+     esp_http_client_set_header(client,"X-AIBot-Proof",proof);
+     esp_http_client_set_header(client,"X-AIBot-OTA-Flow","tcp-v2");
+     esp_http_client_set_header(client,"X-AIBot-OTA-Encoding","aibot-zlib-blocks-v1");
+     if(esp_http_client_open(client,0)!=ESP_OK) {
+-        if(!reader->http_resume_supported)goto finish;
++        if(!reader->http_resume_supported){error=-2;goto first_block_failed;}
+         esp_http_client_close(client);reader->http_ranges=true;
+     }else {
+     opened=true;
+@@ -387,7 +393,7 @@
+     if(!have_block||block.count<=0||block.offset!=0) {
+         // Preserve the first-block cause in the existing numeric diagnostic.
+         error=have_block&&block.count<0?block.count:ESP_FAIL;
+-        snprintf(failure,sizeof(failure),"固件下载中断，原版本保持可用");goto finish;
++        goto first_block_failed;
+     }
+     // The UI starts this worker before it shows the overlay. Wait for a real
+     // refresh and one panel scan before starting any flash operation.
+@@ -397,6 +403,7 @@
+         error=ESP_FAIL;snprintf(failure,sizeof(failure),"升级画面未就绪，请重试");goto finish;
+     }
+     vTaskDelay(pdMS_TO_TICKS(100));
++    if(!ota_reader_owned(reader)){error=-409;goto finish;}
+     report("正在准备备用固件分区");ota_trace_update(OTA_TRACE_BEGIN,0,0);
+     int64_t erase_started=esp_timer_get_time();
+     atomic_store(&prepare_started_ms,(unsigned)(erase_started/1000));atomic_store(&preparing,true);
+@@ -549,6 +556,27 @@
+     if(backlight!=ESP_OK)printf("TAB5_OTA_BACKLIGHT error=%d\n",backlight);
+     vTaskDelay(pdMS_TO_TICKS(50));esp_restart();
+     return;
++first_block_failed:
++    snprintf(failure,sizeof(failure),"固件下载中断，原版本保持可用");
++    // A failed transport has never reached esp_ota_begin. Reuse this
++    // immutable offer once, from offset zero, under the same paired owner.
++    // Integrity, authorization, cancellation and mode changes are terminal.
++    if(!alternate_used&&cfg.mode==LINK_NONE&&ota_resume_transient(error)&&ota_reader_owned(reader)) {
++        link_kind alternate=rpc_ota_link_alternate(transport);
++        if(alternate!=LINK_NONE) {
++            printf("TAB5_OTA_FIRST_BLOCK_FALLBACK from=%d to=%d error=%d\n",transport,alternate,error);
++            ota_reader_join(reader);
++            if(client){if(opened)esp_http_client_close(client);esp_http_client_cleanup(client);client=NULL;}
++            ota_reader_free(reader);reader=NULL;
++            if(flash_buffer!=flash_fallback)free(flash_buffer);
++            flash_buffer=NULL;flash_capacity=0;opened=false;
++            if(wifi_bulk){wifi_performance_bulk(false);wifi_bulk=false;}
++            atomic_store(&download_bytes,0);atomic_store(&transfer_bytes,0);
++            transport=alternate;alternate_used=true;error=ESP_OK;
++            snprintf(failure,sizeof(failure),"固件更新失败，请检查连接后重新发起");
++            goto retry_transport;
++        }
++    }
+ finish:
+     ota_trace_performance(&performance);
+     atomic_store(&preparing,false);
+diff --git a/firmware/main/rpc_link.c b/firmware/main/rpc_link.c
+--- a/firmware/main/rpc_link.c
++++ b/firmware/main/rpc_link.c
+@@ -137,9 +137,9 @@
+ link_kind rpc_read_link_select(void){return select_link(true,false,LINK_NONE);}
+ link_kind rpc_library_link_select(void){return select_link(true,true,LINK_NONE);}
+ bool rpc_read_link_available(link_kind link){return link>=LINK_USB&&link<=LINK_BLE&&select_link(true,false,link)==link;}
+-// Wi-Fi streaming is faster than the current USB mailbox protocol. Do not
+-// change daily mode or switch transports halfway through an installation.
+-link_kind rpc_ota_link_select(void) {
++// Prefer Wi-Fi streaming. Alternative selection is restricted to the
++// authenticated links already permitted by the user's automatic mode.
++static link_kind select_ota_link(link_kind excluded) {
+     int64_t now=esp_timer_get_time()/1000;link_state links;bool usb_ready=false,ble_ready=false;
+     xSemaphoreTake(device_mutex,portMAX_DELAY);links=device_links;xSemaphoreGive(device_mutex);
+     if(rpc_lock) {
+@@ -148,8 +148,12 @@
+         m=box(LINK_BLE);ble_ready=ble_connected&&ble_host_authorized()&&m->out&&m->in&&m->peer_seen&&now>=m->peer_seen&&now-m->peer_seen<8000;
+         xSemaphoreGive(rpc_lock);
+     }
+-    return link_state_ota_bulk(&links,now,wifi_connected,usb_ready,ble_ready);
+-}
++    if(excluded!=LINK_NONE&&links.mode!=LINK_NONE)return LINK_NONE;
++    return link_state_ota_bulk(&links,now,wifi_connected&&excluded!=LINK_WIFI,
++        usb_ready&&excluded!=LINK_USB,ble_ready&&excluded!=LINK_BLE);
++}
++link_kind rpc_ota_link_select(void){return select_ota_link(LINK_NONE);}
++link_kind rpc_ota_link_alternate(link_kind failed){return select_ota_link(failed);}
+ bool rpc_link_ready(void){return rpc_link_select()!=LINK_NONE;}
+ link_kind rpc_image_link_select(const char *session) {
+     int64_t now=esp_timer_get_time()/1000;link_state links;bool ready[2]={false,false};
+diff --git a/firmware/main/rpc_link.h b/firmware/main/rpc_link.h
+--- a/firmware/main/rpc_link.h
++++ b/firmware/main/rpc_link.h
+@@ -30,6 +30,7 @@
+ // Foreground state, explicit transport preference and per-request binding remain.
+ link_kind rpc_library_link_select(void);
+ link_kind rpc_ota_link_select(void);
++link_kind rpc_ota_link_alternate(link_kind failed);
+ // Availability hint only; every actual range still authenticates independently.
+ bool rpc_ota_link_connected(link_kind link);
+ // Auto mode prefers bulk bandwidth; explicit single-channel modes are binding.
+diff --git a/tests/ui-preview/CMakeLists.txt b/tests/ui-preview/CMakeLists.txt
+--- a/tests/ui-preview/CMakeLists.txt
++++ b/tests/ui-preview/CMakeLists.txt
+@@ -351,7 +351,7 @@
+ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RPC_LINK_SOURCE}")
+ file(READ "${RPC_LINK_SOURCE}" RPC_LINK_TEXT)
+ string(FIND "${RPC_LINK_TEXT}" "static link_kind select_link(" RPC_ROUTE_START)
+-string(FIND "${RPC_LINK_TEXT}" "// Wi-Fi streaming is faster" RPC_ROUTE_END)
++string(FIND "${RPC_LINK_TEXT}" "static link_kind select_ota_link(" RPC_ROUTE_END)
+ math(EXPR RPC_ROUTE_LENGTH "${RPC_ROUTE_END}-${RPC_ROUTE_START}")
+ if(RPC_ROUTE_START LESS 0 OR RPC_ROUTE_LENGTH LESS 1)
+     message(FATAL_ERROR "RPC route test markers missing")
+diff --git a/tests/ui-preview/ota_update_test.c b/tests/ui-preview/ota_update_test.c
+--- a/tests/ui-preview/ota_update_test.c
++++ b/tests/ui-preview/ota_update_test.c
+@@ -12,6 +12,12 @@
+ #include "../../firmware/main/link_state.h"
+ static link_kind test_link=LINK_WIFI;
+ static link_kind rpc_ota_link_select(void){return test_link;}
++static link_kind alternate_link=LINK_NONE;
++static unsigned alternate_requests;
++static bool fallback_http_open_failed,withdraw_before_erase;
++static link_kind rpc_ota_link_alternate(link_kind failed){
++    assert(failed==test_link);alternate_requests++;return alternate_link;
++}
+ static bool benchmark_busy;
+ static bool flash_testing;
+ static bool flash_benchmark_busy(void){return flash_testing;}
+@@ -72,7 +78,8 @@
+ static atomic_uint reconnect_due;
+ static bool rpc_ota_link_connected(link_kind link){assert(link==test_link);return radio_ready;}
+ enum {RECOVER_ONCE=1,RECOVER_EXHAUST,RECOVER_REJECT,RECOVER_STOP,RECOVER_OWNER,RECOVER_GENERATION,RECOVER_CORRUPT,RECOVER_OPEN,RECOVER_WAIT};
+-static device_config device_get_config(void){return (device_config){.id="001122334455",.host="192.168.1.2",.paired=true,.port=18765,.mode=-1};}
++static int fixture_mode=LINK_NONE;
++static device_config device_get_config(void){return (device_config){.id="001122334455",.host="192.168.1.2",.paired=true,.port=18765,.mode=fixture_mode};}
+ static void device_nonce(char out[33]){memset(out,'1',32);out[32]=0;}
+ static void device_proof(const char *in,char out[65]){(void)in;memset(out,'0',64);out[64]=0;}
+ typedef struct {unsigned address,size;} esp_partition_t;
+@@ -160,7 +167,7 @@
+ static void esp_http_client_set_header(void *c,const char *k,const char *v){
+     (void)c;if(!strcmp(k,"X-AIBot-OTA-Flow"))assert(!strcmp(v,"tcp-v2"));
+ }
+-static int esp_http_client_open(void *c,int n){(void)c;(void)n;return fault==OPEN_FAIL||(recovery_fault==RECOVER_OPEN&&!range_calls)?-1:ESP_OK;}
++static int esp_http_client_open(void *c,int n){(void)c;(void)n;return fallback_http_open_failed||fault==OPEN_FAIL||(recovery_fault==RECOVER_OPEN&&!range_calls)?-1:ESP_OK;}
+ static int64_t esp_http_client_fetch_headers(void *c){
+     (void)c;if(!compressed_http)return transfer_size;
+     esp_http_client_event_t e={HTTP_EVENT_ON_HEADER,http_options.user_data,"x-aibot-ota-encoding","aibot-zlib-blocks-v1"};
+@@ -302,6 +309,7 @@
+ }
+ static void simulated_delay(unsigned ms) {
+     elapsed_ms+=ms;yields++;
++    if(withdraw_before_erase&&ms==100)atomic_store(&offer_withdrawn,true);
+     if(!radio_ready&&reconnect_due&&elapsed_ms>=reconnect_due)radio_ready=true;
+     if((unsigned)GetCurrentThreadId()==atomic_load(&receiver_thread_id)&&
+        atomic_exchange(&recovery_event_pending,false)&&!atomic_exchange(&recovery_event_claimed,true)) {
+@@ -484,7 +492,29 @@
+         if(busy_errors[i]==1)assert(restarts==1&&boot_changes==1&&write_at==1024&&first_busy_count==0);
+         else assert(trace_stage==OTA_TRACE_FAILED&&trace_error==-1011&&!erased&&!write_calls&&!boot_changes&&!restarts);
+     }
++    // A recoverable USB failure may restart over authenticated Wi-Fi.
++    // An authentication/integrity failure, or a manual connection mode, terminates.
++    for(unsigned test=0;test<6;test++) {
++        const int error[]={-2,-401,-3,-2,-2,0};
++        test_link=LINK_USB;alternate_link=LINK_WIFI;alternate_requests=0;
++        compressed_http=false;transfer_size=1024;fault=FLASH_BUFFER_FAIL;
++        read_at=write_calls=write_at=aborts=boot_changes=restarts=yields=0;
++        elapsed_ms=preparation_ack_at=completion_ack_at=backlight_off_at=0;
++        allocations=0;internal_buffer=NULL;internal_capacity=0;erased=false;host_epoch=1;radio_ready=true;
++        last_offer[0]=0;pending_offer.size=0;pending_offer_epoch=0;atomic_store(&busy,false);worker=NULL;
++        ResetEvent(prefetch_ready);ResetEvent(receive_complete);ResetEvent(first_written);
++        prepare_http_payload();
++        fixture_mode=test==3?LINK_USB:LINK_NONE;
++        fallback_http_open_failed=test==4;
++        withdraw_before_erase=test==5;
++        injected_first_error=error[test];
++        ota_update_consider(offer);assert(ota_update_request());worker(worker_arg);
++        if(test==0)assert(alternate_requests==1&&restarts==1&&boot_changes==1&&write_at==1024&&wifi_users==0);
++        else assert(alternate_requests==(test==4?1u:0u)&&!erased&&!write_calls&&!boot_changes&&!restarts&&trace_error==(test==5?-409:error[test]));
++    }
++    withdraw_before_erase=false;fallback_http_open_failed=false;fixture_mode=LINK_NONE;alternate_link=LINK_NONE;
+     injected_first_error=0;
++    puts("OTA_FIRST_BLOCK_FALLBACK_OK USB to Wi-Fi without flash until authenticated data; terminal errors and explicit mode block switching");
+     puts("OTA_FIRST_BLOCK_CAUSE_OK authentication_ownership_integrity_no_flash");
+     assert(range_success_closes==0&&range_failed_closes>0);
+     puts("OTA_RANGE_KEEPALIVE_OK successful ranges reused; failed ranges closed; recovery matrix passed");
+diff --git a/tests/ui-preview/rpc_exchange_test.c b/tests/ui-preview/rpc_exchange_test.c
+--- a/tests/ui-preview/rpc_exchange_test.c
++++ b/tests/ui-preview/rpc_exchange_test.c
+@@ -99,6 +99,11 @@
+     request lost;HANDLE lost_thread=start(&lost,LINK_USB);uint32_t lost_id=pending(LINK_USB);
+     uint8_t read_buf[256];rpc_link_read(LINK_BLE,read_buf,sizeof(read_buf));
+     assert(rpc_link_select()==LINK_USB&&rpc_read_link_select()==LINK_USB);
++    assert(rpc_ota_link_select()==LINK_WIFI&&rpc_ota_link_alternate(LINK_WIFI)==LINK_USB);
++    assert(rpc_ota_link_alternate(LINK_USB)==LINK_WIFI);
++    device_links.mode=LINK_WIFI;
++    assert(rpc_ota_link_alternate(LINK_WIFI)==LINK_NONE);
++    device_links.mode=LINK_NONE;
+     uint32_t old_generation=box(LINK_USB)->generation;
+     atomic_store(&usb_ready,false);
+     // Selection must bypass USB before the CDC task observes the edge.

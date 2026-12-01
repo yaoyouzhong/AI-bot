@@ -1,0 +1,101 @@
+--- a/firmware/main/rpc_link.c
++++ b/firmware/main/rpc_link.c
+@@ -358,21 +358,30 @@
+ // Crypto, transport and display/codec hot loops keep their existing flags.
+ #pragma GCC push_options
+ #pragma GCC optimize ("Os")
++// Diagnostic only: keep the original return values, request body and crypto.
++static void legacy_ota_prepare_trace(bool ota,link_kind link,const char *stage,int result) {
++    if(!ota)return;
++    printf("TAB5_R16_OTA_PREPARE link=%d stage=%s result=%d internal=%u largest=%u psram=%u\n",
++        link,stage,result,(unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
++        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
++        (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
++}
+ static cJSON *rpc_call_impl(link_kind link,cJSON *request,int *status,char nonce[33],esp_http_client_handle_t http,
+     const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received,rpc_gallery_progress progress,void *progress_context) {
++    const char *kind=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"kind"));
++    bool trace_ota=kind&&!strcmp(kind,"ota");
+     if(received)*received=0;
+     if((upload&&(!upload_size||upload_size>RPC_BULK_DATA||cJSON_HasObjectItem(request,"data")))||(download&&!received)){*status=0;return NULL;}
+     unsigned host_generation=device_host_epoch();
+-    *status=0;device_config cfg=device_get_config();if(!cfg.paired)return NULL;
+-    if(link==LINK_USB&&!device_host_usb_owned())return NULL;
+-    if(link==LINK_BLE&&(!ble_connected||!ble_host_authorized()||device_host_changing()))return NULL;
++    *status=0;device_config cfg=device_get_config();if(!cfg.paired){legacy_ota_prepare_trace(trace_ota,link,"paired",0);return NULL;}
++    if(link==LINK_USB&&!device_host_usb_owned()){legacy_ota_prepare_trace(trace_ota,link,"usb_owner",0);return NULL;}
++    if(link==LINK_BLE&&(!ble_connected||!ble_host_authorized()||device_host_changing())){legacy_ota_prepare_trace(trace_ota,link,"ble_owner",0);return NULL;}
+     if(link!=LINK_USB&&link!=LINK_BLE&&!(link==LINK_WIFI&&http&&wifi_connected))return NULL;
+-    const char *kind=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"kind"));
+     // RAM benchmark owns these counters; normal user traffic is excluded.
+     rpc_profile *profile=kind&&!strcmp(kind,"gallery")?&gallery_profiles:kind&&(!strcmp(kind,"benchmark")||!strcmp(kind,"ota_probe"))?&profiles[link]:NULL;
+     int64_t profile_start=esp_timer_get_time();
+     if(profile)profile_memory(profile);
+-    if(!rpc_lock||(link==LINK_USB&&!tab5_usb_connected()))return NULL;
++    if(!rpc_lock||(link==LINK_USB&&!tab5_usb_connected())){legacy_ota_prepare_trace(trace_ota,link,"mailbox",0);return NULL;}
+     extern unsigned usb_keyboard_epoch(void);
+     extern void usb_keyboard_authenticated(unsigned epoch,unsigned host_generation);
+     unsigned usb_epoch=link==LINK_USB?usb_keyboard_epoch():0;
+@@ -389,7 +398,7 @@
+     received_at=device_links.received_ms[link];
+     age=esp_timer_get_time()/1000-received_at;
+     xSemaphoreGive(device_mutex);
+-    if(!session[0]||epoch<=0||received_at<0||age<0||age>90000)return NULL;
++    if(!session[0]||epoch<=0||received_at<0||age<0||age>90000){legacy_ota_prepare_trace(trace_ota,link,"session_clock",0);return NULL;}
+     if(upload_size>(bulk?RPC_BULK_DATA:8192))return NULL;
+     cJSON *old_session=cJSON_GetObjectItemCaseSensitive(request,"session");
+     if(cJSON_IsString(old_session)&&strcmp(old_session->valuestring,session))return NULL;
+@@ -412,10 +421,10 @@
+         clear=binary?(char*)rpc_binary_encode(request,&n):NULL;
+         if(!clear){clear=cJSON_PrintUnformatted(request);if(clear)n=strlen(clear);}
+         if(upload)cJSON_DeleteItemFromObjectCaseSensitive(request,"data");
+-        if(!clear)return NULL;
++        if(!clear){legacy_ota_prepare_trace(trace_ota,link,"clear_allocation",0);return NULL;}
+     }
+     uint8_t *packet=n+124<=RPC_REQUEST_MAX?heap_caps_malloc(n+28,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT):NULL;
+-    if(!packet){free(clear);return NULL;}
++    if(!packet){legacy_ota_prepare_trace(trace_ota,link,"packet_allocation_or_limit",(int)n);free(clear);return NULL;}
+     bool photo_upload=kind&&!strcmp(kind,"image-chunk");
+     esp_fill_random(packet,12);uint8_t hash[32];int err;
+     if(photo_upload) {
+@@ -427,13 +436,19 @@
+     }else {
+         mbedtls_gcm_context ctx;mbedtls_gcm_init(&ctx);
+         err=mbedtls_gcm_setkey(&ctx,MBEDTLS_CIPHER_ID_AES,cfg.key,256);
+-        if(!err)err=mbedtls_gcm_crypt_and_tag(&ctx,MBEDTLS_GCM_ENCRYPT,n,packet,12,(uint8_t *)nonce,32,(uint8_t *)clear,packet+28,16,packet+12);
+-        mbedtls_gcm_free(&ctx);if(!err)mbedtls_sha256(packet,n+28,hash,0);
++        if(err)legacy_ota_prepare_trace(trace_ota,link,"gcm_setkey",err);
++        if(!err){
++            err=mbedtls_gcm_crypt_and_tag(&ctx,MBEDTLS_GCM_ENCRYPT,n,packet,12,(uint8_t *)nonce,32,(uint8_t *)clear,packet+28,16,packet+12);
++            if(err)legacy_ota_prepare_trace(trace_ota,link,"gcm_encrypt",err);
++        }
++        mbedtls_gcm_free(&ctx);
++        if(!err){int sha_rc=mbedtls_sha256(packet,n+28,hash,0);if(sha_rc)legacy_ota_prepare_trace(trace_ota,link,"sha_ignored_by_old_code",sha_rc);}
+     }
+     free(clear);if(err){free(packet);if(photo_upload)*status=-1010;return NULL;}
+     char hex[65],auth[180],proof[65];
+     for(int i=0;i<32;i++)sprintf(hex+i*2,"%02x",hash[i]);
+-    snprintf(auth,sizeof(auth),"POST|/tab5/v1/rpc|%s|%s|%s",cfg.id,nonce,hex);device_proof(auth,proof);
++    snprintf(auth,sizeof(auth),"POST|/tab5/v1/rpc|%s|%s|%s",cfg.id,nonce,hex);int proof_rc=device_proof(auth,proof);
++    if(proof_rc)legacy_ota_prepare_trace(trace_ota,link,"hmac_ignored_by_old_code",proof_rc);
+     int64_t exchange_start=esp_timer_get_time();
+     if(profile){profile->encode_us+=exchange_start-profile_start;profile->wire_tx+=n+28;profile_memory(profile);}
+     bool ota_probe=kind&&!strcmp(kind,"benchmark")&&cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request,"otaProbe"));
+@@ -513,13 +528,16 @@
+     cJSON *request=cJSON_CreateObject();cJSON_AddStringToObject(request,"kind",probe?"ota_probe":"ota");
+     cJSON_AddStringToObject(request,"sha256",sha);cJSON_AddStringToObject(request,"offerId",offer);
+     cJSON_AddNumberToObject(request,"offset",offset);cJSON_AddNumberToObject(request,"count",count);
++    if(!request||!cJSON_HasObjectItem(request,"kind")||!cJSON_HasObjectItem(request,"sha256")||
++       !cJSON_HasObjectItem(request,"offerId")||!cJSON_HasObjectItem(request,"offset")||!cJSON_HasObjectItem(request,"count"))
++        legacy_ota_prepare_trace(!probe,link,"request_fields",0);
+     xSemaphoreTake(device_mutex,portMAX_DELAY);
+     cJSON *cap=cJSON_GetObjectItemCaseSensitive(device_snapshots[link],"rpcOtaZlib");
+     bool zlib_supported=cJSON_IsNumber(cap)&&cap->valuedouble==1;
+     xSemaphoreGive(device_mutex);
+     bool compressed=limit==(int)RPC_BULK_DATA&&zlib_supported;
+     uint8_t *packed=compressed?heap_caps_malloc(count,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT):NULL;
+-    if(compressed&&!packed){cJSON_Delete(request);return -1;}
++    if(compressed&&!packed){legacy_ota_prepare_trace(!probe,link,"compressed_receive_buffer",-1);cJSON_Delete(request);return -1;}
+     if(compressed)cJSON_AddStringToObject(request,"acceptEncoding","zlib");
+     int status=0;size_t size=0;char nonce[33];cJSON *reply=NULL;
+     // Only this immutable image range can be repeated. A new nonce is used

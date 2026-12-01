@@ -1,0 +1,130 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R4";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/device.c
++++ b/firmware/main/device.c
+@@ -387,10 +387,12 @@
+     output[size*2]=0;
+ }
+ void device_nonce(char output[33]) {uint8_t bytes[16];esp_fill_random(bytes,16);hex_encode(bytes,sizeof(bytes),output);}
+-void device_proof(const char *message,char output[65]) {
++int device_proof(const char *message,char output[65]) {
+     device_config cfg=device_get_config();uint8_t hash[32];
+-    mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),cfg.key,32,(const uint8_t*)message,strlen(message),hash);
+-    hex_encode(hash,sizeof(hash),output);
++    int result=mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),cfg.key,32,(const uint8_t*)message,strlen(message),hash);
++    if(result)output[0]=0;
++    else hex_encode(hash,sizeof(hash),output);
++    return result;
+ }
+ char *device_decrypt(const uint8_t *packet,size_t size,const char *challenge) {
+     return device_decrypt_bounded(packet,size,challenge,TAB5_MAX_FRAME);
+--- a/firmware/main/device.h
++++ b/firmware/main/device.h
+@@ -53,7 +53,7 @@
+ bool device_set_sound(int volume, bool muted);
+ int device_sound_volume(void);
+ void device_nonce(char output[33]);
+-void device_proof(const char *message, char output[65]);
++int device_proof(const char *message, char output[65]);
+ char *device_decrypt(const uint8_t *packet, size_t size, const char *challenge);
+ char *device_decrypt_bounded(const uint8_t *packet,size_t size,const char *challenge,size_t maximum);
+ char *device_decrypt_checked(const uint8_t *packet,size_t size,const char *challenge,size_t maximum,int *error);
+--- a/firmware/main/rpc_link.c
++++ b/firmware/main/rpc_link.c
+@@ -363,8 +363,8 @@
+     const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received,rpc_gallery_progress progress,void *progress_context) {
+     if(received)*received=0;
+     const char *kind=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"kind"));
+-    bool usb_ota=link==LINK_USB&&kind&&!strcmp(kind,"ota");
+-    *status=usb_ota?RPC_OTA_LOCAL_LINK:0;
++    bool ota_request=kind&&(!strcmp(kind,"ota")||!strcmp(kind,"ota_probe"));
++    *status=ota_request?RPC_OTA_LOCAL_LINK:0;
+     if((upload&&(!upload_size||upload_size>RPC_BULK_DATA||cJSON_HasObjectItem(request,"data")))||(download&&!received))return NULL;
+     unsigned host_generation=device_host_epoch();
+     device_config cfg=device_get_config();if(!cfg.paired)return NULL;
+@@ -396,15 +396,15 @@
+     if(upload_size>(bulk?RPC_BULK_DATA:8192))return NULL;
+     cJSON *old_session=cJSON_GetObjectItemCaseSensitive(request,"session");
+     if(cJSON_IsString(old_session)&&strcmp(old_session->valuestring,session))return NULL;
+-    if(usb_ota)*status=RPC_OTA_LOCAL_PACKET;
++    if(ota_request)*status=RPC_OTA_LOCAL_PACKET;
+     cJSON_DeleteItemFromObjectCaseSensitive(request,"session");
+-    if(!cJSON_AddStringToObject(request,"session",session)&&usb_ota)return NULL;
++    if(!cJSON_AddStringToObject(request,"session",session)&&ota_request)return NULL;
+     cJSON_DeleteItemFromObjectCaseSensitive(request,"issuedAt");
+-    if(!cJSON_AddNumberToObject(request,"issuedAt",epoch+age)&&usb_ota)return NULL;
++    if(!cJSON_AddNumberToObject(request,"issuedAt",epoch+age)&&ota_request)return NULL;
+     cJSON_DeleteItemFromObjectCaseSensitive(request,"binaryReply");
+-    if(binary&&!cJSON_AddBoolToObject(request,"binaryReply",true)&&usb_ota)return NULL;
++    if(binary&&!cJSON_AddBoolToObject(request,"binaryReply",true)&&ota_request)return NULL;
+     cJSON_DeleteItemFromObjectCaseSensitive(request,"bulkReply");
+-    if(bulk&&!cJSON_AddBoolToObject(request,"bulkReply",true)&&usb_ota)return NULL;
++    if(bulk&&!cJSON_AddBoolToObject(request,"bulkReply",true)&&ota_request)return NULL;
+     device_nonce(nonce);size_t n=0;char *clear=NULL;
+     if(upload&&binary) {clear=(char*)rpc_binary_pack_bulk(request,upload,upload_size,&n,bulk);if(!clear)return NULL;}
+     else {
+@@ -427,7 +427,7 @@
+     if(photo_upload) {
+         err=photo_tx_encrypt(cfg.key,packet,(uint8_t *)nonce,(uint8_t *)clear,n,packet+28,packet+12);
+         if(!err)err=photo_tx_sha256(packet,n+28,hash);
+-    }else if(usb_ota||(kind&&!strcmp(kind,"screen-preview"))) {
++    }else if(ota_request||(kind&&!strcmp(kind,"screen-preview"))) {
+         // The OTA receiver runs with a PSRAM stack. Reuse the bounded internal
+         // DMA buffers already used by the screen-preview worker for AES and SHA.
+         err=rpc_payload_encrypt(cfg.key,packet,(uint8_t *)nonce,(uint8_t *)clear,n,packet+28,packet+12);
+@@ -442,13 +442,15 @@
+     if(err) {
+         free(packet);
+         if(photo_upload)*status=-1010;
+-        if(usb_ota){*status=RPC_OTA_LOCAL_CRYPTO;rpc_failure(link,6,err,0);}
++        if(ota_request){*status=RPC_OTA_LOCAL_CRYPTO;rpc_failure(link,6,err,0);}
+         return NULL;
+     }
+     *status=0;
+     char hex[65],auth[180],proof[65];
+     for(int i=0;i<32;i++)sprintf(hex+i*2,"%02x",hash[i]);
+-    snprintf(auth,sizeof(auth),"POST|/tab5/v1/rpc|%s|%s|%s",cfg.id,nonce,hex);device_proof(auth,proof);
++    snprintf(auth,sizeof(auth),"POST|/tab5/v1/rpc|%s|%s|%s",cfg.id,nonce,hex);
++    err=device_proof(auth,proof);
++    if(ota_request&&err){free(packet);*status=RPC_OTA_LOCAL_CRYPTO;rpc_failure(link,6,err,0);return NULL;}
+     int64_t exchange_start=esp_timer_get_time();
+     if(profile){profile->encode_us+=exchange_start-profile_start;profile->wire_tx+=n+28;profile_memory(profile);}
+     bool ota_probe=kind&&!strcmp(kind,"benchmark")&&cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request,"otaProbe"));
+@@ -530,7 +532,7 @@
+        !cJSON_AddStringToObject(request,"sha256",sha)||!cJSON_AddStringToObject(request,"offerId",offer)||
+        !cJSON_AddNumberToObject(request,"offset",offset)||!cJSON_AddNumberToObject(request,"count",count)) {
+         cJSON_Delete(request);
+-        return link==LINK_USB?RPC_OTA_LOCAL_PACKET:-1;
++        return RPC_OTA_LOCAL_PACKET;
+     }
+     xSemaphoreTake(device_mutex,portMAX_DELAY);
+     cJSON *cap=cJSON_GetObjectItemCaseSensitive(device_snapshots[link],"rpcOtaZlib");
+@@ -540,7 +542,7 @@
+     uint8_t *packed=compressed?heap_caps_malloc(count,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT):NULL;
+     if(compressed&&(!packed||!cJSON_AddStringToObject(request,"acceptEncoding","zlib"))) {
+         free(packed);cJSON_Delete(request);
+-        return link==LINK_USB?RPC_OTA_LOCAL_PACKET:-1;
++        return RPC_OTA_LOCAL_PACKET;
+     }
+     int status=0;size_t size=0;char nonce[33];cJSON *reply=NULL;
+     // Only this immutable image range can be repeated. A new nonce is used
+--- a/tests/ui-preview/ota_update_test.c
++++ b/tests/ui-preview/ota_update_test.c
+@@ -452,8 +452,10 @@
+     }
+     // Preserve the precise first-block failure without touching the backup.
+     const int first_errors[]={-401,-409,-3,RPC_OTA_LOCAL_LINK,RPC_OTA_LOCAL_PACKET,RPC_OTA_LOCAL_CRYPTO};
++    const link_kind first_routes[]={LINK_USB,LINK_BLE};
++    for(unsigned route=0;route<sizeof(first_routes)/sizeof(first_routes[0]);route++)
+     for(unsigned i=0;i<sizeof(first_errors)/sizeof(first_errors[0]);i++) {
+-        test_link=i<3?LINK_BLE:LINK_USB;compressed_http=false;transfer_size=1024;fault=FLASH_BUFFER_FAIL;
++        test_link=first_routes[route];compressed_http=false;transfer_size=1024;fault=FLASH_BUFFER_FAIL;
+         read_at=write_calls=write_at=aborts=boot_changes=restarts=yields=0;
+         elapsed_ms=preparation_ack_at=completion_ack_at=backlight_off_at=0;
+         allocations=0;internal_buffer=NULL;internal_capacity=0;erased=false;host_epoch=1;radio_ready=true;

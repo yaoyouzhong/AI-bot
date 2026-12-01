@@ -1,0 +1,254 @@
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -1119,7 +1119,7 @@
+ }
+ // Text lives in PSRAM. Only the latest draft (or unresolved send) is
+ // checkpointed locally; the host keeps the per-conversation draft library.
+-typedef struct {unsigned client;char id[37],request[37],operation[16],turn[37],images[3][37];uint16_t *thumbnails[3];char *text;bool loaded,dirty;unsigned revision,edited;} codex_draft;
++typedef struct {unsigned client;char id[37],request[37],operation[16],turn[37],images[3][37];uint16_t *thumbnails[3];char *text;bool loaded,dirty,restored;unsigned revision,edited;} codex_draft;
+ static unsigned codex_edit_sequence;
+ static codex_draft *codex_drafts;
+ static ui_codex_checkpoint *codex_checkpoint,*codex_checkpoint_saved;
+@@ -1181,17 +1181,10 @@
+     if(dirty){d->dirty=true;d->loaded=true;d->edited=++codex_edit_sequence;codex_local_dirty=true;}
+     return true;
+ }
+-static CODEX_ACTION_COMPACT bool codex_checkpoint_write(void) {
++static CODEX_ACTION_COMPACT bool codex_checkpoint_write_draft(const codex_draft *d) {
+     if(!codex_checkpoint)codex_checkpoint=codex_alloc(sizeof(*codex_checkpoint));
+     if(!codex_checkpoint_saved)codex_checkpoint_saved=codex_alloc(sizeof(*codex_checkpoint_saved));
+     if(!codex_checkpoint||!codex_checkpoint_saved)return false;
+-    codex_draft *d=codex_draft_for(codex_selected,false);
+-    if(!d||!d->loaded) {
+-        d=NULL;
+-        if(codex_drafts)for(int i=0;i<80;i++)if(codex_drafts[i].loaded&&(!d||codex_drafts[i].edited>d->edited))d=&codex_drafts[i];
+-    }
+-    // An uncertain request survives even if the user visits another task.
+-    if(codex_drafts)for(int i=0;i<80;i++)if(codex_drafts[i].request[0]){d=&codex_drafts[i];break;}
+     memset(codex_checkpoint,0,sizeof(*codex_checkpoint));codex_checkpoint->version=1;
+     if(d) {
+         codex_checkpoint->client=d->client;
+@@ -1207,6 +1200,21 @@
+         memcpy(codex_checkpoint_saved,codex_checkpoint,sizeof(*codex_checkpoint));
+     }
+     codex_local_dirty=false;return true;
++}
++static CODEX_ACTION_COMPACT bool codex_checkpoint_write(void) {
++    codex_draft *d=codex_draft_for(codex_selected,false);
++    if(!d||!d->loaded) {
++        d=NULL;
++        if(codex_drafts)for(int i=0;i<80;i++)if(codex_drafts[i].loaded&&(!d||codex_drafts[i].edited>d->edited))d=&codex_drafts[i];
++    }
++    // Keep a recovered local draft through navigation. An in-flight receipt
++    // still takes priority in the existing single-record checkpoint.
++    if(codex_drafts)for(int i=0;i<80;i++) {
++        codex_draft *candidate=&codex_drafts[i];
++        if(candidate->request[0]){d=candidate;break;}
++        if(candidate->restored&&candidate->dirty)d=candidate;
++    }
++    return codex_checkpoint_write_draft(d);
+ }
+ static CODEX_ACTION_COMPACT bool codex_save_draft(void) {
+     tab5_ime_finish();
+@@ -1242,6 +1250,7 @@
+     codex_remote_set_client(workspace_name());voice_remote_set_client(workspace_name());
+     codex_draft *d=codex_draft_for(codex_checkpoint->task,true);
+     if(!codex_store_text(d,codex_checkpoint->text,true))return;
++    d->restored=true;
+     snprintf(d->request,sizeof(d->request),"%s",codex_checkpoint->request);
+     snprintf(d->operation,sizeof(d->operation),"%s",codex_checkpoint->operation);
+     snprintf(d->turn,sizeof(d->turn),"%s",codex_checkpoint->turn);
+@@ -1253,7 +1262,15 @@
+     int64_t age=esp_timer_get_time()/1000-last_received;
+     const char *session=text(item(shown,"pcInput"),"session");
+     codex_draft *d=codex_draft_for(task,false);
+-    return age>=0&&age<=6000&&strcmp(session,"--")&&codex_remote_with_images(op,task,value,session,(int64_t)num(shown,"epochMilliseconds")+age,id,turn,strcmp(op,"interrupt")&&d?d->images:NULL);
++    if(age<0||age>6000||!strcmp(session,"--"))return false;
++    int64_t issued=(int64_t)num(shown,"epochMilliseconds")+age;
++    if(d&&d->restored&&!strcmp(op,"draft-save")) {
++        // A recovered checkpoint may differ from an independently edited
++        // desktop draft. Use the existing compare-or-create operation.
++        return num(item(shown,"connectionHealth"),"otaReceiptPreserveDraft")==1&&
++            codex_remote_ota_draft(d->client,false,task,value,session,issued,id,d->images);
++    }
++    return codex_remote_with_images(op,task,value,session,issued,id,turn,strcmp(op,"interrupt")&&d?d->images:NULL);
+ }
+ static cJSON *codex_selected_control(void) {
+     cJSON *remote=item(shown,workspace_key()),*controls=item(remote,"controls");
+@@ -1327,7 +1344,7 @@
+         codex_syncing=false;codex_sync_next=now+3000;
+         codex_draft *d=codex_draft_for_client(codex_sync_client,codex_sync_task,false);
+         if(code==200&&d&&d->revision==codex_sync_revision) {
+-            if(!strcmp(codex_sync_op,"draft-save"))d->dirty=false;
++            if(!strcmp(codex_sync_op,"draft-save"))d->dirty=d->restored=false;
+             else {codex_load_waiting=true;codex_sync_next=now+6000;}
+         }
+     }
+@@ -3635,14 +3652,23 @@
+     int64_t retry;
+ } ota_draft_job;
+ 
+-static codex_draft *ota_blocked_draft(void) {
++static codex_draft *ota_blocked_draft(codex_draft **local) {
+     codex_draft *dirty=NULL;
++    bool multiple=false;
++    if(local)*local=NULL;
+     if(codex_drafts)for(int i=0;i<80;i++) {
+         codex_draft *draft=&codex_drafts[i];
+         if(draft->request[0])return draft;
+-        if(draft->dirty&&!dirty)dirty=draft;
+-    }
+-    return dirty;
++        if(draft->dirty) {
++            if(dirty)multiple=true;
++            else dirty=draft;
++        }
++    }
++    // The local checkpoint survives either app partition, but holds only
++    // one draft. Other dirty drafts still need acknowledged storage.
++    if(multiple)return dirty;
++    if(local)*local=dirty;
++    return NULL;
+ }
+ 
+ static bool ota_has_draft(const codex_draft *draft) {
+@@ -3658,7 +3684,7 @@
+ static void ota_draft_retained(codex_draft *draft) {
+     bool dirty=draft->dirty;
+     draft->dirty=false;
+-    if(!draft->request[0])return;
++    if(!draft->request[0]){draft->restored=false;return;}
+     // Commit only the receipt marker. The text and attachments remain intact.
+     draft->request[0]=0;
+     if(!codex_checkpoint_write()) {
+@@ -3668,6 +3694,7 @@
+     }
+     if(draft->client==workspace_client&&!strcmp(draft->id,codex_selected))
+         lv_obj_remove_state(codex_input,LV_STATE_DISABLED);
++    draft->restored=false;
+ }
+ 
+ static void ota_draft_finish(int64_t now) {
+@@ -3707,7 +3734,7 @@
+     if(ota_update_busy()||flash_benchmark_busy()||codex_voice_waiting||codex_waiting||codex_send_queued||
+        quick_visible||photo_flow||camera_preview_busy()||workspace_stopping||codex_voice_start_pending)return false;
+ 
+-    codex_draft *draft=ota_blocked_draft();
++    codex_draft *draft=ota_blocked_draft(NULL);
+     if(!draft)return false;
+     bool retain=ota_draft_job.phase==OTA_DRAFT_RETAIN&&draft==ota_draft_current();
+     bool receipt=draft->request[0]&&!retain;
+@@ -3737,7 +3764,8 @@
+     if(codex_voice_waiting||codex_waiting||codex_reading||codex_send_queued||codex_syncing||codex_load_waiting||photo_flow||camera_preview_busy()) {
+         ota_feedback_set("操作尚未结束，升级未开始，请稍后重试。");return "device_busy";
+     }
+-    codex_draft *draft=ota_blocked_draft();
++    if(!codex_save_draft()){ota_feedback_set("草稿保存失败，升级未开始。");return "draft_save_failed";}
++    codex_draft *local=NULL,*draft=ota_blocked_draft(&local);
+     if(draft) {
+         bool pending=draft->request[0]!=0;
+         if(pending)
+@@ -3746,7 +3774,14 @@
+             ota_feedback_set(draft->client?"Claude 草稿尚未同步，已保留。":"Codex 草稿尚未同步，已保留。");
+         return pending?"delivery_unconfirmed":"draft_unsynced";
+     }
+-    if(!codex_save_draft()){ota_feedback_set("草稿保存失败，升级未开始。");return "draft_save_failed";}
++    if(local) {
++        if(!codex_checkpoint_write_draft(local)||!ui_codex_checkpoint_load(codex_checkpoint_saved)||
++           memcmp(codex_checkpoint,codex_checkpoint_saved,sizeof(*codex_checkpoint))) {
++            // Do not cache an unreadable or mismatched commit.
++            if(codex_checkpoint_saved)memset(codex_checkpoint_saved,0,sizeof(*codex_checkpoint_saved));
++            ota_feedback_set("草稿保存失败，升级未开始。");return "draft_save_failed";
++        }
++    }
+     if(rpc_ota_link_select()==LINK_NONE){ota_feedback_set("固件升级请连接 Wi-Fi、USB 或蓝牙。");return "no_link";}
+     return NULL;
+ }
+@@ -3789,7 +3824,7 @@
+     visible(ota_confirm,false);
+     if(install) {
+         if(ota_update_offer_matches(ota_confirm_id,ota_confirm_sha)) {
+-            if(ota_background_busy()||ota_blocked_draft()) {
++            if(ota_background_busy()||ota_blocked_draft(NULL)) {
+                 snprintf(ota_local_offer,sizeof(ota_local_offer),"%s",ota_confirm_id);
+                 snprintf(ota_local_sha,sizeof(ota_local_sha),"%s",ota_confirm_sha);
+                 ota_local_preparing=true;ota_local_deadline=esp_timer_get_time()/1000+12000;
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -3321,8 +3321,10 @@
+         ui_text(ota_hint,ota_feedback);capture("ota-delivery-unconfirmed");
+         assert(!ota_wait_for_preflight(last_received,last_received+12000)); // Older bridge.
+         draft->request[0]=0;draft->dirty=true;
+-        assert(!ota_wait_for_preflight(last_received,last_received+12000)); // Older save can overwrite.
++        assert(!ota_wait_for_preflight(last_received,last_received+12000)); // One draft can stay on the device.
++        assert(!ota_prepare()&&draft->dirty&&preview_checkpoint.client==1&&!strcmp(preview_checkpoint.text,"草稿样例"));
+         snprintf(draft->request,sizeof(draft->request),"%s",request);
++        assert(codex_checkpoint_write()&&!strcmp(preview_checkpoint.request,request));
+         cJSON_AddNumberToObject(health,"otaReceiptPreserveDraft",1);
+         int64_t now=last_received;
+         assert(!ota_wait_for_preflight(now,now)); // Deadline does not launch work.
+@@ -3343,6 +3345,8 @@
+         assert(ota_wait_for_preflight(now,now+9000)&&!preview_ota_draft_receipt);
+         preview_result_code=200;ota_draft_finish(now+100);
+         assert(!draft->request[0]&&!draft->dirty&&!strcmp(draft->text,"草稿样例")&&workspace_client==0);
++        codex_draft *other=codex_draft_for_client(0,"00000000-0000-0000-0000-000000000993",true);
++        assert(other&&codex_store_text(other,"另一份草稿",true));
+         draft->dirty=true;last_received=now;
+         assert(!strcmp(ota_prepare(),"draft_unsynced"));
+         ui_text(ota_hint,ota_feedback);capture("ota-draft-unsynced");
+@@ -3354,7 +3358,34 @@
+         preview_result_code=409;ota_draft_finish(now+100);assert(draft->dirty);
+         now+=1500;assert(ota_wait_for_preflight(now,now+9000)&&preview_ota_draft_empty);
+         preview_result_code=200;ota_draft_finish(now+100);assert(!draft->dirty);
+-        puts("OTA_DRAFT_RECOVERY_OK reasons, original client, old bridge, unknown receipt, durable retention, revision guard, verified empty state");
++        // Take the same confirmed entry as the updater, then reload the
++        // checkpoint as boot does. A single recovered draft keeps its owner.
++        assert(codex_store_text(other,"设备草稿",true));
++        strcpy(other->images[0],"00000000-0000-0000-0000-000000000994");
++        preview_checkpoint_ok=false;assert(!strcmp(ota_prepare(),"draft_save_failed"));
++        preview_checkpoint_ok=true;
++        preview_checkpoint_read_ok=false;assert(!strcmp(ota_prepare(),"draft_save_failed"));
++        ui_text(ota_hint,ota_feedback);capture("ota-draft-checkpoint-failed");
++        preview_checkpoint_read_ok=true;
++        unsigned starts=preview_ota_starts;
++        char pending_offer[33],pending_sha[65],pending_version[32];
++        assert(ota_update_offer_snapshot(pending_offer,pending_sha,pending_version));
++        assert(!ota_begin(pending_offer,pending_sha)&&preview_ota_starts==starts+1);
++        assert(other->dirty&&!strcmp(preview_checkpoint.task,other->id)&&!strcmp(preview_checkpoint.text,other->text));
++        assert(!memcmp(preview_checkpoint.images,other->images,sizeof(other->images)));
++        capture("ota-draft-checkpoint-accepted");
++        other->images[0][0]=0;
++        assert(codex_store_text(other,"",false));
++        other->dirty=false;
++        codex_restore_draft();
++        assert(other->dirty&&other->restored&&!strcmp(other->text,"设备草稿")&&strlen(other->images[0])==36);
++        last_received=esp_timer_get_time()/1000;
++        preview_ota_draft_started=false;
++        cJSON_DeleteItemFromObjectCaseSensitive(health,"otaReceiptPreserveDraft");
++        assert(!codex_request("draft-save",other->id,other->text,request,"")&&!preview_ota_draft_started);
++        cJSON_AddNumberToObject(health,"otaReceiptPreserveDraft",1);
++        assert(codex_request("draft-save",other->id,other->text,request,"")&&preview_ota_draft_started&&!preview_ota_draft_receipt);
++        puts("OTA_DRAFT_RECOVERY_OK multiple drafts, unknown receipt, durable checkpoint/read-back, restart restore, guarded resync");
+         return 0;
+     }
+     if(getenv("TAB5_OTA_REMOTE_WAIT_ONLY")) {
+--- a/tests/ui-preview/ui_preview_stubs.h
++++ b/tests/ui-preview/ui_preview_stubs.h
+@@ -125,7 +125,8 @@
+ static bool preview_checkpoint_ok=true,preview_checkpoint_present;
+ static unsigned preview_checkpoint_writes;
+ static void (*preview_checkpoint_observer)(const ui_codex_checkpoint *);
+-bool ui_codex_checkpoint_load(ui_codex_checkpoint *value) {if(!preview_checkpoint_present)return false;*value=preview_checkpoint;return true;}
++static bool preview_checkpoint_read_ok=true;
++bool ui_codex_checkpoint_load(ui_codex_checkpoint *value) {if(!preview_checkpoint_read_ok||!preview_checkpoint_present)return false;*value=preview_checkpoint;return true;}
+ bool ui_codex_checkpoint_save(const ui_codex_checkpoint *value) {if(preview_checkpoint_observer)preview_checkpoint_observer(value);if(!preview_checkpoint_ok)return false;preview_checkpoint=*value;preview_checkpoint_present=true;preview_checkpoint_writes++;return true;}
+ 
+ static bool preview_remote_result_ready,preview_remote_commit=true,preview_remote_confirmed=true;

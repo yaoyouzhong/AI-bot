@@ -1,0 +1,159 @@
+--- a/firmware/main/rpc_link.c
++++ b/firmware/main/rpc_link.c
+@@ -20,6 +20,7 @@
+ #include "gallery_read_pipeline.h"
+ #include "miniz.h"
+ #include "ota_zlib.h"
++#include "rpc_ota_request.h"
+ #include "wifi_probe.h"
+ #include "wifi_status.h"
+ #include <stdatomic.h>
+@@ -361,13 +362,15 @@
+ static cJSON *rpc_call_impl(link_kind link,cJSON *request,int *status,char nonce[33],esp_http_client_handle_t http,
+     const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received,rpc_gallery_progress progress,void *progress_context) {
+     if(received)*received=0;
+-    if((upload&&(!upload_size||upload_size>RPC_BULK_DATA||cJSON_HasObjectItem(request,"data")))||(download&&!received)){*status=0;return NULL;}
++    const char *kind=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"kind"));
++    bool usb_ota=link==LINK_USB&&kind&&!strcmp(kind,"ota");
++    *status=usb_ota?RPC_OTA_LOCAL_LINK:0;
++    if((upload&&(!upload_size||upload_size>RPC_BULK_DATA||cJSON_HasObjectItem(request,"data")))||(download&&!received))return NULL;
+     unsigned host_generation=device_host_epoch();
+-    *status=0;device_config cfg=device_get_config();if(!cfg.paired)return NULL;
++    device_config cfg=device_get_config();if(!cfg.paired)return NULL;
+     if(link==LINK_USB&&!device_host_usb_owned())return NULL;
+     if(link==LINK_BLE&&(!ble_connected||!ble_host_authorized()||device_host_changing()))return NULL;
+     if(link!=LINK_USB&&link!=LINK_BLE&&!(link==LINK_WIFI&&http&&wifi_connected))return NULL;
+-    const char *kind=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"kind"));
+     // RAM benchmark owns these counters; normal user traffic is excluded.
+     rpc_profile *profile=kind&&!strcmp(kind,"gallery")?&gallery_profiles:kind&&(!strcmp(kind,"benchmark")||!strcmp(kind,"ota_probe"))?&profiles[link]:NULL;
+     int64_t profile_start=esp_timer_get_time();
+@@ -393,12 +396,15 @@
+     if(upload_size>(bulk?RPC_BULK_DATA:8192))return NULL;
+     cJSON *old_session=cJSON_GetObjectItemCaseSensitive(request,"session");
+     if(cJSON_IsString(old_session)&&strcmp(old_session->valuestring,session))return NULL;
+-    cJSON_DeleteItemFromObjectCaseSensitive(request,"session");cJSON_AddStringToObject(request,"session",session);
+-    cJSON_DeleteItemFromObjectCaseSensitive(request,"issuedAt");cJSON_AddNumberToObject(request,"issuedAt",epoch+age);
++    if(usb_ota)*status=RPC_OTA_LOCAL_PACKET;
++    cJSON_DeleteItemFromObjectCaseSensitive(request,"session");
++    if(!cJSON_AddStringToObject(request,"session",session)&&usb_ota)return NULL;
++    cJSON_DeleteItemFromObjectCaseSensitive(request,"issuedAt");
++    if(!cJSON_AddNumberToObject(request,"issuedAt",epoch+age)&&usb_ota)return NULL;
+     cJSON_DeleteItemFromObjectCaseSensitive(request,"binaryReply");
+-    if(binary)cJSON_AddBoolToObject(request,"binaryReply",true);
++    if(binary&&!cJSON_AddBoolToObject(request,"binaryReply",true)&&usb_ota)return NULL;
+     cJSON_DeleteItemFromObjectCaseSensitive(request,"bulkReply");
+-    if(bulk)cJSON_AddBoolToObject(request,"bulkReply",true);
++    if(bulk&&!cJSON_AddBoolToObject(request,"bulkReply",true)&&usb_ota)return NULL;
+     device_nonce(nonce);size_t n=0;char *clear=NULL;
+     if(upload&&binary) {clear=(char*)rpc_binary_pack_bulk(request,upload,upload_size,&n,bulk);if(!clear)return NULL;}
+     else {
+@@ -421,7 +427,9 @@
+     if(photo_upload) {
+         err=photo_tx_encrypt(cfg.key,packet,(uint8_t *)nonce,(uint8_t *)clear,n,packet+28,packet+12);
+         if(!err)err=photo_tx_sha256(packet,n+28,hash);
+-    }else if(kind&&!strcmp(kind,"screen-preview")) {
++    }else if(usb_ota||(kind&&!strcmp(kind,"screen-preview"))) {
++        // The OTA receiver runs with a PSRAM stack. Reuse the bounded internal
++        // DMA buffers already used by the screen-preview worker for AES and SHA.
+         err=rpc_payload_encrypt(cfg.key,packet,(uint8_t *)nonce,(uint8_t *)clear,n,packet+28,packet+12);
+         if(!err)err=rpc_payload_sha256(packet,n+28,hash);
+     }else {
+@@ -430,7 +438,14 @@
+         if(!err)err=mbedtls_gcm_crypt_and_tag(&ctx,MBEDTLS_GCM_ENCRYPT,n,packet,12,(uint8_t *)nonce,32,(uint8_t *)clear,packet+28,16,packet+12);
+         mbedtls_gcm_free(&ctx);if(!err)mbedtls_sha256(packet,n+28,hash,0);
+     }
+-    free(clear);if(err){free(packet);if(photo_upload)*status=-1010;return NULL;}
++    free(clear);
++    if(err) {
++        free(packet);
++        if(photo_upload)*status=-1010;
++        if(usb_ota){*status=RPC_OTA_LOCAL_CRYPTO;rpc_failure(link,6,err,0);}
++        return NULL;
++    }
++    *status=0;
+     char hex[65],auth[180],proof[65];
+     for(int i=0;i<32;i++)sprintf(hex+i*2,"%02x",hash[i]);
+     snprintf(auth,sizeof(auth),"POST|/tab5/v1/rpc|%s|%s|%s",cfg.id,nonce,hex);device_proof(auth,proof);
+@@ -510,17 +525,23 @@
+     if(link!=LINK_USB&&link!=LINK_BLE&&!(link==LINK_WIFI&&http))return -1;
+     int limit=!rejected_bulk[link]&&rpc_data_limit(link)>8192?(int)RPC_BULK_DATA:maximum[link];
+     if(count>limit)count=limit;
+-    cJSON *request=cJSON_CreateObject();cJSON_AddStringToObject(request,"kind",probe?"ota_probe":"ota");
+-    cJSON_AddStringToObject(request,"sha256",sha);cJSON_AddStringToObject(request,"offerId",offer);
+-    cJSON_AddNumberToObject(request,"offset",offset);cJSON_AddNumberToObject(request,"count",count);
++    cJSON *request=cJSON_CreateObject();
++    if(!request||!cJSON_AddStringToObject(request,"kind",probe?"ota_probe":"ota")||
++       !cJSON_AddStringToObject(request,"sha256",sha)||!cJSON_AddStringToObject(request,"offerId",offer)||
++       !cJSON_AddNumberToObject(request,"offset",offset)||!cJSON_AddNumberToObject(request,"count",count)) {
++        cJSON_Delete(request);
++        return link==LINK_USB?RPC_OTA_LOCAL_PACKET:-1;
++    }
+     xSemaphoreTake(device_mutex,portMAX_DELAY);
+     cJSON *cap=cJSON_GetObjectItemCaseSensitive(device_snapshots[link],"rpcOtaZlib");
+     bool zlib_supported=cJSON_IsNumber(cap)&&cap->valuedouble==1;
+     xSemaphoreGive(device_mutex);
+     bool compressed=limit==(int)RPC_BULK_DATA&&zlib_supported;
+     uint8_t *packed=compressed?heap_caps_malloc(count,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT):NULL;
+-    if(compressed&&!packed){cJSON_Delete(request);return -1;}
+-    if(compressed)cJSON_AddStringToObject(request,"acceptEncoding","zlib");
++    if(compressed&&(!packed||!cJSON_AddStringToObject(request,"acceptEncoding","zlib"))) {
++        free(packed);cJSON_Delete(request);
++        return link==LINK_USB?RPC_OTA_LOCAL_PACKET:-1;
++    }
+     int status=0;size_t size=0;char nonce[33];cJSON *reply=NULL;
+     // Only this immutable image range can be repeated. A new nonce is used
+     // each time; commands, draft submission and voice RPCs are never retried.
+--- /dev/null
++++ b/firmware/main/rpc_ota_request.h
+@@ -0,0 +1,9 @@
++#pragma once
++
++// Device-local errors before a USB OTA range is published. These values
++// survive the receive worker and are retained in the numeric OTA trace.
++enum {
++    RPC_OTA_LOCAL_LINK=-1016,
++    RPC_OTA_LOCAL_PACKET=-1017,
++    RPC_OTA_LOCAL_CRYPTO=-1018
++};
+--- a/firmware/main/ota_resume.h
++++ b/firmware/main/ota_resume.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include <stdbool.h>
+ #include <stdint.h>
++#include "rpc_ota_request.h"
+ 
+ // One boot/one immutable offer only. The writer and its SHA state stay alive;
+ // no partition is erased again, and failed reads never advance the checkpoint.
+@@ -10,7 +11,8 @@
+     bool in_gap;
+ } ota_resume;
+ static bool ota_resume_transient(int result) {
+-    return result==-1011 || result==-2 || result==-1005 || result==-408 || result==-429 ||
++    return result==RPC_OTA_LOCAL_LINK || result==RPC_OTA_LOCAL_PACKET || result==RPC_OTA_LOCAL_CRYPTO ||
++        result==-1011 || result==-2 || result==-1005 || result==-408 || result==-429 ||
+         result==-500 || result==-502 || result==-503 || result==-504;
+ }
+ static bool ota_resume_retry(ota_resume *s,int result,int64_t now,unsigned *delay_ms) {
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/tests/ui-preview/ota_update_test.c
++++ b/tests/ui-preview/ota_update_test.c
+@@ -451,9 +451,9 @@
+         recovery_fault=0;
+     }
+     // Preserve the precise first-block failure without touching the backup.
+-    const int first_errors[]={-401,-409,-3};
++    const int first_errors[]={-401,-409,-3,RPC_OTA_LOCAL_LINK,RPC_OTA_LOCAL_PACKET,RPC_OTA_LOCAL_CRYPTO};
+     for(unsigned i=0;i<sizeof(first_errors)/sizeof(first_errors[0]);i++) {
+-        test_link=LINK_BLE;compressed_http=false;transfer_size=1024;fault=FLASH_BUFFER_FAIL;
++        test_link=i<3?LINK_BLE:LINK_USB;compressed_http=false;transfer_size=1024;fault=FLASH_BUFFER_FAIL;
+         read_at=write_calls=write_at=aborts=boot_changes=restarts=yields=0;
+         elapsed_ms=preparation_ack_at=completion_ack_at=backlight_off_at=0;
+         allocations=0;internal_buffer=NULL;internal_capacity=0;erased=false;host_epoch=1;radio_ready=true;

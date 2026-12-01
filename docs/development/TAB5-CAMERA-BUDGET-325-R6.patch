@@ -1,0 +1,421 @@
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R5";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R6";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/camera_preview.c b/firmware/main/camera_preview.c
+--- a/firmware/main/camera_preview.c
++++ b/firmware/main/camera_preview.c
+@@ -37,6 +37,8 @@
+ static atomic_bool active, keep_running, capture_requested;
+ static atomic_int state;
+ static bool video_initialized, video_init_failed;
++static TaskHandle_t camera_worker_handle;
++enum { CAMERA_START_INTERNAL_FREE = 48*1024, CAMERA_START_INTERNAL_BLOCK = 16*1024, CAMERA_WORKER_STACK = 8192 };
+ static uint16_t *still_pixels;
+ static unsigned still_width=1280,still_height=720;
+ void camera_preview_dimensions(unsigned *w,unsigned *h){*w=still_width;*h=still_height;}
+@@ -183,6 +185,28 @@
+ 
+ static bool camera_keep_frame(void *ctx) {(void)ctx;return atomic_load(&keep_running);}
+ 
++static bool camera_start_memory_available(void) {
++    return heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)>=CAMERA_START_INTERNAL_FREE&&
++        heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)>=CAMERA_START_INTERNAL_BLOCK;
++}
++
++static esp_err_t camera_register_video(int *stage) {
++    *stage=2;mark(*stage,0);
++    esp_err_t error=bsp_cam_osc_init();if(error!=ESP_OK)return error;
++    vTaskDelay(pdMS_TO_TICKS(10));
++    esp_video_init_csi_config_t csi={
++        .sccb_config={.init_sccb=false,.i2c_handle=bsp_i2c_get_handle(),.freq=400000},
++        .reset_pin=-1,.pwdn_pin=-1
++    };
++    esp_video_init_config_t config={.csi=&csi,.dvp=NULL,.jpeg=NULL};
++    *stage=3;mark(*stage,0);
++    error=esp_video_init(&config);
++    // A partly registered driver has no complete rollback in esp_video 0.7.
++    video_init_failed=error!=ESP_OK;
++    video_initialized=!video_init_failed;
++    return error;
++}
++
+ static bool camera_wait_for_startup_memory(void) {
+     // Boot/network jobs can temporarily own the headroom needed for the first
+     // sensor registration. Wait on this worker, without blocking LVGL or
+@@ -190,8 +214,7 @@
+     int64_t deadline=esp_timer_get_time()+4000000;
+     do {
+         if(!atomic_load(&keep_running))return false;
+-        if(heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)>=49152&&
+-           heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)>=16384)return true;
++        if(camera_start_memory_available())return true;
+         vTaskDelay(pdMS_TO_TICKS(20));
+     }while(esp_timer_get_time()<deadline);
+     return false;
+@@ -242,20 +265,10 @@
+             if(!atomic_load(&keep_running))goto finish;
+             goto failed;
+         }
+-        step=2;mark(step,0);reason="摄像头时钟启动失败";
+-        error=bsp_cam_osc_init();if(error!=ESP_OK)goto failed;
+-        vTaskDelay(pdMS_TO_TICKS(10));
+-        esp_video_init_csi_config_t csi={
+-            .sccb_config={.init_sccb=false,.i2c_handle=bsp_i2c_get_handle(),.freq=400000},
+-            .reset_pin=-1,.pwdn_pin=-1
+-        };
+-        esp_video_init_config_t config={.csi=&csi,.dvp=NULL,.jpeg=NULL};
+-        step=3;mark(step,0);reason="相机初始化失败，请重启设备后重试";
+-        error=esp_video_init(&config);
+-        // esp_video 0.7 has no full deinit API for a partly registered pipeline.
+-        // Do not register duplicate devices on every tap after init failed.
+-        if(error!=ESP_OK){video_init_failed=true;goto failed;}
+-        video_initialized=true;
++        // Direct installs may continue serving other features when the boot
++        // reservation could not be made. Keep the original safe fallback.
++        error=camera_register_video(&step);
++        if(error!=ESP_OK){reason=step==2?"摄像头时钟启动失败":"相机初始化失败，请重启设备后重试";goto failed;}
+     }
+     step=4;mark(step,0);reason="相机打开失败，请重新打开";
+     fd=open(ESP_VIDEO_MIPI_CSI_DEVICE_NAME,O_RDONLY);
+@@ -448,11 +461,40 @@
+     if(atomic_load(&state)!=CAMERA_PREVIEW_ERROR)mark(9,0);
+     camera_log_task=NULL;
+     atomic_store(&active,false);
+-    vTaskDeleteWithCaps(NULL);
++}
++
++static void camera_worker(void *arg) {
++    (void)arg;
++    for(;;) {
++        ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
++        camera_task(NULL);
++    }
++}
++
++int camera_preview_reserve_at_boot(void) {
++    if(!camera_preview_init_buffers()){mark(1,ENOMEM);return ESP_ERR_NO_MEM;}
++    // Retain the worker's PSRAM stack and internal TCB for the entire boot.
++    if(!camera_worker_handle&&xTaskCreatePinnedToCoreWithCaps(camera_worker,"tab5_camera",CAMERA_WORKER_STACK,
++        NULL,4,&camera_worker_handle,0,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)!=pdPASS){mark(1,ENOMEM);return ESP_ERR_NO_MEM;}
++    if(video_initialized)return ESP_OK;
++    if(video_init_failed)return ESP_FAIL;
++    if(!camera_start_memory_available()){mark(1,ENOMEM);return ESP_ERR_NO_MEM;}
++    // Register the sensor and the ISP metadata workers only. Capture starts
++    // later from the user action through VIDIOC_STREAMON on the CSI device.
++    int stage;
++    camera_log_task=xTaskGetCurrentTaskHandle();
++    esp_err_t error=camera_register_video(&stage);
++    camera_log_task=NULL;
++    mark(error==ESP_OK?0:stage,error);
++    return error;
+ }
+ 
+ bool camera_preview_start(lv_obj_t *canvas) {
+     if(!canvas||atomic_exchange(&active,true))return false;
++    if(!camera_worker_handle){
++        mark(1,ENOMEM);snprintf(failure_text,sizeof(failure_text),"相机内存不足，请稍后重试 (1/%d)",ENOMEM);
++        atomic_store(&state,CAMERA_PREVIEW_ERROR);atomic_store(&active,false);return false;
++    }
+     if(release_failed){atomic_store(&active,false);return false;}
+     // Called on LVGL: hide the previous still before DMA can reuse it. The
+     // first newly dequeued frame will replace the canvas source under its lock.
+@@ -465,11 +507,6 @@
+     atomic_store(&capture_requested,false);
+     atomic_store(&keep_running,true);
+     atomic_store(&state,CAMERA_PREVIEW_STARTING);
+-    if(xTaskCreatePinnedToCoreWithCaps(camera_task,"tab5_camera",8192,NULL,4,NULL,0,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)!=pdPASS) {
+-        mark(1,ENOMEM);snprintf(failure_text,sizeof(failure_text),"相机内存不足，请稍后重试 (1/%d)",ENOMEM);
+-        atomic_store(&state,CAMERA_PREVIEW_ERROR);
+-        atomic_store(&active,false);
+-        return false;
+-    }
++    xTaskNotifyGive(camera_worker_handle);
+     return true;
+ }
+diff --git a/firmware/main/camera_preview.h b/firmware/main/camera_preview.h
+--- a/firmware/main/camera_preview.h
++++ b/firmware/main/camera_preview.h
+@@ -34,5 +34,7 @@
+ // Startup only, before assets/UI/attachments. Reserve three aligned full frames
+ // for this boot; failed partial allocation unwinds without affecting other apps.
+ bool camera_preview_init_buffers(void);
++// Before optional workers. Reserves the capture worker and registers the video/ISP pipeline without streaming.
++int camera_preview_reserve_at_boot(void);
+ void camera_preview_diagnostics(char *out, unsigned size);
+ void camera_preview_driver_error_hex(char *out,unsigned size);
+diff --git a/firmware/main/main.c b/firmware/main/main.c
+--- a/firmware/main/main.c
++++ b/firmware/main/main.c
+@@ -44,7 +44,18 @@
+     // Keep radio DMA/tasks ahead of large USB/audio/UI allocations, as in the
+     // original constructor, while making the board-power ordering explicit.
+     sd_storage_init();rpc_link_init();camera_preview_init_diagnostics();
+-    if(!camera_preview_init_buffers())printf("TAB5_CAMERA_INIT unavailable\n");
++    int camera_result=camera_preview_reserve_at_boot();
++    const esp_partition_t *running=esp_ota_get_running_partition();
++    esp_ota_img_states_t state;
++    bool boot_pending=running&&esp_ota_get_state_partition(running,&state)==ESP_OK&&state==ESP_OTA_IMG_PENDING_VERIFY;
++    if(camera_result!=ESP_OK){
++        printf("TAB5_CAMERA_INIT failed err=0x%x\n",(unsigned)camera_result);
++        if(boot_pending){
++            boot_trace_update(5,0,camera_result);
++            ESP_ERROR_CHECK(esp_ota_mark_app_invalid_rollback_and_reboot());
++            return;
++        }
++    }
+     assets_init();usb_start();
+     if(!voice_remote_init())printf("TAB5_VOICE_INIT unavailable\n");
+     sd_storage_start();
+@@ -58,9 +69,7 @@
+     // Boot checks above must succeed before a newly installed OTA image is accepted.
+     // A crash during early device/display initialization leaves the image pending
+     // and allows the bootloader to return to the previous slot.
+-    const esp_partition_t *running=esp_ota_get_running_partition();
+-    esp_ota_img_states_t state;
+-    if(running&&esp_ota_get_state_partition(running,&state)==ESP_OK&&state==ESP_OTA_IMG_PENDING_VERIFY) {
++    if(boot_pending) {
+         unsigned healthy=0;
+         // Require 30 consecutive healthy seconds, not a remote PC or Internet.
+         for(unsigned elapsed=0;elapsed<90;elapsed++) {
+diff --git a/scripts/build-macos.sh b/scripts/build-macos.sh
+--- a/scripts/build-macos.sh
++++ b/scripts/build-macos.sh
+@@ -34,3 +34,4 @@
+ python "$tab5_root/scripts/apply-ble-tx-safety.py" "$IDF_PATH" "$tab5_root/firmware"
+ python "$tab5_root/scripts/apply-lvgl-render-cache.py" "$tab5_root/firmware"
+ python "$IDF_PATH/tools/idf.py" "${tab5_args[@]}" build
++python "$tab5_root/scripts/check-camera-sram.py" "$tab5_root/firmware/build-macos/aibot_tab5.map"
+diff --git a/scripts/build.ps1 b/scripts/build.ps1
+--- a/scripts/build.ps1
++++ b/scripts/build.ps1
+@@ -74,6 +74,9 @@
+     if ($LASTEXITCODE) { throw 'Gallery task stack budget failed' }
+     python "$PSScriptRoot/check-draw-backends.py" "$idfProjectRoot/firmware/build"
+     if ($LASTEXITCODE) { throw 'Effective draw backend validation failed' }
++    $cameraBuild = if ($Legacy) { "build-ui-legacy" } else { "build" }
++    python "$PSScriptRoot/check-camera-sram.py" "$idfProjectRoot/firmware/$cameraBuild/aibot_tab5.map"
++    if ($LASTEXITCODE) { throw 'Camera SRAM budget failed' }
+     if ($Flash) {
+         throw 'Full flashing is disabled: preserve NVS/assets with migrate-ota.py for first migration; use OTA or verified application-only flashing afterwards.'
+     }
+diff --git a/scripts/check-camera-sram.py b/scripts/check-camera-sram.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/check-camera-sram.py
+@@ -0,0 +1,37 @@
++"""Reject static ESP32-P4 SRAM growth that shrinks the camera boot budget."""
++import argparse
++from pathlib import Path
++import re
++
++
++# Known-good 325-R5 memory layout on TAB5 with ESP-IDF 5.4.2.
++# Protect both banks independently. Camera/OTA hardware acceptance is required
++# before rebaselining for a different linker layout or board.
++HEAP_START_LIMITS = {
++    "_heap_start_low": 0x4FF2B050,
++    "_heap_start_high": 0x4FF59730,
++}
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("map_file", type=Path)
++    args = parser.parse_args()
++    linker_map = args.map_file.read_text(encoding="utf-8")
++    for symbol, limit in HEAP_START_LIMITS.items():
++        addresses = re.findall(
++            rf"^\s+(0x[0-9a-fA-F]+)[ \t]+{symbol}[ \t]+=",
++            linker_map,
++            re.MULTILINE,
++        )
++        if len(addresses) != 1:
++            parser.exit(1, f"CAMERA_SRAM_BUDGET_FAILED expected one definition for {symbol}\n")
++        actual = int(addresses[0], 16)
++        if actual > limit:
++            parser.exit(1, f"CAMERA_SRAM_BUDGET_FAILED {symbol}: +{actual - limit} bytes over limit\n")
++        print(f"CAMERA_SRAM_BUDGET_OK {symbol}={actual:#010x} spare_to_limit={limit - actual}")
++
++
++if __name__ == "__main__":
++    main()
++
+diff --git a/tests/ui-preview/camera_ownership_test.c b/tests/ui-preview/camera_ownership_test.c
+--- a/tests/ui-preview/camera_ownership_test.c
++++ b/tests/ui-preview/camera_ownership_test.c
+@@ -4,6 +4,7 @@
+ #include "camera_preview.h"
+ #include <assert.h>
+ #include <errno.h>
++#include <setjmp.h>
+ #include <stdarg.h>
+ #include <stdatomic.h>
+ #include <stdio.h>
+@@ -30,7 +31,10 @@
+ static vprintf_like_t installed_log=log_sink;
+ static vprintf_like_t esp_log_set_vprintf(vprintf_like_t cb){vprintf_like_t old=installed_log;installed_log=cb;return old;}
+ static void test_log(const char *format,...){va_list args;va_start(args,format);installed_log(format,args);va_end(args);}
++typedef int esp_err_t;
+ #define ESP_OK 0
++#define ESP_FAIL -1
++#define ESP_ERR_NO_MEM 0x101
+ #define ESP_LOGE(...) ((void)0)
+ #define MALLOC_CAP_INTERNAL 1
+ #define MALLOC_CAP_8BIT 2
+@@ -41,6 +45,8 @@
+ #define PROT_WRITE 2
+ #define MAP_SHARED 1
+ #define pdPASS 1
++#define pdTRUE 1
++#define portMAX_DELAY UINT32_MAX
+ #define pdMS_TO_TICKS(x) (x)
+ #define ESP_VIDEO_MIPI_CSI_DEVICE_NAME "mock-camera"
+ #define V4L2_BUF_TYPE_VIDEO_CAPTURE 1
+@@ -164,12 +170,35 @@
+ static void bsp_display_unlock(void){assert(locked);
+     if(streaming_mock&&delivered&&!use_direct)lv_obj_remove_flag(canvas,LV_OBJ_FLAG_HIDDEN);
+     verify_display_is_owned();locked=false;}
++static void (*registered_worker)(void *);
++static unsigned workers_created;
++static bool worker_notified;
++static jmp_buf worker_idle;
+ static int xTaskCreatePinnedToCoreWithCaps(void (*task)(void *),const char *name,unsigned stack,void *arg,
+-                                         unsigned priority,void *handle,int core,unsigned caps) {
+-    (void)name;(void)stack;(void)arg;(void)priority;(void)handle;(void)caps;assert(core==0);
+-    if(scenario==FAIL_START)return 0;scheduled_task=task;return pdPASS;
+-}
+-static void vTaskDeleteWithCaps(void *task){(void)task;assert(!locked&&(!streaming_mock||scenario==FAIL_STOP_STREAM));}
++                                         unsigned priority,TaskHandle_t *handle,int core,unsigned caps) {
++    (void)name;(void)arg;(void)priority;
++    assert(core==0&&stack==8192&&caps==(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
++    if(scenario==FAIL_START)return 0;
++    assert(!registered_worker);
++    registered_worker=task;
++    *handle=(void *)3;
++    workers_created++;
++    return pdPASS;
++}
++static void run_worker_until_idle(void *arg) {
++    if(setjmp(worker_idle)==0)registered_worker(arg);
++}
++static unsigned ulTaskNotifyTake(int clear,unsigned ticks) {
++    assert(clear==pdTRUE&&ticks==portMAX_DELAY);
++    if(worker_notified){worker_notified=false;return 1;}
++    assert(!locked&&(!streaming_mock||scenario==FAIL_STOP_STREAM));
++    longjmp(worker_idle,1);
++}
++static void xTaskNotifyGive(TaskHandle_t task) {
++    assert(task==(void *)3&&!worker_notified);
++    worker_notified=true;
++    scheduled_task=run_worker_until_idle;
++}
+ static void vTaskDelay(unsigned ticks) {
+     mock_time+=(int64_t)ticks*1000;
+     if(!streaming_mock&&cold_memory_case) {
+@@ -356,6 +385,15 @@
+ #else
+     const unsigned retained_frames=1;
+ #endif
++    scenario=FAIL_START;
++    assert(camera_preview_reserve_at_boot()==ESP_ERR_NO_MEM&&!workers_created&&!video_init_calls);
++    scenario=LOW_MEMORY;
++    assert(camera_preview_reserve_at_boot()==ESP_ERR_NO_MEM&&workers_created==1&&!video_init_calls);
++    scenario=NORMAL;
++    assert(camera_preview_reserve_at_boot()==ESP_OK&&workers_created==1&&video_init_calls==1);
++    assert(camera_preview_reserve_at_boot()==ESP_OK&&workers_created==1&&video_init_calls==1);
++    assert(!streaming_mock&&!delivered&&!scheduled_task&&frame_live==retained_frames);
++    puts("CAMERA_BOOT_BUDGET_OK allocation failure is detectable; one worker and initialized driver retained without capture");
+     lv_init();lv_display_create(1280,720);
+     for(unsigned pipeline=0;pipeline<2;pipeline++) {
+     use_direct=pipeline!=0;
+@@ -378,7 +416,14 @@
+             camera_preview_request_orientation(0);
+             direct_active=false;presented_source=NULL;
+             canvas=lv_canvas_create(lv_screen_active());scheduled_task=NULL;
+-            if(mode==FAIL_START){assert(!camera_preview_start(canvas)&&!camera_preview_busy());lv_obj_delete(canvas);continue;}
++            if(mode==FAIL_START){
++                TaskHandle_t worker=camera_worker_handle;
++                camera_worker_handle=NULL;
++                assert(!camera_preview_start(canvas)&&!camera_preview_busy()&&!scheduled_task);
++                camera_worker_handle=worker;
++                lv_obj_delete(canvas);
++                continue;
++            }
+             assert(camera_preview_start(canvas)&&scheduled_task);assert(!camera_preview_start(canvas));
+             scheduled_task(NULL);assert(!camera_preview_busy());
+             if(mode==FAIL_CACHE)assert(cache_calls==1&&!returned&&!delivered&&closed==1&&atomic_load(&diagnostic_error)==EIO);
+@@ -485,7 +530,7 @@
+ #else
+     frame_free(still_pixels);
+ #endif
+-    assert(!frame_live);
++    assert(!frame_live&&workers_created==1);
+     puts("CAMERA_OWNERSHIP_OK: 128 low-memory captures/reopens; live flip fences; four asymmetric saved frames match independent pixel oracle with no new frame allocation; immutable JPEG lease and teardown faults safe");
+     return 0;
+ }
+diff --git a/tests/ui-preview/camera_viewport_test.c b/tests/ui-preview/camera_viewport_test.c
+--- a/tests/ui-preview/camera_viewport_test.c
++++ b/tests/ui-preview/camera_viewport_test.c
+@@ -118,10 +118,10 @@
+     assert(AXI_ICM.mst_arqos_reg0.val==0x123f5678u);
+     assert(AXI_ICM.mst_awqos_reg0.val==0xabcdef01u);
+ }
+-static void bandwidth_restored(void) {
++static void bandwidth_idle(void) {
+     assert(!active && !bandwidth_locked);
+-    assert(AXI_ICM.mst_arb_priority_reg0.val==0x87654321u);
+-    assert(AXI_ICM.mst_arqos_reg0.val==0x12345678u);
++    assert(AXI_ICM.mst_arb_priority_reg0.val==0x876f4321u);
++    assert(AXI_ICM.mst_arqos_reg0.val==0x123f5678u);
+     assert(AXI_ICM.mst_awqos_reg0.val==0xabcdef01u);
+ }
+ 
+@@ -237,7 +237,7 @@
+ static void reset_facade(void) {
+     assert(!live_allocations && !port_active && !ordinary_refresh_paused);
+     assert(!camera_viewport_still_active() && !probe_active);diagnostic_sampling(false);
+-    bandwidth_restored();
++    bandwidth_idle();
+     assert(leases==releases);starting_leases=leases;starting_releases=releases;
+     probe_begins=probe_ends=0;
+     allocation_calls=fail_allocation=begin_calls=back_calls=present_calls=end_calls=delays=0;
+@@ -354,7 +354,7 @@
+     assert(!memcmp(framebuffers[0],expected,BYTES));
+     assert(camera_viewport_still_end() && unfreeze_calls==1 && !end_calls);diagnostic_sampling(false);
+     assert(probe_begins==1 && probe_ends==1 && !probe_active);
+-    bandwidth_restored();assert(leases==starting_leases+1 && releases==starting_releases+1);check_count++;
++    bandwidth_idle();assert(leases==starting_leases+1 && releases==starting_releases+1);check_count++;
+ 
+     // A failed freeze never acquires scanout and must not call camera_end to
+     // "recover": that would select/cache-sync the very frame being preserved.
+@@ -362,7 +362,7 @@
+     assert(camera_viewport_still_begin(fixture_canvas)==0);
+     assert(freeze_calls==1 && !unfreeze_calls && !begin_calls && !end_calls);
+     assert(!probe_begins && !probe_ends && !probe_active);
+-    bandwidth_restored();assert(leases==starting_leases && releases==starting_releases);
++    bandwidth_idle();assert(leases==starting_leases && releases==starting_releases);
+     assert(!port_active && !ordinary_refresh_paused && !camera_viewport_still_active());diagnostic_sampling(false);
+     assert(!allocation_calls);freeze_ok=true;
+     assert(camera_viewport_still_begin(fixture_canvas)==1);
+@@ -397,6 +397,7 @@
+     AXI_ICM.mst_arb_priority_reg0.val=0x87654321u;
+     AXI_ICM.mst_arqos_reg0.val=0x12345678u;
+     AXI_ICM.mst_awqos_reg0.val=0xabcdef01u;
++    display_bandwidth_init();bandwidth_idle();
+     lv_init();source_pixels=malloc(BYTES);render_pixels=malloc(BYTES);expected=malloc(BYTES);
+     framebuffers[0]=malloc(BYTES);framebuffers[1]=malloc(BYTES);
+     assert(source_pixels && render_pixels && expected && framebuffers[0] && framebuffers[1]);
+@@ -424,6 +425,6 @@
+     }
+     assert(!live_allocations);lv_display_delete(fixture_display);lv_deinit();
+     free(framebuffers[0]);free(framebuffers[1]);free(expected);free(render_pixels);free(source_pixels);
+-    printf("CAMERA_VIEWPORT_PASS: %u sessions; actual snapshots, exact frame pixels, state restoration, allocation and port failures, cancellation, immutable still hold/recovery, real QoS restore/retry, atomic still window and diagnostic scan skip/resume, repeat open/close\n",check_count);
++    printf("CAMERA_VIEWPORT_PASS: %u sessions; actual snapshots, exact frame pixels, state restoration, allocation and port failures, cancellation, immutable still hold/recovery, persistent scanout QoS and lease release/retry, atomic still window and diagnostic scan skip/resume, repeat open/close\n",check_count);
+     return 0;
+ }
