@@ -96,11 +96,17 @@ def render_product(repository, version, components):
             raise ValueError('Product release requires known component download assets')
         prefix = f'https://github.com/{repository}/releases/download/v{version}/'
         links = ' · '.join(f"[{a['label']}]({prefix}{a['name']})" for a in assets)
-        downloads.append(f"- {labels[component][0]} {candidate['version']}：{links}")
+        component_version = candidate['version']
+        tab5_version = re.fullmatch(r'0\.2\.(\d+)-ui', component_version) if component == 'tab5' else None
+        display_version = tab5_version[1] if tab5_version else component_version
+        downloads.append(f"- {labels[component][0]} {display_version}：{links}")
         chinese, english = split_notes(item['notes'], candidate)
+        if tab5_version:
+            _, heading_end, details = chinese.partition('\n')
+            chinese = f"## {labels[component][0]} {display_version}{heading_end}{details}"
         zh_sections.append(chinese)
         nested = re.sub(r'^(#{2,5}) ', lambda m: '#' + m.group(1) + ' ', english, flags=re.M)
-        en_sections.append(f"### {labels[component][1]} {candidate['version']}\n\n{nested}")
+        en_sections.append(f"### {labels[component][1]} {display_version}\n\n{nested}")
     marker = '<!-- aibot-product-release:' + identity + ' -->'
     body = ('## 下载\n\n' + '\n'.join(downloads) + '\n\n' + '\n\n'.join(zh_sections)
             + '\n\n## English\n\n' + '\n\n'.join(en_sections) + '\n\n' + PRODUCT_ONLY_MARKER + '\n' + marker + '\n')

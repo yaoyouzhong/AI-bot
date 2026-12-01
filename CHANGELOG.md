@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.37 - 2026-12-01
+
+### Windows
+
+- **Open AI-bot without rolling back the installed bridge.** If an older shortcut still points to an older copy, it opens the installed bridge and leaves the sign-in task in place.
+- **Set up microphone access when the bridge first starts.** If Windows still needs your permission, the bridge opens the system prompt. To review access later, open **Device Center → Bridge Settings → Microphone Permission**. When TAB5 asks you to grant access on the computer, tap the microphone again after granting it.
+- **Return TAB5 voice input to Codex.** Codex Direct can find the input box when it is nested more deeply in the desktop app. Recognized text stays in the draft until you send it.
+
+### Apple Silicon Mac
+
+- **Dictate from TAB5 using the Doubao input method.** The bridge can read the microphone settings in Doubao 1.1.2. Codex Direct can find deeply nested input boxes, append recognized text to the current draft, and place the cursor at the end.
+- **Get help restoring voice permissions from TAB5.** If access was denied, tapping the TAB5 microphone opens **System Permissions** on the Mac and shows the permissions needed for the selected audio source. After granting them, tap the microphone again to record.
+
 ## 0.6.36 - 2026-11-29
 
 ### Windows and Apple Silicon Mac

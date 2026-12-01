@@ -1,9 +1,36 @@
 using System.Text.Json;
+using System.Windows.Automation;
 
 namespace AIBotBridge;
 internal static class Tab5QuickConsoleSelfTest
 {
     private static void Check(bool value,string label){if(!value)throw new Exception("Quick console: "+label);}
+    private sealed record EditorNode(ControlType Type,string Classes="",EditorNode? Parent=null);
+    private static void CheckEditorAncestry() {
+        var window=new EditorNode(ControlType.Window);
+        var document=new EditorNode(ControlType.Document,Parent:window);
+        var card=new EditorNode(ControlType.Group,"@container/request-card",document);
+        var body=new EditorNode(ControlType.Group,"ComposerLayoutBody-main",document);
+        var questionBody=body with {Parent=card};
+
+        EditorNode EditorBelow(EditorNode ancestor,int hops) {
+            for(int i=1;i<hops;i++)ancestor=new EditorNode(ControlType.Pane,Parent:ancestor);
+            return new EditorNode(ControlType.Edit,"ProseMirror",ancestor);
+        }
+        EditorNode? Find(EditorNode editor)=>Tab5CodexComposer.FindEditorContainer(editor,
+            node=>node.Parent,node=>(node.Type,node.Classes),node=>ReferenceEquals(node,document));
+
+        Check(ReferenceEquals(Find(EditorBelow(body,32)),body),"main composer resolves 33 hops below its document");
+        Check(ReferenceEquals(Find(EditorBelow(questionBody,32)),card),"deep question editor stays owned by its request card");
+        Check(Find(EditorBelow(body with {Parent=new EditorNode(ControlType.Document,Parent:document)},32)) is null,
+            "a nested foreign document blocks the expected outer document");
+        Check(Find(EditorBelow(body with {Parent=new EditorNode(ControlType.Window,Parent:document)},32)) is null,
+            "editor ancestry cannot cross a window boundary");
+        Check(Find(EditorBelow(document,33)) is null,"an expected document still requires a recognized container");
+        Check(ReferenceEquals(Find(EditorBelow(body,127)),body)&&Find(EditorBelow(body,128)) is null,
+            "anchor at the traversal limit is accepted and deeper anchors are rejected");
+        Console.WriteLine("TAB5_EDITOR_ANCESTRY_OK deep editor, question ownership, foreign document, window boundary, missing container, scan limit");
+    }
     private static async Task CheckInitialObservationAsync() {
         int reads=0,writes=0,waits=0;string draft="";
         var initial=new Tab5CodexComposer.DraftSnapshot("target",draft);
@@ -25,6 +52,7 @@ internal static class Tab5QuickConsoleSelfTest
         Console.WriteLine("TAB5_INITIAL_OBSERVATION_OK guards=4 live_second_read exact_write_guard readback cancel");
     }
     internal static async Task RunAsync() {
+        CheckEditorAncestry();
         await CheckInitialObservationAsync();
         string launchId=Guid.NewGuid().ToString("D"),launchedUri="";
         int explorerLaunches=0,directLaunches=0;

@@ -26,9 +26,19 @@ final class MacDoubaoMicrophone {
         return UserDefaults.standard.dictionary(forKey:journal)==nil ? "":"豆包麦克风存在待恢复记录，请点击“恢复豆包麦克风”。"
     }
     private static func record(_ value:String) {statusLock.lock();status=value;statusLock.unlock()}
-    private static func verify() throws {
-        guard MacDoubaoSpeech.installed(),Bundle(path:MacDoubaoBackground.path)?.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String == "1.0.3" else {
-            throw MacTab5LocalError.invalid("当前豆包版本尚未适配后台麦克风切换，未打开设置页或开始录音。")
+    // The published version is not evidence that the settings store can
+    // be read or switched. Keep the vendor identity check; probe the actual
+    // selection before attempting a compare-and-write.
+    static func confirmedSelection(
+        installed: () -> Bool = MacDoubaoSpeech.installed,
+        read: () throws -> String = MacDoubaoBackground.selection
+    ) throws -> String {
+        guard installed() else {
+            throw MacTab5LocalError.invalid("未确认官方豆包输入法，请检查安装。")
+        }
+        do { return try read() }
+        catch {
+            throw MacTab5LocalError.invalid("无法确认豆包当前麦克风，未开始录音。请检查豆包设置后重试。")
         }
     }
     static func physical() throws -> MacAudioInput {
@@ -52,10 +62,11 @@ final class MacDoubaoMicrophone {
     func acquire(_ device:MacAudioInput,cancelled:@escaping () -> Bool,observe:@escaping (String)->Void = {_ in},completion:@escaping (Result<Void,Error>)->Void) {
         Self.queue.async {
             do {
-                try Self.restore();try Self.verify()
+                try Self.restore()
                 guard !cancelled() else {throw MacTab5Error.unconfirmed}
+                let previous = try Self.confirmedSelection()
                 guard try MacDoubaoCapture(device:device.id).running()==false else {throw MacTab5LocalError.invalid("豆包正在收音或状态未确认，未切换麦克风。")}
-                let previous=try MacDoubaoBackground.selection();observe("原麦克风已确认")
+                observe("原麦克风已确认")
                 if !Self.reusesSelection(previous,device:device,defaultInput:MacAudioInputs.defaultInputID()) {
                     UserDefaults.standard.set(["mode":"store","previousUID":previous,"temporaryUID":device.uid],forKey:Self.journal)
                     guard UserDefaults.standard.synchronize() else {throw MacTab5Error.unconfirmed}
@@ -86,20 +97,20 @@ final class MacDoubaoMicrophone {
     }
     private static func restore() throws {
         guard let saved=UserDefaults.standard.dictionary(forKey:journal) else {return}
-        try verify()
         let capture=try MacDoubaoCapture(device:0),deadline=ProcessInfo.processInfo.systemUptime+2
         while capture.running() != false,ProcessInfo.processInfo.systemUptime<deadline {Thread.sleep(forTimeInterval:0.05)}
         guard capture.running()==false else {throw MacTab5LocalError.invalid("豆包尚未停止收音，麦克风恢复将重试。")}
-        let current=try MacDoubaoBackground.selection()
+        // Read after waiting so we do not revert a user change made meanwhile.
+        let settledSelection=try confirmedSelection()
         if saved["mode"] as? String == "notification" {
-            MacDoubaoBackground.select(current)
+            MacDoubaoBackground.select(settledSelection)
         } else {
             guard let previous=saved["previousUID"] as? String,let temporary=saved["temporaryUID"] as? String else {throw MacTab5Error.unconfirmed}
-            if current==temporary {try MacDoubaoBackground.update(expected:temporary,next:previous);MacDoubaoBackground.select(previous)}
-            else {MacDoubaoBackground.select(current)}
+            if settledSelection==temporary {try MacDoubaoBackground.update(expected:temporary,next:previous);MacDoubaoBackground.select(previous)}
+            else {MacDoubaoBackground.select(settledSelection)}
         }
         UserDefaults.standard.removeObject(forKey:journal)
         guard UserDefaults.standard.synchronize() else {UserDefaults.standard.set(saved,forKey:journal);throw MacTab5Error.unconfirmed}
-        record(current==saved["temporaryUID"] as? String ? "豆包麦克风已后台恢复为原选择。":"已保留豆包当前麦克风选择。")
+        record(settledSelection==saved["temporaryUID"] as? String ? "豆包麦克风已后台恢复为原选择。":"已保留豆包当前麦克风选择。")
     }
 }

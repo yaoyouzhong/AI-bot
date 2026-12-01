@@ -6,6 +6,7 @@ namespace AIBotBridge;
 
 internal static partial class Tab5CodexComposer
 {
+    private const int TargetTreeDepthLimit=128;
     private static readonly Lazy<Task> ReaderPreparation=new(()=>Task.Run(()=> {
         long began=Environment.TickCount64;
         try {
@@ -30,27 +31,20 @@ internal static partial class Tab5CodexComposer
             text.Sum(Encoding.UTF8.GetByteCount)>8192)return null;
         return new(JsonSerializer.Serialize(text),actions.FirstOrDefault()??"");
     }
-    private static AutomationElement? Container(AutomationElement editor,bool cached=false) {
-        AutomationElement? Parent(AutomationElement node)=>cached?node.CachedParent:TreeWalker.RawViewWalker.GetParent(node);
-        var node=Parent(editor);
-        AutomationElement? body=null;
-        for(int i=0;i<32&&node is not null;i++,node=Parent(node)) {
-            // A question may reuse the composer layout internally. Its outer
-            // card still owns the answer and the Next/Submit action.
-            var properties=cached?node.Cached:node.Current;
-            if(HasClass(properties.ClassName,"@container/request-card"))return node;
-            if(IsComposerBodyClass(properties.ClassName))body??=node;
-            if(properties.ControlType==ControlType.Document||properties.ControlType==ControlType.Window)return body;
+    internal static T? FindEditorContainer<T>(T editor,Func<T,T?> parent,
+        Func<T,(ControlType Type,string Classes)> describe,Func<T,bool> isExpectedDocument) where T:class {
+        T? card=null,body=null;
+        var node=parent(editor);
+        for(int depth=1;depth<=TargetTreeDepthLimit&&node is not null;depth++) {
+            var (type,classes)=describe(node);
+            if(type==ControlType.Document)return isExpectedDocument(node)?card??body:null;
+            if(type==ControlType.Window)break;
+            // A question can wrap a composer body and still own its answer and action.
+            if(HasClass(classes,"@container/request-card"))card??=node;
+            if(IsComposerBodyClass(classes))body??=node;
+            if(depth<TargetTreeDepthLimit)node=parent(node);
         }
         return null;
-    }
-    private static bool BelongsToDocument(AutomationElement editor,string title,bool cached=false) {
-        var node=editor;
-        for(int i=0;i<32&&node is not null;i++,node=cached?node.CachedParent:TreeWalker.RawViewWalker.GetParent(node)) {
-            if((cached?node.Cached:node.Current).ControlType==ControlType.Document)
-                return node.Current.AutomationId=="RootWebArea"&&node.Current.Name==title;
-        }
-        return false;
     }
     // Stop on an incomplete scan: a partial list cannot prove uniqueness. Do not
     // descend into answers when computing question identity (typing must not change it).
@@ -99,7 +93,7 @@ internal static partial class Tab5CodexComposer
                 var found=new List<AutomationElement>();var pending=new Stack<(AutomationElement Node,int Depth)>();
                 pending.Push((root,0));
                 while(pending.TryPop(out var entry)) {
-                    if(found.Count>=8000||entry.Depth>128)throw new InvalidOperationException("uia_scan_limit");
+                    if(found.Count>=8000||entry.Depth>TargetTreeDepthLimit)throw new InvalidOperationException("uia_scan_limit");
                     found.Add(entry.Node);
                     foreach(AutomationElement child in entry.Node.CachedChildren)pending.Push((child,entry.Depth+1));
                 }
@@ -116,8 +110,14 @@ internal static partial class Tab5CodexComposer
             var editors=nodes.Where(n=>n.Cached.ControlType==ControlType.Edit&&HasClass(n.Cached.ClassName,"ProseMirror")&&n.Cached.IsEnabled&&!n.Cached.IsOffscreen).ToArray();
             var candidates=new List<Target>();
             foreach(var editor in editors) {
-                if(!BelongsToDocument(editor,title,cachedAncestry))continue;
-                var container=Container(editor,cachedAncestry);if(container is null)continue;
+                var container=FindEditorContainer(editor,
+                    node=>cachedAncestry?node.CachedParent:TreeWalker.RawViewWalker.GetParent(node),
+                    node=>{
+                        var properties=cachedAncestry?node.Cached:node.Current;
+                        return (properties.ControlType,properties.ClassName);
+                    },
+                    node=>node.Current.AutomationId=="RootWebArea"&&node.Current.Name==title);
+                if(container is null)continue;
                 bool question=HasClass(container.Current.ClassName,"@container/request-card");
                 if(cards.Length>0&&!question)continue;
                 string key="main:"+Tab5CodexDeliveryReceipt.Digest(JsonSerializer.Serialize(new {

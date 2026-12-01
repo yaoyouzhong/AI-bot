@@ -1,0 +1,72 @@
+{
+  "version": "0.2.325-ui",
+  "internalRevision": "R9",
+  "edition": "standard",
+  "optionalArt": true,
+  "bundledArt": false,
+  "applicationSha256": "0a580b70d264a98fe7f7e74471d99611357d69e640ef53d6933000aa251965c4",
+  "applicationBytes": 7200736,
+  "elfSha256": "ed86b3e2358ef9161aa6169a76c8c30f8fbbe2c6257f40d9cc71055feae33d1c",
+  "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+  "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+  "baselineVersion": "0.2.324-ui",
+  "baselineSourceZipSha256": "b67dec4956fa35b9431d7295f8a9ee54d7d4cd314f130180ce5fe05c3df05407",
+  "baselineSourceCommit": "76f660c3e83a1d6fd6922815f68fc2ee07de9ea2",
+  "reproducibleBinaryVerified": false,
+  "sourceRef": "tab5-v0.2.325-ui",
+  "flashSegments": [
+    {
+      "name": "bootloader.bin",
+      "offset": 8192,
+      "size": 23392,
+      "sha256": "d65b5a78ff355486236c8c6841766d16aa3ec55fbec8c2b1203d1c88f2596648"
+    },
+    {
+      "name": "partition-table.bin",
+      "offset": 32768,
+      "size": 3072,
+      "sha256": "52a1c65d9ff837241076abf39b4cc93333361f9f52ba1e8fde1ff2b50db0faad"
+    },
+    {
+      "name": "otadata.bin",
+      "offset": 65536,
+      "size": 8192,
+      "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f"
+    },
+    {
+      "name": "application.bin",
+      "offset": 131072,
+      "size": 7200736,
+      "sha256": "0a580b70d264a98fe7f7e74471d99611357d69e640ef53d6933000aa251965c4"
+    }
+  ],
+  "firmwareOverlaySha256": {
+    "firmware/CMakeLists.txt": "b614cbb01990c3e7b2eb7a095fd14b8fdb33b8dbfac5b52c1ff4e63013d78656",
+    "firmware/main/build_revision.h": "435e8eb659e4a02e5dfe03da1a47e8df7557773a5bd6e037e0eee01b3ddfa11f",
+    "firmware/main/camera_preview.c": "e076ddfb3d7ea487a859dbede67b1f63c2ded2d628e96c2fdc314cd9df8f044a",
+    "firmware/main/camera_preview.h": "79bb3ee31e9c0db4eb18cb33f93f9a449846b8eae5956406e13710d8a1da3ba4",
+    "firmware/main/device.c": "86df86a9dd188e2943f0473123ccf3c7b78e894d881cef266c32b754177f7c58",
+    "firmware/main/device.h": "6dc6f2a0f49e9892161b339d0160cf1abff56b0e9a902c741601c227461e7151",
+    "firmware/main/main.c": "da459efd925834cd28f3d0fa40349199bfa392e016464f0eefc04d5f119e27f3",
+    "firmware/main/ota_resume.h": "37bed4897d5746d6d804b7f1068b5f1dae6e59a5e812e6f4daf5929268f35232",
+    "firmware/main/ota_update.c": "5cad3428b489330fd3a7efe9c48028dd3bdd1b42a4307d07027e5e418007b9b7",
+    "firmware/main/rpc_bulk_radio.inc": "59e82c46d819b068bd1168f3cb2c08d9071be18e50ccc42f6b8d6bce49462d26",
+    "firmware/main/rpc_link.c": "25aa406287853761e824e601bfdb98a8e1d3c64281b103a4cc26c7daf6ad8dca",
+    "firmware/main/rpc_link.h": "6a4b5a76b39ae6d0207ef8ce24676c5fe7282ae3131ae6892d40a6dd1c3ce1ef",
+    "firmware/main/rpc_ota_request.h": "da915b28f27aa388d8ac11d21d1b0b7548a6df645fb845ed28636386fb5e7328",
+    "firmware/main/ui.c": "463512401f6ec87c8eb549fcd034ae0a247116cf9758af5043ad97fc205db45a",
+    "firmware/main/usb_link.c": "c164b8bcb1b66225b5ea9e24de561ee14c501c512a092a293e16017c7e16efd8",
+    "scripts/apply-sha-dma-fallback.py": "06eb3419d500032509e4fc063a7d3d458402c164aaaf2086e7fe23a2a59af313",
+    "scripts/build-macos.sh": "37157bd95f6a471890492b330a42438545dbca34b26736247da83892f2af5a08",
+    "scripts/build.ps1": "cea67ef682e592cd48b7eb16b50b58b311306e1ff38c3face372ed5f53df6cae",
+    "scripts/check-camera-sram.py": "e28c731bda35c8720863a2346fff4446be9d99e3352d64d5f764ade5688b0546",
+    "tests/ui-preview/CMakeLists.txt": "2e6e0d86e54729a8c8c8cc7669ef9e5c61326d7ed130e8433d036fe6d91cda80",
+    "tests/ui-preview/camera_ownership_test.c": "cecd2a64854fe6d461f4e480ff56702d139c95feeab52828654f7a951c253378",
+    "tests/ui-preview/camera_viewport_test.c": "aa2b4f6f229c878391d318ad1bbc8d8fdec71e0a8eb46aa9a5b8a23b90c656c7",
+    "tests/ui-preview/ota_update_test.c": "3fda9065f7ea4b6ac8581674d2357f723fadebc2b28266c81979a6357a74aa5b",
+    "tests/ui-preview/preview.c": "8e2d2e697c1612eb07db737602a1206a02f86168a24a5bb06158b654fe2f2c31",
+    "tests/ui-preview/rpc_bulk_radio_test.c": "7e6d0f66e4bfc38a656ad464b9c284adf1c06cfe172662b49c2535f6209a4b94",
+    "tests/ui-preview/rpc_exchange_test.c": "0779cb426abec38a2bef05bda90a29bdd3e378ce77e544486d78dae87f9633aa",
+    "tests/ui-preview/ui_preview_stubs.h": "0f5053766d72b6601293bdd1bfabf2eced60dd4125a335dec038d03ac23b9088"
+  }
+}
