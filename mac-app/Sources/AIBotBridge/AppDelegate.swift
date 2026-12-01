@@ -114,6 +114,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             let media = dataStore.snapshot(); return (media.music, media.musicTab5Cover ?? media.musicCover)
         }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared)
         self.tab5 = tab5
+        tab5.voice.onPermissionRepair = { [weak self] steps in
+            DispatchQueue.main.async {
+                self?.permissionWindow().openVoiceRepair(steps: steps)
+            }
+        }
         DispatchQueue.global(qos:.utility).async { tab5.unlock.load() }
         do { try devices.migrate(tab5: tab5.currentPairing?.deviceId) }
         catch { show("设备配置未载入", "原文件已保留，设备连接暂停。" + error.localizedDescription) }
@@ -301,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     @MainActor @objc private func openPermissionSetup() {
         let controller = permissionWindow()
-        if !controller.resumeIfOpen() { controller.open() }
+        if controller.isVoiceRepair || !controller.resumeIfOpen() { controller.open() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

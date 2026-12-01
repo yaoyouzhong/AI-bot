@@ -1,8 +1,244 @@
 import AppKit
+import AVFoundation
+import Speech
 import XCTest
 @testable import AIBotBridge
 
 final class MacPermissionSetupWindowTests: XCTestCase {
+    // Use the same voice RPC handler and permission window as a paired TAB5.
+    // Only OS authorization, recognition and opening System Settings are
+    // substituted; no system consent, microphone or device is touched.
+    @MainActor private final class VoiceRepairFixture {
+        typealias Step = MacPermissionSetup.Step
+        typealias State = MacPermissionSetup.State
+        var speech: SFSpeechRecognizerAuthorizationStatus = .authorized
+        var microphone: AVAuthorizationStatus = .authorized
+        var starts: [String] = []
+        var guides: [[Step]] = []
+        var requests: [Step] = []
+        var prompts = 0
+        var feeds = 0
+        let task = UUID().uuidString.lowercased()
+        lazy var controller = MacPermissionSetupWindow(readState: { [unowned self] step in
+            if step == .speech { return self.speech == .authorized ? .allowed : .settings }
+            if step == .microphone { return self.microphone == .authorized ? .allowed : .settings }
+            return .settings
+        }, request: { [unowned self] step, _ in
+            self.requests.append(step)
+            // The simulated Settings window does not grant access by itself.
+        })
+        lazy var voice: MacTab5Voice = {
+            let voice = MacTab5Voice(backend: .init(start: { [unowned self] source, _ in self.starts.append(source) },
+                feed: { [unowned self] _ in self.feeds += 1 }, finish: {}, cancel: {},
+                blockedPermissions: { [unowned self] source in
+                    MacTab5Speech.blockedPermissions(source: source, speech: self.speech, microphone: self.microphone)
+                }, preparePermission: { [unowned self] _, _, _ in self.prompts += 1; return false }))
+            voice.onPermissionRepair = { [unowned self] steps in
+                self.guides.append(steps)
+                self.controller.openVoiceRepair(steps: steps)
+            }
+            return voice
+        }()
+        func start(_ source: String) -> MacTab5RPCResult {
+            voice.handle(["op": "start", "taskId": task, "session": "fixture", "source": source], device: "fixture")
+        }
+        func poll(_ result: MacTab5RPCResult) throws -> MacTab5RPCResult {
+            voice.handle(["op": "poll", "voiceId": try XCTUnwrap(result.body["voiceId"] as? String), "session": "fixture"], device: "fixture")
+        }
+        func view<T: NSView>(_ id: String) throws -> T {
+            func find(_ view: NSView) -> NSView? {
+                if view.identifier?.rawValue == id { return view }
+                return view.subviews.lazy.compactMap { find($0) }.first
+            }
+            return try XCTUnwrap(find(try XCTUnwrap(controller.window?.contentView)) as? T)
+        }
+        func assertBlocked(_ result: MacTab5RPCResult, steps: [Step], message: String) throws {
+            XCTAssertEqual(result.status, 200)
+            XCTAssertEqual(result.body["state"] as? String, "error")
+            XCTAssertEqual(result.body["message"] as? String, message)
+            XCTAssertEqual(result.body["ready"] as? Bool, false)
+            XCTAssertEqual(result.body["canInsert"] as? Bool, false)
+            XCTAssertEqual(result.body["text"] as? String, "")
+            XCTAssertTrue(starts.isEmpty)
+            XCTAssertEqual(prompts, 0)
+            let earlyAudio: [String: Any] = ["op": "audio", "voiceId": try XCTUnwrap(result.body["voiceId"] as? String),
+                "session": "fixture", "seq": 0, "pcm": Data(repeating: 0, count: 640).base64EncodedString()]
+            let ignored = voice.handle(earlyAudio, device: "fixture")
+            XCTAssertEqual(ignored.body["state"] as? String, "error")
+            XCTAssertEqual(ignored.body["canInsert"] as? Bool, false)
+            XCTAssertEqual(feeds, 0)
+            XCTAssertEqual(guides.last, steps)
+            XCTAssertTrue(controller.isVoiceRepair)
+            let window = try XCTUnwrap(controller.window)
+            XCTAssertTrue(window.isVisible)
+            XCTAssertEqual(window.title, "AI-bot · 系统授权")
+            let subtitle: NSTextField = try view("permission-subtitle")
+            XCTAssertTrue(subtitle.stringValue.contains("回到 TAB5 重新点击麦克风"))
+            XCTAssertTrue(subtitle.stringValue.contains("不会自动开始录音"))
+            for step in Step.allCases {
+                let status: NSTextField = try view("permission-status-\(step)")
+                XCTAssertEqual(status.isHiddenOrHasHiddenAncestor, !steps.contains(step))
+                if steps.contains(step) {
+                    let button: NSButton = try view("permission-\(step)")
+                    XCTAssertEqual(status.stringValue, "请在系统设置中确认")
+                    XCTAssertEqual(button.title, "打开系统设置…")
+                    XCTAssertTrue(button.isEnabled && !button.isHiddenOrHasHiddenAncestor)
+                }
+            }
+            let close: NSButton = try view("permission-close")
+            XCTAssertEqual(close.title, "稍后完成")
+        }
+        func checkPreview() throws {
+            let window = try XCTUnwrap(controller.window)
+            let content = try XCTUnwrap(window.contentView)
+            let preview = FileManager.default.temporaryDirectory.appendingPathComponent("aibot-voice-repair-" + UUID().uuidString)
+            try FileManager.default.createDirectory(at: preview, withIntermediateDirectories: true)
+            print("Voice permission preview: \(preview.path)")
+            for height in [CGFloat(650), CGFloat(470)] {
+                window.setContentSize(NSSize(width: 680, height: height))
+                content.layoutSubtreeIfNeeded()
+                let rep = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+                content.effectiveAppearance.performAsCurrentDrawingAppearance { content.cacheDisplay(in: content.bounds, to: rep) }
+                XCTAssertGreaterThan(rep.pixelsWide, 0)
+                XCTAssertGreaterThan(rep.pixelsHigh, 0)
+                let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+                try png.write(to: preview.appendingPathComponent("system-permissions-\(Int(height)).png"))
+                for step in guides.last ?? [] {
+                    let button: NSButton = try view("permission-\(step)")
+                    XCTAssertGreaterThanOrEqual(button.bounds.height, 32)
+                    XCTAssertGreaterThanOrEqual(button.bounds.width, button.fittingSize.width - 1)
+                    XCTAssertTrue(content.bounds.contains(button.convert(button.bounds, to: content)))
+                }
+                let close: NSButton = try view("permission-close")
+                XCTAssertGreaterThanOrEqual(close.bounds.height, 32)
+                XCTAssertTrue(content.bounds.contains(close.convert(close.bounds, to: content)))
+            }
+        }
+    }
+
+    @MainActor private func withVoiceRepairFixture(_ run: (VoiceRepairFixture) async throws -> Void) async throws {
+        _ = NSApplication.shared
+        let priorPolicy = NSApp.activationPolicy()
+        if priorPolicy != .prohibited { XCTAssertTrue(NSApp.setActivationPolicy(.prohibited)) }
+        let fixture = VoiceRepairFixture()
+        let window = try XCTUnwrap(fixture.controller.window)
+        window.alphaValue = 0
+        defer {
+            fixture.voice.stop()
+            window.close()
+            if priorPolicy != .prohibited { NSApp.setActivationPolicy(priorPolicy) }
+        }
+        try await run(fixture)
+    }
+
+    @MainActor func testMacMicrophoneDeniedOrRestrictedRepairsOnlyMicrophoneAndPreservesDraft() async throws {
+        for status in [AVAuthorizationStatus.denied, .restricted] {
+            try await withVoiceRepairFixture { fixture in
+                fixture.microphone = status
+                let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: root) }
+                let codex = MacTab5Codex(store: MacTab5PrivateStore(root: root, key: { Data(repeating: 7, count: 32) }),
+                    enabled: { true }, call: { _, _ in ["data": []] })
+                let draft = "待发送的原草稿"
+                let image = UUID().uuidString.lowercased()
+                let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8S0AAAAASUVORK5CYII="))
+                XCTAssertEqual(codex.photos.upload(["taskId": fixture.task, "requestId": image], bytes: png, device: "fixture").status, 200)
+                let save: [String: Any] = ["op": "draft-save", "taskId": fixture.task, "requestId": UUID().uuidString, "message": draft, "images": [image]]
+                XCTAssertEqual(codex.handle(save, device: "fixture").status, 200)
+                let result = fixture.start("pc")
+                try fixture.assertBlocked(result, steps: [.microphone], message: "请在 Mac 补办麦克风权限后重试")
+                try fixture.checkPreview()
+                let load: [String: Any] = ["op": "draft-load", "taskId": fixture.task, "requestId": UUID().uuidString]
+                XCTAssertEqual(codex.handle(load, device: "fixture").status, 200)
+                let restored = try XCTUnwrap(codex.snapshot(device: "fixture")?["draftView"] as? [String: Any])
+                XCTAssertEqual(restored["text"] as? String, draft)
+                XCTAssertEqual(restored["images"] as? [String], [image])
+                XCTAssertEqual(try codex.photos.inputs([image], device: "fixture", task: fixture.task).first?["url"] as? String,
+                               "data:image/png;base64," + png.base64EncodedString())
+            }
+        }
+    }
+
+    @MainActor func testMacMicrophoneSpeechDeniedOrRestrictedRepairsOnlySpeech() async throws {
+        for status in [SFSpeechRecognizerAuthorizationStatus.denied, .restricted] {
+            try await withVoiceRepairFixture { fixture in
+                fixture.speech = status
+                try fixture.assertBlocked(fixture.start("pc"), steps: [.speech], message: "请在 Mac 补办语音识别权限后重试")
+            }
+        }
+    }
+
+    @MainActor func testTab5MicrophoneSpeechDeniedOrRestrictedDoesNotAskForMacMicrophone() async throws {
+        for status in [SFSpeechRecognizerAuthorizationStatus.denied, .restricted] {
+            try await withVoiceRepairFixture { fixture in
+                fixture.speech = status
+                fixture.microphone = .denied
+                try fixture.assertBlocked(fixture.start("tab5"), steps: [.speech], message: "请在 Mac 补办语音识别权限后重试")
+            }
+        }
+    }
+
+    @MainActor func testTab5MicrophoneStartsWhenSpeechAllowedDespiteMacMicrophoneDenial() async throws {
+        try await withVoiceRepairFixture { fixture in
+            fixture.microphone = .denied
+            let result = fixture.start("tab5")
+            XCTAssertEqual(result.status, 200)
+            XCTAssertEqual(result.body["state"] as? String, "recording")
+            XCTAssertEqual(result.body["ready"] as? Bool, true)
+            XCTAssertEqual(fixture.starts, ["tab5"])
+            XCTAssertTrue(fixture.guides.isEmpty)
+            XCTAssertFalse(try XCTUnwrap(fixture.controller.window).isVisible)
+            var audio: [String: Any] = ["op": "audio", "voiceId": try XCTUnwrap(result.body["voiceId"] as? String), "session": "fixture"]
+            audio["seq"] = 0; audio["pcm"] = Data(repeating: 0, count: 640).base64EncodedString()
+            XCTAssertEqual(fixture.voice.handle(audio, device: "fixture").status, 200)
+            XCTAssertEqual(fixture.feeds, 1)
+        }
+    }
+
+    @MainActor func testVoiceRepairCloseAndGrantRequireExplicitNextClick() async throws {
+        try await withVoiceRepairFixture { fixture in
+            fixture.speech = .denied
+            fixture.microphone = .restricted
+            let first = fixture.start("pc")
+            try fixture.assertBlocked(first, steps: [.speech, .microphone], message: "请在 Mac 补办语音识别和麦克风权限后重试")
+            try fixture.checkPreview()
+            let close: NSButton = try fixture.view("permission-close")
+            close.performClick(nil)
+            XCTAssertFalse(try XCTUnwrap(fixture.controller.window).isVisible)
+            XCTAssertEqual(try fixture.poll(first).body["state"] as? String, "error")
+
+            let second = fixture.start("pc")
+            try fixture.assertBlocked(second, steps: [.speech, .microphone], message: "请在 Mac 补办语音识别和麦克风权限后重试")
+            XCTAssertEqual(fixture.guides.count, 2)
+            let settings: NSButton = try fixture.view("permission-speech")
+            settings.performClick(nil)
+            for _ in 0..<100 where fixture.requests.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertEqual(fixture.requests, [.speech])
+            XCTAssertEqual(try fixture.poll(second).body["state"] as? String, "error")
+            fixture.speech = .authorized; fixture.microphone = .authorized
+            let speechStatus: NSTextField = try fixture.view("permission-status-speech")
+            let micStatus: NSTextField = try fixture.view("permission-status-microphone")
+            for _ in 0..<150 {
+                if speechStatus.stringValue == "已授权", micStatus.stringValue == "已授权" { break }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTAssertEqual(speechStatus.stringValue, "已授权")
+            XCTAssertEqual(micStatus.stringValue, "已授权")
+            XCTAssertEqual(close.title, "完成")
+            XCTAssertTrue(fixture.starts.isEmpty)
+            XCTAssertEqual(try fixture.poll(second).body["state"] as? String, "error")
+            close.performClick(nil)
+            XCTAssertFalse(try XCTUnwrap(fixture.controller.window).isVisible)
+            XCTAssertTrue(fixture.starts.isEmpty)
+
+            let third = fixture.start("pc")
+            XCTAssertEqual(third.body["state"] as? String, "recording")
+            XCTAssertEqual(third.body["ready"] as? Bool, true)
+            XCTAssertEqual(fixture.starts, ["pc"])
+            XCTAssertEqual(fixture.guides.count, 2)
+        }
+    }
+
     @MainActor func testInitialGuideOffersNotificationsAfterAccessibilityFollowUpWithoutWaiting() async throws {
         typealias Step = MacPermissionSetup.Step
         typealias State = MacPermissionSetup.State

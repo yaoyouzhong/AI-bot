@@ -55,6 +55,7 @@ struct MacTab5SpeechBackend {
     var sourceName: () -> String = { "" }
     // Local routing only. Wire replies continue to use pc/tab5.
     var resolveSource: (String, Bool) throws -> String = { source, _ in source }
+    var blockedPermissions: (String) -> [MacPermissionSetup.Step] = { _ in [] }
     var preparePermission: (String, @escaping () -> Bool, @escaping (Bool) -> Void) -> Bool = { _, _, _ in false }
 }
 
@@ -121,6 +122,8 @@ final class MacTab5Voice {
         timer.setEventHandler { [weak self] in guard let self else { return }; self.lock.lock(); self.tick(); self.lock.unlock() }; self.timer = timer; timer.resume()
     }
     var beforeStart: ((String, String) -> Void)?
+    // Installed before the service accepts requests; the UI owner dispatches to main.
+    var onPermissionRepair: (([MacPermissionSetup.Step]) -> Void)?
     var isEnabled: Bool { enabled() }
     var microphoneStatus: String {
         lock.lock(); defer { lock.unlock() }
@@ -400,6 +403,14 @@ final class MacTab5Voice {
         captureWasReady = false; probeSamples = 0; finishAfterPreparation = false; clearPreparingAudio()
         source = try backend.resolveSource(source, forceTab5)
         guard ["pc", "tab5"].contains(source) else { throw MacTab5Error.unavailable }
+        let blocked = backend.blockedPermissions(source)
+        if !blocked.isEmpty {
+            state = "error"
+            message = "请在 Mac 补办" + blocked.map(\.title).joined(separator: "和") + "权限后重试"
+            lastSpeechFailure = message
+            onPermissionRepair?(blocked)
+            return
+        }
         let owner = id, ticket = UUID()
         pendingPermission = ticket
         let current = { [weak self] in
