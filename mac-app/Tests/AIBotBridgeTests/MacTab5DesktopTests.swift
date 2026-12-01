@@ -183,6 +183,85 @@ final class MacTab5DesktopTests: XCTestCase {
             XCTAssertEqual(check(containers), .structure)
         }
     }
+    func testDeepCodexMainComposerStagesOnceInItsOwnForegroundWindow() throws {
+        typealias AX = MacTab5DesktopAX
+        let fixture = Fixture(), codex = try model(fixture)
+        // Observed on the live Mac: web area at depth 25, window at 33.
+        func inspect(_ depth: Int) -> (parent: Int?, metadata: AX.ComposerContainer)? {
+            let parent = depth < 33 ? depth + 1 : nil
+            switch depth {
+            case 0: return (parent, .init(role: "AXTextArea", classes: ["ProseMirror"]))
+            case 1: return (parent, .init(role: "AXGroup", classes: ["ComposerLayoutBody-uBBf1A"]))
+            case 25: return (parent, .init(role: "AXWebArea", address: "app://-/index.html", title: "Chosen session"))
+            case 33: return (parent, .init(role: "AXWindow"))
+            default: return (parent, .init(role: "AXGroup"))
+            }
+        }
+        let path = try XCTUnwrap(AX.composerWindowPath(from: 0, to: 33, inspect: inspect))
+        let containers = path.dropFirst().map(\.metadata)
+        var backend = fixture.backend
+        backend.target = { task in
+            AX.structuredComposerCheck(classes: ["ProseMirror"], containers: containers,
+                task: task, uniqueFullTitle: task == fixture.task ? "Chosen session" : nil, resources: nil) == .confirmed ? "main" : nil
+        }
+        backend.identity = { $0 == fixture.task ? "same foreground editor" : nil }
+        backend.navigation = { $0 == fixture.task }
+        let desktop = MacTab5Desktop(codex: codex, enabled: { true }, backend: backend)
+        fixture.value = "existing draft"
+        XCTAssertEqual(desktop.handle(["op": "open-recent", "taskId": fixture.task, "requestId": UUID().uuidString], device: "A").status, 200)
+        desktop.prepareVoice(task: fixture.task, device: "A")
+        let request: [String: Any] = ["op": "stage-draft", "taskId": fixture.task, "requestId": UUID().uuidString, "text": "recognized speech"]
+        XCTAssertEqual(desktop.handle(request, device: "A").status, 200)
+        XCTAssertEqual(fixture.value, "existing draft recognized speech")
+        XCTAssertEqual(desktop.handle(request, device: "A").status, 200)
+        XCTAssertEqual(fixture.writes, 1)
+        XCTAssertEqual(fixture.sends, 0)
+    }
+    func testComposerWindowPathReadsDeepLayoutOnceAndDeclinesForeignWindow() throws {
+        typealias AX = MacTab5DesktopAX
+        var inspected: [Int] = []
+        func inspect(_ node: Int) -> (parent: Int?, metadata: AX.ComposerContainer)? {
+            inspected.append(node)
+            return (node + 1, .init(role: [160, 161].contains(node) ? "AXWindow" : "AXGroup"))
+        }
+        XCTAssertEqual(try XCTUnwrap(AX.composerWindowPath(from: 0, to: 160, inspect: inspect)).count, 161)
+        XCTAssertEqual(inspected, Array(0...160))
+        inspected.removeAll()
+        XCTAssertNil(AX.composerWindowPath(from: 0, to: 161, inspect: inspect))
+        XCTAssertEqual(inspected.last, 160)
+    }
+    func testComposerPathRejectsCycleIncompleteMetadataAndLateTerminalNode() {
+        typealias AX = MacTab5DesktopAX
+        let stop: (Int, AX.ComposerContainer) -> Bool = { _, info in info.role == "AXWindow" }
+        XCTAssertNil(AX.composerPath(from: 0, inspect: { ($0 == 0 ? 1 : 0, .init(role: "AXGroup")) }, until: stop))
+        XCTAssertNil(AX.composerPath(from: 0, inspect: { _ in (nil, .init(role: "AXGroup")) }, until: stop))
+        XCTAssertNil(AX.composerPath(from: 0, inspect: { _ in nil }, until: stop))
+        var clock = 0.0
+        XCTAssertNil(AX.composerPath(from: 0, inspect: {
+            clock += 0.26
+            return ($0 + 1, .init(role: $0 == 1 ? "AXWindow" : "AXGroup"))
+        }, until: stop, clock: { clock }))
+    }
+    func testDeepQuestionCardCannotBeMistakenForMainBody() throws {
+        typealias AX = MacTab5DesktopAX
+        func region(boundary: String, duplicate: Bool) -> (card: Int?, body: Int?)? {
+            AX.composerRegion(of: 0, inspect: { node in
+                switch node {
+                case 1: return (2, .init(role: "AXGroup", classes: ["ComposerLayoutBody-fixture"]))
+                case 135, 136:
+                    return (node + 1, .init(role: "AXGroup", classes: node == 135 || duplicate ? ["@container/request-card"] : []))
+                case 140: return (nil, .init(role: boundary))
+                default: return (node + 1, .init(role: "AXGroup"))
+                }
+            })
+        }
+        let question = try XCTUnwrap(region(boundary: "AXWebArea", duplicate: false))
+        XCTAssertEqual(question.card, 135)
+        XCTAssertNil(question.body)
+        XCTAssertNil(region(boundary: "AXWebArea", duplicate: true))
+        XCTAssertNil(region(boundary: "AXDialog", duplicate: false))
+        XCTAssertNil(region(boundary: "AXWindow", duplicate: false))
+    }
     func testFailedStagingReplacesNavigationStatusWithoutRetryOrTextMutation() throws {
         let fixture = Fixture(), codex = try model(fixture)
         var backend = fixture.backend, reads = 0, reason = MacTab5DesktopCheck.identifierAndRoute

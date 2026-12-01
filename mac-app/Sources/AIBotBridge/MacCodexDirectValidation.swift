@@ -248,8 +248,9 @@ enum MacCodexDirectValidation {
         // Accessibility can flatten the outer presentational Root. Both layouts
         // must resolve the same nearest Body, with no fallback to the page.
         func container(_ ancestors: [(String, [String])]) -> Int? {
-            AX.composerContainer(0, role: { ancestors[$0].0 }, classes: { ancestors[$0].1 },
-                parent: { $0 + 1 < ancestors.count ? $0 + 1 : nil })
+            AX.composerRegion(of: 0, inspect: {
+                ($0 + 1 < ancestors.count ? $0 + 1 : nil, .init(role: ancestors[$0].0, classes: ancestors[$0].1))
+            })?.body
         }
         let input = ("AXTextArea", ["ProseMirror"]), body = ("AXGroup", ["_ComposerLayoutBody_fixture"])
         let outer = ("AXGroup", ["_ComposerLayoutRoot_fixture"]), page = ("AXWebArea", [String]())
@@ -257,8 +258,9 @@ enum MacCodexDirectValidation {
         try check("present root still chooses narrower body", container([input, body, outer, page]) == 1)
         try check("missing body never broadens to root", container([input, outer, page]) == nil)
         try check("never crosses page to another body", container([input, page, body]) == nil)
-        try check("request card cannot borrow main body", container([input, ("AXGroup", ["@container/request-card"]), body]) == nil)
-        try check("ancestor depth bounded", container([input] + Array(repeating: ("AXGroup", [String]()), count: 32) + [body]) == nil)
+        try check("request card cannot borrow main body", container([input, ("AXGroup", ["@container/request-card"]), body, page]) == nil)
+        try check("deep wrappers do not relocate the body", container([input] + Array(repeating: ("AXGroup", [String]()), count: 130) + [body, page]) == 131)
+        try check("incomplete ancestors cannot establish body", container([input, body]) == nil)
         try check("footer wrappers preserve unique action", select([editor, .init(id: 3, role: "AXGroup", children: [send])]) == 2)
         try check("nested body refused even without another editor", select([editor, .init(id: 3, role: "AXGroup", prohibited: true, children: [send])]) == nil)
 
