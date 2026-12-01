@@ -21,6 +21,8 @@ internal sealed class BridgeSettings
             LegacyAllowList.Add("domestic_product_" + provider.Id);
     }
     private readonly Dictionary<string, string> _values;
+    private static long _revision;
+    internal static long Revision => Interlocked.Read(ref _revision);
     private static readonly object FileSync = new();
 
     private BridgeSettings(Dictionary<string, string> values)
@@ -113,6 +115,7 @@ internal sealed class BridgeSettings
                 WriteIndented = true
             }));
             File.Move(temporary, path, true);
+            Interlocked.Increment(ref _revision);
             _values.Clear();
             foreach (var pair in values)
                 _values[pair.Key] = pair.Value;

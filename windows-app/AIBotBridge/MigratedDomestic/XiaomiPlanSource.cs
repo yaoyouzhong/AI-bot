@@ -36,14 +36,15 @@ sealed partial class DomesticQuotaService
     private static string XiaomiKeyScope(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
     internal DomesticProviderQuotaSnapshot? XiaomiDisplay(DomesticQuotaSnapshot snapshot, DateTimeOffset now)
-    {
-        if (!XiaomiUsesApi)
-            return XiaomiQuota.Snapshot(snapshot.XiaomiPlanPct, snapshot.XiaomiFetchedAt,
+        => XiaomiUsesApi ? XiaomiApiDisplay(snapshot, now)
+            : XiaomiQuota.Snapshot(snapshot.XiaomiPlanPct, snapshot.XiaomiFetchedAt,
                 snapshot.XiaomiPlanResetAt, snapshot.XiaomiPlanWindowSeconds);
 
+    internal DomesticProviderQuotaSnapshot? XiaomiApiDisplay(DomesticQuotaSnapshot snapshot, DateTimeOffset now)
+    {
+        if (snapshot.XiaomiApiQuota is not { PlanResetsAt: { } end } quota) return null;
         var key = ApiKey("xiaomi");
-        if (!XiaomiPlanApi.IsPersonalKey(key) || snapshot.XiaomiApiKeyScope != XiaomiKeyScope(key)
-            || snapshot.XiaomiApiQuota is not { PlanResetsAt: { } end } quota) return null;
+        if (!XiaomiPlanApi.IsPersonalKey(key) || snapshot.XiaomiApiKeyScope != XiaomiKeyScope(key)) return null;
         return now >= end ? quota with { PlanPercent = null, PlanResetsAt = null, PlanWindowSeconds = null, Stale = true } : quota;
     }
 }

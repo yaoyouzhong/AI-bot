@@ -41,6 +41,8 @@ internal static class MigrationRegressionSelfTest
         string Codex(long count)=>JsonSerializer.Serialize(new{timestamp=now.ToString("O"),payload=new{type="token_count",info=new{total_token_usage=new{total_tokens=count}}}});
         Require(LocalUsageReader.Parse(new[]{Codex(100),Codex(110),Codex(110)},true,now)["codex"].TokensToday==110,"codex cumulative dedup");
 
+        CheckUsageAppends(now);
+
         byte[] bytes=[0,1,127,128,255];var resource=new ResourcePayload(BinaryResourceKind.ClaudePetAnimation,1,bytes);
         var crc=BinaryResourceProtocol.Crc32(bytes);var path=$"/resources/10/{crc}";
         Require(LanResourceCatalog.Respond(path,[resource]).Body.SequenceEqual(bytes),"binary bytes unchanged");
@@ -72,5 +74,56 @@ internal static class MigrationRegressionSelfTest
         }
         finally {localStop.Cancel();await localRun;}
         Console.WriteLine("MIGRATION_REGRESSION_OK signals tokens LAN-resource-auth-CRC loopback-hooks");
+    }
+
+    private static void CheckUsageAppends(DateTimeOffset now)
+    {
+        var root = Directory.CreateTempSubdirectory("aibot-usage-test-");
+        try
+        {
+            var claude = root.CreateSubdirectory("claude").FullName;
+            var codex = root.CreateSubdirectory("codex").FullName;
+            var file = Path.Combine(claude, "active.jsonl");
+            var codexFile = Path.Combine(codex, "active.jsonl");
+            string Row(long tokens, DateTimeOffset? at = null) => JsonSerializer.Serialize(new {
+                timestamp = (at ?? now).ToString("O"), message = new {model="claude-test", usage=new {input_tokens=tokens}} });
+            string Count(long tokens) => JsonSerializer.Serialize(new {
+                timestamp=now.ToString("O"), payload=new {type="token_count",info=new {total_token_usage=new {total_tokens=tokens}}} });
+            var reader = new LocalUsageReader();
+            long Total(string key) => reader.Capture(claude, codex, now).GetValueOrDefault(key)?.TokensToday ?? 0;
+
+            File.WriteAllText(file, Row(3) + "\r\n" + Row(4)[..12], new UTF8Encoding(true));
+            Require(Total("claude") == 3, "partial record excluded");
+            File.AppendAllText(file, Row(4)[12..]);
+            Require(Total("claude") == 7 && Total("claude") == 7, "unterminated full JSON counted once");
+            File.AppendAllText(file, "\n" + Row(5) + "\n");
+            Require(Total("claude") == 12, "append commits previous provisional line once");
+
+            File.WriteAllText(codexFile, Count(20) + "\n");
+            Require(Total("codex") == 20, "first cumulative sample");
+            File.AppendAllText(codexFile, Count(18) + "\n" + Count(22) + "\n");
+            Require(Total("codex") == 22, "cumulative maximum across append");
+            File.WriteAllText(Path.Combine(codex, "second.jsonl"), Count(7));
+            Require(Total("codex") == 29, "independent sessions summed");
+
+            File.WriteAllText(file, Row(8));
+            Require(Total("claude") == 8, "truncation discards old totals");
+            string replacement = Path.Combine(claude, "rotate.tmp");
+            File.WriteAllText(replacement, Row(9));
+            File.SetLastWriteTimeUtc(replacement, File.GetLastWriteTimeUtc(file));
+            File.Move(replacement, file, true);
+            Require(Total("claude") == 9, "same length and timestamp replacement changes identity");
+            File.WriteAllText(file, Row(15) + "\n" + Row(2));
+            Require(Total("claude") == 17, "rewrite and regrowth replace prior totals");
+            File.WriteAllText(file, Row(6) + "\n", Encoding.Unicode);
+            Require(Total("claude") == 6, "legacy UTF-16 BOM");
+            File.AppendAllText(file, Row(2) + "\n", Encoding.Unicode);
+            Require(Total("claude") == 8, "legacy encoding append");
+            var tomorrow = now.AddDays(1);
+            File.AppendAllText(file, Row(13, tomorrow) + "\n", Encoding.Unicode);
+            File.SetLastWriteTime(file, tomorrow.LocalDateTime);
+            Require(reader.Capture(claude, codex, tomorrow)["claude"].TokensToday == 13, "new local day rebuilds totals");
+        }
+        finally { root.Delete(true); }
     }
 }

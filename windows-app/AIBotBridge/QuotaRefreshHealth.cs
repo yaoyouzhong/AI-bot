@@ -3,6 +3,8 @@ namespace AIBotBridge;
 // Keep only safe user-facing messages. Remind once per failure episode, recover on success.
 internal sealed class QuotaRefreshHealth
 {
+    private long _revision;
+    internal long Revision => Interlocked.Read(ref _revision);
     private readonly Func<DateTimeOffset> _now;
     private readonly Dictionary<string, DateTimeOffset> _firstFailure = new();
     internal TimeSpan WarningDelay { get; set; } = TimeSpan.FromMinutes(3);
@@ -15,13 +17,14 @@ internal sealed class QuotaRefreshHealth
         lock (_failures)
         {
             if (!_failures.ContainsKey(provider)) {
+                Interlocked.Increment(ref _revision);
                 _firstFailure[provider] = _now();
                 if (_queued.Add(provider)) _pending.Enqueue(provider);
             }
             _failures[provider] = message;
         }
     }
-    internal void Recover(string provider) { lock (_failures) { _failures.Remove(provider); _firstFailure.Remove(provider); } }
+    internal void Recover(string provider) { lock (_failures) { if (_failures.Remove(provider)) Interlocked.Increment(ref _revision); _firstFailure.Remove(provider); } }
     internal bool Failed(string provider) { lock (_failures) return _failures.ContainsKey(provider); }
     internal string? TakeWarning(Func<string,bool>? eligible = null)
     {
