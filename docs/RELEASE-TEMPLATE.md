@@ -2,6 +2,8 @@
 
 每次产品发布在 Releases 里只有一条 `AI-bot vX.Y.Z`。组件实际版本写在正文，标题省略内部候选代号。图库单独使用 `AI-bot Gallery YYYY.N`。内部交接保留 Draft 状态。
 
+TAB5 固件在发布正文中使用简写，例如「TAB5 固件 325」。镜像版本、附件文件名和组件标签继续使用完整版本 `0.2.325-ui`。Public TAB5 release notes use the short display version, such as “TAB5 firmware 325.” The image version, asset filenames, and component tags retain `0.2.325-ui`.
+
 产品版本沿用独立的 `1.0.x` 版本线。历史显示标题覆盖 `v1.0.0` 至 `v1.0.43`，新发布标签从 `v1.0.44` 起递增。正文仅列出本次实际交付的组件和各自版本。只发固件或只发桥接也使用同一套产品版本。自动晋级会基于已验收候选创建或复用产品总页。历史组件发布页和附件继续保留。
 
 正文先列下载入口，再按实际发布的组件说明更新，英文说明集中放在最后。不同版本只写本次实际交付的内容；历史版本整理保留原有功能、下载链接、来源与验收边界。
@@ -27,7 +29,7 @@ Compare each platform or component with its last public version. Use short, plai
 
 - 本次实际更新。
 
-## TAB5 X.Y.Z-ui
+## TAB5 固件 325
 
 - 本次实际更新。
 
