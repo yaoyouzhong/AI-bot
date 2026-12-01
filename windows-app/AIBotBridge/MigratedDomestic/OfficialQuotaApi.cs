@@ -35,6 +35,7 @@ sealed partial class DomesticQuotaService
         lock (_lock)
         {
             CredentialStore.Write(Target(provider), key);
+            Interlocked.Increment(ref _revision);
             _backoffUntil.Remove(provider);
             if (provider == "xiaomi") RefreshHealth.Recover(provider);
         }

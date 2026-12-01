@@ -173,7 +173,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             timing.Step("policy");
             _runtime.Domestic.RefreshNext(quotaPolicy);
             timing.Step("quota");
-            if (DateTimeOffset.UtcNow >= _nextQuotaWarning && _runtime.Domestic.TakeRefreshWarning(quotaPolicy) is string warning) {
+            if (DateTimeOffset.UtcNow >= _nextQuotaWarning && _runtime.Domestic.TakeRefreshWarning(status.DomesticQuotas) is string warning) {
                 _nextQuotaWarning=DateTimeOffset.UtcNow.AddSeconds(30);
                 Notify("quota",warning,"模型额度更新失败",warning,ToolTipIcon.Warning);
             }

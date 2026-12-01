@@ -5,15 +5,15 @@ namespace AIBotBridge.MigratedDomestic;
 
 sealed partial class DomesticQuotaService
 {
-    internal string Product(string provider)
+    internal string Product(string provider, BridgeSettings? settings = null, DomesticQuotaSnapshot? source = null)
     {
         var products = CodingPlanSources.Products(provider);
         if (products.Length == 0) return "";
-        var saved = Settings.Get("domestic_product_" + provider);
+        var saved = (settings ?? BridgeSettings.Load()).Get("domestic_product_" + provider);
         if (products.Any(p => p.Id == saved)) return saved;
         // Existing users retain their selected statistical source. New providers
         // open the subscription first; old caches are never renamed as plans.
-        var s = Snapshot;
+        var s = source ?? DisplaySource();
         return provider switch
         {
             "zhipu" when s.Zhipu?.Balance != null => "wallet",
