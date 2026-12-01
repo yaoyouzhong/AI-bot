@@ -24,6 +24,8 @@ The capture shows the upper-right update badge using the frozen Windows 0.6.32 b
 
 ## 2026-11-25 Windows 升级与 TAB5 会话提醒
 
+`windows-desktop-upgrade-0638.png` 由 Windows 桥接 0.6.38 的 WinForms 离屏测试生成，版本号为演示数据。该项目自制截图随项目使用，SHA-256 为 `7d7af0f4d54ecdf24caf27a8214c1f72ce394869d7fd179fb3afd2c3cd75a8aa`。
+
 `windows-desktop-upgrade-0631.png` 来自冻结 Windows 0.6.31 便携程序的原生 WinForms 离屏测试。演示版本号为 0.5.0 → 0.5.1，图中没有运行安装器。
 
 `tab5-overview-0323.png` 与 `tab5-dialogue-{codex,claude}-0323.png` 来自 323-R2 LVGL 隔离预览，分别使用固定天气、额度、日历和合成会话。PPM 转为 PNG，像素保持。摘要见 `licenses/materials.json`。[候选与真机验收](development/RELEASE-0631-ACCEPTANCE-20261125.md)

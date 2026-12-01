@@ -1,6 +1,6 @@
 # 软件与固件更新 / Software and firmware updates
 
-本页对应 Windows 和 Mac 桥接 0.6.36。Windows 从托盘打开设备中心，Mac 从菜单栏打开。检查更新统一从「设备中心 → 桥接设置 → 软件固件」进入。旧版 v0.5.0 用户先更新电脑应用。
+本页对应 Windows 桥接 0.6.38 和 Mac 桥接 0.6.37。Windows 从托盘打开设备中心，Mac 从菜单栏打开。检查更新统一从「设备中心 → 桥接设置 → 软件固件」进入。旧版 v0.5.0 用户先更新电脑应用。
 
 [完整下载中心](../DOWNLOADS.md)集中提供 Windows / Mac 桥接、ESP8266 固件、TAB5 首刷与升级包、书法和名画图库。桥接 0.6.10 的「完整下载与安装说明」链接也指向此处。
 
@@ -10,17 +10,17 @@ Windows 安装器会请求正在运行的 AI-bot 正常退出，安装完成后�
 
 Windows Setup closes a running AI-bot and starts it again after the upgrade. If the bridge cannot close safely or a flash is in progress, follow the installer prompt before retrying. First-time setup guides you to add a device already showing AI-bot or install AI-bot firmware on a factory device. [Illustrated guide](FIRST-INSTALL.zh.md#windows-first-device)
 
-从 Windows 0.6.29 起，下载并校验后会出现「安装新版 AI-bot？」窗口。点 **安装并重启** 即可在后台安装，完成后 AI-bot 会自动回到托盘。点 **稍后** 可继续使用，下一次点「一键升级」会先校验并复用已下载的同一版本安装包。
+Windows 下载并校验后会显示更新确认窗口。点 **立即安装**（0.6.37 及较早版本为 **安装并重启**） 即可在后台安装，完成后 AI-bot 会自动回到托盘。点 **稍后** 可继续使用，下一次点「一键升级」会先校验并复用已下载的同一版本安装包。
 
-Starting with Windows 0.6.29, AI-bot asks whether to install after checking the download. Choose **Install and restart** to install in the background and return to the system tray, or **Later** to keep working. The next update attempt checks the saved installer and reuses it if it still matches the release.
+Starting with Windows 0.6.29, AI-bot asks whether to install after checking the download. Choose **Install now** (**Install and restart** in 0.6.37 and earlier) to install in the background and return to the system tray, or **Later** to keep working. The next update attempt checks the saved installer and reuses it if it still matches the release.
 
 从 Mac 0.6.31 起，点「一键升级」后也会先下载并校验应用。点「安装并重启」会替换并重新打开 AI-bot。点「稍后」或按 Escape 可继续使用，下次尝试同一更新时会重新校验并复用已保存的安装包。
 
 Starting with Mac 0.6.31, One-Click Update downloads and verifies the app before asking whether to install. Choose **Install and restart** to replace and reopen AI-bot. Choose **Later** or press Escape to keep working. The next attempt for the same version verifies and reuses the saved package.
 
-<img src="assets/screens/windows-desktop-upgrade-0631.png" width="480" alt="Windows bridge confirmation with Later and Install and restart">
+<img src="assets/screens/windows-desktop-upgrade-0638.png" width="480" alt="Windows bridge confirmation with Later and Install now">
 
-<sub>Windows 0.6.31 原生窗口，版本号为演示数据。 / Native Windows 0.6.31 dialog with sample version numbers.</sub>
+<sub>Windows 0.6.38 原生窗口，版本号为演示数据。 / Native Windows 0.6.38 dialog with sample version numbers.</sub>
 
 Mac 0.6.33 改用固定签名。已有用户优先用内置更新；重启后如有权限缺失，从「设备中心 → 桥接设置 → 系统授权」补办。后续使用同一证书签名的版本可保留辅助功能授权；从浏览器重新下载的未公证 ZIP 仍可能需要「仍要打开」。
 
@@ -85,7 +85,7 @@ TAB5 日常更新只下载升级 ZIP；新购设备首次安装仍使用设备�
 
 The [complete download center](../DOWNLOADS.en.md) lists both desktop apps, ESP8266 firmware, TAB5 first-install/upgrade packages and both artwork collections. Bridge 0.6.10's manual-download link opens this center.
 
-This guide covers Windows and Mac bridge 0.6.36. Open Device Center from the Windows tray or Mac menu bar, then go to Bridge Settings → Software/Firmware. Check for updates and select an item to read its notes. Starting with 0.6.26, choose One-Click Update. On earlier versions, choose the download action and follow the installer or device prompts. The bridge verifies SHA-256, package identity, and compatibility before installing. After updating, check the running version and reconnect the device if needed. For TAB5, use Verify Boot to check the running image and boot partition again. Use the first-install package from Device Center for a first flash and the upgrade package for a TAB5 that already runs AI-bot. Each component can be updated independently.
+This guide covers Windows bridge 0.6.38 and Mac bridge 0.6.37. Open Device Center from the Windows tray or Mac menu bar, then go to Bridge Settings → Software/Firmware. Check for updates and select an item to read its notes. Starting with 0.6.26, choose One-Click Update. On earlier versions, choose the download action and follow the installer or device prompts. The bridge verifies SHA-256, package identity, and compatibility before installing. After updating, check the running version and reconnect the device if needed. For TAB5, use Verify Boot to check the running image and boot partition again. Use the first-install package from Device Center for a first flash and the upgrade package for a TAB5 that already runs AI-bot. Each component can be updated independently.
 
 Enable Check Automatically and Notify to start background checks after about 30 seconds. On Mac, the delay starts when the launch permission review finishes. The bridge checks again in about an hour after a successful check and retries after about 15 minutes on failure. Each update version is announced once. Windows notifications respect quiet hours. Click a notification to open the relevant item. A grouped Windows notification opens the first item. Use the installer, boot check, and physical display to confirm the update after download.
 
