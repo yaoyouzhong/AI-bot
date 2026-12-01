@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - **Open AI-bot without rolling back the installed bridge.** If an older shortcut still points to an older copy, it opens the installed bridge and leaves the sign-in task in place.
 - **Set up microphone access when the bridge first starts.** If Windows still needs your permission, the bridge opens the system prompt. To review access later, open **Device Center → Bridge Settings → Microphone Permission**. When TAB5 asks you to grant access on the computer, tap the microphone again after granting it.
+- **Return TAB5 voice input to Codex.** Codex Direct can find the input box when it is nested more deeply in the desktop app. Recognized text stays in the draft until you send it.
 
 ### Apple Silicon Mac
 
