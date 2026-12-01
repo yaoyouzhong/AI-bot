@@ -16,7 +16,7 @@ from unittest.mock import patch
 import zipfile
 
 from artifact_names import names
-from ci_scope import classify
+from ci_scope import classify, release_changes
 from component_versions import versions
 from prepare_release_assets import prepare
 import release_pipeline as pipeline
@@ -444,6 +444,35 @@ class UploadAndScopeTests(unittest.TestCase):
         self.assertTrue(tooling['tools'])
         self.assertFalse(any(tooling[k] for k in ('windows','macos','firmware')))
         self.assertTrue(all(classify(['unknown/build.config'])[k] for k in ('windows','macos','firmware')))
+
+    def test_single_platform_version_bumps(self):
+        plist = 'mac-app/Info.plist'
+        project = 'windows-app/AIBotBridge/AIBotBridge.csproj'
+        files = {plist: b'<key>CFBundleShortVersionString</key>\n<string>0.6.37</string>',
+                 project: b'<Project><Version>0.6.37</Version></Project>', 'VERSION': b'0.6.37\n'}
+        for platform, mirror, other, source in [
+            ('windows', plist, 'macos', 'mac-app/Sources/Bridge.swift'),
+            ('macos', project, 'windows', 'windows-app/AIBotBridge/Program.cs'),
+        ]:
+            with self.subTest(platform=platform):
+                after = {p: data.replace(b'0.6.37', b'0.6.38') for p, data in files.items()}
+                def scope(target, extra=()):
+                    after['release-manifest.json'] = json.dumps(
+                        {'components': {'bridge': {'desktopPlatform': target}}}).encode()
+                    def read(ref, path):
+                        return (files if ref == 'base' else after)[path]
+                    return release_changes(set(after) | set(extra), read, 'base', 'head')
+                result = scope(platform)
+                self.assertTrue(result[platform] and result['tools'])
+                self.assertFalse(result[other] or result['firmware'])
+                self.assertTrue(scope(platform, [source])[other])
+                self.assertTrue(scope(platform, ['shared/protocol.json'])[other])
+                self.assertTrue(scope('all')[other])
+                self.assertTrue(scope('unknown')[other])
+                after[mirror] += b'<!-- permission or dependency also changed -->'
+                self.assertTrue(scope(platform)[other])
+                del after[mirror]
+                self.assertTrue(scope(platform)[other])
 
 
 if __name__ == '__main__':
