@@ -68,7 +68,9 @@ class ProductPromotionTests(unittest.TestCase):
         plans = [promotion.component_plan(entry) for entry in entries]
         page = render_product('owner/repo', '0.6.21', plans)
         self.assertIn('桌面桥接 ' + bridge['version'], page['body'])
-        self.assertIn('TAB5 ' + tab['version'], page['body'])
+        tab5_display_version = tab['version'].split('.')[-1].removesuffix('-ui')
+        self.assertIn(f'## TAB5 固件 {tab5_display_version}\n', page['body'])
+        self.assertIn(f'### TAB5 firmware {tab5_display_version}\n', page['body'])
         self.assertNotIn('Mac 应用', page['body'])
         with tempfile.TemporaryDirectory() as temp:
             manifest = promotion.stage_product(plans, Path(temp) / 'product')
