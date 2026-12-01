@@ -46,7 +46,7 @@ def component_plan(entry):
         source = build['tab5Source']['file']
         downloads.append({'name': source, 'label': 'TAB5 对应源码'})
         sources[source] = available[source]
-    return {'candidate': candidate, 'downloads': downloads,
+    return {'candidate': candidate, 'downloads': downloads, 'acceptance': acceptance, 'pending': pending,
             'notes': (directory / 'RELEASE-NOTES.md').read_text(encoding='utf-8-sig'),
             'directory': directory, 'sources': sources,
             'minimal_bridge_assets': bridge, 'minimal_tab5_assets': tab5}
@@ -212,7 +212,7 @@ def historical_manifest(components, manifest):
     return {**expected, 'SHA256SUMS.txt': {'bytes': len(sums), 'sha256': hashlib.sha256(sums).hexdigest()}}
 
 
-def promote_product(entries, repository, *, execute=False, publish=False, commit_closeout=False, scope_reason=None):
+def promote_product(entries, repository, *, execute=False, publish=False, commit_closeout=False, scope_reason=None, handoff_pr=None):
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError('Invalid GitHub repository')
     if not entries: raise ValueError('Product release requires at least one component')
@@ -224,10 +224,13 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
     # Validate notes and exact scope before any tag, draft or upload is created.
     preview = render_product(repository, '0.0.0', components)
     scope = pipeline.require_release_scope(candidates, online=execute, reason=scope_reason) if publish else None
-    if commit_closeout and execute: pipeline.check_closeout_workspace()
     report = {'execute': execute, 'publish': publish, 'identity': preview['identity'],
               'productVersion': 'resolved from existing product tags' if not execute else None,
               'components': [candidate['tag'] for candidate in candidates], 'releaseScope': scope}
+    if handoff_pr is not None:
+        from release_handoff import render_verified, update_pr
+        summary = render_verified((c['directory'], c['candidate'], c['acceptance'], c['pending']) for c in components)
+        report['handoff'] = update_pr(repository, handoff_pr, summary) if execute else summary
     if not execute: return report
     payload = Path(entries[0]['directory']).resolve().parent / ('publication-product-' + preview['identity'][:16])
     manifest = stage_product(components, payload)
@@ -257,13 +260,16 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
     report['url'] = release['html_url']
     try:
         if publish:
-            report['closeout'] = pipeline.closeout(repository=repository, commit=commit_closeout)
+            report['closeout'] = pipeline.closeout(repository=repository, commit=commit_closeout, product_tag=product['tag'])
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        report['closeout'] = {'completed': False, 'errorClass': type(error).__name__, 'productTag': product['tag']}
+        raise
     finally:
         pipeline.write(payload.parent / ('promotion-product-' + preview['identity'][:16] + '.json'), report)
     return report
 
 
-def promote_product_set(plan, *, execute=False, publish=False, commit_closeout=False, allow_deferred=False, scope_reason=None):
+def release_entries(plan, allow_deferred=False):
     plan = Path(plan).resolve()
     data = pipeline.read(plan)
     if data.get('schemaVersion') != 1 or not data.get('candidates'):
@@ -275,5 +281,12 @@ def promote_product_set(plan, *, execute=False, publish=False, commit_closeout=F
                         'expected_source': item.get('sourceCommit'), 'allow_deferred': allow_deferred,
                         'minimal_bridge_assets': item.get('minimalBridgeAssets', False),
                         'minimal_tab5_assets': item.get('minimalTab5Assets', False)})
+    return data, entries
+
+
+def promote_product_set(plan, *, execute=False, publish=False, commit_closeout=False, allow_deferred=False,
+                        scope_reason=None, handoff_pr=None):
+    data, entries = release_entries(plan, allow_deferred)
     return promote_product(entries, data['repository'], execute=execute, publish=publish,
-                           commit_closeout=commit_closeout, scope_reason=scope_reason)
+                           commit_closeout=commit_closeout, scope_reason=scope_reason,
+                           handoff_pr=handoff_pr if handoff_pr is not None else data.get('releasePr'))

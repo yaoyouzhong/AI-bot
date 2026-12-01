@@ -441,7 +441,7 @@ def promote(directory, acceptance, repository, *, execute=False, publish=False, 
     if not execute:
         return report
     if commit_closeout:
-        check_closeout_workspace()
+        raise ValueError("Use product promotion to create the version-specific closeout PR")
     directory = Path(directory)
     payload = directory.parent / ("publication-" + candidate["candidateId"][:16])
     if minimal:
@@ -514,7 +514,7 @@ def promote_set(plan, *, execute=False, publish=False, commit_closeout=False, al
     if not execute:
         return result
     if commit_closeout:
-        check_closeout_workspace()
+        raise ValueError("Use product promotion to create the version-specific closeout PR")
     state = plan.parent / ('release-set-' + canonical_id(preflight)[:16] + '.json')
     result['components'] = []
     try:
@@ -530,26 +530,6 @@ def promote_set(plan, *, execute=False, publish=False, commit_closeout=False, al
         write(state, result)
         raise
     return result
-
-
-GENERATED_DOWNLOADS = ["download-catalog.json", "DOWNLOADS.md", "DOWNLOADS.en.md", "README.md", "README.en.md"]
-
-
-def check_closeout_workspace():
-    if git("branch", "--show-current") != "main" or git("diff", "--cached", "--name-only"):
-        raise ValueError("Automatic closeout commit requires main with an empty index")
-    if git("status", "--porcelain", "--", *GENERATED_DOWNLOADS):
-        raise ValueError("Preserve existing download/homepage edits before automatic closeout commit")
-    behind, ahead = map(int, git("rev-list", "--left-right", "--count", "origin/main...HEAD").split())
-    if behind:
-        raise ValueError("Update main before automatic closeout; no automatic rebase")
-    if ahead:
-        # Permit retry after a failed push, but never push other local work.
-        for commit in git("rev-list", "origin/main..HEAD").splitlines():
-            changed = set(git("diff-tree", "--no-commit-id", "--name-only", "-r", commit).splitlines())
-            if (not changed or changed - set(GENERATED_DOWNLOADS)
-                    or git("show", "-s", "--format=%s", commit) != "Sync published download metadata"):
-                raise ValueError("Automatic closeout would push unrelated local commits")
 
 
 def refresh_release_download_intro(body, component, version, intro):
@@ -569,11 +549,13 @@ def refresh_release_download_intro(body, component, version, intro):
     raise ValueError("Custom Release body needs an explicit editorial download-link update")
 
 
-def closeout(*, repository=None, tags=(), commit=False):
-    # No builds, flashes, or media re-encoding. Git writes require explicit opt-in.
-    generated = GENERATED_DOWNLOADS
+def closeout(*, repository=None, tags=(), commit=False, product_tag=None):
     if commit:
-        check_closeout_workspace()
+        from release_closeout import closeout_pr
+        target = product_tag or (tags[0] if len(tags) == 1 else None)
+        if not repository or not target:
+            raise ValueError("Creating a closeout PR requires the repository and public product tag")
+        return closeout_pr(ROOT, repository, target)
     for step in ("refresh", "sync", "check"):
         subprocess.run([sys.executable, str(ROOT / "scripts/download_catalog.py"), step], cwd=ROOT, check=True)
     if tags:
@@ -594,16 +576,7 @@ def closeout(*, repository=None, tags=(), commit=False):
                     notes = Path(temp) / "notes.md"
                     notes.write_text(updated, encoding="utf-8")
                     run_cli(["release", "edit", tag, "--repo", repository, "--notes-file", str(notes)], timeout=120)
-    committed = False
-    if commit and git("diff", "--name-only", "--", *generated):
-        subprocess.run(["git", "add", "--", *generated], cwd=ROOT, check=True)
-        subprocess.run(["git", "diff", "--cached", "--check"], cwd=ROOT, check=True)
-        subprocess.run(["git", "commit", "-m", "Sync published download metadata"], cwd=ROOT, check=True)
-        committed = True
-    if commit and git("rev-list", "origin/main..HEAD"):
-        subprocess.run(["git", "push", "origin", "HEAD:refs/heads/main"], cwd=ROOT, check=True)
-        committed = True
-    return {"downloads": "updated and verified", "downloadMetadataCommitted": committed,
+    return {"downloads": "updated and verified", "downloadMetadataCommitted": False,
             "remainingEditorialReview": ["affected release highlights and installation prose", "media reuse or changed scenes"]}
 
 
@@ -622,20 +595,35 @@ def main():
     p.add_argument("directory", type=Path); p.add_argument("acceptance", type=Path); p.add_argument("--check", required=True)
     p.add_argument("--result", required=True, choices=("passed", "reused", "failed", "deferred")); p.add_argument("--evidence", required=True)
     p.add_argument("--baseline"); p.add_argument("--reason")
+    p = sub.add_parser("handoff")
+    p.add_argument("plan", type=Path)
+    p.add_argument("--pr", type=int, help="target release PR; defaults to releasePr in the plan")
+    p.add_argument("--execute", action="store_true", help="update the current candidate comment")
     for command in ("status", "promote"):
         p = sub.add_parser(command)
         p.add_argument("directory", type=Path); p.add_argument("acceptance", type=Path); p.add_argument("--expected-source")
         if command == "promote":
             p.add_argument("--repo", required=True); p.add_argument("--execute", action="store_true"); p.add_argument("--publish", action="store_true"); p.add_argument("--commit-closeout", action="store_true"); p.add_argument("--allow-deferred", action="store_true")
+            p.add_argument("--handoff-pr", type=int)
+            p.add_argument("--local-closeout", action="store_true", help="generate download documents locally only")
             p.add_argument("--minimal-bridge-assets", action="store_true", help="publish only desktop installers and their checksums")
             p.add_argument("--minimal-tab5-assets", action="store_true", help="publish only TAB5 first-install and upgrade packages, updater compatibility aliases, and their checksums")
             p.add_argument("--scope-reason", help="record why the user explicitly selected a narrower release")
     p = sub.add_parser("closeout"); p.add_argument("--execute", action="store_true"); p.add_argument("--repo"); p.add_argument("--tag", action="append", default=[]); p.add_argument("--commit", action="store_true")
+    p.add_argument("--product-tag", help="public product tag used for the closeout PR")
     p = sub.add_parser("promote-set"); p.add_argument("plan", type=Path)
+    p.add_argument("--handoff-pr", type=int)
+    p.add_argument("--local-closeout", action="store_true")
     p.add_argument("--execute", action="store_true"); p.add_argument("--publish", action="store_true"); p.add_argument("--commit-closeout", action="store_true"); p.add_argument("--allow-deferred", action="store_true")
     p.add_argument("--scope-reason", help="record why the user explicitly selected a narrower release")
     p = sub.add_parser("scope"); p.add_argument("--online", action="store_true")
     args = vars(parser.parse_args()); command = args.pop("command")
+    if command in ("promote", "promote-set"):
+        local_only = args.pop("local_closeout")
+        if local_only and args["commit_closeout"]:
+            parser.error("--local-closeout and --commit-closeout are mutually exclusive")
+        native = sys.platform in ("win32", "darwin")
+        args["commit_closeout"] |= native and args["publish"] and not local_only
     if command == "stamp": result = stamp(**args)
     elif command == "assemble": result = assemble(**args)
     elif command == "seal": result = seal(**args)
@@ -643,17 +631,32 @@ def main():
     elif command == "status":
         candidate, _, pending = readiness(**args)
         result = {"candidateId": candidate["candidateId"], "ready": not pending, "pending": pending}
+    elif command == "handoff":
+        from product_promotion import release_entries
+        from release_handoff import render, update_pr
+        data, entries = release_entries(args["plan"])
+        body = render(entries)
+        if not args["execute"]:
+            print(body)
+            return
+        number = args["pr"] or data.get("releasePr")
+        if not number:
+            parser.error("Updating the release PR needs --pr or releasePr in the plan")
+        result = {"handoff": update_pr(data["repository"], number, body)}
     elif command == "promote":
         from product_promotion import promote_product
         repository = args.pop("repo")
-        options = {key: args.pop(key) for key in ("execute", "publish", "commit_closeout", "scope_reason")}
+        options = {key: args.pop(key) for key in ("execute", "publish", "commit_closeout", "scope_reason", "handoff_pr")}
         result = promote_product([args], repository, **options)
     elif command == "promote-set":
         from product_promotion import promote_product_set
         result = promote_product_set(**args)
     elif command == "scope": result = release_scope(**args)
     else:
-        result = closeout(repository=args["repo"], tags=args["tag"], commit=args["commit"]) if args["execute"] else {"wouldRun": ["download_catalog.py refresh", "download_catalog.py sync", "download_catalog.py check"], "builds": False, "commit": args["commit"]}
+        result = closeout(repository=args["repo"], tags=args["tag"], commit=args["commit"],
+                          product_tag=args["product_tag"]) if args["execute"] else {
+                              "builds": False, "commit": args["commit"], "closeoutPR": args["commit"], "productTag": args["product_tag"],
+                              "wouldRun": ["download_catalog.py refresh", "download_catalog.py sync", "download_catalog.py check"]}
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
