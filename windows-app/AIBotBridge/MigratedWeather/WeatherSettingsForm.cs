@@ -54,11 +54,11 @@ sealed class WeatherSettingsForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var header = new TableLayoutPanel { Dock=DockStyle.Fill, AutoSize=true, ColumnCount=1, Padding=new Padding(24,24,24,14), Margin=Padding.Empty, BackColor=Color.White };
+        var header = new TableLayoutPanel { Dock=DockStyle.Fill, AutoSize=true, ColumnCount=1, Padding=new Padding(24,18,24,8), Margin=Padding.Empty, BackColor=Color.White };
         header.Controls.Add(new Label { Text="天气与定位", AutoSize=true, Font=SettingsWindow.TitleFont(), Margin=new Padding(0,0,0,6) });
         header.Controls.Add(new Label { Text="所有设备共用天气设置。", AutoSize=true, ForeColor=Color.FromArgb(90,106,123), Margin=Padding.Empty });
         root.Controls.Add(header,0,0);
-        var body = new FlowLayoutPanel { Name="weather-body", Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoScroll=true, Padding=new Padding(24,18,20,14), Margin=Padding.Empty };
+        var body = new FlowLayoutPanel { Name="weather-body", Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoScroll=true, Padding=new Padding(24,8,20,8), Margin=Padding.Empty };
         body.Controls.Add(new Label{Text="天气位置",AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,0,0,10)});
         var modes=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(0,0,0,12)};
         _autoLocation.Margin=new Padding(0,0,20,0);_manualLocation.Margin=Padding.Empty;modes.Controls.AddRange([_autoLocation,_manualLocation]);body.Controls.Add(modes);
@@ -96,13 +96,27 @@ sealed class WeatherSettingsForm : Form
         body.Controls.Add(new Label{Name="weather-source-heading",Text="天气数据源",AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,4,0,10)});
         var sources=new TableLayoutPanel{AutoSize=true,ColumnCount=1,Margin=new(0,0,0,8)};
         sources.ColumnStyles.Add(new(SizeType.Percent,100));
-        // Both radios share a parent: changing the source is exclusive and independent of location.
-        sources.Controls.Add(_free,0,0);_free.Margin=new(0,0,0,4);
-        var freeNote=SourceNote("免密钥，个人非商业免费；数值预报，美标 AQI。",new(22,0,0,12));sources.Controls.Add(freeNote,0,1);
-        sources.Controls.Add(_qweather,0,2);_qweather.Margin=new(0,0,0,4);
-        var paidNote=SourceNote("需 Host / Key；中文区县、当地 AQI，按账户额度计费。",new(22,0,0,8));sources.Controls.Add(paidNote,0,3);
-        var commonNote=SourceNote("均支持逐小时和 7 天预报；天气数值与 AQI 口径可能不同。",Padding.Empty);sources.Controls.Add(commonNote,0,4);
-        sources.SizeChanged+=(_,_)=>{foreach(var note in new[]{freeNote,paidNote,commonNote})note.MaximumSize=new(Math.Max(100,sources.ClientSize.Width-note.Margin.Horizontal),0);};body.Controls.Add(sources);
+        var choices = new FlowLayoutPanel { Dock=DockStyle.Fill, AutoSize=true, Margin=Padding.Empty };
+        _free.Margin = new Padding(0,0,20,0);
+        _qweather.Margin = Padding.Empty;
+        choices.Controls.AddRange([_free, _qweather]);
+        sources.Controls.Add(choices,0,0);
+        var sourceNote = SourceNote("",new Padding(0,4,0,4));
+        sources.Controls.Add(sourceNote,0,1);
+        var commonNote = SourceNote("均支持逐小时和 7 天预报，天气数值与 AQI 口径可能不同。",Padding.Empty);
+        sources.Controls.Add(commonNote,0,2);
+        void DescribeSource() {
+            sourceNote.Text = _qweather.Checked
+                ? "需填写 Host 和 Key，支持中文区县及当地 AQI，按账户额度计费。"
+                : "个人非商业使用免费，免密钥，提供数值预报和美标 AQI。";
+        }
+        _qweather.CheckedChanged += (_,_) => DescribeSource();
+        DescribeSource();
+        sources.SizeChanged += (_,_) => {
+            int width = Math.Max(100,sources.ClientSize.Width);
+            sourceNote.MaximumSize = commonNote.MaximumSize = new Size(width,0);
+        };
+        body.Controls.Add(sources);
         _credentials=new TableLayoutPanel{Name="weather-credentials",AutoSize=true,ColumnCount=2,Margin=Padding.Empty,Padding=new(10),BackColor=Color.FromArgb(235,240,247)};
         _credentials.ColumnStyles.Add(new(SizeType.AutoSize));_credentials.ColumnStyles.Add(new(SizeType.Percent,100));
         _credentials.Controls.Add(new Label{Text="API Host",AutoSize=true,Margin=new(0,5,12,10)},0,0);_host.Margin=new(0,0,0,10);_credentials.Controls.Add(_host,1,0);

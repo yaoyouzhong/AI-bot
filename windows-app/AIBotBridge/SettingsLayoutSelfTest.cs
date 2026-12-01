@@ -190,6 +190,10 @@ internal static class SettingsLayoutSelfTest
         if(form is MigratedWeather.WeatherSettingsForm) {
             var fields=Descendants(form).OfType<TextBox>().Where(f=>f.Visible&&f.Name is "weather-host" or "weather-api-key").ToArray();
             if(fields.Select(f=>f.Width).Distinct().Count()!=1)throw new InvalidOperationException(name+": unequal field widths");
+            var body = (FlowLayoutPanel)form.Controls.Find("weather-body",true).Single();
+            if (name == "weather-default" && form.ClientSize.Height >= form.LogicalToDeviceUnits(570) &&
+                (body.VerticalScroll.Visible || body.Controls.Cast<Control>().Any(c => c.Visible && c.Bottom > body.ClientSize.Height)))
+                throw new InvalidOperationException("Default weather settings extend below the viewport");
             var footer=Descendants(form).Single(c=>c.Name=="weather-actions");
             var rect=form.RectangleToClient(footer.RectangleToScreen(footer.ClientRectangle));
             if(!form.ClientRectangle.Contains(rect))throw new InvalidOperationException(name+": footer outside window");
