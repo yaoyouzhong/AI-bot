@@ -222,6 +222,23 @@ internal static class Tab5VoiceSelfTest
         Check(reply.State=="recording"&&reply.Text==editor.Text,"active session survives rejected requests");
         Wait(enabled.HandleAsync(Json(new{op="cancel",voiceId=started.VoiceId}),CancellationToken.None));
     }
+    internal static void CheckPermissionGateOnUi(Func<Task<Tab5VoiceReply>,Tab5VoiceReply> wait) {
+        var waitingAudio=new Audio();var waitingEditor=new Editor{Text="保留的草稿"};bool needsConsent=true;int gates=0;
+        using(var waiting=new Tab5VoiceHost(new Tab5VoiceSettings(),waitingAudio,waitingEditor,
+            guidePermission:(_,_)=>{gates++;return needsConsent;})){
+            var blockedTask=Guid.NewGuid().ToString();
+            var request=Json(new{op="start",taskId=blockedTask});
+            var blocked=wait(waiting.HandleAsync(request,CancellationToken.None));
+            Check(blocked is {State:"error",VoiceId:"",Ready:false}&&blocked.TaskId==blockedTask&&blocked.Message==Tab5VoicePermission.RecordingHint&&
+                waitingAudio.Starts==0&&waitingEditor.Starts==0&&waitingEditor.Text=="保留的草稿","permission hint arrives without touching microphone or draft");
+            needsConsent=false;Application.DoEvents();
+            Check(waitingAudio.Starts==0&&gates==1,"grant does not restart a blocked recording");
+            var resumed=wait(waiting.HandleAsync(request,CancellationToken.None));
+            Check(resumed.State=="recording"&&waitingAudio.Starts==1&&gates==2,"explicit tap after consent starts a new recording");
+            wait(waiting.HandleAsync(Json(new{op="cancel",voiceId=resumed.VoiceId}),CancellationToken.None));
+            Console.WriteLine("TAB5_VOICE_PERMISSION_REENTRY_OK device hint before audio; no draft mutation or automatic recording; explicit retry");
+        }
+    }
     private static void CheckFocusRecovery() {
         long now=1000;var audio=new Audio{Dji=false};var editor=new Editor{RestoreAllowed=true};
         using var voice=new Tab5VoiceSession(audio,editor,()=>now);

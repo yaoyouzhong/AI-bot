@@ -151,9 +151,10 @@ internal sealed class DeviceCenterForm : Form
         _bridge.Controls.Remove(_startup);Clear(_bridge);Heading(_bridge,"桥接设置",17);
         _startup.RefreshState();_bridge.Controls.Add(_startup);
         var bridge=ActionGrid(_bridge);
-        Card(bridge,"服务状态","连接状态与数据更新",()=>_common("status"));
+        Card(bridge,"麦克风权限","检查和补办语音授权",()=>_common("microphone-permission"));
         _updateCard=Card(bridge,"软件固件",UpdateDescription,()=>_common("updates"));
         _updateCard.SetUpgradeAvailable(_availableUpdates>0);
+        Card(bridge,"服务状态","连接状态与数据更新",()=>_common("status"));
         Card(bridge,"配置迁移","备份、预览与选择恢复",()=>_common("configuration-backup"));
         Card(bridge,"提醒管理","勿扰时段与提醒记录",()=>_common("notifications"));
         Card(bridge,"运行监控","VPN / PAC 与电脑流畅度",()=>_common("runtime-health"));
