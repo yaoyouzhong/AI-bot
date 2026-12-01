@@ -2,6 +2,18 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.325-ui - 2026-12-01
+
+### Firmware updates
+
+- In automatic connection mode, an update can continue over another available connection after a recoverable download error, starting with the first incomplete block. Wi-Fi stays ready during Bluetooth downloads.
+- Improves the reliability of starting downloads over USB and Bluetooth and of verifying the firmware after download.
+- A single unsynced conversation draft can survive an update when TAB5 saves and verifies it locally during preparation.
+
+### Conversation camera
+
+- Reserves camera resources at startup and frees internal memory used by USB diagnostics, improving the reliability of opening and reopening the conversation camera.
+
 ## 0.2.324-ui - 2026-11-27
 
 ### Overview and calendar
