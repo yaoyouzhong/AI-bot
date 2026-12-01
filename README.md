@@ -141,6 +141,8 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 ## 最新更新
 
+**Windows 桥接 0.6.38**　更新后自动回到托盘，后续版本沿用同一启动路径。误关定位提示后，可在「天气与定位」点「重新授权定位」。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.47)
+
 **Windows 和 Mac 桥接 0.6.36**　小米 MiMo 个人 Token Plan 新增官方 API 额度查询，在「模型账号 → 小米 MiMo」中可选择官方 API 或网页登录。Windows 更新中心也能识别内部测试版的版本后缀，完成正式安装包校验后进入升级确认。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 
 MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费周期显示额度，包含年付套餐。额度查询已通过模拟测试，真实订阅和设备显示待有账号后核验。[套餐设置](docs/DOMESTIC_QUOTA_SETUP.md)
@@ -158,7 +160,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.37 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-bridge-v0.6.37-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.38 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.47/AI-bot-bridge-v0.6.38-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.47/SHA256SUMS.txt) |
 | Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.37 | [下载 · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-bridge-v0.6.37-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) |
 | ESP8266 小屏 · 首刷／升级通用 | 0.5.8 | [下载 · 384 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) |
 | TAB5 · 出厂系统首次安装 | 0.2.325-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-tab5-0.2.325-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) |
