@@ -694,10 +694,61 @@ enum MacTab5DesktopAX {
         let editor = unsafeBitCast(focused, to: AXUIElement.self)
         return checkedComposer(task, editor: editor, window: window, app: app, root: root, requireFocus: true)
     }
+    // Use semantic boundaries, not the renderer's wrapper depth. Stop after a
+    // bounded amount of time, and reject incomplete or cyclic ancestry.
+    static func composerPath<Node: Hashable>(from editor: Node,
+        inspect: (Node) -> (parent: Node?, metadata: ComposerContainer)?,
+        until: (Node, ComposerContainer) -> Bool,
+        clock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) -> [(node: Node, metadata: ComposerContainer)]? {
+        let deadline = clock() + 0.5
+        var node = editor, seen = Set<Node>()
+        var path: [(node: Node, metadata: ComposerContainer)] = []
+        while clock() < deadline, seen.insert(node).inserted,
+              let step = inspect(node), clock() < deadline {
+            path.append((node, step.metadata))
+            if until(node, step.metadata) { return path }
+            guard let parent = step.parent else { return nil }
+            node = parent
+        }
+        return nil
+    }
+    static func composerWindowPath<Node: Hashable>(from editor: Node, to window: Node,
+        inspect: (Node) -> (parent: Node?, metadata: ComposerContainer)?)
+        -> [(node: Node, metadata: ComposerContainer)]? {
+        guard let path = composerPath(from: editor, inspect: inspect, until: { _, info in info.role == "AXWindow" }),
+              path.last?.node == window else { return nil }
+        return path
+    }
+    private static func composerAXNode(_ raw: Any?) -> AXUIElement? {
+        guard let raw, CFGetTypeID(raw as CFTypeRef) == AXUIElementGetTypeID() else { return nil }
+        return unsafeBitCast(raw as CFTypeRef, to: AXUIElement.self)
+    }
+    private static func composerSnapshot(_ node: AXUIElement) -> (parent: AXUIElement?, metadata: ComposerContainer)? {
+        let fields = ["AXRole", "AXParent", "AXDOMClassList", "AXURL", "AXTitle"]
+        var raw: CFArray?
+        let result = AXUIElementCopyMultipleAttributeValues(node, fields as CFArray, .init(rawValue: 0), &raw)
+        let values: [Any?]
+        if result == .success, let items = raw as? [Any], items.count == fields.count {
+            values = items
+        } else if result == .notImplemented || result == .attributeUnsupported {
+            // Older accessibility providers may expose only single reads.
+            values = fields.map { value(node, $0) }
+        } else { return nil }
+        guard let role = values[0] as? String, !role.isEmpty else { return nil }
+        return (composerAXNode(values[1]), .init(role: role, classes: values[2] as? [String] ?? [],
+            address: (values[3] as? URL)?.absoluteString ?? (values[3] as? String),
+            title: role == "AXWebArea" ? values[4] as? String : nil))
+    }
     private static func checkedComposer(_ task: String, editor: AXUIElement, window: AXUIElement,
-                                        app: NSRunningApplication, root: AXUIElement, requireFocus: Bool) -> AXUIElement? {
+                                        app: NSRunningApplication, root: AXUIElement, requireFocus: Bool,
+                                        classified: ((Bool) -> Void)? = nil) -> AXUIElement? {
         func reject(_ check: MacTab5DesktopCheck) -> AXUIElement? { note(check); return nil }
-        guard value(editor, "AXRole") as? String == "AXTextArea" else { return reject(.role) }
+        // A direct window attribute can rule out a mismatch, but never replaces
+        // verifying the editor's own page, modal boundaries and focused window.
+        if let owner = composerAXNode(value(editor, "AXWindow")), owner != window { return reject(.route) }
+        guard let ancestry = composerWindowPath(from: editor, to: window, inspect: composerSnapshot) else { return reject(.route) }
+        guard let editorMetadata = ancestry.first?.metadata, editorMetadata.role == "AXTextArea" else { return reject(.role) }
         let identifier = (value(editor, "AXIdentifier") as? String ?? "").lowercased()
         var pending = (value(editor, "AXChildren") as? [AXUIElement]) ?? [], visited = 0
         while let child = pending.popLast() {
@@ -705,22 +756,15 @@ enum MacTab5DesktopAX {
             pending.append(contentsOf: value(child, "AXChildren") as? [AXUIElement] ?? [])
         }
         let resources = app.bundleURL?.appendingPathComponent("Contents/Resources")
-        var node = editor, routeConfirmed = false, foundWindow = false, containers: [ComposerContainer] = []
-        var pages: [(element: AXUIElement, address: String?, title: String?)] = []
-        var cards: [AXUIElement] = []
-        for _ in 0..<32 {
-            if let url = address(node), identifies(url, task: task, resourceRoot: resources) { routeConfirmed = true }
-            if CFEqual(node, window) { foundWindow = true; break }
-            guard let parent = value(node, "AXParent"), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }; node = unsafeBitCast(parent, to: AXUIElement.self)
-            let role = value(node, "AXRole") as? String ?? ""
-            containers.append(.init(role: role, classes: value(node, "AXDOMClassList") as? [String] ?? [],
-                address: address(node), title: role == "AXWebArea" ? value(node, "AXTitle") as? String : nil))
-            if role == "AXWebArea", let snapshot = containers.last { pages.append((node, snapshot.address, snapshot.title)) }
-            if containers.last?.classes.contains("@container/request-card") == true { cards.append(node) }
+        let containers = ancestry.dropFirst()
+        guard !containers.contains(where: { ["AXDialog", "AXSheet", "AXTextArea", "AXTextField"].contains($0.metadata.role) }) else { return reject(.structure) }
+        let routeConfirmed = ancestry.contains { step in
+            step.metadata.address.map { identifies($0, task: task, resourceRoot: resources) } == true
         }
-        guard foundWindow else { return reject(.route) }
+        let pages = containers.filter { $0.metadata.role == "AXWebArea" }
+        let cards = containers.filter { $0.metadata.classes.contains("@container/request-card") }
         var check = identityCheck(identifier: identifier, routeConfirmed: routeConfirmed)
-        let editorClasses = value(editor, "AXDOMClassList") as? [String] ?? []
+        let editorClasses = editorMetadata.classes
         if editorClasses.contains("ProseMirror") {
             // Only a full, globally unique catalog name qualifies here. Compact
             // navigation labels and open-only acknowledgments cannot edit text.
@@ -728,12 +772,12 @@ enum MacTab5DesktopAX {
             let fullTitle: String?
             if case .unique(let title) = identity { fullTitle = title } else { fullTitle = nil }
             check = structuredComposerCheck(classes: editorClasses,
-                containers: containers, task: task, uniqueFullTitle: fullTitle, resources: resources,
+                containers: containers.map(\.metadata), task: task, uniqueFullTitle: fullTitle, resources: resources,
                 question: !cards.isEmpty, duplicateTitle: identity == .duplicate)
-            if !cards.isEmpty, cards.count != 1 || questionInfo(cards[0]) == nil { return reject(.questionStructure) }
             if check == .confirmed, MacCodexNavigationTitle.identity(task) != identity { return reject(.route) }
-            guard pages.allSatisfy({ address($0.element) == $0.address && value($0.element, "AXTitle") as? String == $0.title }) else { return reject(.route) }
+            guard pages.allSatisfy({ address($0.node) == $0.metadata.address && value($0.node, "AXTitle") as? String == $0.metadata.title }) else { return reject(.route) }
         }
+        if !cards.isEmpty, cards.count != 1 || questionInfo(cards[0].node) == nil { return reject(.questionStructure) }
         guard check == .confirmed else { return reject(check) }
         guard MacTab5ComputerPlatform.main({ NSWorkspace.shared.frontmostApplication?.processIdentifier }) == app.processIdentifier,
               let currentWindow = value(root, "AXFocusedWindow"), CFEqual(currentWindow, window),
@@ -741,6 +785,7 @@ enum MacTab5DesktopAX {
         if requireFocus {
             guard let currentEditor = value(root, "AXFocusedUIElement"), CFEqual(currentEditor, editor) else { return reject(.focus) }
         }
+        classified?(!cards.isEmpty)
         note(.confirmed); return editor
     }
     private static func focusComposer(_ task: String) -> Bool {
@@ -823,15 +868,19 @@ enum MacTab5DesktopAX {
               text.reduce(0, { $0 + $1.utf8.count }) <= 8192 else { return nil }
         return .init(text: text, action: actions[0])
     }
-    private static func questionCard(_ editor: AXUIElement) -> AXUIElement? {
-        var node = editor
-        for _ in 0..<32 {
-            if (value(node, "AXDOMClassList") as? [String] ?? []).contains("@container/request-card") { return node }
-            if ["AXWebArea", "AXWindow"].contains(value(node, "AXRole") as? String ?? "") { return nil }
-            guard let parent = value(node, "AXParent"), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return nil }
-            node = unsafeBitCast(parent, to: AXUIElement.self)
-        }
-        return nil
+    static func composerRegion<Node: Hashable>(of editor: Node,
+        inspect: (Node) -> (parent: Node?, metadata: ComposerContainer)?,
+        clock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) -> (card: Node?, body: Node?)? {
+        let boundary = ["AXWebArea", "AXWindow", "AXDialog", "AXSheet"]
+        guard let path = composerPath(from: editor, inspect: inspect, until: { _, info in boundary.contains(info.role) }, clock: clock),
+              path.last?.metadata.role == "AXWebArea" else { return nil }
+        let inside = path.dropLast()
+        guard !inside.dropFirst().contains(where: { ["AXTextArea", "AXTextField"].contains($0.metadata.role) }) else { return nil }
+        let cards = inside.filter { $0.metadata.classes.contains("@container/request-card") }
+        guard cards.count <= 1 else { return nil }
+        if let card = cards.first?.node { return (card, nil) }
+        return (nil, inside.first { hasComposerClass($0.metadata.classes, role: "Body") }?.node)
     }
     private static func buttonLabel(_ node: AXUIElement) -> String {
         let names = [value(node, "AXTitle") as? String, value(node, "AXDescription") as? String].compactMap { $0 }.filter { !$0.isEmpty }
@@ -858,7 +907,8 @@ enum MacTab5DesktopAX {
         return (signature, button)
     }
     private static func targetKey(_ editor: AXUIElement) -> String? {
-        guard let card = questionCard(editor) else { return "main" }
+        guard let region = composerRegion(of: editor, inspect: composerSnapshot) else { return nil }
+        guard let card = region.card else { return "main" }
         guard let info = questionInfo(card), let bytes = try? MacTab5Protocol.json([
             "session": targetSession, "card": String(CFHash(card)), "editor": String(CFHash(editor)),
             "question": info.signature.text, "action": info.signature.action
@@ -872,6 +922,7 @@ enum MacTab5DesktopAX {
         let resources = app.bundleURL?.appendingPathComponent("Contents/Resources")
         var invalidQuestion = false
         var rejection: MacTab5DesktopCheck?, scanFailure: MacTab5DesktopCheck?
+        var questionEditors = Set<AXUIElement>()
         let editor = uniqueComposer(in: window, role: { value($0, "AXRole") as? String ?? "" },
             children: { node in
                 let classes = value(node, "AXDOMClassList") as? [String] ?? []
@@ -885,14 +936,15 @@ enum MacTab5DesktopAX {
             },
             trustedPage: { trustedShell(address($0), resourceRoot: resources) },
             validate: { node in
-                if let card = questionCard(node), questionInfo(card) == nil { invalidQuestion = true; return false }
-                let valid = checkedComposer(task, editor: node, window: window, app: app, root: root, requireFocus: false) != nil
+                let valid = checkedComposer(task, editor: node, window: window, app: app, root: root, requireFocus: false,
+                    classified: { isQuestion in if isQuestion { questionEditors.insert(node) } }) != nil
                 if !valid {
                     let reason = diagnostic()
+                    if reason == .questionStructure { invalidQuestion = true }
                     if rejection == nil || reason == .duplicateTitle { rejection = reason }
                 }
                 return valid
-            }, priority: { questionCard($0) == nil ? 0 : 1 }, failure: { scanFailure = $0 })
+            }, priority: { questionEditors.contains($0) ? 1 : 0 }, failure: { scanFailure = $0 })
         guard !invalidQuestion else { note(.questionStructure); return nil }
         guard let editor else { note(scanFailure ?? rejection ?? .structure); return nil }
         return editor
@@ -935,7 +987,7 @@ enum MacTab5DesktopAX {
     private static func submitQuestion(_ task: String, _ expectedTarget: String, _ expectedText: String, identity: String? = nil) -> MacTab5DesktopSubmission {
         guard expectedTarget.hasPrefix("question:"), let editor = composer(task), targetKey(editor) == expectedTarget,
               matchesIdentity(identity, task: task, editor: editor),
-              textValue(editor) == expectedText, let card = questionCard(editor), let info = questionInfo(card),
+              textValue(editor) == expectedText, let card = composerRegion(of: editor, inspect: composerSnapshot)?.card, let info = questionInfo(card),
               value(info.button, "AXEnabled") as? Bool == true,
               let current = composer(task), CFEqual(current, editor), targetKey(current) == expectedTarget,
               textValue(current) == expectedText else { note(.questionChanged); return .notReady }
@@ -964,24 +1016,8 @@ enum MacTab5DesktopAX {
             }
         }
     }
-    static func composerContainer<Node>(_ editor: Node, role: (Node) -> String,
-                                         classes: (Node) -> [String], parent: (Node) -> Node?) -> Node? {
-        var node = editor
-        for _ in 0..<32 {
-            guard !["AXWebArea", "AXWindow", "AXDialog", "AXSheet"].contains(role(node)),
-                  !classes(node).contains("@container/request-card") else { return nil }
-            if hasComposerClass(classes(node), role: "Body") { return node }
-            guard let next = parent(node) else { return nil }
-            node = next
-        }
-        return nil
-    }
     private static func composerBody(_ editor: AXUIElement) -> AXUIElement? {
-        composerContainer(editor, role: { value($0, "AXRole") as? String ?? "" },
-            classes: { value($0, "AXDOMClassList") as? [String] ?? [] }, parent: {
-                guard let parent = value($0, "AXParent"), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return nil }
-                return unsafeBitCast(parent, to: AXUIElement.self)
-            })
+        composerRegion(of: editor, inspect: composerSnapshot)?.body
     }
     // Only search the already verified editor's own Body, never its wider Root
     // or page. Another composer body or request card inside it is incompatible.

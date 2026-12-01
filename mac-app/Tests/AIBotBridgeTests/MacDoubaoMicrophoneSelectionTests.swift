@@ -25,4 +25,32 @@ final class MacDoubaoMicrophoneSelectionTests: XCTestCase {
         XCTAssertFalse(MacDoubaoMicrophone.reusesSelection(automatic, device: cable, defaultInput: cable.id))
         XCTAssertTrue(MacDoubaoMicrophone.reusesSelection(cable.uid, device: cable, defaultInput: nil))
     }
+
+    func testSignedInstallationWithReadableSelectionCanReuseInput() throws {
+        var reads = 0
+        let selected = try MacDoubaoMicrophone.confirmedSelection(installed: { true }) {
+            reads += 1
+            return automatic
+        }
+        XCTAssertEqual(reads, 1)
+        XCTAssertTrue(MacDoubaoMicrophone.reusesSelection(selected, device: dji, defaultInput: dji.id))
+    }
+
+    func testUnverifiedInstallationDoesNotReadSettings() {
+        XCTAssertThrowsError(try MacDoubaoMicrophone.confirmedSelection(installed: { false }) {
+            XCTFail("Unverified installation must not read or switch the microphone")
+            return automatic
+        }) {
+            XCTAssertTrue($0.localizedDescription.contains("未确认官方豆包输入法"))
+        }
+    }
+
+    func testUnreadableSettingsReportsActualFailureInsteadOfRejectingVersion() {
+        XCTAssertThrowsError(try MacDoubaoMicrophone.confirmedSelection(installed: { true }) {
+            throw CocoaError(.fileReadCorruptFile)
+        }) {
+            XCTAssertTrue($0.localizedDescription.contains("无法确认豆包当前麦克风"))
+            XCTAssertTrue($0.localizedDescription.contains("未开始录音"))
+        }
+    }
 }

@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 
 ### Apple Silicon Mac
 
+- **Dictate from TAB5 using the Doubao input method.** The bridge can read the microphone settings in Doubao 1.1.2. Codex Direct can find deeply nested input boxes, append recognized text to the current draft, and place the cursor at the end.
 - **Get help restoring voice permissions from TAB5.** If access was denied, tapping the TAB5 microphone opens **System Permissions** on the Mac and shows the permissions needed for the selected audio source. After granting them, tap the microphone again to record.
 
 ## 0.6.36 - 2026-11-29
