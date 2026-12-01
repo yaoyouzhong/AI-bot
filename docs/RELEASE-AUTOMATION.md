@@ -126,6 +126,8 @@ Release Assets contain installable or flashable packages and updater checksums. 
 
 `release.yml` 标签事件只校验版本与最终说明；`ci.yml` 通过 `ci_scope.py` 选择受影响产品和工具检查。常规代码 CI 编译仍用于开发质量，正式交付物在候选阶段构建一次；不能把“无重复发布构建”表述为整个开发过程只有一次编译。原生候选批次构建、真实验收与公共下载是三类不同证据。
 
+单独发布 Windows 或 Mac 桥接时，CI 读取候选提交的 `desktopPlatform`，比较两个提交中的版本声明。另一端仅同步根目录 `VERSION` 对应的版本号时，Linux 工具检查验证版本一致性，原生测试和编译只在发布平台运行。另一端同时修改源码、依赖、权限声明或其他项目配置时，仍运行该端原生检查。
+
 ## English
 
 Use four steps: select changed scope and source, reuse or build native candidate packages once, record actual or justified reused acceptance once, then promote those exact bytes and close out. Four deliverables share three component version lines. Tag events validate metadata only. Candidate identities bind source, scope, notes and file hashes; altered packages or missing/failed acceptance block promotion. Record explicit baseline evidence and reasons when reusing unchanged-path results.
