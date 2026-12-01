@@ -13,6 +13,9 @@ internal static class BridgeInstallation
 {
     internal sealed record Manifest(int Version,string Owner,Dictionary<string,string> Files,int? HttpPort=null);
     internal static string Root=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"AI-bot");
+    internal static string ActiveDirectory(string owner)=>Path.Combine(Root,"current-"+new SecurityIdentifier(owner).Value);
+    internal static string ArchiveExecutable(Manifest manifest)=>Path.Combine(Root,"v1-"+Identity(manifest.Files)+"-"+manifest.Owner,"AIBotBridge.exe");
+    internal static bool IsActive(string executable,string owner)=>string.Equals(executable,Path.Combine(ActiveDirectory(owner),"AIBotBridge.exe"),StringComparison.OrdinalIgnoreCase);
     private static readonly string[] Required=["AIBotBridge.exe","AIBotBridge.dll","AIBotBridge.deps.json","AIBotBridge.runtimeconfig.json"];
     private static readonly Lazy<Dictionary<string,string>> SourceFiles=new(()=>Payload(AppContext.BaseDirectory).ToDictionary(p=>Path.GetRelativePath(AppContext.BaseDirectory,p),p=>Hash(p),StringComparer.OrdinalIgnoreCase));
     internal static bool MatchesSource(Manifest manifest)=>Identity(manifest.Files)==Identity(SourceFiles.Value);
@@ -36,7 +39,7 @@ internal static class BridgeInstallation
     internal static bool TrustedExecutable(string executable,string owner){
         try{
             string directory=Path.GetDirectoryName(executable)??"";
-            return Path.GetFileName(executable).Equals("AIBotBridge.exe",StringComparison.OrdinalIgnoreCase)&&OwnedPath(directory,owner)&&
+            return Path.GetFileName(executable).Equals("AIBotBridge.exe",StringComparison.OrdinalIgnoreCase)&&(IsActive(executable,owner)||OwnedPath(directory,owner))&&
                 HelperContract.Trusted(new DirectoryInfo(Root))&&HelperContract.Trusted(new DirectoryInfo(directory))&&HelperContract.Trusted(new FileInfo(executable));
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException){return false;}
     }
@@ -47,7 +50,7 @@ internal static class BridgeInstallation
             if(!file.Exists||file.Length>2*1024*1024||!HelperContract.Trusted(file))return null;
             var manifest=JsonSerializer.Deserialize<Manifest>(File.ReadAllBytes(file.FullName));
             if(manifest is not {Version:1,Files:not null}||manifest.Owner!=owner||manifest.Files.Count is <4 or >10000||manifest.HttpPort is <1 or >65535||
-                Required.Any(r=>!manifest.Files.ContainsKey(r))||Path.GetFileName(directory).Substring(3,64)!=Identity(manifest.Files))return null;
+                Required.Any(r=>!manifest.Files.ContainsKey(r))||(!IsActive(executable,owner)&&Path.GetFileName(directory).Substring(3,64)!=Identity(manifest.Files)))return null;
             var verifiedDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var pair in manifest.Files){
                 var item=new FileInfo(Resolve(directory,pair.Key));
@@ -101,6 +104,7 @@ internal static class BridgeInstallation
     internal static string Configure(){
         AppProfileGuard.EnsureDesktopProfile();
         if(!BridgeElevation.IsAdministrator)throw new UnauthorizedAccessException("bridge_administrator_required");
+        using var gate=BridgeUpgrade.LockInstallation();
         string? previous=StartupRegistration.InstalledExecutable();
         return Configure(previous, previous is null ? null : Read(previous,BridgeElevation.Owner));
     }
@@ -151,30 +155,114 @@ internal static class BridgeInstallation
         Tab5LocalDiagnostics.Write($"BRIDGE_UPGRADE stage=payload_prepared reusedFiles={reused} totalFiles={files.Count} elapsedMs={elapsed.ElapsedMilliseconds}");
         var manifestRead=Read(executable,owner)??throw new IOException("bridge_install_verification_failed");
         Tab5LocalDiagnostics.Write($"BRIDGE_UPGRADE stage=payload_verified elapsedMs={elapsed.ElapsedMilliseconds}");
-        using var firewall=BridgeFirewall.Prepare(previous,executable,manifestRead.HttpPort??BridgeFirewall.DefaultHttpPort);
-        StartupRegistration.ConfigureInstalled(executable);
+        string active=Path.Combine(ActiveDirectory(owner),"AIBotBridge.exe");
+        using var firewall=BridgeFirewall.Prepare(previous,active,manifestRead.HttpPort??BridgeFirewall.DefaultHttpPort);
+        Activate(manifestRead,previous);
         firewall.Commit();
         int cleanup=LegacyClaudeAdminCleanup.Remove();
         Tab5LocalDiagnostics.Write("BRIDGE_ADMIN stage=configured legacyCleanup="+cleanup);
-        return executable;
+        return active;
+    }
+
+    // Keep the executable that actually requests Windows consent at one physical path.
+    // Stage from an already verified, immutable archive; the live path is never a junction.
+    internal static void Activate(Manifest next,string? registered){
+        string owner=BridgeElevation.Owner, live=ActiveDirectory(owner);
+        if(!BridgeElevation.IsAdministrator||next.Owner!=owner)throw new UnauthorizedAccessException();
+        string active=Path.Combine(live,"AIBotBridge.exe"), archive=ArchiveExecutable(next);
+        string source=Path.GetDirectoryName(archive)!;
+        var old=Directory.Exists(live)?Read(active,owner)??throw new IOException("bridge_active_unverified"):null;
+        if(old is not null&&Identity(old.Files)==Identity(next.Files)){
+            StartupRegistration.ConfigureInstalled(active);
+            return;
+        }
+        if(Read(archive,owner) is null)throw new IOException("bridge_archive_unverified");
+        string stage=Path.Combine(Root,".activate-"+Guid.NewGuid().ToString("N"));
+        string backup=Path.Combine(Root,".retired-"+Guid.NewGuid().ToString("N"));
+        DirectoryProtected(stage,owner);
+        bool retired=false,promoted=false,committed=false;
+        try{
+            foreach(var name in next.Files.Keys.Append("bridge-install.json")){
+                string from=Resolve(source,name),to=Resolve(stage,name);
+                var parents=new Stack<string>();
+                for(string? path=Path.GetDirectoryName(to);path!=stage&&path is not null&&!Directory.Exists(path);path=Path.GetDirectoryName(path))parents.Push(path);
+                foreach(string parent in parents)DirectoryProtected(parent,owner);
+                if(!CreateHardLink(to,from,IntPtr.Zero)){
+                    File.Copy(from,to);SetOwner(new(to));
+                }
+            }
+            if(old is not null){
+                // Keep a bootable scheduled action even across loss of power between renames.
+                if(IsActive(registered??"",owner)){
+                    string fallback=ArchiveExecutable(old);
+                    if(Read(fallback,owner) is null)throw new IOException("bridge_rollback_archive_unverified");
+                    StartupRegistration.ConfigureInstalled(fallback);
+                }
+                ValidateTree(live,old);
+                MoveRunDirectory(live,backup);
+                retired=true;
+            }
+            MoveRunDirectory(stage,live);
+            promoted=true;
+            if(Read(active,owner) is null)throw new IOException("bridge_active_verification_failed");
+            StartupRegistration.ConfigureInstalled(active);
+            committed=true;
+        }catch{
+            if(promoted)MoveRunDirectory(live,stage);
+            if(retired)MoveRunDirectory(backup,live);
+            if(registered is not null)StartupRegistration.ConfigureInstalled(registered);
+            throw;
+        }finally{
+            if(Directory.Exists(stage))RemoveClone(stage,next);
+            if(committed&&retired)RemoveClone(backup,old!);
+        }
+    }
+
+    private static void MoveRunDirectory(string from,string to){
+        // The tray's companion guard can still be exiting after the task reports Ready.
+        var wait=System.Diagnostics.Stopwatch.StartNew();
+        while(true){
+            try{Directory.Move(from,to);return;}
+            catch(IOException ex) when((ex.HResult&0xffff) is 32 or 33 && wait.Elapsed<TimeSpan.FromSeconds(12)){
+                Thread.Sleep(200);
+            }
+            catch(IOException ex){throw new IOException($"Bridge directory switch failed ({Path.GetFileName(from)} to {Path.GetFileName(to)})",ex);}
+        }
+    }
+
+    private static List<FileSystemInfo> ValidateTree(string directory,Manifest manifest){
+        var allowed=manifest.Files.Keys.Append("bridge-install.json").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var entries=new List<FileSystemInfo>();
+        var pending=new Stack<DirectoryInfo>();pending.Push(new(directory));
+        while(pending.TryPop(out var parent)){
+            if(!HelperContract.Trusted(parent))throw new IOException("Unrecognized bridge directory retained");
+            foreach(var item in parent.EnumerateFileSystemInfos()){
+                if(!HelperContract.Trusted(item)||item is FileInfo&&!allowed.Contains(Path.GetRelativePath(directory,item.FullName)))
+                    throw new IOException("Unrecognized bridge files retained");
+                entries.Add(item);
+                if(item is DirectoryInfo child)pending.Push(child);
+            }
+        }
+        return entries;
+    }
+    private static void RemoveClone(string path,Manifest manifest){
+        if(Path.GetDirectoryName(path)!=Root||!(Path.GetFileName(path).StartsWith(".activate-",StringComparison.Ordinal)
+            ||Path.GetFileName(path).StartsWith(".retired-",StringComparison.Ordinal)))throw new IOException("Unexpected bridge clone path");
+        var entries=ValidateTree(path,manifest);
+        foreach(var file in entries.OfType<FileInfo>())file.Delete();
+        foreach(var child in entries.OfType<DirectoryInfo>().OrderByDescending(d=>d.FullName.Length))child.Delete();
+        Directory.Delete(path);
     }
     internal static void Remove(){
         AppProfileGuard.EnsureDesktopProfile();if(!BridgeElevation.IsAdministrator)throw new UnauthorizedAccessException();
+        using var gate=BridgeUpgrade.LockInstallation();
         string owner=BridgeElevation.Owner;if(!Directory.Exists(Root))return;
-        var payloads=Directory.EnumerateDirectories(Root).Where(p=>OwnedPath(p,owner))
+        var payloads=Directory.EnumerateDirectories(Root).Where(p=>OwnedPath(p,owner)||p.Equals(ActiveDirectory(owner),StringComparison.OrdinalIgnoreCase))
             .Select(p=>(Directory:p,Manifest:Read(Path.Combine(p,"AIBotBridge.exe"),owner))).ToArray();
         if(payloads.Any(p=>p.Manifest is null))throw new IOException("Unrecognized bridge files retained");
         // Validate every path and inventory before deleting the task or files.
         var entries=new List<FileSystemInfo>();
-        foreach(var payload in payloads){
-            var allowed=payload.Manifest!.Files.Keys.Append("bridge-install.json").ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var pending=new Stack<DirectoryInfo>();pending.Push(new(payload.Directory));
-            while(pending.TryPop(out var directory))foreach(var item in directory.EnumerateFileSystemInfos()){
-                if(!HelperContract.Trusted(item)||item is FileInfo&&!allowed.Contains(Path.GetRelativePath(payload.Directory,item.FullName)))
-                    throw new IOException("Unrecognized bridge files retained");
-                entries.Add(item);if(item is DirectoryInfo child)pending.Push(child);
-            }
-        }
+        foreach(var payload in payloads)entries.AddRange(ValidateTree(payload.Directory,payload.Manifest!));
         StartupRegistration.RemoveInstalled();
         foreach(var file in entries.OfType<FileInfo>())file.Delete();
         foreach(var directory in entries.OfType<DirectoryInfo>().OrderByDescending(d=>d.FullName.Length))directory.Delete();

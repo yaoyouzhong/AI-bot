@@ -87,10 +87,10 @@ internal sealed class Tab5VoiceSettingsForm : Form
         fields.Controls.Add(new Label{Text="录音麦克风",AutoSize=true,Margin=new(0,5,12,0)},0,1);_inputs.Margin=Padding.Empty;fields.Controls.Add(_inputs,1,1);Add(fields);
         Add(_guidance);Add(new Label{Text="收音状态",AutoSize=true,Font=SettingsWindow.SectionFont(),Margin=new(0,22,0,0)});Add(_availability);Add(_install);Add(_permission);
         shell.Controls.Add(_status,0,1);
-        var actions=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=3,Padding=new(24,8,24,20),Margin=Padding.Empty,Name="voice-actions"};
+        var actions=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=3,Padding=SettingsWindow.DialogActionPadding,Margin=Padding.Empty,Name="voice-actions"};
         actions.ColumnStyles.Add(new(SizeType.Percent,100));actions.ColumnStyles.Add(new(SizeType.AutoSize));actions.ColumnStyles.Add(new(SizeType.AutoSize));
-        _refresh.Anchor=AnchorStyles.Left;_save.Margin=new(8,0,0,0);_cancel.Margin=Padding.Empty;
-        actions.Controls.Add(_refresh,0,0);actions.Controls.Add(_cancel,1,0);actions.Controls.Add(_save,2,0);shell.Controls.Add(actions,0,2);
+        _refresh.Anchor=AnchorStyles.Left;_refresh.Margin=Padding.Empty;_save.Margin=new(0,0,8,0);_cancel.Margin=Padding.Empty;
+        actions.Controls.Add(_refresh,0,0);actions.Controls.Add(_save,1,0);actions.Controls.Add(_cancel,2,0);shell.Controls.Add(actions,0,2);
         SettingsWindow.StyleButton(_save,true);SettingsWindow.StyleButton(_cancel);SettingsWindow.StyleButton(_refresh);
         _inputs.SelectedIndexChanged+=(_,_)=>{if(_binding)return;if(_inputs.SelectedItem is Tab5AudioDevice d)_selected=d.Id;UpdateAvailability();_status.Text=Unchanged?"":"尚未保存";};
         _provider.SelectedIndexChanged+=(_,_)=>{if(_binding)return;_speechProvider=_provider.SelectedIndex==0?"doubao":_provider.SelectedIndex==1?"windows":_baseline.Provider;UpdateAvailability();_status.Text=Unchanged?"":"尚未保存";};

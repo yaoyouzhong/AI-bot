@@ -190,9 +190,18 @@ internal static class SettingsLayoutSelfTest
         if(form is MigratedWeather.WeatherSettingsForm) {
             var fields=Descendants(form).OfType<TextBox>().Where(f=>f.Visible&&f.Name is "weather-host" or "weather-api-key").ToArray();
             if(fields.Select(f=>f.Width).Distinct().Count()!=1)throw new InvalidOperationException(name+": unequal field widths");
+            var body = (FlowLayoutPanel)form.Controls.Find("weather-body",true).Single();
+            if (name == "weather-default" && form.ClientSize.Height >= form.LogicalToDeviceUnits(570) &&
+                (body.VerticalScroll.Visible || body.Controls.Cast<Control>().Any(c => c.Visible && c.Bottom > body.ClientSize.Height)))
+                throw new InvalidOperationException("Default weather settings extend below the viewport");
             var footer=Descendants(form).Single(c=>c.Name=="weather-actions");
             var rect=form.RectangleToClient(footer.RectangleToScreen(footer.ClientRectangle));
             if(!form.ClientRectangle.Contains(rect))throw new InvalidOperationException(name+": footer outside window");
+            var cancel=(Button)form.CancelButton!;
+            var bounds=form.RectangleToClient(cancel.Parent!.RectangleToScreen(cancel.Bounds));
+            int bottom=form.ClientSize.Height-bounds.Bottom,right=form.ClientSize.Width-bounds.Right;
+            if(bottom<form.LogicalToDeviceUnits(20)||Math.Abs(bottom-right)>2)
+                throw new InvalidOperationException($"{name}: button inset bottom={bottom} right={right}");
             foreach(var label in Descendants(form).OfType<Label>().Where(l=>l.Visible)) {
                 var preferred=label.GetPreferredSize(new Size(label.Width,0));
                 if(label.Height+2<preferred.Height)throw new InvalidOperationException(name+": clipped label "+label.Text);

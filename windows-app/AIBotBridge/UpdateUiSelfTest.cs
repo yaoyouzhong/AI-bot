@@ -121,9 +121,10 @@ internal static class UpdateUiSelfTest
                 if(action.Enabled||target is not null||state.Text!="安装包已校验，等待确认安装。"||
                     !labels.Any(t=>t.Contains(installedBridge)&&t.Contains(releasedBridge))||
                     !labels.Any(t=>t.Contains("自动打开"))||
-                    ((Button)dialog.AcceptButton!).Text!="安装并重启"||((Button)dialog.CancelButton!).Text!="稍后")
+                    ((Button)dialog.AcceptButton!).Text!="立即安装"||((Button)dialog.CancelButton!).Text!="稍后")
                     throw new Exception("Verified installer confirmation must show versions, restart details and explicit actions before handoff");
                 if (!approve) {
+                    CheckConfirmationSpacing(dialog);
                     using var bitmap=new Bitmap(dialog.Width,dialog.Height);
                     dialog.DrawToBitmap(bitmap,new(Point.Empty,dialog.Size));
                     bitmap.Save(Path.Combine(directory,"desktop-upgrade-confirmation.png"));
@@ -157,7 +158,7 @@ internal static class UpdateUiSelfTest
         await RejectDesktop();
         await ConfirmDesktop(false);
         if(target is not null || Volatile.Read(ref installerRequests)!=2 || state.Text!="已保留安装包，可稍后安装。")
-            throw new Exception("Deferring must retain the downloaded package and skip installation");
+            throw new Exception($"Deferring must retain the downloaded package and skip installation: {state.Text} ({installerRequests} downloads)");
         string cachedInstaller=Directory.GetFiles(Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AI-bot","updates","package-downloads"),installerName,SearchOption.AllDirectories).Single();
         if(!File.ReadAllBytes(cachedInstaller).SequenceEqual(installer))throw new Exception("Defer did not preserve verified installer bytes");
         await ConfirmDesktop(false,escape:true);
@@ -229,6 +230,18 @@ internal static class UpdateUiSelfTest
             int before=handoffs;action.PerformClick();if(handoffs!=before)throw new Exception("Hidden downgrade action reached installer");
         }
         foreach(float scale in new[]{1f,1.5f,2f}) {
+            using var confirmation = new DesktopUpgradeConfirmation("0.6.36", "0.6.37") {
+                StartPosition = FormStartPosition.Manual, Location = new(-30000, -30000)
+            };
+            confirmation.Show(form);
+            if (scale != 1) confirmation.Scale(new SizeF(scale, scale));
+            confirmation.PerformLayout();
+            CheckConfirmationSpacing(confirmation);
+            using (var preview = new Bitmap(confirmation.Width, confirmation.Height)) {
+                confirmation.DrawToBitmap(preview, new(Point.Empty, confirmation.Size));
+                preview.Save(Path.Combine(directory, $"desktop-upgrade-{scale}.png"));
+            }
+            confirmation.Close();
             using var view=new UpdateCenterForm(()=>devices,(_,_)=>Task.FromResult(true),service);view.StartPosition=FormStartPosition.Manual;view.Location=new(-30000,-30000);view.ShowInTaskbar=false;view.Show();
             var list=(DataGridView)view.Controls.Find("updates",true).Single();var detail=view.Controls.Find("update-actions",true).Single();
             await Wait(()=>list.Rows.Count==devices.Length+1&&!view.Controls.Find("download",true).Single().Visible);
@@ -248,6 +261,19 @@ internal static class UpdateUiSelfTest
         if(failure is not null)throw new InvalidOperationException("Update UI regression failed",failure);
         Console.WriteLine("UPDATE_UI_OK notification focus, gallery row, catalog reuse, install exit protection, available-first ordering, cancelled installer, production ESP view, known and legacy downloads, changed/removed target blocked, equal/newer versions hide upgrade and repeated status, aggregate notes, content-height window, 1x/1.5x/2x captures; no real installation");
     }
+    private static void CheckConfirmationSpacing(DesktopUpgradeConfirmation dialog) {
+        var install = (Button)dialog.AcceptButton!;
+        var later = (Button)dialog.CancelButton!;
+        var client = dialog.RectangleToScreen(dialog.ClientRectangle);
+        var primary = install.Parent!.RectangleToScreen(install.Bounds);
+        var secondary = later.Parent!.RectangleToScreen(later.Bounds);
+        int bottom = client.Bottom - primary.Bottom;
+        int right = client.Right - primary.Right;
+        if (bottom < dialog.LogicalToDeviceUnits(20) || Math.Abs(right - bottom) > 2 ||
+            secondary.Bottom != primary.Bottom || secondary.Right >= primary.Left)
+            throw new InvalidOperationException($"Update confirmation button spacing: bottom={bottom}, right={right}, primary={primary}, secondary={secondary}");
+    }
+
     private static IEnumerable<Control> Descendants(Control root) {
         foreach(Control child in root.Controls){yield return child;foreach(var nested in Descendants(child))yield return nested;}
     }

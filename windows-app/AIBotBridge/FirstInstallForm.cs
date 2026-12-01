@@ -38,6 +38,7 @@ internal sealed class FirstInstallForm : Form
     {
         _kind = kind; _service = service; _preview = preview; _returnToAdd = returnToAdd; _selectedIdentity = selectedIdentity;
         if (kind == HardwareKind.Tab5) ArgumentNullException.ThrowIfNull(service);
+        SuspendLayout();
         _discover = discover ?? (service is null ? FlashDeviceDiscovery.Read : service.UsbDevices);
         if (returnToAdd) _check.Text = "验证并添加";
         if (!preview && returnToAdd && kind == HardwareKind.Tab5) {
@@ -67,7 +68,7 @@ internal sealed class FirstInstallForm : Form
         layout.Controls.Add(_progress, 0, 1);
         layout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = SettingsWindow.Border, Margin = Padding.Empty }, 0, 2);
         var footer = Row(FlowDirection.RightToLeft, _install, _check, _done, _cancel);
-        footer.BackColor = SettingsWindow.Surface; footer.Padding = new Padding(22, 10, 22, 10); footer.Margin = Padding.Empty;
+        footer.BackColor = SettingsWindow.Surface; footer.Padding = SettingsWindow.DialogActionPadding; footer.Margin = Padding.Empty;
         layout.Controls.Add(footer, 0, 3);
         _ports.SelectionChangeCommitted += (_, _) => {
             _selectedIdentity = (_ports.SelectedItem as FlashUsbDevice)?.Identity;
@@ -93,6 +94,7 @@ internal sealed class FirstInstallForm : Form
         CancelButton = _cancel;
         RefreshDevices();
         SettingsWindow.FitScreen(this);
+        ResumeLayout(true);
     }
 
     protected override void Dispose(bool disposing)
