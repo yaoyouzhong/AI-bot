@@ -7,6 +7,7 @@ sealed class WeatherSettingsForm : Form
 {
     readonly WeatherMonitor _weather;
     readonly Func<Task<WindowsLocation.Result>> _locatePosition;
+    readonly Func<Task<bool>> _openLocationSettings;
     readonly TextBox _host = new() { Name="weather-host", Dock = DockStyle.Fill, PlaceholderText="abc.qweatherapi.com" };
     readonly TextBox _city = new() { Name="weather-city", Dock = DockStyle.Fill, PlaceholderText="例如：南京市雨花台区" };
     readonly TextBox _apiKey = new() { Name="weather-api-key", Dock = DockStyle.Fill, UseSystemPasswordChar = true };
@@ -19,18 +20,22 @@ sealed class WeatherSettingsForm : Form
     readonly TableLayoutPanel _credentials;
     readonly Label _location = new() { AutoSize = true, ForeColor = Color.FromArgb(90, 106, 123) };
     readonly Label _status = new() { Name="weather-result",AutoSize = true, Padding = new Padding(10,6,10,6), BackColor = Color.FromArgb(232, 240, 249),Visible=false };
-    readonly Button _locate = new() { Text = "获取当前位置" };
+    readonly Button _locate = new() { Name = "weather-locate", Text = "获取当前位置" };
     readonly Button _test = new() { Text = "测试连接" };
     readonly Button _save = new() { Text = "保存并刷新" };
     double _latitude;
     double _longitude;
     bool _busy;
+    bool _permissionDenied;
+    bool _settingsOpened;
     DateTimeOffset _positionVerifiedAt;
 
-    public WeatherSettingsForm(WeatherMonitor weather,Func<Task<WindowsLocation.Result>> locatePosition=null)
+    public WeatherSettingsForm(WeatherMonitor weather,Func<Task<WindowsLocation.Result>> locatePosition=null,
+        Func<Task<bool>> openLocationSettings=null)
     {
         _weather = weather;
         _locatePosition=locatePosition??WindowsLocation.Locate;
+        _openLocationSettings=openLocationSettings??(async ()=>await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-location")));
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -64,7 +69,10 @@ sealed class WeatherSettingsForm : Form
         locationRow.Controls.Add(_location,0,0);
         locationRow.Controls.Add(_locate,1,0);
         locationDetails.Controls.Add(locationRow);body.Controls.Add(locationDetails);
-        _location.Margin=new Padding(0,5,10,0);_location.Dock=DockStyle.Fill;
+        _location.Margin=new Padding(0,0,10,0);_location.Dock=DockStyle.Fill;
+        _location.TextAlign=ContentAlignment.MiddleLeft;
+        _locate.Anchor=AnchorStyles.Right;
+        _locate.Margin=Padding.Empty;
         locationRow.SizeChanged+=(_,_)=>_location.MaximumSize=new Size(Math.Max(100,locationRow.ClientSize.Width-_locate.Width-20),0);
         _cityGroup=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Top,ColumnCount=1,Margin=Padding.Empty};_cityGroup.ColumnStyles.Add(new(SizeType.Percent,100));
         _city.Margin=new(0,0,0,4);_cityGroup.Controls.Add(_city,0,0);
@@ -107,7 +115,7 @@ sealed class WeatherSettingsForm : Form
         _status.Margin=new Padding(24,10,24,0);_status.Dock=DockStyle.Fill;root.Controls.Add(_status,0,2);
         root.SizeChanged+=(_,_)=>_status.MaximumSize=new Size(Math.Max(100,root.ClientSize.Width-_status.Margin.Horizontal),0);
 
-        var footer = new TableLayoutPanel { Name="weather-actions", Dock=DockStyle.Fill, AutoSize=true, ColumnCount=3, Padding=new Padding(24,14,24,14), Margin=Padding.Empty, BackColor=Color.White };
+        var footer = new TableLayoutPanel { Name="weather-actions", Dock=DockStyle.Fill, AutoSize=true, ColumnCount=3, Padding=SettingsWindow.DialogActionPadding, Margin=Padding.Empty, BackColor=Color.White };
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -130,7 +138,7 @@ sealed class WeatherSettingsForm : Form
         UpdateLocationState();
         _autoLocation.CheckedChanged+=(_,_)=>{UpdateLocationState();_status.Visible=false;};
         _qweather.CheckedChanged+=(_,_)=>{UpdateSourceState();_status.Visible=false;};
-        _locate.Click+=async(_,_)=>await Locate();
+        _locate.Click+=async(_,_)=>await OnLocateClick();
         _test.Click+=async(_,_)=>await TestConnection();
         _save.Click+=async(_,_)=>await SaveSettings();
         AcceptButton=_save; CancelButton=cancel;
@@ -151,10 +159,38 @@ sealed class WeatherSettingsForm : Form
         _locationRow.Visible=_autoLocation.Checked;
         _locate.Enabled=!_busy&&_autoLocation.Checked;
         _locate.Visible=_autoLocation.Checked;
-        _locate.Text=_weather.LocationNeedsPermission&&_positionVerifiedAt==default?"重新授权定位":"获取当前位置";
+        _locate.Text=_settingsOpened?"重新获取位置"
+            : (_permissionDenied||_weather.LocationNeedsPermission)&&_positionVerifiedAt==default?"重新授权定位":"获取当前位置";
         _location.Text=_positionVerifiedAt!=default?"已取得当前位置，保存后立即刷新天气。"
+            : _settingsOpened?"在 Windows 中允许定位后，点击“重新获取位置”。"
+            : _permissionDenied?"Windows 尚未允许 AI-bot 使用位置。"
             : _latitude!=0||_longitude!=0 ? _weather.LocationNeedsPermission?"位置授权已失效，当前天气沿用上次位置。":_weather.LocationStatus.Contains("不可用")?"定位不可用，暂用上次位置。可重新获取。":"已有定位，保存时将核对当前位置。"
             : "未定位，请获取位置并允许 Windows 定位。";
+    }
+
+    async Task OnLocateClick()
+    {
+        if(_busy)return;
+        if(!_settingsOpened&&_positionVerifiedAt==default&&(_permissionDenied||_weather.LocationNeedsPermission)) {
+            using var prompt=new BridgeConfirmationDialog("AI-bot · 定位授权","为本地天气获取位置？",
+                "AI-bot 会向 Windows 请求这台电脑的位置。",
+                "如果 Windows 已记住拒绝选择，可在“位置设置”中更改权限。",
+                "请求授权","取消",settingsText:"位置设置");
+            var choice=prompt.ShowDialog(this);
+            if(choice==DialogResult.Retry) {
+                SetBusy(true,"正在打开 Windows 位置设置…");
+                try {
+                    _settingsOpened=await _openLocationSettings();
+                    if(!IsDisposed)_status.Text=_settingsOpened?"已打开 Windows 位置设置。允许定位后，请返回重新获取位置。"
+                        :"未能打开系统设置。请在 Windows 设置中搜索“位置隐私设置”。";
+                }
+                catch(Exception ex) { if(!IsDisposed)_status.Text="未能打开位置设置。"+ex.Message; }
+                finally { if(!IsDisposed)SetBusy(false); }
+                return;
+            }
+            if(choice!=DialogResult.OK)return;
+        }
+        await Locate();
     }
 
     internal async Task Locate()
@@ -165,9 +201,17 @@ sealed class WeatherSettingsForm : Form
             var result=await _locatePosition();
             if(IsDisposed)return;
             _latitude=result.Latitude; _longitude=result.Longitude;
+            _permissionDenied=_settingsOpened=false;
             _positionVerifiedAt=DateTimeOffset.UtcNow;
             UpdateLocationState();
             _status.Text="定位成功。点击“测试连接”核对区县，再保存。";
+        }
+        catch(UnauthorizedAccessException) {
+            if(IsDisposed)return;
+            _positionVerifiedAt=default;
+            _permissionDenied=true;
+            _settingsOpened=false;
+            _status.Text="尚未获得位置权限。可点击“重新授权定位”再次申请，或从授权窗口进入位置设置。";
         }
         catch(Exception ex) { if(!IsDisposed)_status.Text=ex.Message.Trim(); }
         finally { if(!IsDisposed)SetBusy(false); }
@@ -196,6 +240,7 @@ sealed class WeatherSettingsForm : Form
             // Persisted coordinates are not proof that this executable is authorized.
             // Request access on the foreground UI thread before accepting auto mode.
             if(automatic&&DateTimeOffset.UtcNow-_positionVerifiedAt>TimeSpan.FromMinutes(1)) {
+                _positionVerifiedAt=default;
                 var position=await _locatePosition();
                 if(IsDisposed)return;
                 _latitude=position.Latitude;_longitude=position.Longitude;
@@ -203,6 +248,9 @@ sealed class WeatherSettingsForm : Form
             }
             _weather.ApplySettings(_host.Text,_city.Text,_autoLocation.Checked,_latitude,_longitude,_apiKey.Text,SelectedProvider);
             DialogResult=DialogResult.OK; Close();
+        }
+        catch(UnauthorizedAccessException) when(automatic&&_positionVerifiedAt==default) {
+            if(!IsDisposed){_permissionDenied=true;_settingsOpened=false;_status.Text="尚未保存。请点击“重新授权定位”，允许桌面应用访问位置。";}
         }
         catch(Exception ex) {if(!IsDisposed){_positionVerifiedAt=default;_status.Text="尚未保存。"+ex.Message.Trim();}}
         finally {if(!IsDisposed)SetBusy(false);}

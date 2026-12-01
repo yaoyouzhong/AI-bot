@@ -5,46 +5,51 @@ namespace AIBotBridge;
 
 internal static class BridgeUpgrade
 {
+    internal sealed class InstallationLock : IDisposable {
+        private readonly Mutex _gate=new(false,@"Local\AIBotBridge.Upgrade."+BridgeElevation.Owner);
+        internal InstallationLock(){
+            try{if(_gate.WaitOne(0))return;}catch(AbandonedMutexException){return;}
+            _gate.Dispose();throw new IOException("bridge_upgrade_in_progress");
+        }
+        public void Dispose(){_gate.ReleaseMutex();_gate.Dispose();}
+    }
+    internal static InstallationLock LockInstallation()=>new();
     internal static string InstallAndStart(){
         AppProfileGuard.EnsureDesktopProfile();
         if(!BridgeElevation.IsAdministrator)throw new UnauthorizedAccessException("bridge_administrator_required");
         string owner=BridgeElevation.Owner;
-        using var gate=new Mutex(false,@"Local\AIBotBridge.Upgrade."+owner);
-        bool acquired;
-        try{acquired=gate.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
-        if(!acquired)throw new IOException("bridge_upgrade_in_progress");
+        using var gate=LockInstallation();
+        string? previous=StartupRegistration.InstalledExecutable();
+        BridgeInstallation.Manifest? manifest=null;
+        if(previous is not null){
+            manifest=BridgeInstallation.Read(previous,owner)??throw new IOException("bridge_previous_installation_unverified");
+            if(BridgeInstallation.IsActive(previous,owner)&&BridgeInstallation.MatchesSource(manifest)){StartupRegistration.StartInstalled(previous);return previous;}
+        }
+        bool restartPrevious=previous is not null&&StartupRegistration.IsRunning(previous);
         try{
-            string? previous=StartupRegistration.InstalledExecutable();
-            BridgeInstallation.Manifest? manifest=null;
+            if(restartPrevious){
+                BridgeLifetime.RequestExit();
+                var timer=Stopwatch.StartNew();
+                while(StartupRegistration.IsRunning(previous!)){
+                    if(timer.Elapsed>=TimeSpan.FromSeconds(60))throw new IOException("bridge_previous_version_did_not_exit");
+                    Thread.Sleep(250);
+                }
+            }
+            string installed=BridgeInstallation.Configure(previous,manifest);
+            StartupRegistration.StartInstalled(installed);
+            Tab5LocalDiagnostics.Write("BRIDGE_UPGRADE stage=started");
+            return installed;
+        }catch{
             if(previous is not null){
-                manifest=BridgeInstallation.Read(previous,owner)??throw new IOException("bridge_previous_installation_unverified");
-                if(BridgeInstallation.MatchesSource(manifest)){StartupRegistration.StartInstalled(previous);return previous;}
+                try{
+                    if(BridgeInstallation.IsActive(previous,owner))BridgeInstallation.Activate(manifest!,StartupRegistration.InstalledExecutable());
+                    else StartupRegistration.ConfigureInstalled(previous);
+                    if(restartPrevious&&!StartupRegistration.IsRunning(previous))StartupRegistration.StartInstalled(previous);
+                    Tab5LocalDiagnostics.Write("BRIDGE_UPGRADE stage=rollback");
+                }catch(Exception ex){Tab5LocalDiagnostics.Write("BRIDGE_UPGRADE stage=rollback_failed error="+ex.GetType().Name);}
             }
-            bool restartPrevious=previous is not null&&StartupRegistration.IsRunning(previous);
-            try{
-                if(restartPrevious){
-                    BridgeLifetime.RequestExit();
-                    var timer=Stopwatch.StartNew();
-                    while(StartupRegistration.IsRunning(previous!)){
-                        if(timer.Elapsed>=TimeSpan.FromSeconds(60))throw new IOException("bridge_previous_version_did_not_exit");
-                        Thread.Sleep(250);
-                    }
-                }
-                string installed=BridgeInstallation.Configure(previous,manifest);
-                StartupRegistration.StartInstalled(installed);
-                Tab5LocalDiagnostics.Write("BRIDGE_UPGRADE stage=started");
-                return installed;
-            }catch{
-                if(previous is not null){
-                    try{
-                        StartupRegistration.ConfigureInstalled(previous);
-                        if(restartPrevious&&!StartupRegistration.IsRunning(previous))StartupRegistration.StartInstalled(previous);
-                        Tab5LocalDiagnostics.Write("BRIDGE_UPGRADE stage=rollback");
-                    }catch(Exception ex){Tab5LocalDiagnostics.Write("BRIDGE_UPGRADE stage=rollback_failed error="+ex.GetType().Name);}
-                }
-                throw;
-            }
-        }finally{gate.ReleaseMutex();}
+            throw;
+        }
     }
 
     internal static void Run(string[] args){

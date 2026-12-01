@@ -4,6 +4,7 @@ internal static class SettingsWindow
 {
     internal static readonly Color Ink=Color.FromArgb(32,43,59),Muted=Color.FromArgb(88,101,119),Accent=Color.FromArgb(34,109,215),Surface=Color.FromArgb(246,248,251),Border=Color.FromArgb(211,218,228);
     internal static Font BodyFont()=>new("Microsoft YaHei UI",9.5f);
+    internal static Padding DialogActionPadding => new(24, 14, 24, 24);
     internal static Font TitleFont()=>new("Microsoft YaHei UI",17,FontStyle.Bold);
     internal static Font SectionFont()=>new("Microsoft YaHei UI",10.5f,FontStyle.Bold);
     private sealed class ButtonStyle {internal bool Primary;internal bool Listening;}

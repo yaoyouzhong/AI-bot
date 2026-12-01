@@ -97,7 +97,7 @@ internal sealed class SettingsForm : Form
         var root = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=2 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        buttons.Dock=DockStyle.Fill;buttons.Padding=new Padding(24,8,24,20);buttons.Margin=Padding.Empty;
+        buttons.Dock=DockStyle.Fill;buttons.Padding=SettingsWindow.DialogActionPadding;buttons.Margin=Padding.Empty;
         SettingsWindow.StyleButton(save,true);SettingsWindow.StyleButton(cancel);
         root.Controls.Add(layout,0,0);root.Controls.Add(buttons,0,1);Controls.Add(root);
         AcceptButton = save;

@@ -79,6 +79,10 @@ internal static class BridgeAdminSelfTest
         var files=new Dictionary<string,string>{{"AIBotBridge.dll",new string('a',64)}};
         string hash=BridgeInstallation.Identity(files);files["AIBotBridge.dll"]=new string('b',64);
         Check(hash!=BridgeInstallation.Identity(files),"changed product gets a distinct protected candidate");
+        var live=Path.Combine(BridgeInstallation.ActiveDirectory(sid),"AIBotBridge.exe");
+        var fixture=new BridgeInstallation.Manifest(1,sid,files);
+        Check(BridgeInstallation.IsActive(live,sid)&&!BridgeInstallation.IsActive(BridgeInstallation.ArchiveExecutable(fixture),sid)
+            &&!BridgeInstallation.IsActive(live,"S-1-5-21-1-2-3-1002"),"only the current user's fixed executable is the active bridge");
         Check(BridgeInstallation.OwnedPath(Path.Combine(BridgeInstallation.Root,"v1-"+new string('A',64)+"-"+sid),sid)&&!BridgeInstallation.OwnedPath(Path.Combine(Path.GetTempPath(),"v1-"+new string('A',64)+"-"+sid),sid),"cleanup scoped to protected product and owner");
         var allow=new BridgeFirewall.Rule("old.exe",1,1,true,6,6,"*","*","*","*","All");
         var scoped=BridgeFirewall.Plan([allow,allow with{Protocol=17}],"old.exe",18765);
