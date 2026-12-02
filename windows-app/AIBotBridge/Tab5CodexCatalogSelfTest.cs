@@ -91,8 +91,45 @@ internal static class Tab5CodexCatalogSelfTest
                 },parsed);
             Require(result.Select(t=>t.Id).ToHashSet().SetEquals([byDesktop,byIndex,byState,byStateAtRoot])&&
                 result.All(t=>t.Folder=="Assigned project"),"desktop project ownership is preserved and isolated App Server validation stays out");
+            CheckBackgroundCatalog();
             Console.WriteLine("Catalog migration, project identity and display stability self-tests passed.");
         }finally{Directory.Delete(home,true);}
+    }
+    private static void CheckBackgroundCatalog()
+    {
+        using var started = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        var old = new Tab5CodexTask("old", "Old", "", 1);
+        var current = old with { Id = "current" };
+        int reads = 0;
+        var cache = new BackgroundCodexCatalog(() =>
+        {
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                started.Set();
+                if (!resume.Wait(5000)) throw new IOException("Timed out waiting for the catalog test");
+                return [old];
+            }
+            return [current];
+        }, () => [1]);
+        if (cache.Get() != null || !started.Wait(5000))
+            throw new InvalidOperationException("A cold display must return before its scan finishes");
+        try
+        {
+            Parallel.For(0, 24, i =>
+            {
+                if (cache.Get() != null) throw new InvalidOperationException("An incomplete scan was published");
+            });
+            cache.Invalidate();
+        }
+        finally { resume.Set(); }
+        if (!SpinWait.SpinUntil(() =>
+        {
+            var sample = cache.Get();
+            if (sample?.Single() == old) throw new InvalidOperationException("Invalidated scan was published");
+            return sample?.Single() == current;
+        }, 5000) || reads != 2)
+            throw new InvalidOperationException("Concurrent display readers did not share a single refresh");
     }
     [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)]private static extern int sqlite3_open_v2([MarshalAs(UnmanagedType.LPUTF8Str)]string path,out nint db,int flags,nint vfs);
     [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)]private static extern int sqlite3_exec(nint db,[MarshalAs(UnmanagedType.LPUTF8Str)]string sql,nint callback,nint arg,nint error);

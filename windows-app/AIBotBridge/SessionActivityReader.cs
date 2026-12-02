@@ -15,7 +15,8 @@ internal static class SessionActivityReader
     {
         var home = AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var codex = CodexLifecycle.Capture(Path.Combine(home, ".codex", "sessions"));
-        if(codex.State!="offline")LiveActivity.Refresh(Tab5CodexCatalog.Recent(),CancellationToken.None);
+        if(codex.State!="offline" && Tab5CodexCatalog.RecentScan() is {} catalog)
+            LiveActivity.Refresh(catalog,CancellationToken.None);
         if (Environment.TickCount64 >= _nextUsageScan)
         {
             _usage = Usage.Capture(Path.Combine(home, ".claude", "projects"), Path.Combine(home, ".codex", "sessions"));

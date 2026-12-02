@@ -639,6 +639,8 @@ sealed partial class DomesticQuotaAuthForm : Form
     bool _everShown;
     bool _backgroundRefresh;
     bool _webRecoveryPending;
+    private readonly System.Windows.Forms.Timer _idleBrowser = new() { Interval = 15000 };
+    private int _visibilityRevision;
     readonly ComboBox _zoom = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=92, FormattingEnabled=true, AccessibleName="网页缩放" };
     readonly Button _refreshWeb = new() {Text="刷新网页",AutoSize=true,FlatStyle=FlatStyle.Flat,Margin=new Padding(8,0,0,0),Visible=false};
     readonly Label _deepSeekSources = new() { AutoSize=true, Dock=DockStyle.Fill, Margin=new Padding(0,8,0,0), Visible=false };
@@ -707,6 +709,16 @@ sealed partial class DomesticQuotaAuthForm : Form
         _service = service;
         _hideOnUserClose = hideOnUserClose;
         _initialProviderId = initialProviderId;
+        _idleBrowser.Tick += async (_, _) => await ReleaseIdleBrowser();
+        VisibleChanged += (_, _) =>
+        {
+            _visibilityRevision++;
+            _idleBrowser.Stop();
+            if (Disposing || IsDisposed) return;
+            if (!Visible) _idleBrowser.Start();
+            else SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel.Normal);
+        };
+        Disposed += (_, _) => _idleBrowser.Dispose();
         Text = "国产模型额度设置";
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Normal;
@@ -1326,14 +1338,7 @@ sealed partial class DomesticQuotaAuthForm : Form
     {
         try
         {
-            var oldWeb = _web;
-            DetachWebViewEvents();
-            lock (_quotaResponses) _quotaResponses.Clear();
-            _webHost.Controls.Remove(oldWeb);
-            oldWeb.Dispose();
-            _web = CreateWebView();
-            _webHost.Controls.Add(_web);
-            _webInitialization = null;
+            ReplaceWebControl();
             _webRecoveryPending = false;
             await Navigate(provider);
             if (request != _webRecoveryRequest) return;
@@ -1349,6 +1354,61 @@ sealed partial class DomesticQuotaAuthForm : Form
         finally
         {
             if (request == _webRecoveryRequest) _webRecoveryPending = false;
+        }
+    }
+
+    private void ReplaceWebControl()
+    {
+        DetachWebViewEvents();
+        lock (_quotaResponses) _quotaResponses.Clear();
+        _webHost.Controls.Remove(_web);
+        _web.Dispose();
+        _web = CreateWebView();
+        _webHost.Controls.Add(_web);
+        _webInitialization = null;
+    }
+
+    private void SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel target)
+    {
+        try { if (_activeCore != null) _activeCore.MemoryUsageTargetLevel = target; }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or NotImplementedException or NotSupportedException)
+        { /* Older or exiting runtimes may not accept this optional hint. */ }
+    }
+
+    private async Task ReleaseIdleBrowser()
+    {
+        if (_webInitialization != null || _webRecoveryPending) return;
+        _idleBrowser.Stop();
+        var core = _activeCore;
+        if (Visible || IsDisposed || core == null) return;
+        var revision = _visibilityRevision;
+        bool StillIdle() => !Visible && !IsDisposed && revision == _visibilityRevision && ReferenceEquals(core, _activeCore);
+        try
+        {
+            // The GLM balance overview can hide the window before its separate
+            // spending report arrives. Leave that page available for late responses.
+            if (!_backgroundRefresh || _activeProvider?.Id == "zhipu" && _zhipuReportRequested)
+            {
+                SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel.Low);
+                return;
+            }
+            // Keep transient login data in the browser that owns it.
+            var cookies = await core.CookieManager.GetCookiesAsync(null);
+            if (!StillIdle()) return;
+            bool keepSession = cookies.Any(cookie => cookie.IsSession);
+            if (!keepSession && core.Source != "about:blank")
+            {
+                var storage = await core.ExecuteScriptAsync("window.sessionStorage.length");
+                if (!StillIdle()) return;
+                keepSession = storage != "0"; // Includes inaccessible storage.
+            }
+            if (keepSession) { SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel.Low); return; }
+            _navigationGeneration++;
+            ReplaceWebControl();
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or NotSupportedException or NotImplementedException)
+        {
+            QuotaDiagnostics.Log($"Idle quota browser cleanup deferred: {ex.GetType().Name}");
         }
     }
 

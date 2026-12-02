@@ -27,7 +27,23 @@ internal static class Tab5CodexCatalog
     private const string Sql = "SELECT thread_id,display_title,cwd,source_updated_at FROM local_thread_catalog WHERE host_id='local' AND COALESCE(missing_candidate,0)=0 AND thread_id IS NOT NULL AND display_title IS NOT NULL ORDER BY source_updated_at DESC LIMIT 512";
     private const string ProjectsSql = "SELECT p.id,p.name,r.path FROM projects p JOIN project_roots r ON r.project_id=p.id ORDER BY p.position,r.position";
     internal static IReadOnlyList<Tab5CodexTask> Recent()=>ReadCatalog(false);
-    internal static IReadOnlyList<Tab5CodexTask>? RecentScan()=>TryReadCatalog(false);
+    private static readonly BackgroundCodexCatalog Display = new(() => TryReadCatalog(false), DisplayStamps);
+    internal static IReadOnlyList<Tab5CodexTask>? RecentScan() => Display.Get();
+    private static long[] DisplayStamps()
+    {
+        string home = HomePath;
+        string database = CatalogPath(home), state = Path.Combine(home, "state_5.sqlite");
+        string[] paths = [database, database + "-wal", state, state + "-wal", Path.Combine(home, ".codex-global-state.json")];
+        var stamps = new long[paths.Length * 2 + 1];
+        stamps[^1] = Path.GetFileName(database) == "codex.db" ? 1 : 0;
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var file = new FileInfo(paths[i]);
+            stamps[2 * i] = file.LastWriteTimeUtc.Ticks;
+            stamps[2 * i + 1] = file.Exists ? file.Length : -1;
+        }
+        return stamps;
+    }
     internal static IReadOnlyList<Tab5CodexTask> ConfirmationCatalog()=>ReadCatalog(true);
     internal static Tab5CodexTask WithDisplayTitle(Tab5CodexTask task) {
         string title=new(task.IdentityTitle.Select(c=>char.IsControl(c)?' ':c).ToArray());
@@ -51,6 +67,7 @@ internal static class Tab5CodexCatalog
             if(ExplicitActivity.Count>=256&&!ExplicitActivity.ContainsKey(task))ExplicitActivity.Remove(ExplicitActivity.MinBy(p=>p.Value).Key);
             ExplicitActivity[task]=now;
         }
+        Display.Invalidate();
     }
     internal static IReadOnlyList<Tab5CodexTask> ReadCatalog(bool confirmation,string? catalogPath=null,
         IReadOnlyList<Tab5SavedProject>? savedProjects=null,IReadOnlyDictionary<string,Activity>? activity=null,
@@ -243,7 +260,7 @@ internal static class Tab5CodexCatalog
         }catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException or IOException or UnauthorizedAccessException){return null;}
         finally{if(statement!=0)sqlite3_finalize(statement);if(db!=0)sqlite3_close(db);}
     }
-    internal static string? LocalDisplayActivity(string task) {
+    internal static long DesktopLaunchTime() {
         long launch=0;
         var desktopProcesses=Process.GetProcessesByName("Codex").Concat(Process.GetProcessesByName("ChatGPT"));
         foreach(var process in desktopProcesses)using(process) {
@@ -253,7 +270,7 @@ internal static class Tab5CodexCatalog
                     launch=Math.Max(launch,new DateTimeOffset(process.StartTime).ToUnixTimeSeconds());
             }catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) {}
         }
-        return launch>0?ReadLocalDisplayActivity(HomePath,task,launch,DateTimeOffset.UtcNow.ToUnixTimeSeconds()):null;
+        return launch;
     }
 
     // The rollout may be buffered, and the read-only App Server can label an
