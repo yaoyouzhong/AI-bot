@@ -1,0 +1,379 @@
+diff --git a/evidence/interaction_ab.py b/evidence/interaction_ab.py
+new file mode 100644
+index 0000000..416c3ee
+--- /dev/null
++++ b/evidence/interaction_ab.py
+@@ -0,0 +1,58 @@
++"""Replay the three TAB5 interactions A/B/B/A and compare the actual LCD pixels."""
++import csv
++import hashlib
++import json
++import math
++import os
++from pathlib import Path
++import statistics
++import subprocess
++import sys
++import zlib
++
++out = Path(__file__).resolve().parent
++exe = (out.parent / ".tools/ui-preview-clang64/ui-preview.exe").resolve()
++fixtures = Path(sys.argv[1]).resolve()
++font = out / "device-font.raw"
++font.write_bytes(zlib.decompress((out.parent / "firmware/main/tab5_ui_outline.zlib").read_bytes()))
++outputs = {}
++timings = {}
++work = {}
++for run, variant in enumerate(("before", "after", "after", "before"), 1):
++    root = out / f"interaction-{run}-{variant}"
++    root.mkdir(exist_ok=True)
++    env = dict(os.environ, TAB5_PERF_ROTATION_DLL=str(out / (variant + ".dll")),
++               TAB5_PERF_FIXTURES=str(fixtures), TAB5_VECTOR_FONT_RAW=str(font))
++    with (root/"preview.log").open("w", encoding="utf8") as log:
++        subprocess.run([exe], env=env, cwd=root, stdout=log, stderr=subprocess.STDOUT, check=True)
++    lines = (root/"preview.log").read_text(encoding="utf8", errors="replace").splitlines()
++    if "INTERACTION_PERF_OK" not in lines or "TAB5_VECTOR_FONT_INIT_FAILED" in lines:
++        raise ValueError("Preview did not complete with the firmware font")
++    for _, scene, step, flushes, pixels, first, full in csv.reader(l for l in lines if l.startswith("PERF,")):
++        sample = (int(flushes), int(pixels))
++        if work.setdefault((scene, step), sample) != sample:
++            raise ValueError(f"Dirty region changed in {scene} at {step}")
++        if int(step) >= 6:
++            timings.setdefault((variant, scene, "first_flush_ms"), []).append(float(first))
++            timings.setdefault((variant, scene, "full_frame_ms"), []).append(float(full))
++    frames = sorted(root.glob("*.rgb565"))
++    assert len(frames) == 6
++    hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in frames}
++    if outputs and hashes != outputs:
++        raise ValueError(f"Final pixels changed in run {run}")
++    outputs = hashes
++
++results = {}
++for (variant, scene, metric), samples in timings.items():
++    assert len(samples) == 60
++    results.setdefault(scene, {}).setdefault(variant, {})[metric] = dict(
++        samples=len(samples), median=statistics.median(samples),
++        p95=sorted(samples)[math.ceil(0.95*len(samples))-1])
++for scene in results:
++    results[scene]["dirty_pixels"] = sorted({v[1] for (name, step), v in work.items() if name == scene})
++report = dict(method="Windows x64 LVGL, same executable, A/B/B/A, 6 warmups + 30 measured per run. "
++              "Home includes click handler, settings includes scroll, gallery starts once decoded pixels arrive. "
++              "Simulated panel memory, no hardware touch, scan, transfer or decode.",
++              frames_sha256=outputs, results=results)
++(out / "interaction-ab.json").write_text(json.dumps(report, indent=2), encoding="utf8")
++print(json.dumps(results, indent=2))
+diff --git a/evidence/rotation_ab.py b/evidence/rotation_ab.py
+new file mode 100644
+index 0000000..27c526f
+--- /dev/null
++++ b/evidence/rotation_ab.py
+@@ -0,0 +1,83 @@
++"""Compare the two real RGB565 kernels in one process, using identical strips."""
++import ctypes as ct
++import hashlib
++import json
++import math
++import os
++from pathlib import Path
++import random
++import statistics
++import subprocess
++import sys
++import time
++
++baseline, candidate = map(lambda arg: Path(arg).resolve(), sys.argv[1:3])
++out = Path(__file__).resolve().parent
++header = Path("firmware/components/esp_lvgl_port/src/lvgl9/tab5_rotate_rgb565.h")
++vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
++vs = subprocess.check_output([vswhere, "-latest", "-products", "*", "-property", "installationPath"], text=True).strip()
++clang = Path(vs) / "VC/Tools/Llvm/x64/bin/clang.exe"
++functions = []
++for name, root in (("before", baseline), ("after", candidate)):
++    wrapper = out / (name + ".c")
++    wrapper.write_text('#include "tab5_rotate_rgb565.h"\n'
++        '__declspec(dllexport) void rotate(const void *s, void *d, int w, int h, int ss, int ds, int cw, void *workspace) {\n'
++        '    tab5_rotate_rgb565_staged(s,d,w,h,ss,ds,cw,workspace);\n}\n',
++        encoding="ascii")
++    libpath = out / (name + ".dll")
++    subprocess.run([clang, "-O2", "-shared", "-I", str((root/header).parent), str(wrapper),
++                    "-o", str(libpath)], cwd=out, check=True)
++    fn = ct.CDLL(str(libpath)).rotate
++    fn.argtypes = [ct.c_void_p,ct.c_void_p,ct.c_int,ct.c_int,ct.c_int,ct.c_int,ct.c_int,ct.c_void_p]
++    fn.restype = None
++    functions.append(fn)
++
++rng = random.Random(326)
++shapes = [(1,1),(33,65),(31,63),(32,64),(34,66),(1219,67),(898,468),(1220,516),(1280,512),(1280,208)]
++checks = 0
++for w,h in shapes:
++    for pad in (0,2,4):
++        ss,ds = w*2+pad,h*2+pad
++        src = ct.create_string_buffer(rng.randbytes(ss*h+4))
++        for offset in (0,2):
++            for cw in (0,1):
++                buffers = []
++                for n,fn in enumerate(functions):
++                    for staged in (False,True):
++                        dst = ct.create_string_buffer(ds*w+36)
++                        scratch = ct.create_string_buffer((4096 if n else 8192)+32)
++                        ct.memset(dst,0x5a,ct.sizeof(dst))
++                        ct.memset(scratch,0x5a,ct.sizeof(scratch))
++                        fn(ct.addressof(src)+offset,ct.addressof(dst)+16+offset,w,h,ss,ds,cw,
++                           ct.addressof(scratch)+16 if staged else None)
++                        assert scratch.raw[:16] == scratch.raw[-16:] == b'Z'*16
++                        buffers.append(dst.raw)
++                assert buffers.count(buffers[0]) == 4, (w,h,pad,offset,cw)
++                checks += 1
++
++def percentile(values, fraction):
++    return sorted(values)[math.ceil(fraction*len(values))-1]
++
++results = []
++for label,w,heights in (("home",1220,(516,)),("settings",898,(468,)),("gallery",1280,(512,208))):
++    src=ct.create_string_buffer(rng.randbytes(w*max(heights)*2))
++    dst=ct.create_string_buffer(w*max(heights)*2)
++    scratch=ct.create_string_buffer(8192)
++    modes = (("baseline",0,w>=1000),("candidate",1,w>=1000))
++    if w<1000: modes += (("experimental_staging",1,True),)
++    for cw in (0,1):
++        timings={tag:[] for tag,_,_ in modes}
++        for run in range(110):
++            order=list(modes);rng.shuffle(order)
++            for tag,i,staged in order:
++                start=time.perf_counter_ns()
++                for h in heights:
++                    functions[i](src,dst,w,h,2*w,2*h,cw,ct.addressof(scratch) if staged else None)
++                elapsed=(time.perf_counter_ns()-start)/1e6
++                if run>=10: timings[tag].append(elapsed)
++        results.append(dict(scene=label,clockwise=cw,samples=100,
++            modes={k:dict(median_ms=statistics.median(v),p95_ms=percentile(v,.95)) for k,v in timings.items()}))
++report=dict(checks=checks,method="Windows x64 Clang -O2, randomized interleave, rotation only",
++            header_sha256=[hashlib.sha256((r/header).read_bytes()).hexdigest() for r in (baseline,candidate)],rows=results)
++(out/"rotation-ab.json").write_text(json.dumps(report,indent=2),encoding="utf8")
++print(json.dumps(report,indent=2))
+diff --git a/firmware/CMakeLists.txt b/firmware/CMakeLists.txt
+index d08e7e1..7cccc8b 100644
+--- a/firmware/CMakeLists.txt
++++ b/firmware/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ cmake_minimum_required(VERSION 3.16)
+ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/WindowsNinjaResponseFiles.cmake")
+-set(PROJECT_VER "0.2.325-ui")
++set(PROJECT_VER "0.2.326-ui")
+ option(TAB5_LOCAL_ART "Build daily art support; collections are installed separately" ON)
+ if(TAB5_LOCAL_VERSION)
+     set(PROJECT_VER "${TAB5_LOCAL_VERSION}")
+diff --git a/firmware/components/esp_lvgl_port/src/lvgl9/esp_lvgl_port_disp.c b/firmware/components/esp_lvgl_port/src/lvgl9/esp_lvgl_port_disp.c
+index 6867c2e..95336db 100644
+--- a/firmware/components/esp_lvgl_port/src/lvgl9/esp_lvgl_port_disp.c
++++ b/firmware/components/esp_lvgl_port/src/lvgl9/esp_lvgl_port_disp.c
+@@ -132,7 +132,7 @@ static void tab5_rotate_ui(const void *src,void *dst,int width,int height,
+     // performed up to sixteen PSRAM passes before the first flush of a shape.
+     bool large_strip=width>=1000&&height>=16;
+     if(large_strip&&!tab5_rotate_workspace)
+-        tab5_rotate_workspace=heap_caps_malloc(8192,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
++        tab5_rotate_workspace=heap_caps_malloc(TAB5_TILE_PIXELS*sizeof(uint16_t),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+     if(large_strip&&tab5_rotate_workspace) {
+         tab5_rotate_choice=2;
+         tab5_rotate_rgb565_staged(src,dst,width,height,src_stride,dst_stride,clockwise,tab5_rotate_workspace);
+diff --git a/firmware/components/esp_lvgl_port/src/lvgl9/tab5_rotate_rgb565.h b/firmware/components/esp_lvgl_port/src/lvgl9/tab5_rotate_rgb565.h
+index f22806a..0f1e50e 100644
+--- a/firmware/components/esp_lvgl_port/src/lvgl9/tab5_rotate_rgb565.h
++++ b/firmware/components/esp_lvgl_port/src/lvgl9/tab5_rotate_rgb565.h
+@@ -87,21 +87,32 @@ static inline void tab5_rotate_rgb565(const void *src, void *dst, int width, int
+     tab5_rotate_rgb565_tiles(src,dst,width,height,src_stride,dst_stride,clockwise,false);
+ }
+ 
+-// Transpose in a caller-owned 8 KiB internal-RAM workspace. External RAM is
+-// accessed only through contiguous row copies; no random halfword writes.
++// Read adjacent pixels from each source row and transpose directly into a
++// small internal tile. Copy complete tile rows to the external destination.
+ // Also covers clipped/odd damage, padding and both quarter-turn directions.
++enum { TAB5_TILE_WIDTH = 32, TAB5_TILE_HEIGHT = 64, TAB5_TILE_PIXELS = TAB5_TILE_WIDTH * TAB5_TILE_HEIGHT };
+ static inline void tab5_rotate_rgb565_staged(const void *src,void *dst,int width,int height,
+                                             size_t src_stride,size_t dst_stride,bool clockwise,
+                                             uint16_t *workspace)
+ {
+-    if(!workspace){tab5_rotate_rgb565(src,dst,width,height,src_stride,dst_stride,clockwise);return;}
+-    uint16_t *input=workspace,*output=workspace+2048;
+-    for(int ty=0;ty<height;ty+=64)for(int tx=0;tx<width;tx+=32) {
+-        int w=width-tx<32?width-tx:32,h=height-ty<64?height-ty:64;
+-        for(int y=0;y<h;y++)memcpy(input+y*32,(const uint8_t *)src+(ty+y)*src_stride+tx*2,w*2);
+-        tab5_rotate_rgb565_tiles(input,output,w,h,64,128,clockwise,true);
+-        int dx=clockwise?height-ty-h:ty,dy=clockwise?tx:width-tx-w;
+-        for(int y=0;y<w;y++)memcpy((uint8_t *)dst+(dy+y)*dst_stride+dx*2,output+y*64,h*2);
++    if (!workspace) {
++        tab5_rotate_rgb565(src, dst, width, height, src_stride, dst_stride, clockwise);
++        return;
++    }
++    for (int ty = 0; ty < height; ty += TAB5_TILE_HEIGHT) {
++        int h = height - ty < TAB5_TILE_HEIGHT ? height - ty : TAB5_TILE_HEIGHT;
++        for (int tx = 0; tx < width; tx += TAB5_TILE_WIDTH) {
++            int w = width - tx < TAB5_TILE_WIDTH ? width - tx : TAB5_TILE_WIDTH;
++            const uint8_t *tile = (const uint8_t *)src + ty * src_stride + tx * sizeof(uint16_t);
++            tab5_rotate_rgb565_tiles(tile, workspace, w, h, src_stride,
++                                     TAB5_TILE_HEIGHT * sizeof(uint16_t), clockwise, true);
++            int dx = clockwise ? height - ty - h : ty;
++            int dy = clockwise ? tx : width - tx - w;
++            for (int row = 0; row < w; ++row) {
++                uint8_t *out = (uint8_t *)dst + (dy + row) * dst_stride + dx * sizeof(uint16_t);
++                memcpy(out, workspace + row * TAB5_TILE_HEIGHT, h * sizeof(uint16_t));
++            }
++        }
+     }
+ }
+ 
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 2f7b3b4..02c6975 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R9";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/tests/ui-preview/interaction_performance_test.h b/tests/ui-preview/interaction_performance_test.h
+new file mode 100644
+index 0000000..9a4e80e
+--- /dev/null
++++ b/tests/ui-preview/interaction_performance_test.h
+@@ -0,0 +1,92 @@
++// Native benchmark only. The interchangeable DLLs compile the original and
++// candidate device rotation kernels. Panel scan, touch controller and radio
++// time are deliberately outside the measured software interval.
++typedef void (*perf_rotate_fn)(const void *,void *,int,int,int,int,int,void *);
++static perf_rotate_fn perf_rotate;
++static uint16_t perf_scratch[4096],perf_strip[1280*512],perf_panel[1280*720];
++static LARGE_INTEGER perf_start,perf_first,perf_frequency;
++static unsigned perf_flushes,perf_pixels;
++
++static void perf_flush(lv_display_t *display,const lv_area_t *area,uint8_t *pixels) {
++    int w=lv_area_get_width(area),h=lv_area_get_height(area);
++    assert(w*h<=1280*512);
++    const uint16_t *panel_rows = (const uint16_t *)pixels;
++    unsigned stride = h;
++    if (!tab5_draw_cache_take_native(pixels, area)) {
++        stride = lv_draw_buf_width_to_stride(h, LV_COLOR_FORMAT_RGB565) / sizeof(uint16_t);
++        assert((size_t)stride * w <= sizeof(perf_strip) / sizeof(perf_strip[0]));
++        perf_rotate(pixels, perf_strip, w, h, lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565),
++                    stride * sizeof(uint16_t), 0, w >= 1000 && h >= 16 ? perf_scratch : NULL);
++        panel_rows = perf_strip;
++    }
++    for(int i=0;i<w;i++)
++        memcpy(perf_panel+(1279-area->x2+i)*720+area->y1,panel_rows+i*stride,h*sizeof(uint16_t));
++    if(!perf_flushes)QueryPerformanceCounter(&perf_first);
++    perf_flushes++;perf_pixels+=w*h;
++    lv_display_flush_ready(display);
++}
++static void perf_begin(void) {
++    perf_flushes=perf_pixels=0;
++    QueryPerformanceCounter(&perf_start);
++}
++static void perf_end(const char *scene,int step) {
++    lv_refr_now(NULL);
++    LARGE_INTEGER end;QueryPerformanceCounter(&end);
++    assert(perf_flushes);
++    printf("PERF,%s,%d,%u,%u,%.4f,%.4f\n",scene,step,perf_flushes,perf_pixels,
++           1000.0*(perf_first.QuadPart-perf_start.QuadPart)/perf_frequency.QuadPart,
++           1000.0*(end.QuadPart-perf_start.QuadPart)/perf_frequency.QuadPart);
++    if(step==9||step==10) {
++        char name[128];snprintf(name,sizeof(name),"%s-%d.rgb565",scene,step);
++        FILE *f=fopen(name,"wb");assert(f&&fwrite(perf_panel,1,sizeof(perf_panel),f)==sizeof(perf_panel));fclose(f);
++    }
++}
++static void check_interaction_performance(void) {
++    HMODULE lib=LoadLibraryA(getenv("TAB5_PERF_ROTATION_DLL"));assert(lib);
++    perf_rotate=(perf_rotate_fn)GetProcAddress(lib,"rotate");assert(perf_rotate);
++    QueryPerformanceFrequency(&perf_frequency);
++    lv_display_t *display=lv_display_get_default();
++    lv_display_set_flush_cb(display,perf_flush);
++    lv_display_set_buffers(display,preview_buffer,NULL,1280u*512u*2u,LV_DISPLAY_RENDER_MODE_PARTIAL);
++    page(0);lv_obj_invalidate(lv_screen_active());lv_refr_now(display);
++    for(int i=0;i<36;i++) {
++        int idx=i%2?0:1;
++        perf_begin();lv_obj_send_event(workbench_nav[idx],LV_EVENT_CLICKED,NULL);
++        assert(current_page==primary_pages[idx]);perf_end("home",i);
++    }
++    page(9);settings_select(2);lv_obj_update_layout(settings_scroll);lv_refr_now(display);
++    for(int i=0;i<36;i++) {
++        int y=i%2?32:112;
++        perf_begin();lv_obj_scroll_to_y(settings_scroll,y,LV_ANIM_OFF);
++        assert(lv_obj_get_scroll_y(settings_scroll)==y);perf_end("settings",i);
++    }
++    saver=true;saver_style=6;visible(saver_layer,true);visible(gallery_layer,true);
++    preview_gallery_motion=false;preview_gallery_ready=true;preview_gallery_download=true;
++    gallery_orientation=0;preview_art_orientation=(art_orientation_state){.ready=true,.orientation=0};
++    strcpy(preview_guide.date,"2026-10-06");strcpy(preview_guide.work_id,"performance-fixture");
++    strcpy(preview_guide.title,"图库切页");strcpy(preview_guide.museum,"本地预览");
++    struct tm day={.tm_year=126,.tm_mon=9,.tm_mday=6};
++    const char *fixtures=getenv("TAB5_PERF_FIXTURES");assert(fixtures);
++    uint16_t *paint[2];
++    for(int i=0;i<2;i++) {
++        char path[1024];snprintf(path,sizeof(path),"%s/%s.rgb565",fixtures,i?"calligraphy":"painting");
++        FILE *f=fopen(path,"rb");paint[i]=malloc(sizeof(perf_panel));
++        assert(f&&paint[i]&&fread(paint[i],1,sizeof(perf_panel),f)==sizeof(perf_panel));fclose(f);
++    }
++    assert(gallery_schedule(0,preview_guide.date,0,false));
++    memcpy(preview_gallery_result.pixels,paint[0],sizeof(perf_panel));
++    // Keep the mock transport occupied during presentation to suppress unrelated
++    // background portrait prefetch between our deliberate landscape page taps.
++    preview_gallery_ready=false;gallery_update(&day);lv_refr_now(display);
++    for(int i=0;i<36;i++) {
++        int frame=i%2?0:1;lv_obj_t *arrow=frame?gallery_next:gallery_previous;
++        // Split network/decode from the UI by preparing the fixture before
++        // timing its arrival. The real click still selects the requested page.
++        preview_gallery_ready=true;lv_obj_send_event(arrow,LV_EVENT_CLICKED,NULL);
++        assert(preview_gallery_result.pixels&&preview_gallery_result.frame==frame);
++        memcpy(preview_gallery_result.pixels,paint[frame],sizeof(perf_panel));
++        preview_gallery_ready=false;
++        perf_begin();gallery_update(&day);assert(gallery_frame[0]==frame);perf_end("gallery",i);
++    }
++    free(paint[0]);free(paint[1]);puts("INTERACTION_PERF_OK");
++}
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+index 3f1c2ec..0c06005 100644
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2145,6 +2145,10 @@ static void check_saver_wake_inputs(void) {
+     puts("CLAUDE_SAVER_HOST_WAKE_OK preview and automatic wake only on newer host input");
+ }
+ 
++#ifdef _WIN32
++#include "interaction_performance_test.h"
++#endif
++
+ int main(void) {
+ #ifdef _WIN32
+     // A failed offline test must return failure to the runner instead of
+@@ -2461,6 +2465,13 @@ int main(void) {
+     }
+     cJSON_AddItemToObject(shown,"assetIds",cJSON_Parse("[\"00000001\",\"00000002\",\"00000003\"]"));
+     cJSON_AddBoolToObject(item(shown,"music"),"hasArtwork",true);
++#ifdef _WIN32
++    if (getenv("TAB5_PERF_ROTATION_DLL")) {
++        render();
++        check_interaction_performance();
++        return 0;
++    }
++#endif
+     cJSON *weather_data=item(shown,"weather");
+     cJSON_ReplaceItemInObject(weather_data,"source",cJSON_CreateString("qweather"));
+     cJSON_ReplaceItemInObject(weather_data,"city",cJSON_CreateString("南京 雨花台"));
+diff --git a/tests/ui-preview/rotation_test.c b/tests/ui-preview/rotation_test.c
+index 993b1b2..81ac377 100644
+--- a/tests/ui-preview/rotation_test.c
++++ b/tests/ui-preview/rotation_test.c
+@@ -40,9 +40,11 @@ static void check(int w, int h, lv_display_rotation_t rotation, unsigned padding
+         assert(!memcmp(tiled+16+offset,dst,size));
+         for (unsigned i = 0; i < 16 + offset; ++i) assert(tiled[i] == 0xa5);
+         for (int i = 0; i < 16; ++i) assert(tiled[size + 16 + offset + i] == 0xa5);
+-        uint16_t workspace[4096];
++        uint16_t workspace[TAB5_TILE_PIXELS + 4];
++        for (unsigned i = TAB5_TILE_PIXELS; i < TAB5_TILE_PIXELS + 4; ++i) workspace[i] = 0xa55a;
+         memset(tiled,0xa5,size+32+offset);
+         tab5_rotate_rgb565_staged(src,tiled+16+offset,w,h,src_stride,dst_stride,rotation==LV_DISPLAY_ROTATION_270,workspace);
++        for (unsigned i = TAB5_TILE_PIXELS; i < TAB5_TILE_PIXELS + 4; ++i) assert(workspace[i] == 0xa55a);
+         assert(!memcmp(tiled+16+offset,dst,size));
+         for(unsigned i=0;i<16+offset;i++)assert(tiled[i]==0xa5);
+         for(int i=0;i<16;i++)assert(tiled[size+16+offset+i]==0xa5);

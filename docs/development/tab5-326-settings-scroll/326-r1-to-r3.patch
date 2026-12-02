@@ -1,0 +1,64 @@
+--- a/firmware/components/esp_lvgl_port/src/lvgl9/esp_lvgl_port_disp.c
++++ b/firmware/components/esp_lvgl_port/src/lvgl9/esp_lvgl_port_disp.c
+@@ -53,6 +53,9 @@
+ volatile unsigned tab5_display_render_us, tab5_display_frame_flush_us, tab5_display_frame_rotate_us;
+ // Keep large redraw samples until the next large redraw, so tiny clock or
+ // status updates cannot overwrite the motion measurements between USB polls.
++extern volatile int tab5_ui_page, tab5_saver_active;
++// Low-power SRAM keeps diagnostic counters outside the display/camera heap banks.
++RTC_DATA_ATTR volatile unsigned tab5_settings_frames, tab5_settings_total_us, tab5_settings_slow80, tab5_settings_slow100;
+ volatile unsigned tab5_display_large_frames,tab5_display_large_us,tab5_display_large_peak_us;
+ volatile unsigned tab5_display_large_total_ms,tab5_display_large_pixels,tab5_display_large_period_us;
+ volatile unsigned tab5_display_large_flush_us,tab5_display_large_rotate_us;
+@@ -130,7 +133,9 @@
+ {
+     // Rotate each damage strip once. Benchmarking four implementations here
+     // performed up to sixteen PSRAM passes before the first flush of a shape.
+-    bool large_strip=width>=1000&&height>=16;
++    // The settings scroll viewport is a single landscape damage rectangle.
++    bool settings_viewport = width == 898 && height == 468 && tab5_ui_page == 9 && !tab5_saver_active;
++    bool large_strip = (width >= 1000 && height >= 16) || settings_viewport;
+     if(large_strip&&!tab5_rotate_workspace)
+         tab5_rotate_workspace=heap_caps_malloc(TAB5_TILE_PIXELS*sizeof(uint16_t),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+     if(large_strip&&tab5_rotate_workspace) {
+@@ -1006,6 +1011,12 @@
+             tab5_display_large_yield_us=ctx->frame_yield_us;
+             tab5_display_large_parts=ctx->frame_parts;
+             tab5_display_large_native_parts=tab5_native_cache_hits-ctx->frame_native_start;
++            if (tab5_ui_page == 9 && !tab5_saver_active) {
++                tab5_settings_total_us += tab5_display_large_us;
++                tab5_settings_slow80 += tab5_display_large_us >= 80000;
++                tab5_settings_slow100 += tab5_display_large_us > 100000;
++                tab5_settings_frames++;
++            }
+             tab5_display_large_frames++;
+         }
+         if (tab5_draw_timing) tab5_draw_timing(false);
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/display_diagnostics.c
++++ b/firmware/main/display_diagnostics.c
+@@ -126,6 +126,7 @@
+ extern volatile unsigned tab5_cache_hits,tab5_cache_builds,tab5_cache_bytes;
+ extern volatile unsigned tab5_native_cache_hits,tab5_native_cache_bytes;
+ extern volatile unsigned tab5_cache_snapshot_count,tab5_native_snapshot_count,tab5_cache_restart_count;
++extern volatile unsigned tab5_settings_frames, tab5_settings_total_us, tab5_settings_slow80, tab5_settings_slow100;
+ extern volatile unsigned tab5_display_large_frames,tab5_display_large_us,tab5_display_large_peak_us;
+ extern volatile unsigned tab5_display_large_total_ms,tab5_display_large_pixels,tab5_display_large_period_us;
+ extern volatile unsigned tab5_copy_choice,tab5_copy_baseline_us,tab5_copy_candidate_us;
+@@ -229,6 +230,9 @@
+     used=(unsigned)strlen(out);
+     if(used+1<size){out[used++]=',';crash_record_previous_runtime(out+used,size-used);}
+     used=(unsigned)strlen(out);
++    if (used < size) snprintf(out + used, size - used, ";ss,1,%u,%u,%u,%u",
++        tab5_settings_frames, tab5_settings_total_us, tab5_settings_slow80, tab5_settings_slow100);
++    used = (unsigned)strlen(out);
+     // Optional versioned suffix; preserve every earlier field and crash record.
+     if(used<size)snprintf(out+used,size-used,";ortho,1,%u,%u,%u,%u",tab5_orthogonal_calls,
+         tab5_orthogonal_pixels,tab5_orthogonal_us,tab5_orthogonal_peak_us);
