@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.40 - 2026-12-02
+
+### Windows and Apple Silicon Mac
+
+- **Reduce background activity while the bridge is idle.** Quotas collected through web sign-in for Chinese AI providers refresh about every 10 minutes. Manual refresh remains available, and the official API refresh interval is unchanged.
+- **Reduce repeat processing when syncing pets to the small display.** The bridge reuses the selected animation data and syncs the new animation when you switch pets.
+
+### Windows
+
+- **Release memory from idle quota browsers.** The bridge can release idle browser resources after collecting Zhipu and DeepSeek billing data. Sign-in pages stay open while you are using them.
+- **Reduce overhead when refreshing TAB5 status.** Task lists and status updates reuse recent data, and music polling slows down when idle.
+
 ## 0.6.39 - 2026-12-02
 
 ### Windows
