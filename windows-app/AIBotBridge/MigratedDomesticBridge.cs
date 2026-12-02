@@ -7,11 +7,10 @@ internal sealed class MigratedDomesticBridge : IDisposable
     private readonly MigratedDomestic.DomesticQuotaService _service = new();
     private readonly DomesticQuotaSnapshot? _fallback = new DomesticQuotaService().Snapshot;
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
-    private DateTimeOffset _nextRefresh;
-    private int _providerIndex;
+    private readonly WebQuotaSchedule _webSchedule = new();
     private DisplayPolicy? _monitorPolicy;
-    private string _monitorSelection = "";
-    private int _staleSeconds = 360;
+    private string[] _webProviders = [];
+    private string[] _apiProviders = [];
     private DateTimeOffset _nextApiRefresh;
     private static readonly string[] Providers = ["qwen", "kimi", "minimax", "deepseek", "zhipu", "stepfun", "baidu", "xiaomi"];
     internal Func<HashSet<string>>? DeviceProviders {get;set;}
@@ -20,7 +19,7 @@ internal sealed class MigratedDomesticBridge : IDisposable
     private static readonly JsonSerializerOptions DisplayJson = new() { IncludeFields = true };
     private readonly object _displayLock = new();
     private sealed record DisplayCache(DomesticQuotaSnapshot Value, MigratedDomestic.DomesticQuotaSnapshot Source,
-        bool XiaomiUsesApi, (long Data, long Settings, long Health) Version, int StaleSeconds,
+        bool XiaomiUsesApi, (long Data, long Settings, long Health) Version, string[] WebProviders,
         DateTimeOffset BuiltAt, DateTimeOffset ValidUntil);
     private DisplayCache? _display;
 
@@ -31,9 +30,9 @@ internal sealed class MigratedDomesticBridge : IDisposable
         lock (_displayLock)
         {
             var version = (_service.Revision, BridgeSettings.Revision, _service.RefreshHealth.Revision);
-            int staleSeconds = Volatile.Read(ref _staleSeconds);
+            var webProviders = Volatile.Read(ref _webProviders);
             var cache = _display;
-            if (cache is null || cache.Version != version || cache.StaleSeconds != staleSeconds ||
+            if (cache is null || cache.Version != version || cache.WebProviders != webProviders ||
                 now < cache.BuiltAt || now >= cache.ValidUntil)
             {
                 var settings = BridgeSettings.Load();
@@ -46,6 +45,7 @@ internal sealed class MigratedDomesticBridge : IDisposable
                 {
                     if (value is null || fallback is not null && fallback.UpdatedAt > value.UpdatedAt) value = fallback;
                     if (value is null) return null;
+                    int staleSeconds = WebQuotaSchedule.StaleSeconds(webProviders, value.Provider);
                     ExpireAt(value.UpdatedAt.AddSeconds(staleSeconds));
                     return DisplayState(value, healthKey, now, staleSeconds);
                 }
@@ -69,12 +69,12 @@ internal sealed class MigratedDomesticBridge : IDisposable
                     Pick(legacy.Kimi, _fallback?.Kimi), Pick(legacy.MiniMax, _fallback?.MiniMax),
                     Pick(deepSeek, healthKey: "deepseek-web"), Selected("zhipu", source.Zhipu, _fallback?.Zhipu),
                     Selected("stepfun", source.StepFun), Selected("baidu", source.Baidu), Pick(xiaomiWeb));
-                _display = cache = new(value, source, xiaomiApi, version, staleSeconds, now, validUntil);
+                _display = cache = new(value, source, xiaomiApi, version, webProviders, now, validUntil);
             }
             if (!cache.XiaomiUsesApi) return cache.Value;
             // Credential Manager can rotate a key outside the application.
             var api = _service.XiaomiApiDisplay(cache.Source, now);
-            return api is null ? cache.Value : cache.Value with { Xiaomi = DisplayState(api, "xiaomi", now, staleSeconds) };
+            return api is null ? cache.Value : cache.Value with { Xiaomi = DisplayState(api, "xiaomi", now, WebQuotaSchedule.ApiStaleSeconds) };
         }
     }
 
@@ -146,20 +146,18 @@ internal sealed class MigratedDomesticBridge : IDisposable
         if ((!current || DateTimeOffset.UtcNow >= _reviewPlanAt) && _checkingPlan is null && DateTimeOffset.UtcNow >= _retryPlanAt)
             _checkingPlan = Task.Run(() => CheckProviders(requested, paired, settings, data));
         if (!current) { _plan = null; return; }
-        var monitored = _plan!.Monitored;
-        var selection=string.Join(",",monitored.Order());
-        if(selection!=_monitorSelection) { _monitorSelection=selection; _nextRefresh=_nextApiRefresh=DateTimeOffset.MinValue; _providerIndex=0; }
-        var web=_plan.Web;
-        Volatile.Write(ref _staleSeconds, Math.Max(360,65*(web.Length+1)));
-        // Allow a full background refresh round and its capture timeout before notifying.
-        _service.RefreshHealth.WarningDelay=TimeSpan.FromSeconds(Math.Max(180,65*(web.Length+1)));
-        if (DateTimeOffset.UtcNow >= _nextApiRefresh) {
-            _nextApiRefresh = DateTimeOffset.UtcNow.AddMinutes(2);
+        var web = _plan!.Web;
+        if (!_webProviders.AsSpan().SequenceEqual(web)) Volatile.Write(ref _webProviders, web);
+        var now = DateTimeOffset.UtcNow;
+        if (!_apiProviders.AsSpan().SequenceEqual(_plan.Api)) {
+            _apiProviders = _plan.Api;
+            _nextApiRefresh = DateTimeOffset.MinValue;
+        }
+        if (now >= _nextApiRefresh) {
+            _nextApiRefresh = now.AddMinutes(2);
             foreach (var provider in _plan.Api) _service.Refresh(provider);
         }
-        if (DateTimeOffset.UtcNow < _nextRefresh || web.Length==0) return;
-        _nextRefresh = DateTimeOffset.UtcNow.AddSeconds(65);
-        _service.Refresh(web[_providerIndex++ % web.Length],webOnly:true);
+        if (_webSchedule.TakeDue(web, now) is { } due) _service.Refresh(due, webOnly: true);
     }
     internal void RefreshNow()
     {
@@ -167,25 +165,30 @@ internal sealed class MigratedDomesticBridge : IDisposable
         var plan = CheckProviders(Requested(_monitorPolicy ?? DisplayModes.Load(BridgeSettings.Load()), paired), paired, BridgeSettings.Revision, _service.Revision);
         foreach (var provider in plan.Api) _service.Refresh(provider,force:true);
         var web=plan.Web.FirstOrDefault();
-        if(web is not null) _service.Refresh(web,force:true,webOnly:true);
-        _nextRefresh=DateTimeOffset.UtcNow.AddSeconds(65);
+        if (web is not null) {
+            _webSchedule.Record(web, DateTimeOffset.UtcNow);
+            _service.Refresh(web,force:true,webOnly:true);
+        }
     }
     internal string? TakeRefreshWarning(DomesticQuotaSnapshot? snapshot)
     {
         if (_plan is null || snapshot is null) return null;
         var monitored = _plan.Monitored;
-        if(DateTimeOffset.UtcNow-_startedAt > TimeSpan.FromSeconds(Volatile.Read(ref _staleSeconds))) {
+        var uptime = DateTimeOffset.UtcNow - _startedAt;
+        if (uptime.TotalSeconds >= WebQuotaSchedule.ApiStaleSeconds) {
             var s=snapshot;
             foreach(var q in new[]{s.Alibaba,s.Kimi,s.MiniMax,s.DeepSeek,s.Zhipu,s.StepFun,s.Baidu,s.Xiaomi}) {
                 if(q is null) continue;
                 var provider=q.Provider=="alibaba"?"qwen":q.Provider;
                 var healthKey=provider=="deepseek"?"deepseek-web":provider;
-                if(monitored.Contains(provider) && q.Stale && !_service.RefreshHealth.Failed(healthKey)) _service.RefreshHealth.Fail(healthKey,
+                if(monitored.Contains(provider) && q.Stale && uptime.TotalSeconds >= WebQuotaSchedule.StaleSeconds(_plan.Web, provider) && !_service.RefreshHealth.Failed(healthKey)) _service.RefreshHealth.Fail(healthKey,
                     $"{MigratedDomestic.DomesticProviderCatalog.All.First(p=>p.Id==provider).Name} 额度暂未更新，正在自动重试并显示旧数据。可打开国产模型额度设置查看详情。");
             }
         }
         return _service.RefreshHealth.TakeWarning(provider => monitored.Contains(provider)
-            || provider=="deepseek-web" && monitored.Contains("deepseek"));
+            || provider=="deepseek-web" && monitored.Contains("deepseek"),
+            provider => provider == "deepseek-web" || provider != "deepseek" && _plan.Web.Contains(provider)
+                ? TimeSpan.FromSeconds(WebQuotaSchedule.WebStaleSeconds) : _service.RefreshHealth.WarningDelay);
     }
     internal void OpenAuthorization(string provider = "qwen") => _service.OpenAuthorization(provider);
     internal void ApplyCapturedResponse(string provider, string json)

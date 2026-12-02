@@ -57,9 +57,9 @@ internal static class Tab5Protocol
         packet.CopyTo(frame,4); return frame;
     }
     internal static byte[] Snapshot(StatusSnapshot snapshot, string id, string session, long sequence, object? resource=null, string?[]? assetIds=null, object? codexTasks=null, object? ota=null, object? connectionHealth=null, object? claudeSession=null, object? claudeTasks=null, Func<long?>? inputClock=null) =>
-        CaptureStatusEncoder(snapshot,id,session,sequence,assetIds,ota,connectionHealth,claudeSession,inputClock)(resource,codexTasks,claudeTasks);
+        JsonSerializer.SerializeToUtf8Bytes(CaptureStatus(snapshot,id,session,sequence,assetIds,ota,connectionHealth,claudeSession,inputClock)(resource,codexTasks,claudeTasks),StatusJson);
 
-    internal static Func<object?,object?,object?,byte[]> CaptureStatusEncoder(StatusSnapshot snapshot,string id,string session,long sequence,
+    internal static Func<object?,object?,object?,object> CaptureStatus(StatusSnapshot snapshot,string id,string session,long sequence,
         string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock)
     {
         // Every capacity variant of one publication carries the same sampled state.
@@ -72,14 +72,14 @@ internal static class Tab5Protocol
         var agenda=AgendaStore.Shared.Summary();
         var quotaDetails=Tab5Details.Quotas(snapshot);
         var quotaTrend=Tab5QuotaTrend.Snapshot();
-        return (resource,codexTasks,claudeTasks)=>JsonSerializer.SerializeToUtf8Bytes(new {
+        return (resource,codexTasks,claudeTasks)=>new {
             version=1, type="tab5_status", deviceId=id, session, sequence,
             data=new { aiDialogueVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
                 snapshot.Codex,snapshot.Claude,
                 pcInput,quotas,snapshot.Weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
                 snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,claudeSession,claudeTasks,ota,connectionHealth,
                 calendar,agenda,quotaDetails,quotaTrend }
-        },StatusJson);
+        };
     }
     private static object? SummaryQuota(ProviderQuotaSnapshot? quota,bool codex=false)=>quota is null?null:new {
         PrimaryPercent=!codex||Tab5Details.CodexHasFiveHour(quota.Plan)?quota.PrimaryPercent:null,quota.WeeklyPercent,quota.Stale};

@@ -282,6 +282,7 @@ internal sealed partial class Tab5Service : IDisposable
     private long _musicPublishedAt, _snapshotAt;
     private int _publicationRequested;
     private static readonly int[] StatusTaskLimits = [80,64,56,48,40,32,24,16,8,2];
+    private System.Buffers.ArrayBufferWriter<byte>? _statusScratch;
     internal void Publish(StatusSnapshot snapshot) => Publish(snapshot,false);
     private void Publish(StatusSnapshot snapshot,bool reuseSample)
     {
@@ -303,30 +304,40 @@ internal sealed partial class Tab5Service : IDisposable
         if(claudeSession is not null){claudeSession["readBinding"]=readBinding;claudeSession["repliesEnabled"]=ClaudeReplies.IsEnabled;if((bound?.SessionId??(safeTitle?observed?.Id:null)) is {} selected)claudeSession["taskId"]=ClaudeWorkspace.Alias(selected);}
         if(bound is not null)snapshot=snapshot with {Claude=bound.Tool with {TokensToday=snapshot.Claude.TokensToday,AgeSeconds=Math.Max(0,(long)(snapshot.CapturedAt-bound.Activity).TotalSeconds)},DomesticActivity=null};
         int maximum=Volatile.Read(ref _statusMaximum),budget=Tab5StatusCapacity.Budget(maximum);
-        var codexProjection=_codexTasks.CaptureProjection();
+        var codexProjection=_codexTasks.CaptureProjection(StatusTaskLimits[0]);
         object? ClaudeProjection(int limit)=>ClaudeWorkspace.Snapshot(limit,claudeSession?.GetValueOrDefault("taskId") as string,pairing.DeviceId);
-        var encode=Tab5Protocol.CaptureStatusEncoder(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock);
+        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock);
         int level=0;
         var codex=codexProjection(StatusTaskLimits[level]);
         var claude=ClaudeProjection(64);
-        var candidate=encode(resource,codex,claude);
-        int initialBytes=candidate.Length;
+        // Scratch belongs to the serialized publisher. Only accepted frames escape to transport readers.
+        var scratch = _statusScratch ??= new(16 * 1024);
+        using var writer = new Utf8JsonWriter(scratch, new JsonWriterOptions { Encoder = Tab5Protocol.StatusJson.Encoder });
+        void EncodeCandidate() {
+            scratch.ResetWrittenCount();
+            writer.Reset(scratch);
+            JsonSerializer.Serialize(writer, status(resource, codex, claude), Tab5Protocol.StatusJson);
+            writer.Flush();
+            if (scratch.Capacity > 2 * Tab5Protocol.MaximumStatusFrame) _statusScratch = null;
+        }
+        EncodeCandidate();
+        int initialBytes=scratch.WrittenCount;
         byte[] Fit(int cap,byte[]? prior,out bool degraded,out string[] deferredFields) {
             int target=Tab5StatusCapacity.Budget(cap);
-            if(candidate.Length>target && resource is not null) {
+            if(scratch.WrittenCount>target && resource is not null) {
                 resource=null;
-                candidate=encode(null,codex,claude);
+                EncodeCandidate();
             }
             // A candidate that exceeded the larger capacity also exceeds the smaller one.
-            while(candidate.Length>target && level+1<StatusTaskLimits.Length) {
+            while(scratch.WrittenCount>target && level+1<StatusTaskLimits.Length) {
                 int limit=StatusTaskLimits[++level];
                 codex=codexProjection(limit);
                 if(limit<64)claude=ClaudeProjection(limit);
-                candidate=encode(null,codex,claude);
+                EncodeCandidate();
             }
-            degraded=candidate.Length>target;
+            degraded=scratch.WrittenCount>target;
             deferredFields=[];
-            return degraded?Tab5StatusRecovery.Build(candidate,prior,out deferredFields,cap):candidate;
+            return degraded?Tab5StatusRecovery.Build(scratch.WrittenSpan,prior,out deferredFields,cap):scratch.WrittenSpan.ToArray();
         }
         var previous=Volatile.Read(ref _publishedStatus);
         var frame=Fit(maximum,previous?.Frame,out bool degraded,out var skipped);

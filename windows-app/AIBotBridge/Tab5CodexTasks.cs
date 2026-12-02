@@ -399,9 +399,9 @@ internal sealed class Tab5CodexTasks : IDisposable
     internal static Tab5CodexTask? SelectOverview(IEnumerable<Tab5CodexTask> catalog,IReadOnlyDictionary<string,CodexLifecycleTracker.TaskActivity> activity)=>
         catalog.OrderByDescending(t=>CodexCompanionActivity.Priority(activity.GetValueOrDefault(t.Id)))
             .ThenByDescending(t=>Math.Max(t.UpdatedAt,activity.GetValueOrDefault(t.Id)?.UpdatedAt??0)).FirstOrDefault();
-    internal object SnapshotLimited(int taskLimit)=>CaptureProjection()(taskLimit);
+    internal object SnapshotLimited(int taskLimit)=>CaptureProjection(taskLimit)(taskLimit);
     // Capture disk/catalog and read state once; size retries only project this sample.
-    internal Func<int,object> CaptureProjection()
+    internal Func<int,object> CaptureProjection(int maximumTasks)
     {
         var (catalog,fresh) = _displayCatalog.Observe(_displayScan());
         var activity=SessionActivityReader.TaskActivities.GroupBy(a=>a.Id).ToDictionary(g=>g.Key,g=>g.MaxBy(a=>a.UpdatedAt)!);
@@ -424,25 +424,28 @@ internal sealed class Tab5CodexTasks : IDisposable
         var receipts=_receipts.ToArray().ToDictionary(p=>p.Key,p=>p.Value);
         var draft=Volatile.Read(ref _draftView);var control=fresh?Volatile.Read(ref _control):null;
         if(view is not null&&viewed is not null)responses[viewed]=view.Text;
+        var ranked = Tab5TaskPins.Rank(catalog, overview?.Id, viewed, ready.Keys.ToHashSet()).Take(maximumTasks)
+            .Select(task => CodexCompanionActivity.Project(task, activity.GetValueOrDefault(task.Id))).ToArray();
+        var overviewTask = overview is null ? null : CodexCompanionActivity.Project(overview, activity.GetValueOrDefault(overview.Id));
         return taskLimit => {
         // Under transport pressure retain each project plus the viewed task first.
-        var selected=Tab5TaskPins.Select(catalog,taskLimit,overview?.Id,viewed,ready.Keys.ToHashSet());
+        var selected=Tab5TaskPins.ForDisplay(ranked, taskLimit);
         var counts=selected.GroupBy(t=>t.ProjectId).ToDictionary(g=>g.Key,g=>g.Count());
         var positions=new Dictionary<string,int>();
         var tasks=selected.Select(task=>{
             int position=positions.GetValueOrDefault(task.ProjectId);positions[task.ProjectId]=position+1;
             int page=position/Tab5CodexCatalog.PageSize,total=(counts[task.ProjectId]+Tab5CodexCatalog.PageSize-1)/Tab5CodexCatalog.PageSize;
-            var projected=CodexCompanionActivity.Project(task,activity.GetValueOrDefault(task.Id));
-            return projected with {
+            if (total == 1) return task;
+            return task with {
                 ProjectId=page==0?task.ProjectId:Tab5GitProject.Id(task.ProjectId+":page:"+page),
-                Folder=total>1?$"{page+1}/{total} · {task.Folder}":task.Folder
+                Folder=$"{page+1}/{total} · {task.Folder}"
             };
         }).ToArray();
         var taskIds=tasks.Select(t=>t.Id).ToHashSet();
         var projects = tasks.GroupBy(t => t.ProjectId).OrderByDescending(g => g.Max(t => t.UpdatedAt))
             .ThenBy(g => g.Min(t => t.ProjectOrder))
             .Select(g => new { id = g.Key, name = g.First().Folder }).ToArray();
-        return new { projects, tasks, overviewTask=overview is null?null:CodexCompanionActivity.Project(overview,activity.GetValueOrDefault(overview.Id)), draftView=draft,control,
+        return new { projects, tasks, overviewTask, draftView=draft,control,
             replyView=view is null?null:new {taskId=viewed,turnId=view.TurnId,page=view.Page,pageCount=view.PageCount,hasText=view.HasText,history=viewHistory,hasPrevious=viewPrevious,hasNext=viewNext,startedAt=view.StartedAt,startedLabel=view.StartedAt>0?DateTimeOffset.FromUnixTimeSeconds(view.StartedAt).ToLocalTime().ToString("MM-dd HH:mm"):"",state=view.State},
             repliesReady = tasks.Where(t=>ready.ContainsKey(t.Id)).Take(80).ToDictionary(t=>t.Id,t=>ready[t.Id]),
             // Shrinking the catalog must also shrink its per-task maps. Keep

@@ -16,6 +16,22 @@ internal static class DomesticQuotaCycleSelfTest
     internal static void Run()
     {
         static void Check(bool ok,string message) {if(!ok)throw new InvalidOperationException(message);}
+        var schedule = new WebQuotaSchedule();
+        string[] providers = ["zhipu", "deepseek", "qwen", "kimi", "minimax", "xiaomi", "stepfun", "baidu"];
+        var start = DateTimeOffset.UnixEpoch;
+        for (int round = 0; round < 2; round++) {
+            for (int index = 0; index < providers.Length; index++) {
+                var due = start.AddSeconds(round * 600 + index * 65);
+                Check(round == 0 && index == 0 || schedule.TakeDue(providers, due.AddSeconds(-1)) is null,
+                    "Web providers wait for their slot");
+                Check(schedule.TakeDue(providers, due) == providers[index], "Each provider refreshes once per ten minutes");
+            }
+        }
+        schedule.Record("deepseek", start.AddSeconds(1199));
+        Check(schedule.TakeDue(["deepseek"], start.AddSeconds(1798)) is null &&
+            schedule.TakeDue(["deepseek"], start.AddSeconds(1799)) == "deepseek", "Manual refresh advances only that source");
+        Check(WebQuotaSchedule.StaleSeconds(providers, "alibaba") > 660 &&
+            WebQuotaSchedule.StaleSeconds(["zhipu"], "kimi") == 360, "Web capture grace is separate from API freshness");
         const string expandedMini="""{"model_remains":[{"model_name":"video","current_weekly_total_percent":0,"current_weekly_used_percent":0},{"model_name":"general","current_interval_total_percent":"200%","current_interval_used_percent":120,"current_weekly_total_percent":150,"current_weekly_used_percent":30,"end_time":1793512800000,"weekly_end_time":"1794103200000","remains_time":1000,"weekly_remains_time":1000}]}""";
         var expectedShort=DateTimeOffset.FromUnixTimeMilliseconds(1793512800000);
         var expectedWeek=DateTimeOffset.FromUnixTimeMilliseconds(1794103200000);
