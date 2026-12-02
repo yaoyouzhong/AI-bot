@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.39",
-      "tag": "v1.0.48",
-      "file": "AI-bot-bridge-v0.6.39-windows-x64-setup.exe",
-      "size": 32204370,
-      "sha256": "205d7208dc6d7df0f8d281551bb13c671eca251e4d300729f958fa80f39a10d1"
+      "version": "0.6.40",
+      "tag": "v1.0.49",
+      "file": "AI-bot-bridge-v0.6.40-windows-x64-setup.exe",
+      "size": 32228066,
+      "sha256": "d393f55f003c73427a7df0b35cc82a15f5c924a468f308dba7a410986313335f"
     },
     "macos": {
-      "version": "0.6.39",
-      "tag": "v1.0.48",
-      "file": "AI-bot-bridge-v0.6.39-macos-arm64.zip",
-      "size": 20054146,
-      "sha256": "fe53c1189cebd2b0907bcb3ef8742423dfcbad6f4bf502c97fd30856fdff2080"
+      "version": "0.6.40",
+      "tag": "v1.0.49",
+      "file": "AI-bot-bridge-v0.6.40-macos-arm64.zip",
+      "size": 20063648,
+      "sha256": "5985aa5370e828442267a011861b133584dc5dc5489a25a839ccdc68bb71dc1c"
     },
     "esp8266": {
       "version": "0.5.8",
