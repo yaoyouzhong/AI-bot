@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file.
 - **Keep one bridge entry in Start.** The old firmware flashing shortcut is removed. ESP8266 flashing remains available inside the bridge app.
 - **Reduce background disk reads.** The bridge reuses recent quota data and reads new entries in Codex and Claude session logs when updating usage totals.
 
+### Apple Silicon Mac
+
+- **Reduce repeated reads when updating session usage.** Usage totals update as new Codex and Claude log entries arrive. If a log is temporarily unreadable, the bridge keeps the last complete result and resumes updating once the log is readable.
+
 ## 0.6.38 - 2026-12-01
 
 ### Windows
