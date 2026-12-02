@@ -110,3 +110,49 @@ final class MigrationTests: XCTestCase {
         XCTAssertFalse(MacGalleryService.allowed(URL(string:"https://assets.petdex.dev.evil.invalid/a.webp")!))
     }
 }
+
+extension MigrationTests {
+    func testRepeatedTaskCatalogReadsReuseLastBackgroundSample() {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:directory) }
+        let store = MacTab5PrivateStore(root:directory,key:{Data(repeating:1,count:32)})
+        let first = UUID().uuidString.lowercased(), second = UUID().uuidString.lowercased()
+        var current = first, scans = 0
+        let catalog = MacTab5Codex(store:store,enabled:{true},sendEnabled:{false},call:{ method,_ in
+            guard method == "thread/list" else { return [:] }
+            scans += 1
+            return ["data":[["id":current,"cwd":"/fixture","name":"Fixture"]]]
+        })
+        XCTAssertTrue(catalog.taskCatalog().isEmpty)
+        XCTAssertEqual(scans,0)
+        catalog.refresh()
+        XCTAssertEqual(catalog.taskCatalog().first?["id"] as? String,first)
+        let initialScans = scans
+        current = second
+        for _ in 0..<100 {
+            XCTAssertEqual(catalog.taskCatalog().first?["id"] as? String,first)
+        }
+        XCTAssertEqual(scans,initialScans)
+        catalog.refresh()
+        XCTAssertGreaterThan(scans,initialScans)
+        XCTAssertEqual(catalog.taskCatalog().first?["id"] as? String,second)
+    }
+
+    func testHealthProjectionHonorsCurrentSwitchWithoutChangingSystemMetrics() throws {
+        // Do not change the user's actual monitoring preferences.
+        let suite = "health-projection-"+UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let store = MacDataStore(defaults:defaults), now = Date()
+        let metrics = SystemMetricsSnapshot(cpuPercent:20,memoryPercent:40,uploadBytesPerSecond:10,
+            downloadBytesPerSecond:20,updatedAt:now,pressureObservedAt:now)
+        store.update(systemMetrics:metrics)
+        let monitor = MacRuntimeHealth()
+        let enabled = MacRuntimePreferences.current.enabled
+        let result = monitor.snapshot(metrics:store.snapshot(now:now).systemMetrics,now:now,
+            logicalProcessors:8,codexEnabled:false,desktopObserved:false)
+        XCTAssertEqual(result != nil,enabled)
+        XCTAssertEqual(store.snapshot(now:now).systemMetrics?.cpuPercent,20)
+        XCTAssertEqual(store.snapshot(now:now).systemMetrics?.memoryPercent,40)
+    }
+}
