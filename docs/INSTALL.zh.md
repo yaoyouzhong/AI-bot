@@ -2,7 +2,7 @@
 
 第一次安装？请先按[首次安装图文指南](FIRST-INSTALL.zh.md)逐步操作。
 
-适用于 **Windows 桥接 0.6.38、Mac 桥接 0.6.37、TAB5 325、ESP8266 0.5.8**，说明更新于 2026-12-01。Windows 与 Apple Silicon Mac 均支持两类设备。
+适用于 **Windows 桥接 0.6.39、Mac 桥接 0.6.39、TAB5 326、ESP8266 0.5.8**，说明更新于 2026-12-02。Windows 与 Apple Silicon Mac 均支持两类设备。
 
 天气来源提供相应数据时，可在 TAB5 查看 PM2.5 单项等级。气压趋势需要积累同地点、同来源、同口径的观测。
 
@@ -23,19 +23,19 @@ Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择�
 
 | 你要做什么 | 下载什么 |
 | --- | --- |
-| Windows 安装应用 | [Windows 安装器](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.47/AI-bot-bridge-v0.6.38-windows-x64-setup.exe) |
-| Mac 安装应用（macOS 13+、M 系列芯片） | [Mac 应用 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-bridge-v0.6.37-macos-arm64.zip) |
+| Windows 安装应用 | [Windows 安装器](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.48/AI-bot-bridge-v0.6.39-windows-x64-setup.exe) |
+| Mac 安装应用（macOS 13+、M 系列芯片） | [Mac 应用 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.48/AI-bot-bridge-v0.6.39-macos-arm64.zip) |
 | ESP8266 首刷或更新 | [ESP8266 精简刷机 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) |
-| TAB5 从出厂系统首次安装 | [TAB5 首刷 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-tab5-0.2.325-ui-first-install.zip) |
-| TAB5 已安装 AI-bot，更新固件 | [TAB5 升级 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/AI-bot-tab5-0.2.325-ui-upgrade.zip) |
+| TAB5 从出厂系统首次安装 | [TAB5 首刷 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.48/AI-bot-tab5-0.2.326-ui-first-install.zip) |
+| TAB5 已安装 AI-bot，更新固件 | [TAB5 升级 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.48/AI-bot-tab5-0.2.326-ui-upgrade.zip) |
 
-**TAB5 首刷版本是 325。** Windows 首刷会自动下载。手动首刷可直接选择 ZIP；升级包先解压，再选里面的 `aibot_tab5.bin`，同目录保留 `aibot_tab5.bin.notes.json`。两种硬件的固件不可互换；GitHub 的 Source code 不是刷机文件。
+**TAB5 首刷版本是 326。** Windows 首刷会自动下载。手动首刷可直接选择 ZIP；升级包先解压，再选里面的 `aibot_tab5.bin`，同目录保留 `aibot_tab5.bin.notes.json`。两种硬件的固件不可互换；GitHub 的 Source code 不是刷机文件。
 
 桥接、ESP8266 和 TAB5 分别更新，版本号可以不同；以后只升级更新说明要求的部分，无需每次一起刷机。
 
 后续更新从「设备中心 → 桥接设置 → 软件固件」进入。有更新时，卡片右上角显示绿底白箭头。选中组件后点「一键升级」。[完整升级步骤](UPDATES.md)。名画／书法是可选的[独立图库](GALLERY-PACKS.md)，不下载也可使用其他功能。
 
-从 Windows 0.6.29 和 Mac 0.6.31 起，桥接会先下载并校验安装包。在 Windows 0.6.38 中点「立即安装」，较早版本和 Mac 点「安装并重启」。完成后应用会自动重开。点「稍后」可继续使用，下次更新同一版本时可复用已校验的下载。
+从 Windows 0.6.29 和 Mac 0.6.31 起，桥接会先下载并校验安装包。在 Windows 0.6.38 及新版中点「立即安装」，较早版本和 Mac 点「安装并重启」。完成后应用会自动重开。点「稍后」可继续使用，下次更新同一版本时可复用已校验的下载。
 
 <img src="assets/screens/windows-desktop-upgrade-0638.png" width="480" alt="Windows 更新确认窗口，提供稍后和立即安装两个选项">
 
@@ -43,7 +43,7 @@ Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择�
 
 ### Windows 安装
 
-1. 运行 Windows 安装器，通常保留默认位置。安装器未签名，请先确认文件来自本项目下载入口。覆盖升级时选择原安装位置，向导会自动请求正在运行的 AI-bot 正常退出，并在安装完成后重新启动。
+1. Windows 安装器未签名。核对下载来源后运行安装器并确认管理员提示。AI-bot 0.6.39 起统一安装到 `C:\Program Files\AI-bot\`。升级时会自动退出并重启 AI-bot。
 2. 按“检查运行环境”页继续。缺少 .NET 8 桌面运行时或 WebView2 时会联网补装，已有组件会跳过；下载慢时查看下载进度，失败可按提示重试。
 3. 首次安装会尝试配置电脑解锁组件，可能请求管理员许可。取消或配置失败时，仍可启动 AI-bot，并在 **TAB5 → 电脑控制 → 一键解锁设置** 中保存并重试。覆盖升级保留已有解锁设置。安装向导无需填写 Windows PIN 或密码。
 4. 启动 AI-bot。没有设备时会自动打开设备中心；窗口关闭后，点右下角托盘 AI-bot 图标即可再次打开。已有小屏时单击可能打开预览，可右键选择 **设备中心**。
@@ -107,8 +107,8 @@ Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择�
 
 日常检查新版请从 **设备中心 → 桥接设置 → 软件固件** 进入。以下步骤用于手动安装已下载的升级包。
 
-1. **解压并打开升级页。** 完整解压 `AI-bot-tab5-0.2.325-ui-upgrade.zip`。设备中心选中 TAB5 → **连接设置 → 固件升级**，保持有效连接和供电。
-2. **提供固件。** 点 **选择固件…**，选解压后的 `aibot_tab5.bin`，同目录保留更新说明文件；核对版本 **325** 与更新说明，确认提供。
+1. **解压并打开升级页。** 完整解压 `AI-bot-tab5-0.2.326-ui-upgrade.zip`。设备中心选中 TAB5 → **连接设置 → 固件升级**，保持有效连接和供电。
+2. **提供固件。** 点 **选择固件…**，选解压后的 `aibot_tab5.bin`，同目录保留更新说明文件；核对版本 **326** 与更新说明，确认提供。
 
 ![图 6：TAB5 固件升级界面示例；升级完成后在状态旁点“核验启动”](assets/screens/tab5-upgrade.png)
 
@@ -186,7 +186,7 @@ TAB5 需要无线时，在 **连接设置 → Wi-Fi** 保存网络并确认有�
 
 备份保存在 `%LOCALAPPDATA%\AI-bot\device-backups\`，TAB5 的 `.bin` 和 `.bin.json` 一起保留；备份可能包含私人设置，不公开上传。USB 偶发中断仍有历史记录，失败先保留错误，不把重试成功理解为已修复。
 
-使用对应发布页的 SHA-256 清单核对下载完整性。[Windows](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.47/SHA256SUMS.txt) · [Mac](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) · [TAB5](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.46/SHA256SUMS.txt) · [名画与书法](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) · [ESP8266 精简包](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) · [TAB5 开发者源码](../tab5/) · [许可范围](TAB5-LICENSE-SCOPE.md)
+使用对应发布页的 SHA-256 清单核对下载完整性。[Windows](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.48/SHA256SUMS.txt) · [Mac](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.48/SHA256SUMS.txt) · [TAB5](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.48/SHA256SUMS.txt) · [名画与书法](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) · [ESP8266 精简包](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) · [TAB5 开发者源码](../tab5/) · [许可范围](TAB5-LICENSE-SCOPE.md)
 
 ## 日常功能与更新说明
 
@@ -204,7 +204,7 @@ TAB5 需要无线时，在 **连接设置 → Wi-Fi** 保存网络并确认有�
 
 For current per-component downloads and platform-specific first-install steps, see the [English quick start](QUICKSTART.en.md).
 
-1. **Install the app.** On Windows, keep the default installation path unless needed. For an upgrade, keep the current path. Setup closes a running AI-bot gracefully and starts it again after installing. Setup downloads missing .NET 8 Desktop Runtime / WebView2 components and skips existing ones. First-time installation attempts to configure the unlock components and may request administrator approval. If setup cannot configure unlock, you can still start AI-bot and retry in Computer Control. Upgrades keep existing unlock settings. On Mac, extract the ZIP into Applications. The current Apple Silicon app uses a fixed self-signed certificate and is not Apple-notarized. If AI-bot is already installed, use One-Click Update from Software/Firmware. The first switch from an older signing identity may require renewed permission; later in-app updates signed with the same certificate retain Accessibility permission. Verify the official ZIP checksum before installing. If macOS blocks the first launch, follow [Apple's opening guidance](https://support.apple.com/102445) and select **Open Anyway** in **System Settings → Privacy & Security**. Grant the permissions requested by the features you use. Intel is unverified.
+1. **Install the app.** On Windows, verify the download and approve the administrator prompt. Since 0.6.39, AI-bot installs to `C:\Program Files\AI-bot\`. Setup closes a running AI-bot gracefully and starts it again after installing. Setup downloads missing .NET 8 Desktop Runtime / WebView2 components and skips existing ones. First-time installation attempts to configure the unlock components and may request administrator approval. If setup cannot configure unlock, you can still start AI-bot and retry in Computer Control. Upgrades keep existing unlock settings. On Mac, extract the ZIP into Applications. The current Apple Silicon app uses a fixed self-signed certificate and is not Apple-notarized. If AI-bot is already installed, use One-Click Update from Software/Firmware. The first switch from an older signing identity may require renewed permission; later in-app updates signed with the same certificate retain Accessibility permission. Verify the official ZIP checksum before installing. If macOS blocks the first launch, follow [Apple's opening guidance](https://support.apple.com/102445) and select **Open Anyway** in **System Settings → Privacy & Security**. Grant the permissions requested by the features you use. Intel is unverified.
 2. **Connect with a USB data cable.** On Windows, Device Center opens on first launch. Choose **Add Your First Device**, select the model and confirm your USB device. Refresh the list if the device is missing. On Mac, open Device Center from the menu bar and choose **Add Device**.
 3. **Choose the next action.** If AI-bot is already installed on the device, select **Connect a device with AI-bot** on Windows. If AI-bot is installed only on the computer, select **Install AI-bot on the device**. Connect USB. For TAB5, hold RESET until the green light flashes quickly. Select **Install AI-bot** and confirm the write. After verification, press RESET briefly on TAB5 or wait for the ESP8266 to start. Select **Verify and Add** when the device is ready. [Illustrated steps for both devices](FIRST-INSTALL.zh.md#windows-first-device)
 4. **Check the result.** The device appears in Device Center as online, USB shows as connected, and the clock on the device updates.

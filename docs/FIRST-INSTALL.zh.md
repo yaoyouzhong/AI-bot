@@ -2,7 +2,7 @@
 
 [下载中心](../DOWNLOADS.md) · [English quick start](QUICKSTART.en.md) · [升级与排错](INSTALL.zh.md#troubleshooting)
 
-适用于 Windows 桥接 0.6.38、Mac 桥接 0.6.37、TAB5 325 和 ESP8266 0.5.8。准备电脑、设备和一根 **USB 数据线**。首次接入只需 USB，账号、Wi-Fi 和语音可稍后配置。
+适用于 Windows 桥接 0.6.39、Mac 桥接 0.6.39、TAB5 326 和 ESP8266 0.5.8。准备电脑、设备和一根 **USB 数据线**。首次接入只需 USB，账号、Wi-Fi 和语音可稍后配置。
 
 ## 1. 安装电脑桥接
 
