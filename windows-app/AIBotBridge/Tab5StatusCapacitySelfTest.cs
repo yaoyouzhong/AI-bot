@@ -31,7 +31,8 @@ internal static class Tab5StatusCapacitySelfTest
             using(var malformed=JsonDocument.Parse("{\"version\":\"1\",\"type\":7}"))
                 Check(Tab5StatusCapacity.FromUsbHello(malformed.RootElement,pair.DeviceId)==32768,"malformed USB hello safely stays legacy");
             using var tasks=new Tab5CodexTasks((_,_,_)=>Task.FromResult(default(JsonElement)),()=>[]);
-            using var service=new Tab5Service(store,tasks);
+            long inputReads=0;
+            using var service=new Tab5Service(store,tasks){DiagnosticInputClock=()=>++inputReads};
             var now=DateTimeOffset.UtcNow;
             var health=new RuntimeHealthSnapshot("capacity",1,now,[new("vpn","网络","error","测试","", "检查连接",now)],[]);
             var normal=new StatusSnapshot(1,"12:00:00",now.ToUnixTimeSeconds(),28800,now,new("idle",0),new("idle",0),RuntimeHealth:health);
@@ -42,8 +43,15 @@ internal static class Tab5StatusCapacitySelfTest
             Check(service.CurrentFrame!.Length+28<=32768,"another device cannot enable expanded state");
             service.ObserveFirmware(pair.DeviceId,"0.2.198-ui");
             Check(service.CurrentFrame!.Length<=32740,"capability observation does not build on transport thread");
+            long beforePublish=inputReads;
             service.RefreshPublication();
             byte[] full=service.CurrentFrame!;
+            using(var legacy=JsonDocument.Parse(service.CurrentFrameForMaximum(32768)!))
+            using(var expanded=JsonDocument.Parse(full)) {
+                long Input(JsonDocument doc)=>doc.RootElement.GetProperty("data").GetProperty("pcInput").GetProperty("lastInputTickMs").GetInt64();
+                Check(inputReads==beforePublish+1 && Input(legacy)==inputReads && Input(expanded)==inputReads,
+                    "legacy and expanded publications must carry the same fresh PC input sample");
+            }
             Check(full.Length>32740&&full.Length+28<=49152,"new firmware keeps complete state within 48 KiB target");
             using(var state=JsonDocument.Parse(full))Check(state.RootElement.GetProperty("data").GetProperty("runtimeHealth").GetProperty("checks")[0].GetProperty("detail").GetString()!.Length==35000,"large detail preserved");
             for(int channel=0;channel<3;channel++) {

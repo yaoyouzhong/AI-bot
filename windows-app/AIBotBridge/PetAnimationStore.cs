@@ -6,6 +6,7 @@ internal sealed class PetAnimationStore
     private readonly object _sync = new();
     private PetAnimation? _animation;
     private ResourcePayload? _resource;
+    private IReadOnlyList<ResourcePayload>? _slotResources;
     private readonly Dictionary<string, PetAnimation> _legacy = new();
     private readonly Dictionary<string, PetAnimation> _selected = new();
     private readonly string _directory;
@@ -66,7 +67,7 @@ internal sealed class PetAnimationStore
                 {
                     if (source.Store.ContainsKey(owner)) continue;
                     var name = Path.GetFileName(source.Path);
-                    try { source.Store[owner] = PetAnimation.Decode(File.ReadAllBytes(source.Path)); _loadErrors.Remove(name); }
+                    try { source.Store[owner] = PetAnimation.Decode(File.ReadAllBytes(source.Path)); _slotResources = null; _loadErrors.Remove(name); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                     { _loadErrors[name] = ex.GetType().Name; }
                 }
@@ -104,6 +105,7 @@ internal sealed class PetAnimationStore
             File.WriteAllBytes(path + ".tmp", bytes);
             File.Move(path + ".tmp", path, true);
             _selected[owner] = animation;
+            _slotResources = null;
             _clocks.Remove(owner);
         }
     }
@@ -129,22 +131,28 @@ internal sealed class PetAnimationStore
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path + ".tmp", animation.Encode());
         File.Move(path + ".tmp", path, true);
-        lock (_sync) _legacy[owner] = animation;
+        lock (_sync) { _legacy[owner] = animation; _slotResources = null; }
     }
     internal IReadOnlyList<ResourcePayload> AllResources()
     {
         lock (_sync)
         {
-            var result = new List<ResourcePayload>();
+            if (_slotResources is not null) return _slotResources;
+            var result = new List<ResourcePayload>(2);
             foreach (var owner in new[] { "claude", "codex" })
             {
                 var animation = Selection(owner);
                 if (animation is null) continue;
-                var bytes = animation.Encode();
-                result.Add(new(owner == "claude" ? BinaryResourceKind.ClaudePetAnimation : BinaryResourceKind.CodexPetAnimation,
-                    unchecked((int)BinaryResourceProtocol.Crc32(bytes)), bytes));
+                var kind = owner == "claude" ? BinaryResourceKind.ClaudePetAnimation : BinaryResourceKind.CodexPetAnimation;
+                if (ReferenceEquals(animation, _animation) && _resource is not null)
+                    result.Add(_resource with { Kind = kind });
+                else
+                {
+                    var bytes = animation.Encode();
+                    result.Add(new(kind, unchecked((int)BinaryResourceProtocol.Crc32(bytes)), bytes));
+                }
             }
-            return result;
+            return _slotResources = result.AsReadOnly();
         }
     }
     internal void Save(PetAnimation animation)
@@ -159,7 +167,7 @@ internal sealed class PetAnimationStore
     private void Set(PetAnimation animation)
     {
         var bytes = animation.Encode();
-        lock (_sync) { _animation = animation; _resource = new(BinaryResourceKind.PetAnimation, unchecked((int)BinaryResourceProtocol.Crc32(bytes)), bytes); }
+        lock (_sync) { _animation = animation; _resource = new(BinaryResourceKind.PetAnimation, unchecked((int)BinaryResourceProtocol.Crc32(bytes)), bytes); _slotResources = null; }
     }
     internal IReadOnlyList<ResourcePayload> Resources { get { lock (_sync) return _resource is null ? [] : [_resource]; } }
     internal bool Draw(Graphics graphics, int x, int y, string owner = "codex", bool animate = true)

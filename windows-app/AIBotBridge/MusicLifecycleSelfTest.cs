@@ -78,6 +78,14 @@ internal static class MusicLifecycleSelfTest
         Require(service.Snapshot?.Title=="Song"&&!service.Snapshot.HasArtwork,"Same-track restart failed");
         var s=new StatusSnapshot(1,"",0,0,DateTimeOffset.UnixEpoch,new("idle",0),new("idle",0),Music:service.Snapshot);
         Require(DeviceStatusFrame.Create(s)["data"]?["music"]?["hasArtwork"]?.GetValue<bool>()==false,"Device missing-artwork state lost");
-        Console.WriteLine("MUSIC_LIFECYCLE_SELF_TEST_OK landscape-fit/legacy-crop/native-detail/missing/late-art/three-empties/stale-resources/restart/wire");
+        using var cadence=new NowPlayingService();
+        cadence.ApplySample(song,"track",null);
+        cadence.ApplyEmpty();cadence.ApplyEmpty();
+        Require(cadence.PollIntervalMs==500,"A brief gap must retain the active polling interval");
+        cadence.ApplyEmpty();
+        Require(cadence.PollIntervalMs==2000,"An idle player should use the lower polling rate");
+        cadence.ApplySample(song,"track",null);
+        Require(cadence.PollIntervalMs==500 && cadence.Snapshot?.Playing==true,"Playback must immediately restore the active polling rate");
+        Console.WriteLine("MUSIC_LIFECYCLE_SELF_TEST_OK landscape-fit/legacy-crop/native-detail/missing/late-art/three-empties/stale-resources/restart/wire/idle-polling");
     }
 }

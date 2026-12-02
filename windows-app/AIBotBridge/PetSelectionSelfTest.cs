@@ -28,6 +28,8 @@ internal static class PetSelectionSelfTest
         var restarted = new PetAnimationStore(root);
         Equal(custom, restarted.Selection("claude")); Equal(codex, restarted.Selection("codex"));
         var before = restarted.AllResources();
+        if (!ReferenceEquals(before, restarted.AllResources()))
+            throw new InvalidOperationException("An unchanged resource publication was rebuilt.");
         restarted.RestoreDefault("claude");
         Equal(claude, restarted.Selection("claude")); Equal(codex, restarted.Selection("codex"));
         var after = new PetAnimationStore(root).AllResources();
@@ -36,6 +38,8 @@ internal static class PetSelectionSelfTest
             var old = before.Single(r => r.Kind == kind); var current = after.Single(r => r.Kind == kind);
             if ((old.Revision == current.Revision) != (kind == BinaryResourceKind.CodexPetAnimation))
                 throw new InvalidOperationException("Restoring one pet changed the wrong resource revision.");
+            if (!restarted.AllResources().Single(r => r.Kind == kind).Data.SequenceEqual(current.Data))
+                throw new InvalidOperationException("The active publisher retained an obsolete pet selection.");
         }
         if (!File.Exists(Path.Combine(root, "claude-selected.apet.previous")))
             throw new InvalidOperationException("Previous selection was not preserved.");

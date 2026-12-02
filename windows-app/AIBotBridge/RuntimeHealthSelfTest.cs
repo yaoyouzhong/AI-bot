@@ -175,7 +175,35 @@ internal static class RuntimeHealthSelfTest
         notifications.BalloonShown();Require(notifications.History.Single().Outcome=="系统已显示","native notification receipt was not recorded");
         var muted=new BridgeNotifications();muted.Save(new(Health:false));muted.Evaluate("health","muted","PAC 异常",start);muted.BalloonShown();
         Require(muted.History.Single().Outcome=="已关闭","suppressed notification became shown");
-        Console.WriteLine("RUNTIME_HEALTH_SELF_TEST_OK sustained_pressure, commit_pressure, paging_combination, model_connection, auth_classification, independent_recovery, guard_heartbeat_exit_sleep, privacy, protocol, notification_dedup");
+        await MonitorToggleAsync();
+        Console.WriteLine("RUNTIME_HEALTH_SELF_TEST_OK sustained_pressure, commit_pressure, paging_combination, model_connection, auth_classification, independent_recovery, guard_heartbeat_exit_sleep, privacy, protocol, notification_dedup, monitor_toggle");
+    }
+    private static async Task MonitorToggleAsync() {
+        var options=new RuntimeHealthOptions(Enabled:false,Network:false,Throughput:false);
+        UserPreferenceFile.Write("runtime-health.json",options);
+        int reads=0;
+        var service=new RuntimeHealthService(()=>{Interlocked.Increment(ref reads);return null;});
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        var worker=service.RunAsync(stop.Token);
+        async Task WaitFor(Func<bool> ready) {
+            while(!ready())await Task.Delay(50,stop.Token);
+        }
+        try {
+            await WaitFor(()=>service.Snapshot is {Checks.Length:>=5});
+            Require(reads==0 && service.Snapshot!.Checks.All(c=>c.State=="disabled"),"Disabled monitor probed the system or published a live state");
+            UserPreferenceFile.Write("runtime-health.json",options with {Enabled=true});service.Reload();
+            await WaitFor(()=>service.Snapshot?.Pressure is not null);
+            Require(reads>0,"Reenabled monitor did not resume sampling");
+            UserPreferenceFile.Write("runtime-health.json",options);service.Reload();
+            await WaitFor(()=>service.Snapshot?.Checks.Any(c=>c.Key=="codex" && c.State=="disabled")==true);
+            int disabledReads=reads;
+            var stamp=service.Snapshot!.UpdatedAt;
+            await WaitFor(()=>service.Snapshot!.UpdatedAt>stamp);
+            Require(reads==disabledReads && service.Snapshot!.Pressure is null,"Disabled monitor retained pressure or continued polling");
+        } finally {
+            stop.Cancel();
+            try {await worker;} catch(OperationCanceledException) when(stop.IsCancellationRequested) {}
+        }
     }
     internal static async Task LiveAsync(string path) {
         var metricsService=new SystemMetricsService();

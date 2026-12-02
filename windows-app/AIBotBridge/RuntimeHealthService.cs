@@ -34,24 +34,36 @@ internal sealed class RuntimeHealthService(Func<SystemMetricsSnapshot?> metrics)
     internal async Task RunAsync(CancellationToken stop) {
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(stop);stop=lifetime.Token;
         Reload();
-        using var pressure=new WindowsPressureSampler();
+        WindowsPressureSampler? pressure=null;
         var network=RunNetworkAsync(stop);
         try {
             using var timer=new PeriodicTimer(TimeSpan.FromSeconds(2));
             do {
                 var options=Options;var now=DateTimeOffset.UtcNow;
-                var sample=pressure.Capture(now);
-                var observations=SystemChecks(metrics(),sample,options,now);
-                var codex=CodexConnectionHealth.Shared.Capture(now);
+                SystemPressure? sample=null;
+                RuntimeHealthCheck[] observations;
+                if(options.Enabled) {
+                    pressure??=new WindowsPressureSampler();
+                    sample=pressure.Capture(now);
+                    observations=SystemChecks(metrics(),sample,options,now);
+                } else {
+                    pressure?.Dispose();
+                    pressure=null;
+                    RuntimeHealthCheck Disabled(string key,string label)=>new(key,label,"disabled","监控已关闭","","",now);
+                    observations=[Disabled("cpu","CPU"),Disabled("memory","内存"),Disabled("queue","CPU 等待队列"),
+                        Disabled("disk","磁盘响应"),Disabled("codex","Codex 实际连接")];
+                }
+                var codex=options.Enabled?CodexConnectionHealth.Shared.Capture(now):null;
                 if(_settingsError is {} error)observations=observations.Append(new("settings","监控设置","unknown",error,"","",now)).ToArray();
                 lock(_sync) {
+                    if(!ReferenceEquals(options,Options))continue;
                     foreach(var check in observations) _checks[check.Key]=options.Enabled?_policy.Apply(check,2,TimeSpan.FromSeconds(options.SustainedSeconds)):
                         check with {State="disabled",Summary="监控已关闭",Advice=""};
-                    _checks["codex"]=options.Enabled?_policy.Apply(codex,1,TimeSpan.Zero):codex with {State="disabled",Summary="监控已关闭",Advice=""};
-                    Publish(now,options.Enabled?sample:null);
+                    if(codex is not null)_checks["codex"]=_policy.Apply(codex,1,TimeSpan.Zero);
+                    Publish(now,sample);
                 }
             }while(await timer.WaitForNextTickAsync(stop));
-        }finally{lifetime.Cancel();try{await network;}catch(OperationCanceledException) when(stop.IsCancellationRequested){}}
+        }finally{pressure?.Dispose();lifetime.Cancel();try{await network;}catch(OperationCanceledException) when(stop.IsCancellationRequested){}}
     }
     private async Task RunNetworkAsync(CancellationToken stop) {
         while(!stop.IsCancellationRequested) {
