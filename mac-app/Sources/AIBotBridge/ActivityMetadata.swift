@@ -1,4 +1,6 @@
 import Foundation
+import CryptoKit
+import Darwin
 
 // Metadata only: never persist conversation text or credentials.
 struct MacActivityTotals {
@@ -146,40 +148,81 @@ final class MacActivitySignals {
 
 final class MacActivityMetadata {
     private let home: URL
-    init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
-    private struct FileValue { var modified: Date; var size: Int; var day: Date; var usage: [String:Int64]; var latest: [String:Date]; var state: String; var eventAt: Date; var completed: Int64; var clientAt: Date }
+    private let openFile: (URL) throws -> FileHandle
+    private let readChunk: (FileHandle, Int) throws -> Data?
+    init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+         openFile: @escaping (URL) throws -> FileHandle = { try FileHandle(forReadingFrom: $0) },
+         readChunk: @escaping (FileHandle, Int) throws -> Data? = { try $0.read(upToCount: $1) }) {
+        self.home = home; self.openFile = openFile; self.readChunk = readChunk
+    }
+
+    // Identity is obtained from the open file, not just its pathname or mtime.
+    private struct FileStamp: Equatable {
+        let device: Int32, inode: UInt64, size: UInt64
+        let modifiedSeconds: Int64, modifiedNanos: Int64
+        let changedSeconds: Int64, changedNanos: Int64
+        init(_ handle: FileHandle) throws {
+            var info = stat()
+            guard fstat(handle.fileDescriptor, &info) == 0,
+                  info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), info.st_size >= 0 else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            device = info.st_dev; inode = info.st_ino; size = UInt64(info.st_size)
+            modifiedSeconds = Int64(info.st_mtimespec.tv_sec); modifiedNanos = Int64(info.st_mtimespec.tv_nsec)
+            changedSeconds = Int64(info.st_ctimespec.tv_sec); changedNanos = Int64(info.st_ctimespec.tv_nsec)
+        }
+        func sameFile(as other: FileStamp) -> Bool { device == other.device && inode == other.inode }
+        var modified: Date { Date(timeIntervalSince1970: Double(modifiedSeconds) + Double(modifiedNanos) / 1e9) }
+    }
+
+    private struct FileValue {
+        let stamp: FileStamp
+        let day: Date
+        let offset: UInt64
+        let oversized: Bool
+        let head: Data, tail: Data
+        let complete: ParseValue, visible: ParseValue
+    }
     private var cache: [URL: FileValue] = [:]
     private var nextScan = Date.distantPast
+    private var snapshotDay = Date.distantPast
     private var snapshot = MacActivityTotals()
+    // Actual bytes delivered by FileHandle, including the boundary probes.
+    private(set) var bytesRead = 0
+
     func capture(now: Date) -> MacActivityTotals {
-        guard now >= nextScan else { return snapshot }; nextScan = now.addingTimeInterval(5)
-        let manager = FileManager.default, day = Calendar.current.startOfDay(for: now)
+        bytesRead = 0
+        let day = Calendar.current.startOfDay(for: now)
+        guard now >= nextScan || day != snapshotDay else { return snapshot }
+        nextScan = now.addingTimeInterval(5); snapshotDay = day
+        let manager = FileManager.default
         var usage: [String:Int64] = [:], latest: [String:Date] = [:], newest = Date.distantPast, claudeAt = Date.distantPast, codexState = "offline", completion: Int64 = 0
         var seen = Set<URL>()
         for (path, codex) in [(".claude/projects", false), (".codex/sessions", true)] {
             let root = home.appendingPathComponent(path)
-            guard let files = manager.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey,.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey], options: [.skipsHiddenFiles]) else { continue }
+            guard let files = manager.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey,.isRegularFileKey,.isSymbolicLinkKey], options: [.skipsHiddenFiles]) else { continue }
             for case let file as URL in files where file.pathExtension == "jsonl" {
-                guard let attributes = try? file.resourceValues(forKeys: [.contentModificationDateKey,.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey]), attributes.isRegularFile == true, attributes.isSymbolicLink != true,
-                      let modified = attributes.contentModificationDate, modified >= min(day,now.addingTimeInterval(-900)) else { continue }
-                seen.insert(file)
-                if cache[file]?.modified != modified || cache[file]?.size != attributes.fileSize || cache[file]?.day != day {
-                    // Bounded line reader; a partial trailing JSON line is ignored and retried after append.
-                    guard let stream = InputStream(url: file) else { continue }; stream.open(); defer { stream.close() }
-                    var pending = Data(), lines: [String] = [], buffer = [UInt8](repeating: 0, count: 65536), oversized = false
-                    while true {
-                        let count = stream.read(&buffer, maxLength: buffer.count); if count <= 0 { break }
-                        for byte in buffer.prefix(count) {
-                            if byte == 10 {
-                                if !oversized, let line = String(data: pending, encoding: .utf8), line.contains("usage") || line.contains("session_meta") || line.contains("task_") { lines.append(line) }
-                                pending.removeAll(keepingCapacity: true); oversized = false
-                            } else if !oversized { if pending.count < 2_000_000 { pending.append(byte) } else { oversized = true; pending.removeAll(keepingCapacity: true) } }
-                        }
-                    }
-                    let value = Self.parse(lines, codex: codex, now: now)
-                    cache[file] = FileValue(modified: modified, size: attributes.fileSize ?? 0, day: day, usage: value.usage, latest: value.latest, state: value.state, eventAt: value.eventAt, completed: value.completed, clientAt: value.clientAt)
+                let prior = cache[file].flatMap { $0.day == day ? $0 : nil }
+                // A failed open/read is not a successful empty sample. Keep the
+                // last observation for this day, and retry from its checkpoint.
+                let cutoff = min(day, now.addingTimeInterval(-900))
+                do {
+                    let attributes = try file.resourceValues(forKeys: [.contentModificationDateKey,.isRegularFileKey,.isSymbolicLinkKey])
+                    guard attributes.isRegularFile == true, attributes.isSymbolicLink != true else { continue }
+                    guard let modified = attributes.contentModificationDate else { throw CocoaError(.fileReadUnknown) }
+                    guard modified >= cutoff else { continue }
+                    seen.insert(file)
+                    let handle = try openFile(file)
+                    defer { try? handle.close() }
+                    cache[file] = try readFile(handle, prior: prior, day: day, codex: codex, now: now)
+                } catch {
+                    if let prior, prior.stamp.modified >= cutoff {
+                        seen.insert(file)
+                        cache[file] = prior
+                    } else { cache[file] = nil }
                 }
-                guard let value = cache[file] else { continue }
+                guard let saved = cache[file], saved.day == day else { continue }
+                let value = saved.visible
                 for (provider, count) in value.usage { usage[provider, default:0] += count }
                 for (provider, date) in value.latest { latest[provider] = max(latest[provider] ?? .distantPast, date) }
                 if codex {
@@ -216,29 +259,143 @@ final class MacActivityMetadata {
         }
         return snapshot
     }
-    static func parse(_ lines: [String], codex: Bool, now: Date) -> (usage:[String:Int64],latest:[String:Date],state:String,eventAt:Date,completed:Int64,clientAt:Date) {
-        var usage:[String:Int64]=[:], latest:[String:Date]=[:], state="offline", eventAt=Date.distantPast, completed:Int64=0, subagent=false, clientAt=Date.distantPast
-        let formatter=ISO8601DateFormatter(); formatter.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
-        let plain=ISO8601DateFormatter()
-        for line in lines {
-            guard let data=line.data(using:.utf8),let root=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else {continue}
-            let payload=root["payload"] as? [String:Any] ?? [:]
-            if root["type"] as? String == "session_meta" { let source=payload["source"]; subagent = (source as? [String:Any])?["subagent"] != nil || (source as? String)?.contains("subagent") == true }
-            guard let stamp=root["timestamp"] as? String,let date=formatter.date(from:stamp) ?? plain.date(from:stamp),date<=now.addingTimeInterval(60) else {continue}
-            let today = Calendar.current.isDate(date,inSameDayAs:now)
-            // Midnight resets usage, not a recently active client's identity.
-            guard today || now.timeIntervalSince(date) <= 900 else { continue }
-            if codex {
-                if payload["type"] as? String == "token_count",let info=payload["info"] as? [String:Any],let total=info["total_token_usage"] as? [String:Any] { if today { usage["codex"]=max(usage["codex"] ?? 0,(total["total_tokens"] as? NSNumber)?.int64Value ?? 0) }; latest["codex"]=max(latest["codex"] ?? .distantPast,date) }
-                if !subagent,let kind=payload["type"] as? String,["task_started","task_complete","task_aborted"].contains(kind),date>=eventAt {eventAt=date;state=kind=="task_started" ? "working":"idle";if kind=="task_complete" {completed=max(completed,Int64(date.timeIntervalSince1970))}}
-            } else if let message=root["message"] as? [String:Any],let value=message["usage"] as? [String:Any],let model=message["model"] as? String {
-                if root["isSidechain"] as? Bool != true, root["type"] == nil || root["type"] as? String == "assistant" { clientAt = max(clientAt,date) }
-                guard let provider = provider(model) else { continue }
-                if today { usage[provider,default:0] += ["input_tokens","output_tokens","cache_creation_input_tokens","cache_read_input_tokens"].reduce(Int64(0)){$0+max(0,(value[$1] as? NSNumber)?.int64Value ?? 0)} }
-                latest[provider]=max(latest[provider] ?? .distantPast,date)
+    private func readExactly(_ handle: FileHandle, count: Int) throws -> Data {
+        var result = Data()
+        while result.count < count {
+            guard let chunk = try readChunk(handle, count - result.count), !chunk.isEmpty else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            bytesRead += chunk.count
+            result.append(chunk)
+        }
+        return result
+    }
+
+    private func boundary(_ handle: FileHandle, length: UInt64, tail: Bool) throws -> Data {
+        let count = Int(min(128, length))
+        try handle.seek(toOffset: tail ? length - UInt64(count) : 0)
+        return Data(SHA256.hash(data: try readExactly(handle, count: count)))
+    }
+
+    private func readFile(_ handle: FileHandle, prior: FileValue?, day: Date, codex: Bool, now: Date) throws -> FileValue {
+        let stamp = try FileStamp(handle)
+        var offset: UInt64 = 0, oversized = false
+        var complete = ParseValue()
+        if let prior, stamp.sameFile(as: prior.stamp), now < prior.visible.recheckAt {
+            if stamp == prior.stamp { return prior }
+            // A truncate followed by regrowth can preserve the inode. Probe
+            // both ends of the old extent before trusting the append checkpoint.
+            if stamp.size > prior.stamp.size,
+               try boundary(handle, length: prior.stamp.size, tail: false) == prior.head,
+               try boundary(handle, length: prior.stamp.size, tail: true) == prior.tail {
+                offset = prior.offset; oversized = prior.oversized; complete = prior.complete
             }
         }
-        return (usage,latest,state,eventAt,completed,clientAt)
+        try handle.seek(toOffset: offset)
+        var position = offset, pending = Data()
+        let dates = LineDates()
+        while position < stamp.size {
+            let chunk = try readExactly(handle, count: Int(min(65536, stamp.size - position)))
+            var start = chunk.startIndex
+            while start < chunk.endIndex {
+                let newline = chunk[start...].firstIndex(of: 10)
+                let end = newline ?? chunk.endIndex
+                let part = chunk[start..<end]
+                if !oversized {
+                    if part.count > 2_000_000 - pending.count {
+                        oversized = true; pending.removeAll(keepingCapacity: true)
+                    } else {
+                        pending.append(contentsOf: part)
+                    }
+                }
+                guard let newline else { break }
+                if !oversized { complete.consume(pending, codex: codex, now: now, dates: dates) }
+                pending.removeAll(keepingCapacity: true); oversized = false
+                start = newline + 1
+                offset = position + UInt64(start - chunk.startIndex)
+            }
+            position += UInt64(chunk.count)
+        }
+
+        // A valid unterminated record is visible now, but remains provisional:
+        // commit only newline-terminated records to the append checkpoint.
+        var visible = complete
+        if oversized { offset = stamp.size }
+        else if !pending.isEmpty { visible.consume(pending, codex: codex, now: now, dates: dates) }
+        let head = try boundary(handle, length: stamp.size, tail: false)
+        let tail = try boundary(handle, length: stamp.size, tail: true)
+        let after = try FileStamp(handle)
+        guard after.size >= stamp.size, after.size != stamp.size || after == stamp else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        return FileValue(stamp: stamp, day: day, offset: offset, oversized: oversized,
+                         head: head, tail: tail, complete: complete, visible: visible)
+    }
+
+    private final class LineDates {
+        let fractional = ISO8601DateFormatter(), plain = ISO8601DateFormatter()
+        init() { fractional.formatOptions = [.withInternetDateTime,.withFractionalSeconds] }
+    }
+
+    private struct ParseValue {
+        var usage: [String:Int64] = [:], latest: [String:Date] = [:]
+        var state = "offline", eventAt = Date.distantPast, completed: Int64 = 0
+        var clientAt = Date.distantPast, subagent = false
+        // A clock-dependent record must be reconsidered even without writes.
+        var recheckAt = Date.distantFuture
+
+        mutating func consume(_ data: Data, codex: Bool, now: Date, dates: LineDates) {
+            guard let line = String(data: data, encoding: .utf8),
+                  line.contains("usage") || line.contains("session_meta") || line.contains("task_") else { return }
+            consume(line, codex: codex, now: now, dates: dates)
+        }
+
+        mutating func consume(_ line: String, codex: Bool, now: Date, dates: LineDates) {
+            guard let data = line.data(using: .utf8),
+                  let root = (try? JSONSerialization.jsonObject(with: data)) as? [String:Any] else { return }
+            let payload = root["payload"] as? [String:Any] ?? [:]
+            if root["type"] as? String == "session_meta" {
+                let source = payload["source"]
+                subagent = (source as? [String:Any])?["subagent"] != nil || (source as? String)?.contains("subagent") == true
+            }
+            guard let stamp = root["timestamp"] as? String,
+                  let date = dates.fractional.date(from: stamp) ?? dates.plain.date(from: stamp) else { return }
+            guard date <= now.addingTimeInterval(60) else {
+                recheckAt = min(recheckAt, date.addingTimeInterval(-60)); return
+            }
+            let today = Calendar.current.isDate(date, inSameDayAs: now)
+            // Midnight resets usage, not a recently active client's identity.
+            guard today || now.timeIntervalSince(date) <= 900 else { return }
+            if !today { recheckAt = min(recheckAt, date.addingTimeInterval(900)) }
+            if codex {
+                if payload["type"] as? String == "token_count", let info = payload["info"] as? [String:Any],
+                   let total = info["total_token_usage"] as? [String:Any] {
+                    if today { usage["codex"] = max(usage["codex"] ?? 0, (total["total_tokens"] as? NSNumber)?.int64Value ?? 0) }
+                    latest["codex"] = max(latest["codex"] ?? .distantPast, date)
+                }
+                if !subagent, let kind = payload["type"] as? String, ["task_started","task_complete","task_aborted"].contains(kind), date >= eventAt {
+                    eventAt = date; state = kind == "task_started" ? "working" : "idle"
+                    if kind == "task_complete" { completed = max(completed, Int64(date.timeIntervalSince1970)) }
+                }
+            } else if let message = root["message"] as? [String:Any], let value = message["usage"] as? [String:Any],
+                      let model = message["model"] as? String {
+                if root["isSidechain"] as? Bool != true, root["type"] == nil || root["type"] as? String == "assistant" {
+                    clientAt = max(clientAt, date)
+                }
+                guard let provider = MacActivityMetadata.provider(model) else { return }
+                if today {
+                    usage[provider, default:0] += ["input_tokens","output_tokens","cache_creation_input_tokens","cache_read_input_tokens"].reduce(Int64(0)) { $0 + max(0, (value[$1] as? NSNumber)?.int64Value ?? 0) }
+                }
+                latest[provider] = max(latest[provider] ?? .distantPast, date)
+            }
+        }
+    }
+
+    static func parse(_ lines: [String], codex: Bool, now: Date) -> (usage:[String:Int64],latest:[String:Date],state:String,eventAt:Date,completed:Int64,clientAt:Date) {
+        var value = ParseValue()
+        let dates = LineDates()
+        for line in lines { value.consume(line, codex: codex, now: now, dates: dates) }
+        return (value.usage, value.latest, value.state, value.eventAt, value.completed, value.clientAt)
     }
     static func provider(_ name:String)->String? {
         let name=String(name.lowercased().split(separator:"/").last ?? "")

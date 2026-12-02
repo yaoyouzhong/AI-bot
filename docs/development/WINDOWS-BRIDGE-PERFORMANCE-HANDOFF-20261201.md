@@ -12,9 +12,7 @@ Windows 回归可运行 `--self-test-domestic-quota`。合成样本覆盖网页�
 
 ## 追加日志时更新本机 Token 用量
 
-待对齐：macOS｜会话日志增长时增量统计当日 Token
-
-Windows 对当天日志按文件标识和已完成行的位置继续读取，检查文件尾摘要以识别截断后重新增长。没有换行的完整 JSON 暂计一次，后续追加时重新核对尾行。Codex 取每会话累计最大值，Claude 系按条累加，日期以本机时区为准。Mac 的 `MacActivityMetadata.capture` 对已变化的 JSONL 仍从头读取。
+Windows 对当天日志按文件标识和已完成行的位置继续读取，检查文件尾摘要以识别截断后重新增长。没有换行的完整 JSON 暂计一次，后续追加时重新核对尾行。Codex 取每会话累计最大值，Claude 系按条累加，日期以本机时区为准。原 Mac 基线对已变化的 JSONL 每次从头读取。
 
 在 macOS 给两个独立会话依次追加记录，覆盖跨块 UTF-8、半行补全、同名换档、截断、跨日及无新内容。对照全量解析的逐供应商结果，要求无漏计和重复，暖机后的普通追加只读取新增部分及少量边界字节。Windows 对应回归入口为 `--self-test-migration`。Mac 端在原生平台补充读量与时间对比。
 
@@ -37,3 +35,47 @@ Windows Release 构建通过，0 警告、0 错误。`--status-once` 返回协�
 待验收：Windows｜安装候选后在相同设备连接与会话负载下复测十分钟托盘延迟、整进程 CPU、内存与真实设备心跳
 
 设备连线、个人账户和桌面使用情况会影响整机数据。上述候选来自源码构建与隔离回放，本次没有切换已安装的桥接实例。发布号、安装包和固件未参与本轮开发。
+
+## macOS 接收端回填（2026-12-02）
+
+- 本次为用户明确补充授权后接续原 #187；将原第 4 项文件打开失败或读取中途失败的保护纳入实现和验收。#188 保留为原失败快照；未重放 #190，也不补写旧自动化审批或交付回执。
+- 分支为 `codex/align-mac-94bb466b725a`。Windows 对照区间仍为 `13646c18df40b86daa9317cc7e1677f753d6acba` 至 `94bb466b725a4d85432801fdae9835d1066ec1f2`；本次 Mac 改动以 `0389ac5859839aeb71c7ccfb10c7e073f677726c` 为合入基线，完整保留主干新增的 TAB5 资料。
+- 交付终点为 Mac 原生测试、Release 构建及 PR；真实 CI 和独立审查均通过后才能合入。发起端 Windows 已有下述共同用量行为，不需反向对齐。桥接协议仍为 v1；不改布局、配置、版本、发布包或固件，不安装、不操作实体设备。
+
+### 会话日志增量与供应商用量
+
+**Mac 已对齐。** 在后台采集器中缓存每个文件的已完成行位置和汇总，文件未变不读取内容，普通追加只读取新增部分、必要边界和未封口尾行。Codex 仍取独立会话内累计最大值，Claude 系仍逐条累加，主会话状态不被子会话结束事件覆盖。
+
+验收：`ActivitySamplingTests` 的 `testUsageIncrementalReadBudgetAndFullScanAgreement`、`testUsageCrossBlockUTF8AndUnchangedReuse`、`testUsageIndependentSessionsAndProviderAggregation` 分别比较读量及耗时、跨块中文、跨会话汇总。另有主会话和子会话的状态回归。
+
+### 完整尾行和半行补全
+
+**Mac 已对齐。** 半条 JSON 不计入；写完整后即使没有换行也计入一次，再补换行或追加不重计。保持已支持的 UTF-8、BOM 与 CRLF 格式。
+
+验收：`testUsagePartialTailCompletesWithoutNewline`、`testUsageProvisionalTailCommitsOnlyOnce`、`testUsageLegacyUTF8BOMAndCRLF`，另核对超长尾行不吞掉后续有效记录。
+
+### 文件替换、截断重写、跨日和删除
+
+**Mac 已对齐。** 通过文件身份检测同名、同大小和同修改时间的替换，通过原文件首尾摘要识别截断再增长后边界的改变。文件日使用量随本机日期重算，近期活动状态继续适用原规则，删除文件不再贡献用量。
+
+验收：`testUsageSameNameSizeAndMtimeReplacement`、`testUsageTruncateAndRegrowSameFile`、`testUsageMidnightAndDeletedSession` 独立核对三种情形。
+
+### 日志暂时无法读取
+
+**Mac 已对齐。** 已采集文件打开失败或读到一半失败时，丢弃本次不完整的采样，保留该文件当天最近一次成功的用量；其他文件仍正常更新。读取恢复后补计有效新记录；如果文件已重写，则按重写后的有效内容重算。过了本机午夜不沿用昨天的用量，确认删除后也不保留该文件的旧值。
+
+验收：`testUsageTemporaryOpenAndReadErrorsRetainLastSuccess` 验证打开及读失败；`testUsageFailureAfterFirstBlockDoesNotCommitPartialScan` 在追加和截断重写两种情况下均先让有效记录被读取，再注入错误，确认本轮部分统计未生效及恢复后与全量一致；`testUsageRetryDoesNotCarryYesterdayOrRetainDeletedFile` 验证失败跨日和删除的边界。
+
+### 国产额度显示、来源与后台刷新
+
+**Mac 已有等价行为，无需改产品代码。** 复用内存额度数据，独立保存 MiMo 网页及官方接口额度；换 Key 隔离旧账户，套餐周期结束隐藏旧进度。网页和官方请求失败时保留最近数据并按本平台原有节奏重试，展示相应提示；不移植 Windows 的额度缓存实现、凭据检查或告警调度。
+
+验收：复用离屏模型账户窗口、来源切换与换 Key、API 限流和恢复测试，并补充快照一致性及网页错误重试测试。未修改菜单栏或设备界面。
+
+### Mac 原生验收证据
+
+- 环境：macOS 27.3（arm64），Apple Swift 6.4.2。使用独立 SwiftPM 构建目录执行 `swift test --package-path mac-app`；共 636 项，631 通过、5 跳过、0 失败，XCTest 共 55.6 秒。跳过项为既有的隔离 Claude 环境、终端及签名 fixture，不在本轮范围。原审批 9 个本机场景、本轮补充边界、额度等价回归共 23 个独立验收标识均核对到 XCTest 的通过行。
+- 性能回放：预热约 1 MiB 的 Codex 与 Claude 会话各一份，连续追加 6 轮；逐轮校验全量结果及读取上限。增量实际读取 8,274 字节、共 12.5 毫秒；每轮新建采集器全量读取共 12,743,451 字节、968.0 毫秒。时间仅为合成回放观测，非整机或实机性能结论。
+- `swift build --package-path mac-app -c release` 通过（170.91 秒）。两项命令均使用隔离的 `--scratch-path`，没有运行安装版或触及设备；构建器既有告警不作为设备验证结论。
+
+本轮仅为源码级合入验收，不是安装包、实机或发布验收；无新设备验收事项。原 Windows 实机待验项继续由 Windows 端按原通过标准处理，不阻止这项 Mac 源码对齐。
