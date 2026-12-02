@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.39 - 2026-12-02
+
+### Windows
+
+- **Install and launch from one location.** Updates replace `C:\Program Files\AI-bot\AIBotBridge.exe`, and both sign-in startup and the Start menu use that path. Windows may ask for location access once when moving from an older path. If the existing Start pin disappears, find AI-bot or AIBotBridge in Start and pin it again.
+- **Keep one bridge entry in Start.** The old firmware flashing shortcut is removed. ESP8266 flashing remains available inside the bridge app.
+- **Reduce background disk reads.** The bridge reuses recent quota data and reads new entries in Codex and Claude session logs when updating usage totals.
+
 ## 0.6.38 - 2026-12-01
 
 ### Windows
