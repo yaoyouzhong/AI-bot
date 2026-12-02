@@ -46,7 +46,7 @@ Windows Release 构建通过，0 警告、0 错误。`--status-once` 返回协�
 
 **Mac 已对齐。** 在后台采集器中缓存每个文件的已完成行位置和汇总，未到复核时间且路径元数据未变时，不重新打开文件。普通追加只读取新增部分、少量验证字节和未封口尾行。扫描期间仍有纯追加时，对已读范围核对摘要后提交已采到的统计，后续采集再读取新增加的内容；若复核期间再次变动，做有限次复核，无法确认则沿用最近成功统计。Codex 仍取独立会话内累计最大值，Claude 系仍逐条累加。Codex 完成事件只采信已换行的记录；增量发现候选时，通过稳定的完整扫描确认主会话身份。确认期间用量继续更新，可见窗口内在同一轮后台采集再核对一次。历史或超窗才确认的记录不触发高频全量读取或迟到的完成提醒、屏保唤醒。
 
-验收：`ActivitySamplingTests` 的 `testUsageIncrementalReadBudgetAndFullScanAgreement`、`testUsageCrossBlockUTF8AndUnchangedReuse`、`testUsageIndependentSessionsAndProviderAggregation` 分别比较读量及耗时、跨块中文、跨会话汇总；`testUsageConcurrentAppendPublishesVerifiedPrefixWithoutRetryingWholeFile` 验证冷启动与增量读取期间的并发追加；`testUsageCodexCompletionConfirmsSessionIdentityAfterRegrowth`、`testUsageCodexCompletionRequiresASealedRecord`、`testUsageCodexCompletionDefersDuringGrowthButUsageUpdates`、`testUsageCodexOneConcurrentAppendDoesNotMissAsyncDisplayWindow`、`testUsageOldCodexCompletionDoesNotForceNewFullReads`、`testUsageLateCodexConfirmationDoesNotRereadOrWakeDisplay` 核对会话身份、完整行、复核期间增长、原提醒窗口和超窗情况。
+验收：`ActivitySamplingTests` 的 `testUsageIncrementalReadBudgetAndFullScanAgreement`、`testUsageCrossBlockUTF8AndUnchangedReuse`、`testUsageIndependentSessionsAndProviderAggregation` 分别比较读量及耗时、跨块中文、跨会话汇总；`testUsageConcurrentAppendPublishesVerifiedPrefixWithoutRetryingWholeFile` 验证冷启动与增量读取期间的并发追加；`testUsageCodexCompletionConfirmsSessionIdentityAfterRegrowth`、`testUsageCodexCompletionRequiresASealedRecord`、`testUsageCodexCompletionDefersDuringGrowthButUsageUpdates`、`testUsageCodexOneConcurrentAppendDoesNotMissAsyncDisplayWindow`、`testUsageOldCodexCompletionDoesNotForceNewFullReads`、`testUsageLateCodexConfirmationDoesNotRereadOrWakeDisplay`、`testUsageSlowVerificationDoesNotRepeatFullReadAfterDisplayDeadline` 核对会话身份、完整行、并发增长、与显示一致的整秒截止点及慢复核超时。
 
 ### 完整尾行和半行补全
 
@@ -74,8 +74,9 @@ Windows Release 构建通过，0 警告、0 错误。`--status-once` 返回协�
 
 ### Mac 原生验收证据
 
-- 环境：macOS 27.3（arm64），Apple Swift 6.4.2。使用独立 SwiftPM 构建目录执行 `swift test --package-path mac-app`；共 653 项，648 通过、5 跳过、0 失败，XCTest 共 54.0 秒。跳过项为既有的隔离 Claude 环境、终端及签名 fixture，不在本轮范围。原审批 9 个本机场景、本轮补充边界、额度等价回归共 40 个独立验收标识均核对到 XCTest 的通过行。
-- 性能回放：预热约 1 MiB 的 Codex 与 Claude 会话各一份，连续追加 6 轮；逐轮校验全量结果及读取上限。增量实际读取 6,738 字节、共 13.0 毫秒；每轮新建采集器全量读取共 12,742,683 字节、956.5 毫秒。时间仅为合成回放观测，非整机或实机性能结论。
-- `swift build --package-path mac-app -c release` 通过（150.16 秒）。两项命令均使用隔离的 `--scratch-path`，没有运行安装版或触及设备；构建器既有告警不作为设备验证结论。
+- 环境：macOS 27.3（arm64），Apple Swift 6.4.2。使用独立 SwiftPM 构建目录执行 `swift test --package-path mac-app`；共 654 项，649 通过、5 跳过、0 失败，XCTest 共 55.4 秒。跳过项为既有的隔离 Claude 环境、终端及签名 fixture，不在本轮范围。原审批 9 个本机场景、本轮补充边界、额度等价回归共 41 个独立验收标识均核对到 XCTest 的通过行。
+- 性能回放：预热约 1 MiB 的 Codex 与 Claude 会话各一份，连续追加 6 轮；逐轮校验全量结果及读取上限。增量实际读取 6,738 字节、共 13.1 毫秒；每轮新建采集器全量读取共 12,742,683 字节、950.0 毫秒。时间仅为合成回放观测，非整机或实机性能结论。
+- `swift build --package-path mac-app -c release` 通过（151.39 秒）。两项命令均使用隔离的 `--scratch-path`，没有运行安装版或触及设备；构建器既有告警不作为设备验证结论。
+- 独立只读审查已核对与本次原生验证相同的 Mac 源码差异，完成时间窗口及其他本次对齐场景无合入阻塞。GitHub CI 状态以同一终版提交在本 PR 的检查结果为准。
 
 本轮仅为源码级合入验收，不是安装包、实机或发布验收；无新设备验收事项。原 Windows 实机待验项继续由 Windows 端按原通过标准处理，不阻止这项 Mac 源码对齐。

@@ -2,8 +2,10 @@ import Foundation
 import CryptoKit
 import Darwin
 
-// Match the existing display interruption in MacDisplayPolicy.
-private let codexCompletionWindow: TimeInterval = 12
+// Match the existing display interruption and its integer clock in MacDisplayPolicy.
+private func codexCompletionVisible(_ completedAt: Int64, at now: Date) -> Bool {
+    Int64(now.timeIntervalSince1970) - completedAt < 12
+}
 
 // Metadata only: never persist conversation text or credentials.
 struct MacActivityTotals {
@@ -67,8 +69,7 @@ final class MacActivitySampler {
         }
         // Do not introduce an already-expired log event into the monotonic
         // completion sequence. Signals preserves events it has seen before.
-        if value.codex.completionAt > 0,
-           now.timeIntervalSince1970.rounded(.towardZero) - Double(value.codex.completionAt) >= codexCompletionWindow {
+        if value.codex.completionAt > 0, !codexCompletionVisible(value.codex.completionAt, at: now) {
             value.codex.completionAt = 0
         }
         let shouldScan = !scanning && now >= nextScan
@@ -159,10 +160,12 @@ final class MacActivityMetadata {
     private let home: URL
     private let openFile: (URL) throws -> FileHandle
     private let readChunk: (FileHandle, Int) throws -> Data?
+    private let uptime: () -> TimeInterval
     init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
          openFile: @escaping (URL) throws -> FileHandle = { try FileHandle(forReadingFrom: $0) },
-         readChunk: @escaping (FileHandle, Int) throws -> Data? = { try $0.read(upToCount: $1) }) {
-        self.home = home; self.openFile = openFile; self.readChunk = readChunk
+         readChunk: @escaping (FileHandle, Int) throws -> Data? = { try $0.read(upToCount: $1) },
+         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.home = home; self.openFile = openFile; self.readChunk = readChunk; self.uptime = uptime
     }
 
     // Identity is obtained from the open file, not just its pathname or mtime.
@@ -212,7 +215,7 @@ final class MacActivityMetadata {
         func canReuse(at now: Date) -> Bool {
             guard now < visible.recheckAt, now < reconcileAt else { return false }
             guard let completionRetryAt, now >= completionRetryAt else { return true }
-            return now.timeIntervalSince(visible.completedAt) >= codexCompletionWindow
+            return !codexCompletionVisible(visible.completed, at: now)
         }
     }
     private var cache: [URL: FileValue] = [:]
@@ -228,6 +231,7 @@ final class MacActivityMetadata {
         let day = Calendar.current.startOfDay(for: now)
         guard now >= nextScan || day != snapshotDay else { return snapshot }
         nextScan = now.addingTimeInterval(Self.scanInterval); snapshotDay = day
+        let beganAt = uptime()
         let manager = FileManager.default
         let cutoff = min(day, now.addingTimeInterval(-900))
         var usage: [String:Int64] = [:], latest: [String:Date] = [:], newest = Date.distantPast, claudeAt = Date.distantPast, codexState = "offline", completion: Int64 = 0
@@ -243,13 +247,13 @@ final class MacActivityMetadata {
                 do {
                     guard let stamp = try FileStamp.at(file), stamp.modified >= cutoff else { continue }
                     seen.insert(file)
-                    if let prior, stamp == prior.stamp, prior.canReuse(at: now) {
+                    if let prior, stamp == prior.stamp, prior.canReuse(at: observedTime(now, beganAt: beganAt)) {
                         cache[file] = prior
                     } else {
                         let handle = try openFile(file)
                         opened = true
                         defer { try? handle.close() }
-                        var sample = try readFile(handle, prior: prior, day: day, codex: codex, now: now)
+                        var sample = try readFile(handle, prior: prior, day: day, codex: codex, now: now, beganAt: beganAt)
                         // A readable descriptor is not proof the log is still
                         // at this path (for example, the whole tree was moved).
                         guard let current = try FileStamp.at(file) else {
@@ -260,8 +264,8 @@ final class MacActivityMetadata {
                         guard current.sameFile(as: sample.stamp) else { throw CocoaError(.fileReadUnknown) }
                         let previous = prior.flatMap { $0.stamp.sameFile(as: current) ? $0.confirmedCompletion : nil } ?? .distantPast
                         if sample.confirmedCompletion > previous, current != sample.stamp {
-                            let retry = now.addingTimeInterval(Self.scanInterval)
-                            if retry.timeIntervalSince(sample.confirmedCompletion) < codexCompletionWindow {
+                            let retry = max(now.addingTimeInterval(Self.scanInterval), observedTime(now, beganAt: beganAt))
+                            if codexCompletionVisible(Int64(sample.confirmedCompletion.timeIntervalSince1970), at: retry) {
                                 sample.completionRetryAt = retry
                             }
                             sample.confirmedCompletion = previous
@@ -359,8 +363,12 @@ final class MacActivityMetadata {
         }
     }
 
+    private func observedTime(_ now: Date, beganAt: TimeInterval) -> Date {
+        now.addingTimeInterval(max(0, uptime() - beganAt))
+    }
+
     private func readFile(_ handle: FileHandle, prior: FileValue?, day: Date, codex: Bool, now: Date,
-                          confirmedThrough: Date? = nil, retryCompletion: Bool = true) throws -> FileValue {
+                          beganAt: TimeInterval, confirmedThrough: Date? = nil, retryCompletion: Bool = true) throws -> FileValue {
         let stamp = try FileStamp(handle)
         let confirmedBefore = confirmedThrough
             ?? prior.flatMap { $0.stamp.sameFile(as: stamp) ? $0.confirmedCompletion : nil } ?? .distantPast
@@ -368,7 +376,7 @@ final class MacActivityMetadata {
         var complete = ParseValue()
         var reconcileAt = Date.distantFuture
         var resumed: FileValue?
-        if let prior, stamp.sameFile(as: prior.stamp), prior.canReuse(at: now) {
+        if let prior, stamp.sameFile(as: prior.stamp), prior.canReuse(at: observedTime(now, beganAt: beganAt)) {
             if stamp == prior.stamp { return prior }
             // Same-inode regrowth can look like an append. Validate the old
             // extent at bounded offsets, then periodically reconcile the whole
@@ -437,11 +445,13 @@ final class MacActivityMetadata {
             reconcileAt = min(reconcileAt, now.addingTimeInterval(120))
         }
         let cutoff = min(day, now.addingTimeInterval(-900))
-        let inDisplayWindow = visible.completedAt >= cutoff && now.timeIntervalSince(visible.completedAt) < codexCompletionWindow
+        let observed = observedTime(now, beganAt: beganAt)
+        let inDisplayWindow = visible.completedAt >= cutoff && codexCompletionVisible(visible.completed, at: observed)
         if codex, inDisplayWindow, let resumed, visible.completedAt > resumed.visible.completedAt {
             // Completion can trigger an irreversible notification. Check the
             // current lifecycle and identity, not a sparsely validated prefix.
-            return try readFile(handle, prior: nil, day: day, codex: codex, now: now, confirmedThrough: confirmedBefore)
+            return try readFile(handle, prior: nil, day: day, codex: codex, now: now, beganAt: beganAt,
+                                confirmedThrough: confirmedBefore)
         }
         var completion = visible.completedAt
         var completionRetryAt: Date?
@@ -449,15 +459,15 @@ final class MacActivityMetadata {
             if inDisplayWindow, resumed == nil, retryCompletion {
                 // One immediate retry can use the remainder of the same
                 // asynchronous sampling turn instead of losing a UI tick.
-                return try readFile(handle, prior: nil, day: day, codex: codex, now: now,
+                return try readFile(handle, prior: nil, day: day, codex: codex, now: now, beganAt: beganAt,
                                     confirmedThrough: confirmedBefore, retryCompletion: false)
             }
             // Continue publishing verified usage, but only a stable complete
             // scan can confirm a new completion. Only a still-visible event
             // needs a fast retry; history follows the regular reconciliation.
             completion = confirmedBefore
-            let retry = now.addingTimeInterval(Self.scanInterval)
-            if inDisplayWindow, retry.timeIntervalSince(visible.completedAt) < codexCompletionWindow {
+            let retry = max(now.addingTimeInterval(Self.scanInterval), observed)
+            if inDisplayWindow, codexCompletionVisible(visible.completed, at: retry) {
                 completionRetryAt = retry
             }
         }

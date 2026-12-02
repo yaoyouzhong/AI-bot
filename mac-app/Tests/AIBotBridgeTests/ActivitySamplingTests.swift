@@ -99,9 +99,11 @@ extension ActivitySamplingTests {
             {"timestamp":"\(formatter.string(from: now))","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":\(tokens)}}}}
             """
         }
-        func event(_ type: String) -> String {
-            """
-            {"timestamp":"\(formatter.string(from: now))","payload":{"type":"\(type)"}}
+        func event(_ type: String, fractional: Bool = false) -> String {
+            let format = fractional ? ISO8601DateFormatter() : formatter
+            if fractional { format.formatOptions = [.withInternetDateTime, .withFractionalSeconds] }
+            return """
+            {"timestamp":"\(format.string(from: now))","payload":{"type":"\(type)"}}
             """
         }
         func touch(_ file: URL) throws {
@@ -939,14 +941,15 @@ extension ActivitySamplingTests {
                     + f.event("task_started") + "\n" + f.count(3) + "\n", to: file)
         _ = sampler.capture(now: f.now); queue.sync {}
         _ = signals.apply("codex", raw: sampler.capture(now: f.now).codex, now: f.now)
-        f.now = f.now.addingTimeInterval(1)
-        try f.append(f.event("task_complete") + "\n" + f.count(15) + "\n", to: file)
-        f.now = f.now.addingTimeInterval(9)
+        let start = f.now
+        f.now = start.addingTimeInterval(0.9)
+        try f.append(f.event("task_complete", fractional: true) + "\n" + f.count(15) + "\n", to: file)
+        f.now = start.addingTimeInterval(6.1)
         appends = [f.count(20) + "\n", f.count(22) + "\n"]
         _ = sampler.capture(now: f.now); queue.sync {}
         XCTAssertTrue(appends.isEmpty)
         XCTAssertEqual(sampler.capture(now: f.now).codex.completionAt, 0)
-        f.advance()
+        f.now = start.addingTimeInterval(12.1)
         _ = sampler.capture(now: f.now); queue.sync {}
         XCTAssertLessThan(metadata.bytesRead, 1000, "expired display event must not force an early full reread")
         XCTAssertEqual(sampler.capture(now: f.now).codex.tokensToday, 22)
@@ -960,6 +963,36 @@ extension ActivitySamplingTests {
         XCTAssertEqual(displayed.tokensToday, 22)
         XCTAssertEqual(displayed.completionSequence, 0, "an expired event must not wake the screen saver")
         XCTAssertFalse(displayed.completionActive)
+    }
+
+    func testUsageSlowVerificationDoesNotRepeatFullReadAfterDisplayDeadline() throws {
+        let f = try UsageFixture(), file = f.file("slow-verification", codex: true)
+        var uptime: TimeInterval = 100, append: String?, countFullBlocks = false, fullBlocks = 0
+        let metadata = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if countFullBlocks && count == 65536 {
+                fullBlocks += 1
+                if let row = append {
+                    append = nil
+                    try f.append(row, to: file)
+                    uptime += 8 // This full scan runs past the original alert window.
+                }
+            }
+            return bytes
+        }, uptime: { uptime })
+        try f.write(String(repeating: "x", count: 80_000) + "\n"
+                    + f.event("task_started") + "\n" + f.count(3) + "\n", to: file)
+        XCTAssertEqual(metadata.capture(now: f.now).codex.tokensToday, 3)
+        f.now = f.now.addingTimeInterval(1)
+        try f.append(f.event("task_complete") + "\n" + f.count(15) + "\n", to: file)
+        append = f.count(20) + "\n"
+        countFullBlocks = true
+        f.now = f.now.addingTimeInterval(5)
+        let sample = metadata.capture(now: f.now)
+        XCTAssertNil(append)
+        XCTAssertEqual(fullBlocks, 1)
+        XCTAssertEqual(sample.codex.tokensToday, 15)
+        XCTAssertEqual(sample.codex.completionAt, 0)
     }
 
     func testUsageOversizedTailDoesNotHideNextRecord() throws {
