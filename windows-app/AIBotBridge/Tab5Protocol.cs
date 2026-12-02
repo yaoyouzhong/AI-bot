@@ -57,18 +57,30 @@ internal static class Tab5Protocol
         packet.CopyTo(frame,4); return frame;
     }
     internal static byte[] Snapshot(StatusSnapshot snapshot, string id, string session, long sequence, object? resource=null, string?[]? assetIds=null, object? codexTasks=null, object? ota=null, object? connectionHealth=null, object? claudeSession=null, object? claudeTasks=null, Func<long?>? inputClock=null) =>
-        JsonSerializer.SerializeToUtf8Bytes(new {
+        JsonSerializer.SerializeToUtf8Bytes(CaptureStatus(snapshot,id,session,sequence,assetIds,ota,connectionHealth,claudeSession,inputClock)(resource,codexTasks,claudeTasks),StatusJson);
+
+    internal static Func<object?,object?,object?,object> CaptureStatus(StatusSnapshot snapshot,string id,string session,long sequence,
+        string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock)
+    {
+        // Every capacity variant of one publication carries the same sampled state.
+        var pcInput=new {session,sequence,lastInputTickMs=inputClock is null?SystemIdleTime.LastInputTickMilliseconds():inputClock()};
+        var quotas=snapshot.Quotas is null?null:new {claude=SummaryQuota(snapshot.Quotas.Claude),codex=SummaryQuota(snapshot.Quotas.Codex,true)};
+        var stocks=snapshot.Stocks is null?null:snapshot.Stocks with {Quotes=snapshot.Stocks.Quotes.Take(20).ToArray()};
+        var systemMetrics=snapshot.SystemMetrics is null?null:snapshot.SystemMetrics with {Samples=(snapshot.SystemMetrics.History??snapshot.SystemMetrics.Samples)?.TakeLast(64).ToArray()};
+        var domesticActivity=snapshot.DomesticActivity is null?null:new {snapshot.DomesticActivity.ActiveProvider,snapshot.DomesticActivity.State,snapshot.DomesticActivity.NeedsInput,snapshot.DomesticActivity.TokensToday,providers=snapshot.DomesticActivity.Providers.ToDictionary(p=>p.Key,p=>new {p.Value.TokensToday,p.Value.LastActivity})};
+        var calendar=Calendar(snapshot);
+        var agenda=AgendaStore.Shared.Summary();
+        var quotaDetails=Tab5Details.Quotas(snapshot);
+        var quotaTrend=Tab5QuotaTrend.Snapshot();
+        return (resource,codexTasks,claudeTasks)=>new {
             version=1, type="tab5_status", deviceId=id, session, sequence,
             data=new { aiDialogueVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
                 snapshot.Codex,snapshot.Claude,
-                pcInput=new {session,sequence,lastInputTickMs=inputClock is null?SystemIdleTime.LastInputTickMilliseconds():inputClock()},
-                quotas=snapshot.Quotas is null?null:new {claude=SummaryQuota(snapshot.Quotas.Claude),codex=SummaryQuota(snapshot.Quotas.Codex,true)},
-                snapshot.Weather,stocks=snapshot.Stocks is null ? null : snapshot.Stocks with {Quotes=snapshot.Stocks.Quotes.Take(20).ToArray()},
-                systemMetrics=snapshot.SystemMetrics is null ? null : snapshot.SystemMetrics with {Samples=(snapshot.SystemMetrics.History??snapshot.SystemMetrics.Samples)?.TakeLast(64).ToArray()},snapshot.Music,
-                domesticActivity=snapshot.DomesticActivity is null?null:new {snapshot.DomesticActivity.ActiveProvider,snapshot.DomesticActivity.State,snapshot.DomesticActivity.NeedsInput,snapshot.DomesticActivity.TokensToday,providers=snapshot.DomesticActivity.Providers.ToDictionary(p=>p.Key,p=>new {p.Value.TokensToday,p.Value.LastActivity})},
+                pcInput,quotas,snapshot.Weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
                 snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,claudeSession,claudeTasks,ota,connectionHealth,
-                calendar=Calendar(snapshot),agenda=AgendaStore.Shared.Summary(),quotaDetails=Tab5Details.Quotas(snapshot),quotaTrend=Tab5QuotaTrend.Snapshot() }
-        },StatusJson);
+                calendar,agenda,quotaDetails,quotaTrend }
+        };
+    }
     private static object? SummaryQuota(ProviderQuotaSnapshot? quota,bool codex=false)=>quota is null?null:new {
         PrimaryPercent=!codex||Tab5Details.CodexHasFiveHour(quota.Plan)?quota.PrimaryPercent:null,quota.WeeklyPercent,quota.Stale};
     private static object Calendar(StatusSnapshot s) {

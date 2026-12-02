@@ -281,6 +281,8 @@ internal sealed partial class Tab5Service : IDisposable
         bleStandby=Tab5BleClient.ReportStandby(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),Interlocked.Read(ref _bleAckAt),_usbDataActive,_bleStatus) };
     private long _musicPublishedAt, _snapshotAt;
     private int _publicationRequested;
+    private static readonly int[] StatusTaskLimits = [80,64,56,48,40,32,24,16,8,2];
+    private System.Buffers.ArrayBufferWriter<byte>? _statusScratch;
     internal void Publish(StatusSnapshot snapshot) => Publish(snapshot,false);
     private void Publish(StatusSnapshot snapshot,bool reuseSample)
     {
@@ -302,33 +304,47 @@ internal sealed partial class Tab5Service : IDisposable
         if(claudeSession is not null){claudeSession["readBinding"]=readBinding;claudeSession["repliesEnabled"]=ClaudeReplies.IsEnabled;if((bound?.SessionId??(safeTitle?observed?.Id:null)) is {} selected)claudeSession["taskId"]=ClaudeWorkspace.Alias(selected);}
         if(bound is not null)snapshot=snapshot with {Claude=bound.Tool with {TokensToday=snapshot.Claude.TokensToday,AgeSeconds=Math.Max(0,(long)(snapshot.CapturedAt-bound.Activity).TotalSeconds)},DomesticActivity=null};
         int maximum=Volatile.Read(ref _statusMaximum),budget=Tab5StatusCapacity.Budget(maximum);
-        var codexProjection=_codexTasks.CaptureProjection();
-        var claudeProjections=new Dictionary<int,object?>();
-        object? ClaudeProjection(int limit) {
-            if(!claudeProjections.TryGetValue(limit,out var value)) {
-                value=ClaudeWorkspace.Snapshot(limit,claudeSession?.GetValueOrDefault("taskId") as string,pairing.DeviceId);
-                claudeProjections[limit]=value;
-            }
-            return value;
+        var codexProjection=_codexTasks.CaptureProjection(StatusTaskLimits[0]);
+        object? ClaudeProjection(int limit)=>ClaudeWorkspace.Snapshot(limit,claudeSession?.GetValueOrDefault("taskId") as string,pairing.DeviceId);
+        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock);
+        int level=0;
+        var codex=codexProjection(StatusTaskLimits[level]);
+        var claude=ClaudeProjection(64);
+        // Scratch belongs to the serialized publisher. Only accepted frames escape to transport readers.
+        var scratch = _statusScratch ??= new(16 * 1024);
+        using var writer = new Utf8JsonWriter(scratch, new JsonWriterOptions { Encoder = Tab5Protocol.StatusJson.Encoder });
+        void EncodeCandidate() {
+            scratch.ResetWrittenCount();
+            writer.Reset(scratch);
+            JsonSerializer.Serialize(writer, status(resource, codex, claude), Tab5Protocol.StatusJson);
+            writer.Flush();
+            if (scratch.Capacity > 2 * Tab5Protocol.MaximumStatusFrame) _statusScratch = null;
         }
-        byte[] Build(int cap,byte[]? previous,out int initial,out int taskLimit,out bool degraded,out string[] deferredFields) {
-            int target=Tab5StatusCapacity.Budget(cap);taskLimit=80;
-            var bytes=Tab5Protocol.Snapshot(snapshot,pairing.DeviceId,_session,sequence,resource,_assets.Ids,codexProjection(80),advertisedImage?.Offer,health,claudeSession,ClaudeProjection(64),DiagnosticInputClock);
-            initial=bytes.Length;
-            if(bytes.Length>target&&resource is not null)
-                bytes=Tab5Protocol.Snapshot(snapshot,pairing.DeviceId,_session,sequence,null,_assets.Ids,codexProjection(80),advertisedImage?.Offer,health,claudeSession,ClaudeProjection(64),DiagnosticInputClock);
-            foreach(int limit in new[]{64,56,48,40,32,24,16,8,2}) {
-                if(bytes.Length<=target)break;
-                taskLimit=limit;
-                bytes=Tab5Protocol.Snapshot(snapshot,pairing.DeviceId,_session,sequence,null,_assets.Ids,codexProjection(limit),advertisedImage?.Offer,health,claudeSession,ClaudeProjection(limit),DiagnosticInputClock);
+        EncodeCandidate();
+        int initialBytes=scratch.WrittenCount;
+        byte[] Fit(int cap,byte[]? prior,out bool degraded,out string[] deferredFields) {
+            int target=Tab5StatusCapacity.Budget(cap);
+            if(scratch.WrittenCount>target && resource is not null) {
+                resource=null;
+                EncodeCandidate();
             }
-            degraded=bytes.Length>target;deferredFields=[];
-            return degraded?Tab5StatusRecovery.Build(bytes,previous,out deferredFields,cap):bytes;
+            // A candidate that exceeded the larger capacity also exceeds the smaller one.
+            while(scratch.WrittenCount>target && level+1<StatusTaskLimits.Length) {
+                int limit=StatusTaskLimits[++level];
+                codex=codexProjection(limit);
+                if(limit<64)claude=ClaudeProjection(limit);
+                EncodeCandidate();
+            }
+            degraded=scratch.WrittenCount>target;
+            deferredFields=[];
+            return degraded?Tab5StatusRecovery.Build(scratch.WrittenSpan,prior,out deferredFields,cap):scratch.WrittenSpan.ToArray();
         }
         var previous=Volatile.Read(ref _publishedStatus);
-        var frame=Build(maximum,previous?.Frame,out int initialBytes,out int taskLimit,out bool degraded,out var skipped);
+        var frame=Fit(maximum,previous?.Frame,out bool degraded,out var skipped);
+        int taskLimit=StatusTaskLimits[level];
+        var plain=resource is null?frame:WithoutResource(frame);
         var legacy=frame.Length>Tab5StatusCapacity.Budget(Tab5Protocol.MaximumFrame)
-            ?Build(Tab5Protocol.MaximumFrame,previous?.LegacyFrame,out _,out _,out _,out _):frame;
+            ?Fit(Tab5Protocol.MaximumFrame,previous?.LegacyFrame,out _,out _):frame;
         string deferred="";
         if(degraded) {
             if(!_statusFrameDegraded)_statusFallbacks++;
@@ -338,8 +354,7 @@ internal sealed partial class Tab5Service : IDisposable
         }
         _statusFrameDiagnostic=$"bytes={frame.Length}; initialBytes={initialBytes}; maximum={maximum-28}; target={budget}; legacyBytes={legacy.Length}; taskLimit={taskLimit}; degraded={_statusFrameDegraded}; fallbacks={_statusFallbacks}; recoveries={_statusRecoveries}"+deferred;
         long tick=PublicationClock();
-        var plain=WithoutResource(frame);
-        var plainLegacy=ReferenceEquals(frame,legacy)?plain:WithoutResource(legacy);
+        var plainLegacy=ReferenceEquals(frame,legacy)?plain:resource is null?legacy:WithoutResource(legacy);
         Volatile.Write(ref _publishedStatus,new(frame,legacy,plain,plainLegacy,_snapshotAt,activityEnabled,
             snapshot.Music is {Title.Length:>0,TimelineAvailable:true}));
         Interlocked.Exchange(ref _musicPublishedAt,tick);

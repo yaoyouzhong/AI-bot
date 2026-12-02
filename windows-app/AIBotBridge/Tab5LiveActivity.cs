@@ -43,6 +43,7 @@ internal sealed class Tab5LiveActivity(Func<string,CancellationToken,Task<Tab5Co
     }
     internal async Task RefreshAsync(IReadOnlyList<Tab5CodexTask> tasks,CancellationToken stop) {
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(stop);deadline.CancelAfter(8000);
+        var desktopLaunch = new Lazy<long>(Tab5CodexCatalog.DesktopLaunchTime);
         try {
             await Parallel.ForEachAsync(tasks,new ParallelOptions{MaxDegreeOfParallelism=2,CancellationToken=deadline.Token},async(task,ct)=> {
                 using var request=CancellationTokenSource.CreateLinkedTokenSource(ct);request.CancelAfter(2500);
@@ -58,7 +59,8 @@ internal sealed class Tab5LiveActivity(Func<string,CancellationToken,Task<Tab5Co
                     // ReadActivityAsync's named-pipe ConnectAsync times out
                     // before connecting; snapshot/request timeouts use cancellation.
                     string? fallback=ct.IsCancellationRequested||stop.IsCancellationRequested?null:
-                        (localDisplayActivity??Tab5CodexCatalog.LocalDisplayActivity)(task.Id);
+                        localDisplayActivity is not null ? localDisplayActivity(task.Id) :
+                        Tab5CodexCatalog.ReadLocalDisplayActivity(Tab5CodexCatalog.HomePath,task.Id,desktopLaunch.Value,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                     _entries[task.Id]=new(new(task.Id,"unknown",task.UpdatedAt,CompanionState:"unknown"),Now,fallback);
                 }catch(Exception ex) when(ex is IOException or OperationCanceledException or JsonException or InvalidOperationException or UnauthorizedAccessException) {
                     _entries[task.Id]=new(new(task.Id,"unknown",task.UpdatedAt,CompanionState:"unknown"),Now);

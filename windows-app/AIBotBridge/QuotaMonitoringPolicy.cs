@@ -1,4 +1,36 @@
 namespace AIBotBridge;
+
+internal sealed class WebQuotaSchedule
+{
+    private const int PeriodSeconds = 600;
+    private const int CaptureSpacingSeconds = 65;
+    internal const int ApiStaleSeconds = 360;
+    internal const int WebStaleSeconds = PeriodSeconds + CaptureSpacingSeconds + 10;
+    private readonly Dictionary<string, DateTimeOffset> _due = new();
+    private DateTimeOffset _available;
+
+    internal static int StaleSeconds(string[] web, string provider) =>
+        Array.IndexOf(web, provider == "alibaba" ? "qwen" : provider) >= 0 ? WebStaleSeconds : ApiStaleSeconds;
+
+    internal string? TakeDue(string[] providers, DateTimeOffset now)
+    {
+        if (now < _available) return null;
+        string? first = null;
+        var earliest = DateTimeOffset.MaxValue;
+        foreach (var provider in providers) {
+            var due = _due.GetValueOrDefault(provider);
+            if (due <= now && due < earliest) { earliest = due; first = provider; }
+        }
+        if (first is not null) Record(first, now);
+        return first;
+    }
+
+    internal void Record(string provider, DateTimeOffset now)
+    {
+        _due[provider] = now.AddSeconds(PeriodSeconds);
+        _available = now.AddSeconds(CaptureSpacingSeconds);
+    }
+}
 internal static class QuotaMonitoringPolicy
 {
     internal static HashSet<string> Monitored(DisplayPolicy policy, string domesticProvider, Func<string,bool> configured, bool tab5Paired=false)

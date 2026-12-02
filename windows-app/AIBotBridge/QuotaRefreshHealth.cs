@@ -26,13 +26,13 @@ internal sealed class QuotaRefreshHealth
     }
     internal void Recover(string provider) { lock (_failures) { if (_failures.Remove(provider)) Interlocked.Increment(ref _revision); _firstFailure.Remove(provider); } }
     internal bool Failed(string provider) { lock (_failures) return _failures.ContainsKey(provider); }
-    internal string? TakeWarning(Func<string,bool>? eligible = null)
+    internal string? TakeWarning(Func<string,bool>? eligible = null, Func<string,TimeSpan>? delay = null)
     {
         lock (_failures) {
             var count = _pending.Count;
             while (count-- > 0 && _pending.TryDequeue(out var provider)) {
                 if (!_failures.TryGetValue(provider,out var message)) { _queued.Remove(provider); continue; }
-                if (_now() - _firstFailure[provider] < WarningDelay) { _pending.Enqueue(provider); continue; }
+                if (_now() - _firstFailure[provider] < (delay?.Invoke(provider) ?? WarningDelay)) { _pending.Enqueue(provider); continue; }
                 if (eligible is not null && !eligible(provider)) { _pending.Enqueue(provider); continue; }
                 _queued.Remove(provider);
                 return message;

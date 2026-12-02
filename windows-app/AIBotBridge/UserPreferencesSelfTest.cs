@@ -26,7 +26,7 @@ internal static class UserPreferencesSelfTest
         try{ConfigurationBackup.Validate(incoming with {Settings=new(){["display_cycle_interval_seconds"]="11"}});throw new Exception("Invalid cycle accepted");}catch(InvalidDataException){}
         string a=Guid.NewGuid().ToString(),b=Guid.NewGuid().ToString(),c=Guid.NewGuid().ToString();Tab5TaskPins.Save([b]);
         var catalog=new[]{new Tab5CodexTask(a,"Current","Project",30,"p"),new Tab5CodexTask(b,"Pinned","Project",10,"p"),new Tab5CodexTask(c,"Other","Other",20,"q")};
-        var selected=Tab5TaskPins.Select(catalog,2,a,null,[]);Check(selected.Length==2&&selected[0].Id==b&&selected[0].Pinned&&selected.Any(t=>t.Id==a),"Pinned task or active overview lost under frame limit");
+        var selected=Tab5TaskPins.ForDisplay(Tab5TaskPins.Rank(catalog,a,null,[]).ToArray(),2);Check(selected.Length==2&&selected[0].Id==b&&selected[0].Pinned&&selected.Any(t=>t.Id==a),"Pinned task or active overview lost under frame limit");
         Check(Tab5CodexTasks.SelectOverview(catalog,new Dictionary<string,CodexLifecycleTracker.TaskActivity>())?.Id==a,"Pin changed overview priority");
         Check(UserPreferenceFile.Read<string[]>("tab5-task-pins.json")!.SequenceEqual([b]),"Pins not persistent");
         var notifications=new BridgeNotifications();var noon=new DateTimeOffset(DateTime.Today.AddHours(12));

@@ -12,14 +12,19 @@ internal static class Tab5TaskPins
     }
     internal static void Validate(string[] pins){if(pins.Length>32||pins.Any(id=>!Guid.TryParseExact(id,"D",out _))||pins.Distinct(StringComparer.Ordinal).Count()!=pins.Length)throw new InvalidOperationException("常用任务最多 32 项，且任务标识不能重复。");}
     internal static void Save(string[] pins){Validate(pins);lock(Gate){UserPreferenceFile.Write("tab5-task-pins.json",pins);_cache=pins.ToArray();Error=null;}}
-    internal static Tab5CodexTask[] Select(IReadOnlyList<Tab5CodexTask> catalog,int limit,string? overview,string? viewed,HashSet<string> ready) {
+    internal static IEnumerable<Tab5CodexTask> Rank(IReadOnlyList<Tab5CodexTask> catalog,string? overview,string? viewed,HashSet<string> ready) {
         var pins=Load().ToHashSet();var essentials=catalog.GroupBy(t=>t.ProjectId).Select(g=>g.First().Id).ToHashSet();
         var recent=catalog.OrderByDescending(t=>t.UpdatedAt).Take(5).Select(t=>t.Id).ToHashSet();
         return catalog.OrderByDescending(t=>t.Id==overview).ThenByDescending(t=>t.Id==viewed)
             .ThenByDescending(t=>recent.Contains(t.Id))
             .ThenByDescending(t=>pins.Contains(t.Id)).ThenByDescending(t=>essentials.Contains(t.Id)).ThenByDescending(t=>ready.Contains(t.Id))
-            .Take(limit).OrderByDescending(t=>pins.Contains(t.Id)).Select(t=>t with {Pinned=pins.Contains(t.Id)}).ToArray();
+            .Select(t => {
+                bool pinned = pins.Contains(t.Id);
+                return t.Pinned == pinned ? t : t with { Pinned = pinned };
+            });
     }
+    internal static Tab5CodexTask[] ForDisplay(Tab5CodexTask[] ranked, int limit) =>
+        ranked.Take(limit).OrderByDescending(t => t.Pinned).ToArray();
 }
 internal sealed class Tab5TaskPinsForm : Form
 {

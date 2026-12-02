@@ -622,7 +622,7 @@ sealed partial class DomesticQuotaAuthForm : Form
     readonly bool _hideOnUserClose;
     WebView2 _web = CreateWebView();
     readonly Panel _webHost = new() { Dock = DockStyle.Fill };
-    readonly Dictionary<string, (string ProviderId, string Endpoint, int Generation)> _quotaResponses = new();
+    readonly Dictionary<string, (string ProviderId, string Endpoint, int Generation, bool FromNetwork)> _quotaResponses = new();
     readonly Dictionary<string, Panel> _providerCards = new();
     CoreWebView2DevToolsProtocolEventReceiver _responseReceiver;
     CoreWebView2DevToolsProtocolEventReceiver _finishedReceiver;
@@ -631,14 +631,19 @@ sealed partial class DomesticQuotaAuthForm : Form
     DomesticProviderDefinition _activeProvider;
     string _initialProviderId;
     int _navigationGeneration;
+    int? _firstWebNavigation;
+    bool _deepSeekBillCaptured;
     int _webRecoveryRequest;
     int _webRecoveryCount;
     bool _capturedForNavigation;
     AIBotBridge.DomesticProviderQuotaSnapshot _zhipuOverview;
     bool _zhipuReportRequested;
+    long _zhipuReportDeadline;
     bool _everShown;
     bool _backgroundRefresh;
     bool _webRecoveryPending;
+    private readonly System.Windows.Forms.Timer _idleBrowser = new() { Interval = 15000 };
+    private int _visibilityRevision;
     readonly ComboBox _zoom = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=92, FormattingEnabled=true, AccessibleName="网页缩放" };
     readonly Button _refreshWeb = new() {Text="刷新网页",AutoSize=true,FlatStyle=FlatStyle.Flat,Margin=new Padding(8,0,0,0),Visible=false};
     readonly Label _deepSeekSources = new() { AutoSize=true, Dock=DockStyle.Fill, Margin=new Padding(0,8,0,0), Visible=false };
@@ -707,6 +712,16 @@ sealed partial class DomesticQuotaAuthForm : Form
         _service = service;
         _hideOnUserClose = hideOnUserClose;
         _initialProviderId = initialProviderId;
+        _idleBrowser.Tick += async (_, _) => await ReleaseIdleBrowser();
+        VisibleChanged += (_, _) =>
+        {
+            _visibilityRevision++;
+            _idleBrowser.Stop();
+            if (Disposing || IsDisposed) return;
+            if (!Visible) _idleBrowser.Start();
+            else SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel.Normal);
+        };
+        Disposed += (_, _) => _idleBrowser.Dispose();
         Text = "国产模型额度设置";
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Normal;
@@ -1196,8 +1211,10 @@ sealed partial class DomesticQuotaAuthForm : Form
         AIBotBridge.WebQuotaDiagnostics.Record(provider.Id, _backgroundRefresh ? "background-start" : "interactive-start");
         var generation = ++_navigationGeneration;
         _capturedForNavigation = false;
+        _deepSeekBillCaptured = false;
         _zhipuOverview = null;
         _zhipuReportRequested = false;
+        _zhipuReportDeadline = 0;
         if (_service.UsesOnlyOfficialApi(provider.Id)) {
             _web.Visible=false;
             if (provider.Id == "xiaomi" && !_service.HasOfficialApi(provider.Id))
@@ -1228,6 +1245,7 @@ sealed partial class DomesticQuotaAuthForm : Form
             ? $"请登录{provider.Name}；捕获到准确用量后会自动缓存百分比。"
             : $"{provider.Name}已提供统一登录入口；当前版本暂不读取其额度数字。";
         ApplyZoom();
+        _firstWebNavigation ??= generation;
         _web.CoreWebView2.Navigate(provider.Url);
         if (_service.SelectedIsPlan(provider.Id)) _ = CapturePlanPage(generation);
         if (provider.CaptureSupported) _ = ShowPendingStatus(provider, generation);
@@ -1326,14 +1344,7 @@ sealed partial class DomesticQuotaAuthForm : Form
     {
         try
         {
-            var oldWeb = _web;
-            DetachWebViewEvents();
-            lock (_quotaResponses) _quotaResponses.Clear();
-            _webHost.Controls.Remove(oldWeb);
-            oldWeb.Dispose();
-            _web = CreateWebView();
-            _webHost.Controls.Add(_web);
-            _webInitialization = null;
+            ReplaceWebControl();
             _webRecoveryPending = false;
             await Navigate(provider);
             if (request != _webRecoveryRequest) return;
@@ -1349,6 +1360,86 @@ sealed partial class DomesticQuotaAuthForm : Form
         finally
         {
             if (request == _webRecoveryRequest) _webRecoveryPending = false;
+        }
+    }
+
+    private void ReplaceWebControl()
+    {
+        DetachWebViewEvents();
+        lock (_quotaResponses) _quotaResponses.Clear();
+        _webHost.Controls.Remove(_web);
+        _web.Dispose();
+        _firstWebNavigation = null;
+        _web = CreateWebView();
+        _webHost.Controls.Add(_web);
+        _webInitialization = null;
+    }
+
+    private void SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel target)
+    {
+        try { if (_activeCore != null) _activeCore.MemoryUsageTargetLevel = target; }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or NotImplementedException or NotSupportedException)
+        { /* Older or exiting runtimes may not accept this optional hint. */ }
+    }
+
+    private async Task ReleaseIdleBrowser()
+    {
+        if (_webInitialization != null || _webRecoveryPending) return;
+        _idleBrowser.Stop();
+        var core = _activeCore;
+        if (Visible || IsDisposed || core == null) return;
+        var revision = _visibilityRevision;
+        int generation = _navigationGeneration;
+        bool StillIdle() => !Visible && !IsDisposed && revision == _visibilityRevision &&
+            generation == _navigationGeneration && ReferenceEquals(core, _activeCore);
+        try
+        {
+            // The GLM balance overview can hide the window before its separate
+            // spending report arrives. Leave that page available for late responses.
+            string provider = _activeProvider?.Id ?? "unknown";
+            void Retain(string reason) {
+                AIBotBridge.WebQuotaDiagnostics.Record(provider, reason);
+                SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel.Low);
+            }
+            if (!_backgroundRefresh)
+            {
+                Retain("idle-keep-interactive");
+                return;
+            }
+            if (provider == "zhipu" && Environment.TickCount64 < _zhipuReportDeadline)
+            {
+                Retain("idle-await-spend");
+                _idleBrowser.Start();
+                return;
+            }
+            // Keep transient login data in the browser that owns it.
+            var cookies = await core.CookieManager.GetCookiesAsync(null);
+            if (!StillIdle()) return;
+            if (cookies.Any(cookie => cookie.IsSession)) { Retain("idle-keep-session-cookie"); return; }
+            string source = core.Source;
+            var storage = source == "about:blank" ? "0" : await core.ExecuteScriptAsync("window.sessionStorage.length");
+            if (!StillIdle() || core.Source != source) return;
+            bool coldDeepSeekWallet = false;
+            if (provider == "deepseek")
+            {
+                if (!_deepSeekBillCaptured || _service.RefreshHealth.Failed("deepseek-web") ||
+                    !Uri.TryCreate(source, UriKind.Absolute, out var page) ||
+                    page.GetLeftPart(UriPartial.Authority) != "https://platform.deepseek.com" ||
+                    page.AbsolutePath.TrimEnd('/') != "/usage")
+                { Retain("idle-await-deepseek-bill"); return; }
+                // A complete wallet response on this control's first navigation proves that
+                // DeepSeek could restore the account without the current page's sessionStorage.
+                coldDeepSeekWallet = _firstWebNavigation == generation;
+            }
+            if (storage != "0" && !(coldDeepSeekWallet && int.TryParse(storage, out int count) && count > 0))
+            { Retain("idle-keep-session-storage"); return; }
+            _navigationGeneration++;
+            ReplaceWebControl();
+            AIBotBridge.WebQuotaDiagnostics.Record(provider, "idle-released");
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or NotSupportedException or NotImplementedException)
+        {
+            QuotaDiagnostics.Log($"Idle quota browser cleanup deferred: {ex.GetType().Name}");
         }
     }
 
@@ -1379,7 +1470,7 @@ sealed partial class DomesticQuotaAuthForm : Form
     {
         try
         {
-            if (_web.CoreWebView2 == null || _activeProvider?.Id is "zhipu" or "xiaomi")
+            if (_web.CoreWebView2 == null || _activeProvider?.Id is "zhipu" or "xiaomi" || _backgroundRefresh && _activeProvider?.Id == "deepseek")
                 await Navigate(_activeProvider ?? ProviderById(_initialProviderId));
             else
                 _web.CoreWebView2.Reload();
@@ -1649,6 +1740,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                 && Uri.TryCreate(uri, UriKind.Absolute, out var zhipuUri)
                 && zhipuUri.AbsolutePath == AIBotBridge.ZhipuBalance.ReportPath;
             if (optionalZhipuReport && statusCode != 200) {
+                _zhipuReportDeadline = 0;
                 if (statusCode == 429) _service.BackOff("zhipu");
                 AIBotBridge.WebQuotaDiagnostics.Record("zhipu", "spend-response-failed", statusCode);
                 return;
@@ -1667,8 +1759,8 @@ sealed partial class DomesticQuotaAuthForm : Form
                 var providerId = isAlibaba ? "qwen" : isXiaomi ? "xiaomi"
                     : isKimi ? "kimi" : isMiniMax ? "minimax" : isZhipu ? "zhipu" : "deepseek";
                 _service.BackOff(providerId=="deepseek"?"deepseek-web":providerId);
-                _service.ReportWebFailure(providerId,"供应商额度接口限流，5 分钟后重试；正在显示旧数据。",!_backgroundRefresh);
-                BeginInvoke(() => _status.Text = "供应商额度接口限流，5 分钟后自动重试；当前继续显示最近成功值。");
+                _service.ReportWebFailure(providerId,"供应商额度接口限流，至少等待 5 分钟再按刷新周期重试。当前显示最近成功值。",!_backgroundRefresh);
+                BeginInvoke(() => _status.Text = "供应商额度接口限流，至少等待 5 分钟再按刷新周期重试。当前显示最近成功值。");
                 BeginInvoke(UpdateDeepSeekSources);
                 if (_backgroundRefresh) BeginInvoke(Hide);
                 return;
@@ -1685,7 +1777,8 @@ sealed partial class DomesticQuotaAuthForm : Form
                 lock (_quotaResponses)
                     _quotaResponses[requestId] =
                         (isAlibaba ? "qwen" : isXiaomi ? "xiaomi"
-                            : isKimi ? "kimi" : isMiniMax ? "minimax" : isZhipu ? "zhipu" : "deepseek", endpoint, _navigationGeneration);
+                            : isKimi ? "kimi" : isMiniMax ? "minimax" : isZhipu ? "zhipu" : "deepseek", endpoint, _navigationGeneration,
+                         isDeepSeek && !ServedFromCache(response));
                 if (isKimiUsage)
                     QuotaDiagnostics.Log($"[quota] Kimi usage response detected: {endpoint}");
                 if (isMiniMax)
@@ -1709,7 +1802,7 @@ sealed partial class DomesticQuotaAuthForm : Form
             requestId = finished.RootElement.GetProperty("requestId").GetString();
         }
         catch { return; }
-        (string ProviderId, string Endpoint, int Generation) responseInfo;
+        (string ProviderId, string Endpoint, int Generation, bool FromNetwork) responseInfo;
         lock (_quotaResponses)
         {
             if (requestId == null || !_quotaResponses.Remove(requestId, out responseInfo)) return;
@@ -1782,6 +1875,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                 AIBotBridge.DomesticProviderQuotaSnapshot value;
                 try { value = AIBotBridge.ZhipuBalance.Parse(doc.RootElement, financeOverview: isOverview); }
                 catch (JsonException) when (!isOverview && _zhipuOverview != null) {
+                    _zhipuReportDeadline = 0;
                     AIBotBridge.WebQuotaDiagnostics.Record("zhipu", "spend-parse-failed");
                     return;
                 }
@@ -1789,9 +1883,11 @@ sealed partial class DomesticQuotaAuthForm : Form
                     _zhipuOverview = value;
                     if (!_zhipuReportRequested) {
                         _zhipuReportRequested = true;
+                        _zhipuReportDeadline = Environment.TickCount64 + 60_000;
                         _ = RequestZhipuReport(responseInfo.Generation);
                     }
                 } else if (_zhipuOverview != null) {
+                    _zhipuReportDeadline = 0;
                     value = AIBotBridge.ZhipuBalance.Combine(_zhipuOverview, value);
                     AIBotBridge.WebQuotaDiagnostics.Record("zhipu", value.UsedCost.HasValue ? "spend-saved" : "spend-unavailable");
                 }
@@ -1810,6 +1906,9 @@ sealed partial class DomesticQuotaAuthForm : Form
                     AIBotBridge.WebQuotaDiagnostics.Record("deepseek","wallet-mismatch");return;
                 }
                 AIBotBridge.WebQuotaDiagnostics.Record("deepseek",usedCost.HasValue?"usage-saved":"balance-saved");
+                _deepSeekBillCaptured = responseInfo.FromNetwork && usedCost is >= 0 && double.IsFinite(usedCost.Value);
+                if (_deepSeekBillCaptured && _backgroundRefresh && !Visible && !_idleBrowser.Enabled)
+                    _idleBrowser.Start(); // A late spending response can complete a hidden balance-only page.
                 weeklyPct = 0;
                 membership = deepSeek.Value.Currency;
                 QuotaDiagnostics.Log(
@@ -1844,6 +1943,7 @@ sealed partial class DomesticQuotaAuthForm : Form
             var responseProvider = ProviderById(responseInfo.ProviderId);
             var loginSaved = responseInfo.ProviderId is "qwen" or "kimi" or "minimax" or "deepseek" or "zhipu" or "xiaomi"
                 && await PersistLoginCookies(responseProvider.Url);
+            if (IsDisposed || responseInfo.Generation != _navigationGeneration) return;
             _capturedForNavigation = true;
             BeginInvoke(() => _status.Text =
                 responseInfo.ProviderId == "kimi"
@@ -1871,6 +1971,8 @@ sealed partial class DomesticQuotaAuthForm : Form
         {
             if (responseInfo.ProviderId == "zhipu" && _zhipuOverview != null
                 && responseInfo.Endpoint == "bigmodel.cn" + AIBotBridge.ZhipuBalance.ReportPath) {
+                if (responseInfo.Generation != _navigationGeneration) return;
+                _zhipuReportDeadline = 0;
                 AIBotBridge.WebQuotaDiagnostics.Record("zhipu", "spend-parse-failed");
                 return;
             }
@@ -1910,10 +2012,15 @@ sealed partial class DomesticQuotaAuthForm : Form
             || _web.CoreWebView2 == null) return;
         try {
             var result = await _web.CoreWebView2.ExecuteScriptAsync(script);
-            if (generation == _navigationGeneration)
+            if (generation == _navigationGeneration) {
+                if (result != "\"requested\"") _zhipuReportDeadline = 0;
                 AIBotBridge.WebQuotaDiagnostics.Record("zhipu", result == "\"requested\"" ? "spend-requested" : "spend-request-unavailable");
+            }
         } catch {
-            if (generation == _navigationGeneration) AIBotBridge.WebQuotaDiagnostics.Record("zhipu", "spend-request-unavailable");
+            if (generation == _navigationGeneration) {
+                _zhipuReportDeadline = 0;
+                AIBotBridge.WebQuotaDiagnostics.Record("zhipu", "spend-request-unavailable");
+            }
         }
     }
 
@@ -1926,9 +2033,14 @@ sealed partial class DomesticQuotaAuthForm : Form
 
     static bool IsMiniMaxUsageEndpoint(string uri) => MiniMaxQuota.IsEndpoint(uri);
 
+    static bool ServedFromCache(JsonElement response) =>
+        (response.TryGetProperty("fromDiskCache", out var disk) && disk.ValueKind == JsonValueKind.True) ||
+        (response.TryGetProperty("fromPrefetchCache", out var prefetch) && prefetch.ValueKind == JsonValueKind.True) ||
+        (response.TryGetProperty("fromServiceWorker", out var worker) && worker.ValueKind == JsonValueKind.True);
+
     static bool IsDeepSeekUsageEndpoint(string uri)
     {
-        if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed) || parsed.Scheme != Uri.UriSchemeHttps || !parsed.IsDefaultPort
             || !parsed.Host.Equals("platform.deepseek.com", StringComparison.OrdinalIgnoreCase)) return false;
         var path = parsed.AbsolutePath;
         return path.EndsWith("/get_user_summary", StringComparison.OrdinalIgnoreCase)

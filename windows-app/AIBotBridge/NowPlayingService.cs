@@ -20,6 +20,8 @@ internal sealed class NowPlayingService : IDisposable
     private JpegCover? _jpegCover;
     private readonly BrowserMusicArtwork _artwork = new();
     private readonly SemaphoreSlim _refreshGate=new(1,1);
+    private readonly SemaphoreSlim _mediaChanged=new(0,1);
+    private volatile bool _hasSystemSessions;
     private readonly NeteasePlaybackReader _netease = new();
     private readonly QqMusicPlaybackReader _qqmusic = new();
     private readonly QqMusicArtwork _qqArtwork = new();
@@ -70,10 +72,13 @@ internal sealed class NowPlayingService : IDisposable
     {
         try
         {
-            await RefreshAsync(cancellationToken);
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
-            while (await timer.WaitForNextTickAsync(cancellationToken))
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                long started = Environment.TickCount64;
                 await RefreshAsync(cancellationToken);
+                int wait = (int)Math.Max(0, PollIntervalMs - (Environment.TickCount64 - started));
+                await _mediaChanged.WaitAsync(wait, cancellationToken);
+            }
         }
         finally
         {
@@ -81,6 +86,16 @@ internal sealed class NowPlayingService : IDisposable
             try { Dispose(); } finally { _refreshGate.Release(); }
         }
     }
+
+    // Existing SMTC sessions may resume without a new session-list event.
+    internal int PollIntervalMs { get { lock (_sync) return !_hasSystemSessions && _emptySamples >= 3 ? 2000 : 500; } }
+
+    private void WakeSampler()
+    {
+        lock (_sync) if (_mediaChanged.CurrentCount == 0) _mediaChanged.Release();
+    }
+
+    private void SessionsChanged(GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args) => WakeSampler();
 
     internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
@@ -95,11 +110,15 @@ internal sealed class NowPlayingService : IDisposable
             var candidates=new List<MediaPlaybackSource>();string systemDiagnostic="";
             try {
                 if(_manager is null){using var request=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);request.CancelAfter(TimeSpan.FromSeconds(2));
-                    try{_manager=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(request.Token);}
+                    try{
+                        _manager=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(request.Token);
+                        _manager.SessionsChanged+=SessionsChanged;
+                    }
                     catch(OperationCanceledException) when(!cancellationToken.IsCancellationRequested){systemDiagnostic="SMTC request timed out";}}
                 if(_manager is not null){
                     var current=_manager.GetCurrentSession();
                     var sessions=_manager.GetSessions().Take(16).ToArray();
+                    _hasSystemSessions=sessions.Length>0;
                     var readings=await Task.WhenAll(sessions.Select(s=>ReadSystemAsync(s,ReferenceEquals(s,current),cancellationToken)));
                     candidates.AddRange(readings.OfType<MediaPlaybackSource>());
                 }
@@ -210,6 +229,7 @@ internal sealed class NowPlayingService : IDisposable
         lock(_sync)
         {
             changed=key!=_resourceKey||!_coverBitmap.AsSpan().SequenceEqual(cover??[])||!_tab5CoverBitmap.AsSpan().SequenceEqual(tab5Cover??[]);
+            if (_emptySamples >= 3) WakeSampler();
             _emptySamples=0;
             if(key!=_resourceKey){_resourceKey=key;_textBitmap=RenderTextBitmap(compactTitle??sample.Title,sample.Artist);_textRevision++;}
             var bytes=cover??[];
@@ -241,7 +261,13 @@ internal sealed class NowPlayingService : IDisposable
         }
     }
 
-    public void Dispose(){_netease.Dispose();_qqmusic.Dispose();_qqArtwork.Dispose();}
+    public void Dispose()
+    {
+        if (_manager is not null) _manager.SessionsChanged -= SessionsChanged;
+        _manager = null;
+        _hasSystemSessions = false;
+        _netease.Dispose(); _qqmusic.Dispose(); _qqArtwork.Dispose();
+    }
 
     internal static byte[] RenderTextBitmap(string title, string artist)
     {
