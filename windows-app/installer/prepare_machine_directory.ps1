@@ -26,6 +26,8 @@ if (!$root.Exists) {
     }
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($users,'ReadAndExecute',$inherit,'None','Allow'))
     $root.Create($acl)
+    # DirectoryInfo.Exists cached the missing path before creation.
+    $root.Refresh()
 }
 Assert-Protected $root
 # Legacy snapshots and the update relay are protected, separate trees. Setup writes
