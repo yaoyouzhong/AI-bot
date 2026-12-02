@@ -56,12 +56,12 @@ def run(compiler: Path):
                                    ('missing', 'DOWNLOAD_BLOCKED')]:
                 state['mode'] = mode
                 report = work / f'{mode}.txt'
-                subprocess.run([str(setup), f'/DOWNLOADPROBE={report}', '/VERYSILENT',
+                subprocess.run([str(setup), '/CURRENTUSER', f'/DOWNLOADPROBE={report}', '/VERYSILENT',
                                 '/SUPPRESSMSGBOXES', '/NORESTART'], timeout=45)
                 assert report.read_text(encoding='utf-8-sig').strip() == expected, mode
             before = state['requests']
             report = work / 'environment.txt'
-            subprocess.run([str(setup), f'/CHECKONLY={report}', '/VERYSILENT',
+            subprocess.run([str(setup), '/CURRENTUSER', f'/CHECKONLY={report}', '/VERYSILENT',
                             '/SUPPRESSMSGBOXES', '/NORESTART'], timeout=45)
             assert 'desktopInstalled=' in report.read_text(encoding='utf-8-sig')
             assert state['requests'] == before, 'Read-only detection must not download'

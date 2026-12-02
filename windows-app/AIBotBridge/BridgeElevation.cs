@@ -26,8 +26,8 @@ internal static class BridgeElevation
         string? installed=StartupRegistration.InstalledExecutable();
         bool administrator=IsAdministrator;
         bool currentIsInstalled=string.Equals(current,installed,StringComparison.OrdinalIgnoreCase);
-        if(installed is not null&&(!administrator||!currentIsInstalled)&&
-            (currentIsInstalled||!MayInstallOnLaunch(FileVersionInfo.GetVersionInfo(typeof(BridgeElevation).Assembly.Location).FileVersion,
+        if(installed is not null&&(!BridgeInstallation.IsMachineExecutable(current)||currentIsInstalled)&&(!administrator||!currentIsInstalled)&&
+            (currentIsInstalled||BridgeInstallation.IsMachineExecutable(installed)||!MayInstallOnLaunch(FileVersionInfo.GetVersionInfo(typeof(BridgeElevation).Assembly.Location).FileVersion,
                 FileVersionInfo.GetVersionInfo(Path.ChangeExtension(installed,".dll")).FileVersion))) {
             if(BridgeInstallation.Read(installed,Owner) is null)throw new IOException("bridge_installed_payload_unverified");
             if(arguments.Length==0)StartupRegistration.StartInstalled(installed);

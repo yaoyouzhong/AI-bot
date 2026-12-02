@@ -120,10 +120,10 @@ if ((Get-FileHash -LiteralPath $compiledSetup).Hash -ne (Get-FileHash -LiteralPa
 # Exercise the actual compiled Pascal version rules and this host's detection
 # without installing anything or starting the resident application.
 $test = Join-Path $compileRoot 'selftest.txt'
-$process = Start-Process -FilePath $setup -ArgumentList "/SELFTEST=`"$test`"",'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru -WindowStyle Hidden
+$process = Start-Process -FilePath $setup -ArgumentList '/CURRENTUSER',"/SELFTEST=`"$test`"",'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru -WindowStyle Hidden
 if (!(Test-Path $test) -or (Get-Content $test -Raw) -ne 'INSTALLER_SELFTEST_OK') { throw 'Compiled installer self-test failed' }
 $check = Join-Path $compileRoot 'check.txt'
-Start-Process -FilePath $setup -ArgumentList "/CHECKONLY=`"$check`"",'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -WindowStyle Hidden
+Start-Process -FilePath $setup -ArgumentList '/CURRENTUSER',"/CHECKONLY=`"$check`"",'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -WindowStyle Hidden
 if (!(Test-Path $check)) { throw 'Installer environment detection did not return a report' }
 $detected = Get-Content $check -Encoding UTF8
 # The build host just ran the net8 Windows app tests, so this is an independent

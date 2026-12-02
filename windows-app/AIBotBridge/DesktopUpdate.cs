@@ -14,7 +14,7 @@ internal static class DesktopUpdate
     {
         if(!BridgeInstallation.TrustedExecutable(executable,BridgeElevation.Owner))return false;
         try {
-            using var registration=Registry.CurrentUser.OpenSubKey(UninstallKey);
+            using var registration=(BridgeInstallation.IsMachineExecutable(executable) ? Registry.LocalMachine : Registry.CurrentUser).OpenSubKey(UninstallKey);
             if(registration?.GetValue("InstallLocation") is not string directory||!Path.IsPathFullyQualified(directory)||
                 !File.Exists(Path.Combine(directory,"AIBotBridge.exe"))||
                 !Directory.EnumerateFiles(directory,"unins*.exe").Any(file=>File.Exists(Path.ChangeExtension(file,".dat"))))

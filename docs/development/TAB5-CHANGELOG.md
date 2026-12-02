@@ -2,6 +2,13 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.326-ui - 2026-12-02
+
+### Display
+
+- Improve large screen redraws when switching between Overview and Chat in landscape mode.
+- Smooth scrolling in settings lists such as Content Carousel.
+
 ## 0.2.325-ui - 2026-12-01
 
 ### Firmware updates

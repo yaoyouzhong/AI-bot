@@ -54,9 +54,9 @@ Evidence follows the actual change: identify candidates by source and archive ha
 
 ## Windows 本机启动位置
 
-- 固定路径版本在 `C:\Program Files\AI-bot\current-<用户 SID>\AIBotBridge.exe` 运行。登录任务、托盘进程和提供 `/status` 的进程应指向这个路径。安装器在同级 `v1-…` 目录保留经过校验的构建，用于升级和恢复。
+- Windows 安装包统一写入受保护的 `C:\Program Files\AI-bot\`。覆盖升级后，托盘进程、登录任务和开始菜单快捷方式均使用 `C:\Program Files\AI-bot\AIBotBridge.exe`。
 - 从旧版迁移时，Windows 可能为固定路径请求一次定位或麦克风权限。跨版本验收应记录升级前后的实际进程路径及桥接组件版本。Windows 设置里的历史开关和最近访问记录分别核对。
-- 用户始终从「开始菜单 → AI-bot」打开。更新完成后核对该入口、已有的 AIBotBridge 别名和登录启动任务均使用同一份已验收的程序，再确认实际运行版本。构建目录和临时验收目录只用于开发检查。
+- 开始菜单只保留一个桥接入口。已固定 AIBotBridge 的电脑沿用该快捷方式，避免破坏开始页的固定项。验收时分别读取快捷方式目标、登录任务动作及正在运行的进程路径。
 
 ## Mac 首次授权验收
 

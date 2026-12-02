@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.39 - 2026-12-02
+
+### Windows
+
+- **Install and launch from one location.** Updates replace `C:\Program Files\AI-bot\AIBotBridge.exe`, and both sign-in startup and the Start menu use that path. Windows may ask for location access once when moving from an older path. If the existing Start pin disappears, find AI-bot or AIBotBridge in Start and pin it again.
+- **Keep one bridge entry in Start.** The old firmware flashing shortcut is removed. ESP8266 flashing remains available inside the bridge app.
+- **Reduce background disk reads.** The bridge reuses recent quota data and reads new entries in Codex and Claude session logs when updating usage totals.
+- **Handle log rewrites and delayed completion events.** If a session log is replaced or rewritten during a read, the bridge keeps the last successful usage totals and checks again on a later scan. Codex completions discovered after the display window do not trigger a late notification.
+
+### Apple Silicon Mac
+
+- **Reduce repeated reads when updating session usage.** Usage totals update as new Codex and Claude log entries arrive. If a log is temporarily unreadable, the bridge keeps the last complete result and resumes updating once the log is readable.
+
 ## 0.6.38 - 2026-12-01
 
 ### Windows
