@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Windows
 
+- **Fix first-time installation.** Setup now reads the newly created installation directory before checking its permissions.
 - **Release memory from idle quota browsers.** The bridge can release idle browser resources after collecting Zhipu and DeepSeek billing data. Sign-in pages stay open while you are using them.
 - **Reduce overhead when refreshing TAB5 status.** Task lists and status updates reuse recent data, and music polling slows down when idle.
 
