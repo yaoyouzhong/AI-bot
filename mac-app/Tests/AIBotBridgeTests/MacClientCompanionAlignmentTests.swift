@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 import zlib
 @testable import AIBotBridge
 
@@ -174,5 +175,77 @@ final class MacClientCompanionAlignmentTests: XCTestCase {
         XCTAssertTrue(value.claude.needsInput)
         XCTAssertEqual(value.domesticActivity?.needsInput,true)
         XCTAssertEqual(value.domesticActivity?.providers?["deepseek"]?.lastActivity,observed)
+    }
+}
+
+extension MacClientCompanionAlignmentTests {
+    func testDomesticQuotaDisplaySnapshotsTrackDataFailureAndExpiry() throws {
+        let name = "quota-display-alignment-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = MacDataStore(defaults: defaults)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = now.addingTimeInterval(600)
+        let generation = store.selectDomesticContent("xiaomi", mode: "api")
+        func quota(_ percent: Double) -> DomesticProviderQuotaSnapshot {
+            .init(provider: "xiaomi", plan: "Token Plan", primaryPercent: nil, primaryResetsAt: nil,
+                  weeklyPercent: nil, weeklyResetsAt: nil, balance: nil, usedCost: nil, currency: nil,
+                  updatedAt: now, stale: false, planPercent: percent, planResetsAt: end, planWindowSeconds: 86400)
+        }
+        XCTAssertTrue(store.updateDomesticContent(quota(40), provider: "xiaomi", mode: "api", generation: generation))
+        let first = try XCTUnwrap(store.snapshot(now: now).domesticQuotas?.xiaomi)
+        for _ in 0..<20 {
+            XCTAssertEqual(store.snapshot(now: now).domesticQuotas?.xiaomi, first)
+            XCTAssertEqual(store.deviceSnapshot(now: now).domesticQuotas?.xiaomi, first)
+        }
+        XCTAssertTrue(store.updateDomesticContent(quota(60), provider: "xiaomi", mode: "api", generation: generation))
+        XCTAssertEqual(store.snapshot(now: now).domesticQuotas?.xiaomi?.planPercent, 60)
+        XCTAssertEqual(store.deviceSnapshot(now: now).domesticQuotas?.xiaomi?.planPercent, 60)
+        store.markDomesticContentStale("xiaomi", mode: "api", generation: generation)
+        XCTAssertEqual(store.snapshot(now: now).domesticQuotas?.xiaomi?.stale, true)
+        XCTAssertEqual(store.deviceSnapshot(now: now).domesticQuotas?.xiaomi?.planPercent, 60)
+        XCTAssertTrue(store.updateDomesticContent(quota(65), provider: "xiaomi", mode: "api", generation: generation))
+        XCTAssertEqual(store.snapshot(now: end.addingTimeInterval(-1)).domesticQuotas?.xiaomi?.planPercent, 65)
+        XCTAssertEqual(store.snapshot(now: end.addingTimeInterval(-1)).domesticQuotas?.xiaomi?.stale, false)
+        XCTAssertNil(store.snapshot(now: end).domesticQuotas?.xiaomi?.planPercent)
+        XCTAssertNil(store.deviceSnapshot(now: end).domesticQuotas?.xiaomi?.planPercent)
+        XCTAssertEqual(store.deviceSnapshot(now: end).domesticQuotas?.xiaomi?.stale, true)
+    }
+
+    @MainActor func testDomesticWebFailureBackoffAndRecovery() throws {
+        _ = NSApplication.shared
+        let name = "quota-web-alignment-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = MacDataStore(defaults: defaults)
+        store.selectDomesticContent("xiaomi", mode: "console")
+        var note = ""
+        let browser = MacDomesticBrowser(provider: "xiaomi", store: store, persistent: false,
+                                         contentMode: "console", captureEnabled: { true }, note: { note = $0 })
+        defer { browser.stop() }
+        // Inject official-response-shaped fixtures; never load a real account page.
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let url = try XCTUnwrap(URL(string: "https://platform.xiaomimimo.com/api/v1/tokenplan/usage"))
+        browser.receive(status: 200, bytes: Data(#"{"data":{"totalCredits":100,"usedCredits":25}}"#.utf8), now: now, url: url)
+        XCTAssertEqual(store.snapshot(now: now).domesticQuotas?.xiaomi?.planPercent, 25)
+        XCTAssertFalse(browser.refreshState.due(now.timeIntervalSince1970 + 119, interactive: false))
+        XCTAssertTrue(browser.refreshState.due(now.timeIntervalSince1970 + 120, interactive: false))
+        let failed = now.addingTimeInterval(120)
+        browser.receive(status: 401, bytes: Data(), now: failed, url: url)
+        XCTAssertTrue(note.contains("重新登录"))
+        XCTAssertTrue(note.contains("保留上次数据"))
+        XCTAssertTrue(browser.refreshState.needsLogin)
+        XCTAssertEqual(store.snapshot(now: failed).domesticQuotas?.xiaomi?.planPercent, 25)
+        XCTAssertEqual(store.snapshot(now: failed).domesticQuotas?.xiaomi?.stale, true)
+        XCTAssertFalse(browser.refreshState.due(failed.timeIntervalSince1970 + 299, interactive: false))
+        XCTAssertTrue(browser.refreshState.due(failed.timeIntervalSince1970 + 300, interactive: false))
+        XCTAssertFalse(browser.refreshState.due(failed.timeIntervalSince1970 + 300, interactive: true))
+        let recovered = failed.addingTimeInterval(300)
+        browser.receive(status: 200, bytes: Data(#"{"data":{"totalCredits":100,"usedCredits":35}}"#.utf8), now: recovered, url: url)
+        XCTAssertFalse(browser.refreshState.needsLogin)
+        XCTAssertEqual(store.snapshot(now: recovered).domesticQuotas?.xiaomi?.planPercent, 35)
+        XCTAssertEqual(store.snapshot(now: recovered).domesticQuotas?.xiaomi?.stale, false)
+        XCTAssertTrue(note.contains("后台刷新"))
+        XCTAssertFalse(browser.refreshState.due(recovered.timeIntervalSince1970 + 119, interactive: false))
     }
 }
