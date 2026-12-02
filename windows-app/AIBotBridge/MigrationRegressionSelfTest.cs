@@ -115,6 +115,37 @@ internal static class MigrationRegressionSelfTest
             Require(Total("claude") == 9, "same length and timestamp replacement changes identity");
             File.WriteAllText(file, Row(15) + "\n" + Row(2));
             Require(Total("claude") == 17, "rewrite and regrowth replace prior totals");
+
+            string padding = "{\"trace\":\"" + new string('x', 2048) + "\"}\n";
+            string body = padding + Row(7) + "\n" + string.Concat(Enumerable.Repeat(padding, 5));
+            File.WriteAllText(file, body);
+            Require(Total("claude") == 7, "checkpoint established before interior rewrite");
+            File.WriteAllText(file, body.Replace(Row(7), Row(9)) + Row(2) + "\n");
+            _ = Total("claude");
+            Require(reader.Capture(claude, codex, now.AddMinutes(3))["claude"].TokensToday == 11,
+                "periodic full scan reconciles a rewrite outside the sampled windows");
+
+            using (var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var stamp = SessionLogStamp.Read(handle);
+                File.WriteAllText(replacement, Row(12));
+                File.Move(file, Path.Combine(claude, "detached.tmp"));
+                File.Move(replacement, file);
+                bool rejected = false;
+                try { stamp.VerifyCurrent(handle, file); }
+                catch (IOException) { rejected = true; }
+                Require(rejected, "reader must reject a detached log after path replacement");
+            }
+            Require(Total("claude") == 12, "the next scan reads the replacement instead of the detached log");
+            using (var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var stamp = SessionLogStamp.Read(handle);
+                File.WriteAllText(file, Row(5));
+                bool rejected = false;
+                try { stamp.VerifyCurrent(handle, file); }
+                catch (IOException) { rejected = true; }
+                Require(rejected, "reader must reject an in-place rewrite that overlaps a scan");
+            }
             File.WriteAllText(file, Row(6) + "\n", Encoding.Unicode);
             Require(Total("claude") == 6, "legacy UTF-16 BOM");
             File.AppendAllText(file, Row(2) + "\n", Encoding.Unicode);

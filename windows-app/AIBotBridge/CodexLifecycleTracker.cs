@@ -7,7 +7,13 @@ namespace AIBotBridge;
 internal sealed class CodexLifecycleTracker
 {
     private readonly Func<bool> _isRunning;
-    internal CodexLifecycleTracker(Func<bool>? isRunning=null) { _isRunning=isRunning??IsCodexRunning; }
+    private readonly Func<DateTimeOffset> _now;
+    internal CodexLifecycleTracker(Func<bool>? isRunning = null, Func<DateTimeOffset>? now = null)
+    {
+        _isRunning = isRunning ?? IsCodexRunning;
+        _now = now ?? (() => DateTimeOffset.UtcNow);
+        _started = _now();
+    }
     private static bool IsCodexRunning()
     {
         var processes=Process.GetProcessesByName("codex");
@@ -36,7 +42,7 @@ internal sealed class CodexLifecycleTracker
         if(eventState=="idle") return "idle";
         return age is >=0 and <90 ? "working" : "idle";
     }
-    private sealed class Cursor { internal long Position; internal byte[] Partial = []; internal bool? IsRoot; internal string Id="",Turn="",State=""; internal bool Completed; internal DateTimeOffset ActivityAt; }
+    private sealed class Cursor { internal long Position; internal byte[] Partial = []; internal bool? IsRoot; internal SessionLogStamp? Stamp; internal string Id="",Turn="",State=""; internal bool Completed; internal DateTimeOffset ActivityAt; }
     internal sealed record TaskActivity(string Id,string State,long UpdatedAt,string TurnId="",bool Completed=false,
         string CompanionState="",string WaitingKind="",string Outcome="");
     private TaskActivity[] _taskActivity=[];
@@ -44,7 +50,7 @@ internal sealed class CodexLifecycleTracker
     private readonly Dictionary<string, Cursor> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _completed = new(StringComparer.Ordinal);
     private readonly Queue<string> _completedOrder = new();
-    private readonly DateTimeOffset _started = DateTimeOffset.UtcNow;
+    private readonly DateTimeOffset _started;
     private bool _primed;
     private DateTimeOffset _lastEvent;
     private string? _eventState;
@@ -81,7 +87,7 @@ internal sealed class CodexLifecycleTracker
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             _primed = true;
-            var now = DateTimeOffset.UtcNow;
+            var now = _now();
             bool running=_isRunning();
             Volatile.Write(ref _taskActivity,_files.Values.Where(c=>c.IsRoot==true&&c.Id.Length>0)
                 .Select(c=>new TaskActivity(c.Id,running&&c.State=="working"&&now-c.ActivityAt<TimeSpan.FromMinutes(10)?"working":"idle",c.ActivityAt.ToUnixTimeSeconds(),c.Turn,c.Completed,
@@ -95,7 +101,10 @@ internal sealed class CodexLifecycleTracker
     private static bool? RootSession(string path,Cursor cursor)
     {
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var bytes = new byte[Math.Min(file.Length, 32768)]; file.ReadExactly(bytes);
+        var stamp = SessionLogStamp.Read(file.SafeFileHandle);
+        var bytes = new byte[Math.Min(stamp.Length, 32768)]; file.ReadExactly(bytes);
+        stamp.VerifyCurrent(file.SafeFileHandle, path);
+        cursor.Stamp = stamp;
         foreach (var line in Encoding.UTF8.GetString(bytes).Split('\n'))
         {
             if (!line.Contains("session_meta", StringComparison.Ordinal)) continue;
@@ -115,9 +124,20 @@ internal sealed class CodexLifecycleTracker
     private void ReadNew(string path, Cursor cursor)
     {
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var stamp = SessionLogStamp.Read(file.SafeFileHandle);
+        if (cursor.Stamp is {} previous && !stamp.SameFile(previous))
+        {
+            _files[path] = new Cursor { Position = stamp.Length };
+            return;
+        }
+        if (stamp.Length <= cursor.Position) return;
         file.Position = cursor.Position;
-        var bytes = new byte[(int)Math.Min(262144, file.Length - file.Position)];
-        int count = file.Read(bytes); cursor.Position += count;
+        var bytes = new byte[(int)Math.Min(262144, stamp.Length - cursor.Position)];
+        file.ReadExactly(bytes);
+        stamp.VerifyCurrent(file.SafeFileHandle, path);
+        int count = bytes.Length;
+        cursor.Position += count;
+        cursor.Stamp = stamp;
         var merged = new byte[cursor.Partial.Length + count];
         cursor.Partial.CopyTo(merged, 0); bytes.AsSpan(0, count).CopyTo(merged.AsSpan(cursor.Partial.Length));
         int start = 0;
@@ -168,16 +188,19 @@ internal sealed class CodexLifecycleTracker
         try
         {
             using var doc = JsonDocument.Parse(line); var root = doc.RootElement;
+            var now = _now();
             if (Text(root, "type") != "event_msg" || !root.TryGetProperty("payload", out var payload) ||
-                !DateTimeOffset.TryParse(Text(root, "timestamp"), out var timestamp) || timestamp < _started || timestamp > DateTimeOffset.UtcNow.AddSeconds(5)) return;
+                !DateTimeOffset.TryParse(Text(root, "timestamp"), out var timestamp) || timestamp < _started || timestamp > now.AddSeconds(5)) return;
             var type = Text(payload, "type");
             if (type is not ("task_started" or "task_complete" or "turn_aborted")) return;
             if (timestamp >= _lastEvent) { _lastEvent = timestamp; _eventState = type == "task_started" ? "working" : "idle"; }
             if (type != "task_complete") return;
+            long completedAt = timestamp.ToUnixTimeSeconds();
+            if (completedAt < _completionAt || now.ToUnixTimeSeconds() - completedAt >= DisplayModes.CompletionNoticeSeconds) return;
             var key = path + ":" + (Text(payload, "turn_id") ?? timestamp.ToUnixTimeMilliseconds().ToString());
             if (!_completed.Add(key)) return;
             _completedOrder.Enqueue(key); while (_completedOrder.Count > 2048) _completed.Remove(_completedOrder.Dequeue());
-            _sequence++; _completionAt = Math.Max(_completionAt, timestamp.ToUnixTimeSeconds());
+            _sequence++; _completionAt = completedAt;
         }
         catch (JsonException) { }
     }

@@ -1,9 +1,7 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Win32.SafeHandles;
 
 namespace AIBotBridge;
 
@@ -11,8 +9,9 @@ internal sealed record LocalProviderUsage(long TokensToday, long LastActivity, s
 internal sealed class LocalUsageReader
 {
     private const int MaxLineChars = 2_000_000;
-    private sealed record Cache(ulong FileId, uint Volume, long Modified, long Length, long CompleteOffset, bool SkipOversizedLine,
-        byte[] TailHash, Dictionary<string, LocalProviderUsage> Complete, Dictionary<string, LocalProviderUsage> Visible);
+    private static readonly TimeSpan ReconcileInterval = TimeSpan.FromMinutes(2);
+    private sealed record Cache(SessionLogStamp Stamp, long CompleteOffset, bool SkipOversizedLine, DateTimeOffset ReconcileAt,
+        byte[] Fingerprints, Dictionary<string, LocalProviderUsage> Complete, Dictionary<string, LocalProviderUsage> Visible);
     private readonly Dictionary<string, Cache> _cache = new(StringComparer.OrdinalIgnoreCase);
     private DateTime _day;
 
@@ -38,8 +37,15 @@ internal sealed class LocalUsageReader
                 try
                 {
                     using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    cached = ReadFile(stream, cached, codex, now);
-                    _cache[path] = cached;
+                    var stamp = SessionLogStamp.Read(stream.SafeFileHandle);
+                    var sample = ReadFile(stream, stamp, cached, codex, now);
+                    if (!ReferenceEquals(sample, cached)) stamp.VerifyCurrent(stream.SafeFileHandle, path);
+                    _cache[path] = cached = sample;
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    _cache.Remove(path);
+                    cached = null;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 if (cached is null) continue;
@@ -55,17 +61,18 @@ internal sealed class LocalUsageReader
         return totals;
     }
 
-    private static Cache ReadFile(FileStream stream, Cache? prior, bool codex, DateTimeOffset now)
+    private static Cache ReadFile(FileStream stream, SessionLogStamp stamp, Cache? prior, bool codex, DateTimeOffset now)
     {
-        long length = stream.Length;
-        bool identified = GetFileInformationByHandle(stream.SafeFileHandle, out var info);
-        ulong id = ((ulong)info.IndexHigh << 32) | info.IndexLow;
-        bool sameFile = identified && id != 0 && prior?.FileId == id && prior.Volume == info.Volume;
-        if (sameFile && prior!.Length == length && prior.Modified == info.LastWrite) return prior;
+        long length = stamp.Length;
+        bool canReuse = prior is not null && stamp.SameFile(prior.Stamp) && now < prior.ReconcileAt;
+        if (canReuse && prior!.Stamp == stamp) return prior;
 
-        // A writer may truncate and regrow the same file between samples.
-        bool append = sameFile && length > prior!.Length && prior.CompleteOffset >= 0
-            && ReadTailHash(stream, prior.Length).AsSpan().SequenceEqual(prior.TailHash);
+        // Bounded samples catch common regrowth patterns. Periodic full reads
+        // also reconcile changes outside every sampled window.
+        bool append = canReuse && length > prior!.Stamp.Length && prior.CompleteOffset >= 0
+            && ReadFingerprints(stream, prior.Stamp.Length).AsSpan().SequenceEqual(prior.Fingerprints);
+        var reconcileAt = append ? prior!.ReconcileAt : DateTimeOffset.MaxValue;
+        if (append && reconcileAt == DateTimeOffset.MaxValue) reconcileAt = now + ReconcileInterval;
         long offset = append ? prior!.CompleteOffset : 0;
         var complete = append ? new Dictionary<string, LocalProviderUsage>(prior!.Complete) : new();
         var visible = complete;
@@ -123,15 +130,22 @@ internal sealed class LocalUsageReader
             }
             finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
         }
-        return new(id, info.Volume, info.LastWrite, length, offset, skipOversized, ReadTailHash(stream, length), complete, visible);
+        return new(stamp, offset, skipOversized, reconcileAt, ReadFingerprints(stream, length), complete, visible);
     }
 
-    private static byte[] ReadTailHash(FileStream stream, long length)
+    private static byte[] ReadFingerprints(FileStream stream, long length)
     {
-        Span<byte> data = stackalloc byte[(int)Math.Min(128, length)];
-        stream.Position = length - data.Length;
-        stream.ReadExactly(data);
-        return SHA256.HashData(data);
+        int count = (int)Math.Min(64, length);
+        long last = length - count;
+        Span<byte> data = stackalloc byte[count];
+        byte[] hashes = new byte[3 * 32];
+        for (int i = 0; i < 3; i++)
+        {
+            stream.Position = i * (last / 2) + (i == 2 ? last % 2 : 0);
+            stream.ReadExactly(data);
+            SHA256.HashData(data, hashes.AsSpan(i * 32, 32));
+        }
+        return hashes;
     }
 
     private static bool HasWideBom(FileStream stream)
@@ -148,16 +162,6 @@ internal sealed class LocalUsageReader
         if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
         ParseLine(Encoding.UTF8.GetString(bytes), codex, now, values);
     }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
-    private struct FileInformation
-    {
-        internal uint Attributes;
-        internal long Created, LastAccess, LastWrite;
-        internal uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
-    }
-    [DllImport("kernel32.dll")]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle file, out FileInformation information);
 
     internal static Dictionary<string, LocalProviderUsage> Parse(IEnumerable<string> lines, bool codex, DateTimeOffset now)
     {

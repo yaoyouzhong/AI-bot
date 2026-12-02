@@ -160,7 +160,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (status.Codex.CompletionSequence > _lastCompletionSequence)
             {
                 _lastCompletionSequence = status.Codex.CompletionSequence;
-                Notify("completion",_lastCompletionSequence.ToString(),"任务完成","Codex 任务已完成，可在电脑或 TAB5 查看回复。",ToolTipIcon.Info);
+                if (status.EpochUtc - status.Codex.CompletionAt < DisplayModes.CompletionNoticeSeconds)
+                    Notify("completion",_lastCompletionSequence.ToString(),"任务完成","Codex 任务已完成，可在电脑或 TAB5 查看回复。",ToolTipIcon.Info);
             }
             bool needsInput=status.Codex.NeedsInput||status.Claude.NeedsInput||status.DomesticActivity?.NeedsInput==true;
             if(needsInput&&!_notificationAttention)Notify("attention",(++_attentionSequence).ToString(),"任务等待操作","请在电脑上检查需要确认的操作。",ToolTipIcon.Info);
