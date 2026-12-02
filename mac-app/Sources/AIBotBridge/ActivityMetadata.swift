@@ -2,6 +2,9 @@ import Foundation
 import CryptoKit
 import Darwin
 
+// Match the existing display interruption in MacDisplayPolicy.
+private let codexCompletionWindow: TimeInterval = 12
+
 // Metadata only: never persist conversation text or credentials.
 struct MacActivityTotals {
     var codex = ToolState(state: "offline", ageSeconds: nil)
@@ -61,6 +64,12 @@ final class MacActivitySampler {
                 value.codex.state = "unknown"; value.claude.state = "unknown"
                 value.domestic?.state = "unknown"
             }
+        }
+        // Do not introduce an already-expired log event into the monotonic
+        // completion sequence. Signals preserves events it has seen before.
+        if value.codex.completionAt > 0,
+           now.timeIntervalSince1970.rounded(.towardZero) - Double(value.codex.completionAt) >= codexCompletionWindow {
+            value.codex.completionAt = 0
         }
         let shouldScan = !scanning && now >= nextScan
         if shouldScan { scanning = true; nextScan = now.addingTimeInterval(5) }
@@ -163,13 +172,28 @@ final class MacActivityMetadata {
         let changedSeconds: Int64, changedNanos: Int64
         init(_ handle: FileHandle) throws {
             var info = stat()
-            guard fstat(handle.fileDescriptor, &info) == 0,
-                  info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), info.st_size >= 0 else {
+            guard fstat(handle.fileDescriptor, &info) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            try self.init(info)
+        }
+        private init(_ info: stat) throws {
+            guard info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), info.st_size >= 0 else {
                 throw CocoaError(.fileReadUnknown)
             }
             device = info.st_dev; inode = info.st_ino; size = UInt64(info.st_size)
             modifiedSeconds = Int64(info.st_mtimespec.tv_sec); modifiedNanos = Int64(info.st_mtimespec.tv_nsec)
             changedSeconds = Int64(info.st_ctimespec.tv_sec); changedNanos = Int64(info.st_ctimespec.tv_nsec)
+        }
+        static func at(_ url: URL) throws -> FileStamp? {
+            var info = stat()
+            let error = url.withUnsafeFileSystemRepresentation { path -> Int32 in
+                guard let path else { return EINVAL }
+                return lstat(path, &info) == 0 ? 0 : errno
+            }
+            guard error == 0 else { throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO) }
+            guard info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG) else { return nil }
+            return try FileStamp(info)
         }
         func sameFile(as other: FileStamp) -> Bool { device == other.device && inode == other.inode }
         var modified: Date { Date(timeIntervalSince1970: Double(modifiedSeconds) + Double(modifiedNanos) / 1e9) }
@@ -180,10 +204,19 @@ final class MacActivityMetadata {
         let day: Date
         let offset: UInt64
         let oversized: Bool
-        let head: Data, tail: Data
+        let fingerprints: [Data]
+        var reconcileAt: Date
+        var completionRetryAt: Date?
+        var confirmedCompletion: Date
         let complete: ParseValue, visible: ParseValue
+        func canReuse(at now: Date) -> Bool {
+            guard now < visible.recheckAt, now < reconcileAt else { return false }
+            guard let completionRetryAt, now >= completionRetryAt else { return true }
+            return now.timeIntervalSince(visible.completedAt) >= codexCompletionWindow
+        }
     }
     private var cache: [URL: FileValue] = [:]
+    private static let scanInterval: TimeInterval = 5
     private var nextScan = Date.distantPast
     private var snapshotDay = Date.distantPast
     private var snapshot = MacActivityTotals()
@@ -194,29 +227,59 @@ final class MacActivityMetadata {
         bytesRead = 0
         let day = Calendar.current.startOfDay(for: now)
         guard now >= nextScan || day != snapshotDay else { return snapshot }
-        nextScan = now.addingTimeInterval(5); snapshotDay = day
+        nextScan = now.addingTimeInterval(Self.scanInterval); snapshotDay = day
         let manager = FileManager.default
+        let cutoff = min(day, now.addingTimeInterval(-900))
         var usage: [String:Int64] = [:], latest: [String:Date] = [:], newest = Date.distantPast, claudeAt = Date.distantPast, codexState = "offline", completion: Int64 = 0
         var seen = Set<URL>()
         for (path, codex) in [(".claude/projects", false), (".codex/sessions", true)] {
             let root = home.appendingPathComponent(path)
-            guard let files = manager.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey,.isRegularFileKey,.isSymbolicLinkKey], options: [.skipsHiddenFiles]) else { continue }
+            guard let files = manager.enumerator(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { continue }
             for case let file as URL in files where file.pathExtension == "jsonl" {
                 let prior = cache[file].flatMap { $0.day == day ? $0 : nil }
                 // A failed open/read is not a successful empty sample. Keep the
                 // last observation for this day, and retry from its checkpoint.
-                let cutoff = min(day, now.addingTimeInterval(-900))
+                var opened = false
                 do {
-                    let attributes = try file.resourceValues(forKeys: [.contentModificationDateKey,.isRegularFileKey,.isSymbolicLinkKey])
-                    guard attributes.isRegularFile == true, attributes.isSymbolicLink != true else { continue }
-                    guard let modified = attributes.contentModificationDate else { throw CocoaError(.fileReadUnknown) }
-                    guard modified >= cutoff else { continue }
+                    guard let stamp = try FileStamp.at(file), stamp.modified >= cutoff else { continue }
                     seen.insert(file)
-                    let handle = try openFile(file)
-                    defer { try? handle.close() }
-                    cache[file] = try readFile(handle, prior: prior, day: day, codex: codex, now: now)
+                    if let prior, stamp == prior.stamp, prior.canReuse(at: now) {
+                        cache[file] = prior
+                    } else {
+                        let handle = try openFile(file)
+                        opened = true
+                        defer { try? handle.close() }
+                        var sample = try readFile(handle, prior: prior, day: day, codex: codex, now: now)
+                        // A readable descriptor is not proof the log is still
+                        // at this path (for example, the whole tree was moved).
+                        guard let current = try FileStamp.at(file) else {
+                            cache[file] = nil; continue
+                        }
+                        // A replacement exists but has not been read yet.
+                        // Retry it without publishing the detached handle.
+                        guard current.sameFile(as: sample.stamp) else { throw CocoaError(.fileReadUnknown) }
+                        let previous = prior.flatMap { $0.stamp.sameFile(as: current) ? $0.confirmedCompletion : nil } ?? .distantPast
+                        if sample.confirmedCompletion > previous, current != sample.stamp {
+                            let retry = now.addingTimeInterval(Self.scanInterval)
+                            if retry.timeIntervalSince(sample.confirmedCompletion) < codexCompletionWindow {
+                                sample.completionRetryAt = retry
+                            }
+                            sample.confirmedCompletion = previous
+                            sample.reconcileAt = min(sample.reconcileAt, now.addingTimeInterval(120))
+                        }
+                        cache[file] = sample
+                    }
                 } catch {
-                    if let prior, prior.stamp.modified >= cutoff {
+                    let missing: Bool
+                    if opened || Self.pathMissing(error as NSError) {
+                        // An open descriptor can outlive its directory entry,
+                        // and a rotation can replace it immediately after ENOENT.
+                        do { missing = try FileStamp.at(file) == nil }
+                        catch { missing = Self.pathMissing(error as NSError) }
+                    } else {
+                        missing = false
+                    }
+                    if !missing, let prior, prior.stamp.modified >= cutoff {
                         seen.insert(file)
                         cache[file] = prior
                     } else { cache[file] = nil }
@@ -224,17 +287,26 @@ final class MacActivityMetadata {
                 guard let saved = cache[file], saved.day == day else { continue }
                 let value = saved.visible
                 for (provider, count) in value.usage { usage[provider, default:0] += count }
-                for (provider, date) in value.latest { latest[provider] = max(latest[provider] ?? .distantPast, date) }
+                for (provider, date) in value.latest where date >= cutoff {
+                    // A token update from an ended task is still useful for
+                    // usage, but cannot make an expired session active again.
+                    if codex, value.state == "idle", value.eventAt < cutoff { continue }
+                    latest[provider] = max(latest[provider] ?? .distantPast, date)
+                }
                 if codex {
                     // Long-running tasks can emit token updates long after the
                     // start event. Only that same still-running session may
                     // renew its activity time; a completed task cannot.
                     let at = value.state == "working" && value.eventAt != .distantPast
                         ? max(value.eventAt,value.latest["codex"] ?? .distantPast) : value.eventAt
-                    if at > newest { newest = at; codexState = value.state }
+                    if at >= cutoff, at > newest { newest = at; codexState = value.state }
                 }
-                if !codex && !file.pathComponents.contains("subagents") { claudeAt = max(claudeAt, value.clientAt) }
-                completion = max(completion, value.completed)
+                if !codex, value.clientAt >= cutoff, !file.pathComponents.contains("subagents") {
+                    claudeAt = max(claudeAt, value.clientAt)
+                }
+                if saved.confirmedCompletion >= cutoff {
+                    completion = max(completion, Int64(saved.confirmedCompletion.timeIntervalSince1970))
+                }
             }
         }
         cache = cache.filter { seen.contains($0.key) }
@@ -259,6 +331,14 @@ final class MacActivityMetadata {
         }
         return snapshot
     }
+    private static func pathMissing(_ error: NSError) -> Bool {
+        if error.domain == NSPOSIXErrorDomain { return error.code == Int(ENOENT) || error.code == Int(ENOTDIR) }
+        if error.domain == NSCocoaErrorDomain,
+           [CocoaError.fileNoSuchFile.rawValue, CocoaError.fileReadNoSuchFile.rawValue].contains(error.code) { return true }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError { return pathMissing(underlying) }
+        return false
+    }
+
     private func readExactly(_ handle: FileHandle, count: Int) throws -> Data {
         var result = Data()
         while result.count < count {
@@ -271,26 +351,36 @@ final class MacActivityMetadata {
         return result
     }
 
-    private func boundary(_ handle: FileHandle, length: UInt64, tail: Bool) throws -> Data {
-        let count = Int(min(128, length))
-        try handle.seek(toOffset: tail ? length - UInt64(count) : 0)
-        return Data(SHA256.hash(data: try readExactly(handle, count: count)))
+    private func fingerprints(_ handle: FileHandle, length: UInt64) throws -> [Data] {
+        let count = Int(min(64, length)), last = length - UInt64(count)
+        return try Set([0, last / 2, last]).sorted().map { offset in
+            try handle.seek(toOffset: offset)
+            return Data(SHA256.hash(data: try readExactly(handle, count: count)))
+        }
     }
 
-    private func readFile(_ handle: FileHandle, prior: FileValue?, day: Date, codex: Bool, now: Date) throws -> FileValue {
+    private func readFile(_ handle: FileHandle, prior: FileValue?, day: Date, codex: Bool, now: Date,
+                          confirmedThrough: Date? = nil, retryCompletion: Bool = true) throws -> FileValue {
         let stamp = try FileStamp(handle)
+        let confirmedBefore = confirmedThrough
+            ?? prior.flatMap { $0.stamp.sameFile(as: stamp) ? $0.confirmedCompletion : nil } ?? .distantPast
         var offset: UInt64 = 0, oversized = false
         var complete = ParseValue()
-        if let prior, stamp.sameFile(as: prior.stamp), now < prior.visible.recheckAt {
+        var reconcileAt = Date.distantFuture
+        var resumed: FileValue?
+        if let prior, stamp.sameFile(as: prior.stamp), prior.canReuse(at: now) {
             if stamp == prior.stamp { return prior }
-            // A truncate followed by regrowth can preserve the inode. Probe
-            // both ends of the old extent before trusting the append checkpoint.
+            // Same-inode regrowth can look like an append. Validate the old
+            // extent at bounded offsets, then periodically reconcile the whole
+            // file: sparse fingerprints alone cannot prove arbitrary bytes unchanged.
             if stamp.size > prior.stamp.size,
-               try boundary(handle, length: prior.stamp.size, tail: false) == prior.head,
-               try boundary(handle, length: prior.stamp.size, tail: true) == prior.tail {
+               try fingerprints(handle, length: prior.stamp.size) == prior.fingerprints {
                 offset = prior.offset; oversized = prior.oversized; complete = prior.complete
+                resumed = prior
+                reconcileAt = min(prior.reconcileAt, now.addingTimeInterval(120))
             }
         }
+        let checkpoints = try fingerprints(handle, length: stamp.size)
         try handle.seek(toOffset: offset)
         var position = offset, pending = Data()
         let dates = LineDates()
@@ -321,15 +411,60 @@ final class MacActivityMetadata {
         // commit only newline-terminated records to the append checkpoint.
         var visible = complete
         if oversized { offset = stamp.size }
-        else if !pending.isEmpty { visible.consume(pending, codex: codex, now: now, dates: dates) }
-        let head = try boundary(handle, length: stamp.size, tail: false)
-        let tail = try boundary(handle, length: stamp.size, tail: true)
+        else if !pending.isEmpty {
+            visible.consume(pending, codex: codex, now: now, dates: dates, acceptLifecycle: false)
+        }
         let after = try FileStamp(handle)
-        guard after.size >= stamp.size, after.size != stamp.size || after == stamp else {
-            throw CocoaError(.fileReadUnknown)
+        if after != stamp {
+            // Publish the bounded prefix even while a writer appends. On
+            // concurrent growth, revalidate both the scanned extent and any
+            // older checkpoint reused by this scan before keeping either.
+            var checking = after, verified = false
+            for _ in 0..<2 {
+                guard checking.size > stamp.size,
+                      try fingerprints(handle, length: stamp.size) == checkpoints else {
+                    throw CocoaError(.fileReadUnknown)
+                }
+                if let resumed, try fingerprints(handle, length: resumed.stamp.size) != resumed.fingerprints {
+                    throw CocoaError(.fileReadUnknown)
+                }
+                let confirmed = try FileStamp(handle)
+                if confirmed == checking { verified = true; break }
+                guard confirmed.size > checking.size else { throw CocoaError(.fileReadUnknown) }
+                checking = confirmed
+            }
+            guard verified else { throw CocoaError(.fileReadUnknown) }
+            reconcileAt = min(reconcileAt, now.addingTimeInterval(120))
+        }
+        let cutoff = min(day, now.addingTimeInterval(-900))
+        let inDisplayWindow = visible.completedAt >= cutoff && now.timeIntervalSince(visible.completedAt) < codexCompletionWindow
+        if codex, inDisplayWindow, let resumed, visible.completedAt > resumed.visible.completedAt {
+            // Completion can trigger an irreversible notification. Check the
+            // current lifecycle and identity, not a sparsely validated prefix.
+            return try readFile(handle, prior: nil, day: day, codex: codex, now: now, confirmedThrough: confirmedBefore)
+        }
+        var completion = visible.completedAt
+        var completionRetryAt: Date?
+        if completion > confirmedBefore, resumed != nil || after != stamp {
+            if inDisplayWindow, resumed == nil, retryCompletion {
+                // One immediate retry can use the remainder of the same
+                // asynchronous sampling turn instead of losing a UI tick.
+                return try readFile(handle, prior: nil, day: day, codex: codex, now: now,
+                                    confirmedThrough: confirmedBefore, retryCompletion: false)
+            }
+            // Continue publishing verified usage, but only a stable complete
+            // scan can confirm a new completion. Only a still-visible event
+            // needs a fast retry; history follows the regular reconciliation.
+            completion = confirmedBefore
+            let retry = now.addingTimeInterval(Self.scanInterval)
+            if inDisplayWindow, retry.timeIntervalSince(visible.completedAt) < codexCompletionWindow {
+                completionRetryAt = retry
+            }
         }
         return FileValue(stamp: stamp, day: day, offset: offset, oversized: oversized,
-                         head: head, tail: tail, complete: complete, visible: visible)
+                         fingerprints: checkpoints, reconcileAt: reconcileAt, completionRetryAt: completionRetryAt,
+                         confirmedCompletion: completion,
+                         complete: complete, visible: visible)
     }
 
     private final class LineDates {
@@ -339,18 +474,20 @@ final class MacActivityMetadata {
 
     private struct ParseValue {
         var usage: [String:Int64] = [:], latest: [String:Date] = [:]
-        var state = "offline", eventAt = Date.distantPast, completed: Int64 = 0
+        var state = "offline", eventAt = Date.distantPast, completedAt = Date.distantPast
         var clientAt = Date.distantPast, subagent = false
-        // A clock-dependent record must be reconsidered even without writes.
+        var completed: Int64 { completedAt == .distantPast ? 0 : Int64(completedAt.timeIntervalSince1970) }
+        // Only not-yet-eligible future records need reconsideration; expiry of
+        // recent activity from yesterday is applied to the aggregates above.
         var recheckAt = Date.distantFuture
 
-        mutating func consume(_ data: Data, codex: Bool, now: Date, dates: LineDates) {
+        mutating func consume(_ data: Data, codex: Bool, now: Date, dates: LineDates, acceptLifecycle: Bool = true) {
             guard let line = String(data: data, encoding: .utf8),
                   line.contains("usage") || line.contains("session_meta") || line.contains("task_") else { return }
-            consume(line, codex: codex, now: now, dates: dates)
+            consume(line, codex: codex, now: now, dates: dates, acceptLifecycle: acceptLifecycle)
         }
 
-        mutating func consume(_ line: String, codex: Bool, now: Date, dates: LineDates) {
+        mutating func consume(_ line: String, codex: Bool, now: Date, dates: LineDates, acceptLifecycle: Bool = true) {
             guard let data = line.data(using: .utf8),
                   let root = (try? JSONSerialization.jsonObject(with: data)) as? [String:Any] else { return }
             let payload = root["payload"] as? [String:Any] ?? [:]
@@ -365,19 +502,21 @@ final class MacActivityMetadata {
             }
             let today = Calendar.current.isDate(date, inSameDayAs: now)
             // Midnight resets usage, not a recently active client's identity.
-            guard today || now.timeIntervalSince(date) <= 900 else { return }
-            if !today { recheckAt = min(recheckAt, date.addingTimeInterval(900)) }
+            let recent = today || now.timeIntervalSince(date) <= 900
             if codex {
-                if payload["type"] as? String == "token_count", let info = payload["info"] as? [String:Any],
+                if recent, payload["type"] as? String == "token_count", let info = payload["info"] as? [String:Any],
                    let total = info["total_token_usage"] as? [String:Any] {
                     if today { usage["codex"] = max(usage["codex"] ?? 0, (total["total_tokens"] as? NSNumber)?.int64Value ?? 0) }
                     latest["codex"] = max(latest["codex"] ?? .distantPast, date)
                 }
-                if !subagent, let kind = payload["type"] as? String, ["task_started","task_complete","task_aborted"].contains(kind), date >= eventAt {
+                // Keep the last lifecycle event even on a fresh scan: an old
+                // start may be renewed by this session's recent token event.
+                if acceptLifecycle, !subagent, let kind = payload["type"] as? String,
+                   ["task_started","task_complete","task_aborted"].contains(kind), date >= eventAt {
                     eventAt = date; state = kind == "task_started" ? "working" : "idle"
-                    if kind == "task_complete" { completed = max(completed, Int64(date.timeIntervalSince1970)) }
+                    if kind == "task_complete" { completedAt = max(completedAt, date) }
                 }
-            } else if let message = root["message"] as? [String:Any], let value = message["usage"] as? [String:Any],
+            } else if recent, let message = root["message"] as? [String:Any], let value = message["usage"] as? [String:Any],
                       let model = message["model"] as? String {
                 if root["isSidechain"] as? Bool != true, root["type"] == nil || root["type"] as? String == "assistant" {
                     clientAt = max(clientAt, date)

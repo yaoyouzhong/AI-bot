@@ -1,4 +1,5 @@
 import XCTest
+import Darwin
 @testable import AIBotBridge
 
 final class ActivitySamplingTests: XCTestCase {
@@ -173,7 +174,11 @@ extension ActivitySamplingTests {
 
     func testUsageCrossBlockUTF8AndUnchangedReuse() throws {
         let f = try UsageFixture(), file = f.file("utf8")
-        let reader = MacActivityMetadata(home: f.home)
+        var opens = 0
+        let reader = MacActivityMetadata(home: f.home, openFile: { url in
+            opens += 1
+            return try FileHandle(forReadingFrom: url)
+        })
         try f.write(f.row(3) + "\n", to: file)
         XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 3)
         f.advance()
@@ -189,6 +194,7 @@ extension ActivitySamplingTests {
         f.advance()
         XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 10)
         XCTAssertEqual(reader.bytesRead, 0)
+        XCTAssertEqual(opens, 2, "unchanged files should not be opened again")
     }
 
     func testUsageIndependentSessionsAndProviderAggregation() throws {
@@ -400,6 +406,7 @@ extension ActivitySamplingTests {
         try f.write(f.row(9) + "\n", to: file)
         XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
         f.advance(); blocked = true
+        try f.touch(file)
         XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
         f.now = midnight.addingTimeInterval(1)
         try f.append(f.row(4) + "\n", to: file)
@@ -407,10 +414,127 @@ extension ActivitySamplingTests {
         f.advance(); blocked = false
         XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 4)
         f.advance(); blocked = true
+        try f.touch(file)
         XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 4)
         f.advance()
         try FileManager.default.removeItem(at: file)
         XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 0)
+    }
+
+    func testUsageFileRemovedAfterEnumerationIsNotCounted() throws {
+        let f = try UsageFixture(), old = f.file("vanish"), other = f.file("other")
+        var removeBeforeOpen = false, removed = false
+        let reader = MacActivityMetadata(home: f.home, openFile: { url in
+            if removeBeforeOpen, url.lastPathComponent == old.lastPathComponent {
+                try FileManager.default.removeItem(at: url)
+                removed = true
+            }
+            return try FileHandle(forReadingFrom: url)
+        })
+        try f.write(f.row(9) + "\n", to: old)
+        try f.write(f.row(3) + "\n", to: other)
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 12)
+        f.advance()
+        try f.append(f.row(1) + "\n", to: old)
+        removeBeforeOpen = true
+        let updated = reader.capture(now: f.now)
+        XCTAssertTrue(removed)
+        XCTAssertEqual(updated.claude.tokensToday, 3)
+        f.assertFullMatch(updated)
+    }
+
+    func testUsageFileRemovedDuringReadIsNotRetained() throws {
+        let f = try UsageFixture(), file = f.file("removed-during-read")
+        var remove = false, removed = false
+        let reader = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            if remove, count > 64 {
+                remove = false
+                let writer = try FileHandle(forWritingTo: file)
+                try writer.truncate(atOffset: 0)
+                try writer.close()
+                try FileManager.default.removeItem(at: file)
+                removed = true
+            }
+            return try handle.read(upToCount: count)
+        })
+        try f.write(f.row(9) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
+        f.advance()
+        try f.append(f.row(1) + "\n", to: file)
+        remove = true
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 0)
+        XCTAssertTrue(removed)
+    }
+
+    func testUsageMovedDirectoryDoesNotPublishDetachedLog() throws {
+        let f = try UsageFixture()
+        let directory = f.file("one").deletingLastPathComponent().appendingPathComponent("moving")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let file = directory.appendingPathComponent("session.jsonl")
+        var move = false, moved = false
+        let reader = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if move, count > 64 {
+                move = false
+                try FileManager.default.moveItem(at: directory, to: f.home.appendingPathComponent("outside"))
+                moved = true
+            }
+            return bytes
+        })
+        try f.write(f.row(9) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
+        f.advance()
+        try f.append(f.row(1) + "\n", to: file)
+        move = true
+        let observed = reader.capture(now: f.now)
+        XCTAssertTrue(moved)
+        XCTAssertEqual(observed.claude.tokensToday, 0)
+        f.assertFullMatch(observed)
+    }
+
+    func testUsageReplacementDuringReadKeepsPreviousUntilNewFileSucceeds() throws {
+        let f = try UsageFixture(), file = f.file("rotating"), replacement = file.appendingPathExtension("tmp")
+        var replace = false, replaced = false, block = false, rotateAtOpen = false
+        let reader = MacActivityMetadata(home: f.home, openFile: { url in
+            if block { throw CocoaError(.fileReadNoPermission) }
+            if rotateAtOpen {
+                rotateAtOpen = false
+                try FileManager.default.removeItem(at: url)
+                XCTAssertEqual(rename(replacement.path, url.path), 0)
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            return try FileHandle(forReadingFrom: url)
+        }, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if replace, count > 64 {
+                replace = false
+                XCTAssertEqual(rename(replacement.path, file.path), 0)
+                replaced = true
+            }
+            return bytes
+        })
+        try f.write(f.row(9) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
+        f.advance()
+        try f.write(f.row(6) + "\n", to: replacement)
+        try f.append(f.row(1) + "\n", to: file)
+        replace = true
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
+        XCTAssertTrue(replaced)
+        f.advance(); block = true
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
+        f.advance(); block = false
+        let recovered = reader.capture(now: f.now)
+        XCTAssertEqual(recovered.claude.tokensToday, 6)
+        f.assertFullMatch(recovered)
+        f.advance()
+        try f.append(f.row(2) + "\n", to: file)
+        try f.write(f.row(8) + "\n", to: replacement)
+        rotateAtOpen = true
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 6)
+        XCTAssertFalse(rotateAtOpen)
+        f.advance()
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 8)
     }
 
     func testUsageLegacyUTF8BOMAndCRLF() throws {
@@ -435,6 +559,205 @@ extension ActivitySamplingTests {
         XCTAssertEqual(committed.claude.tokensToday, 12)
         XCTAssertEqual(committed.codex.tokensToday, 21)
     }
+
+    func testUsageRegrowthChecksInteriorAndReconcilesUnprobedChanges() throws {
+        let f = try UsageFixture(), sampled = f.file("middle"), unsampled = f.file("unprobed")
+        let reader = MacActivityMetadata(home: f.home)
+        let prefix = String(repeating: "x", count: 512) + "\n", row = f.row(3) + "\n"
+        let middleSuffix = String(repeating: "y", count: prefix.utf8.count + row.utf8.count - 16) + "\n"
+        let offCenterSuffix = String(repeating: "z", count: 4096) + "\n"
+        try f.write(prefix + row + middleSuffix, to: sampled)
+        try f.write(prefix + row + offCenterSuffix, to: unsampled)
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 6)
+        f.advance()
+        // The original first and last bytes are identical; only the middle
+        // usage value changes before the new suffix is appended.
+        func rewrite(_ file: URL, _ text: String) throws {
+            let handle = try FileHandle(forWritingTo: file)
+            defer { try? handle.close() }
+            try handle.truncate(atOffset: 0)
+            try handle.write(contentsOf: Data(text.utf8))
+            try f.touch(file)
+        }
+        try rewrite(sampled, prefix + f.row(8) + "\n" + middleSuffix + f.row(4) + "\n")
+        // The second rewrite also preserves the sampled midpoint.
+        try rewrite(unsampled, prefix + f.row(9, model: "claude-test") + "\n" + offCenterSuffix + f.row(5) + "\n")
+        let updated = reader.capture(now: f.now)
+        // 12 from the recognized middle rewrite and 8 from the second file,
+        // whose internal change is beyond the bounded sample positions.
+        XCTAssertEqual(updated.claude.tokensToday, 20)
+        f.advance()
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 20)
+        XCTAssertEqual(reader.bytesRead, 0)
+        f.now = f.now.addingTimeInterval(114)
+        let reconciled = reader.capture(now: f.now)
+        XCTAssertEqual(reconciled.claude.tokensToday, 26)
+        f.assertFullMatch(reconciled)
+    }
+
+    func testUsageConcurrentRewriteKeepsLastSuccessfulCheckpoint() throws {
+        let f = try UsageFixture(), file = f.file("concurrent")
+        var rewrite: (() throws -> Void)?, changed = false
+        let reader = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if let pending = rewrite, count > 64 {
+                rewrite = nil
+                try pending()
+                changed = true
+            }
+            return bytes
+        })
+        let padding = String(repeating: "x", count: 1024) + "\n"
+        try f.write(padding + f.row(3) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 3)
+        f.advance()
+        try f.append(f.row(4) + "\n", to: file)
+        rewrite = {
+            let handle = try FileHandle(forWritingTo: file)
+            defer { try? handle.close() }
+            try handle.truncate(atOffset: 0)
+            try handle.write(contentsOf: Data((padding + padding + f.row(9) + "\n").utf8))
+            try f.touch(file)
+        }
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 3)
+        XCTAssertTrue(changed, "the rewrite must occur after reading the body and before verification")
+        f.advance()
+        let updated = reader.capture(now: f.now)
+        XCTAssertEqual(updated.claude.tokensToday, 9)
+        f.assertFullMatch(updated)
+    }
+
+    func testUsageRewriteDuringSecondVerificationIsNotAcceptedAsGrowth() throws {
+        let f = try UsageFixture(), file = f.file("rewrite-during-verification")
+        var interleave = false, appended = false, probes = 0, rewritten = false
+        let padding = String(repeating: "x", count: 1024) + "\n"
+        var appendRow = "", replacement = ""
+        let reader = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if interleave, !appended, count > 64 {
+                try f.append(appendRow, to: file); appended = true
+            } else if interleave, appended, !rewritten, count == 64 {
+                probes += 1
+                if probes == 6 {
+                    let writer = try FileHandle(forWritingTo: file)
+                    try writer.truncate(atOffset: 0)
+                    try writer.write(contentsOf: Data(replacement.utf8))
+                    try writer.close()
+                    try f.touch(file)
+                    rewritten = true
+                }
+            }
+            return bytes
+        })
+        try f.write(padding + f.row(3) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 3)
+        f.advance()
+        try f.append(f.row(4) + "\n", to: file)
+        appendRow = f.row(5) + "\n"
+        replacement = String(repeating: "y", count: 2048) + "\n" + f.row(9) + "\n"
+        interleave = true
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 3)
+        XCTAssertTrue(appended && rewritten)
+        f.advance()
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 9)
+    }
+
+    func testUsageConcurrentAppendPublishesVerifiedPrefixWithoutRetryingWholeFile() throws {
+        let f = try UsageFixture(), file = f.file("concurrent-append")
+        var append: String?
+        let reader = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if let row = append, count > 64 {
+                append = nil
+                try f.append(row, to: file)
+            }
+            return bytes
+        })
+        try f.write(String(repeating: "x", count: 80_000) + "\n" + f.row(3) + "\n", to: file)
+        let first = f.row(4) + "\n", second = f.row(5) + "\n"
+        append = first
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 3)
+        XCTAssertNil(append)
+        f.advance()
+        append = second
+        XCTAssertEqual(reader.capture(now: f.now).claude.tokensToday, 7)
+        XCTAssertNil(append)
+        XCTAssertLessThanOrEqual(reader.bytesRead, first.utf8.count + 768)
+        f.advance()
+        let updated = reader.capture(now: f.now)
+        XCTAssertEqual(updated.claude.tokensToday, 12)
+        XCTAssertLessThanOrEqual(reader.bytesRead, second.utf8.count + 384)
+        f.assertFullMatch(updated)
+    }
+
+    func testUsageYesterdayActivityExpiresWithoutRepeatedFullReads() throws {
+        let f = try UsageFixture(), file = f.file("midnight-activity")
+        let midnight = Calendar.current.startOfDay(for: Date())
+        f.now = midnight.addingTimeInterval(-5)
+        let reader = MacActivityMetadata(home: f.home)
+        try f.write(String(repeating: "x", count: 80_000) + "\n"
+                    + f.row(5, model: "deepseek-chat", at: midnight.addingTimeInterval(-890)) + "\n"
+                    + f.row(6, model: "qwen3", at: midnight.addingTimeInterval(-880)) + "\n",
+                    to: file)
+        f.now = midnight
+        let initial = reader.capture(now: f.now)
+        XCTAssertEqual(initial.domestic?.providers?.count, 2)
+        XCTAssertGreaterThan(reader.bytesRead, 80_000)
+        f.now = midnight.addingTimeInterval(12)
+        let firstExpired = reader.capture(now: f.now)
+        XCTAssertNil(firstExpired.domestic?.providers?["deepseek"])
+        XCTAssertEqual(firstExpired.domestic?.providers?["alibaba"]?.tokensToday, 0)
+        XCTAssertEqual(reader.bytesRead, 0)
+        f.now = midnight.addingTimeInterval(24)
+        let addition = f.row(7, model: "deepseek-chat") + "\n"
+        try f.append(addition, to: file)
+        let secondExpired = reader.capture(now: f.now)
+        XCTAssertNil(secondExpired.domestic?.providers?["alibaba"])
+        XCTAssertEqual(secondExpired.domestic?.providers?["deepseek"]?.tokensToday, 7)
+        XCTAssertLessThanOrEqual(reader.bytesRead, addition.utf8.count + 384)
+        f.assertFullMatch(secondExpired)
+    }
+
+    func testUsageCodexYesterdayStartKeepsRenewedActivity() throws {
+        let f = try UsageFixture(), file = f.file("overnight-task", codex: true)
+        let midnight = Calendar.current.startOfDay(for: Date())
+        f.now = midnight.addingTimeInterval(-600)
+        try f.write(f.event("task_started") + "\n" + f.count(10) + "\n", to: file)
+        let reader = MacActivityMetadata(home: f.home)
+        XCTAssertEqual(reader.capture(now: f.now).codex.state, "working")
+        f.now = midnight.addingTimeInterval(270)
+        try f.append(f.count(20) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).codex.state, "working")
+        f.now = midnight.addingTimeInterval(365)
+        let renewed = reader.capture(now: f.now)
+        XCTAssertEqual(renewed.codex.state, "working")
+        XCTAssertEqual(renewed.codex.ageSeconds, 95)
+        XCTAssertEqual(renewed.codex.tokensToday, 20)
+        XCTAssertEqual(reader.bytesRead, 0)
+        f.assertFullMatch(renewed)
+    }
+
+    func testUsageCodexExpiredCompletionDoesNotReviveFromTokens() throws {
+        let f = try UsageFixture(), file = f.file("overnight-finished", codex: true)
+        let midnight = Calendar.current.startOfDay(for: Date())
+        f.now = midnight.addingTimeInterval(-120)
+        try f.write(f.event("task_complete") + "\n", to: file)
+        let reader = MacActivityMetadata(home: f.home)
+        XCTAssertEqual(reader.capture(now: f.now).codex.state, "idle")
+        f.now = midnight.addingTimeInterval(775)
+        try f.append(f.count(20) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).codex.state, "idle")
+        f.now = midnight.addingTimeInterval(785)
+        let expired = reader.capture(now: f.now)
+        XCTAssertEqual(expired.codex.state, "offline")
+        XCTAssertEqual(expired.codex.tokensToday, 20)
+        XCTAssertEqual(reader.bytesRead, 0)
+        f.advance()
+        try f.write(f.count(7) + "\n", to: f.file("other-codex", codex: true))
+        let other = reader.capture(now: f.now)
+        XCTAssertEqual(other.codex.state, "working")
+        XCTAssertEqual(other.codex.tokensToday, 27)
+    }
 }
 
 extension ActivitySamplingTests {
@@ -458,6 +781,185 @@ extension ActivitySamplingTests {
         XCTAssertEqual(completed.codex.completionAt, Int64(f.now.timeIntervalSince1970))
         XCTAssertEqual(completed.codex.tokensToday, 26)
         f.assertFullMatch(completed)
+    }
+
+    func testUsageCodexCompletionConfirmsSessionIdentityAfterRegrowth() throws {
+        let f = try UsageFixture(), file = f.file("rewritten-identity", codex: true)
+        let reader = MacActivityMetadata(home: f.home)
+        let before = String(repeating: "x", count: 1024) + "\n"
+        let after = "\n" + f.event("task_started") + "\n" + f.count(10) + "\n" + String(repeating: "y", count: 4096) + "\n"
+        func meta(_ source: String) -> String {
+            #"{"type":"session_meta","payload":{"source":"\#(source)"}}"#
+        }
+        try f.write(before + meta("terminal") + after, to: file)
+        XCTAssertEqual(reader.capture(now: f.now).codex.state, "working")
+        f.advance()
+        // Identity is replaced outside all probe ranges, with unchanged
+        // inode and file bytes at the probes. Completion needs stronger proof.
+        let writer = try FileHandle(forWritingTo: file)
+        try writer.truncate(atOffset: 0)
+        try writer.write(contentsOf: Data((before + meta("subagent") + after + f.event("task_complete") + "\n").utf8))
+        try writer.close()
+        try f.touch(file)
+        let captured = reader.capture(now: f.now)
+        XCTAssertEqual(captured.codex.tokensToday, 10)
+        XCTAssertEqual(captured.codex.completionAt, 0)
+        f.assertFullMatch(captured)
+    }
+
+    func testUsageCodexCompletionRequiresASealedRecord() throws {
+        let f = try UsageFixture(), file = f.file("provisional-completion", codex: true)
+        let reader = MacActivityMetadata(home: f.home)
+        try f.write(f.event("task_started") + "\n" + f.count(3) + "\n", to: file)
+        XCTAssertEqual(reader.capture(now: f.now).codex.state, "working")
+        f.advance()
+        try f.append(f.event("task_complete"), to: file)
+        let provisional = reader.capture(now: f.now)
+        XCTAssertEqual(provisional.codex.completionAt, 0)
+        XCTAssertEqual(provisional.codex.state, "working")
+        f.advance()
+        try f.append("broken\n" + f.count(7), to: file)
+        let unaffected = reader.capture(now: f.now)
+        XCTAssertEqual(unaffected.codex.completionAt, 0)
+        XCTAssertEqual(unaffected.codex.tokensToday, 7)
+        f.advance()
+        try f.append("\n" + f.event("task_complete") + "\n", to: file)
+        let finished = reader.capture(now: f.now)
+        XCTAssertEqual(finished.codex.completionAt, Int64(f.now.timeIntervalSince1970))
+        XCTAssertEqual(finished.codex.state, "idle")
+    }
+
+    func testUsageCodexCompletionDefersDuringGrowthButUsageUpdates() throws {
+        let f = try UsageFixture(), file = f.file("completing", codex: true)
+        var append: [String] = []
+        let reader = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if !append.isEmpty, count == 65536 {
+                try f.append(append.removeFirst(), to: file)
+            }
+            return bytes
+        })
+        try f.write(String(repeating: "x", count: 80_000) + "\n" + f.event("task_started") + "\n" + f.count(3) + "\n", to: file)
+        let signals = MacActivitySignals()
+        let initial = reader.capture(now: f.now).codex
+        XCTAssertEqual(initial.tokensToday, 3)
+        _ = signals.apply("codex", raw: initial, now: f.now)
+        f.advance()
+        let completionAt = Int64(f.now.timeIntervalSince1970)
+        try f.append(f.event("task_complete") + "\n" + f.count(15) + "\n", to: file)
+        append = [f.count(20) + "\n", f.count(22) + "\n"]
+        let confirming = reader.capture(now: f.now)
+        XCTAssertTrue(append.isEmpty, "the file must grow during both complete revalidations")
+        XCTAssertEqual(confirming.codex.tokensToday, 20)
+        XCTAssertEqual(confirming.codex.completionAt, 0)
+        XCTAssertFalse(signals.apply("codex", raw: confirming.codex, now: f.now).completionActive)
+        f.advance()
+        let confirmed = reader.capture(now: f.now)
+        XCTAssertEqual(confirmed.codex.tokensToday, 22)
+        XCTAssertEqual(confirmed.codex.completionAt, completionAt)
+        let display = MacDisplayPolicy.displayCodexState(signals.apply("codex", raw: confirmed.codex, now: f.now),
+                                                         epoch: Int64(f.now.timeIntervalSince1970))
+        XCTAssertTrue(display.completionActive, "revalidation should happen inside the display window")
+    }
+
+    func testUsageCodexOneConcurrentAppendDoesNotMissAsyncDisplayWindow() throws {
+        let f = try UsageFixture(), file = f.file("async-completion", codex: true)
+        let queue = DispatchQueue(label: "completion-window-fixture")
+        var append: String?
+        let metadata = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if let row = append, count == 65536 {
+                append = nil
+                try f.append(row, to: file)
+            }
+            return bytes
+        })
+        let sampler = MacActivitySampler(queue: queue, scan: { metadata.capture(now: $0) })
+        let signals = MacActivitySignals()
+        try f.write(String(repeating: "x", count: 80_000) + "\n"
+                    + f.event("task_started") + "\n" + f.count(3) + "\n", to: file)
+        _ = sampler.capture(now: f.now); queue.sync {}
+        _ = signals.apply("codex", raw: sampler.capture(now: f.now).codex, now: f.now)
+        f.now = f.now.addingTimeInterval(1)
+        let completedAt = Int64(f.now.timeIntervalSince1970)
+        try f.append(f.event("task_complete") + "\n" + f.count(15) + "\n", to: file)
+        append = f.count(20) + "\n"
+        f.now = f.now.addingTimeInterval(5)
+        XCTAssertEqual(sampler.capture(now: f.now).codex.completionAt, 0)
+        queue.sync {}
+        XCTAssertNil(append)
+        f.now = f.now.addingTimeInterval(2)
+        let raw = sampler.capture(now: f.now).codex
+        let displayed = MacDisplayPolicy.displayCodexState(signals.apply("codex", raw: raw, now: f.now),
+                                                           epoch: Int64(f.now.timeIntervalSince1970))
+        XCTAssertEqual(displayed.completionAt, completedAt)
+        XCTAssertTrue(displayed.completionActive)
+        XCTAssertEqual(displayed.tokensToday, 20)
+    }
+
+    func testUsageOldCodexCompletionDoesNotForceNewFullReads() throws {
+        let f = try UsageFixture(), file = f.file("old-completion", codex: true)
+        let midnight = Calendar.current.startOfDay(for: Date())
+        f.now = midnight.addingTimeInterval(-3600)
+        let previous = f.event("task_complete") + "\n"
+        f.now = midnight.addingTimeInterval(120)
+        var append: String? = f.count(4) + "\n"
+        let reader = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if let row = append, count == 65536 {
+                append = nil
+                try f.append(row, to: file)
+            }
+            return bytes
+        })
+        try f.write(String(repeating: "x", count: 80_000) + "\n" + previous + f.count(3) + "\n", to: file)
+        let first = reader.capture(now: f.now)
+        XCTAssertNil(append)
+        XCTAssertEqual(first.codex.completionAt, 0)
+        XCTAssertEqual(first.codex.tokensToday, 3)
+        f.advance()
+        let following = reader.capture(now: f.now)
+        XCTAssertEqual(following.codex.tokensToday, 4)
+        XCTAssertEqual(following.codex.completionAt, 0)
+        XCTAssertLessThan(reader.bytesRead, 1000)
+    }
+
+    func testUsageLateCodexConfirmationDoesNotRereadOrWakeDisplay() throws {
+        let f = try UsageFixture(), file = f.file("late-completion", codex: true)
+        let queue = DispatchQueue(label: "expired-completion-fixture")
+        var appends: [String] = []
+        let metadata = MacActivityMetadata(home: f.home, readChunk: { handle, count in
+            let bytes = try handle.read(upToCount: count)
+            if !appends.isEmpty, count == 65536 { try f.append(appends.removeFirst(), to: file) }
+            return bytes
+        })
+        let sampler = MacActivitySampler(queue: queue, scan: { metadata.capture(now: $0) })
+        let signals = MacActivitySignals()
+        try f.write(String(repeating: "x", count: 80_000) + "\n"
+                    + f.event("task_started") + "\n" + f.count(3) + "\n", to: file)
+        _ = sampler.capture(now: f.now); queue.sync {}
+        _ = signals.apply("codex", raw: sampler.capture(now: f.now).codex, now: f.now)
+        f.now = f.now.addingTimeInterval(1)
+        try f.append(f.event("task_complete") + "\n" + f.count(15) + "\n", to: file)
+        f.now = f.now.addingTimeInterval(9)
+        appends = [f.count(20) + "\n", f.count(22) + "\n"]
+        _ = sampler.capture(now: f.now); queue.sync {}
+        XCTAssertTrue(appends.isEmpty)
+        XCTAssertEqual(sampler.capture(now: f.now).codex.completionAt, 0)
+        f.advance()
+        _ = sampler.capture(now: f.now); queue.sync {}
+        XCTAssertLessThan(metadata.bytesRead, 1000, "expired display event must not force an early full reread")
+        XCTAssertEqual(sampler.capture(now: f.now).codex.tokensToday, 22)
+        f.advance()
+        try f.touch(file) // A normal metadata change requires a stable full scan.
+        _ = sampler.capture(now: f.now); queue.sync {}
+        XCTAssertGreaterThan(metadata.bytesRead, 80_000)
+        let raw = sampler.capture(now: f.now).codex
+        let displayed = MacDisplayPolicy.displayCodexState(signals.apply("codex", raw: raw, now: f.now),
+                                                           epoch: Int64(f.now.timeIntervalSince1970))
+        XCTAssertEqual(displayed.tokensToday, 22)
+        XCTAssertEqual(displayed.completionSequence, 0, "an expired event must not wake the screen saver")
+        XCTAssertFalse(displayed.completionActive)
     }
 
     func testUsageOversizedTailDoesNotHideNextRecord() throws {
