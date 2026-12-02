@@ -6,7 +6,7 @@
 
 Open the [download center](../DOWNLOADS.en.md) and choose your computer. Compare the download’s SHA-256 with the checksum listed there before installing.
 
-- **Windows 10/11 x64:** Run the Windows installer and open **Device Center** from the AI-bot tray icon. The installer is unsigned and can fetch missing .NET 8 Desktop Runtime and WebView2 components. When upgrading, keep the existing install location. Setup restarts the bridge in the tray and preserves your settings. Windows may request location access once when migrating to the fixed path.
+- **Windows 10/11 x64:** Run the Windows installer and open **Device Center** from the AI-bot tray icon. The installer is unsigned and can fetch missing .NET 8 Desktop Runtime and WebView2 components. Setup installs to `C:\Program Files\AI-bot\`, restarts the bridge in the tray, and preserves your settings. Windows may request location access once when migrating to the fixed path.
 - **macOS 13 or later on Apple Silicon:** Extract the ZIP, move the app to **Applications**, open it and choose **Device Center** from the AI-bot menu bar icon. The app uses a fixed self-signed certificate and lacks Apple notarization. If macOS blocks the verified download on first launch, follow [Apple’s instructions](https://support.apple.com/102445).
 
 ## 2. Connect your display

@@ -141,7 +141,7 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 ## 最新更新
 
-**Windows 桥接 0.6.38**　更新后自动回到托盘，后续版本沿用同一启动路径。误关定位提示后，可在「天气与定位」点「重新授权定位」。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.47)
+**桌面桥接 0.6.39、TAB5 326**　Windows 统一安装与启动路径，两端减少会话用量统计的重复读取，TAB5 横屏切页和设置列表滚动更顺畅。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.48)
 
 **Windows 和 Mac 桥接 0.6.36**　小米 MiMo 个人 Token Plan 新增官方 API 额度查询，在「模型账号 → 小米 MiMo」中可选择官方 API 或网页登录。Windows 更新中心也能识别内部测试版的版本后缀，完成正式安装包校验后进入升级确认。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 

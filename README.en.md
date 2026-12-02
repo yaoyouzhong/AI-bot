@@ -141,7 +141,7 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 ## Recent updates
 
-**Windows bridge 0.6.38** returns to the tray after updating. Future upgrades use the same executable path. If you dismiss the location prompt, reopen Weather and Location to request access again. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.47)
+**Desktop bridge 0.6.39 and TAB5 326.** Windows uses one installation and launch path. Both desktop apps reduce repeated reads when counting session usage. TAB5 switches landscape pages and scrolls settings lists more smoothly. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.48)
 
 **Windows and Mac bridge 0.6.36**　Use the official API or web sign-in to check Xiaomi MiMo personal Token Plan credits in Model Accounts → Xiaomi MiMo. Windows Update Center now recognizes internal build suffixes and verifies the public installer before showing the upgrade confirmation. [Bridge release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 

@@ -50,7 +50,7 @@ python scripts/release_pipeline.py status $candidate $acceptance
 
 发布负责人在下方计划中填写原发布 PR 编号 `releasePr`。有封存候选后运行 `python scripts/release_pipeline.py handoff <plan.json>` 查看每个组件的原包 SHA-256、源码 SHA 及待验项。加 `--execute` 在原 PR 创建或更新同一条「当前发布候选」评论。更换候选或补验后重复此命令，保留其他人的评论。公开摘要只包含身份和检查状态，详细证据保留在验收记录中。单组件晋级可用 `--handoff-pr <编号>` 指定同一个 PR。
 
-## 3. 一次执行原包发布
+## 3. 审阅草稿并发布原包
 
 本地单组件预检不访问 GitHub、不建标签、不上传、不构建：
 
@@ -58,7 +58,7 @@ python scripts/release_pipeline.py status $candidate $acceptance
 python scripts/release_pipeline.py promote $candidate $acceptance --repo yaoyouzhong/AI-bot
 ```
 
-用户已要求正式发布时，同一命令加 `--execute --publish`；只准备草稿时加 `--execute`。脚本创建或核对指向候选源码的带注释标签，生成兼容别名与公开证据，断点上传并校验服务端摘要，最后公开。它不会调用产品构建、安装或刷机命令。
+先加 `--execute` 创建或复用草稿。脚本创建或核对指向候选源码的带注释标签，生成兼容别名与公开证据，断点上传并校验服务端摘要。发布负责人按[更新明细写法](RELEASE-TEMPLATE.md#writing-the-change-list)核对实际草稿的渲染预览。草稿通过审阅后，在已有授权内给原命令加 `--publish` 公开同一草稿。整个流程复用已验收的原包。
 
 多组件一起交付时，用一份计划一次执行，路径相对计划文件所在目录：
 
@@ -76,13 +76,16 @@ python scripts/release_pipeline.py promote $candidate $acceptance --repo yaoyouz
 
 ```powershell
 python scripts/release_pipeline.py promote-set artifacts/release-next/plan.json --publish
-# 在已有正式发布授权内执行；总页公开后只做一次下载元数据收尾
+python scripts/release_pipeline.py promote-set artifacts/release-next/plan.json --execute
+# 发布负责人审阅草稿后，在已有授权内继续
 python scripts/release_pipeline.py promote-set artifacts/release-next/plan.json --execute --publish
 ```
 
 只列本次变化的组件。执行前先预检全部验收并对照公开下载清单，缺少任一待发组件时停止在建标签前。用户明确指定部分组件时，用 `--scope-reason` 记录原指令，发布报告会同时列出本轮未纳入的更新。网络失败后重试同一命令，继续上传或核验原包。
 
-也可显式调度 `promote.yml`，提供成功的 `candidate.yml` 批次 ID、组件、`record` 生成的完整验收 JSON 和 `publish`。它取回该批次的原候选并核对 SHA，不调用构建；默认 `publish=false`。输入只通过环境变量交给 JSON 解析器，不拼接进 shell。多组件发布在本地用 `promote-set` 可统一收尾；独立组件适合 Actions 晋级入口。TAB5 用本地晋级入口，不伪造原生 Actions 批次。
+晋级脚本要求草稿正文和封存材料一致。若已上传的草稿只需改文案，先预检发布范围并核对草稿附件摘要，再用 `gh release edit <产品标签> --notes-file <已审阅正文>` 更新现有草稿。保留正文末尾的发布身份注释和原有下载链接。重新读回并预览正文，确认标题、标签和摘要后，用 `gh release edit <产品标签> --draft=false --latest=true` 公开同一草稿，再执行本页的公开版本收尾命令。
+
+也可显式调度 `promote.yml`，提供成功的 `candidate.yml` 批次 ID、组件、`record` 生成的完整验收 JSON 和 `publish`。先用 `publish=false` 创建草稿，审阅通过后在已有授权内使用 `publish=true`。它取回该批次的原候选并核对 SHA。输入只通过环境变量交给 JSON 解析器。多组件发布在本地用 `promote-set` 可统一收尾；独立组件适合 Actions 晋级入口。TAB5 用本地晋级入口。
 
 每次交付在 Releases 只公开一条 `AI-bot vX.Y.Z`，使用 `vX.Y.Z` 标签。产品版本使用独立的 `1.0.x` 版本线。历史显示标题为 `v1.0.0` 至 `v1.0.43`，保留原标签及下载地址。新发布标签从 `v1.0.44` 起递增。`promote` 和 `promote-set` 创建或复用同一个产品草稿。总页列出实际交付的组件版本、中英文说明、验收通过的安装或升级包及 `SHA256SUMS.txt`。脚本核对服务端附件摘要，再公开总页并设为 Latest，随后刷新下载中心。中断后重试复用原产品版本和草稿。
 

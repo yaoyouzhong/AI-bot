@@ -7,9 +7,9 @@
 1. 明确本次组件、平台、版本、远端与提交，核对已有授权。未变更的平台保留已发布版本；Windows 与 Mac 可独立交付。
    电脑端标签发布前，将 `release-manifest.json` 中的 `components.bridge.desktopPlatform` 设为本次范围：`windows`、`macos` 或 `all`。缺省为 `all`；此项应随每次发布重新核对。自动候选只构建指定平台，单平台发布不重建另一平台。
 2. 核对源码身份、必要回归、安装及真实设备验收。保留已验收包的字节，不为文档或发布流程修改重复打包。
-   - 发布前按[更新明细写法](RELEASE-TEMPLATE.md#writing-the-change-list)对照各组件上一实际公开版本。检查中英文是否简洁易懂，确认用户可感知的变化与新入口均有覆盖。
+   - 按[更新明细写法](RELEASE-TEMPLATE.md#writing-the-change-list)对照各组件上一实际公开版本及本次原包，写清用户可感知的变化和新入口，核对中英文内容一致。
    - 核对本次只新增一条标题为 `AI-bot vX.Y.Z` 的公开发布。核对总页下载、组件版本和适用平台，确认更新器可从总页识别本次交付的包。
-3. 校验包格式、首刷与升级区别、兼容别名、许可证和 SHA-256；用 `promote` 一次完成带注释的组件标签、草稿上传、服务器摘要检查和已授权的正式发布。重试同一命令只补未完成项，禁止覆盖已公开附件。
+3. 校验包格式、首刷与升级区别、兼容别名、许可证和 SHA-256。先用 `promote` 或 `promote-set` 上传草稿并核对服务器摘要。发布负责人预览实际草稿的渲染结果，核对标题、版本、平台分组、附件和下载入口，修正后在既有授权内公开同一草稿。把本次审阅结果记入发布记录。一旦公开，保留原附件。
 4. 按[统一 Release 模板](RELEASE-TEMPLATE.md)核对标题、中英文说明、组件版本、Assets 和校验文件是否覆盖所有实际交付的组件。核对已发布桥接能从正式发布列表按平台获取安装包，并按组件获取固件升级包。刷新 `download-catalog.json`，运行 `download_catalog.py sync` 和 `check`，同步中英文主页和完整下载中心。Windows、Mac、ESP8266、TAB5 和图库按实际附件分别取版本。
    - Windows 桥接发布后，用 SHA-256 与公开附件一致的正式安装包更新日常使用的 Windows 本机。设备验收期间若临时切换了日常桥接，验收结束后用正式包恢复，并执行同一核验。
    - 确认本机 `/status` 返回新鲜状态，并核对提供该响应的实际进程路径。桥接组件版本和构建提交须匹配候选清单，程序文件 SHA-256 须匹配已验收原包中的对应文件。确认 Windows 登录计划任务已启用且指向同一正式构建。记录发布标签、安装包 SHA-256、运行和登录启动核验结果。任一项未通过或待验证时，本机切换仍待完成。
@@ -23,6 +23,8 @@
 8. 记录正式发布地址、提交、附件摘要、验证和剩余限制。按 [本地工作区保留与清理](WORKSPACE-RETENTION.md) 提取长期验收证据，核实公开附件可下载后清理本地重复包，并核对项目占用及需继续保留的例外。以上项目均有完成证据后交付。
 
 Every release follows this checklist: confirm scope and authorization; preserve accepted bytes; validate source, tests, installation and hardware separately; publish verified assets; synchronize affected bilingual descriptions and download/install instructions; and verify public pages and downloads. Minor changes may retain accurate screenshots, video, covers and media source projects. Replace only material made misleading by changed interfaces, workflows or feature claims, registering new provenance, licenses and hashes. Record reuse without claiming new media was produced. An unchanged platform retains its published version; upload alone does not complete closeout.
+
+Before publishing, the release owner compares the notes with the previous public versions and the accepted packages, then reviews the rendered draft against the [release template](RELEASE-TEMPLATE.md#writing-the-change-list). Check headings, versions, platform grouping, assets and download links in the draft. Record the review and publish the same draft under the existing authorization.
 
 After a Windows bridge release, update the daily-use Windows machine with the official installer whose SHA-256 matches the public asset. Restore the official package and repeat these checks after hardware acceptance that temporarily replaced the daily-use bridge. Confirm that local `/status` returns fresh data and identify the executable path of the process serving it. Match the bridge component version and build commit to the candidate manifest and the program file SHA-256 to the corresponding file in the accepted package. Confirm that the Windows logon task is enabled and targets the same official build. Record the release tag, installer SHA-256, and both verification results. Leave the local rollout open if any check fails or is pending.
 
