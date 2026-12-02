@@ -1,0 +1,593 @@
+{
+  "baseline_image_sha256": "0a580b70d264a98fe7f7e74471d99611357d69e640ef53d6933000aa251965c4",
+  "candidate": {
+    "version": "0.2.326-ui",
+    "sha256": "5caf4b2c0382f302791f99ee1b6395ddc266d9003ff68779a9acee4df25af14e",
+    "elfSha256": "b62f9369191c1aa5f91e3f36a552453acc75796c5e5f21fe3c5c918e35a6a25b",
+    "bytes": 7200608,
+    "notesSha256": "9932e5aaaec0d9a529e47ec0cacfdfb0ea87c5d41faf28687edadfe4711029bf",
+    "archive": "versions/0.2.326-ui-r1/5caf4b2c0382-9932e5aa",
+    "scope": "Local OTA candidate; no device write or public release",
+    "releaseVersion": "0.2.326-ui",
+    "internalRevision": "R1",
+    "internalVersion": "326-R1"
+  },
+  "boot": {
+    "firmware": "0.2.326-ui",
+    "elf_sha256": "b62f9369191c1aa5f91e3f36a552453acc75796c5e5f21fe3c5c918e35a6a25b",
+    "partition": "ota_0",
+    "state": "VALID"
+  },
+  "patch_sha256": "5feb02da03b745020d24509efa0f75b496b1433e43ab8ea83b7f25042c47d6eb",
+  "desktop_rgb565": {
+    "checks": 120,
+    "method": "Windows x64 Clang -O2, randomized interleave, rotation only",
+    "header_sha256": [
+      "68fc4e2b082b2ede89709bc1fc51908e2dfa74759a77db2e6245c4f6ade59b38",
+      "edfe66318b5c271ad322dfe3a052a3512f61252163e18b895fc78ea0f83bed63"
+    ],
+    "rows": [
+      {
+        "scene": "home",
+        "clockwise": 0,
+        "samples": 100,
+        "modes": {
+          "baseline": {
+            "median_ms": 0.9253,
+            "p95_ms": 1.6305
+          },
+          "candidate": {
+            "median_ms": 0.7699499999999999,
+            "p95_ms": 1.0938
+          }
+        }
+      },
+      {
+        "scene": "home",
+        "clockwise": 1,
+        "samples": 100,
+        "modes": {
+          "baseline": {
+            "median_ms": 0.9054,
+            "p95_ms": 1.0944
+          },
+          "candidate": {
+            "median_ms": 0.73065,
+            "p95_ms": 0.922
+          }
+        }
+      },
+      {
+        "scene": "settings",
+        "clockwise": 0,
+        "samples": 100,
+        "modes": {
+          "baseline": {
+            "median_ms": 0.33494999999999997,
+            "p95_ms": 0.4187
+          },
+          "candidate": {
+            "median_ms": 0.3365,
+            "p95_ms": 0.3975
+          },
+          "experimental_staging": {
+            "median_ms": 0.44820000000000004,
+            "p95_ms": 0.5366
+          }
+        }
+      },
+      {
+        "scene": "settings",
+        "clockwise": 1,
+        "samples": 100,
+        "modes": {
+          "baseline": {
+            "median_ms": 0.35665,
+            "p95_ms": 0.4795
+          },
+          "candidate": {
+            "median_ms": 0.3452,
+            "p95_ms": 0.4177
+          },
+          "experimental_staging": {
+            "median_ms": 0.4707,
+            "p95_ms": 0.5558
+          }
+        }
+      },
+      {
+        "scene": "gallery",
+        "clockwise": 0,
+        "samples": 100,
+        "modes": {
+          "baseline": {
+            "median_ms": 1.2457500000000001,
+            "p95_ms": 1.7063
+          },
+          "candidate": {
+            "median_ms": 1.03675,
+            "p95_ms": 1.3978
+          }
+        }
+      },
+      {
+        "scene": "gallery",
+        "clockwise": 1,
+        "samples": 100,
+        "modes": {
+          "baseline": {
+            "median_ms": 1.22215,
+            "p95_ms": 1.3917
+          },
+          "candidate": {
+            "median_ms": 0.9776,
+            "p95_ms": 1.2778
+          }
+        }
+      }
+    ]
+  },
+  "desktop_lvgl": {
+    "method": "Windows x64 LVGL, same executable, A/B/B/A, 6 warmups + 30 measured per run. Home includes click handler, settings includes scroll, gallery starts once decoded pixels arrive. Simulated panel memory, no hardware touch, scan, transfer or decode.",
+    "frames_sha256": {
+      "gallery-10.rgb565": "8047b7409838a6de2d17aaed234bcce407b230dc5d4d07d734c2b5336172ef53",
+      "gallery-9.rgb565": "f15db9abb2ec6c96124fc9912fdfead8ddf7185ba040b42c26c4ce9bd752536e",
+      "home-10.rgb565": "753aa80e81b3aefe6ae31d44fc8b8e672839fc2024040dd8c48fdf40b6dcbcb7",
+      "home-9.rgb565": "31988d6eca9ef47a56474762527115789b75798e2e6fce6007075f6a317694d1",
+      "settings-10.rgb565": "4a39353bcf9de3ec7d773418f8feae84034c9c5968c1f0cf883f7923c7328b02",
+      "settings-9.rgb565": "11c2d02d77746c9da2331cf6a39f8dff943a215b8fdc68da81a15ce944564959"
+    },
+    "results": {
+      "home": {
+        "before": {
+          "first_flush_ms": {
+            "samples": 60,
+            "median": 2.47775,
+            "p95": 3.361
+          },
+          "full_frame_ms": {
+            "samples": 60,
+            "median": 2.68595,
+            "p95": 3.6082
+          }
+        },
+        "after": {
+          "first_flush_ms": {
+            "samples": 60,
+            "median": 2.1622000000000003,
+            "p95": 2.6922
+          },
+          "full_frame_ms": {
+            "samples": 60,
+            "median": 2.3545,
+            "p95": 2.8998
+          }
+        },
+        "dirty_pixels": [
+          682464
+        ]
+      },
+      "settings": {
+        "before": {
+          "first_flush_ms": {
+            "samples": 60,
+            "median": 1.19825,
+            "p95": 1.8788
+          },
+          "full_frame_ms": {
+            "samples": 60,
+            "median": 1.2040000000000002,
+            "p95": 1.8877
+          }
+        },
+        "after": {
+          "first_flush_ms": {
+            "samples": 60,
+            "median": 1.11045,
+            "p95": 1.3429
+          },
+          "full_frame_ms": {
+            "samples": 60,
+            "median": 1.1148,
+            "p95": 1.3477
+          }
+        },
+        "dirty_pixels": [
+          420264
+        ]
+      },
+      "gallery": {
+        "before": {
+          "first_flush_ms": {
+            "samples": 60,
+            "median": 1.52505,
+            "p95": 1.9116
+          },
+          "full_frame_ms": {
+            "samples": 60,
+            "median": 2.2358000000000002,
+            "p95": 2.8859
+          }
+        },
+        "after": {
+          "first_flush_ms": {
+            "samples": 60,
+            "median": 1.4094,
+            "p95": 1.6162
+          },
+          "full_frame_ms": {
+            "samples": 60,
+            "median": 2.04505,
+            "p95": 2.4881
+          }
+        },
+        "dirty_pixels": [
+          921600
+        ]
+      }
+    }
+  },
+  "hardware": {
+    "r9-usb": {
+      "version": "0.2.325-ui",
+      "scenarios": {
+        "home-to-chat": {
+          "attempts": 8,
+          "qualifying_actions": 6,
+          "pixels": [
+            682464
+          ],
+          "counter_frames": 6,
+          "counter_frame_mean_ms": 122.667,
+          "last_frame_ms": {
+            "p50": 116.913,
+            "p95": 156.049,
+            "min": 114.763,
+            "max": 156.049
+          },
+          "last_rotation_ms": {
+            "p50": 44.825,
+            "p95": 45.287,
+            "min": 44.559,
+            "max": 45.287
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 116.5,
+            "p95": 156.0,
+            "min": 114.0,
+            "max": 156.0
+          }
+        },
+        "chat-to-home": {
+          "attempts": 8,
+          "qualifying_actions": 7,
+          "pixels": [
+            682464
+          ],
+          "counter_frames": 7,
+          "counter_frame_mean_ms": 125.714,
+          "last_frame_ms": {
+            "p50": 126.29,
+            "p95": 127.16,
+            "min": 124.426,
+            "max": 127.16
+          },
+          "last_rotation_ms": {
+            "p50": 44.692,
+            "p95": 45.199,
+            "min": 44.594,
+            "max": 45.199
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 126.0,
+            "p95": 127.0,
+            "min": 124.0,
+            "max": 127.0
+          }
+        },
+        "settings-up": {
+          "attempts": 6,
+          "qualifying_actions": 6,
+          "pixels": [
+            420264
+          ],
+          "counter_frames": 79,
+          "counter_frame_mean_ms": 77.696,
+          "last_frame_ms": {
+            "p50": 76.924,
+            "p95": 81.578,
+            "min": 76.061,
+            "max": 81.578
+          },
+          "last_rotation_ms": {
+            "p50": 44.296,
+            "p95": 44.661,
+            "min": 44.14,
+            "max": 44.661
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 76.577,
+            "p95": 84.333,
+            "min": 76.143,
+            "max": 84.333
+          }
+        },
+        "settings-down": {
+          "attempts": 6,
+          "qualifying_actions": 6,
+          "pixels": [
+            420264
+          ],
+          "counter_frames": 72,
+          "counter_frame_mean_ms": 76.056,
+          "last_frame_ms": {
+            "p50": 75.893,
+            "p95": 75.919,
+            "min": 75.509,
+            "max": 75.919
+          },
+          "last_rotation_ms": {
+            "p50": 44.255,
+            "p95": 44.715,
+            "min": 44.175,
+            "max": 44.715
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 76.0,
+            "p95": 76.333,
+            "min": 75.917,
+            "max": 76.333
+          }
+        },
+        "leave-gallery": {
+          "attempts": 8,
+          "qualifying_actions": 8,
+          "pixels": [
+            921600
+          ],
+          "counter_frames": 8,
+          "counter_frame_mean_ms": 150.25,
+          "last_frame_ms": {
+            "p50": 149.491,
+            "p95": 158.097,
+            "min": 148.247,
+            "max": 158.097
+          },
+          "last_rotation_ms": {
+            "p50": 55.162,
+            "p95": 55.783,
+            "min": 54.548,
+            "max": 55.783
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 149.0,
+            "p95": 158.0,
+            "min": 148.0,
+            "max": 158.0
+          }
+        },
+        "gallery-open": {
+          "attempts": 8,
+          "qualifying_actions": 8,
+          "pixels": [
+            921600
+          ],
+          "counter_frames": 8,
+          "counter_frame_mean_ms": 133.0,
+          "last_frame_ms": {
+            "p50": 133.209,
+            "p95": 134.695,
+            "min": 132.85,
+            "max": 134.695
+          },
+          "last_rotation_ms": {
+            "p50": 55.108,
+            "p95": 55.496,
+            "min": 54.453,
+            "max": 55.496
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 133.0,
+            "p95": 134.0,
+            "min": 132.0,
+            "max": 134.0
+          }
+        }
+      },
+      "duration_device_ms": 412942,
+      "scan_hz": 65.4547127683791,
+      "deltas": {
+        "errors": 0,
+        "underruns": 0,
+        "gaps": 0,
+        "watchdog": 0
+      },
+      "settings_preserved": true,
+      "transport_restored": true,
+      "resident_restored": true,
+      "final_content_page": 0,
+      "screen_settings_restored": true
+    },
+    "r1-usb": {
+      "version": "0.2.326-ui",
+      "scenarios": {
+        "leave-gallery": {
+          "attempts": 8,
+          "qualifying_actions": 8,
+          "pixels": [
+            921600
+          ],
+          "counter_frames": 8,
+          "counter_frame_mean_ms": 140.25,
+          "last_frame_ms": {
+            "p50": 140.687,
+            "p95": 141.972,
+            "min": 139.998,
+            "max": 141.972
+          },
+          "last_rotation_ms": {
+            "p50": 47.686,
+            "p95": 48.62,
+            "min": 47.57,
+            "max": 48.62
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 140.0,
+            "p95": 141.0,
+            "min": 139.0,
+            "max": 141.0
+          }
+        },
+        "gallery-open": {
+          "attempts": 8,
+          "qualifying_actions": 8,
+          "pixels": [
+            921600
+          ],
+          "counter_frames": 8,
+          "counter_frame_mean_ms": 124.875,
+          "last_frame_ms": {
+            "p50": 125.147,
+            "p95": 126.486,
+            "min": 124.708,
+            "max": 126.486
+          },
+          "last_rotation_ms": {
+            "p50": 47.363,
+            "p95": 47.423,
+            "min": 47.2,
+            "max": 47.423
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 125.0,
+            "p95": 126.0,
+            "min": 124.0,
+            "max": 126.0
+          }
+        },
+        "home-to-chat": {
+          "attempts": 8,
+          "qualifying_actions": 8,
+          "pixels": [
+            682464
+          ],
+          "counter_frames": 8,
+          "counter_frame_mean_ms": 115.625,
+          "last_frame_ms": {
+            "p50": 108.491,
+            "p95": 167.016,
+            "min": 107.055,
+            "max": 167.016
+          },
+          "last_rotation_ms": {
+            "p50": 39.175,
+            "p95": 39.643,
+            "min": 38.609,
+            "max": 39.643
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 108.0,
+            "p95": 167.0,
+            "min": 107.0,
+            "max": 167.0
+          }
+        },
+        "chat-to-home": {
+          "attempts": 8,
+          "qualifying_actions": 8,
+          "pixels": [
+            682464
+          ],
+          "counter_frames": 8,
+          "counter_frame_mean_ms": 118.375,
+          "last_frame_ms": {
+            "p50": 118.605,
+            "p95": 120.211,
+            "min": 117.841,
+            "max": 120.211
+          },
+          "last_rotation_ms": {
+            "p50": 39.486,
+            "p95": 39.65,
+            "min": 38.7,
+            "max": 39.65
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 118.0,
+            "p95": 120.0,
+            "min": 117.0,
+            "max": 120.0
+          }
+        },
+        "settings-up": {
+          "attempts": 6,
+          "qualifying_actions": 6,
+          "pixels": [
+            420264
+          ],
+          "counter_frames": 77,
+          "counter_frame_mean_ms": 77.584,
+          "last_frame_ms": {
+            "p50": 74.555,
+            "p95": 81.593,
+            "min": 73.403,
+            "max": 81.593
+          },
+          "last_rotation_ms": {
+            "p50": 44.496,
+            "p95": 44.92,
+            "min": 44.271,
+            "max": 44.92
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 76.269,
+            "p95": 84.833,
+            "min": 75.692,
+            "max": 84.833
+          }
+        },
+        "settings-down": {
+          "attempts": 6,
+          "qualifying_actions": 6,
+          "pixels": [
+            420264
+          ],
+          "counter_frames": 73,
+          "counter_frame_mean_ms": 76.493,
+          "last_frame_ms": {
+            "p50": 75.126,
+            "p95": 76.044,
+            "min": 74.624,
+            "max": 76.044
+          },
+          "last_rotation_ms": {
+            "p50": 44.206,
+            "p95": 44.263,
+            "min": 44.182,
+            "max": 44.263
+          },
+          "per_action_mean_frame_ms": {
+            "p50": 76.542,
+            "p95": 76.667,
+            "min": 76.231,
+            "max": 76.667
+          }
+        }
+      },
+      "duration_device_ms": 323507,
+      "scan_hz": 65.45453421409738,
+      "deltas": {
+        "errors": 0,
+        "underruns": 0,
+        "gaps": 0,
+        "watchdog": 0
+      },
+      "settings_preserved": true,
+      "transport_restored": true,
+      "resident_restored": true,
+      "final_content_page": 0,
+      "screen_settings_restored": true
+    }
+  },
+  "same_physical_gallery_pixels": true
+}

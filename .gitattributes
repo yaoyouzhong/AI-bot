@@ -22,6 +22,8 @@ mac-app/ThirdParty/MMKV-LICENSE.txt -text -whitespace
 docs/proposals/*.patch -text -whitespace
 # Archived source patches retain exact hashes and required context-line spaces.
 docs/development/*.patch -text -whitespace
+docs/development/tab5-326-r1-trial/*.patch -text -whitespace
+docs/development/tab5-326-settings-scroll/*.patch -text -whitespace
 # Archived CRLF source is hash-verified; do not rewrite its whitespace.
 docs/development/tab5-262-source/** -whitespace
 
