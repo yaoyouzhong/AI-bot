@@ -23,8 +23,8 @@ enum MacModelAccountValidation {
         try check("bounded timeout",!state.timeout(159) && state.timeout(160))
         try check("failure backoff",!state.due(459,interactive:false) && state.due(460,interactive:false))
         state.success(500)
-        try check("background cadence",!state.due(619,interactive:false) && state.due(620,interactive:false))
-        try check("never reload active login",!state.due(1000,interactive:true))
+        try check("background cadence",!state.due(1099,interactive:false) && state.due(1100,interactive:false))
+        try check("never reload active login",!state.due(1100,interactive:true))
         state.fail(1000,login:true)
         try check("expired login identified",state.needsLogin && !state.due(1299,interactive:false))
         func parse(_ value: Any) throws -> DomesticProviderQuotaSnapshot {

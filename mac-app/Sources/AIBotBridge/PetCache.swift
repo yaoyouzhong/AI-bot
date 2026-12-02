@@ -48,6 +48,28 @@ final class MacPetCache {
     static let shared = MacPetCache()
     private let lock=NSRecursiveLock()
     private let directory: URL
+    private var encodedPets: [String: (stamp: [FileStamp?], payload: MacResourcePayload)] = [:]
+    private var builtResources = 0
+    var resourceBuildCount: Int {
+        lock.lock(); defer { lock.unlock() }
+        return builtResources
+    }
+
+    private struct FileStamp: Equatable {
+        let size: Int
+        let modified: Date
+        let inode: UInt64
+        let device: UInt64
+        init?(_ url: URL) {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+                  let size = attributes[.size] as? NSNumber,
+                  let modified = attributes[.modificationDate] as? Date,
+                  let inode = attributes[.systemFileNumber] as? NSNumber,
+                  let device = attributes[.systemNumber] as? NSNumber else { return nil }
+            self.size = size.intValue; self.modified = modified
+            self.inode = inode.uint64Value; self.device = device.uint64Value
+        }
+    }
     init(directory: URL? = nil) {
         self.directory=directory ?? FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("AI-bot/pets",isDirectory:true)
     }
@@ -68,15 +90,32 @@ final class MacPetCache {
         let target=file(owner,"-selected")
         if let previous=try? Data(contentsOf:target) { try previous.write(to:file(owner,"-previous"),options:.atomic) }
         try data.write(to:target,options:.atomic)
+        encodedPets.removeValue(forKey:owner)
     }
     func restore(_ owner:String) throws {
         guard ["claude","codex"].contains(owner) else { throw MacPetAssetError.decodeFailed }
+        lock.lock(); defer { lock.unlock() }
         try select(owner,data:Data(contentsOf:file(owner,"-default")))
     }
     func resources()->[MacResourcePayload] {
+        lock.lock(); defer { lock.unlock() }
         let pets:[MacResourcePayload] = ["claude","codex"].compactMap { owner in
-            guard let animation=selection(owner),let data=try? animation.encode() else { return nil }
-            return MacResourcePayload(kind:owner=="claude" ? .claudePetAnimation:.codexPetAnimation,revision:Int(MacBinaryResourceProtocol.crc32(Array(data))),data:data)
+            let stamp = ["-selected","-default"].map { FileStamp(file(owner,$0)) }
+            if let cached = encodedPets[owner], cached.stamp == stamp { return cached.payload }
+            encodedPets.removeValue(forKey:owner)
+            // Never cache a missing resource. Imports and external file changes
+            // must be visible on the next snapshot, including atomic replacement.
+            let selected = (try? Data(contentsOf:file(owner,"-selected"))).flatMap { try? MacPetAnimation(data:$0) }
+            let animation = selected ?? (try? Data(contentsOf:file(owner,"-default"))).flatMap { try? MacPetAnimation(data:$0) }
+            guard let animation,let data=try? animation.encode() else { return nil }
+            let payload = MacResourcePayload(kind:owner=="claude" ? .claudePetAnimation:.codexPetAnimation,revision:Int(MacBinaryResourceProtocol.crc32(Array(data))),data:data)
+            builtResources += 1
+            // A failed selected-file read can fall back to the default. Retry
+            // that case rather than permanently hiding a temporarily unreadable selection.
+            if selected != nil || stamp[0] == nil {
+                encodedPets[owner] = (stamp,payload)
+            }
+            return payload
         }
         let logos:[MacResourcePayload] = ["claude","codex"].compactMap {owner in
             guard let data=try? Data(contentsOf:directory.appendingPathComponent(owner+"-logo.rgb565")),data.count==3200 else{return nil}
@@ -136,6 +175,9 @@ final class MacPetCache {
         }
         lock.lock();defer {lock.unlock()}
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
-        for (owner,data) in values {try data.write(to:file(owner,"-default"),options:.atomic)}
+        for (owner,data) in values {
+            try data.write(to:file(owner,"-default"),options:.atomic)
+            encodedPets.removeValue(forKey:owner)
+        }
     }
 }

@@ -228,9 +228,9 @@ extension MacClientCompanionAlignmentTests {
         let url = try XCTUnwrap(URL(string: "https://platform.xiaomimimo.com/api/v1/tokenplan/usage"))
         browser.receive(status: 200, bytes: Data(#"{"data":{"totalCredits":100,"usedCredits":25}}"#.utf8), now: now, url: url)
         XCTAssertEqual(store.snapshot(now: now).domesticQuotas?.xiaomi?.planPercent, 25)
-        XCTAssertFalse(browser.refreshState.due(now.timeIntervalSince1970 + 119, interactive: false))
-        XCTAssertTrue(browser.refreshState.due(now.timeIntervalSince1970 + 120, interactive: false))
-        let failed = now.addingTimeInterval(120)
+        XCTAssertFalse(browser.refreshState.due(now.timeIntervalSince1970 + 599, interactive: false))
+        XCTAssertTrue(browser.refreshState.due(now.timeIntervalSince1970 + 600, interactive: false))
+        let failed = now.addingTimeInterval(600)
         browser.receive(status: 401, bytes: Data(), now: failed, url: url)
         XCTAssertTrue(note.contains("重新登录"))
         XCTAssertTrue(note.contains("保留上次数据"))
@@ -246,6 +246,7 @@ extension MacClientCompanionAlignmentTests {
         XCTAssertEqual(store.snapshot(now: recovered).domesticQuotas?.xiaomi?.planPercent, 35)
         XCTAssertEqual(store.snapshot(now: recovered).domesticQuotas?.xiaomi?.stale, false)
         XCTAssertTrue(note.contains("后台刷新"))
-        XCTAssertFalse(browser.refreshState.due(recovered.timeIntervalSince1970 + 119, interactive: false))
+        XCTAssertFalse(browser.refreshState.due(recovered.timeIntervalSince1970 + 599, interactive: false))
+        XCTAssertTrue(browser.refreshState.due(recovered.timeIntervalSince1970 + 600, interactive: false))
     }
 }

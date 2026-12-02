@@ -793,3 +793,213 @@ extension MacCodingPlanAlignmentTests {
         XCTAssertTrue(window.accountSummary.contains("60.0%"))
     }
 }
+
+extension MacCodingPlanAlignmentTests {
+    @MainActor private func webFixtures(_ store: MacDataStore) -> (MacDomesticBrowser, MacDomesticBrowser) {
+        _ = NSApplication.shared
+        let glm = MacDomesticBrowser(provider:"zhipu",store:store,persistent:false,captureEnabled:{true},note:{_ in})
+        let deep = MacDomesticBrowser(provider:"deepseek",store:store,persistent:false,
+                                      captureEnabled:{true},separateDeepSeek:{true},note:{_ in})
+        return (glm,deep)
+    }
+
+    private var glmBalanceFixture: Data {
+        Data(#"{"code":200,"data":{"availableBalance":12.34,"totalSpendAmount":4}}"#.utf8)
+    }
+    private var deepBalanceFixture: Data {
+        Data(#"{"data":{"biz_data":{"normal_wallets":[{"currency":"CNY","balance":"10"}],"bonus_wallets":[],"total_costs":[{"currency":"CNY","amount":"0"}]}}}"#.utf8)
+    }
+
+    @MainActor func testWebSuccessSchedulesEachProviderForTenMinutesTwice() {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let initial = Date(timeIntervalSince1970:1_800_000_000)
+        for round in 0..<2 {
+            let time = initial.addingTimeInterval(Double(round)*600)
+            let other = time.addingTimeInterval(17)
+            glm.receive(status:200,bytes:glmBalanceFixture,now:time)
+            deep.receive(status:200,bytes:deepBalanceFixture,now:other)
+            for (browser, completed) in [(glm,time),(deep,other)] {
+                let seconds = completed.timeIntervalSince1970
+                XCTAssertEqual(browser.refreshState.nextAttempt,seconds+600)
+                XCTAssertFalse(browser.refreshState.awaiting)
+                XCTAssertFalse(browser.refreshState.due(seconds+599,interactive:false))
+                XCTAssertTrue(browser.refreshState.due(seconds+600,interactive:false))
+            }
+            XCTAssertEqual(store.snapshot(now:time).domesticQuotas?.zhipu?.balance,12.34)
+            XCTAssertEqual(store.deepSeekWebSnapshot(now:other)?.balance,10)
+        }
+    }
+
+    @MainActor func testWebBackgroundResumesAfterInteractiveLogin() {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let now = Date(timeIntervalSince1970:1_800_000_000)
+        glm.receive(status:200,bytes:glmBalanceFixture,now:now)
+        let due = now.addingTimeInterval(600)
+        // The live tick uses the same interactive gate; this invocation must
+        // not navigate the login page or reset the due time.
+        glm.tick(now:due,interactive:true)
+        XCTAssertEqual(glm.refreshState.nextAttempt,due.timeIntervalSince1970)
+        XCTAssertFalse(glm.refreshState.awaiting)
+        XCTAssertFalse(glm.refreshState.due(due.timeIntervalSince1970,interactive:true))
+        XCTAssertTrue(glm.refreshState.due(due.timeIntervalSince1970,interactive:false))
+    }
+
+    @MainActor func testWebManualRefreshOnlyReschedulesSelectedProvider() {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let now = Date(timeIntervalSince1970:1_800_000_000)
+        glm.receive(status:200,bytes:glmBalanceFixture,now:now)
+        deep.receive(status:200,bytes:deepBalanceFixture,now:now)
+        let manual = now.addingTimeInterval(100)
+        // reload() unconditionally starts this state; avoid requesting an
+        // actual official page by simulating its start and response.
+        var selected = glm.refreshState
+        XCTAssertFalse(selected.due(manual.timeIntervalSince1970,interactive:false))
+        selected.start(manual.timeIntervalSince1970)
+        XCTAssertTrue(selected.awaiting)
+        XCTAssertEqual(deep.refreshState.nextAttempt,now.timeIntervalSince1970+600)
+        glm.receive(status:200,bytes:glmBalanceFixture,now:manual)
+        XCTAssertEqual(glm.refreshState.nextAttempt,manual.timeIntervalSince1970+600)
+        XCTAssertEqual(deep.refreshState.nextAttempt,now.timeIntervalSince1970+600)
+    }
+
+    @MainActor func testWebAndAPIRemainIndependentlyRefreshable() async throws {
+        let prefs = defaults(), store = MacDataStore(defaults:prefs), fixture = MiMoFixture()
+        let service = fixture.service(store,prefs)
+        try await fixture.activate(store,service)
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let start = fixture.now
+        glm.receive(status:200,bytes:glmBalanceFixture,now:start)
+        let count = fixture.requests.count
+        // Simulate each invocation of the unchanged two-minute API timer.
+        for minute in [0,2,4] {
+            fixture.now = start.addingTimeInterval(Double(minute)*60)
+            await service.refresh()
+            XCTAssertFalse(glm.refreshState.due(fixture.now.timeIntervalSince1970,interactive:false))
+        }
+        XCTAssertEqual(fixture.requests.count,count+3)
+        XCTAssertEqual(fixture.value(store)?.updatedAt,fixture.now)
+        XCTAssertEqual(glm.refreshState.nextAttempt,start.timeIntervalSince1970+600)
+    }
+
+    func testWebSchedulingObservationNoStartupStagger() {
+        var first = MacConsoleRefreshState(), second = MacConsoleRefreshState()
+        XCTAssertTrue(first.due(100,interactive:false))
+        XCTAssertTrue(second.due(100,interactive:false))
+        first.start(100); second.start(100)
+        XCTAssertTrue(first.awaiting && second.awaiting)
+        XCTAssertEqual(first.deadline,second.deadline)
+        first.success(120); second.success(125)
+        first.start(200)
+        XCTAssertTrue(first.awaiting)
+        XCTAssertEqual(second.nextAttempt,725)
+        XCTAssertFalse(second.awaiting)
+    }
+
+    @MainActor func testWebFailureObservationFiveMinuteRetryAndLastSuccess() {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let initial = Date(timeIntervalSince1970:1_800_000_000)
+        glm.receive(status:200,bytes:glmBalanceFixture,now:initial)
+        for (index,status) in [429,401,403,500].enumerated() {
+            let failed = initial.addingTimeInterval(Double(index+1)*700)
+            glm.receive(status:status,bytes:Data(),now:failed)
+            XCTAssertEqual(glm.refreshState.needsLogin,[401,403].contains(status))
+            XCTAssertFalse(glm.refreshState.due(failed.timeIntervalSince1970+299,interactive:false))
+            XCTAssertTrue(glm.refreshState.due(failed.timeIntervalSince1970+300,interactive:false))
+            let cached = store.snapshot(now:failed).domesticQuotas?.zhipu
+            XCTAssertEqual(cached?.balance,12.34)
+            XCTAssertEqual(cached?.updatedAt,initial)
+            XCTAssertEqual(cached?.stale,true)
+        }
+        var timeout = MacConsoleRefreshState(); timeout.start(100)
+        XCTAssertFalse(timeout.timeout(159))
+        XCTAssertTrue(timeout.timeout(160))
+        XCTAssertEqual(timeout.nextAttempt,460)
+    }
+
+    @MainActor func testWebCacheFreshThroughNormalWaitAndAPICacheIndependent() throws {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let now = Date(timeIntervalSince1970:1_800_000_000)
+        store.updateDomestic(try MacDomesticQuotaParser.deepSeek(Data(#"{"balance_infos":[{"currency":"CNY","total_balance":"90"}]}"#.utf8),now:now),deepSeekAPI:true)
+        deep.receive(status:200,bytes:deepBalanceFixture,now:now)
+        glm.receive(status:200,bytes:glmBalanceFixture,now:now)
+        for offset in [0.0,120,599,600,659] {
+            let time = now.addingTimeInterval(offset)
+            XCTAssertEqual(store.deepSeekWebSnapshot(now:time)?.stale,false)
+            XCTAssertEqual(store.deepSeekWebSnapshot(now:time)?.usedCost,0)
+            XCTAssertEqual(store.snapshot(now:time).domesticQuotas?.zhipu?.stale,false)
+            XCTAssertEqual(store.snapshot(now:time).domesticQuotas?.deepSeek?.balance,90)
+        }
+        let failure = now.addingTimeInterval(660)
+        deep.receive(status:429,bytes:Data(),now:failure)
+        XCTAssertEqual(store.deviceSnapshot(now:failure).domesticQuotas?.deepSeek?.balance,10)
+        XCTAssertEqual(store.deepSeekWebSnapshot(now:failure)?.stale,true)
+        XCTAssertEqual(store.snapshot(now:failure).domesticQuotas?.deepSeek?.stale,false)
+    }
+
+    @MainActor func testWebKitSessionStorageAndIndependentBrowserLifetime() {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        XCTAssertFalse(glm.webView.configuration.websiteDataStore.isPersistent)
+        XCTAssertFalse(deep.webView.configuration.websiteDataStore.isPersistent)
+        XCTAssertFalse(glm.webView === deep.webView)
+        glm.stop()
+        deep.receive(status:200,bytes:deepBalanceFixture,now:Date())
+        XCTAssertEqual(store.deepSeekWebSnapshot()?.balance,10)
+    }
+
+    func testDeepSeekOfficialEndpointRequiresHTTPSAndStandardPort() {
+        for address in ["https://platform.deepseek.com/api/get_user_summary",
+                        "https://platform.deepseek.com:443/api/balance"] {
+            XCTAssertTrue(MacDomesticBrowser.endpoint(provider:"deepseek",url:URL(string:address)!))
+        }
+        for address in ["http://platform.deepseek.com/api/balance",
+                        "https://platform.deepseek.com:444/api/balance"] {
+            XCTAssertFalse(MacDomesticBrowser.endpoint(provider:"deepseek",url:URL(string:address)!))
+        }
+    }
+}
+
+extension MacCodingPlanAlignmentTests {
+    @MainActor func testZhipuLegacyReportWaitsForCombinedOverview() {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let now = Date(timeIntervalSince1970:1_800_000_000)
+        glm.receive(status:200,bytes:glmBalanceFixture,now:now)
+        let legacyURL = URL(string:"https://bigmodel.cn"+MacDomesticQuotaParser.zhipuLegacyPath)!
+        let overviewURL = URL(string:"https://bigmodel.cn"+MacDomesticQuotaParser.zhipuOverviewPath)!
+        let report = Data(#"{"code":200,"data":{"availableBalance":10,"totalSpendAmount":2}}"#.utf8)
+        glm.receive(status:200,bytes:report,now:now.addingTimeInterval(1),url:legacyURL)
+        XCTAssertEqual(store.snapshot(now:now).domesticQuotas?.zhipu?.balance,12.34)
+        let paired = Data(#"{"code":200,"data":{"availableTotalBalance":10},"legacy":{"code":200,"data":{"availableBalance":10,"totalSpendAmount":2}}}"#.utf8)
+        glm.receive(status:200,bytes:paired,now:now.addingTimeInterval(2),url:overviewURL)
+        XCTAssertEqual(store.snapshot(now:now).domesticQuotas?.zhipu?.balance,10)
+        XCTAssertEqual(store.snapshot(now:now).domesticQuotas?.zhipu?.usedCost,2)
+    }
+
+    @MainActor func testDeepSeekLateCompleteBillUpdatesSameWebSession() {
+        let store = MacDataStore(defaults:defaults())
+        let (glm,deep) = webFixtures(store)
+        defer { glm.stop(); deep.stop() }
+        let now = Date(timeIntervalSince1970:1_800_000_000)
+        let partial = Data(#"{"data":{"biz_data":{"normal_wallets":[{"currency":"CNY","balance":"10"}],"bonus_wallets":[]}}}"#.utf8)
+        deep.receive(status:200,bytes:partial,now:now)
+        XCTAssertEqual(store.deepSeekWebSnapshot(now:now)?.balance,10)
+        XCTAssertNil(store.deepSeekWebSnapshot(now:now)?.usedCost)
+        deep.receive(status:200,bytes:deepBalanceFixture,now:now.addingTimeInterval(20))
+        XCTAssertEqual(store.deepSeekWebSnapshot(now:now.addingTimeInterval(20))?.balance,10)
+        XCTAssertEqual(store.deepSeekWebSnapshot(now:now.addingTimeInterval(20))?.usedCost,0)
+    }
+}

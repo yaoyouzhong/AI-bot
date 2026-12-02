@@ -56,7 +56,7 @@ struct MacConsoleRefreshState {
     private(set) var nextAttempt: TimeInterval = 0
     private(set) var needsLogin = false
     mutating func start(_ now: TimeInterval) { awaiting = true; deadline = now+60; nextAttempt = now+120 }
-    mutating func success(_ now: TimeInterval) { awaiting = false; needsLogin = false; nextAttempt = now+120 }
+    mutating func success(_ now: TimeInterval) { awaiting = false; needsLogin = false; nextAttempt = now+600 }
     mutating func fail(_ now: TimeInterval, login: Bool = false) { awaiting = false; needsLogin = login; nextAttempt = now+300 }
     mutating func timeout(_ now: TimeInterval) -> Bool {
         guard awaiting, now >= deadline else { return false }; fail(now); return true
