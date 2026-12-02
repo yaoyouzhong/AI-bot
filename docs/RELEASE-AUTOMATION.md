@@ -27,6 +27,8 @@
 
 本地已有原生候选可用 `stamp`、`assemble --require-stamps` 汇集；仅在原生构建和回归确实成功后登记来源，不给未提交工作区补写假的源码 SHA。已有 `prepare_release_assets.py` 验证目录可用 `seal` 接入，不重新打包。TAB5 仍由独立工程构建，先用 `prepare_release_assets.py --component tab5 --tab5-source ...` 核对首刷、升级、实际镜像和源码，再用 `seal --tab5-source ...` 封存对应源码 ZIP。封存不刷机。
 
+组合候选的两个选项分别控制组件与桌面平台。例如 `bundle + windows` 构建 Windows 与 ESP8266，`bundle + macos` 构建 Mac、其对应源码与 ESP8266。TAB5 继续使用独立工程和实机验收。
+
 ## 2. 一次登记实际验收
 
 Agent 先读已有证据，只补本次受影响路径。在 Windows PowerShell 中可这样登记一项，实际路径与证据由发布负责人填写：
@@ -45,6 +47,8 @@ python scripts/release_pipeline.py status $candidate $acceptance
 只需真实物理操作或必要账户时才让用户参与。自动化不得置顶或切换前台；安装验证可采用受控临时目录和后台启动，保存恢复安装登记及用户资料。同一路径受阻且没有新证据时换方法，不机械重试沙盒。
 
 用户明确同意保留原包时，验收通过后可直接保留该安装，记录正在运行的版本、关键权限与备份位置。验收失败时按备份恢复并核对原应用状态。
+
+发布负责人在下方计划中填写原发布 PR 编号 `releasePr`。有封存候选后运行 `python scripts/release_pipeline.py handoff <plan.json>` 查看每个组件的原包 SHA-256、源码 SHA 及待验项。加 `--execute` 在原 PR 创建或更新同一条「当前发布候选」评论。更换候选或补验后重复此命令，保留其他人的评论。公开摘要只包含身份和检查状态，详细证据保留在验收记录中。单组件晋级可用 `--handoff-pr <编号>` 指定同一个 PR。
 
 ## 3. 一次执行原包发布
 
@@ -94,7 +98,9 @@ Component tags `bridge-vX.Y.Z`, `esp8266-vX.Y.Z`, and `tab5-vX.Y.Z-ui` identify 
 
 桌面源码归档保留构建输入、许可证及源码清单。历史 TAB5 固件源码快照、补丁叠加 ZIP 和对应校验文件继续从 Git 获取。已封存候选按原清单留证。
 
-默认只更新本地生成文档。在已有推送授权内加 `--commit-closeout`，只暂存并提交这些指定生成文件，拒绝已有相关改动、非空暂存区、落后主干或会夹带其他本地提交的情况；不自动 rebase。Actions 的公开晋级使用此选项，串行执行以减少冲突。如果分支保护不允许机器人直接推送，公开状态和收尾失败会被分别记录；负责人按仓库现有合并方式处理生成文档，不重新构建或验收包。
+从登记了真实来源的 Windows 或 Mac 执行 `promote` / `promote-set --execute --publish`，公开原包后自动创建或复用 `codex/closeout-vX.Y.Z` 到 `main` 的 PR。脚本在临时检出中刷新并核验五个下载文件，使用本机的提交来源钩子，再验证来源。负责人在同一 PR 补齐安装说明、素材和验收。再次执行会沿用已推送分支、保留人工改动；已合并返回原 PR 链接。只生成本地下载文件可用 `--local-closeout`。
+
+托管 Linux 的公开晋级将生成文件和产品标签保存到运行记录。由登记的发布端运行 `python scripts/release_pipeline.py closeout --execute --commit --repo yaoyouzhong/AI-bot --product-tag vX.Y.Z` 接续收尾；这个入口只处理已经公开的产品版本。
 
 负责人只做一轮语义复核：受影响主页亮点、安装说明、兼容性和媒体是否准确。下载表可自动生成，功能文案不能由哈希推断。小更新复用仍准确的截图、视频和播放结果，仅更新会误导用户的部分；完成 [收尾清单](RELEASE-CHECKLIST.md) 并保留限制后交付。该复核由 Agent 完成，不要求用户再批准已授权的普通收尾。
 
@@ -119,7 +125,7 @@ Release Assets contain installable or flashable packages and updater checksums. 
 | --- | --- |
 | 上传断线或回包丢失 | 重跑同一晋级命令；按服务器摘要跳过已成功附件 |
 | 部分组件已公开 | 重跑同一计划；只校验已公开原包，继续其余组件 |
-| 已公开但下载文档收尾失败 | 原包保持公开；重试晋级或 `closeout --execute --repo ... --tag ...`，不重建 |
+| 已公开但下载文档收尾失败 | 在发布端执行 `closeout --execute --commit --repo ... --product-tag vX.Y.Z`，继续本版本的 PR。 |
 | 候选、说明或验收范围变化 | 新候选身份，只补受影响检查；不能让旧记录静默通过 |
 | 标签或已公开附件与候选不符 | 停止，不移动标签、不替换正式附件；查明原因或另发版本 |
 | 只有文档/工具改动 | 跑相应工具回归；不编译 Windows/Mac/ESP8266，不重验设备 |
@@ -140,7 +146,7 @@ Desktop source archives retain build inputs, notices and the source inventory. H
 
 `release_pipeline.py promote` defaults to a local-only preflight. Both `promote` and `promote-set` create or resume one independently numbered product draft. The product page uses selected accepted packages and their checksums. `--publish` publishes it after verifying the staged assets, then refreshes the download metadata. Retries preserve the same reserved product number. Actions promotion retrieves the selected successful native candidate run. TAB5 retains separately validated local artifacts and corresponding source.
 
-Verified assets are skipped on retry, published mismatches are never replaced, and failures distinguish publication from pending closeout. Optional `--commit-closeout` stages only generated download files and refuses unrelated work; protected branches may require the existing merge route. Ordinary code CI still validates changed products, while documentation/tooling changes avoid product compilation. The release owner reviews affected bilingual prose and accurate media reuse once, preserves limitations, and does not request separate approval for stages already covered by the user's release instruction.
+Native publication opens or resumes the product's closeout PR from a registered publishing device. The release owner reviews generated downloads, bilingual installation prose and any changed media in that PR. Hosted promotion records the public tag for the native closeout command. Candidate handoff previews and updates use the sealed package hashes and actual acceptance statuses.
 
 New candidate source commits must contain the metadata-only tag workflow. GitHub reads tag workflows from the tagged commit, so promotion refuses to create a new tag on historical source that would trigger the old rebuild flow. Existing correctly sourced tags remain verifiable; historical releases are not republished during rollout.
 

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 
 from component_versions import SEMVER
 
@@ -73,12 +74,45 @@ def changed(base, head):
     return release_changes(set(filter(None, paths)), read, base, head)
 
 
+def actions_api(path):
+    return json.loads(subprocess.check_output(["gh", "api", path], timeout=45))
+
+
+def verified_pr_run(repo, number, head, merge):
+    """Reuse only code CI for this PR's exact synthetic merge commit."""
+    endpoint = f"repos/{repo}/actions"
+    runs = actions_api(f"{endpoint}/workflows/ci.yml/runs?event=pull_request&head_sha={head}&per_page=100")
+    title = f"PR {number} {merge} code"
+    matches = [r for r in runs["workflow_runs"] if r["display_title"] == title and r["head_sha"] == head]
+    if not matches:
+        return False  # Includes PRs opened before the workflow recorded this identity.
+    run = max(matches, key=lambda item: item["id"])
+    run_path = f"{endpoint}/runs/{run['id']}"
+    deadline = time.monotonic() + 30 * 60
+    while run["status"] != "completed":
+        if time.monotonic() >= deadline:
+            raise ValueError(f"Code CI {run['id']} is still pending")
+        time.sleep(15)
+        run = actions_api(run_path)
+    if run["conclusion"] != "success":
+        raise ValueError(f"Code CI {run['id']} finished with {run['conclusion']}")
+    jobs = actions_api(f"{run_path}/attempts/{run['run_attempt']}/jobs?per_page=100")["jobs"]
+    if not any(j["name"] == "alignment-check" and j["conclusion"] == "success" for j in jobs):
+        raise ValueError(f"Code CI {run['id']} has no successful required check")
+    print(f"Verified code CI {run['id']} for PR {number}, merge {merge}")
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", default="HEAD")
     args = parser.parse_args()
-    result = changed(args.base, args.head)
+    number = os.environ.get("METADATA_PR")
+    if number and verified_pr_run(os.environ["GITHUB_REPOSITORY"], number, args.head, os.environ["GITHUB_SHA"]):
+        result = classify([])
+    else:
+        result = changed(args.base, args.head)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             for key, value in result.items():

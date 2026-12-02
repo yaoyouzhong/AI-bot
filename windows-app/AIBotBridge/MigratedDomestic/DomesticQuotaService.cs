@@ -113,11 +113,25 @@ sealed partial class DomesticQuotaService
     DomesticQuotaSnapshot _snapshot = Load();
     DomesticQuotaAuthForm _form;
 
+    private long _revision;
+    internal long Revision => Interlocked.Read(ref _revision);
+
     public DomesticQuotaSnapshot Snapshot
     {
         get
         {
-            lock (_lock) { var value = new DomesticQuotaSnapshot
+            var value = DisplaySource();
+            SelectDeepSeekSource(value, DeepSeekKeyScope());
+            return value;
+        }
+    }
+
+    // Device displays take DeepSeek from its independent web response.
+    internal DomesticQuotaSnapshot DisplaySource()
+    {
+        lock (_lock)
+        {
+            return new DomesticQuotaSnapshot
             {
                 Plans = new(_snapshot.Plans),
                 QwenPlanPct = _snapshot.QwenPlanPct,
@@ -181,8 +195,6 @@ sealed partial class DomesticQuotaService
                 MiniMaxFetchedAt = _snapshot.MiniMaxFetchedAt,
                 DeepSeekFetchedAt = _snapshot.DeepSeekFetchedAt,
             };
-            SelectDeepSeekSource(value,DeepSeekKeyScope());
-            return value; }
         }
     }
 
@@ -226,6 +238,7 @@ sealed partial class DomesticQuotaService
     {
         if (string.IsNullOrWhiteSpace(key)) return;
         CredentialStore.Write(MiniMaxCredentialTarget, key.Trim());
+        Interlocked.Increment(ref _revision);
     }
 
     internal Task<(bool Success, string Message)> RefreshMiniMaxWithApiKey() => RefreshOfficialApi("minimax");
@@ -575,6 +588,7 @@ sealed partial class DomesticQuotaService
 
     void Save()
     {
+        Interlocked.Increment(ref _revision);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);

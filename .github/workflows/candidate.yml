@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   windows:
-    if: inputs.component == 'bundle' || (inputs.component == 'bridge' && inputs.desktop_platform != 'macos')
+    if: (inputs.component == 'bundle' || inputs.component == 'bridge') && inputs.desktop_platform != 'macos'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -74,7 +74,7 @@ jobs:
           path: artifacts/candidate-esp8266/*
           if-no-files-found: error
   macos:
-    if: inputs.component == 'bundle' || (inputs.component == 'bridge' && inputs.desktop_platform != 'windows')
+    if: (inputs.component == 'bundle' || inputs.component == 'bridge') && inputs.desktop_platform != 'windows'
     runs-on: macos-15
     env:
       # The pinned MMKV package requires Swift tools 6.2 or newer.
@@ -94,7 +94,7 @@ jobs:
           path: artifacts/candidate-macos/*
           if-no-files-found: error
   macos-source:
-    if: inputs.component == 'bridge' && inputs.desktop_platform == 'macos'
+    if: (inputs.component == 'bundle' || inputs.component == 'bridge') && inputs.desktop_platform == 'macos'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -130,7 +130,6 @@ jobs:
           COMPONENT: ${{ inputs.component }}
           PLATFORM: ${{ inputs.desktop_platform }}
         run: |
-          if [ "$COMPONENT" = bundle ]; then PLATFORM=all; fi
           if [ "$COMPONENT" != esp8266 ]; then
             python scripts/release_pipeline.py assemble artifacts/native-candidates artifacts/sealed-bridge --component bridge --platform "$PLATFORM" --source "$GITHUB_SHA" --require-stamps
           fi

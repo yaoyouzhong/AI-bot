@@ -306,11 +306,9 @@ class CandidateTests(unittest.TestCase):
             if command[0] == 'status': self.assertTrue(data['ready'])
             else: self.assertFalse(data['execute'])
 
-    def test_closeout_commit_never_stages_unrelated_work(self):
-        with patch.object(pipeline, "git", side_effect=["main", "private.txt"]), patch.object(pipeline.subprocess,"run") as execute:
-            with self.assertRaisesRegex(ValueError,"empty index"):
-                pipeline.closeout(commit=True)
-            execute.assert_not_called()
+    def test_closeout_pr_requires_a_product_tag(self):
+        with self.assertRaisesRegex(ValueError, "public product tag"):
+            pipeline.closeout(repository="owner/repo", commit=True)
 
     def test_existing_tag_cannot_be_moved_or_lightweight(self):
         _, candidate = self.candidate()
@@ -399,22 +397,6 @@ class CandidateTests(unittest.TestCase):
             self.assertEqual([{'tag':'first','published':True}], state['components'])
             closeout.assert_not_called()
 
-    def test_closeout_does_not_push_unrelated_commits(self):
-        answers = ['main', '', '', '0 1', 'a'*40, 'private.txt', 'Other work']
-        with patch.object(pipeline, 'git', side_effect=answers), patch.object(pipeline.subprocess, 'run') as execute:
-            with self.assertRaisesRegex(ValueError, 'unrelated local commits'):
-                pipeline.closeout(commit=True)
-            execute.assert_not_called()
-
-    def test_closeout_retries_only_its_unpushed_metadata_commit(self):
-        # Preflight recognizes its own pending commit; unchanged generated files
-        # still need a push after the previous network attempt failed.
-        answers = ['main', '', '', '0 1', 'a'*40, 'DOWNLOADS.md', 'Sync published download metadata', '', 'a'*40]
-        with patch.object(pipeline, 'git', side_effect=answers), patch.object(pipeline.subprocess, 'run') as execute:
-            self.assertTrue(pipeline.closeout(commit=True)['downloadMetadataCommitted'])
-            commands = [call.args[0] for call in execute.call_args_list]
-            self.assertEqual(['git','push','origin','HEAD:refs/heads/main'], commands[-1])
-            self.assertFalse(any(command[:2] == ['git','add'] for command in commands))
 
 
 class UploadAndScopeTests(unittest.TestCase):

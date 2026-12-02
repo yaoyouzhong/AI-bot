@@ -1,18 +1,28 @@
 name: CI
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} {1} {2}', github.event.pull_request.number, github.sha, github.event.action == 'edited' && !github.event.changes.base && 'metadata' || 'code') || github.event.head_commit.message }}
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
 
+# Metadata edits must neither cancel active native jobs nor replace their required check.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}-${{ github.event.action == 'edited' && !github.event.changes.base && 'metadata' || 'code' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 35
     outputs:
       windows: ${{ steps.scope.outputs.windows }}
       macos: ${{ steps.scope.outputs.macos }}
@@ -35,6 +45,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          METADATA_PR: ${{ github.event.action == 'edited' && !github.event.changes.base && github.event.pull_request.number || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: python scripts/ci_scope.py --base "$BASE_SHA" --head "$HEAD_SHA"
 
   tooling:
@@ -72,6 +84,7 @@ jobs:
           python scripts/check_public_content.py
           python docs/development/tab5-279-source/verify.py
           python scripts/test_release_pipeline.py
+          python scripts/test_delivery_flow.py
           python scripts/test_product_release.py
           python scripts/test_product_promotion.py
           python scripts/test_upload_release_resumable.py

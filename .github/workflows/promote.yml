@@ -88,8 +88,16 @@ jobs:
           acceptance.write_text(os.environ['ACCEPTANCE_JSON'], encoding='utf-8')
           command = [sys.executable,'scripts/release_pipeline.py','promote',str(directory),str(acceptance),
                      '--repo',os.environ['GITHUB_REPOSITORY'],'--expected-source',os.environ['EXPECTED_SOURCE'],'--execute']
-          if os.environ['PUBLISH'] == 'true': command += ['--publish','--commit-closeout']
+          # Hosted Linux has no registered publisher-device identity.
+          if os.environ['PUBLISH'] == 'true': command += ['--publish','--local-closeout']
           subprocess.run(command,check=True)
+          if os.environ['PUBLISH'] == 'true':
+              reports = list(pathlib.Path('artifacts').glob('promotion-product-*.json'))
+              tag = json.loads(reports[0].read_text())['productTag']
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                  summary.write(f'Published {tag}. Run on the registered publishing device to finish the closeout PR:\n\n'
+                                f'`python scripts/release_pipeline.py closeout --execute --commit '
+                                f'--repo {os.environ["GITHUB_REPOSITORY"]} --product-tag {tag}`\n')
           PY
       - name: Preserve promotion and closeout evidence
         if: always()

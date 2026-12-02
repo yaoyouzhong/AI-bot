@@ -90,6 +90,17 @@ internal static class DomesticQuotaCycleSelfTest
             bridge.ApplyCapturedResponse("minimax",expandedMini);
             Check(bridge.Snapshot.MiniMax?.PrimaryPercent==60&&bridge.Snapshot.MiniMax.WeeklyResetsAt==expectedWeek,"New MiniMax fields survive capture/cache adaptation");
             bridge.ApplyCapturedResponse("alibaba",aliJson);bridge.ApplyCapturedResponse("minimax",miniJson);bridge.ApplyCapturedResponse("xiaomi",xiaomiJson);
+            var fresh = bridge.Snapshot;
+            Check(ReferenceEquals(fresh, bridge.Snapshot), "Device and tray reuse an unchanged display");
+            var observed = fresh.MiniMax!.UpdatedAt;
+            var beforeExpiry = bridge.CaptureDisplay(observed.AddSeconds(359));
+            Check(beforeExpiry.MiniMax?.Stale == false && bridge.CaptureDisplay(observed.AddSeconds(360)).MiniMax?.Stale == true,
+                "Cached quota becomes stale at the exact deadline");
+            Check(bridge.Snapshot.MiniMax?.Stale == false, "Earlier clock re-evaluates freshness");
+            MigratedWeather.Settings.Set("mimo_quota_source", "api");
+            Check(bridge.Snapshot.Xiaomi is null, "Switching source immediately hides the web value without an API account");
+            MigratedWeather.Settings.Set("mimo_quota_source", "web");
+            Check(bridge.Snapshot.Xiaomi == fresh.Xiaomi, "Switching back exposes the retained web quota");
             var mapped=Tab5Details.Quotas(new StatusSnapshot(1,"12:00",1791604800,28800,DateTimeOffset.UtcNow,new("idle",0),new("idle",0),DomesticQuotas:bridge.Snapshot));
             Check(mapped[2].PlanWindowSeconds==28*86400&&mapped[4].PrimaryWindowSeconds==18000&&mapped[4].WeeklyWindowSeconds==604800&&mapped[9].PlanWindowSeconds==31*86400,"Capture-to-TAB5 wire preserves domestic durations and reset instants");
             try {bridge.ApplyCapturedResponse("minimax","{}");throw new InvalidOperationException("Invalid response accepted");}catch(JsonException) { }
