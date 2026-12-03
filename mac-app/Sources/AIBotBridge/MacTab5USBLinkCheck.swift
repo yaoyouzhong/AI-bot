@@ -35,7 +35,8 @@ enum MacTab5USBLinkCheck {
         func command(_ action: String) throws -> [String:Any] {
             let lock = NSLock(); var outcome: Result<[String:Any],Error>?
             usb.benchmark(action) { result in lock.lock(); outcome = result; lock.unlock() }
-            let deadline = ProcessInfo.processInfo.systemUptime+10
+            // Allow the bounded USB reconnect and status read to finish.
+            let deadline = ProcessInfo.processInfo.systemUptime+(action == "cancel" ? 10 : 45)
             while ProcessInfo.processInfo.systemUptime < deadline {
                 lock.lock(); let result = outcome; lock.unlock()
                 if let result { return try result.get() }; pump()
@@ -49,8 +50,8 @@ enum MacTab5USBLinkCheck {
         defer { if started && !finished { _ = try? command("cancel") } }
         let began = ProcessInfo.processInfo.systemUptime
         var rows: [[String:Any]] = [], nextPoll = began, previousResult = ""
-        started = true
         var reply = try command("start")
+        started = true
         while ProcessInfo.processInfo.systemUptime-began < 120 {
             pump(); let now = ProcessInfo.processInfo.systemUptime
             guard now >= nextPoll else { continue }; nextPoll = now+1

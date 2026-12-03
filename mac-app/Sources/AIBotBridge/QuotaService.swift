@@ -112,10 +112,28 @@ actor MacQuotaService {
 
     // Keep valid usage even when the independent optional reset-credit request fails.
     func collectCodex(credentialPlan: String?, accountID: String?,
+                      pollStartedAt: Date = Date(), sampledAt: () -> Date = { Date() },
+                      retryWait: () async throws -> Void = { try await Task.sleep(nanoseconds: 2_000_000_000) },
                       send: (String) async throws -> Data?) async -> ProviderQuotaSnapshot? {
         do {
-            guard let usage = try await send("https://chatgpt.com/backend-api/wham/usage") else { return nil }
-            let parsed = try Self.parseCodex(usage, credentialPlan: credentialPlan)
+            let address = "https://chatgpt.com/backend-api/wham/usage"
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+            let clock = calendar.dateComponents([.hour, .minute], from: pollStartedAt)
+            let nearMidnight = (clock.hour == 23 && (clock.minute ?? 0) >= 58) ||
+                (clock.hour == 0 && (clock.minute ?? 60) < 2)
+            let response: Data?
+            do { response = try await send(address) }
+            catch let error as URLError where nearMidnight && !Task.isCancelled &&
+                [.timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost,
+                 .dnsLookupFailed, .notConnectedToInternet].contains(error.code) {
+                try await retryWait()
+                try Task.checkCancellation()
+                response = try await send(address)
+            }
+            guard let usage = response else { return nil }
+            try Task.checkCancellation()
+            let parsed = try Self.parseCodex(usage, credentialPlan: credentialPlan, now: sampledAt())
             let fingerprint = accountID.flatMap { $0.isEmpty ? nil : SHA256.hash(data: Data($0.utf8)).map { String(format: "%02x", $0) }.joined() }
             store.recordCodexQuota(parsed, account: fingerprint)
             let credits = try? await send("https://chatgpt.com/backend-api/wham/rate-limit-reset-credits")

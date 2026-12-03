@@ -106,4 +106,90 @@ final class MacQuotaHistoryTests: XCTestCase {
         let claude = try MacQuotaService.parseClaude(Data(#"{"five_hour":{},"seven_day":{}}"#.utf8))
         XCTAssertEqual(claude.primaryWindowSeconds, 18000); XCTAssertEqual(claude.weeklyWindowSeconds, 604800)
     }
+
+    private func midnightRows(extraSeconds: Double? = nil) -> [MacQuotaHistory.Observation] {
+        [row(-86400,18), row(-453,93), row(extraSeconds.map { -453 + $0 } ?? 79,95), row(86400,95)]
+    }
+    func testShortMidnightGapProducesCompleteDeviceDays() throws {
+        let trend = MacQuotaHistory.build(midnightRows(),now:midnight.addingTimeInterval(90000),days:3)
+        XCTAssertEqual(trend.days.map(\.used),[75,2,0])
+        XCTAssertEqual(trend.days.map(\.partial),[false,false,true])
+        XCTAssertEqual(trend.days[1].gaps,1)
+        XCTAssertNil(trend.days[1].carryOver)
+        let payload = try JSONDecoder().decode(MacQuotaTrend.self,from:JSONEncoder().encode(trend))
+        XCTAssertEqual(payload.days.map(\.partial),[false,false,true])
+        XCTAssertEqual(payload.days.map(\.used),[75,2,0])
+    }
+    func testMidnightTenMinuteBoundaryAndLongCarryOver() {
+        for seconds in [600.0,601.0] {
+            let trend = MacQuotaHistory.build(midnightRows(extraSeconds:seconds),now:midnight.addingTimeInterval(90000),days:3)
+            XCTAssertEqual(trend.days.map(\.partial),[seconds > 600,seconds > 600,true])
+            XCTAssertEqual(trend.days[0].used,75)
+            XCTAssertEqual(trend.days[1].used,2)
+            XCTAssertEqual(trend.days[1].gaps,1)
+            XCTAssertEqual(trend.days[1].carryOver,seconds > 600 ? 2 : nil)
+        }
+    }
+    func testUnverifiableMidnightIntervalsRemainPartial() {
+        let good = midnightRows(), after = good[2]
+        for invalid: MacQuotaHistory.Observation in [
+            .init(at:after.at,plan:"pro",weekly:95,reset:after.reset,account:String(repeating:"b",count:64)),
+            .init(at:after.at,plan:"plus",weekly:95,reset:after.reset,account:account),
+            .init(at:after.at,plan:"pro",weekly:95,reset:midnight.addingTimeInterval(700000),account:account),
+            .init(at:after.at,plan:"pro",weekly:2,reset:after.reset,account:account),
+            .init(at:after.at,plan:"pro",weekly:nil,reset:after.reset,account:account)
+        ] {
+            let trend = MacQuotaHistory.build([good[0],good[1],invalid,good[3]],now:midnight.addingTimeInterval(90000),days:3)
+            XCTAssertTrue(trend.days[0].partial)
+            XCTAssertTrue(trend.days[1].partial)
+            XCTAssertNil(trend.days[1].used)
+        }
+    }
+    private var syntheticUsage: Data {
+        Data(#"{"plan_type":"pro","rate_limit":{"primary_window":{"used_percent":24,"limit_window_seconds":604800,"reset_at":1900000000}}}"#.utf8)
+    }
+    func testMidnightQuotaRetryRecordsActualSuccessfulSampleOnce() async throws {
+        for (offset,code) in [(-120.0,URLError.Code.cannotConnectToHost),(119.0,.timedOut)] {
+            let suite = "quota-retry-" + UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { defaults.removePersistentDomain(forName:suite); try? FileManager.default.removeItem(at:directory) }
+            let file = directory.appendingPathComponent("history.json")
+            let service = MacQuotaService(store:MacDataStore(defaults:defaults,quotaHistory:MacQuotaHistory(file:file)))
+            let started = midnight.addingTimeInterval(offset), sampled = started.addingTimeInterval(3)
+            var attempts = 0, waits = 0
+            let result = await service.collectCodex(credentialPlan:nil,accountID:"synthetic",pollStartedAt:started,sampledAt:{ sampled },retryWait:{ waits += 1 }) { address in
+                guard address.hasSuffix("/usage") else { return nil }
+                attempts += 1
+                if attempts == 1 { throw URLError(code) }
+                return self.syntheticUsage
+            }
+            XCTAssertEqual(attempts,2); XCTAssertEqual(waits,1)
+            XCTAssertEqual(result?.updatedAt,sampled)
+            let rows = try JSONDecoder().decode([MacQuotaHistory.Observation].self,from:Data(contentsOf:file))
+            XCTAssertEqual(rows.count,1); XCTAssertEqual(rows.first?.at,sampled); XCTAssertEqual(rows.first?.weekly,24)
+        }
+    }
+    func testQuotaFailuresDoNotRetryOutsideWindowOrOverwriteCache() async throws {
+        for (offset,kind,expected) in [(-121.0,"network",1),(120.0,"network",1),(0.0,"cancel",1),(0.0,"http",1),(0.0,"network",2)] {
+            let suite = "quota-failure-" + UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { defaults.removePersistentDomain(forName:suite); try? FileManager.default.removeItem(at:directory) }
+            let file = directory.appendingPathComponent("history.json"), history = MacQuotaHistory(file:file)
+            let store = MacDataStore(defaults:defaults,quotaHistory:history)
+            let original = quota(at:midnight.addingTimeInterval(-300))
+            store.recordCodexQuota(original,account:account); store.mergeQuotas(claude:nil,codex:original)
+            let initial = try Data(contentsOf:file), service = MacQuotaService(store:store)
+            var attempts = 0, waits = 0
+            let result = await service.collectCodex(credentialPlan:nil,accountID:"synthetic",pollStartedAt:midnight.addingTimeInterval(offset),retryWait:{ waits += 1 }) { _ in
+                attempts += 1
+                if kind == "cancel" { throw URLError(.cancelled) }
+                if kind == "http" { return nil }
+                throw URLError(.networkConnectionLost)
+            }
+            XCTAssertNil(result); XCTAssertEqual(attempts,expected); XCTAssertEqual(waits,expected-1)
+            store.mergeQuotas(claude:nil,codex:result)
+            XCTAssertEqual(store.snapshot().quotas?.codex?.weeklyPercent,original.weeklyPercent)
+            XCTAssertEqual(try Data(contentsOf:file),initial)
+        }
+    }
 }
