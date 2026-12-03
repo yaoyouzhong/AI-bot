@@ -81,9 +81,9 @@ git status --short
 
 ## Release boundary
 
-- Windows / Mac 开发、交接、维护和发布先遵循 [统一流程](docs/DESKTOP-DEVELOPMENT-RELEASE.md)，跨平台改动使用其中的交接模板。双平台发布从同一候选源码提交构建，各自在对应系统验收；验收哪个包就发布哪个包，每次由唯一发布负责人统一操作。该流程不扩大推送、标签、上传或正式发布授权。
-- 任何准备合入 main 的提交（包括纯文档、宣传素材、临时克隆和自动化提交）均须在 Git 消息末尾注明真实来源 `AutoLoop-Source-Platform: windows` 或 `macos`，以及 `AutoLoop-Source-Device: <已配置设备别名>`。临时克隆不继承原仓库钩子，先安装本机配置的来源钩子，或明确写入两个真实 trailer。禁止使用猜测或通用账号名补造来源。推送前执行 `python scripts/pr_preflight.py --base origin/main`；预检检查每笔新增非合并提交的真实来源、差异格式和公开素材，并提示桌面交接缺项。必需 CI 再核对来源和公开内容。已有历史不回写。合并时保留原 source commits 或在 squash 消息中完整保留实际来源；多个设备参与时保留原提交。
-- Windows 或 Mac 发生功能改动时，按[统一流程](docs/DESKTOP-DEVELOPMENT-RELEASE.md#开发与交接)和[交接模板](docs/development/CROSS-PLATFORM-HANDOFF-TEMPLATE.md)在同一 PR 提交代码和原交接文档。发起端写明本端行为变化、适用边界、实际验证和余下待验。已约定的共同要求可列出依据。
+- Windows / Mac / Codex 云端开发、交接、维护和发布先遵循 [统一流程](docs/DESKTOP-DEVELOPMENT-RELEASE.md)，跨平台改动使用其中的交接模板。双平台发布从同一候选源码提交构建，各自在对应系统验收；验收哪个包就发布哪个包，每次由唯一发布负责人统一操作。该流程不扩大推送、标签、上传或正式发布授权。
+- 任何准备合入 main 的提交（包括纯文档、宣传素材、临时克隆和自动化提交）均须在 Git 消息末尾注明真实来源 `AutoLoop-Source-Platform: windows`、`macos` 或 `cloud`，以及 `AutoLoop-Source-Device: <已配置设备别名>`。临时克隆不继承原仓库钩子，先安装本机配置的来源钩子，或明确写入两个真实 trailer。禁止使用猜测或通用账号名补造来源。AI-bot Codex 云环境使用已配置别名 `codex-cloud-aibot`，平台标记为 `cloud`；其他云环境须使用其真实登记别名。云端来源只描述代码实际创作环境，不证明 Windows/Mac 原生或设备验收已完成。推送前执行 `python scripts/pr_preflight.py --base origin/main`；预检检查每笔新增非合并提交的真实来源、差异格式和公开素材，并提示桌面交接缺项。必需 CI 再核对来源和公开内容。已有历史不回写。合并时保留原 source commits 或在 squash 消息中完整保留实际来源；多个设备参与时保留原提交。
+- Windows、Mac 或云端涉及桌面或跨端行为的功能改动时，按[统一流程](docs/DESKTOP-DEVELOPMENT-RELEASE.md#开发与交接)和[交接模板](docs/development/CROSS-PLATFORM-HANDOFF-TEMPLATE.md)在同一 PR 提交代码和原交接文档。发起端写明本端行为变化、适用边界、实际验证和余下待验。已约定的共同要求可列出依据。
 - 合入后，各接收端对照来源提交、本端代码和验证记录，判断是否需要开发。获批后由本端决定实现和测试，并随对齐 PR 在原交接回填结果。已有逐项承接记录继续沿用。合入前核对源码身份、交接和实际验证，遵循原有 CI、审查及发布要求。
 
 - TAB5 本地固件交付统一使用 `artifacts/firmware/tab5/latest/aibot_tab5.bin`；通过 `scripts/prepare_tab5_firmware.ps1` 校验并生成，历史包保存在同级 `versions/`。更新说明必须包含分类标题和列表，并使用实际 sidecar 做预览。详见 `docs/TAB5-FIRMWARE-WORKFLOW.md`。
