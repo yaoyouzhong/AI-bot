@@ -426,6 +426,7 @@ final class MacTab5Service {
         health["screenPreviewCommand"] = screenPreview.command(frameEpochMilliseconds:Int64(snapshot.capturedAt.timeIntervalSince1970*1000))
         additions["connectionHealth"] = health
         additions["codexTasks"] = sourceEnabled("activity") ? codex.snapshot() : nil
+        additions["cloudActivity"] = codex.cloudSnapshot(enabled: sourceEnabled("activity"))
         let bound = sourceEnabled("activity") ? claude.backend.selection(over:claudeIdentity?.selection(now:now),now:now) : nil
         let observed = claudeSessions?.capture(enabled:sourceEnabled("activity"),now:now,sessionID:bound?.sessionID)
         var claudeReadSession = bound?.sessionID

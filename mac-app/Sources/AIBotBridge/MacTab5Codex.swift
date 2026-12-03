@@ -62,6 +62,8 @@ final class MacTab5Codex {
     private let taskPins: MacTaskPins?
     private let taskActivity: MacTaskActivity?
     private let provider: String
+    private let cloudActivity: MacTab5CloudActivity?
+    func cloudSnapshot(enabled: Bool) -> [String: Any]? { cloudActivity?.snapshot(enabled: enabled)?.wire }
     // Optional provider adapter: recover only an exact, independently observed
     // submission. Never retry an uncertain side effect while resolving a receipt.
     var deliveryReceipt: ((String, String, String, String) -> String?)?
@@ -72,6 +74,7 @@ final class MacTab5Codex {
     init(store: MacTab5PrivateStore = MacTab5PrivateStore(), enabled: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: enabledKey) }, sendEnabled: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: sendKey) }, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }, canMutate: @escaping () -> Bool = { true }, desktop: MacCodexDesktopIPC? = nil, controlMonitor: MacTab5LiveControl? = nil, catalogNames: CatalogNames? = nil, call: Call? = nil, taskPins: MacTaskPins? = nil, readState: MacCodexReadState? = nil, taskActivity: MacTaskActivity? = nil, provider: String = "Codex", storedHistory: ((String) -> [[String: Any]]?)? = nil,
          savedProjects: (() -> MacCodexLocalMetadata.Projects)? = nil, localDisplayActivity: ((String) -> String?)? = nil) {
         self.provider = provider
+        cloudActivity = call == nil && provider == "Codex" ? MacTab5CloudActivity(executable: MacTab5CodexRPC.locate) : nil
         self.storedHistory = storedHistory ?? (call == nil ? { MacCodexPublicHistory.stored(task: $0) } : nil)
         self.localDisplayActivity = localDisplayActivity ?? (call == nil && provider == "Codex" ? { MacCodexLocalMetadata.displayActivity(task: $0) } : nil)
         self.savedProjects = savedProjects ?? (call == nil ? { MacCodexLocalMetadata.projects() } : nil)

@@ -379,6 +379,19 @@ TAB5 0.2.22 USB 网络管理：`tab5_wifi_list` 返回 ssid/label/connected/sele
 
 `codexTasks.replyView.hasText` 和加密读取回执内的 `replyView.hasText` 是可选布尔字段，表示当前分页有有效公开文字，false 表示等待/空内容占位。新版设备只在对应轮次的有效正文显示后清除未读，历史固定查看也适用；空占位继续重试。旧桥接缺少字段时设备兼容已知占位文字，旧设备忽略新增字段。读取轮询仍为每 3 秒，运行中的文字优先取桌面 IPC 公开消息。
 
+## Codex 云端任务只读状态（可选字段）
+
+TAB5 状态帧 `data.cloudActivity` 是独立、可选的单条摘要，不属于 `codexTasks.tasks` 或 `overviewTask`：
+
+```json
+{"cloudActivity":{"title":"云端固件开发","environment":"AI-bot","state":"pending","updatedAt":1796176800}}
+```
+
+- `title` 最多 60 个 Unicode 标量，`environment` 最多 32 个；去除控制字符；`updatedAt` 是服务端更新时间的 Unix 秒。
+- `state` 为 `pending`（云端处理中，CLI 不区分排队与运行）、`completed`（ready/applied）、`error` 或 `unknown`（查询失败或数据陈旧）。未知 CLI 状态不猜测。仅采集最近一页最多 20 项，优先显示 pending；非 pending 最多保留 15 分钟。刷新间隔 30 秒，失败或超过 45 秒标未知，超过 90 秒移除；活动来源关闭立即清空。
+- 仅通过已认证的本机桥接现有状态通道发送；没有云任务 ID、URL、正文、凭据或控制绑定，不改变协议 version=1。旧固件忽略字段；新版 TAB5 保留本地会话优先级、未读和等待状态，仅在合适时以只读卡片标明云端来源，禁用会话入口。任何客户端均不得因该字段授权读取、发送、停止、应用或恢复任务。
+- Windows/Mac 使用各自已安装的 Codex CLI `cloud list --json --limit 20`（实验性功能，须在实际已登录桌面版本验证支持）；不读取 OAuth 文件或直接调用私有服务接口。命令不可用、超时或未登录时保持本地显示，不将失败视为云端空闲。云端标签不是 Git 提交来源标记。
+
 ## Codex 桌面已读同步（可选字段）
 
 `codexTasks.repliesRead` 为 `{taskId: turnId}`，最多 80 项，与 `repliesReady` 共用完成轮次标识；通过现有 USB/Wi-Fi/BLE 鉴权状态通道传输。桥接只读当前账户、标准本地主机的 Codex 桌面未读记录。Windows 已观察到同一轮次的未读标记，且该标记不是从上一轮延续时，标记消失后的首个有效快照即可确认已读；未观察到有效未读的新轮次仍等待至少 5 秒。文件不可用、账户/主机不匹配或未知 schema 不生成确认。

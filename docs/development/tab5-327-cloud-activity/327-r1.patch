@@ -1,0 +1,199 @@
+diff --git a/firmware/CMakeLists.txt b/firmware/CMakeLists.txt
+--- a/firmware/CMakeLists.txt
++++ b/firmware/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ cmake_minimum_required(VERSION 3.16)
+ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/WindowsNinjaResponseFiles.cmake")
+-set(PROJECT_VER "0.2.326-ui")
++set(PROJECT_VER "0.2.327-ui")
+ option(TAB5_LOCAL_ART "Build daily art support; collections are installed separately" ON)
+ if(TAB5_LOCAL_VERSION)
+     set(PROJECT_VER "${TAB5_LOCAL_VERSION}")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -1500,6 +1500,7 @@
+ #include "ui_project_groups.h"
+ static void render_home_task(void) {
+     bool fresh=offline_since<0&&last_link!=LINK_NONE;
++    home_task_cloud=false;
+     if(fresh)home_companion_provider=companion_provider_resolve(shown,home_models);
+     claude_mood_update(claude_client_mood(shown,fresh),esp_timer_get_time()/1000);
+     cJSON *remote=item(shown,"codexTasks"),*recent=item(remote,"overviewTask");
+@@ -1529,6 +1530,29 @@
+         }
+     }
+     bool valid=recent&&strlen(text(recent,"id"))==36;
++    cJSON *cloud=fresh?cloud_activity(shown):NULL;
++    bool local_priority=valid&&(needs_attention||home_task_unread||!strcmp(text(recent,"state"),"working"));
++    bool show_cloud=home_companion_provider==1&&cloud&&!local_priority&&
++        (!strcmp(text(cloud,"state"),"pending")||!valid||num(cloud,"updatedAt")>num(recent,"updatedAt"));
++    if(show_cloud) {
++        home_task_cloud=true;home_task_id[0]=home_task_project[0]=0;home_task_unread=false;home_task_turn[0]=0;
++        const char *status=text(cloud,"state"),*environment=text(cloud,"environment");
++        companion_home_enabled=false;visible(home_companion,false);visible(home_task_title,true);visible(model_dot[1],false);
++        for(int i=0;i<2;i++){visible(home_system_captions[i],false);visible(home_system_values[i],false);}
++        ui_text(home_task_title,text(cloud,"title"));
++        lv_obj_set_width(home_task_title,706);lv_obj_set_y(home_task_title,68);
++        if(environment[0]&&strcmp(environment,"--")&&strlen(environment)<=128)ui_text_fmt(home_task_note,"云端 · %s",environment);
++        else ui_text(home_task_note,"Codex 云端");
++        lv_obj_set_pos(model_state[1],HOME_COMPANION_STATUS_X,HOME_TASK_META_Y);
++        lv_obj_set_width(model_state[1],HOME_COMPANION_STATUS_WIDTH);
++        lv_obj_set_style_text_align(model_state[1],LV_TEXT_ALIGN_CENTER,0);
++        ui_text(model_state[1],!strcmp(status,"pending")?"云端处理中":!strcmp(status,"completed")?"云端已完成":!strcmp(status,"error")?"云端异常":"云端状态未知");
++        tint(model_state[1],!strcmp(status,"pending")?BLUE:!strcmp(status,"completed")?GREEN:!strcmp(status,"error")?AMBER:MUTED);
++        ui_text(lv_obj_get_child(home_task_action,0),"云端会话 · 只读");
++        lv_obj_add_state(home_task_action,LV_STATE_DISABLED);
++        claude_pet_tick(&home_claude,claude_mood,esp_timer_get_time()/1000,false);
++        return;
++    }
+     snprintf(home_task_id,sizeof(home_task_id),"%s",valid?text(recent,"id"):"");
+     snprintf(home_task_project,sizeof(home_task_project),"%s",valid?text(recent,"projectId"):"");
+     codex_companion_value mood=codex_companion_resolve(shown,recent,offline_since<0&&last_link!=LINK_NONE,home_task_unread,home_task_turn);
+@@ -4010,7 +4034,7 @@
+         offline_since = -1;
+     // Fresh bridge heartbeats, rather than task-log silence, define availability.
+     if(!interacting) {
+-        if(changed&&saver)render_home_task();
++        if((changed&&saver)||(home_task_cloud&&active==LINK_NONE))render_home_task();
+         cJSON *current=item(item(shown,"codexTasks"),"overviewTask");
+         if(strcmp(text(current,"id"),home_task_id)) {
+             current=NULL;cJSON *candidate=NULL;
+@@ -4373,6 +4397,7 @@
+     if(target==-1){automatic(e);return;}
+     if(target==-2){camera_action(e);return;}
+     if(target==-3) {
++        if(home_task_cloud)return;
+         if(home_companion_provider==0){
+             const char *target=text(item(shown,"claudeSession"),"taskId");
+             if(cJSON_IsObject(item(shown,"claudeTasks"))&&strlen(target)==36){workspace_open_task(1,target,0);return;}
+diff --git a/firmware/main/ui_claude_companion.h b/firmware/main/ui_claude_companion.h
+--- a/firmware/main/ui_claude_companion.h
++++ b/firmware/main/ui_claude_companion.h
+@@ -12,6 +12,14 @@
+ static codex_companion_state claude_mood=CODEX_COMPANION_UNKNOWN;
+ static int64_t claude_mood_started;
+ static int home_companion_provider=1;
++// Passive cloud activity uses no local conversation ID or control routing.
++static cJSON *cloud_activity(cJSON *snapshot) {
++    cJSON *cloud=item(snapshot,"cloudActivity");
++    const char *title=text(cloud,"title"),*state=text(cloud,"state");
++    if(!cJSON_IsObject(cloud)||!title[0]||!strcmp(title,"--")||strlen(title)>240||num(cloud,"updatedAt")<=0)return NULL;
++    if(strcmp(state,"pending")&&strcmp(state,"completed")&&strcmp(state,"error")&&strcmp(state,"unknown"))return NULL;
++    return cloud;
++}
+ static bool companion_busy(cJSON *model) {return yes(model,"needsInput")||!strcmp(text(model,"state"),"working");}
+ static double companion_age(cJSON *model) {cJSON *v=item(model,"ageSeconds");return cJSON_IsNumber(v)&&v->valuedouble>=0&&v->valuedouble<1e30?v->valuedouble:1e30;}
+ // Domestic model records currently come from Claude Code. Keep the mascot
+@@ -26,6 +34,8 @@
+     if(codex_wait!=claude_wait)return codex_wait?1:0;
+     bool codex_busy=companion_busy(codex),claude_busy=companion_busy(claude)||companion_busy(domestic);
+     if(codex_busy!=claude_busy)return codex_busy?1:0;
++    cJSON *cloud=cloud_activity(snapshot);
++    if(!codex_busy&&!claude_busy&&cloud&&!strcmp(text(cloud,"state"),"pending"))return 1;
+     cJSON *usage=item(item(domestic,"providers"),text(domestic,"activeProvider"));
+     cJSON *last=item(usage,"lastActivity"),*epoch=item(snapshot,"epochUtc");
+     double local_age=cJSON_IsNumber(last)&&cJSON_IsNumber(epoch)&&last->valuedouble>0&&last->valuedouble<=epoch->valuedouble
+@@ -38,6 +48,8 @@
+         claude_age=epoch->valuedouble-claude_last->valuedouble;
+     if(cJSON_IsNumber(epoch)&&cJSON_IsNumber(codex_last)&&codex_last->valuedouble>0&&codex_last->valuedouble<=epoch->valuedouble)
+         codex_age=epoch->valuedouble-codex_last->valuedouble;
++    if(!codex_busy&&!claude_busy&&cloud&&cJSON_IsNumber(epoch)&&num(cloud,"updatedAt")<=epoch->valuedouble)
++        codex_age=LV_MIN(codex_age,epoch->valuedouble-num(cloud,"updatedAt"));
+     // Unknown or equally recent observations do not switch the display.
+     if(codex_age!=claude_age)return codex_age<claude_age?1:0;
+     return home_companion_provider;
+diff --git a/firmware/main/ui_dashboard.h b/firmware/main/ui_dashboard.h
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -120,7 +120,7 @@
+ enum { HOME_COMPANION_STATUS_X=522, HOME_COMPANION_STATUS_WIDTH=176 };
+ static lv_obj_t *home_task_title,*home_task_note,*home_task_action;
+ static lv_obj_t *home_system_captions[2],*home_system_values[2];
+-static bool home_task_unread;
++static bool home_task_unread,home_task_cloud;
+ static char home_task_turn[64];
+ static char home_task_id[37],home_task_project[17];
+ static lv_obj_t *home_calendar_action,*home_weather_action;
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2168,6 +2168,34 @@
+     assert(ui_time_value(&steady,0,0,120000)==1120000); // disconnected local time keeps advancing
+     assert(ui_time_value(&steady,1200000,120100,120100)==1200000); // deliberate large clock correction
+     lv_init(); ui_start();
++    if(getenv("TAB5_CLOUD_ACTIVITY_ONLY")) {
++        home_models=2;last_link=LINK_USB;offline_since=-1;page(0);
++        shown=cJSON_Parse("{\"cloudActivity\":{\"title\":\"云端固件开发\",\"environment\":\"AI-bot\",\"state\":\"pending\",\"updatedAt\":100},\"codexTasks\":{\"tasks\":[]}}");
++        assert(shown);render_home_task();
++        assert(home_task_cloud&&!home_task_id[0]&&lv_obj_has_state(home_task_action,LV_STATE_DISABLED));
++        assert(!strcmp(lv_label_get_text(home_task_title),"云端固件开发"));
++        assert(!strcmp(lv_label_get_text(model_state[1]),"云端处理中"));
++        capture("cloud-activity-pending");
++        lv_obj_send_event(home_task_action,LV_EVENT_CLICKED,NULL);assert(current_page==0&&!home_task_id[0]);
++        cJSON *activity=item(shown,"cloudActivity");
++        cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("completed"));render_home_task();
++        assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端已完成"));capture("cloud-activity-completed");
++        cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("unknown"));render_home_task();
++        assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端状态未知"));capture("cloud-activity-unknown");
++        cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("error"));render_home_task();
++        assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端异常"));
++        cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("pending"));
++        cJSON_AddItemToObject(item(shown,"codexTasks"),"overviewTask",cJSON_Parse("{\"id\":\"00000000-0000-0000-0000-000000000001\",\"title\":\"本地任务\",\"state\":\"working\",\"updatedAt\":99}"));
++        render_home_task();assert(!home_task_cloud&&home_task_id[0]&&!lv_obj_has_state(home_task_action,LV_STATE_DISABLED));
++        cJSON_DeleteItemFromObject(item(shown,"codexTasks"),"overviewTask");render_home_task();assert(home_task_cloud);
++        offline_since=1;render_home_task();assert(!home_task_cloud&&!home_task_id[0]);
++        offline_since=-1;home_models=0;render_home_task();assert(home_task_cloud&&home_companion_provider==1);
++        cJSON_AddItemToObject(shown,"claude",cJSON_Parse("{\"state\":\"working\"}"));
++        render_home_task();assert(!home_task_cloud&&home_companion_provider==0);
++        cJSON_DeleteItemFromObject(shown,"claude");
++        home_models=1;render_home_task();assert(!home_task_cloud&&home_companion_provider==0);
++        puts("CLOUD_ACTIVITY_OVERVIEW_OK pending completed error unknown read-only local priority offline explicit client");return 0;
++    }
+ #if TAB5_LOCAL_ART
+     if(getenv("TAB5_TF_STORAGE_ONLY")) {
+         page(9);settings_select(SETTINGS_STORAGE);
+@@ -2259,20 +2287,20 @@
+     if(getenv("TAB5_CACHE_REFRESH_ONLY")){check_cache_publication_refresh();return 0;}
+     if(getenv("TAB5_CLEAR_RENDER_ONLY")){check_codex_clear_render();return 0;}
+     if(getenv("TAB5_CLEAR_FEEDBACK_ONLY")){check_codex_clear_feedback();return 0;}
+-    if(getenv("TAB5_VOICE_PERMISSION_HINT_ONLY")) {
+-        page(8);lv_anim_delete_all();
+-        strcpy(codex_selected,"00000000-0000-4000-8000-000000000111");
+-        codex_voice_desktop=quick_visible=false;codex_voice_waiting=true;
+-        preview_voice=(voice_remote_state){0};
+-        strcpy(preview_voice.phase,"error");strcpy(preview_voice.task_id,codex_selected);
+-        strcpy(preview_voice.message,"请在电脑授权麦克风后重试");
+-        codex_voice_tick();lv_obj_update_layout(lv_screen_active());
+-        assert(!codex_voice_waiting&&!lv_obj_has_state(codex_voice_button,LV_STATE_DISABLED));
+-        assert(!strcmp(lv_label_get_text(codex_voice_hint),preview_voice.message));
+-        assert(lv_text_get_width(preview_voice.message,strlen(preview_voice.message),&tab5_font_24,0)<lv_obj_get_content_width(codex_voice_hint));
+-        capture("tab5-voice-permission-hint");
+-        puts("TAB5_VOICE_PERMISSION_HINT_OK real LVGL: retry message fits and microphone can be tapped again");return 0;
+-    }
++    if(getenv("TAB5_VOICE_PERMISSION_HINT_ONLY")) {
++        page(8);lv_anim_delete_all();
++        strcpy(codex_selected,"00000000-0000-4000-8000-000000000111");
++        codex_voice_desktop=quick_visible=false;codex_voice_waiting=true;
++        preview_voice=(voice_remote_state){0};
++        strcpy(preview_voice.phase,"error");strcpy(preview_voice.task_id,codex_selected);
++        strcpy(preview_voice.message,"请在电脑授权麦克风后重试");
++        codex_voice_tick();lv_obj_update_layout(lv_screen_active());
++        assert(!codex_voice_waiting&&!lv_obj_has_state(codex_voice_button,LV_STATE_DISABLED));
++        assert(!strcmp(lv_label_get_text(codex_voice_hint),preview_voice.message));
++        assert(lv_text_get_width(preview_voice.message,strlen(preview_voice.message),&tab5_font_24,0)<lv_obj_get_content_width(codex_voice_hint));
++        capture("tab5-voice-permission-hint");
++        puts("TAB5_VOICE_PERMISSION_HINT_OK real LVGL: retry message fits and microphone can be tapped again");return 0;
++    }
+     if(getenv("TAB5_VOICE_SOURCE_ONLY")){check_voice_source_labels();return 0;}
+     if(getenv("TAB5_VOICE_REFRESH_ONLY")){check_voice_refresh();return 0;}
+     if(getenv("TAB5_VOICE_STOP_TOUCH_ONLY")){check_voice_stop_touch();return 0;}

@@ -9,6 +9,7 @@ internal static class Tab5CodexSelfTest
         await VerifyOverviewFallbackAsync();
         await Tab5QueueTransportSelfTest.RunAsync();
         Tab5CodexCatalogSelfTest.Run();
+        Tab5CloudActivitySelfTest.Run();
         await Tab5NativeAppendSelfTest.RunAsync();
         await Tab5CodexPublicHistorySelfTest.RunAsync();
         Tab5CodexReadStateSelfTest.Run();

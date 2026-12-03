@@ -2,6 +2,13 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.327-ui - 2026-12-03
+
+### Cloud sessions
+
+- Overview supports read-only Codex Cloud task titles, environment labels and processing status with the updated desktop bridge.
+- Cloud tasks do not enter the actionable local conversation list or change local waiting, unread or conversation controls.
+
 ## 0.2.326-ui - 2026-12-02
 
 ### Display
