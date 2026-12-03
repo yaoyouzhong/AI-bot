@@ -8,6 +8,9 @@ internal static class StartupRegistration
 {
     private const string KeyPath=@"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName="AI-bot";
+    // The tray serves live HTTP and USB requests. Task Scheduler's default (7)
+    // lowers CPU, I/O and memory priority; 4 is ordinary interactive priority.
+    private const int InteractivePriority=4;
     private static string UserSid=>BridgeElevation.Owner;
     internal static string TaskName=>"AI-bot-Logon-"+UserSid;
     private static dynamic Connect(){dynamic service=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service",true)!)!;service.Connect();return service;}
@@ -42,7 +45,7 @@ internal static class StartupRegistration
     }
     internal static void ConfigureInstalled(string executable){
         dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
-        if(task is not null&&Matches(task,executable))return;
+        if(task is not null&&Matches(task,executable)&&(int)task!.Definition.Settings.Priority==InteractivePriority)return;
         // Preserve a deliberate disabled trigger while updating the product.
         bool enabled=task is null||!Matches(task)||(bool)task!.Definition.Triggers.Item(1).Enabled;
         Register(executable,enabled);
@@ -55,18 +58,23 @@ internal static class StartupRegistration
         dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
         return task is not null&&Matches(task,executable)&&(int)task!.State==4;
     }
-    private static void Register(string executable,bool enabled){
-        if(!BridgeElevation.IsAdministrator||!BridgeInstallation.TrustedExecutable(executable,UserSid))throw new UnauthorizedAccessException("Protected administrator bridge required");
-        dynamic service=Connect(),definition=service.NewTask(0);
+    internal static dynamic CreateDefinition(dynamic service,string executable,bool enabled){
+        dynamic definition=service.NewTask(0);
         definition.RegistrationInfo.Description="AI-bot：当前用户登录后以管理员权限在托盘后台运行。";
         definition.Principal.UserId=UserSid;definition.Principal.LogonType=3;definition.Principal.RunLevel=1;
         // Register disabled until its owner and DACL are independently verified.
         definition.Settings.Enabled=false;definition.Settings.AllowDemandStart=true;
+        definition.Settings.Priority=InteractivePriority;
         definition.Settings.DisallowStartIfOnBatteries=false;definition.Settings.StopIfGoingOnBatteries=false;
         definition.Settings.ExecutionTimeLimit="PT0S";definition.Settings.MultipleInstances=2;
         definition.Settings.StartWhenAvailable=true;
         dynamic trigger=definition.Triggers.Create(9);trigger.UserId=UserSid;trigger.Enabled=enabled;trigger.Delay="PT5S";
         dynamic action=definition.Actions.Create(0);action.Path=executable;action.WorkingDirectory=Path.GetDirectoryName(executable);
+        return definition;
+    }
+    private static void Register(string executable,bool enabled){
+        if(!BridgeElevation.IsAdministrator||!BridgeInstallation.TrustedExecutable(executable,UserSid))throw new UnauthorizedAccessException("Protected administrator bridge required");
+        dynamic service=Connect(),definition=CreateDefinition(service,executable,enabled);
         string security=$"O:BAG:SYD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;{UserSid})";
         dynamic folder=service.GetFolder("\\");dynamic? task=null;
         try{
@@ -76,7 +84,8 @@ internal static class StartupRegistration
             task.SetSecurityDescriptor(security,0x10);
             if(!LegacyClaudeAdminCleanup.TaskAclMatches((string)task.GetSecurityDescriptor(7),UserSid))throw new IOException("Administrator startup ACL verification failed");
             task.Enabled=true;
-            if(!Matches(task,executable)||(bool)task.Definition.Triggers.Item(1).Enabled!=enabled)throw new IOException("Administrator startup verification failed");
+            if(!Matches(task,executable)||(bool)task.Definition.Triggers.Item(1).Enabled!=enabled||
+                (int)task.Definition.Settings.Priority!=InteractivePriority)throw new IOException("Administrator startup verification failed");
         }catch{
             try{if(task is not null)task.Enabled=false;}catch(Exception ex) when(ex is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){}
             throw;

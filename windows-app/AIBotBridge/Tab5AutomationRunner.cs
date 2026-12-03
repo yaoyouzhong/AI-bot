@@ -89,14 +89,15 @@ internal static class Tab5AutomationRunner
         try
         {
             bool UsbReady()=>service.ScreenPreviewContext?.Transports.Contains("USB")==true;
+            string? CurrentTransport()=>InitialTransport(service.ScreenPreviewContext,service.UsbUiAutomationActive,
+                suite is null && screenCheck is null && service.WifiUiAutomationAvailable);
             using(var connect=CancellationTokenSource.CreateLinkedTokenSource(stop.Token)){
                 connect.CancelAfter(TimeSpan.FromSeconds(45));
-                while(!(UsbReady()&&service.UsbUiAutomationActive)&&!(suite is null&&screenCheck is null&&service.WifiUiAutomationAvailable)){
+                while(CurrentTransport() is null){
                     if(workers.Any(t=>t.IsFaulted))throw new IOException("Diagnostic worker unavailable");
                     await Task.Delay(100,connect.Token);
                 }
             }
-            string initialTransport=UsbReady()&&service.UsbUiAutomationActive?"USB":"Wi-Fi";
             async Task<Tab5UIAutomation.Result> Action(JsonElement command,CancellationToken token)
             {
                 string transport=command.TryGetProperty("transport",out var selected)?selected.GetString()??"": "USB";
@@ -137,7 +138,7 @@ internal static class Tab5AutomationRunner
                 if(screenCheck=="prepare")await Task.Delay(TimeSpan.FromSeconds(18),stop.Token);
                 if(JsonSerializer.Serialize(before)!=JsonSerializer.Serialize(await backend.Settings(stop.Token)))throw new IOException("settings_changed");
             }
-            else if(suite is null)await CommandsAsync(input,output,directory,backend,stop.Token,initialTransport);
+            else if(suite is null)await CommandsAsync(input,output,directory,backend,stop.Token,CurrentTransport);
             else await suite.RunAsync(backend,stop.Token);
         }
         finally{
@@ -145,6 +146,11 @@ internal static class Tab5AutomationRunner
             service.UIAutomation.Cancel();service.ScreenPreview.Stop();stop.Cancel();
             try{await Task.WhenAll(workers).WaitAsync(TimeSpan.FromSeconds(10));}catch(Exception e) when(e is OperationCanceledException or IOException or TimeoutException){}
         }
+    }
+    internal static string? InitialTransport(Tab5ScreenPreview.Context? context,bool usbActive,bool wifiAutomationAvailable){
+        if(usbActive && context?.Transports.Contains("USB")==true)return "USB";
+        // Wi-Fi UI discovery can arrive before the first authenticated status request.
+        return wifiAutomationAvailable && context?.Transports.Contains("Wi-Fi")==true ? "Wi-Fi" : null;
     }
     internal static async Task<Tab5DisplaySettings> ReadSettingsAsync(
         Func<CancellationToken,Task<Tab5DisplaySettings>> read,Func<bool> busy,CancellationToken token)
@@ -155,6 +161,7 @@ internal static class Tab5AutomationRunner
             deadline.Token.ThrowIfCancellationRequested();
             if(busy()){await Task.Delay(50,deadline.Token);continue;}
             try{return await read(deadline.Token);}
+            catch(Tab5OfflineException){await Task.Delay(100,deadline.Token);}
             catch(InvalidOperationException) when(busy()){
                 // A new RPC may start between the idle check and the read.
                 await Task.Delay(50,deadline.Token);
@@ -168,12 +175,28 @@ internal static class Tab5AutomationRunner
         return Path.Combine(directory,name);
     }
     internal static async Task CommandsAsync(TextReader input,TextWriter output,string directory,Backend backend,
-        CancellationToken token,string initialTransport="USB")
+        CancellationToken token,Func<string?>? currentTransport=null)
     {
         async Task Emit(object value){await output.WriteLineAsync(JsonSerializer.Serialize(value));await output.FlushAsync(token);}
         var before=await backend.Settings(token);
-        string transport=initialTransport;
-        var viewport=await backend.Action(JsonSerializer.SerializeToElement(new{op="probe",transport}),token);
+        // Reading settings can span the Wi-Fi to USB handover. Only the
+        // read-only viewport probe may be retried without a device reply.
+        string? transport;
+        Tab5UIAutomation.Result viewport;
+        using(var ready=CancellationTokenSource.CreateLinkedTokenSource(token)){
+            ready.CancelAfter(TimeSpan.FromSeconds(30));
+            while(true){
+                transport=currentTransport is null?"USB":currentTransport();
+                if(transport is not null){
+                    try{
+                        viewport=await backend.Action(JsonSerializer.SerializeToElement(new{op="probe",transport}),ready.Token);
+                        break;
+                    }catch(OperationCanceledException) when(!ready.IsCancellationRequested){}
+                    catch(IOException) when(currentTransport is not null && currentTransport()!=transport){}
+                }
+                await Task.Delay(100,ready.Token);
+            }
+        }
         await Emit(new{status="ready",width=viewport.Width,height=viewport.Height,rotation=viewport.Rotation,transport});
         var reader=new Tab5BoundedLines(input,4096);
         bool stopped=false,restorePending=false,modeRestored=true;

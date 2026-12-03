@@ -122,6 +122,18 @@ internal static class Tab5UIAutomationSelfTest
     private static async Task WifiRunnerAsync(string directory,Tab5AutomationRunner.Backend backend)
     {
         var operations=new List<string>();
+        string route="Wi-Fi";
+        var transitioning=backend with {Action=(command,_)=>{
+            string op=command.GetProperty("op").GetString()!,selected=command.GetProperty("transport").GetString()!;
+            operations.Add(selected+":"+op);
+            if(selected=="Wi-Fi"){route="USB";throw new OperationCanceledException("Initial probe lost during handover");}
+            return Task.FromResult(new Tab5UIAutomation.Result("fixture",2,1280,720,0,false));
+        }};
+        var readyOutput=new StringWriter();
+        await Tab5AutomationRunner.CommandsAsync(new StringReader("{\"op\":\"stop\"}\n"),readyOutput,directory,transitioning,default,()=>route);
+        if(!operations.SequenceEqual(["Wi-Fi:probe","USB:probe"])||!readyOutput.ToString().Contains("\"transport\":\"USB\""))
+            throw new Exception("Startup must report the transport that acknowledged the probe");
+        operations.Clear();
         var wifiBackend=backend with {
             Action=(command,_)=>{
                 string op=command.GetProperty("op").GetString()!,transport=command.GetProperty("transport").GetString()!;
@@ -145,6 +157,18 @@ internal static class Tab5UIAutomationSelfTest
         Console.WriteLine("TAB5_WIFI_AUTOMATION_OK signed route-bound acknowledgement, Wi-Fi tap and swipe, EOF restoration after lost reply");
     }
     private static async Task SettingsReadAsync(Tab5DisplaySettings settings){
+        var context=new Tab5ScreenPreview.Context("fixture","host",[]);
+        if(Tab5AutomationRunner.InitialTransport(context,false,true) is not null)
+            throw new Exception("Wi-Fi automation discovery alone cannot read display settings");
+        context.Transports.Add("Wi-Fi");
+        if(Tab5AutomationRunner.InitialTransport(context,false,true)!="Wi-Fi")
+            throw new Exception("Authenticated Wi-Fi automation unavailable");
+        context.Transports.Add("USB");
+        if(Tab5AutomationRunner.InitialTransport(context,true,true)!="USB")
+            throw new Exception("Authenticated active USB must take priority");
+        int offlineReads=0;
+        await Tab5AutomationRunner.ReadSettingsAsync(_=>++offlineReads==1?throw new Tab5OfflineException():Task.FromResult(settings),()=>false,default);
+        if(offlineReads!=2)throw new Exception("Temporary disconnect prevented read-only settings recovery");
         int checks=0,reads=0;
         var result=await Tab5AutomationRunner.ReadSettingsAsync(_=>{reads++;return Task.FromResult(settings);},()=>++checks<3,default);
         if(reads!=1||checks<3||result!=settings)throw new Exception("Settings read must wait for an idle device");
