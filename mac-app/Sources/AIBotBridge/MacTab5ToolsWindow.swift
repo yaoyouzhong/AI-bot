@@ -116,12 +116,14 @@ final class MacTab5ToolsWindow: NSWindowController, NSWindowDelegate {
         guard service.usbActive else { result.stringValue = "请连接已配对 TAB5 的 USB。"; return }
         guard begin("正在测速…") else { return }; let gallery = benchmarkMode.indexOfSelectedItem == 0
         benchmarkMode.isEnabled = false; stopButton.isEnabled = true
+        benchmarkValue = MacTab5BenchmarkCommand.waiting; renderBenchmark()
         benchmarkTask = Task { @MainActor [weak self] in guard let self else { return }; var started = false, cancelled = false
             do {
                 try self.service.beginBenchmark(gallery:gallery)
                 if gallery { let reply = try await self.benchmarkCommand("gallery_status"); guard reply["gallerySpeed"] as? Bool == true else { throw MacTab5LocalError.invalid("图库写卡测速需要 TAB5 0.2.182-ui 或更新固件。") } }
-                try Task.checkCancellation(); started = true
+                try Task.checkCancellation()
                 var reply = try await self.benchmarkCommand(gallery ? "gallery_start":"start")
+                started = true
                 let deadline = Date().addingTimeInterval(gallery ? 240:960)
                 while true {
                     guard let value = reply["result"] as? String, value.utf8.count <= 8192 else { throw MacTab5Error.invalidPacket }
@@ -132,7 +134,14 @@ final class MacTab5ToolsWindow: NSWindowController, NSWindowDelegate {
                     reply = try await self.benchmarkStatus(gallery ? "gallery_status":"status")
                 }
                 self.result.stringValue = "测速结束。"
-            } catch { cancelled = error is CancellationError; self.result.stringValue = cancelled ? "正在停止测速…":error.localizedDescription }
+            } catch {
+                cancelled = error is CancellationError
+                self.result.stringValue = cancelled ? "正在停止测速…":error.localizedDescription
+                if !started {
+                    self.benchmarkValue = cancelled ? "测速尚未开始。" : error.localizedDescription
+                    self.renderBenchmark()
+                }
+            }
             if started {
                 do {
                     // Cleanup must keep running after the user's task is cancelled.

@@ -19,6 +19,50 @@ struct MacTab5USBAuthenticationRequired: Error {
     }
 }
 
+// A start has no run ID. A retained terminal record cannot acknowledge a
+// new start whose response was lost. Recovery is read-only for both modes.
+enum MacTab5BenchmarkCommand {
+    static let actions = ["start","status","cancel","gallery_start","gallery_status","gallery_cancel"]
+    static let waiting = "等待设备确认本次测速…"
+    static let unknown = "本次测速启动未确认，不会自动重新启动。"
+    struct UnconfirmedStart: LocalizedError {
+        var errorDescription: String? { MacTab5BenchmarkCommand.unknown }
+    }
+    static func run(_ action: String, pair: MacTab5Pairing,
+                    currentPairing: () -> MacTab5Pairing?,
+                    exchange: (String) throws -> [String:Any],
+                    recover: () throws -> Void) throws -> [String:Any] {
+        let status = action.hasPrefix("gallery_") ? "gallery_status" : "status"
+        let starting = action == "start" || action == "gallery_start"
+        func read(_ command: String) throws -> [String:Any] {
+            guard currentPairing() == pair else { throw MacTab5Error.identity }
+            let reply = try exchange(command)
+            guard currentPairing() == pair else { throw MacTab5Error.identity }
+            try MacTab5USBManagementReply.validate(reply,type:"tab5_benchmark",device:pair.deviceId)
+            guard let value = reply["result"] as? String, value.utf8.count <= 8192 else { throw MacTab5Error.invalidPacket }
+            return reply
+        }
+        do { return try read(action) }
+        catch {
+            let authenticationExpired = error is MacTab5USBAuthenticationRequired
+            let transportLost = error is MacTab5USBReadTimeout ||
+                (error as? MacTab5Error) == .timeout || (error as? MacTab5Error) == .serial ||
+                (error as? MacTab5Error) == .unavailable
+            guard (action == status && authenticationExpired) ||
+                (starting && (authenticationExpired || transportLost)) else { throw error }
+            do {
+                guard currentPairing() == pair else { throw MacTab5Error.identity }
+                try recover()
+                let reply = try read(status)
+                if !starting || (reply["result"] as? String)?.hasPrefix("running;") == true { return reply }
+            } catch {
+                if !starting || (error as? MacTab5Error) == .identity { throw error }
+            }
+            throw UnconfirmedStart()
+        }
+    }
+}
+
 enum MacTab5USBStatus {
     static func supportsPacked(_ hello: [String:Any], device: String, field: String = "usbPacked") -> Bool {
         hello["type"] as? String == "tab5_hello" && MacTab5Protocol.integer(hello["version"]) == 1 &&
@@ -225,8 +269,34 @@ final class MacTab5USB {
         management("tab5_wifi_forget",reply:"tab5_wifi_forgotten",fields:["ssid":ssid]) { completion($0.map { _ in () }) }
     }
     func benchmark(_ action:String,completion:@escaping (Result<[String:Any],Error>)->Void) {
-        guard ["start","status","cancel","gallery_start","gallery_status","gallery_cancel"].contains(action) else { completion(.failure(MacTab5Error.invalidPacket)); return }
-        management("tab5_benchmark",reply:"tab5_benchmark",fields:["action":action],benchmark:true,completion:completion)
+        guard MacTab5BenchmarkCommand.actions.contains(action) else { completion(.failure(MacTab5Error.invalidPacket)); return }
+        queue.async { [weak self] in
+            guard let self else { return }
+            do {
+                guard let pair = self.service.currentPairing, pair.confirmed else { throw MacTab5Error.pairingRequired }
+                let path = self.wire?.path ?? pair.usbPath
+                let reply = try MacTab5BenchmarkCommand.run(action,pair:pair,currentPairing:{ self.service.currentPairing },exchange:{ command in
+                    guard let wire = self.wire else { throw MacTab5Error.unavailable }
+                    guard try wire.identity().device == pair.deviceId else { throw MacTab5Error.identity }
+                    try wire.authenticate(pair,endpoint:self.authenticationEndpoint())
+                    guard self.service.currentPairing == pair else { throw MacTab5Error.identity }
+                    try wire.send(["version":1,"type":"tab5_benchmark","deviceId":pair.deviceId,"action":command])
+                    return try wire.reply("tab5_benchmark")
+                },recover:{
+                    self.close("测速 USB 未确认，正在重新连接")
+                    guard self.service.currentPairing == pair else { throw MacTab5Error.identity }
+                    // Reopen only the original port and verify the same device
+                    // before authentication or any benchmark command is sent.
+                    let reopened = try MacTab5SerialWire(path:path)
+                    let hello = try reopened.identity()
+                    guard hello.device == pair.deviceId, self.service.currentPairing == pair else { throw MacTab5Error.identity }
+                    self.wire = reopened; self.rpcSupported = hello.rpc
+                })
+                completion(.success(reply))
+            } catch {
+                self.close("USB 操作未确认，等待重连"); completion(.failure(error))
+            }
+        }
     }
     private func management(_ type:String,reply:String,fields:[String:Any] = [:],benchmark:Bool = false,completion:@escaping (Result<[String:Any],Error>)->Void) {
         queue.async { [weak self] in guard let self else { return }; do {
@@ -530,7 +600,7 @@ final class MacTab5BLEProbeControl {
 
 private final class MacTab5SerialWire {
     private let descriptor: Int32
-    private let path: String
+    fileprivate let path: String
     private var input = Data()
     private var lastWriteSize = 0
     private var lastWriteMs = 0

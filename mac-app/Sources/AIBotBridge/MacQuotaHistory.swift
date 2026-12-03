@@ -116,7 +116,8 @@ final class MacQuotaHistory {
                 let sameIdentity = before.account != nil && before.account == after.account
                 if !sameIdentity { partial = true }
                 if let old = before.account, let new = after.account, old != new { gaps += 1; continue }
-                let age = after.at.timeIntervalSince(before.at), carried = before.at < start && age > 300
+                let age = after.at.timeIntervalSince(before.at)
+                let carried = before.at < start && age > 300 && (baseline != i - 1 || !coversMidnight(before, after))
                 if before.at < start && !sameIdentity { partial = true; continue }
                 guard age > 0, let old = before.weekly, let new = after.weekly, before.plan == after.plan else {
                     gaps += 1; partial = true; continue
@@ -160,16 +161,18 @@ final class MacQuotaHistory {
         guard let x = a.reset, let y = b.reset else { return false }
         return x == y || (x > b.at && y > b.at && abs(y.timeIntervalSince(x)) <= 60)
     }
-    private static func flat(_ a: Observation, _ b: Observation) -> Bool {
-        a.account != nil && a.account == b.account && a.plan == b.plan &&
-        a.weekly != nil && a.weekly == b.weekly && sameWindow(a, b)
+    private static func coversMidnight(_ a: Observation, _ b: Observation) -> Bool {
+        guard a.account != nil, a.account == b.account, a.plan == b.plan,
+              let old = a.weekly, let new = b.weekly, new >= old, sameWindow(a, b) else { return false }
+        let age = b.at.timeIntervalSince(a.at)
+        return new == old || age <= 300 ||
+            (age <= 600 && a.plan?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false &&
+             a.reset.map { $0 > b.at } == true && b.reset.map { $0 > b.at } == true)
     }
     private static func covered(_ rows: [Observation], _ boundary: Date) -> Bool {
         if rows.contains(where: { $0.at == boundary && $0.weekly != nil && $0.account != nil }) { return true }
         guard let a = rows.last(where: { $0.at < boundary }), let b = rows.first(where: { $0.at > boundary }),
-              b.at.timeIntervalSince(a.at) <= 300 || flat(a, b),
-              a.account != nil, a.account == b.account, a.plan == b.plan,
-              let old = a.weekly, let new = b.weekly, new >= old else { return false }
-        return sameWindow(a, b)
+              coversMidnight(a, b) else { return false }
+        return true
     }
 }
