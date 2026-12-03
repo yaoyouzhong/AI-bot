@@ -24,3 +24,9 @@
 - Windows｜在用户现用的已登录 Codex 桌面确认 CLI 支持并能取得云端任务列表；启动新桥接验证实际云端标题及状态；本地任务等待、未读和发送/停止不退化；账号退出/断网时未知且不显示旧标题。对应系统 `--self-test-public`、`--status-once`。
 - macOS｜在对应系统运行 `swift test`、`swift build -c release`，验证相同真实状态和权限边界。
 - TAB5｜在授权设备用实际配套桥接验证云端标题、只读状态、当地任务优先、断链及恢复。未刷机，未正式发布；新增功能仍待真机验收。
+
+## macOS CI 后续（PR #108）
+
+- 首次正式 CI（run 47099740600）：Windows 原生构建、状态快照和公开配置回归通过；macOS 新增云端摘要两项 XCTest 均通过。macOS 全套 691 项中 6 项跳过、1 项失败，失败为既有 `testWiFiStatusSuppressesCachedResourcesDuringBenchmarkAndHonorsSignedAck`（第 406 行），其 fixture 已关闭活动来源，并未执行云端 CLI。
+- 定位：Wi-Fi 已验证资源 ACK 先排队给异步发布器，期间缓存或在途旧帧仍可能重发已确认的资源。修复保持签名校验不变，在 Wi-Fi 锁内记录最近有效 ACK、按槽位和 ID 抑制匹配缓存资源，并在返回前复核，保留普通状态帧与不同资源的传输。配对/缓存失效时清除该记录。
+- 回归：保留原测试并加入阻塞异步发布器的确定性场景，检验无效签名不抑制、有效 ACK 立即抑制、无 ACK 后续轮询也不得重发。等待新提交的正式 macOS CI；真实云账号和真机验收仍独立待办。

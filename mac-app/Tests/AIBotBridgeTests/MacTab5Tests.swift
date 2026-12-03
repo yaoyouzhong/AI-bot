@@ -370,12 +370,24 @@ final class MacTab5Tests: XCTestCase {
     }
 
     func testWiFiStatusSuppressesCachedResourcesDuringBenchmarkAndHonorsSignedAck() throws {
+        final class BuilderGate: @unchecked Sendable {
+            private let lock = NSLock()
+            private var blocked = false
+            let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+            func set(_ value: Bool) { lock.lock(); blocked = value; lock.unlock() }
+            func waitIfBlocked() {
+                lock.lock(); let wait = blocked; lock.unlock()
+                if wait { entered.signal(); _ = release.wait(timeout: .now() + 5) }
+            }
+        }
+        let gate = BuilderGate()
         let pair = MacTab5Pairing(deviceId: device, usbPath: "/dev/cu.fixture", key: key, confirmed: true)
-        let bridge = MacTab5Service(port: 0, sourceEnabled: { _ in false }, load: { pair }, save: { _ in })
+        let bridge = MacTab5Service(port: 0, sourceEnabled: { _ in false }, load: { pair }, save: { _ in },
+            hostInput: { gate.waitIfBlocked(); return (ProcessInfo.processInfo.systemUptime, 0) })
         bridge.assets.update(pets: [], cover: nil)
         bridge.publish(snapshot())
         bridge.setLANReady(true)
-        defer { bridge.stop() }
+        defer { gate.set(false); gate.release.signal(); bridge.stop() }
         func poll(ack: String? = nil, verified: Bool = true) throws -> [String: Any]? {
             let n = MacTab5Protocol.identifier()
             var headers: [String: String] = [:]
@@ -402,6 +414,16 @@ final class MacTab5Tests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(poll())["resource"])
         bridge.endBenchmark()
         XCTAssertNotNil(try waitForResource(true, ack: ids, verified: false))
+        // Hold the asynchronous publisher at a pre-ACK build. A verified ACK
+        // must suppress the old cached chunk in the current and following poll;
+        // an unsigned ACK must not suppress it.
+        gate.set(true)
+        _ = try poll()
+        XCTAssertEqual(gate.entered.wait(timeout: .now() + 2), .success)
+        XCTAssertNotNil(try XCTUnwrap(poll(ack: ids, verified: false))["resource"])
+        XCTAssertNil(try XCTUnwrap(poll(ack: ids))["resource"])
+        XCTAssertNil(try XCTUnwrap(poll())["resource"])
+        gate.set(false); gate.release.signal()
         XCTAssertNotNil(try waitForResource(false, ack: ids))
         XCTAssertNil(try XCTUnwrap(poll())["resource"])
     }
