@@ -19,6 +19,13 @@ internal static class BridgeAdminSelfTest
     }
     internal static void Run(){
         int checks=0;void Check(bool ok,string reason){checks++;if(!ok)throw new InvalidOperationException(reason);}
+        dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service",true)!)!;
+        scheduler.Connect();
+        foreach(bool enabled in new[]{true,false}){
+            dynamic definition=StartupRegistration.CreateDefinition(scheduler,Environment.ProcessPath!,enabled);
+            Check((int)definition.Settings.Priority==4 && (bool)definition.Triggers.Item(1).Enabled==enabled,
+                "interactive priority must preserve the user's logon trigger");
+        }
         Check(!BridgeElevation.MayInstallOnLaunch("0.6.31.0","0.6.36.0"),"an old shortcut must keep the currently installed bridge");
         Check(!BridgeElevation.MayInstallOnLaunch("0.6.36.0","0.6.36.0"),"a sibling build requires an explicit installation");
         Check(BridgeElevation.MayInstallOnLaunch("0.6.37.0","0.6.36.0"),"a newer package may still install on first launch");

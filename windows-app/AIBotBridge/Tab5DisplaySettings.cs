@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 namespace AIBotBridge;
+internal sealed class Tab5OfflineException() : IOException("TAB5 离线，请连接后重试。");
 internal sealed record Tab5DisplaySettings(string Revision,int Brightness,int Volume,bool Muted,int Selected,bool Cycle,int Interval,int SaverMinutes,bool Alerts,int[] Enabled,int[] Order)
 {
     internal static readonly string[] Pages=["总览","模型额度","天气","行情","电脑状态","音乐","桌宠","时钟"];
@@ -26,7 +27,7 @@ internal sealed partial class Tab5Service
             if(_stopping||Busy)throw new InvalidOperationException("设备正在处理操作，请稍后再试。");
             lock(_displayLock) {
                 if(_displayCompletion is not null)throw new InvalidOperationException("正在等待设备设置回执。");
-                if(!DeviceView.Online)throw new IOException("TAB5 离线，请连接后重试。");
+                if(!DeviceView.Online)throw new Tab5OfflineException();
                 _displayCompletion=completion=new(TaskCreationOptions.RunContinuationsAsynchronously);
                 _displayRequestId=Guid.NewGuid().ToString("N");
                 _displayCommand=new {version=1,requestId=_displayRequestId,expiresAt=DateTimeOffset.UtcNow.AddSeconds(20).ToUnixTimeMilliseconds(),settings=desired};
