@@ -110,27 +110,77 @@ internal sealed partial class Tab5Service
         try {
             var pair=_store.Current;
             if(pair is null)throw new IOException("TAB5 尚未配对。");
-            var port=_usbPort;
-            if(port is null) {
+            async Task<System.IO.Ports.SerialPort> OpenPairedPort() {
                 var device=UsbDevices().FirstOrDefault(d=>d.Identity.Equals(pair.UsbIdentity,StringComparison.OrdinalIgnoreCase));
                 if(device is null)throw new IOException("请连接已升级 TAB5 的 USB，USB 用于读取测速结果。");
-                port=GetOrOpenUsbPort(device.Port);
-                if(await ReadIdentityAsync(port,token)!=pair.DeviceId)throw new IOException("测速设备不匹配");
-                await ClaimUsbHostAsync(port,pair,token);
+                var opened=GetOrOpenUsbPort(device.Port);
+                if(await ReadIdentityAsync(opened,token)!=pair.DeviceId)throw new InvalidDataException("测速设备不匹配");
+                await ClaimUsbHostAsync(opened,pair,token);
+                return opened;
             }
-            Send(port,new{version=1,type="tab5_benchmark",deviceId=pair.DeviceId,action});
-            using var reply=await ReadReplyAsync(port,"tab5_benchmark",token);
-            if(reply.RootElement.GetProperty("deviceId").GetString()!=pair.DeviceId)throw new IOException("测速设备不匹配");
-            _wifiPowerDiagnostic=reply.RootElement.TryGetProperty("wifiPower",out var power)?power.GetString()??"invalid":"unsupported";
-            _bleOtaProbeSupported=reply.RootElement.TryGetProperty("bleOtaProbe",out var probe)&&probe.ValueKind==JsonValueKind.True;
-            _bleFirmwareProbeSupported=reply.RootElement.TryGetProperty("bleFirmwareProbe",out var firmware)&&firmware.ValueKind==JsonValueKind.True;
-            _gallerySpeedSupported=reply.RootElement.TryGetProperty("gallerySpeed",out var gallery)&&gallery.ValueKind==JsonValueKind.True;
-            _bleOtaIsolationSupported=reply.RootElement.TryGetProperty("bleOtaProbeIsolation",out var isolation)&&isolation.ValueKind==JsonValueKind.True;
-            _bleRadioDiagnostic=NumericProbeDiagnostic(reply.RootElement,"bleRadio",16);
-            _wifiIsolationDiagnostic=NumericProbeDiagnostic(reply.RootElement,"wifiIsolation",7);
-            return reply.RootElement.GetProperty("result").GetString()??"invalid";
+            var port=_usbPort??await OpenPairedPort();
+            bool recovered=false;
+            async Task Recover(Exception cause) {
+                if(_store.Current!=pair)throw new InvalidOperationException("测速期间配对设备已变更。");
+                if(cause is Tab5UsbHostRequired) {
+                    if(!await TryRecoverUsbHostAsync(cause,pair,token))throw new IOException("测速 USB 主机重新认证失败。",cause);
+                } else {
+                    // Discard any late reply before asking the same paired device for status.
+                    CloseUsbPort();
+                    port=await OpenPairedPort();
+                }
+                recovered=true;
+            }
+            async Task<string> Exchange(string command) {
+                token.ThrowIfCancellationRequested();
+                if(_store.Current!=pair)throw new InvalidOperationException("测速期间配对设备已变更。");
+                Send(port,new{version=1,type="tab5_benchmark",deviceId=pair.DeviceId,action=command});
+                using var reply=await ReadReplyAsync(port,"tab5_benchmark",token);
+                if(reply.RootElement.GetProperty("deviceId").GetString()!=pair.DeviceId)throw new InvalidDataException("测速设备不匹配");
+                _wifiPowerDiagnostic=reply.RootElement.TryGetProperty("wifiPower",out var power)?power.GetString()??"invalid":"unsupported";
+                _bleOtaProbeSupported=reply.RootElement.TryGetProperty("bleOtaProbe",out var probe)&&probe.ValueKind==JsonValueKind.True;
+                _bleFirmwareProbeSupported=reply.RootElement.TryGetProperty("bleFirmwareProbe",out var firmware)&&firmware.ValueKind==JsonValueKind.True;
+                _gallerySpeedSupported=reply.RootElement.TryGetProperty("gallerySpeed",out var gallery)&&gallery.ValueKind==JsonValueKind.True;
+                _bleOtaIsolationSupported=reply.RootElement.TryGetProperty("bleOtaProbeIsolation",out var isolation)&&isolation.ValueKind==JsonValueKind.True;
+                _bleRadioDiagnostic=NumericProbeDiagnostic(reply.RootElement,"bleRadio",16);
+                _wifiIsolationDiagnostic=NumericProbeDiagnostic(reply.RootElement,"wifiIsolation",7);
+                string result=reply.RootElement.GetProperty("result").GetString()??"invalid";
+                if(recovered && command is ("status" or "gallery_status"))
+                    _usbHostRecovery=$"{DateTimeOffset.Now:HH:mm:ss} 测速 {action} 恢复后读回 {command}：{result.Split(';',2)[0]}";
+                return result;
+            }
+            return await RunBenchmarkUsbCommandAsync(action,Exchange,Recover,token);
         }catch{CloseUsbPort();throw;}
         finally{_usbGate.Release();}
+    }
+    internal static async Task<string> RunBenchmarkUsbCommandAsync(string action,Func<string,Task<string>> exchange,
+        Func<Exception,Task> recover,CancellationToken token) {
+        string status=action.StartsWith("gallery_",StringComparison.Ordinal)?"gallery_status":"status";
+        bool start=action is "start" or "gallery_start" or "ble_ota_probe" or "ble_ota_probe_isolated"
+            or "ble_firmware_probe" or "ble_firmware_probe_isolated";
+        for(int attempt=0;;attempt++) {
+            token.ThrowIfCancellationRequested();
+            try{return await exchange(action);}
+            catch(Exception error) when(!token.IsCancellationRequested &&
+                ((error is Tab5UsbHostRequired && attempt==0) ||
+                 (start && error is not Tab5UsbHostRequired && error is IOException or TimeoutException))) {
+                await recover(error);
+                token.ThrowIfCancellationRequested();
+                string current=await exchange(status);
+                if(action==status)return current;
+                bool running=current.StartsWith("running;",StringComparison.Ordinal);
+                string state=current.Split(';',2)[0];
+                bool stopped=state is "idle" or "complete" or "failed" or "cancelled" or "unavailable" || state.StartsWith("failed:",StringComparison.Ordinal);
+                if(start) {
+                    if(running)return current;
+                    // Only host_required proves rejection before firmware dispatch. A retained
+                    // terminal result has no run ID and cannot resolve a lost start reply.
+                    if(error is not Tab5UsbHostRequired || !stopped)
+                        throw new IOException("未能确认本次测速是否启动，已回读设备状态，未重发启动命令。",error);
+                } else if(!running) return current;
+                // Retry a definitively rejected start once if stopped, or a stop if still running.
+            }
+        }
     }
     internal static async Task<string> ReadBenchmarkStatusAsync(Func<CancellationToken,Task<string>> read,CancellationToken token) {
         // Only readback is repeatable. Never resend a start command after a lost ACK.
