@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.41 - 2026-12-03
+
+### Windows and Apple Silicon Mac
+
+- **Fix incorrect incomplete-day markers after short gaps in Codex quota history.** The bridge retries brief network failures around midnight Beijing time. Eligible usage across a short midnight gap is counted on the later day so completed days can be marked complete.
+- **Recover TAB5 speed test status after USB authentication expires.** The bridge reauthenticates and queries the device so it can resume showing a running test. If the start reply is lost, it checks the status first to avoid starting another test.
+
+### Windows
+
+- **Improve bridge responsiveness after Windows sign-in.** The background sign-in task runs at normal priority to reduce delays in status requests when Windows is busy.
+- **Make TAB5 automated screen captures more reliable after a cold start.** The bridge waits for the device connection and retries the first read if the connection switches.
+
 ## 0.6.40 - 2026-12-02
 
 ### Windows and Apple Silicon Mac
