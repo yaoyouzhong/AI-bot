@@ -41,15 +41,20 @@ class CommitOriginTests(unittest.TestCase):
 
     def test_one_platform_and_device_per_commit(self):
         self.commit(f"{PLATFORM} windows", f"{DEVICE} office-windows")
-        head = self.commit(f"{PLATFORM} macos", f"{DEVICE} office-mac")
+        self.commit(f"{PLATFORM} macos", f"{DEVICE} office-mac")
+        head = self.commit(f"{PLATFORM} cloud", f"{DEVICE} codex-cloud-aibot")
         result = self.check(self.base, head)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Commit origin verified: 2", result.stdout)
+        self.assertIn("Commit origin verified: 3", result.stdout)
 
     def test_missing_or_duplicate_fields_are_rejected(self):
         windows = f"{PLATFORM} windows"
         device = f"{DEVICE} office-windows"
         cases = {
+            "unknown platform": (f"{PLATFORM} other", device),
+            "cloud invalid device": (f"{PLATFORM} cloud", f"{DEVICE} Bad Alias"),
+            "cloud missing device": (f"{PLATFORM} cloud",),
+            "cloud conflicting platform": (f"{PLATFORM} cloud", windows, device),
             "missing platform": (device,),
             "missing device": (windows,),
             "empty platform": (PLATFORM, device),

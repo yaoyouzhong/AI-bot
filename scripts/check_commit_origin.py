@@ -24,7 +24,7 @@ def check(base, head):
         platform_value = platform.partition(':')[2].strip()
         device_value = device.partition(':')[2].strip()
         if ('\x1f' in platform or '\x1f' in device
-                or platform_value not in {'windows', 'macos'}
+                or platform_value not in {'windows', 'macos', 'cloud'}
                 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?', device_value)):
             failures.append(oid)
     if len(fields) == 1:
