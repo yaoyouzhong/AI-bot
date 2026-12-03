@@ -80,6 +80,33 @@ internal static class QuotaHistorySelfTest
         Require(QuotaHistory.Daily(resetDuringPause,new(2026,9,10),3,TimeZoneInfo.Utc)[0].Partial,
             "An unverified decrease during a polling pause was treated as complete.");
         QuotaObservation SampleAt(int minutes,double used)=>new(start.AddMinutes(minutes),"PRO",used,start.AddDays(7),null,null,"test-account");
+        // Two closed Beijing days around a delayed poll, plus the current day.
+        var beijingMidnight = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.FromHours(8));
+        QuotaObservation Reading(DateTimeOffset time, double weekly) =>
+            new(time, "PRO", weekly, beijingMidnight.AddDays(4), null, null, "same-account");
+        var left = Reading(beijingMidnight.AddMinutes(-8).AddSeconds(27), 93);
+        var right = Reading(beijingMidnight.AddMinutes(1).AddSeconds(19), 95);
+        var rowsAroundMidnight = new[] { Reading(beijingMidnight.AddDays(-1), 18), left, right, Reading(beijingMidnight.AddDays(1), 95) };
+        var trend = Tab5QuotaTrend.Build(rowsAroundMidnight, beijingMidnight.AddDays(1).AddHours(12));
+        Require(trend.Days[^3] is { Used: 75, Partial: false } && trend.Days[^2] is { Used: 2, Partial: false, CarryOver: 0 }
+            && trend.Days[^1].Partial, "Short midnight interruption changed the totals or TAB5 coverage flags.");
+        foreach (var extraSeconds in new[] { 0, 1 })
+        {
+            var readings = (QuotaObservation[])rowsAroundMidnight.Clone();
+            readings[2] = right with { At = left.At.AddMinutes(10).AddSeconds(extraSeconds) };
+            var days = QuotaHistory.Daily(readings, new(2026,12,3), 3, QuotaHistory.StatisticsZone);
+            bool longGap = extraSeconds > 0;
+            Require(days[0].Partial == longGap && days[1].Partial == longGap && days[1].Gaps == 1 &&
+                days[1].CarryOver == (longGap ? 2 : 0) && days[0].Growth == 75 && days[1].Growth == 2,
+                "Midnight tolerance hid a polling gap, double counted usage or accepted a long interruption.");
+        }
+        foreach (var unverifiableReading in new[] { right with { AccountFingerprint = "other" }, right with { Plan = "PLUS" },
+            right with { Weekly = 2 }, right with { WeeklyReset = beijingMidnight.AddDays(5) }, right with { Weekly = null } })
+        {
+            var readings = new[] { rowsAroundMidnight[0], left, unverifiableReading, rowsAroundMidnight[3] };
+            var days = QuotaHistory.Daily(readings, new(2026,12,3), 3, QuotaHistory.StatisticsZone);
+            Require(days[0].Partial && days[1].Partial, "Unverified midnight interval became a complete day.");
+        }
         var overnight = new[]{SampleAt(-60,20),SampleAt(60,20),SampleAt(1380,30),SampleAt(1500,30)};
         var overnightDay=QuotaHistory.Daily(overnight,new(2026,9,10),3,TimeZoneInfo.Utc)[0];
         Require(overnightDay.Growth==10&&!overnightDay.Partial,
@@ -263,6 +290,25 @@ internal static class QuotaHistorySelfTest
         var directory = Path.Combine(Path.GetTempPath(), "aibot-collection-test-" + Guid.NewGuid().ToString("N"));
         try
         {
+            var midnight = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.FromHours(8));
+            foreach (var (time, shouldRetry) in new[] { (midnight.AddMinutes(-2), true), (midnight.AddMinutes(2), false) })
+            {
+                var store = new QuotaHistory(Path.Combine(directory, $"retry-{time.Hour}"));
+                int attempts = 0;
+                Task<string?> Read(string endpoint, CancellationToken ct)
+                {
+                    if (endpoint != "usage") return Task.FromResult<string?>(null);
+                    if (++attempts == 1) throw new HttpRequestException("synthetic connection failure");
+                    return Task.FromResult<string?>(usage);
+                }
+                try
+                {
+                    await QuotaService.CollectCodexAsync(Read, "PRO", "same-account", store, CancellationToken.None, time);
+                }
+                catch (HttpRequestException) when (!shouldRetry) { }
+                if (attempts != (shouldRetry ? 2 : 1) || store.Read().Length != (shouldRetry ? 1 : 0))
+                    throw new InvalidOperationException("Midnight retry did not respect the polling window or wrote a duplicate.");
+            }
             foreach (var failure in new[] { "timeout", "network", "json", "http", "array", "null", "types" })
             {
                 var history = new QuotaHistory(Path.Combine(directory, failure));

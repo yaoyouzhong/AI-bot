@@ -188,9 +188,23 @@ internal sealed class QuotaService
 
     internal static async Task<ProviderQuotaSnapshot?> CollectCodexAsync(
         Func<string, CancellationToken, Task<string?>> send, string? plan, string? fingerprint,
-        QuotaHistory history, CancellationToken cancellationToken)
+        QuotaHistory history, CancellationToken cancellationToken, DateTimeOffset? pollStartedAt = null)
     {
-        var usage = await send("usage", cancellationToken);
+        var local = TimeZoneInfo.ConvertTime(pollStartedAt ?? DateTimeOffset.UtcNow, QuotaHistory.StatisticsZone);
+        bool nearMidnight = local is { Hour: 23, Minute: >= 58 } or { Hour: 0, Minute: < 2 };
+        string? usage;
+        try
+        {
+            usage = await send("usage", cancellationToken);
+        }
+        catch (Exception ex) when (nearMidnight && !cancellationToken.IsCancellationRequested &&
+            ex is (TaskCanceledException or HttpRequestException { StatusCode: null }))
+        {
+            // A transient transport failure near midnight gets one more chance
+            // to produce a real observation before the next scheduled poll.
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            usage = await send("usage", cancellationToken);
+        }
         if (usage is null) return null;
         var parsed = ParseCodex(usage, credentialPlan: plan);
         // Persist a successful usage response immediately. Optional credit metadata must
