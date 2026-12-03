@@ -141,7 +141,7 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 ## 最新更新
 
-**桌面桥接 0.6.40**　两端降低后台开销。Windows 修复首次安装，额度采集结束后可释放空闲浏览器资源。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.49)
+**桌面桥接 0.6.41**　Windows 和 Mac 修复 Codex 额度跨日标记及 TAB5 测速恢复。Windows 还改善了登录后的桥接响应和 TAB5 冷启动取帧。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.50)
 
 **Windows 和 Mac 桥接 0.6.36**　小米 MiMo 个人 Token Plan 新增官方 API 额度查询，在「模型账号 → 小米 MiMo」中可选择官方 API 或网页登录。Windows 更新中心也能识别内部测试版的版本后缀，完成正式安装包校验后进入升级确认。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 

@@ -141,7 +141,7 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 ## Recent updates
 
-**Desktop bridge 0.6.40.** Both desktop apps reduce background activity. Windows fixes first-time installation and can free idle browser resources after quota collection. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.49)
+**Desktop bridge 0.6.41.** Windows and Mac fix Codex quota markers at midnight and resume running TAB5 speed tests after USB reauthentication. Windows also improves sign-in responsiveness and cold-start screen capture. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.50)
 
 **Windows and Mac bridge 0.6.36**　Use the official API or web sign-in to check Xiaomi MiMo personal Token Plan credits in Model Accounts → Xiaomi MiMo. Windows Update Center now recognizes internal build suffixes and verifies the public installer before showing the upgrade confirmation. [Bridge release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 
