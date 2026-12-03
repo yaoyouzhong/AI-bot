@@ -16,6 +16,7 @@ internal static class Tab5BleSchedulingSelfTest
         await VerifyQueueComparisonAsync();
         await VerifyQueueComparisonAsync(true);
         await VerifyBenchmarkReadbackAsync();
+        await VerifyBenchmarkAuthenticationAsync();
         VerifyProbeTrace();
         VerifyRadioProbeCompatibility();
         Console.WriteLine("BLE_CONTINUOUS_SCHEDULING_OK bounded_gap_lease_no_poll_renewal_failure_cancel_release_gate_recheck_heartbeat_voice_trace_lifecycle");
@@ -40,6 +41,35 @@ internal static class Tab5BleSchedulingSelfTest
         using var stop=new CancellationTokenSource();var cancelled=Tab5BleDiscovery.WaitAsync(new TaskCompletionSource().Task,stop.Token);stop.Cancel();
         try{await cancelled;throw new Exception("Discovery ignored cancellation");}catch(OperationCanceledException){}
         Console.WriteLine("BLE_DISCOVERY_OK authenticated_hint_only_early_advertisement_one_fast_retry_full_scan_fallback_pair_change_cancel");
+    }
+    private static async Task VerifyBenchmarkAuthenticationAsync() {
+        async Task Check(string action,object[] replies,string expectedCalls,string? expectedResult) {
+            var calls=new List<string>();var script=new Queue<object>(replies);
+            Task<string> Exchange(string op) {
+                calls.Add(op);
+                var reply=script.Dequeue();
+                return reply is Exception e?Task.FromException<string>(e):Task.FromResult((string)reply);
+            }
+            string? result=null;
+            try {result=await Tab5Service.RunBenchmarkUsbCommandAsync(action,Exchange,
+                _=>{calls.Add("auth");return Task.CompletedTask;},CancellationToken.None);}
+            catch(IOException) when(expectedResult is null){}
+            if(string.Join(",",calls)!=expectedCalls||result!=expectedResult||script.Count!=0)
+                throw new Exception("Unexpected USB benchmark recovery sequence: "+string.Join(",",calls));
+        }
+        var rejected=new Tab5UsbHostRequired();
+        await Check("start",[rejected,"complete;old","running;starting"],"start,auth,status,start","running;starting");
+        await Check("start",[rejected,"running;retained"],"start,auth,status","running;retained");
+        await Check("start",[new TimeoutException(),"running;retained"],"start,auth,status","running;retained");
+        await Check("start",[new IOException(),"complete;old"],"start,auth,status",null);
+        await Check("start",[rejected,"invalid"],"start,auth,status",null);
+        await Check("start",[rejected,"idle",rejected],"start,auth,status,start",null);
+        await Check("start",[rejected,"idle",new TimeoutException(),"complete;old"],"start,auth,status,start,auth,status",null);
+        await Check("status",[rejected,"complete;retained"],"status,auth,status","complete;retained");
+        await Check("gallery_start",[rejected,"running;gallery"],"gallery_start,auth,gallery_status","running;gallery");
+        await Check("gallery_cancel",[rejected,"running;gallery","cancelled;gallery"],"gallery_cancel,auth,gallery_status,gallery_cancel","cancelled;gallery");
+        await Check("cancel",[rejected,"complete;retained"],"cancel,auth,status","complete;retained");
+        await Check("ble_firmware_probe",[rejected,"idle","running;starting"],"ble_firmware_probe,auth,status,ble_firmware_probe","running;starting");
     }
     private static async Task VerifyBenchmarkReadbackAsync() {
         int calls=0;
