@@ -5,8 +5,8 @@ Windows 小屏镜像窗口底部“额度趋势”打开独立、可缩放的历
 入口为镜像底部独立整行“Codex 额度趋势”，不与 USB 状态并排挤占空间；设备中心“账号数据 → 额度历史”也打开同一个窗口。
 Windows 正常启动时会检查 Codex MSIX 私有缓存中的既有 `.apet` 导入，只恢复当前配置目录缺失且通过解码验证的动画，不覆盖当前选择、不删除原文件，不复制凭据或其他缓存。公开自测不访问此私有来源。
 
-- 驻留桥接启动即采集，随后每分钟采集一次，不依赖当前显示页面。额度响应成功后立即保存；独立的重置卡请求超时、失败或格式异常不会丢掉有效额度记录。
-- 统计日为北京时间 00:00（含）到次日 00:00（不含）。单位为周额度百分点，不是 Token 或账单费用。按用户确认的口径，跨零点且不超过五分钟的正常采样增量计入后一次采样的日期，不拆分、不重复计数。
+- 驻留桥接启动即采集，随后每分钟采集一次，不依赖当前显示页面。Windows 在北京时间 23:58 至次日 00:02 前遇到连接错误或请求超时时，会在 2 秒后重试一次 Codex 额度请求。额度响应成功后立即保存；独立的重置卡请求超时、失败或格式异常不会丢掉有效额度记录。
+- 统计日为北京时间 00:00（含）到次日 00:00（不含）。单位为周额度百分点，不是 Token 或账单费用。跨零点的正常采样增量归后一次采样所在日期。Windows 对短暂漏采采用相同归属：间隔超过 5 分钟、最多 10 分钟，两次读数须来自同一已知账户、套餐和仍有效的周额度周期，且累计值持平或增加。仍记录超过 5 分钟的采样间隔。超过 10 分钟且有增量时保留跨日补记。
 - 默认展示“每日已记录用量（周额度）”：累加同账户、同套餐及可比较窗口内的有效增量。不完整日期仍显示已记录用量；没有可比采样显示 `--`，没有记录显示“未采集”，今天显示“统计中”。同一天内超过五分钟的间隔，如果账户和重置窗口可核实，仍保留非负累计差值，同时标记断档；跨天长断档接续前一次有效记录，将可核实的差值补记到恢复采集当天，并标明“含跨日补记”；不据此推定消耗实际发生在哪一天。没有记录的日期仍保持未知。未知账户身份的历史不作为完整日。
 - 日均只包含所选范围内的完整统计日，分母明确显示。不显示顶部今日增长或“如何计算”按钮。启用前日期不绘入图表，中间缺失日仍保留为未知。
 - 到期重置、可观察的提前重置及有明确兑换记录的重置均分段累计，不加上未使用的剩余额度；不会仅凭观察到重置就称用户用了卡。重置日期变化但用量未下降时，同一已知账户/套餐且两个日期仍在未来，保留差额作为观测下限，标为周期变化待核实；跨日长断档仍标明补记。无法核实的回落不填补，另起基线。未来重置时间一分钟以内的抖动可视为同一窗口；重置后 0% 状态的日期持续滚动，不重复计次。
@@ -41,9 +41,9 @@ retains its observed difference as a lower bound, marked partial with a window-c
 warning. Unverified drops remain excluded. Future reset timestamps tolerate one minute
 of rounding jitter; idle zero-usage deadline drift does not create repeated resets.
 A credit count change alone never proves a quota reset. No unused balance is counted as consumption.
-Polling runs every minute, independently of the selected page. Valid usage is saved
+Polling runs every minute, independently of the selected page. From 23:58 until 00:02 Beijing time, Windows retries a Codex usage request once after two seconds on a transport failure or timeout. Valid usage is saved
 before requesting optional credit metadata. Under the user's attribution convention,
-short intervals across midnight belong to the later sample's Beijing date. Exact
+short intervals across midnight belong to the later sample's Beijing date. Windows also accepts an interruption of up to ten minutes for nondecreasing readings from the same known account, plan and active weekly window. Gaps over five minutes remain in diagnostics. Exact
 midnight samples are unnecessary. Same-day, verified account/window differences
 survive gaps. Long cross-day gaps carry a verified difference into the resumed
 collection date, labelled as carry-over and excluded from complete-day averages.

@@ -19,6 +19,8 @@ internal sealed class QuotaHistory
     internal static QuotaHistory Shared { get; } = new();
     private readonly object _sync = new();
     private const string HistoryFileName = "codex-quota-history.json";
+    private static readonly TimeSpan SamplingGap = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan MidnightAttributionLimit = TimeSpan.FromMinutes(10);
     private const int CompactAt = 256 * 1024;
     private readonly string _path;
     private readonly string _journalPath;
@@ -220,7 +222,8 @@ internal sealed class QuotaHistory
                 if (string.IsNullOrEmpty(previous.AccountFingerprint) || previous.AccountFingerprint != current.AccountFingerprint) partial = true;
                 if (previous.AccountFingerprint is not null && current.AccountFingerprint is not null && previous.AccountFingerprint != current.AccountFingerprint)
                 { gaps++; continue; }
-                bool carried = previous.At < start && current.At - previous.At > TimeSpan.FromMinutes(5);
+                bool pollingGap = current.At - previous.At > SamplingGap;
+                bool carried = previous.At < start && pollingGap && !CoversMidnight(previous, current);
                 if (previous.At < start && !sameIdentity)
                 { partial = true; continue; }
                 if (previous.Weekly is not double before || current.Weekly is not double after || previous.Plan != current.Plan)
@@ -242,7 +245,7 @@ internal sealed class QuotaHistory
                 bool zeroBaseline = before == 0 && after == 0 && sameIdentity;
                 bool shiftedGrowth = !sameWindow && !reset && !zeroBaseline && sameIdentity && after >= before &&
                     previous.WeeklyReset > current.At && current.WeeklyReset > current.At;
-                if (current.At - previous.At > TimeSpan.FromMinutes(5))
+                if (pollingGap)
                 {
                     gaps++;
                     // A verified cumulative difference survives a collection pause.
@@ -254,7 +257,7 @@ internal sealed class QuotaHistory
                     // A new window starts at zero: include its first observation even
                     // when polling missed zero. Never fill the old segment up to 100.
                     resets++; total += after; comparable++;
-                    if (current.At - previous.At > TimeSpan.FromMinutes(5)) partial = true;
+                    if (pollingGap) partial = true;
                     if (carried) carryOver += after;
                 }
                 else if (sameWindow && after >= before || shiftedGrowth || before == 0 && after == 0 &&
@@ -277,21 +280,26 @@ internal sealed class QuotaHistory
         (currentReset == previousReset || previousReset > current.At && currentReset > current.At &&
             (currentReset - previousReset).Duration() <= TimeSpan.FromMinutes(1));
 
-    private static bool VerifiedFlatInterval(QuotaObservation previous, QuotaObservation current) =>
-        !string.IsNullOrEmpty(previous.AccountFingerprint) && previous.AccountFingerprint == current.AccountFingerprint &&
-        previous.Plan == current.Plan && previous.Weekly.HasValue && previous.Weekly == current.Weekly && SameWindow(previous,current);
+    private static bool CoversMidnight(QuotaObservation before, QuotaObservation after)
+    {
+        if (string.IsNullOrEmpty(before.AccountFingerprint) || before.AccountFingerprint != after.AccountFingerprint ||
+            before.Plan != after.Plan || before.Weekly is not double first || after.Weekly is not double last ||
+            last < first || !SameWindow(before, after)) return false;
+
+        // Flat readings need no allocation. For a short interruption, attribute the
+        // increment to the later reading only while its plan and window are known.
+        var elapsed = after.At - before.At;
+        return last == first || elapsed <= SamplingGap ||
+            (elapsed <= MidnightAttributionLimit && !string.IsNullOrWhiteSpace(before.Plan) &&
+             before.WeeklyReset > after.At && after.WeeklyReset > after.At);
+    }
 
     private static bool BoundaryCovered(IReadOnlyList<QuotaObservation> rows, DateTimeOffset boundary)
     {
         if (rows.Any(x => x.At == boundary && x.Weekly.HasValue && !string.IsNullOrEmpty(x.AccountFingerprint))) return true;
         var before = rows.LastOrDefault(x => x.At < boundary);
         var after = rows.FirstOrDefault(x => x.At > boundary);
-        // A flat cumulative interval also covers midnight without guessing which day
-        // owns usage. An increase over a long overnight pause remains ambiguous.
-        return before is not null && after is not null &&
-            (after.At - before.At <= TimeSpan.FromMinutes(5) || VerifiedFlatInterval(before,after)) &&
-            !string.IsNullOrEmpty(before.AccountFingerprint) && before.AccountFingerprint == after.AccountFingerprint &&
-            before.Plan == after.Plan && before.Weekly.HasValue && after.Weekly >= before.Weekly && SameWindow(before, after);
+        return before is not null && after is not null && CoversMidnight(before, after);
     }
     internal static (double? Value, int Days) AverageRecorded(IEnumerable<QuotaDay> days, DateOnly today)
     {
