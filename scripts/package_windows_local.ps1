@@ -1,4 +1,4 @@
-param([switch]$Firmware, [string]$OutputDirectory, [string]$ScratchDirectory, [switch]$ScratchWorker)
+param([switch]$Firmware, [string]$OutputDirectory, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$PreflightOnly)
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'release_scratch.ps1')
@@ -16,7 +16,9 @@ if (!$ScratchWorker) {
     $workerArguments = @()
     if ($Firmware) { $workerArguments += '-Firmware' }
     if ($OutputDirectory) { $workerArguments += @('-OutputDirectory', $OutputDirectory) }
-    Invoke-ReleaseScratchTask $repoPath $PSCommandPath $workerArguments 'LOCAL_WINDOWS_PACKAGE_OK'
+    if ($PreflightOnly) { $workerArguments += '-PreflightOnly' }
+    $successMarker = if ($PreflightOnly) { 'LOCAL_WINDOWS_PREFLIGHT_OK' } else { 'LOCAL_WINDOWS_PACKAGE_OK' }
+    Invoke-ReleaseScratchTask $repoPath $PSCommandPath $workerArguments $successMarker
     return
 }
 Push-Location $repoPath
@@ -33,6 +35,10 @@ try {
     # Use the existing official pinned/hash/signature checks. This prepares only
     # task scratch/cache; the installer reuses/revalidates the same cache bytes.
     & (Join-Path $PSScriptRoot 'prepare_tightvnc_component.ps1') -StageDirectory (Join-Path $ScratchDirectory 'dependency-preflight') -CacheDirectory (Join-Path $repoPath 'artifacts/installer-tools/tightvnc')
+    # Both modes consume the fresh checks in this same worker. An earlier
+    # preflight-only receipt never skips rechecking the current scratch/cache.
+    Write-Output "LOCAL_WINDOWS_PREFLIGHT_OK source=$sourceCommit; buildStarted=false; nativeAcceptance=false"
+    if ($PreflightOnly) { return }
     # The verified source copy is also the source of the publish operation.
     $verifyArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'verify_release_local.ps1'), '-ScratchDirectory', $ScratchDirectory)
     if ($Firmware) { $verifyArguments += '-Firmware' }

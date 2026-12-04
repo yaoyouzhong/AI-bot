@@ -34,9 +34,9 @@
 | 云端上传401 | 正常 gh 对 REST 元数据可读写，uploads.github.com 对 616-byte 清单返回 HTTP 401 Bad credentials；具体身份/代理故障原因未证实 | 正式上传器先用最小缺失的已授权实际资产实测上传身份；HTTP401/403终止，不向其他资产机械重试，保留服务端成功摘要；fixture 证实只尝试一次。未恢复云端身份，也不提取/传递凭据；正常授权原生 Mac 唯一发布者接管同一 ID |
 | 旧 gh --slurp / databaseId | 实际 gh unknown flag --slurp；release view 无 databaseId 但有 apiUrl；曾创建同一 tag/draft 后失败 | 正式 helper 从官方 apiUrl 严格解析同仓库 REST ID；评论显式有界分页，按真实作者/marker 复用。真实旧 gh 对已发布 v1.0.51 read-only 确认 ID469298016；合成两页回归，无重复评论；不再依赖临时适配器 |
 | Mac Git commit identity | 已发布后本机 closeout 预演因未配置 Git 提交者停止；云端真实身份收尾完成 | Mac f835da9 实测正确拦截缺 Git identity；publisher native-probe 要求本地真实身份、官方 REST 用户与仓库 push 元数据；不保证 upload host；closeout 在 clone/刷新前验证实际身份，缺失明确报错，不设置全局或虚构作者。合成缺身份 fixture 证明不 clone |
-| Windows 长路径 | 第二次原生打包 esptool launch 超 MAX_PATH；短 w42 成功 | 自动 windows-path 计算真实 public-profile/GUID、flash-tools/run-GUID 和固定 esptool 4.9.1 member，检查 src/zip 两棵树，早于 build。真实封存 ZIP member 核实，短/长 fixture 均通过；不改系统长路径策略。尚待 Windows 原生执行此新 preflight |
-| TightVNC 固定依赖 | 第一次下载失败，经合法缓存同一官方哈希/签名原字节回填后成功 | Windows 正式包装在 build 前复用已有 prepare_tightvnc_component.ps1 同 pinned SHA256/Authenticode/对应 GPL 源和许可验证；只在隔离 scratch 预备，不改签名标准；随后正式 installer 复验同一缓存。新 PS 路径未在 Linux 执行，需 Windows 回填 |
-| 旧跨平台运行时 | 真机守卫 expected76/actual86，多10个历史跨架构文件，0缺失/哈希不符，原修复经授权备份逐项哈希后76/76，原保护未降低 | machine-diagnostic 使用可信 expected FILES.sha256（外部已核验 SHA）按 BridgeInstallation.Payload范围只读列 extras/missing/mismatch，拒绝链接、不删/不移、不替代 ACL/signing/身份守卫。实际封存清单过滤76项，合成 extras fixture 留原文件，无自动修改 |
+| Windows 长路径 | 第二次原生打包 esptool launch 超 MAX_PATH；短 w42 成功 | 自动 windows-path 计算真实 public-profile/GUID、flash-tools/run-GUID 和固定 esptool 4.9.1 member，检查 src/zip 两棵树，早于 build。真实封存 ZIP member 核实，短/长 fixture 均通过；不改系统长路径策略。旧 f835da9 原生实测短路径239允许、历史失败路径260拒绝、模拟344拒绝；最终候选新增入口仍待轻量复验 |
+| TightVNC 固定依赖 | 第一次下载失败，经合法缓存同一官方哈希/签名原字节回填后成功 | Windows 正式包装在 build 前复用已有 prepare_tightvnc_component.ps1 同 pinned SHA256/Authenticode/对应 GPL 源和许可验证；只在隔离 scratch 预备，不改签名标准；随后正式 installer 复验同一缓存。旧 f835da9 原生：两份官方原件 SHA/MSI 签名/许可通过；真实正式入口损坏缓存 4.30s 停止、未编译；模拟下载超时0.08s并清理临时文件。最终候选需正向正式 -PreflightOnly 实测 |
+| 旧跨平台运行时 | 真机守卫 expected76/actual86，多10个历史跨架构文件，0缺失/哈希不符，原修复经授权备份逐项哈希后76/76，原保护未降低 | machine-diagnostic 使用可信 expected FILES.sha256（外部已核验 SHA）按 BridgeInstallation.Payload范围只读列 extras/missing/mismatch，拒绝链接、不删/不移、不替代 ACL/signing/身份守卫。旧 f835da9 原生：当前实际安装76/76，历史fixture 86/76精确十个旧文件，仅只读诊断，无自动修改；真实 transfer 6/6 |
 | UAC/真实安装 | Sandbox 无客体回执；正式回退决策不一致停止；获授权后UAC外层24.61s后真实安装、启动、资料备份通过 | native-probe 不提升权限；先核实现用版本/可信回退及用户决策，再实际 UAC。缺真实客体与运行回执不能 PASS。无自动确认/绕过 |
 | 固定签名 | Mac 原生固定证书同签名验证及隔离升级通过，未公证；CLI 两次短探针执行0命令 | Mac 对旧 f835da9 实测 probe 0.107s、50/50检查5.505s，但实际签名状态 exit75；这证明仅 probe 不够。现有正式 package 在 Swift test 前，独立 build 在 Swift build 前自动调用同一固定签名状态门禁；失败 exit75，正式会话正常恢复或暂停，不解锁、不改 signer/凭据、不回退 ad-hoc。合成 shell fixture 实际验证停止在 Swift 前；新实现的原生状态查询待 Mac 复验 |
 | Windows 运行时服务/派单 | 既有 Windows CLI 常规读写及真实 native 打包可行，exec resume 当前 cwd 需可信项目；服务/派单未记录可唯一定位根因的日志，不宣称已修好服务 | 每次真实 native-probe 返回当前完整 SHA、实际平台、隔离读写成功及时间/任务回执；没有实际回执不认为任务已启动。失败明确前置停止、保持现有服务/正常任务级审批，避免盲目重派 |
@@ -51,4 +51,32 @@
 
 ## 测试与未验范围
 
-云端用现有正式 v1.0.51 的七文件、真实旧 gh API 读取、原 Windows portable 内清单、真实提交差异验证工具；不重新上传/下载或改动已发布原包。本 PR 增补 portable 单测及 CI，保持既有 release pipeline/上传重试/closeout/packaging 回归。Mac f835da9 实际读写0.107s、50/50测试5.505s、gh 2.92 Release ID与7/7原件验证通过；Git身份缺失正确拦截，签名状态仍exit75。新接入前置签名及 publisher 身份的修改需原生轻量复验；Windows 旧候选本机专项回执待收，新的 PowerShell 前置调用和路径需对应端轻量复验。真实 UAC/签名/系统服务仍需独立原生验收，不能从 Linux 单测推断。此 PR 不自动合入；先审查，再由原生端补相应验证。历史媒体已确认适用，实际公开页面视频播放验证应在发布收尾中单独记录，不声称本复盘重新制作素材。
+云端用现有正式 v1.0.51 的七文件、真实旧 gh API 读取、原 Windows portable 内清单、真实提交差异验证工具；不重新上传/下载或改动已发布原包。本 PR 增补 portable 单测及 CI，保持既有 release pipeline/上传重试/closeout/packaging 回归。Mac f835da9 实际读写0.107s、50/50测试5.505s、gh 2.92 Release ID与7/7原件验证通过；Git身份缺失正确拦截，签名状态仍exit75。新接入前置签名及 publisher 身份的修改需原生轻量复验；Windows f835da9 原生专项为122通过、2原有跳过、0失败；11套累计75.66s，整体401.33s（父任务窗口，非纯执行）；正常任务级审批下复验两套成功，未修改权限/UAC。短路径239允许、历史260和模拟344拒绝；原件SHA/MSI签名/许可、真实损坏缓存4.30s拒绝未编译、模拟下载超时0.08s清理、实际76/76及历史86/76只读十项诊断、6/6真实传输通过。以上均是 f835da9 证据，不视为 e051500 或后续已经原生通过；最终候选执行两端新增正式预检入口及相应专项即可，无需重编产品。真实 UAC/签名/系统服务仍需独立原生验收，不能从 Linux 单测推断。此 PR 不自动合入；先审查，再由原生端补相应验证。历史媒体已确认适用，实际公开页面视频播放验证应在发布收尾中单独记录，不声称本复盘重新制作素材。
+
+
+## 最终候选轻量原生复验（冻结完整 SHA 后）
+
+在实际原生端干净、可信的隔离 checkout 取最终 PR head，先以 `git rev-parse HEAD` 核对冻结 SHA；不要在正在开发的工作树切换。复验命令来自实际正式包装入口，不运行完整构建，不安装、不上传、不改签名/系统权限。
+
+**Windows PowerShell（短工作树、已有可信固定依赖缓存）**：
+
+```powershell
+$env:AIBOT_RELEASE_SOURCE = '<最终冻结完整SHA>'
+python scripts/test_native_release_preflight.py
+if ($LASTEXITCODE -ne 0) { throw 'Preflight regression failed' }
+powershell -NoProfile -File scripts/package_windows_local.ps1 -PreflightOnly
+if ($LASTEXITCODE -ne 0) { throw 'Formal Windows preflight failed' }
+```
+
+实际检查需看到 native-probe、路径预算、TightVNC 官方摘要/Authenticode/许可、LOCAL_WINDOWS_PREFLIGHT_OK 与 RELEASE_SCRATCH_CLEAN_OK；不创建包、不启动编译。保留旧原生122通过的记录，本次只验新增路径。若缓存坏则停止，不自动覆盖。
+
+**Mac（使用已登记的固定签名配置，不输入或读取凭据）**：
+
+```bash
+export AIBOT_RELEASE_SOURCE='<最终冻结完整SHA>'
+export AIBOT_MAC_SIGN_MODE=fixed
+python3 scripts/test_native_release_preflight.py
+bash scripts/package_macos.sh --preflight-only "$TMPDIR/aibot-preflight-$(date +%s)"
+```
+
+需看到实际本机读写、固定签名只读状态及版本/公开材料校验、MAC_PACKAGE_PREFLIGHT_OK 与 MAC_RELEASE_SCRATCH_CLEAN_OK；固定钥匙串不可用仍 exit75，阻塞在 Swift 之前，不进行恢复操作或替换签名。实际状态通过也不是签名、权限或安装验收通过。两端退出 0 和明确 marker 才是各自新入口通过；如果仍阻塞，记录真实结果，不标记为成功。在选择 Mac 为最终发布者前单独运行既有 `native-probe --publisher --repository yaoyouzhong/AI-bot` 正常身份检查，Git 提交身份由真实维护者配置，不能自动补造。发布权限仅在正式授权草稿的第一个真实最小缺失资产上验证。

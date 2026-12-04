@@ -154,6 +154,82 @@ class NativeReleasePreflightTests(unittest.TestCase):
                 self.assertIn("FIXED_SIGNING_BLOCKED",run.stdout)
                 self.assertFalse((folder/"output").exists())
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX shell fixture")
+    def test_mac_formal_entry_preflight_only_and_blocked_clean_lease(self):
+        # Exercise the real outer packaging entry and scratch supervisor. Only
+        # native external commands are replaced in an isolated synthetic repo.
+        import os
+        import shutil
+        root=Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp); scripts=folder/"scripts"; scripts.mkdir()
+            for name in ("package_macos.sh","macos_release_scratch.py","macos_signing.sh"):
+                shutil.copyfile(root/"scripts"/name,scripts/name)
+            bin_dir=folder/"bin"; bin_dir.mkdir()
+            for name, contents in {"uname":"echo arm64",
+                "python3":'case "$1" in *macos_release_scratch.py) exec "$FIXTURE_PYTHON" "$@";; *native_release_preflight.py) case "$2" in native-probe) echo PROBE_OK;; macos-signing) if [[ "$FIXTURE_BLOCK_SIGN" == 1 ]]; then exit 75; fi; echo SIGN_STATUS_OK;; *) exit 99;; esac;; *check_version.py|*check_public_content.py|*collect_distribution_materials.py) echo PREBUILD_CHECK_OK;; *) exit 99;; esac',
+                "swift":"echo UNEXPECTED_SWIFT >&2; exit 99"}.items():
+                target=bin_dir/name
+                target.write_text("#!/usr/bin/env bash\n"+contents+"\n");target.chmod(0o755)
+            env={**os.environ,"PATH":str(bin_dir)+os.pathsep+os.environ["PATH"],
+                 "FIXTURE_PYTHON":sys.executable,"FIXTURE_BLOCK_SIGN":"0",
+                 "AIBOT_RELEASE_SOURCE":"a"*40,"AIBOT_MAC_SIGN_MODE":"fixed","AIBOT_MAC_SIGN_IDENTITY":"a"*40}
+            command=["bash",str(scripts/"package_macos.sh"),"--preflight-only",str(folder/"unused")]
+            for blocked in (False,True):
+                result=subprocess.run(command,env={**env,"FIXTURE_BLOCK_SIGN":str(int(blocked))},
+                                      capture_output=True,text=True,timeout=30)
+                self.assertEqual(result.returncode,75 if blocked else 0,result.stdout+result.stderr)
+                self.assertEqual("MAC_PACKAGE_PREFLIGHT_OK source=" in result.stdout,not blocked)
+                self.assertIn("MAC_RELEASE_SCRATCH_CLEAN_OK",result.stdout)
+                self.assertNotIn("MAC_PACKAGE_OK output=",result.stdout)
+                self.assertNotIn("UNEXPECTED_SWIFT",result.stderr)
+                self.assertFalse((folder/"unused").exists())
+                self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
+            nonfixed=subprocess.run(command,env={**env,"AIBOT_MAC_SIGN_MODE":"adhoc"},capture_output=True,text=True,timeout=30)
+            self.assertEqual(nonfixed.returncode,1,nonfixed.stdout+nonfixed.stderr)
+            self.assertNotIn("MAC_PACKAGE_PREFLIGHT_OK",nonfixed.stdout)
+            full=subprocess.run(["bash",str(scripts/"package_macos.sh"),str(folder/"unused")],env=env,capture_output=True,text=True,timeout=30)
+            self.assertEqual(full.returncode,99,full.stdout+full.stderr)
+            self.assertIn("MAC_PACKAGE_PREFLIGHT_OK source=",full.stdout)
+            self.assertIn("UNEXPECTED_SWIFT",full.stderr)
+            self.assertNotIn("MAC_PACKAGE_OK output=",full.stdout)
+            self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows native PowerShell scratch worker")
+    def test_windows_formal_entry_preflight_only_and_failure(self):
+        # Real outer package script, real supervised Windows job/lease; fake
+        # inputs are isolated and cannot execute a build or installer.
+        import os
+        import shutil
+        root=Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp);scripts=folder/"scripts";scripts.mkdir()
+            for name in ("package_windows_local.ps1","release_scratch.ps1","release_scratch_native.cs","run_release_scratch_worker.ps1"):
+                shutil.copyfile(root/"scripts"/name,scripts/name)
+            (scripts/"native_release_preflight.py").write_text("import sys; print(sys.argv[1] + '_OK')\n",encoding="ascii")
+            (scripts/"prepare_tightvnc_component.ps1").write_text(
+                "param([string]$StageDirectory,[string]$CacheDirectory)\nif ($env:FIXTURE_BLOCK_DEP -eq '1') { throw 'fixture dependency failed' }\nWrite-Output 'TIGHTVNC_OFFLINE_COMPONENT_OK fixture'\n",encoding="ascii")
+            (scripts/"verify_release_local.ps1").write_text("throw 'UNEXPECTED_BUILD'\n",encoding="ascii")
+            env={**os.environ,"AIBOT_RELEASE_SOURCE":"a"*40}
+            for blocked in (False,True):
+                command=["powershell","-NoProfile","-NonInteractive","-File",str(scripts/"package_windows_local.ps1"),
+                         "-PreflightOnly","-OutputDirectory",str(folder/"unused")]
+                result=subprocess.run(command,env={**env,"FIXTURE_BLOCK_DEP":str(int(blocked))},
+                                      capture_output=True,text=True,timeout=60)
+                self.assertEqual(result.returncode==0,not blocked,result.stdout+result.stderr)
+                self.assertEqual("LOCAL_WINDOWS_PREFLIGHT_OK source=" in result.stdout,not blocked)
+                self.assertNotIn("LOCAL_WINDOWS_PACKAGE_OK",result.stdout)
+                self.assertNotIn("UNEXPECTED_BUILD",result.stdout+result.stderr)
+                self.assertFalse((folder/"unused").exists())
+                self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
+            full=subprocess.run([arg for arg in command if arg!="-PreflightOnly"],env={**env,"FIXTURE_BLOCK_DEP":"0"},
+                                capture_output=True,text=True,timeout=60)
+            self.assertNotEqual(full.returncode,0)
+            self.assertIn("LOCAL_WINDOWS_PREFLIGHT_OK source=",full.stdout)
+            self.assertIn("UNEXPECTED_BUILD",full.stdout+full.stderr)
+            self.assertNotIn("LOCAL_WINDOWS_PACKAGE_OK",full.stdout)
+            self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
+
     def test_actual_native_probe_executes_in_clean_synthetic_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo=Path(tmp)
