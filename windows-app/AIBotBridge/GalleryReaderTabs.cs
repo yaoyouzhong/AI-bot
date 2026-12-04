@@ -9,7 +9,7 @@ internal sealed class GalleryReaderTabs : TabControl
         SizeMode=TabSizeMode.Fixed;ItemSize=new(128,48);DrawMode=TabDrawMode.OwnerDrawFixed;
         foreach(string name in new[]{"简介","欣赏提示","原文"}){
             var tab=new TabPage(name){Padding=new(24),BackColor=Color.FromArgb(250,249,246)};TabPages.Add(tab);
-            var text=new TextBox{Name=prefix+"-reading-"+name,Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ImeMode=ImeMode.Disable,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
+            var text=new TextBox{Name=prefix+"-reading-"+name,Dock=DockStyle.Fill,Multiline=true,WordWrap=true,ReadOnly=true,ImeMode=ImeMode.Disable,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
                 BackColor=tab.BackColor,ForeColor=SettingsWindow.Ink,Font=new Font("Microsoft YaHei UI",11.5f)};
             tab.Controls.Add(text);Bodies[name]=text;
         }

@@ -5,12 +5,17 @@ using System.Text.Json;
 namespace AIBotBridge;
 internal static class GalleryBrowserSelfTest
 {
+    private static readonly string LongOriginal = "题名\n\n原有一行。\r\n原有二行。\n\n"+new string('文',2000)+"\n独立落款";
+    private const string VerseOriginal = "橋畔垂楊下碧溪。君家元在北橋西。來時不似人間世。日暖花香山鳥啼。";
+    private const string VerseDisplay = "橋畔垂楊下碧溪。\r\n君家元在北橋西。\r\n來時不似人間世。\r\n日暖花香山鳥啼。";
+    private const string OriginalExplanation = "仅用于测试完整原文显示。";
     internal static Tab5Gallery Fixture(string root) {
         foreach(string category in new[]{"painting","calligraphy"}) {
             string directory=Path.Combine(root,category);Directory.CreateDirectory(directory);int count=category=="painting"?36:3;
             var works=new List<Tab5Gallery.Artwork>();var guides=new List<object>();
             for(int index=0;index<count;index++) {
                 string id=category+index,title=(category=="painting"?"山水作品":"书法作品")+(index+1),author=index%2==0?"甲作者":"乙作者";
+                if(category=="calligraphy"&&index==2)title="书七言绝句";
                 string[] frames=Enumerable.Range(0,index==0?2:1).Select(page=>$"{id}-{page}.jpg").ToArray();
                 foreach(string name in frames) {
                     using var bitmap=new Bitmap(1280,720);using(var g=Graphics.FromImage(bitmap)) {
@@ -21,7 +26,7 @@ internal static class GalleryBrowserSelfTest
                 }
                 works.Add(new(id,category,title,author,"https://example.invalid/"+id,"fixture",frames,id,frames));
                 guides.Add(new{id,category,workId=id,title=index==0?title+"（核实中文名）":title,author=index==0?author+"（核实名）":author,period="测试年代",museum="测试藏馆",brief="用于验证浏览界面的测试资料。",overview=index==0?"用于验证浏览界面的测试资料。简介应与安装包中的作品身份一致，更新后立即重读。":"简介应与安装包中的作品身份一致，更新后立即重读。",looking=index==1?"":"这是一段已核实内容的测试字段。",
-                    transcription=new{status=index==1?"withheld_pending_review":"source_verified",text=new string('文',2000),explanation="仅用于测试完整原文显示。"},sources=new[]{new{id="fixture",url="https://example.invalid/"+id}}});
+                    transcription=new{status=index==1?"withheld_pending_review":"source_verified",text=category=="calligraphy"?(index==0?LongOriginal:index==2?VerseOriginal:new string('文',2000)):new string('文',2000),explanation=OriginalExplanation},sources=new[]{new{id="fixture",url="https://example.invalid/"+id}}});
             }
             File.WriteAllBytes(Path.Combine(directory,"catalog.json"),JsonSerializer.SerializeToUtf8Bytes(works,JsonDefaults.Options));
             File.WriteAllBytes(Path.Combine(directory,"guides.zh.json"),JsonSerializer.SerializeToUtf8Bytes(new{schemaVersion=1,language="zh-CN",works=guides},JsonDefaults.Options));
@@ -42,7 +47,7 @@ internal static class GalleryBrowserSelfTest
                 Check(body.GetProperty("guide").Deserialize<Tab5ArtGuides.Guide>(JsonDefaults.Options)==page.Guide,"Browser guide differs from device guide");
             }
             Check(gallery.BrowsePage(category,works[0].Id,1).Jpeg.Length>0,"Second page missing");
-            Check(gallery.BrowsePage(category,works[0].Id,0).Guide?.Transcription.Length==2000,"Full original truncated");
+            Check(gallery.BrowsePage(category,works[0].Id,0).Guide?.Transcription==(category=="calligraphy"?LongOriginal:new string('文',2000)),"Full original truncated or data altered");
             Check(gallery.BrowsePage(category,works[1].Id,0).Guide?.Transcription.Length==0,"Unverified original displayed");
         }
         void Reject(System.Action read){bool rejected=false;try{read();}catch(Exception ex) when(ex is ArgumentException or InvalidDataException){rejected=true;}Check(rejected,"Invalid browser input accepted");}
@@ -143,9 +148,34 @@ internal static class GalleryBrowserSelfTest
             Check(Control<ListBox>("browse-works").Items.Count==36,"Scrolling directory omits works");
             Control<ListBox>("browse-works").SelectedIndex=35;await Wait(()=>browser.PendingLoads==0);Check(browser.SelectedWorkId=="painting35","Last work cannot be reached by scrolling");
             Control<ComboBox>("browse-category").SelectedIndex=1;await Wait(()=>browser.PendingLoads==0);Control<DateTimePicker>("browse-date").Value=new DateTime(2026,1,1);await Click("browse-find-date");
-            Check(browser.SelectedWorkId=="calligraphy0"&&Control<TextBox>("browse-reading-原文").Text.StartsWith(new string('文',2000)),"Category or complete original failed");
+            Check(browser.SelectedWorkId=="calligraphy0"&&Control<TextBox>("browse-reading-原文").Text==ArtGuideDisplay.Original("书法作品",LongOriginal,OriginalExplanation),"Category or complete original failed");
             Check(!Control<TabControl>("browse-reading").Visible,"Reader should be collapsed initially");await Click("browse-toggle-reading");
-            CheckReadingKeys(browser,"browse",Control<GalleryImageView>("browse-image"));Control<TabControl>("browse-reading").SelectedIndex=2;Capture(browser,"calligraphy-original");await Click("browse-toggle-reading");
+            CheckReadingKeys(browser,"browse",Control<GalleryImageView>("browse-image"));Control<TabControl>("browse-reading").SelectedIndex=2;
+            CheckOriginalLines(Control<TextBox>("browse-reading-原文"),LongOriginal,true);
+            Capture(browser,"calligraphy-original");
+            Control<ListBox>("browse-works").SelectedIndex=2;await Wait(()=>browser.PendingLoads==0);
+            Check(browser.SelectedWorkId=="calligraphy2","Verse fixture selection failed");
+            var verse=Control<TextBox>("browse-reading-原文");
+            Check(verse.Text==VerseDisplay+"\r\n\r\n"+OriginalExplanation,"Verse layout/independent explanation failed");
+            CheckOriginalLines(verse,VerseDisplay,false);Capture(browser,"calligraphy-verse");
+            Exception? verseFullscreenFailure=null;bool verseFullscreenCaptured=false;
+            using(var detectVerse=new System.Windows.Forms.Timer{Interval=25}) {
+                detectVerse.Tick+=(_,_)=>{
+                    var full=Application.OpenForms.OfType<GalleryImageFullscreenForm>().FirstOrDefault();if(full is null)return;detectVerse.Stop();
+                    try {
+                        full.WindowState=FormWindowState.Normal;full.Location=new(-30000,-30000);full.Size=new(1280,720);
+                        ((Button)full.Controls.Find("fullscreen-details",true).Single()).PerformClick();
+                        full.Controls.Find("fullscreen-reading",true).OfType<TabControl>().Single().SelectedIndex=2;full.PerformLayout();
+                        CheckOriginalLines(full.Controls.Find("fullscreen-reading-原文",true).OfType<TextBox>().Single(),VerseDisplay,false);
+                        Capture(full,"fullscreen-verse");verseFullscreenCaptured=true;
+                    }catch(Exception ex){verseFullscreenFailure=ex;}finally{full.Close();}
+                };
+                detectVerse.Start();Control<Button>("browse-fullscreen").PerformClick();
+            }
+            if(verseFullscreenFailure is not null)throw verseFullscreenFailure;
+            Check(verseFullscreenCaptured,"Fullscreen verse reader was not exercised");
+            Control<ListBox>("browse-works").SelectedIndex=0;await Wait(()=>browser.PendingLoads==0);
+            await Click("browse-toggle-reading");
             bool fullscreenEntered=false;Exception? fullscreenFailure=null;
             using(var detect=new System.Windows.Forms.Timer{Interval=20}) {
                 detect.Tick+=async(_,_)=>{
@@ -164,7 +194,9 @@ internal static class GalleryBrowserSelfTest
                         CommandKey(full,Keys.Right);await Wait(()=>browser.PendingLoads==0);Check(Control<Label>("browse-page-count").Text=="1 / 2 页","Fullscreen right boundary did not wrap");CommandKey(full,Keys.Left);await Wait(()=>browser.PendingLoads==0);Check(Control<Label>("browse-page-count").Text=="2 / 2 页"&&full.View.PreviousPage&&full.View.NextPage,"Fullscreen left boundary did not wrap");
                         ((Button)full.Controls.Find("fullscreen-details",true).Single()).PerformClick();
                         var reader=full.Controls.Find("fullscreen-reading",true).OfType<TabControl>().Single();Check(reader.Visible,"Fullscreen details did not open");Check(full.Controls.Find("fullscreen-reading-简介",true).OfType<TextBox>().Single().Text=="用于验证浏览界面的测试资料。简介应与安装包中的作品身份一致，更新后立即重读。","Fullscreen guide differs from normal reader");CheckReadingKeys(full,"fullscreen",full.View);reader.SelectedIndex=2;
-                        Check(full.Controls.Find("fullscreen-reading-原文",true).OfType<TextBox>().Single().Text.StartsWith(new string('文',2000)),"Fullscreen lost original text");Capture(full,"fullscreen-details");
+                        var fullOriginal=full.Controls.Find("fullscreen-reading-原文",true).OfType<TextBox>().Single();
+                        Check(fullOriginal.Text==Control<TextBox>("browse-reading-原文").Text,"Fullscreen original differs from normal reader");
+                        CheckOriginalLines(fullOriginal,LongOriginal,true);Capture(full,"fullscreen-details");
                         CommandKey(full,Keys.Escape);Check(!reader.Visible&&!full.IsDisposed&&full.View.Zoom==1,"Esc should return to same artwork before leaving fullscreen");
                         CommandKey(full,Keys.Left);await Wait(()=>browser.PendingLoads==0);Check(Control<Label>("browse-page-count").Text=="1 / 2 页"&&full.View.HasImage,"Fullscreen left key failed");Capture(full,"fullscreen-navigation");
                         string missing=Path.Combine(GalleryPack.Root,"calligraphy","calligraphy0-1.jpg");File.Move(missing,missing+".held");
@@ -187,6 +219,14 @@ internal static class GalleryBrowserSelfTest
         void Capture(Form form,string name){using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new(Point.Empty,form.Size));image.Save(Path.Combine(directory,name+".png"));}
     }
     private static async Task Wait(Func<bool> ready){var start=Environment.TickCount64;while(!ready()){if(Environment.TickCount64-start>30000)throw new TimeoutException("Gallery browser did not finish loading");await Task.Delay(20);}}
+    private static void CheckOriginalLines(TextBox body,string raw,bool longText) {
+        Check(body.WordWrap&&body.ReadOnly&&body.ScrollBars==ScrollBars.Vertical,"Original loses natural wrapping or scroll");
+        string expected=raw.Replace("\r\n","\n").Replace("\r","\n").Replace("\n","\r\n");
+        Check(body.Text==expected+"\r\n\r\n"+OriginalExplanation,"Original or explanation differs");
+        int boundary=expected.IndexOf("\r\n",StringComparison.Ordinal);
+        Check(boundary>0&&body.GetLineFromCharIndex(boundary+2)>body.GetLineFromCharIndex(boundary-1),"Native EDIT dropped line boundary");
+        if(longText)Check(body.GetLineFromCharIndex(1500)>body.GetLineFromCharIndex(100),"Native EDIT did not naturally wrap long unpunctuated text");
+    }
     private static void CheckReadingKeys(Form form,string prefix,GalleryImageView image){
         var reader=form.Controls.Find(prefix+"-reading",true).OfType<TabControl>().Single();
         Check(image.ImeMode==ImeMode.Disable&&reader.ImeMode==ImeMode.Disable&&reader.TabPages.Cast<TabPage>().SelectMany(p=>p.Controls.OfType<TextBox>()).All(t=>t.ImeMode==ImeMode.Disable),"Reader permits IME composition");
