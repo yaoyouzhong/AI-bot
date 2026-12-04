@@ -380,7 +380,12 @@ internal sealed class Tab5CodexTasks : IDisposable
         });
     }
 
-    internal Tab5CodexTasks() : this(new Tab5CodexDesktop(),Tab5CodexCatalog.Recent,new Tab5CodexJournal(),liveActivity:SessionActivityReader.LiveActivity,displayScan:Tab5CodexCatalog.RecentScan) { _readAppServer=ReadAppServerPageAsync; }
+    private readonly Tab5CloudActivity? _cloudActivity;
+    internal Tab5CloudSummary? CloudSnapshot(bool enabled) => _cloudActivity?.Snapshot(enabled, _lifetime.Token);
+    internal Tab5CodexTasks() : this(new Tab5CodexDesktop(),Tab5CodexCatalog.Recent,new Tab5CodexJournal(),liveActivity:SessionActivityReader.LiveActivity,displayScan:Tab5CodexCatalog.RecentScan) {
+        _readAppServer=ReadAppServerPageAsync;
+        if (!AppPaths.IsPublicSelfTest) _cloudActivity = new(InstalledCodexExecutable);
+    }
     internal Tab5CodexTasks(Tab5CodexDesktop desktop,Func<IReadOnlyList<Tab5CodexTask>> catalog,Tab5CodexJournal? journal=null,Tab5CodexImages? images=null,Func<string,string?>? rolloutPath=null,string? historyHome=null,Tab5LiveActivity? liveActivity=null,Func<IReadOnlyList<Tab5CodexTask>?>? displayScan=null,Func<string,string,int,CancellationToken,Task<Tab5CodexDesktop.State?>>? readAppServer=null)
     {
         _desktop=desktop;_liveActivity=liveActivity??new(desktop.ReadActivityAsync);_call=CallAsync;_connect=EnsureServerAsync;_catalog=catalog;_displayScan=displayScan??catalog;_journal=journal;_images=images??new();

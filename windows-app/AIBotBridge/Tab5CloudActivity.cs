@@ -1,0 +1,120 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace AIBotBridge;
+
+// Deliberately has no task ID or command binding. Cloud task IDs are not local
+// desktop conversation IDs, and a cloud list response grants no mutation rights.
+internal sealed record Tab5CloudSummary(string Title, string Environment, string State, long UpdatedAt);
+
+internal sealed class Tab5CloudActivity
+{
+    private const int Limit = 20, MaximumBytes = 256 * 1024;
+    private readonly object _gate = new();
+    private readonly Func<string> _executable;
+    private readonly Func<CancellationToken, Task<byte[]>>? _readFixture;
+    private readonly Func<long> _clock;
+    private long _next, _sampledAt, _generation;
+    private bool _enabled, _running;
+    private Tab5CloudSummary? _last;
+    private string? _owner;
+
+    internal Tab5CloudActivity(Func<string> executable, Func<CancellationToken, Task<byte[]>>? readFixture = null, Func<long>? clock = null)
+    {
+        _executable = executable; _readFixture = readFixture; _clock = clock ?? (() => Environment.TickCount64);
+    }
+
+    // Never block the status publisher or run a live command from a fixture.
+    internal Tab5CloudSummary? Snapshot(bool enabled, CancellationToken lifetime)
+    {
+        lock (_gate)
+        {
+            if (!enabled || lifetime.IsCancellationRequested)
+            {
+                if (_enabled) { _generation++; _last = null; _owner = null; _enabled = false; _next = 0; }
+                return null;
+            }
+            _enabled = true;
+            long now = _clock();
+            if (!_running && now >= _next)
+            {
+                _running = true;
+                _last = null; // Never show a prior account while revalidating.
+                _next = now + 30_000;
+                long generation = _generation;
+                _ = Task.Run(async () =>
+                {
+                    bool success = false;
+                    Tab5CloudSummary? value = null;
+                    try { value = Parse(await (_readFixture?.Invoke(lifetime) ?? ReadAsync(lifetime, generation)), DateTimeOffset.UtcNow); success = true; }
+                    catch (Exception ex) when (ex is IOException or HttpRequestException or JsonException or InvalidOperationException or
+                        UnauthorizedAccessException or System.ComponentModel.Win32Exception or
+                        System.Runtime.InteropServices.COMException or OperationCanceledException or NotSupportedException) { }
+                    finally
+                    {
+                        lock (_gate)
+                        {
+                            _running = false;
+                            if (_enabled && generation == _generation && !lifetime.IsCancellationRequested)
+                            {
+                                _last = success ? value : null;
+                                if (success) _sampledAt = _clock();
+                                else _owner = null;
+                            }
+                        }
+                    }
+                });
+            }
+            if (_last is null || now - _sampledAt > 90_000) return null;
+            return now - _sampledAt > 45_000 ? _last with { State = "unknown" } : _last;
+        }
+    }
+
+    internal static Tab5CloudSummary? Parse(byte[] json, DateTimeOffset now)
+    {
+        if (json.Length > MaximumBytes) throw new IOException("Cloud list too large");
+        using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+        if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+            !doc.RootElement.TryGetProperty("tasks", out var tasks) || tasks.ValueKind != JsonValueKind.Array ||
+            tasks.GetArrayLength() > Limit) throw new JsonException("Invalid cloud task list");
+        var candidates = new List<Tab5CloudSummary>();
+        foreach (var task in tasks.EnumerateArray())
+        {
+            if (task.ValueKind != JsonValueKind.Object) throw new JsonException("Invalid cloud task");
+            string S(string key) => task.TryGetProperty(key, out var val) && val.ValueKind == JsonValueKind.String ? val.GetString()! : "";
+            if (S("id").Length is 0 or > 512 ||
+                !DateTimeOffset.TryParse(S("updated_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var updated) ||
+                updated > now.AddMinutes(5)) continue;
+            string state = S("status") switch {
+                "pending" => "pending", // CLI combines queued and in-progress; do not claim exact running/waiting.
+                "ready" or "applied" => "completed", "error" => "error", _ => ""
+            };
+            if (state.Length == 0 || state != "pending" && now - updated > TimeSpan.FromMinutes(15)) continue;
+            string title = Clean(S("title"), 60), environment = Clean("Codex Cloud · " + S("environment_label"), 32).TrimEnd('·', ' ');
+            if (title.Length == 0) title = "Codex 云端任务";
+            candidates.Add(new(title, environment, state, updated.ToUnixTimeSeconds()));
+        }
+        return candidates.OrderByDescending(t => t.State == "pending").ThenByDescending(t => t.UpdatedAt).FirstOrDefault();
+    }
+
+    private static string Clean(string value, int count) =>
+        string.Concat(value.EnumerateRunes().Take(count).Select(r => Rune.IsControl(r) ? " " : r.ToString())).Trim();
+
+    internal void ObserveOwner(string? owner, long generation)
+    {
+        lock (_gate)
+        {
+            if (!_enabled || generation != _generation) return;
+            if (owner is null || owner != _owner) _last = null;
+            _owner = owner;
+        }
+    }
+
+    private async Task<byte[]> ReadAsync(CancellationToken lifetime, long generation)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        deadline.CancelAfter(TimeSpan.FromSeconds(12));
+        return await Tab5CloudCli.ReadAsync(_executable(), owner => ObserveOwner(owner, generation), deadline.Token);
+    }
+}

@@ -43,6 +43,10 @@ internal static class ClaudeSessionIndexSelfTest
             var incoming=JsonSerializer.SerializeToUtf8Bytes(new {data=new {claudeSession=(object?)null,filler=new string('x',40000)}});
             var recovered=Tab5StatusRecovery.Build(incoming,previous,out _);
             using(var doc=JsonDocument.Parse(recovered))Check(doc.RootElement.GetProperty("data").GetProperty("claudeSession").ValueKind==JsonValueKind.Null,"recovery must not restore a revoked title");
+            var priorCloud=Encoding.UTF8.GetBytes("{\"data\":{\"cloudActivity\":{\"title\":\"old synthetic cloud\",\"state\":\"pending\"}}}");
+            var clearedCloud=JsonSerializer.SerializeToUtf8Bytes(new {data=new {cloudActivity=(object?)null,filler=new string('x',40000)}});
+            using(var doc=JsonDocument.Parse(Tab5StatusRecovery.Build(clearedCloud,priorCloud,out _)))
+                Check(doc.RootElement.GetProperty("data").GetProperty("cloudActivity").ValueKind==JsonValueKind.Null,"recovery must not replay revoked cloud activity");
             var signals=new ActivitySignals();var idle=new ToolState("idle",0);
             signals.Record("claude","PermissionRequest",at:now);signals.Record("claude","SubagentStop",at:now);signals.Record("claude","Stop",at:now);
             Check(signals.Apply("claude",idle,now).NeedsInput&&signals.Apply("claude",idle,now).State=="unknown"&&!signals.Apply("claude",idle,now).CompletionActive,"unbound Claude stop remains unknown and preserves waiting without completion");

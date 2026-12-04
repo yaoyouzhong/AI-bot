@@ -306,7 +306,7 @@ internal sealed partial class Tab5Service : IDisposable
         int maximum=Volatile.Read(ref _statusMaximum),budget=Tab5StatusCapacity.Budget(maximum);
         var codexProjection=_codexTasks.CaptureProjection(StatusTaskLimits[0]);
         object? ClaudeProjection(int limit)=>ClaudeWorkspace.Snapshot(limit,claudeSession?.GetValueOrDefault("taskId") as string,pairing.DeviceId);
-        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock);
+        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock,_codexTasks.CloudSnapshot(activityEnabled));
         int level=0;
         var codex=codexProjection(StatusTaskLimits[level]);
         var claude=ClaudeProjection(64);

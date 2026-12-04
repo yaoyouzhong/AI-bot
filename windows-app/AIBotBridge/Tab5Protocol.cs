@@ -60,7 +60,7 @@ internal static class Tab5Protocol
         JsonSerializer.SerializeToUtf8Bytes(CaptureStatus(snapshot,id,session,sequence,assetIds,ota,connectionHealth,claudeSession,inputClock)(resource,codexTasks,claudeTasks),StatusJson);
 
     internal static Func<object?,object?,object?,object> CaptureStatus(StatusSnapshot snapshot,string id,string session,long sequence,
-        string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock)
+        string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock,Tab5CloudSummary? cloudActivity=null)
     {
         // Every capacity variant of one publication carries the same sampled state.
         var pcInput=new {session,sequence,lastInputTickMs=inputClock is null?SystemIdleTime.LastInputTickMilliseconds():inputClock()};
@@ -77,7 +77,7 @@ internal static class Tab5Protocol
             data=new { aiDialogueVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
                 snapshot.Codex,snapshot.Claude,
                 pcInput,quotas,snapshot.Weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
-                snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,claudeSession,claudeTasks,ota,connectionHealth,
+                snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,cloudActivity,claudeSession,claudeTasks,ota,connectionHealth,
                 calendar,agenda,quotaDetails,quotaTrend }
         };
     }

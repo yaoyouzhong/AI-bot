@@ -1,0 +1,207 @@
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -1537,10 +1537,12 @@
+     if(show_cloud) {
+         home_task_cloud=true;home_task_id[0]=home_task_project[0]=0;home_task_unread=false;home_task_turn[0]=0;
+         const char *status=text(cloud,"state"),*environment=text(cloud,"environment");
+-        companion_home_enabled=false;visible(home_companion,false);visible(home_task_title,true);visible(model_dot[1],false);
++        companion_set_value(cloud_companion_value(cloud),esp_timer_get_time()/1000);
++        companion_home_enabled=codex_companion_asset_available();
++        visible(home_companion,companion_home_enabled&&companion_pixels!=NULL);visible(home_task_title,true);visible(model_dot[1],false);
+         for(int i=0;i<2;i++){visible(home_system_captions[i],false);visible(home_system_values[i],false);}
+         ui_text(home_task_title,text(cloud,"title"));
+-        lv_obj_set_width(home_task_title,706);lv_obj_set_y(home_task_title,68);
++        lv_obj_set_width(home_task_title,companion_home_enabled?480:706);lv_obj_set_y(home_task_title,68);
+         if(environment[0]&&strcmp(environment,"--")&&strlen(environment)<=128)ui_text_fmt(home_task_note,"云端 · %s",environment);
+         else ui_text(home_task_note,"Codex 云端");
+         lv_obj_set_pos(model_state[1],HOME_COMPANION_STATUS_X,HOME_TASK_META_Y);
+@@ -1548,8 +1550,8 @@
+         lv_obj_set_style_text_align(model_state[1],LV_TEXT_ALIGN_CENTER,0);
+         ui_text(model_state[1],!strcmp(status,"pending")?"云端处理中":!strcmp(status,"completed")?"云端已完成":!strcmp(status,"error")?"云端异常":"云端状态未知");
+         tint(model_state[1],!strcmp(status,"pending")?BLUE:!strcmp(status,"completed")?GREEN:!strcmp(status,"error")?AMBER:MUTED);
+-        ui_text(lv_obj_get_child(home_task_action,0),"云端会话 · 只读");
+-        lv_obj_add_state(home_task_action,LV_STATE_DISABLED);
++        ui_text(lv_obj_get_child(home_task_action,0),"查看进展");
++        lv_obj_remove_state(home_task_action,LV_STATE_DISABLED);
+         claude_pet_tick(&home_claude,claude_mood,esp_timer_get_time()/1000,false);
+         return;
+     }
+@@ -4040,7 +4042,9 @@
+             current=NULL;cJSON *candidate=NULL;
+             cJSON_ArrayForEach(candidate,item(item(shown,"codexTasks"),"tasks"))if(!strcmp(text(candidate,"id"),home_task_id)){current=candidate;break;}
+         }
+-        codex_companion_value mood=codex_companion_resolve(shown,current,active!=LINK_NONE,home_task_unread,home_task_turn);
++        codex_companion_value mood=home_task_cloud&&active!=LINK_NONE
++            ?cloud_companion_value(cloud_activity(shown))
++            :codex_companion_resolve(shown,current,active!=LINK_NONE,home_task_unread,home_task_turn);
+         companion_set_value(mood,now);
+         int provider=active!=LINK_NONE?companion_provider_resolve(shown,home_models):home_companion_provider;
+         if(provider!=home_companion_provider){home_companion_provider=provider;render_home_task();}
+@@ -4397,7 +4401,7 @@
+     if(target==-1){automatic(e);return;}
+     if(target==-2){camera_action(e);return;}
+     if(target==-3) {
+-        if(home_task_cloud)return;
++        if(home_task_cloud){cloud_reader_open(e);return;}
+         if(home_companion_provider==0){
+             const char *target=text(item(shown,"claudeSession"),"taskId");
+             if(cJSON_IsObject(item(shown,"claudeTasks"))&&strlen(target)==36){workspace_open_task(1,target,0);return;}
+diff --git a/firmware/main/ui_claude_reader.h b/firmware/main/ui_claude_reader.h
+--- a/firmware/main/ui_claude_reader.h
++++ b/firmware/main/ui_claude_reader.h
+@@ -34,9 +34,9 @@
+ }
+ static void claude_reader_enable(lv_obj_t *o,bool enabled){if(enabled)lv_obj_remove_state(o,LV_STATE_DISABLED);else lv_obj_add_state(o,LV_STATE_DISABLED);}
+ static void claude_reader_clear(void){reply_document_set(claude_reader_body,"");ui_text(claude_reader_empty,"");ui_text(claude_reader_count,"");if(claude_reader_display)claude_reader_display[0]=0;claude_reader_revision[0]=0;claude_reader_total=0;}
+-static void claude_reader_close(lv_event_t *e){(void)e;claude_reader_opened=false;claude_remote_cancel();claude_reader_clear();visible(claude_reader_layer,false);}
++static void claude_reader_close(lv_event_t *e){(void)e;claude_reader_opened=false;if(claude_reader_binding[0])claude_remote_cancel();claude_reader_clear();visible(claude_reader_layer,false);}
+ static void claude_reader_load(int page){
+-    if(!claude_reader_opened)return;
++    if(!claude_reader_opened||!claude_reader_binding[0])return;
+     if(claude_remote_start(claude_reader_binding,page<0?"":claude_reader_revision,page))ui_text(claude_reader_status,"正在读取公开回复…");
+     else ui_text(claude_reader_status,"读取尚未开始，请检查连接后重试");
+ }
+@@ -72,6 +72,7 @@
+     (void)e;cJSON *session=item(shown,"claudeSession");const char *binding=text(session,"readBinding");
+     if(strlen(binding)!=32||!yes(session,"repliesEnabled"))return;
+     claude_reader_create();claude_remote_cancel();claude_reader_clear();
++    visible(claude_reader_previous,true);visible(claude_reader_next,true);visible(claude_reader_latest,true);
+     snprintf(claude_reader_binding,sizeof(claude_reader_binding),"%s",binding);
+     snprintf(claude_reader_session,sizeof(claude_reader_session),"%s",text(item(shown,"pcInput"),"session"));
+     claude_reader_host=device_host_epoch();claude_reader_opened=true;claude_reader_generation=0;
+@@ -81,9 +82,50 @@
+     claude_reader_enable(claude_reader_latest,true);
+     visible(claude_reader_layer,true);lv_obj_move_foreground(claude_reader_layer);claude_reader_load(-1);
+ }
++// Cloud progress is a bounded inline snapshot, with no local/remote control binding.
++// Reuse the existing read-only document layer; never call claude_remote for this mode.
++static void cloud_reader_tick(void) {
++    cJSON *cloud=offline_since<0&&last_link!=LINK_NONE?cloud_activity(shown):NULL;
++    bool same_host=claude_reader_host==device_host_epoch()&&
++        !strcmp(claude_reader_session,text(item(shown,"pcInput"),"session"));
++    if(!same_host||!cloud){
++        claude_reader_clear();ui_text(claude_reader_title,"云端会话");
++        ui_text(claude_reader_status,"只读 · 云端进展暂不可用");
++        ui_text(claude_reader_empty,same_host?"等待电脑提供云端进展，或返回总览后重试":"电脑连接已变化，请返回总览重新打开");
++        visible(claude_reader_empty,true);visible(claude_reader_body,false);return;
++    }
++    cJSON *value=item(cloud,"progress");
++    const char *progress=cJSON_IsString(value)&&value->valuestring&&strlen(value->valuestring)<=4096?value->valuestring:"";
++    if(!claude_reader_display)claude_reader_display=lv_malloc(8193);
++    if(!claude_reader_display){ui_text(claude_reader_empty,"暂时无法显示进展，请返回后重试");visible(claude_reader_empty,true);visible(claude_reader_body,false);return;}
++    if(strcmp(claude_reader_display,progress)){
++        snprintf(claude_reader_display,8193,"%s",progress);
++        reply_document_set(claude_reader_body,claude_reader_display);
++    }
++    ui_text_fmt(claude_reader_title,"Codex 云端 · %s",text(cloud,"title"));
++    const char *state=text(cloud,"state");
++    ui_text(claude_reader_status,!strcmp(state,"pending")?"只读 · 云端处理中 · 最近公开进展":
++        !strcmp(state,"completed")?"只读 · 云端已完成 · 最近公开进展":
++        !strcmp(state,"error")?"只读 · 云端异常 · 最近公开进展":"只读 · 状态待更新 · 最近公开进展");
++    ui_text(claude_reader_empty,"暂未收到可读进展；处理中不代表没有工作，请稍后查看");
++    visible(claude_reader_body,progress[0]);visible(claude_reader_empty,!progress[0]);
++    ui_text(claude_reader_count,"只读 · 约 30 秒更新");
++}
++static void cloud_reader_open(lv_event_t *e) {
++    (void)e;if(offline_since>=0||last_link==LINK_NONE||!cloud_activity(shown))return;
++    claude_reader_create();
++    if(claude_reader_opened&&claude_reader_binding[0])claude_remote_cancel();
++    claude_reader_clear();claude_reader_binding[0]=0;
++    snprintf(claude_reader_session,sizeof(claude_reader_session),"%s",text(item(shown,"pcInput"),"session"));
++    claude_reader_host=device_host_epoch();claude_reader_opened=true;
++    visible(claude_reader_previous,false);visible(claude_reader_next,false);visible(claude_reader_latest,false);
++    lv_obj_scroll_to_y(claude_reader_scroll,0,LV_ANIM_OFF);
++    cloud_reader_tick();visible(claude_reader_layer,true);lv_obj_move_foreground(claude_reader_layer);
++}
+ static void claude_reader_tick(void){
+     if(!claude_reader_opened)return;
+     if(saver||ota_update_busy()||photo_flow){claude_reader_close(NULL);return;}
++    if(!claude_reader_binding[0]){cloud_reader_tick();return;}
+     if(claude_reader_host!=device_host_epoch()||strcmp(claude_reader_session,text(item(shown,"pcInput"),"session"))||!yes(item(shown,"claudeSession"),"repliesEnabled")){
+         claude_remote_cancel();claude_reader_clear();ui_text(claude_reader_empty,"电脑已停止提供会话数据，请返回总览");
+         visible(claude_reader_empty,true);visible(claude_reader_body,false);ui_text(claude_reader_status,"会话连接已变化");
+diff --git a/firmware/main/ui_claude_companion.h b/firmware/main/ui_claude_companion.h
+--- a/firmware/main/ui_claude_companion.h
++++ b/firmware/main/ui_claude_companion.h
+@@ -19,6 +19,11 @@
+     if(!cJSON_IsObject(cloud)||!title[0]||!strcmp(title,"--")||strlen(title)>240||num(cloud,"updatedAt")<=0)return NULL;
+     if(strcmp(state,"pending")&&strcmp(state,"completed")&&strcmp(state,"error")&&strcmp(state,"unknown"))return NULL;
+     return cloud;
++}
++static codex_companion_value cloud_companion_value(cJSON *cloud) {
++    const char *state=text(cloud,"state");
++    return (codex_companion_value){.state=!strcmp(state,"pending")?CODEX_COMPANION_WORKING:
++        !strcmp(state,"completed")?CODEX_COMPANION_DONE:!strcmp(state,"error")?CODEX_COMPANION_BLOCKED:CODEX_COMPANION_UNKNOWN};
+ }
+ static bool companion_busy(cJSON *model) {return yes(model,"needsInput")||!strcmp(text(model,"state"),"working");}
+ static double companion_age(cJSON *model) {cJSON *v=item(model,"ageSeconds");return cJSON_IsNumber(v)&&v->valuedouble>=0&&v->valuedouble<1e30?v->valuedouble:1e30;}
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2172,16 +2172,43 @@
+         home_models=2;last_link=LINK_USB;offline_since=-1;page(0);
+         shown=cJSON_Parse("{\"cloudActivity\":{\"title\":\"云端固件开发\",\"environment\":\"AI-bot\",\"state\":\"pending\",\"updatedAt\":100},\"codexTasks\":{\"tasks\":[]}}");
+         assert(shown);render_home_task();
+-        assert(home_task_cloud&&!home_task_id[0]&&lv_obj_has_state(home_task_action,LV_STATE_DISABLED));
++        assert(home_task_cloud&&!home_task_id[0]&&!lv_obj_has_state(home_task_action,LV_STATE_DISABLED));
++        assert(companion_home_enabled==codex_companion_asset_available());
++        assert(companion_animation.value.state==CODEX_COMPANION_WORKING);
+         assert(!strcmp(lv_label_get_text(home_task_title),"云端固件开发"));
+         assert(!strcmp(lv_label_get_text(model_state[1]),"云端处理中"));
++        if(codex_companion_asset_available()) {
++            companion_tick(preview_now_us/1000,true,false);
++            lv_obj_update_layout(lv_screen_active());
++            assert(companion_pixels&&!lv_obj_has_flag(home_companion,LV_OBJ_FLAG_HIDDEN));
++            lv_area_t pet,title,button;lv_obj_get_coords(home_companion,&pet);
++            lv_obj_get_coords(home_task_title,&title);lv_obj_get_coords(home_task_action,&button);
++            assert(title.x2<pet.x1&&pet.y1+(CODEX_COMPANION_HEIGHT*lv_image_get_scale_y(home_companion)+128)/256<button.y1);
++        }
+         capture("cloud-activity-pending");
+-        lv_obj_send_event(home_task_action,LV_EVENT_CLICKED,NULL);assert(current_page==0&&!home_task_id[0]);
++        unsigned remote_generation=preview_claude_read.generation;
++        lv_obj_send_event(home_task_action,LV_EVENT_CLICKED,NULL);
++        assert(current_page==0&&!home_task_id[0]&&claude_reader_opened&&!claude_reader_binding[0]);
++        assert(preview_claude_read.generation==remote_generation);
++        assert(lv_obj_has_flag(claude_reader_previous,LV_OBJ_FLAG_HIDDEN)&&lv_obj_has_flag(claude_reader_next,LV_OBJ_FLAG_HIDDEN));
++        capture("cloud-progress-empty");
+         cJSON *activity=item(shown,"cloudActivity");
++        cJSON_AddStringToObject(activity,"progress","已接入真实云端会话。\n\n正在检查只读进展和 Codex 萌宠。");
++        claude_reader_tick();
++        assert(claude_reader_display&&strstr(claude_reader_display,"正在检查"));
++        assert(!lv_obj_has_flag(claude_reader_body,LV_OBJ_FLAG_HIDDEN));
++        capture("cloud-progress-reader");
++        cJSON_ReplaceItemInObject(activity,"progress",cJSON_CreateString("新的进展已到达，无需重新打开。"));
++        claude_reader_tick();assert(!strcmp(claude_reader_display,"新的进展已到达，无需重新打开。"));
++        offline_since=1;claude_reader_tick();
++        assert(lv_obj_has_flag(claude_reader_body,LV_OBJ_FLAG_HIDDEN)&&!claude_reader_display[0]);
++        offline_since=-1;claude_reader_tick();
++        assert(!strcmp(claude_reader_display,"新的进展已到达，无需重新打开。"));
++        claude_reader_close(NULL);assert(!claude_reader_opened&&preview_claude_read.generation==remote_generation);
+         cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("completed"));render_home_task();
+-        assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端已完成"));capture("cloud-activity-completed");
++        assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端已完成"));companion_tick(preview_now_us/1000,true,false);capture("cloud-activity-completed");
+         cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("unknown"));render_home_task();
+-        assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端状态未知"));capture("cloud-activity-unknown");
++        assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端状态未知"));companion_tick(preview_now_us/1000,true,false);capture("cloud-activity-unknown");
+         cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("error"));render_home_task();
+         assert(home_task_cloud&&!strcmp(lv_label_get_text(model_state[1]),"云端异常"));
+         cJSON_ReplaceItemInObject(activity,"state",cJSON_CreateString("pending"));
+@@ -2194,7 +2221,7 @@
+         render_home_task();assert(!home_task_cloud&&home_companion_provider==0);
+         cJSON_DeleteItemFromObject(shown,"claude");
+         home_models=1;render_home_task();assert(!home_task_cloud&&home_companion_provider==0);
+-        puts("CLOUD_ACTIVITY_OVERVIEW_OK pending completed error unknown read-only local priority offline explicit client");return 0;
++        puts("CLOUD_ACTIVITY_OVERVIEW_OK pending completed error unknown readable progress live update no controls Codex mascot local priority offline explicit client");return 0;
+     }
+ #if TAB5_LOCAL_ART
+     if(getenv("TAB5_TF_STORAGE_ONLY")) {

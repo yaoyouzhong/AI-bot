@@ -39,8 +39,15 @@ final class MacTab5CodexRPC {
     private var generation = UUID()
     private var nextID = 0
     private let executable: () -> String?
-    private static let readMethods: Set<String> = ["thread/list", "thread/read", "thread/turns/list", "thread/items/list"]
-    init(executable: @escaping () -> String? = MacTab5CodexRPC.locate) { self.executable = executable }
+    private let readMethods: Set<String>
+    private let cloudAccountRead: Bool
+    private let cloudCapture: MacTab5CloudCli.CaptureDirectory?
+    init(executable: @escaping () -> String? = MacTab5CodexRPC.locate, cloudAccountRead: Bool = false,
+         cloudCapture: MacTab5CloudCli.CaptureDirectory? = nil) {
+        self.executable = executable; self.cloudAccountRead = cloudAccountRead; self.cloudCapture = cloudCapture
+        readMethods = cloudAccountRead ? ["account/read"] :
+            ["thread/list", "thread/read", "thread/turns/list", "thread/items/list"]
+    }
     var canMutate: Bool { false }
     static func locate() -> String? {
         var applications = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex").compactMap(\.bundleURL)
@@ -63,12 +70,14 @@ final class MacTab5CodexRPC {
     func call(_ method: String, _ params: [String: Any], deadline: Date) throws -> [String: Any] {
         guard calls.lock(before: deadline) else { throw MacTab5CodexFailure.timeout }
         defer { calls.unlock() }
-        guard Self.readMethods.contains(method) else { throw MacTab5CodexFailure.readOnlyConnection }
+        guard readMethods.contains(method), !cloudAccountRead || (params.count == 1 && (params["refreshToken"] as? Bool) == false) else { throw MacTab5CodexFailure.readOnlyConnection }
         do {
             if process?.isRunning != true {
                 guard deadline > Date() else { throw MacTab5CodexFailure.timeout }
                 try start()
-                do { _ = try request("initialize", ["clientInfo": ["name": "aibot_tab5_mac", "title": "AI-bot TAB5", "version": "1.0"]], deadline: deadline) }
+                var initialize: [String: Any] = ["clientInfo": ["name": "aibot_tab5_mac", "title": "AI-bot TAB5", "version": "1.0"]]
+                if cloudAccountRead { initialize["capabilities"] = ["experimentalApi": true] }
+                do { _ = try request("initialize", initialize, deadline: deadline) }
                 catch MacTab5CodexFailure.unavailable { throw MacTab5CodexFailure.readOnlyUnavailable }
                 try write(["method": "initialized"])
             }
@@ -79,7 +88,7 @@ final class MacTab5CodexRPC {
     // A separate read-only reader is owned by the explicit submission adapter.
     // Do not queue behind history requests or extend the device's RPC deadline.
     func queueReceipt(task: String, expected: String) -> MacCodexQueueReceipt? {
-        guard MacTab5Codex.id(task) == task, calls.try() else { return nil }
+        guard !cloudAccountRead, MacTab5Codex.id(task) == task, calls.try() else { return nil }
         defer { calls.unlock() }
         let deadline = Date().addingTimeInterval(0.6)
         do {
@@ -101,7 +110,12 @@ final class MacTab5CodexRPC {
         child.arguments = ["app-server", "--listen", "stdio://"]
         child.standardInput = stdin; child.standardOutput = stdout; child.standardError = stderr
         condition.lock(); ended = false; answers.removeAll(); generation = UUID(); let owner = generation; condition.unlock()
-        do { try child.run() } catch { throw MacTab5CodexFailure.cliUnavailable }
+        do {
+            if cloudAccountRead {
+                guard let cloudCapture else { throw MacTab5CodexFailure.readOnlyUnavailable }
+                try cloudCapture.start(child, arguments: ["app-server", "--listen", "stdio://"])
+            } else { try child.run() }
+        } catch { throw MacTab5CodexFailure.cliUnavailable }
         process = child; input = stdin.fileHandleForWriting
         // Drain diagnostics without retaining or logging paths, prompts or tokens.
         DispatchQueue.global(qos: .utility).async { while !stderr.fileHandleForReading.availableData.isEmpty {} }
@@ -128,8 +142,9 @@ final class MacTab5CodexRPC {
         if root["method"] != nil {
             // Approval/user-input requests must be handled on the computer. Never
             // automatically approve a command or synthesize a user response.
+            if cloudAccountRead, root["id"] != nil { ended = true; answers.removeAll(); condition.broadcast(); return }
             if let id = root["id"] { try? write(["id": id, "error": ["code": -32000, "message": "Handle approvals and questions in Codex on the computer."]]) }
-        } else if let id = root["id"] as? Int, answers.count < 32 { answers[id] = root; condition.broadcast() }
+        } else if !ended, let id = root["id"] as? Int, answers.count < 32 { answers[id] = root; condition.broadcast() }
     }
     private func request(_ method: String, _ params: [String: Any], deadline: Date = Date().addingTimeInterval(12)) throws -> [String: Any] {
         guard deadline > Date() else { throw MacTab5CodexFailure.timeout }
@@ -149,7 +164,10 @@ final class MacTab5CodexRPC {
     }
     private func stopLocked() {
         try? input?.close(); input = nil
-        if let child = process, child.isRunning { child.terminate() }
+        if let child = process {
+            if cloudAccountRead { cloudCapture?.stop(child) }
+            else if child.isRunning { child.terminate() }
+        }
         process = nil; condition.lock(); ended = true; generation = UUID(); answers.removeAll(); condition.broadcast(); condition.unlock()
     }
 }

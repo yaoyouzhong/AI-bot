@@ -15,8 +15,16 @@ final class MacTab5Service {
     private var wifiGeneration: UInt64 = 0
     private struct WiFiFrame {
         let plain: Data, resource: Data?, sampledAt: TimeInterval, activityAccess: Int
+        let resourceSlot: Int?, resourceID: String?
+        func resourceAcknowledged(_ ids: [String]) -> Bool {
+            guard let slot = resourceSlot, let id = resourceID, ids.indices.contains(slot) else { return false }
+            return ids[slot] == id
+        }
     }
     private var wifiFrame: WiFiFrame?
+    // The verified ACK must affect the cached response immediately, even when
+    // the asynchronous publisher is still building a pre-ACK resource frame.
+    private var wifiAcknowledgedAssets: [String] = []
     private var wifiPendingAssets: String?, wifiPendingFirmware: String?
     private var wifiPublishing = false, wifiRefreshRequested = false, wifiResourceRequested = false
     private var wifiSeen: TimeInterval = -.infinity
@@ -426,6 +434,7 @@ final class MacTab5Service {
         health["screenPreviewCommand"] = screenPreview.command(frameEpochMilliseconds:Int64(snapshot.capturedAt.timeIntervalSince1970*1000))
         additions["connectionHealth"] = health
         additions["codexTasks"] = sourceEnabled("activity") ? codex.snapshot() : nil
+        additions["cloudActivity"] = codex.cloudSnapshot(enabled: sourceEnabled("activity"))
         let bound = sourceEnabled("activity") ? claude.backend.selection(over:claudeIdentity?.selection(now:now),now:now) : nil
         let observed = claudeSessions?.capture(enabled:sourceEnabled("activity"),now:now,sessionID:bound?.sessionID)
         var claudeReadSession = bound?.sessionID
@@ -516,7 +525,7 @@ final class MacTab5Service {
     }
     private func invalidateWiFiPublicationLocked() {
         wifiGeneration &+= 1; wifiFrame = nil; wifiSeen = -.infinity
-        wifiPendingAssets = nil; wifiPendingFirmware = nil; uiAutomation.resetWiFi()
+        wifiPendingAssets = nil; wifiPendingFirmware = nil; wifiAcknowledgedAssets = []; uiAutomation.resetWiFi()
         wifiRefreshRequested = false; wifiResourceRequested = false
     }
     private func requestWiFiPublication() {
@@ -570,11 +579,14 @@ final class MacTab5Service {
     }
     private static func wifiVariants(_ frame: Data, sampledAt: TimeInterval, activityAccess: Int) throws -> WiFiFrame {
         var root = try MacTab5Protocol.object(frame)
-        guard var data = root["data"] as? [String: Any], data.removeValue(forKey: "resource") != nil else {
-            return WiFiFrame(plain: frame, resource: nil, sampledAt: sampledAt, activityAccess: activityAccess)
+        guard var data = root["data"] as? [String: Any], let resource = data.removeValue(forKey: "resource") else {
+            return WiFiFrame(plain: frame, resource: nil, sampledAt: sampledAt, activityAccess: activityAccess, resourceSlot: nil, resourceID: nil)
         }
+        guard let chunk = resource as? [String: Any], let slot = chunk["slot"] as? Int, (0...2).contains(slot),
+              let id = chunk["id"] as? String, MacTab5Protocol.isHex(id, count: 8) else { throw MacTab5Error.invalidPacket }
         root["data"] = data
-        return WiFiFrame(plain: try MacTab5Protocol.json(root), resource: frame, sampledAt: sampledAt, activityAccess: activityAccess)
+        return WiFiFrame(plain: try MacTab5Protocol.json(root), resource: frame, sampledAt: sampledAt,
+                         activityAccess: activityAccess, resourceSlot: slot, resourceID: id)
     }
     func status(device: String, nonce: String, proof: String, headers: [String: String] = [:]) -> (Int, Data) {
         wifiLock.lock()
@@ -604,23 +616,26 @@ final class MacTab5Service {
         let resourcesAllowed = voice.wifiAllowsResources
         wifiLock.lock()
         guard generation == wifiGeneration, deviceEnabled() else { wifiLock.unlock(); return (503, Data()) }
-        if let ids { wifiPendingAssets = ids }
+        if let ids { wifiPendingAssets = ids; wifiAcknowledgedAssets = ids.components(separatedBy: ",") }
         if let version { wifiPendingFirmware = version }
         let resources = resourcesAllowed && !wifiBenchmark
         wifiResourceRequested = wifiResourceRequested || resources
         let publication = wifiFrame
+        let includeResource = resources && publication?.resourceAcknowledged(wifiAcknowledgedAssets) != true
         scheduleWiFiPublicationLocked()
         wifiLock.unlock()
         guard let publication, publication.activityAccess == wifiActivityAccess,
               Self.freshWiFiSample(publication.sampledAt, now: wifiClock()) else { return (503, Data()) }
         do {
-            let full = resources ? publication.resource ?? publication.plain : publication.plain
+            let full = includeResource ? publication.resource ?? publication.plain : publication.plain
             let wire = try MacTab5WiFiStatus.wire(full,headers:headers,pair:pair,nonce:nonce)
             let packet = try MacTab5Protocol.encrypt(wire, key: pair.key, challenge: nonce)
             let access = wifiActivityAccess
             wifiLock.lock(); defer { wifiLock.unlock() }
             guard generation == wifiGeneration, deviceEnabled(), publication.activityAccess == access,
-                  Self.freshWiFiSample(publication.sampledAt, now: wifiClock()) else { return (503, Data()) }
+                  Self.freshWiFiSample(publication.sampledAt, now: wifiClock()),
+                  !includeResource || publication.resource == nil || (!wifiBenchmark && !publication.resourceAcknowledged(wifiAcknowledgedAssets))
+            else { return (503, Data()) }
             wifiSeen = ProcessInfo.processInfo.systemUptime
             if let automation { uiAutomation.observeWiFi(automation, owner: pair, tick: wifiSeen) }
             return (200, packet)

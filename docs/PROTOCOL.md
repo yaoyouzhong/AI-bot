@@ -379,6 +379,21 @@ TAB5 0.2.22 USB 网络管理：`tab5_wifi_list` 返回 ssid/label/connected/sele
 
 `codexTasks.replyView.hasText` 和加密读取回执内的 `replyView.hasText` 是可选布尔字段，表示当前分页有有效公开文字，false 表示等待/空内容占位。新版设备只在对应轮次的有效正文显示后清除未读，历史固定查看也适用；空占位继续重试。旧桥接缺少字段时设备兼容已知占位文字，旧设备忽略新增字段。读取轮询仍为每 3 秒，运行中的文字优先取桌面 IPC 公开消息。
 
+## Codex 云端任务只读状态（可选字段）
+
+TAB5 状态帧 `data.cloudActivity` 是独立、可选的单条摘要，不属于 `codexTasks.tasks` 或 `overviewTask`：
+
+```json
+{"cloudActivity":{"title":"云端固件开发","environment":"Codex Cloud · AI-bot","state":"pending","updatedAt":1796176800}}
+```
+
+- `title` 最多 60 个 Unicode 标量，`environment` 最多 32 个，前缀为 Codex Cloud；去除控制字符；`updatedAt` 是服务端更新时间的 Unix 秒。
+- 只描述官方 `codex cloud list --json --limit 20` 可见的 Codex Cloud 环境任务，不保证覆盖桌面 Work/Dot 会话。每次只读取最近一页最多 20 项，优先 pending；`pending` 不区分排队、等待或运行；CLI 的 ready/applied 映射 completed，error 映射 error，其他状态不猜测；非 pending 最多保留 15 分钟。空列表仅表示本次范围内没有可显示摘要，不代表所有云端或本地会话空闲。
+- Windows/Mac 仅通过已安装的同一个官方 Codex CLI 执行上述只读命令；在查询前后使用独立 stdio App Server 的公开实验性 `account/read`（`refreshToken: false`），要求 ChatGPT 用户 ID 与所选工作区 ID 均存在且两次一致。桥接仅在本次采集内存中比较标识，不转发、不主动记录标识、凭据或诊断内容，不调用获取凭据、会话修改或非公开数据接口。按 30 秒轮询、采集期限 12 秒、列表上限 256 KiB；重新验证期间、账号变化、退出登录、旧客户端缺少字段/命令、超时或查询/清理失败时不发送摘要。仅在轮询采样点验证账号，不声称实时检测两次采样间的所有变化。
+- 每次采集在当前用户受限的独占临时目录中启动三个 CLI 子进程；Windows 原子创建并设置保护的当前用户 DACL、启动前校验，Mac 用 0700 mkdtemp。三者同一 CWD；在其中预建目录 `error.log`，阻止官方 0.174.0 已确认的相对文件追加（该 CLI 忽略打开失败），不访问、删除或修改桥接原 CWD 已有日志。以官方公开的进程级 `-c sqlite_home=... -c log_dir=...` 指向本次目录以隔离正常 App Server SQLite 状态和诊断日志；保持 HOME/CODEX_HOME、账号配置及受管要求，不改变日用文件。相对 HOME/CODEX_HOME 或非绝对 CLI 路径拒绝采集，防止 CWD 改变账号路径。等待各已启动子进程退出后清除仅本次目录；超时/失败仍有150 毫秒正常退出机会及独立最多 3 秒的子进程退出等待，无法确认退出或清理失败时清除摘要、保留受限残留，不扫描或清理其他目录。强制停止桥接、系统中断或异常文件锁可能留下受限临时目录。第三方 CLI 自身仍可能按正常账号流程、受管路径、绝对路径或其他内部机制写入；不宣称完全无写盘、完全隔离所有后台进程或安全擦除。
+- R2 固件保留可选 `progress` 和「查看进展」协议兼容性；当前官方公开 CLI 并未提供此列表中对应的逐项助手进展，因此桥接不发送该字段（即使未知 JSON 字段含 progress），R2 使用既有无进展占位，不伪造进度。R1、旧桥接及旧固件继续按原有可选字段兼容规则工作。
+- 协议仍为 version=1。R2 总览只读入口、Codex 萌宠与快照更新、断链/主机更换清屏、原本地会话优先级、未读、等待和草稿不变。云端入口不授权发送、停止、应用、恢复或读取任意其他任务。客户端兼容按实际公开能力判断，不强制升级、不影响原本地功能。云端标签不是 Git 提交来源标记。
+
 ## Codex 桌面已读同步（可选字段）
 
 `codexTasks.repliesRead` 为 `{taskId: turnId}`，最多 80 项，与 `repliesReady` 共用完成轮次标识；通过现有 USB/Wi-Fi/BLE 鉴权状态通道传输。桥接只读当前账户、标准本地主机的 Codex 桌面未读记录。Windows 已观察到同一轮次的未读标记，且该标记不是从上一轮延续时，标记消失后的首个有效快照即可确认已读；未观察到有效未读的新轮次仍等待至少 5 秒。文件不可用、账户/主机不匹配或未知 schema 不生成确认。
