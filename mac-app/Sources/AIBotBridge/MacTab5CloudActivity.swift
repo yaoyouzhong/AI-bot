@@ -1,28 +1,21 @@
 import Foundation
 
-// Display summary and bounded recent assistant text. Cloud task identifiers never enter the local
+// Display summary only from the public cloud task list. Cloud task identifiers never enter the local
 // conversation catalog, reply reader or control entitlement checks.
 struct MacTab5CloudSummary: Equatable {
     let title: String, environment: String, state: String
     let updatedAt: Int64
-    let progress: String?
-    init(title: String, environment: String, state: String, updatedAt: Int64, progress: String? = nil) {
-        self.title = title; self.environment = environment; self.state = state
-        self.updatedAt = updatedAt; self.progress = progress
-    }
     var wire: [String: Any] {
-        var value: [String: Any] = ["title": title, "environment": environment, "state": state, "updatedAt": updatedAt]
-        if let progress { value["progress"] = progress }
-        return value
+        ["title": title, "environment": environment, "state": state, "updatedAt": updatedAt]
     }
-    var unknown: Self { .init(title: title, environment: environment, state: "unknown", updatedAt: updatedAt, progress: progress) }
+    var unknown: Self { .init(title: title, environment: environment, state: "unknown", updatedAt: updatedAt) }
 }
 
 final class MacTab5CloudActivity {
     private static let maximumBytes = 256 * 1024
     private let lock = NSLock(), queue = DispatchQueue(label: "AI-bot.tab5-cloud-activity", qos: .utility)
     private let executable: () -> String?
-    private var enabled = false, running = false, failed = false
+    private var enabled = false, running = false
     private var generation = 0, next: TimeInterval = -.infinity, sampledAt: TimeInterval = -.infinity
     private var last: MacTab5CloudSummary?
     private var owner: String?
@@ -37,7 +30,7 @@ final class MacTab5CloudActivity {
         enabled = true
         let now = ProcessInfo.processInfo.systemUptime
         if !running && now >= next {
-            running = true; next = now + 30
+            running = true; last = nil; next = now + 30
             let current = generation
             queue.async { [weak self] in
                 guard let self else { return }
@@ -46,15 +39,15 @@ final class MacTab5CloudActivity {
             }
         }
         guard let last, now - sampledAt <= 90 else { return nil }
-        return failed || now - sampledAt > 45 ? last.unknown : last
+        return now - sampledAt > 45 ? last.unknown : last
     }
 
     private func finish(_ value: MacTab5CloudSummary?, success: Bool, generation current: Int) {
         lock.lock(); defer { lock.unlock() }
         running = false
         guard enabled, current == generation else { return }
-        failed = !success
-        if success { last = value; sampledAt = ProcessInfo.processInfo.systemUptime }
+        last = success ? value : nil
+        if success { sampledAt = ProcessInfo.processInfo.systemUptime } else { owner = nil }
     }
 
     static func parse(_ data: Data, now: Date) throws -> MacTab5CloudSummary? {
@@ -76,15 +69,14 @@ final class MacTab5CloudActivity {
             case "pending": state = "pending" // queued and in-progress are not distinguished by the CLI
             case "ready", "applied": state = "completed"
             case "error": state = "error"
-            case "unknown": state = "unknown"
             default: continue
             }
             guard state == "pending" || now.timeIntervalSince(updated) <= 900 else { continue }
             let title = clean(task["title"] as? String ?? "", limit: 60)
             candidates.append(.init(title: title.isEmpty ? "Codex 云端任务" : title,
-                                    environment: clean(task["environment_label"] as? String ?? "", limit: 32),
-                                    state: state, updatedAt: Int64(updated.timeIntervalSince1970),
-                                    progress: MacTab5NativeCloud.cleanProgress(task["progress"] as? String ?? "")))
+                                    environment: clean("Codex Cloud · " + (task["environment_label"] as? String ?? ""), limit: 32)
+                                        .trimmingCharacters(in: CharacterSet(charactersIn: "· ")),
+                                    state: state, updatedAt: Int64(updated.timeIntervalSince1970)))
         }
         return candidates.sorted {
             if ($0.state == "pending") != ($1.state == "pending") { return $0.state == "pending" }
@@ -106,7 +98,7 @@ final class MacTab5CloudActivity {
     }
 
     private func read(generation current: Int) throws -> Data {
-        try MacTab5NativeCloud.read(executable: executable, observeOwner: { [weak self] value in
+        try MacTab5CloudCli.read(executable: executable, observeOwner: { [weak self] value in
             self?.observeOwner(value, generation: current)
         })
     }

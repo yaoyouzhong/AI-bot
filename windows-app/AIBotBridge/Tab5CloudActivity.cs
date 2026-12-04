@@ -1,15 +1,12 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace AIBotBridge;
 
 // Deliberately has no task ID or command binding. Cloud task IDs are not local
 // desktop conversation IDs, and a cloud list response grants no mutation rights.
-internal sealed record Tab5CloudSummary(string Title, string Environment, string State, long UpdatedAt,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Progress = null);
+internal sealed record Tab5CloudSummary(string Title, string Environment, string State, long UpdatedAt);
 
 internal sealed class Tab5CloudActivity
 {
@@ -19,7 +16,7 @@ internal sealed class Tab5CloudActivity
     private readonly Func<CancellationToken, Task<byte[]>>? _readFixture;
     private readonly Func<long> _clock;
     private long _next, _sampledAt, _generation;
-    private bool _enabled, _running, _failed;
+    private bool _enabled, _running;
     private Tab5CloudSummary? _last;
     private string? _owner;
 
@@ -43,6 +40,7 @@ internal sealed class Tab5CloudActivity
             if (!_running && now >= _next)
             {
                 _running = true;
+                _last = null; // Never show a prior account while revalidating.
                 _next = now + 30_000;
                 long generation = _generation;
                 _ = Task.Run(async () =>
@@ -60,15 +58,16 @@ internal sealed class Tab5CloudActivity
                             _running = false;
                             if (_enabled && generation == _generation && !lifetime.IsCancellationRequested)
                             {
-                                _failed = !success;
-                                if (success) { _last = value; _sampledAt = _clock(); }
+                                _last = success ? value : null;
+                                if (success) _sampledAt = _clock();
+                                else _owner = null;
                             }
                         }
                     }
                 });
             }
             if (_last is null || now - _sampledAt > 90_000) return null;
-            return _failed || now - _sampledAt > 45_000 ? _last with { State = "unknown" } : _last;
+            return now - _sampledAt > 45_000 ? _last with { State = "unknown" } : _last;
         }
     }
 
@@ -89,12 +88,12 @@ internal sealed class Tab5CloudActivity
                 updated > now.AddMinutes(5)) continue;
             string state = S("status") switch {
                 "pending" => "pending", // CLI combines queued and in-progress; do not claim exact running/waiting.
-                "ready" or "applied" => "completed", "error" => "error", "unknown" => "unknown", _ => ""
+                "ready" or "applied" => "completed", "error" => "error", _ => ""
             };
             if (state.Length == 0 || state != "pending" && now - updated > TimeSpan.FromMinutes(15)) continue;
-            string title = Clean(S("title"), 60), environment = Clean(S("environment_label"), 32);
+            string title = Clean(S("title"), 60), environment = Clean("Codex Cloud · " + S("environment_label"), 32).TrimEnd('·', ' ');
             if (title.Length == 0) title = "Codex 云端任务";
-            candidates.Add(new(title, environment, state, updated.ToUnixTimeSeconds(), Tab5NativeCloud.CleanProgress(S("progress"))));
+            candidates.Add(new(title, environment, state, updated.ToUnixTimeSeconds()));
         }
         return candidates.OrderByDescending(t => t.State == "pending").ThenByDescending(t => t.UpdatedAt).FirstOrDefault();
     }
@@ -116,6 +115,6 @@ internal sealed class Tab5CloudActivity
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
-        return await Tab5NativeCloud.ReadAsync(_executable(), owner => ObserveOwner(owner, generation), deadline.Token);
+        return await Tab5CloudCli.ReadAsync(_executable(), owner => ObserveOwner(owner, generation), deadline.Token);
     }
 }
