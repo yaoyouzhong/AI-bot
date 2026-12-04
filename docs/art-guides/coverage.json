@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "checkedOn": "2026-10-12",
-  "originalTextsRevision": "2026-11-12",
-  "catalogSha256": "5eca04546475135ff865ed132e510e905794d3534bcb7e6db1722b4591b70f44",
-  "verifiedEvidenceRecords": 7486,
+  "originalTextsRevision": "2026-12-03",
+  "catalogSha256": "b9d91d24da1cd20802ca4c18470958f50c6b662d3f9fce7e462cdd6f9d8da422",
+  "verifiedEvidenceRecords": 7512,
   "totalWorks": 2632,
   "categories": {
     "calligraphy": 867,
@@ -16,9 +16,9 @@
   "authoritativeLooking": 2632,
   "omittedLooking": 0,
   "transcriptions": {
-    "source_verified": 508,
-    "reference_verified": 259,
-    "not_available": 100
+    "source_verified": 519,
+    "reference_verified": 272,
+    "not_available": 76
   },
   "sourcesByKind": {
     "artic": 9,
@@ -33,7 +33,7 @@
   "missingFields": {
     "context": 972,
     "date": 71,
-    "transcription": 100
+    "transcription": 76
   },
   "gaps": [
     {
@@ -4232,49 +4232,9 @@
       "status": "no_reviewed_work_specific_context"
     },
     {
-      "id": "met-36003",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-48876",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-48905",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-48963",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-48965",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-49015",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
       "id": "met-49025",
       "field": "context",
       "status": "no_reviewed_work_specific_context"
-    },
-    {
-      "id": "met-49043",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-49097",
-      "field": "transcription",
-      "status": "not_available"
     },
     {
       "id": "mia-30354",
@@ -4407,11 +4367,6 @@
       "status": "no_reviewed_work_specific_context"
     },
     {
-      "id": "colbase-tnm-TB-1616",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
       "id": "colbase-tnm-TB-1208",
       "field": "date",
       "status": "not_recorded"
@@ -4433,41 +4388,6 @@
     },
     {
       "id": "mia-131178",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-35976",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-35980",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-35982",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-35991",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-45784",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-45814",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-48906",
       "field": "transcription",
       "status": "not_available"
     },
@@ -4510,11 +4430,6 @@
       "id": "colbase-tnm-TB-676",
       "field": "date",
       "status": "not_recorded"
-    },
-    {
-      "id": "colbase-tnm-TB-1542",
-      "field": "transcription",
-      "status": "not_available"
     },
     {
       "id": "colbase-tnm-TB-228",
@@ -4630,16 +4545,6 @@
       "id": "met-671036",
       "field": "context",
       "status": "no_reviewed_work_specific_context"
-    },
-    {
-      "id": "met-671037",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-671039",
-      "field": "transcription",
-      "status": "not_available"
     },
     {
       "id": "met-77197",
@@ -4847,11 +4752,6 @@
       "status": "not_available"
     },
     {
-      "id": "mia-118190",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
       "id": "mia-116755",
       "field": "transcription",
       "status": "not_available"
@@ -4935,11 +4835,6 @@
       "id": "colbase-tnm-TB-1625",
       "field": "context",
       "status": "no_reviewed_work_specific_context"
-    },
-    {
-      "id": "met-45384",
-      "field": "transcription",
-      "status": "not_available"
     },
     {
       "id": "colbase-tnm-TB-1340",
@@ -5267,11 +5162,6 @@
       "status": "not_recorded"
     },
     {
-      "id": "colbase-tnm-TB-1401",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
       "id": "colbase-tnm-TB-1410",
       "field": "transcription",
       "status": "not_available"
@@ -5310,11 +5200,6 @@
       "id": "colbase-tnm-TB-1569",
       "field": "date",
       "status": "not_recorded"
-    },
-    {
-      "id": "colbase-tnm-TB-1575",
-      "field": "transcription",
-      "status": "not_available"
     },
     {
       "id": "colbase-tnm-TB-1650",
@@ -5722,11 +5607,6 @@
       "status": "no_reviewed_work_specific_context"
     },
     {
-      "id": "colbase-tnm-TB-1234",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
       "id": "colbase-tnm-TB-885",
       "field": "context",
       "status": "no_reviewed_work_specific_context"
@@ -5758,12 +5638,19 @@
   "reconciledReadingScopes": {
     "artwork_main_body_excerpt": 232,
     "artwork_main_body_transcription": 38,
+    "identified_copy_source_reference_not_object_transcription": 1,
+    "identified_poem_reference_not_object_transcription": 3,
     "literary_reference_excerpt_not_object_transcription": 15,
-    "literary_reference_not_object_transcription": 1,
-    "museum_translation_paraphrase_not_object_transcription": 34
+    "literary_reference_not_object_transcription": 2,
+    "main_text": 11,
+    "museum_partial_inscription": 3,
+    "museum_translation_paraphrase_not_object_transcription": 36,
+    "same_letter_published_text_reference": 1,
+    "same_object_image_and_classical_text_user_approved": 1,
+    "same_object_reference_with_user_approved_two_character_completion": 1
   },
-  "readableCalligraphy": 767,
-  "missingCalligraphyReading": 100,
+  "readableCalligraphy": 791,
+  "missingCalligraphyReading": 76,
   "fullLibraryEditorialRevision": "2026-11-12",
   "fullLibraryEditorialWorks": 1056,
   "libraryIncludingAnnualOnly": {
@@ -5776,11 +5663,23 @@
     "authoritativeLooking": 2694,
     "omittedLooking": 0,
     "transcriptions": {
-      "source_verified": 508,
-      "reference_verified": 321,
-      "not_available": 100
+      "source_verified": 519,
+      "reference_verified": 334,
+      "not_available": 76
     },
-    "readableCalligraphy": 829,
-    "missingCalligraphyReading": 100
+    "readableCalligraphy": 853,
+    "missingCalligraphyReading": 76
+  },
+  "researchDeltaVerification": {
+    "baseCommit": "284ae898e628199136b836dfd1d17e6b8ec8a9c1",
+    "changedWorks": 24,
+    "historicalVerifiedEvidenceRecords": 7486,
+    "verifiedNewSourceRecords": 26,
+    "literalText": 20,
+    "explicitGlyphNormalization": 1,
+    "explicitBilingualReference": 2,
+    "citedLiteraryReference": 1,
+    "annualWorksChanged": 0,
+    "historicalEvidenceReverified": false
   }
 }

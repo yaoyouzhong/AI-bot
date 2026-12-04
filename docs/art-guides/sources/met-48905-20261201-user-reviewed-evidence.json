@@ -1,0 +1,17 @@
+{
+  "id": "met-48905",
+  "accession": "1989.363.80",
+  "dimensions": "18.3 × 53.7厘米",
+  "museumUrl": "https://www.metmuseum.org/art/collection/search/48905",
+  "verifiedOn": "2026-12-01",
+  "scope": "same_object_reference_with_user_approved_two_character_completion",
+  "referenceText": "頹齡未擬出人間，暫憩招提得少閒。\n積雨林中成一水，浮雲江上失三山。\n宗門密義差能會，色界紛華了不關。\n堅臥石床深竹裏，卻忘衰晚病蹣跚。",
+  "explanation": "同件图版（18.3×53.7 cm、金笺、大都会）参考释文54字；第六句开头原缺两字，2026-12-01 用户提出并审定采用「色界」，与上句佛教语境相符，为审定补字，非馆方释文或独立原图逐字校核。款为病栖长干僧舍一首，周天球（参考）。",
+  "sources": [
+    "https://m.zitiewang.com/shufa/zhou6414.htm"
+  ],
+  "originalImageTranscriptionVerified": false,
+  "partialReferenceText": "頹齡未擬出人間，暫憩招提得少閒。\n積雨林中成一水，浮雲江上失三山。\n宗門密義差能會，□□紛華了不關。\n堅臥石床深竹裏，卻忘衰晚病蹣跚。",
+  "userDecision": "色界？／就这么定了，差不离了",
+  "priorEvidenceSha256": "13eb4ba9e5985ea1f8dcaa0aaa597dea335e3056dbd2834e8607fe4de14e2687"
+}

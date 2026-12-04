@@ -167,9 +167,10 @@ internal sealed class GalleryBrowserForm : Form
             var guide=page.Guide;_title.Text=string.IsNullOrWhiteSpace(guide?.Title)?page.Work.Title:guide.Title;
             _metadata.Text=string.Join(" · ",new[]{guide?.Author??page.Work.Author,guide?.Period,guide?.Museum,original is null?"标准预览":$"高清原图 {original.Width}×{original.Height}"}.Where(s=>!string.IsNullOrWhiteSpace(s)));
             _image.SetImage(bitmap);bitmap=null;_displayedWork=identity;_displayedFrame=frame;_image.Visible=true;_imageState.Visible=false;
-            _reading["简介"].Text=guide is null?"此图库尚未提供作品简介。":string.Join(Environment.NewLine+Environment.NewLine,new[]{guide.Brief,guide.Overview}.Where(s=>!string.IsNullOrWhiteSpace(s)));
+            _reading["简介"].Text=ArtGuideDisplay.Introduction(guide?.Brief,guide?.Overview);
             _reading["欣赏提示"].Text=string.IsNullOrWhiteSpace(guide?.Looking)?"此作品暂无已核实的欣赏提示。":guide.Looking;
-            _reading["原文"].Text=string.IsNullOrWhiteSpace(guide?.Transcription)?"此作品暂无已核实原文。":guide.Transcription+(string.IsNullOrWhiteSpace(guide.Explanation)?"":Environment.NewLine+Environment.NewLine+guide.Explanation);
+            string originalChapter=ArtGuideDisplay.Original(guide?.Title,guide?.Transcription,guide?.Explanation);
+            if(_reading["原文"].Text!=originalChapter)_reading["原文"].Text=originalChapter;
             UpdateNavigation();
         }catch(OperationCanceledException){}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException) {

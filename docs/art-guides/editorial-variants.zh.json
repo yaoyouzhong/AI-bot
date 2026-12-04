@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "works": {
+    "colbase-tnm-TB-1234": {
+      "displayNote": "核读附记：《石雪瀨》第二句：墨迹作「滿地」，万历三十七年沈氏梅居刊本作「滿池」。",
+      "scope": "single_line_variant_not_transcription",
+      "references": [
+        {
+          "url": "https://image.tnm.jp/image/1024/E0073948.jpg",
+          "locator": "东京国立博物馆原作影像 E0073948，《石雪瀨》第二句",
+          "reading": "滿地"
+        },
+        {
+          "url": "https://www.shidianguji.com/zh/book/NA13389/chapter/1m596f0oj204m",
+          "locator": "万历三十七年（1609）沈氏梅居刊《刻莫廷韓遺槁》卷八，图 21/28（页面 ID 7642593968287186982），《石雪瀨》第二句",
+          "reading": "滿池"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/6/60/四庫全書存目叢書集部188冊.pdf#page=499",
+          "locator": "《石秀齋集》卷十第4葉（PDF第499页）",
+          "reading": "滿地"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "workId": "mia:2013.29.984",
+  "objectId": 118190,
+  "checkedOn": "2026-12-03",
+  "museumUrl": "https://collections.artsmia.org/art/118190",
+  "metadataUrl": "https://raw.githubusercontent.com/artsmia/collection/main/objects/118/118190.json",
+  "imageUrl": "https://2.api.artsmia.org/full/118190.jpg",
+  "imageSha256": "2d5aca70ae788df0c6fe8cf552c07c9ab22a1cd73dcca92fa9404b2204fbb82f",
+  "imageDimensions": [
+    5326,
+    2993
+  ],
+  "referenceUrl": "https://www.shidianguji.com/zh/book/JP002003/chapter/1lxz89dlzz2ur",
+  "referenceLocator": "Collected works, volume 22, reply to Sokyu Shihou, second letter",
+  "referenceText": "得書，玆知足下清勝，何喜加之？祇值歲云莫矣，援笙作鳳鳴，可謂高尚哉。吾家猫兒怕此聲爲甚，足下豈以渠輩爲玉面耶？古昔三代時大蜡尚且迎之，不敢忽説。伏請足下謹勿逆其心哉。承惠二河淹魚，可謂厚惠也。它容面謝，不備。",
+  "method": "same letter confirmed by visual comparison of museum original and published reference text",
+  "notes": "与明尼阿波利斯艺术博物馆馆藏号 2013.29.984 的高清墨迹逐行比较，确认《徂徠集》卷二十二〈復爽鳩子方〉第二封为同一封书札，所述岁末、援笙及家猫畏声等内容吻合。此处采用公开古籍刊本参考文字，保留古籍电子文本可能存在的 OCR 异字及原件款识差异，不冒充馆方释文或逐字墨迹定稿。",
+  "approval": "User acknowledged proposed reference entry at 2026-12-03 06:22 UTC"
+}

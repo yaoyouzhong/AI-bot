@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "language": "zh-CN",
   "edition": "full-2026-10-08",
-  "originalTextsRevision": "2026-11-12",
+  "originalTextsRevision": "2026-12-03",
   "status": "preview_only",
   "works": [
     {
@@ -126497,7 +126497,12 @@
         "accession": "13.100.94"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "met_partial_inscription_36003_20261202",
+        "scope": "museum_partial_inscription",
+        "text": "疎林纖月發孤光，香雨溟濛點石牀。漏有蓮花醒客夢，風吹山果落僧房。三珠寳樹秋含露，五品封槐夜有霜。鶴馭淳令難可接，玉膏煙囗思茫茫。\n岩嶤香閣散清陰，寂歴空山秋草深。月照松杉迷碧殿，風廻鐘磬出珠林。樹邊細若無生息，燈下常觀不染心。夜靜毫端覩光囗，拈花一咲動微吟。",
+        "explanation": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：少林寺之二，錄似際泰世兄政。阮大鋮 馆方中文著录为佚名仿阮大铖，署款不证明真迹。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -126521,6 +126526,17 @@
           "snapshot": "sources/met-36003.json",
           "evidenceSha256": "e91ba04b7657e1ff3346068992847c83c38008a872595d9a2f9dbd6662ebd29c",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_partial_inscription_36003_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/36003",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：少林寺之二，錄似際泰世兄政。阮大鋮 馆方中文著录为佚名仿阮大铖，署款不证明真迹。",
+          "checkedOn": "2026-12-02",
+          "scope": "museum_partial_inscription",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-36003-20261202-partial-museum-inscription-evidence.json",
+          "evidenceSha256": "3e3be56bc3dc27edfe152525b7056ba2a7460fe774f9ccee9f6ebc071a383694"
         }
       ],
       "coverage": {
@@ -126541,7 +126557,13 @@
         "sourceHasContext": false,
         "transcriptionCandidateRecords": 0,
         "originalDate": "",
-        "originalMedium": "Folding fan mounted as an album leaf; ink on gold paper"
+        "originalMedium": "Folding fan mounted as an album leaf; ink on gold paper",
+        "partialMuseumInscription": {
+          "text": "疎林纖月發孤光，香雨溟濛點石牀。漏有蓮花醒客夢，風吹山果落僧房。三珠寳樹秋含露，五品封槐夜有霜。鶴馭淳令難可接，玉膏煙囗思茫茫。\n岩嶤香閣散清陰，寂歴空山秋草深。月照松杉迷碧殿，風廻鐘磬出珠林。樹邊細若無生息，燈下常觀不染心。夜靜毫端覩光囗，拈花一咲動微吟。",
+          "url": "https://www.metmuseum.org/art/collection/search/36003",
+          "checkedOn": "2026-12-02",
+          "missingCharacters": 2
+        }
       },
       "fullLibraryReview": {
         "checkedOn": "2026-11-11",
@@ -129277,7 +129299,12 @@
         "accession": "13.100.56"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_48876_20261202",
+        "scope": "main_text",
+        "text": "獨坐茆簷靜，澄懷道味長。年光付書卷，幽事續爐香。\n日出鳥鳥樂，雨收花竹涼。蕭閒習成懶，不是寡迎將。\n溽暑夜不寐，涼風初解圍。起看星漢動，坐久語音稀。\n殘月耿猶在，流螢忽自飛。一聲何處鶴，露下欲沾衣。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：三橋文彭書於停雲館中。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -129301,6 +129328,17 @@
           "snapshot": "sources/met-48876.json",
           "evidenceSha256": "e92f0c6fae13d248992f3a6bcc069d043f327e2b366e1af494f4eb142b4d1642",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_48876_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/48876",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：三橋文彭書於停雲館中。",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-48876-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "ef5940a83939fe28be0bf41df49b76b0f8525d794cfe728f7cc109685f739f15"
         }
       ],
       "coverage": {
@@ -129739,7 +129777,12 @@
         "accession": "1989.363.80"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "zhou_bingqi_user_review_20261201",
+        "scope": "same_object_reference_with_user_approved_two_character_completion",
+        "text": "頹齡未擬出人間，暫憩招提得少閒。\n積雨林中成一水，浮雲江上失三山。\n宗門密義差能會，色界紛華了不關。\n堅臥石床深竹裏，卻忘衰晚病蹣跚。",
+        "explanation": "同件图版（18.3×53.7 cm、金笺、大都会）参考释文54字；第六句开头原缺两字，2026-12-01 用户提出并审定采用「色界」，与上句佛教语境相符，为审定补字，非馆方释文或独立原图逐字校核。款为病栖长干僧舍一首，周天球（参考）。",
+        "checkedOn": "2026-12-01"
       },
       "sources": [
         {
@@ -129763,6 +129806,28 @@
           "snapshot": "sources/met-48905.json",
           "evidenceSha256": "ba05af95158bceb904c1416d525181c07d56012ef280354c1ece2a94bf095b68",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "zhou_bingqi_partial_20261201",
+          "url": "https://m.zitiewang.com/shufa/zhou6414.htm",
+          "publisher": "字帖网同件图版释文",
+          "locator": "同件图版（18.3×53.7 cm、金笺、大都会）参考释文，56 字仅有 54 字；第六句开头两字未辨，保留缺字标记，原图逐字校核尚未完成。款为病栖长干僧舍一首，周天球（参考）。不计入完整覆盖。",
+          "checkedOn": "2026-12-01",
+          "scope": "same_object_partial_reference_not_complete",
+          "method": "same_work_partial_reference_comparison",
+          "snapshot": "sources/met-48905-20261201-original-evidence.json",
+          "evidenceSha256": "13eb4ba9e5985ea1f8dcaa0aaa597dea335e3056dbd2834e8607fe4de14e2687"
+        },
+        {
+          "id": "zhou_bingqi_user_review_20261201",
+          "url": "https://m.zitiewang.com/shufa/zhou6414.htm",
+          "publisher": "字帖网同件图版释文；用户审定补字",
+          "locator": "同件图版（18.3×53.7 cm、金笺、大都会）参考释文54字；第六句开头原缺两字，2026-12-01 用户提出并审定采用「色界」，与上句佛教语境相符，为审定补字，非馆方释文或独立原图逐字校核。款为病栖长干僧舍一首，周天球（参考）。",
+          "checkedOn": "2026-12-01",
+          "scope": "same_object_reference_with_user_approved_two_character_completion",
+          "method": "same_work_reference_with_explicit_user_editorial_review",
+          "snapshot": "sources/met-48905-20261201-user-reviewed-evidence.json",
+          "evidenceSha256": "d0bf3705c6cc2a94ff1c5cc3b2551c2c59ed7711ff5aa49e1cebf6214856c1f4"
         }
       ],
       "coverage": {
@@ -129781,9 +129846,15 @@
       },
       "research": {
         "sourceHasContext": false,
-        "transcriptionCandidateRecords": 0,
+        "transcriptionCandidateRecords": 1,
         "originalDate": "",
-        "originalMedium": "Folding fan mounted as an album leaf; ink on gold-flecked paper"
+        "originalMedium": "Folding fan mounted as an album leaf; ink on gold-flecked paper",
+        "partialReference": {
+          "sourceId": "zhou_bingqi_partial_20261201",
+          "text": "頹齡未擬出人間，暫憩招提得少閒。\n積雨林中成一水，浮雲江上失三山。\n宗門密義差能會，□□紛華了不關。\n堅臥石床深竹裏，卻忘衰晚病蹣跚。",
+          "explanation": "同件图版（18.3×53.7 cm、金笺、大都会）参考释文，56 字仅有 54 字；第六句开头两字未辨，保留缺字标记，原图逐字校核尚未完成。款为病栖长干僧舍一首，周天球（参考）。不计入完整覆盖。",
+          "checkedOn": "2026-12-01"
+        }
       },
       "fullLibraryReview": {
         "checkedOn": "2026-11-11",
@@ -131209,7 +131280,12 @@
         "accession": "13.100.76"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_chen_jiru_inscription_20261202",
+        "scope": "main_text",
+        "text": "草香邨塢近，山轉寺門斜。\n啼鳥醫春夢，遊絲釣落花。\n細尋雷後笋，輕焙火前茶。\n須供無緣達，開軒候小車。",
+        "explanation": "大都会博物馆同件作品的 Signatures, Inscriptions, and Markings 标签页明确载有完整正文和作者款识，用户于2026-12-02提供页面截图并指明馆录网址，保留馆方原读「須供無緣達，開軒候小車」。主文40字；款识另计。馆方题名五绝与正文八句五律不一致，按正文记录，不改原馆题名。 似長倩[范允臨]詞兄正。陳繼儒",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -131233,6 +131309,17 @@
           "snapshot": "sources/met-48963.json",
           "evidenceSha256": "305c65a316563c673da46a8a8a46bd406378d1d6e59280bf2e602106600be3f4",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_chen_jiru_inscription_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/48963",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品的 Signatures, Inscriptions, and Markings 标签页明确载有完整正文和作者款识，用户于2026-12-02提供页面截图并指明馆录网址，保留馆方原读「須供無緣達，開軒候小車」。主文40字；款识另计。馆方题名五绝与正文八句五律不一致，按正文记录，不改原馆题名。 似長倩[范允臨]詞兄正。陳繼儒",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_user_provided_screenshot_visual_review",
+          "snapshot": "sources/met-48963-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "dff16f1b07bef2b282286f8c5a2953dca59e96fb417654c5f78b74a01b973134"
         }
       ],
       "coverage": {
@@ -131371,7 +131458,12 @@
         "accession": "1989.363.107"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "met_partial_inscription_48965_20261202",
+        "scope": "museum_partial_inscription",
+        "text": "秋思無邊一雁呼，中流壁立片雲孤。接天山色全收楚，動地濤聲半入無。江東魚龍爭出沒，星懸樓閣乍虛無。扣舷不敢成高詠，囗恐鮫人夜泛珠。",
+        "explanation": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：次小孤山作。應陽為維之先生書。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -131395,6 +131487,17 @@
           "snapshot": "sources/met-48965.json",
           "evidenceSha256": "588e9b45866ed6f344ab9a637843edf6ebe0ae44a70a41e25803bc8e575bd1c9",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_partial_inscription_48965_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/48965",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：次小孤山作。應陽為維之先生書。",
+          "checkedOn": "2026-12-02",
+          "scope": "museum_partial_inscription",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-48965-20261202-partial-museum-inscription-evidence.json",
+          "evidenceSha256": "296f63f2623da976d20df38071704f70194d09f37ed8d9f6d4aeaf981b01394b"
         }
       ],
       "coverage": {
@@ -131415,7 +131518,13 @@
         "sourceHasContext": false,
         "transcriptionCandidateRecords": 0,
         "originalDate": "",
-        "originalMedium": "Folding fan mounted as an album leaf; ink on gold-flecked paper"
+        "originalMedium": "Folding fan mounted as an album leaf; ink on gold-flecked paper",
+        "partialMuseumInscription": {
+          "text": "秋思無邊一雁呼，中流壁立片雲孤。接天山色全收楚，動地濤聲半入無。江東魚龍爭出沒，星懸樓閣乍虛無。扣舷不敢成高詠，囗恐鮫人夜泛珠。",
+          "url": "https://www.metmuseum.org/art/collection/search/48965",
+          "checkedOn": "2026-12-02",
+          "missingCharacters": 1
+        }
       },
       "fullLibraryReview": {
         "checkedOn": "2026-11-11",
@@ -131671,7 +131780,12 @@
         "accession": "1989.363.113"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_49015_20261202",
+        "scope": "main_text",
+        "text": "梧桐葉落雁初歸，迢遞無因寄遠衣。月照石泉金點冷，鳳酣蕭管玉聲微。\n佳人力忤秋風外，蕩子從征夢寐稀。遙望戍樓天欲曉，滿城鼕鼓白雲飛。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：似汝受年詞兄。之麟",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -131695,6 +131809,17 @@
           "snapshot": "sources/met-49015.json",
           "evidenceSha256": "b405d363e628ac609ca7cf85c66767a6faaf7a59f11a3e430f08e6339b02d1f5",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_49015_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/49015",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：似汝受年詞兄。之麟",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-49015-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "4bf65c6217158d51bdb57ab23e8e08aed1e3a77a52e57b7879fae8128a6298ea"
         }
       ],
       "coverage": {
@@ -131981,7 +132106,12 @@
         "accession": "1989.363.121"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "ni_chiping_reference_20261201",
+        "scope": "identified_poem_reference_not_object_transcription",
+        "text": "長原浩浩暢如鋪，可有培塿一個無。\n剩欲千金購鳥語，堪將萬馬擬松呼。\n靈文杜甫防蔥肆，朝服王戎負酒壚。\n徒爾風塵徒爾老，修人豈必勝侏儒。",
+        "explanation": "《倪文贞集》（四库全书本）诗集卷下《茌平道中》完整七律参考。翁万戈《顾洛阜原藏中国历代书画名迹考释》目录列《自书茌平道中诗》扇；大都会同一旧藏馆方记录及同尺寸作品目录（16.8×47.9 cm）相符。尚未逐字核定此扇墨迹及题款，古籍版本异文、字形与款识待原图核对；不把参考诗文标为墨迹原文。",
+        "checkedOn": "2026-12-01"
       },
       "sources": [
         {
@@ -132005,6 +132135,17 @@
           "snapshot": "sources/met-49043.json",
           "evidenceSha256": "7795235d9506226ea38b1fa699fdd215e0af4c8ccca7cce3d1b501d88937fb92",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "ni_chiping_reference_20261201",
+          "url": "https://zh.wikisource.org/zh-hant/倪文貞集_(四庫全書本)/詩集卷下",
+          "publisher": "《倪文贞集》诗集卷下",
+          "locator": "《倪文贞集》（四库全书本）诗集卷下《茌平道中》完整七律参考。翁万戈《顾洛阜原藏中国历代书画名迹考释》目录列《自书茌平道中诗》扇；大都会同一旧藏馆方记录及同尺寸作品目录（16.8×47.9 cm）相符。尚未逐字核定此扇墨迹及题款，古籍版本异文、字形与款识待原图核对；不把参考诗文标为墨迹原文。",
+          "checkedOn": "2026-12-01",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "method": "identified_poem_and_same_work_catalogue_comparison",
+          "snapshot": "sources/met-49043-20261201-original-evidence.json",
+          "evidenceSha256": "2e5b279cb3373684b878e89f87f1867b8ee67598a9e9fcfd4d188e6d42748a7e"
         }
       ],
       "coverage": {
@@ -132167,7 +132308,12 @@
         "accession": "13.100.52"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_49097_20261202",
+        "scope": "main_text",
+        "text": "春禽睨脫隔花聞，啓事山公善屬文。當世何人歌白雪，故鄉偏我附青雲。\n戴逞紫府懸魚佩，橐筆黃麻橫草勲。堂饌莫辭歡甚得，清通名譽不如君。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。 款识一字馆方存疑，正文完整。 款识：贈雪堂子為文山(止?)詞兄。陳名夏",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -132191,6 +132337,17 @@
           "snapshot": "sources/met-49097.json",
           "evidenceSha256": "300d2d4342fb18d31d4bf7bfc101c728173fbddf98d820b129fcc95ec9fb239f",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_49097_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/49097",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。 款识一字馆方存疑，正文完整。 款识：贈雪堂子為文山(止?)詞兄。陳名夏",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-49097-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "0ba288e1657543d80b3b57d9a727bc8799e3aba152954c248b659f2faab3b311"
         }
       ],
       "coverage": {
@@ -144957,7 +145114,12 @@
         "accession": "TB-1616"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "jiangren_user_review_20261202",
+        "scope": "same_object_image_and_classical_text_user_approved",
+        "text": "得見來禽與青李，笑呼張丈喚殷兄。",
+        "explanation": "館藏同件合攝圖與使用者共同辨識並審定；上聯出自蘇軾《次韻米黻二王書跋尾二首》其一，下聯出自白居易《歲日家宴戲示弟侄等兼呈張侍御二十八丈殷判官二十三兄》；方回另有「閒呼」句，本次據圖及使用者審定取「笑呼」。僅錄正文，不稱館方正式釋文。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -144981,6 +145143,17 @@
           "snapshot": "sources/colbase-tnm-TB-1616.json",
           "evidenceSha256": "3f94189f36f83f84ef287ca43df90b804dea8afe5a15df1493d50f1dc88dede6",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "jiangren_user_review_20261202",
+          "url": "https://online.bunka.go.jp/heritages/detail/486115",
+          "publisher": "Tokyo National Museum / classical texts / user-reviewed reading",
+          "locator": "館藏同件合攝圖與使用者共同辨識並審定；上聯出自蘇軾《次韻米黻二王書跋尾二首》其一，下聯出自白居易《歲日家宴戲示弟侄等兼呈張侍御二十八丈殷判官二十三兄》；方回另有「閒呼」句，本次據圖及使用者審定取「笑呼」。僅錄正文，不稱館方正式釋文。",
+          "checkedOn": "2026-12-02",
+          "scope": "same_object_image_and_classical_text_user_approved",
+          "method": "official_object_image_and_classical_text_comparison_with_user_editorial_review",
+          "snapshot": "sources/colbase-tnm-TB-1616-20261202-user-reviewed-evidence.json",
+          "evidenceSha256": "6c84bfe9c1bc25b33351767e1629928fc71bb110a76bda3d61ecc57ed77ca22d"
         }
       ],
       "coverage": {
@@ -147201,7 +147374,12 @@
         "accession": "13.100.46"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_35976_20261202",
+        "scope": "main_text",
+        "text": "深隱雲林靜，何須負郭田。圖書從塞屋，雞犬亦登僊。\n釀酒尋黃朮，修琴借業錢。閑過武夷洞，來上釣魚船。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：書似子翁大詞壇正。查士標 馆方为佚名仿作，所署书家为查士标，不据款改归属。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -147225,6 +147403,17 @@
           "snapshot": "sources/met-35976.json",
           "evidenceSha256": "67bf587a7010053aac529fe6118201d81566bb9fdb72bc0764c23e4176a8ea43",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_35976_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/35976",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：書似子翁大詞壇正。查士標 馆方为佚名仿作，所署书家为查士标，不据款改归属。",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-35976-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "8a36cd2eb7f65310593114308c69891a0a74cbd7a73464d8b7ee0494d11262b2"
         }
       ],
       "coverage": {
@@ -147271,7 +147460,12 @@
         "accession": "13.100.54"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_35980_20261202",
+        "scope": "main_text",
+        "text": "擬唐率更歐陽詢書\n貞觀六年仲夏中旬初，偶詰蘭若諸家書，徧得看尋，可以頓醒滯思。如甚嘉妙，可為興歎耳。因書敘於其後。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：已丑夏五月為孝先年家翁丈。王鐸 馆方为佚名仿作，所署书家为王铎，不据款改归属。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -147295,6 +147489,17 @@
           "snapshot": "sources/met-35980.json",
           "evidenceSha256": "b86c6385751625970069081f6fd9a4ca7dbe46eb575dbd297cab9d0c6f2b3e41",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_35980_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/35980",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：已丑夏五月為孝先年家翁丈。王鐸 馆方为佚名仿作，所署书家为王铎，不据款改归属。",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-35980-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "5ec0ef4e6874a1bbe0d80a6c286737a4df183f7724ebeea2b2b7e281b6a6728a"
         }
       ],
       "coverage": {
@@ -147341,7 +147546,12 @@
         "accession": "13.100.58"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_35982_20261202",
+        "scope": "main_text",
+        "text": "元辰對雪憶京華，銀燭珠簾上相家。沙裏積深齊赤舃，閣中飛下映黃麻。\n宮門白似千重月，苑樹寒添一夕花。郢曲從來人寡和，春風況是隔天涯。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：元日對雪，奉寄袁相公作，呈汝直契兄請正。王穉登 馆方为佚名仿作，所署书家为王穉登，不据款改归属。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -147365,6 +147575,17 @@
           "snapshot": "sources/met-35982.json",
           "evidenceSha256": "c2820666a290167b49984fd1748d3ebb240be9f78a605d74cb15b7c099f9390b",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_35982_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/35982",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：元日對雪，奉寄袁相公作，呈汝直契兄請正。王穉登 馆方为佚名仿作，所署书家为王穉登，不据款改归属。",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-35982-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "b2033c5baf8d4301b52d8bb5e36fb176785ed86b89875e5028d50e08fb732eff"
         }
       ],
       "coverage": {
@@ -147503,7 +147724,12 @@
         "accession": "13.100.78"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_35991_20261202",
+        "scope": "main_text",
+        "text": "擬哥艷曲媚山梅，雪禁多時春漸催。\n病裏若再他寂寞，倩誰留待病除開。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：洪綬似憲子社兄教之。 馆方为佚名仿作，所署书家为陈洪绶，不据款改归属。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -147527,6 +147753,17 @@
           "snapshot": "sources/met-35991.json",
           "evidenceSha256": "d55686500a5a77c3246622d9e8552e1df6f5a096c311f499c810faf3132bada8",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_35991_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/35991",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：洪綬似憲子社兄教之。 馆方为佚名仿作，所署书家为陈洪绶，不据款改归属。",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-35991-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "67773f6883d1863643f6998f8a4120ce41640748a29b092cbc522aa81ac24d07"
         }
       ],
       "coverage": {
@@ -147573,7 +147810,12 @@
         "accession": "13.100.66"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_45784_20261202",
+        "scope": "main_text",
+        "text": "月滿長安雪未消，分明銀海瀉秋濤。光迷萬馬璚珂亂，勢壓雙龍玉闕高。\n曙色漸分鳷鵲觀，凝寒猶在鷫鸘袍。負薪亦有禠饑者，願得君王發漢廒。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：徵明 馆方为佚名仿作，所署书家为文徵明，不据款改归属。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -147597,6 +147839,17 @@
           "snapshot": "sources/met-45784.json",
           "evidenceSha256": "bb7a211a7855225bdb46dc12f938e36fda5cf1f8acfdce6b051495e9339691c9",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_45784_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/45784",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：徵明 馆方为佚名仿作，所署书家为文徵明，不据款改归属。",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-45784-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "f5470cd18ffce2932369284094f32795479092bea6d7094361ee1acf21b12f91"
         }
       ],
       "coverage": {
@@ -147643,7 +147896,12 @@
         "accession": "13.100.62"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "met_partial_inscription_45814_20261202",
+        "scope": "museum_partial_inscription",
+        "text": "遊子戀清暉，舟師謔高浪。水宿濟前湍，蓐食淩囗囗。雲帆詫多奇，霞石非一狀。龍性已難馴，鷗機彌囗蕩。靈妃曳翠旗，川石搴消帳。蒼茫天地殊，囗洞風濤壯。安流伯禹功，長嘯囗夷放。昔人已摧穨，宇宙空俯仰。感往不復朝，追來胡弗畼。總囗萬壑巔，振衣三島上。波美戰勝賢，薜蘿遙在望。",
+        "explanation": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：雅宜山人寵",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -147667,6 +147925,28 @@
           "snapshot": "sources/met-45814.json",
           "evidenceSha256": "c4fd19a3fdb04dd9458bc860ce7c5fedb0f58235fe85231ca3fdcde0359de421",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "met_inscription_45814_20261202",
+          "url": "https://digitalarchive.npm.gov.tw/Collection/Detail/2845?dep=P",
+          "publisher": "National Palace Museum / The Metropolitan Museum of Art",
+          "locator": "完整诗文参见台北故宫同一诗篇，馆方仿作原文有缺字及异读。 台北故宫藏王宠本人《遊包山詩》册（故書000638，1520年）第三首，完整原诗供参考；Met 同件仿作馆录保留六缺字以及不同字形，如淩、川石、消帳、長嘯、摧穨、波美。台北故宫题跋认为「傾洞」应作「澒洞」，此处原样保留其馆载正文；非逐字墨迹验证。 款识：雅宜山人寵 馆方为佚名仿作，所署书家为王宠，不据款改归属。",
+          "checkedOn": "2026-12-02",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "method": "cross_museum_identified_poem_reference",
+          "snapshot": "sources/met-45814-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "24e3610a0c4fec412a3bf35ec4e5e92f33b47e5a2d36c66d4424c34a7e9997ea"
+        },
+        {
+          "id": "met_partial_inscription_45814_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/45814",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：雅宜山人寵",
+          "checkedOn": "2026-12-02",
+          "scope": "museum_partial_inscription",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-45814-20261202-partial-museum-inscription-evidence.json",
+          "evidenceSha256": "9e9dcdd293d52044a62442844334153eb952b30c02bde831b4e9bd6755acb3d3"
         }
       ],
       "coverage": {
@@ -147687,7 +147967,21 @@
         "sourceHasContext": false,
         "transcriptionCandidateRecords": 0,
         "originalDate": "16th century or later",
-        "originalMedium": "Folding fan mounted as an album leaf; ink on paper"
+        "originalMedium": "Folding fan mounted as an album leaf; ink on paper",
+        "partialMuseumInscription": {
+          "text": "遊子戀清暉，舟師謔高浪。水宿濟前湍，蓐食淩囗囗。雲帆詫多奇，霞石非一狀。龍性已難馴，鷗機彌囗蕩。靈妃曳翠旗，川石搴消帳。蒼茫天地殊，囗洞風濤壯。安流伯禹功，長嘯囗夷放。昔人已摧穨，宇宙空俯仰。感往不復朝，追來胡弗畼。總囗萬壑巔，振衣三島上。波美戰勝賢，薜蘿遙在望。",
+          "url": "https://www.metmuseum.org/art/collection/search/45814",
+          "checkedOn": "2026-12-02",
+          "missingCharacters": 6
+        },
+        "identifiedPoemReference": {
+          "status": "reference_verified",
+          "sourceId": "met_inscription_45814_20261202",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "text": "遊子戀清暉，舟師謔高浪。水宿濟前湍，蓐食凌窮嶂。\n雲帆詫多奇，霞石非一狀。龍性已難馴，鷗機彌怳蕩。\n靈妃曳翠旗，川后搴綃帳。蒼茫天地殊，傾洞風濤壯。\n安流伯禹功，長肅鴟夷放。昔人已摧頹，宇宙空俯仰。\n感往不復朝，追來胡弗畼。總繞萬壑巔，振衣三島上。\n彼美戰勝賢，薜蘿遙在望。",
+          "explanation": "完整诗文参见台北故宫同一诗篇，馆方仿作原文有缺字及异读。 台北故宫藏王宠本人《遊包山詩》册（故書000638，1520年）第三首，完整原诗供参考；Met 同件仿作馆录保留六缺字以及不同字形，如淩、川石、消帳、長嘯、摧穨、波美。台北故宫题跋认为「傾洞」应作「澒洞」，此处原样保留其馆载正文；非逐字墨迹验证。 款识：雅宜山人寵 馆方为佚名仿作，所署书家为王宠，不据款改归属。",
+          "checkedOn": "2026-12-02"
+        }
       },
       "fullLibraryReview": {
         "checkedOn": "2026-11-11",
@@ -147713,7 +148007,12 @@
         "accession": "13.100.80"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "zhou_guanxiang_reference_20261201",
+        "scope": "identified_poem_reference_not_object_transcription",
+        "text": "城上高臺半切雲，平臨睥睨送斜曛。\n西山曲抱神京紫，北斗中懸帝座文。\n晚色千門雙杵動，空天萬里片鴻分。\n黃金已改當年築，彩筆何須太史聞。",
+        "explanation": "古籍所载周天球《观象台作》诗本参考，非此扇墨迹逐字核定。同件图版（17.5×54.0 cm、金笺、大都会）释文第二句作早臨、斜醺，第六句作胡月，第七句作己；《明诗正声》卷十三电子文本第六句作胡天，末字作閒，尚须原图核对。保留馆方明清佚名仿周天球属性，署款不证明真迹。",
+        "checkedOn": "2026-12-01"
       },
       "sources": [
         {
@@ -147737,6 +148036,17 @@
           "snapshot": "sources/met-48906.json",
           "evidenceSha256": "97d1482d9ff9bb7e1ddede7ceb3a36d80c1ce82679ff8a34ea4fc5cb08c80ae6",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "zhou_guanxiang_reference_20261201",
+          "url": "https://zh.wikisource.org/zh-hans/六藝之一錄_(四庫全書本)/卷390",
+          "publisher": "《六艺之一录》卷390《周幼海诗草》；同件图版释文对照",
+          "locator": "古籍所载周天球《观象台作》诗本参考，非此扇墨迹逐字核定。同件图版（17.5×54.0 cm、金笺、大都会）释文第二句作早臨、斜醺，第六句作胡月，第七句作己；《明诗正声》卷十三电子文本第六句作胡天，末字作閒，尚须原图核对。保留馆方明清佚名仿周天球属性，署款不证明真迹。",
+          "checkedOn": "2026-12-01",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "method": "identified_poem_and_same_work_reference_comparison",
+          "snapshot": "sources/met-48906-20261201-original-evidence.json",
+          "evidenceSha256": "9225b8265d09a974c2217acde7c052b6034262a8c1009c4c14ddb93297315d41"
         }
       ],
       "coverage": {
@@ -150686,7 +150996,12 @@
         "accession": "TB-1542"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "tnm_wu_20261201",
+        "scope": "main_text",
+        "text": "天馬出斿囊弓執矢，淵魚共樂微雨夕陰。",
+        "explanation": "馆方公布完整正文；日文通行字形嚢、楽归并为传统汉字囊、樂，仅录正文。",
+        "checkedOn": "2026-12-01"
       },
       "sources": [
         {
@@ -150710,6 +151025,17 @@
           "snapshot": "sources/full-20261111-r2-artplatform-gojp-tb1542.txt",
           "evidenceSha256": "5f5d0ead494729a5278df00515b7ec994819a208ca5c0b43dd3a073c234df536",
           "method": "official_page_web_reader"
+        },
+        {
+          "id": "tnm_wu_20261201",
+          "url": "https://www.tnm.jp/modules/rblog/index.php/1/2024/02/02/wuchangshuo1/?bclm=1800850208",
+          "publisher": "东京国立博物馆",
+          "locator": "馆方2024-02-02专题文章读作天馬出斿嚢弓執矢、淵魚共楽微雨夕陰；TB-1542，1917年，七十四岁集石鼓文字。",
+          "checkedOn": "2026-12-01",
+          "scope": "main_text",
+          "method": "official_publication_reading_review",
+          "snapshot": "sources/colbase-tnm-TB-1542-20261201-original-evidence.json",
+          "evidenceSha256": "3e1b20c235d880fb38442179a95eaf041494a6d7e08e8e930525676485fb2c98"
         }
       ],
       "coverage": {
@@ -155669,7 +155995,13 @@
         "accession": "2015.300.245"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "text": "池大雅答复青木夙夜来信，称一两日内寄出对方所请的画作，欣闻对方获得珍稀古镜，并提及前日曾等待对方来访。\n\nEnglish reference (paraphrase): Taiga acknowledges Shōemon’s letter, promises to dispatch a requested painting shortly, expresses relief at the acquisition of a rare mirror, and recalls waiting for a visit two days earlier.",
+        "explanation": "依据原收藏机构 Burke Foundation 英文图录译文整理的内容参考；中英文均为独立概述，非墨迹逐字原文。正式英文译文见来源。原作字形尚未逐字核定。",
+        "scope": "museum_translation_paraphrase_not_object_transcription",
+        "checkedOn": "2026-11-30",
+        "sourceId": "burke_english_catalogue_20261130",
+        "imageEvidence": []
       },
       "sources": [
         {
@@ -155693,6 +156025,17 @@
           "snapshot": "sources/met-671037.json",
           "evidenceSha256": "306bad1a53cc463d582291b4435683156b252f4a5c93330fc2d295c5cebddfb6",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "burke_english_catalogue_20261130",
+          "url": "https://burkecollection.org/catalogue/535-letter-addressed-to-sh%C5%8Demon-yo-sh%C5%8Demon-also-known-as-aoki-shukuya-d",
+          "publisher": "Mary and Jackson Burke Foundation",
+          "locator": "Art through a Lifetime, vol. I, catalogue entry 535; Additional details / Text",
+          "checkedOn": "2026-11-30",
+          "scope": "museum_translation",
+          "method": "exact_original_collection_catalogue_english_translation_review_and_met_identity_match",
+          "snapshot": "sources/met-671037-burke-20261130.json",
+          "evidenceSha256": "085c5b5dedbba6353f39612744420302471cc8c9804f86b4a25a3ca83ef50648"
         }
       ],
       "coverage": {
@@ -155739,7 +156082,13 @@
         "accession": "2015.300.247"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "text": "池大雅向伊藤华冈问安，称自己近来患病，现已完成名为 Kyūjo 的画作，为延误致歉；提到大年（韩天寿）已归，接下来可着手画扇，并答应应请再画一面。信末署六月十一日，附言向华冈夫人交代将安排华冈赴京都。背面另有收发人款。\n\nEnglish reference (paraphrase): Taiga apologizes for a delay after illness and reports that his painting Kyūjo is finished. He mentions Dainen’s return and plans further fan paintings. The letter is dated the eleventh day of month six; a postscript concerns arrangements for Kakō’s Kyoto trip, and an address appears on the reverse.",
+        "explanation": "依据原收藏机构 Burke Foundation 英文图录译文整理的内容参考；中英文均为独立概述，非墨迹逐字原文。正式英文译文见来源。原作字形尚未逐字核定。",
+        "scope": "museum_translation_paraphrase_not_object_transcription",
+        "checkedOn": "2026-11-30",
+        "sourceId": "burke_english_catalogue_20261130",
+        "imageEvidence": []
       },
       "sources": [
         {
@@ -155763,6 +156112,17 @@
           "snapshot": "sources/met-671039.json",
           "evidenceSha256": "be75d709761eaac51274b89ff3dc8ef75f5a43b7c2dfc22e991512a471e04e45",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "burke_english_catalogue_20261130",
+          "url": "https://burkecollection.org/catalogue/537-letter-addressed-to-it%C5%8D-kak%C5%8D",
+          "publisher": "Mary and Jackson Burke Foundation",
+          "locator": "Art through a Lifetime, vol. I, catalogue entry 537; Additional details / Text",
+          "checkedOn": "2026-11-30",
+          "scope": "museum_translation",
+          "method": "exact_original_collection_catalogue_english_translation_review_and_met_identity_match",
+          "snapshot": "sources/met-671039-burke-20261130.json",
+          "evidenceSha256": "6f55cc16fd85bb676e8e729de092d46d226b620aa1a0caebaf4533105ea67f6f"
         }
       ],
       "coverage": {
@@ -165752,7 +166112,12 @@
         "accession": "2013.29.984"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "sorai_collection_vol22_reference_20261203",
+        "scope": "same_letter_published_text_reference",
+        "text": "得書，玆知足下清勝，何喜加之？祇值歲云莫矣，援笙作鳳鳴，可謂高尚哉。吾家猫兒怕此聲爲甚，足下豈以渠輩爲玉面耶？古昔三代時大蜡尚且迎之，不敢忽説。伏請足下謹勿逆其心哉。承惠二河淹魚，可謂厚惠也。它容面謝，不備。",
+        "explanation": "与明尼阿波利斯艺术博物馆馆藏号 2013.29.984 的高清墨迹逐行比较，确认《徂徠集》卷二十二〈復爽鳩子方〉第二封为同一封书札，所述岁末、援笙及家猫畏声等内容吻合。此处采用公开古籍刊本参考文字，保留古籍电子文本可能存在的 OCR 异字及原件款识差异，不冒充馆方释文或逐字墨迹定稿。",
+        "checkedOn": "2026-12-03"
       },
       "sources": [
         {
@@ -165776,6 +166141,17 @@
           "snapshot": "sources/mia-118190.json",
           "evidenceSha256": "50bd74e89fbd431e541221c0aacee680c789aa839058a0295227ce3eb47cced5",
           "method": "exact_museum_record_and_reviewed_object_evidence"
+        },
+        {
+          "id": "sorai_collection_vol22_reference_20261203",
+          "url": "https://www.shidianguji.com/zh/book/JP002003/chapter/1lxz89dlzz2ur",
+          "publisher": "Shidian Guji",
+          "locator": "与明尼阿波利斯艺术博物馆馆藏号 2013.29.984 的高清墨迹逐行比较，确认《徂徠集》卷二十二〈復爽鳩子方〉第二封为同一封书札，所述岁末、援笙及家猫畏声等内容吻合。此处采用公开古籍刊本参考文字，保留古籍电子文本可能存在的 OCR 异字及原件款识差异，不冒充馆方释文或逐字墨迹定稿。",
+          "checkedOn": "2026-12-03",
+          "scope": "same_letter_published_text_reference",
+          "method": "published_text_and_museum_original_visual_comparison",
+          "snapshot": "sources/mia-118190-20261203-reference-evidence.json",
+          "evidenceSha256": "42cc460af14235f2982a13a399e3c2dac769572c52b990798d9ea98941b3e089"
         }
       ],
       "coverage": {
@@ -171949,7 +172325,12 @@
         "accession": "1989.363.93"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "source_verified",
+        "sourceId": "met_inscription_45384_20261202",
+        "scope": "main_text",
+        "text": "蓬戶深深江雨多，扁帆若個下煙波。\n白雲不斷青山在，幾月山中住薜蘿。",
+        "explanation": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。 馆方同时发布 Joseph Scheier-Dolberg 英译。 款识：屠隆",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -171984,6 +172365,17 @@
           "checkedOn": "2026-10-11",
           "method": "retained_web_tool_full_object_page",
           "locator": "met-45384"
+        },
+        {
+          "id": "met_inscription_45384_20261202",
+          "url": "https://www.metmuseum.org/art/collection/search/45384",
+          "publisher": "The Metropolitan Museum of Art",
+          "locator": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。 馆方同时发布 Joseph Scheier-Dolberg 英译。 款识：屠隆",
+          "checkedOn": "2026-12-02",
+          "scope": "main_text",
+          "method": "official_museum_inscription_tab_html_review",
+          "snapshot": "sources/met-45384-20261202-museum-inscription-evidence.json",
+          "evidenceSha256": "9e396e8f481b183bc18e26414d0b8dba8d70039a450ad138e0164a14f58bfd98"
         }
       ],
       "coverage": {
@@ -192311,7 +192703,12 @@
         "accession": "TB-1401"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "npm_xiaoyuan_reference_20261202",
+        "scope": "identified_copy_source_reference_not_object_transcription",
+        "text": "僕近脩小園子。殊佳。致菓雜藥。深可致懷也。儻因行往。希見。比二處動靜故一一。常患馳情。散騎癰轉利。慶慰。姊故諸惡。反側。永嘉慰奉集。欣憙無喻。餘可耳。得華直疏。故爾諸惡不差。懸憂。順何似未復。慶等近消息。懸心。君並何為耶。此猶未得盡集。理行大尅。遲此無喻。",
+        "explanation": "台北故宫《淳化祖帖（七）晉王羲之書小園帖》著录全文，用户确认用作王铎临帖参考。东京国立博物馆1639年《临右军帖》是节录和异写的临作，不等同王羲之完整原帖，未逐字核定王铎墨迹。2013年《王铎书法类编·临王羲之王献之1》第12页同件图版经视觉核对一致；薛龙春讲座四帖拼临例为另一件作品，已排除。",
+        "checkedOn": "2026-12-02"
       },
       "sources": [
         {
@@ -192339,6 +192736,17 @@
           "method": "retained_official_snapshot_full_description_review",
           "originalAcquiredOn": null,
           "dateEvidence": "使用已保存的馆方快照；本轮日期为核验日，不冒称首次获取日。"
+        },
+        {
+          "id": "npm_xiaoyuan_reference_20261202",
+          "url": "https://digitalarchive.npm.gov.tw/Collection/Detail/20695?dep=P",
+          "publisher": "National Palace Museum",
+          "locator": "台北故宫《淳化祖帖（七）晉王羲之書小園帖》著录全文，用户确认用作王铎临帖参考。东京国立博物馆1639年《临右军帖》是节录和异写的临作，不等同王羲之完整原帖，未逐字核定王铎墨迹。2013年《王铎书法类编·临王羲之王献之1》第12页同件图版经视觉核对一致；薛龙春讲座四帖拼临例为另一件作品，已排除。",
+          "checkedOn": "2026-12-02",
+          "scope": "identified_copy_source_reference_not_object_transcription",
+          "method": "identified_copy_source_with_same_object_image_comparison",
+          "snapshot": "sources/colbase-tnm-TB-1401-20261202-reference-evidence.json",
+          "evidenceSha256": "fbc4f908cfcb82853717992cbe4839d5b1c837f62174797b58cd556966d89e0e"
         }
       ],
       "coverage": {
@@ -194119,7 +194527,12 @@
         "accession": "TB-1575"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "ni_shanxing_20261201",
+        "scope": "identified_poem_reference_not_object_transcription",
+        "text": "橋影如長練，肥蛙侮瘦駒。\n十山則一水，東佛而西屠。\n竹倩雲為客，花囚蝶作俘。\n風傳糟氣好，幸有杖頭蚨。",
+        "explanation": "《倪文貞集》诗集卷上《山行即事》诗本参考，非墨迹逐字原文。同件图版参考显示第五句花（雲）存疑，第六句「因」与「囚」异，第七句「壚頭」与「風傳」异，末句作「何處得三蚨」。待原图逐字确认。",
+        "checkedOn": "2026-12-01"
       },
       "sources": [
         {
@@ -194147,6 +194560,17 @@
           "method": "retained_official_snapshot_full_description_review",
           "originalAcquiredOn": null,
           "dateEvidence": "使用已保存的馆方快照；本轮日期为核验日，不冒称首次获取日。"
+        },
+        {
+          "id": "ni_shanxing_20261201",
+          "url": "https://sf.tiptop.cn/mingjia/mingqing/2020-04-26/671.html",
+          "publisher": "集大家书法（同件图版释文参考）",
+          "locator": "同件图版161×46.3cm、东京国立博物馆藏，与官方资料一致；诗集原文：https://zh.wikisource.org/zh-hant/倪文貞集_(四庫全書本)/全覽2",
+          "checkedOn": "2026-12-01",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "method": "identified_poem_and_same_work_reference_comparison",
+          "snapshot": "sources/colbase-tnm-TB-1575-20261201-original-evidence.json",
+          "evidenceSha256": "c7b3d8445c8316bed362776fe8836cc0c7d8256fb54451386b57682efe4e00c6"
         }
       ],
       "coverage": {
@@ -219675,14 +220099,21 @@
       "museum": "东京国立博物馆",
       "period": "明代 16世纪",
       "brief": "莫是龙是松江文人，与董其昌交往密切，以书法见长。这件《山居杂赋》卷采用草书，可沿连续行气观看连断和重心变化，再回到局部比较笔画的速度与力度。",
-      "overview": "莫是龙是松江文人，与董其昌交往密切，以书法见长。这件《山居杂赋》卷采用草书，可沿连续行气观看连断和重心变化，再回到局部比较笔画的速度与力度。\n\n年代：明代 16世纪",
+      "overview": "莫是龙是松江文人，与董其昌交往密切，以书法见长。这件《山居杂赋》卷采用草书，可沿连续行气观看连断和重心变化，再回到局部比较笔画的速度与力度。\n\n年代：明代 16世纪\n\n核读附记：《石雪瀨》第二句：墨迹作「滿地」，万历三十七年沈氏梅居刊本作「滿池」。",
       "looking": "馆方记载莫是龙与董其昌交谊深厚，时人称其小楷精工、行草豪逸。可把松江文人交往和对不同书体的评价，作为阅读《山居杂赋》书卷的作者背景。",
       "facts": {
         "date": "明代 16世纪",
         "accession": "TB-1234"
       },
       "transcription": {
-        "status": "not_available"
+        "status": "reference_verified",
+        "sourceId": "literature_shixiuzhaiji",
+        "composition": "山居雜詠為顧玄言作二十二首（選八首）",
+        "text": "莫是龍《山居雜詠為顧玄言作二十二首》選八首\n（古籍參考校讀稿，題名據詩集）\n\n《顧令公祠》\n仰止千載人，棲遲五湖長。\n恍坐琴堂清，依然衆山響。\n\n《龍谷關》\n闔門藹真氣，險壑接幽麓。\n日夕樵蘇還，人語應空谷。\n\n《迴賞寮》\n吟眺興不極，迴賞有餘音。\n顧此巖壑美，一往情彌深。\n\n《蒼松障》\n翠微何處深，望入蒼松障。\n風疏雲不飛，閒墮人衣上。\n\n《沃亭》\n紅亭結水上，四面開芙蕖。\n群籟落巖際，坐令清聽虛。\n\n《修竹圃》\n修竹緣清渠，空山足蕭爽。\n不入清風林，安知隔塵鞅。\n\n《蔭界》\n投足蓮花界，息身祇樹林。\n慈雲一片色，大地萬重陰。\n\n《石雪瀨》\n一夜鳴山雨，滿地生澗花。\n坐餘深竹冷，清淺弄平沙。",
+        "explanation": "八首均据《石秀斋集》卷十第3、4叶（《四库全书存目丛书》集部188册495页）比对墨迹。逐首题名来自诗集，非原卷题字；个别草书异体尚待精校，此为参考原文，不作馆方释文。石雪瀨第二句墨迹与本刻本作「滿地」，1609年沈氏梅居刊本作「滿池」。",
+        "checkedOn": "2026-11-27",
+        "scope": "literary_reference_not_object_transcription",
+        "imageEvidence": []
       },
       "sources": [
         {
@@ -219710,6 +220141,18 @@
           "method": "retained_official_snapshot_full_description_review",
           "originalAcquiredOn": null,
           "dateEvidence": "使用已保存的馆方快照；本轮日期为核验日，不冒称首次获取日。"
+        },
+        {
+          "id": "literature_shixiuzhaiji",
+          "url": "https://commons.wikimedia.org/wiki/File:四庫全書存目叢書集部188冊.pdf",
+          "dataUrl": "https://upload.wikimedia.org/wikipedia/commons/6/60/四庫全書存目叢書集部188冊.pdf#page=499",
+          "publisher": "《四庫全書存目叢書》影印本／Wikimedia Commons",
+          "accessed": "2026-11-27",
+          "method": "downloaded_facsimile_manual_review",
+          "snapshot": "sources/TB-1234-shixiuzhaiji-20261127.txt",
+          "evidenceSha256": "2e7a845f66965d4c6471b6dad3b6c6f005af2ae309e4d7487050596aa86e68fb",
+          "scope": "identified_composition_reference_text",
+          "locator": "集部188册495页（PDF第499页），石秀齋集卷十第3、4葉"
         }
       ],
       "coverage": {
