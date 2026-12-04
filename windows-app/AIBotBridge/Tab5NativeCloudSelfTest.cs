@@ -60,8 +60,16 @@ internal static class Tab5NativeCloudSelfTest
             "empty optional agent turn accepted");
         Require(Progress((_, _) => Task.FromResult(Decode("Co8BChESDxoNEgRzYW1lMgVuZXdlcgo3CiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESDxoNEgRzYW1lMgVvbGRlcgpBCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESGRoXEgVvdGhlcjIOb2xkZXIgZGlzdGluY3Q="))) == "older distinct\n\nnewer",
             "agent identity deduplicates across optional turn presence");
-        foreach (var malformed in new[] { "CikKJwoKbm90LWEtdXVpZBIZGhcSCGJhZC10dXJuMgttdXN0IHJlamVjdA==", "Ch0KGxIZGhQSBWtub3duMgttdXN0IHJlamVjdKIBAA==", "CgkKBxIFOgCiAQA=" })
+        foreach (var malformed in new[] { "CikKJwoKbm90LWEtdXVpZBIZGhcSCGJhZC10dXJuMgttdXN0IHJlamVjdA==" })
             Reject(() => Tab5NativeCloud.ParseProgressPage(Decode(malformed)));
+        // Newer envelopes must not poison the remaining independent history rows.
+        Require(Progress((_, _) => Task.FromResult(Decode("CrcBCg8SDToB/6IBB2lnbm9yZWQKJxIlGhoSBW1peGVkIgIIATINZG8gbm90IGV4cG9zZaIBBmZ1dHVyZQonEiUaGxIGbWl4ZWQyIgIIATINZG8gbm90IGV4cG9zZToGb3BhcXVlCiISIKIBHRobEgZoaWRkZW4iAggBMg1kbyBub3QgZXhwb3NlCgQSAhgBCigSJhokEgpjb21tZW50YXJ5IgIIATISdmlzaWJsZSBjb21tZW50YXJ5"))) == "visible commentary",
+            "unknown or ambiguous item envelopes skipped; later valid commentary retained");
+        Require(Progress((_, _) => Task.FromResult(Decode("Co0BCg8SDToB/6IBB2lnbm9yZWQKJxIlGhoSBW1peGVkIgIIATINZG8gbm90IGV4cG9zZaIBBmZ1dHVyZQonEiUaGxIGbWl4ZWQyIgIIATINZG8gbm90IGV4cG9zZToGb3BhcXVlCiISIKIBHRobEgZoaWRkZW4iAggBMg1kbyBub3QgZXhwb3NlCgQSAhgB"))) is null,
+            "ambiguous-only page contributes no visible text");
+        Require(Tab5NativeCloud.ParseProgressPage(Decode("Ch0KGxIZGhQSBWtub3duMgttdXN0IHJlamVjdKIBAA==")).Messages.Count == 0, "ambiguous row never contributes text");
+        Require(Tab5NativeCloud.ParseProgressPage(Decode("CgkKBxIFOgCiAQA=")).Messages.Count == 0, "ambiguous row never contributes text");
+        Require(Tab5NativeCloud.ParseProgressPage(Decode("CkwKSgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEiIaDhIDYmFkMgd2aXNpYmxlOhAKDmNvbW1hbmQgc2VjcmV0")).Messages.Count == 0, "ambiguous row never contributes text");
         Reject(() => Tab5NativeCloud.ParseProgressPage(new byte[Tab5NativeCloud.MaximumBytes + 1]));
 
         calls = 0;
@@ -89,7 +97,7 @@ internal static class Tab5NativeCloudSelfTest
             Require(Tab5NativeCloud.ReadProgressAsync(thread, (_, token) => Task.FromCanceled<byte[]>(token), canceled.Token)
                 .GetAwaiter().GetResult() is null, "shared deadline ends optional progress");
         }
-        foreach (var malformed in new[] { "CjEKLwokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgcaBRIDYmFk", "CjQKMgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgoaCBIDYmFkMgH/", "CkwKSgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEiIaDhIDYmFkMgd2aXNpYmxlOhAKDmNvbW1hbmQgc2VjcmV0", "CjsKOQokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEhEaDxIDYmFkMgNvbmUyA3R3bw==", "CowDCioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoA" })
+        foreach (var malformed in new[] { "CjEKLwokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgcaBRIDYmFk", "CjQKMgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgoaCBIDYmFkMgH/", "CjsKOQokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEhEaDxIDYmFkMgNvbmUyA3R3bw==", "CowDCioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoA" })
             Reject(() => Tab5NativeCloud.ParseProgressPage(Decode(malformed)));
         Reject(() => Tab5NativeCloud.ParseProgressPage(new byte[] {10,0,18,129,8}.Concat(new byte[1025]).ToArray()));
         Require(Tab5NativeCloud.CleanProgress("\u0001first\r\nsecond\rthird\tline") == "first\nsecond\nthird\tline", "newlines survive control cleanup");

@@ -91,9 +91,19 @@ final class MacTab5NativeCloudTests: XCTestCase {
         XCTAssertEqual(try MacTab5NativeCloud.readProgress(thread) { _ in
             Data(base64Encoded: "Co8BChESDxoNEgRzYW1lMgVuZXdlcgo3CiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESDxoNEgRzYW1lMgVvbGRlcgpBCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESGRoXEgVvdGhlcjIOb2xkZXIgZGlzdGluY3Q=")!
         }, "older distinct\n\nnewer")
-        for malformed in ["CikKJwoKbm90LWEtdXVpZBIZGhcSCGJhZC10dXJuMgttdXN0IHJlamVjdA==", "Ch0KGxIZGhQSBWtub3duMgttdXN0IHJlamVjdKIBAA==", "CgkKBxIFOgCiAQA="] {
+        for malformed in ["CikKJwoKbm90LWEtdXVpZBIZGhcSCGJhZC10dXJuMgttdXN0IHJlamVjdA=="] {
             XCTAssertThrowsError(try MacTab5NativeCloud.parseProgressPage(Data(base64Encoded: malformed)!))
         }
+        // Newer envelopes must not poison the remaining independent history rows.
+        XCTAssertEqual(try MacTab5NativeCloud.readProgress(thread) { _ in
+            Data(base64Encoded: "CrcBCg8SDToB/6IBB2lnbm9yZWQKJxIlGhoSBW1peGVkIgIIATINZG8gbm90IGV4cG9zZaIBBmZ1dHVyZQonEiUaGxIGbWl4ZWQyIgIIATINZG8gbm90IGV4cG9zZToGb3BhcXVlCiISIKIBHRobEgZoaWRkZW4iAggBMg1kbyBub3QgZXhwb3NlCgQSAhgBCigSJhokEgpjb21tZW50YXJ5IgIIATISdmlzaWJsZSBjb21tZW50YXJ5")!
+        }, "visible commentary")
+        XCTAssertNil(try MacTab5NativeCloud.readProgress(thread) { _ in
+            Data(base64Encoded: "Co0BCg8SDToB/6IBB2lnbm9yZWQKJxIlGhoSBW1peGVkIgIIATINZG8gbm90IGV4cG9zZaIBBmZ1dHVyZQonEiUaGxIGbWl4ZWQyIgIIATINZG8gbm90IGV4cG9zZToGb3BhcXVlCiISIKIBHRobEgZoaWRkZW4iAggBMg1kbyBub3QgZXhwb3NlCgQSAhgB")!
+        })
+        XCTAssertTrue(try MacTab5NativeCloud.parseProgressPage(Data(base64Encoded: "Ch0KGxIZGhQSBWtub3duMgttdXN0IHJlamVjdKIBAA==")!).messages.isEmpty)
+        XCTAssertTrue(try MacTab5NativeCloud.parseProgressPage(Data(base64Encoded: "CgkKBxIFOgCiAQA=")!).messages.isEmpty)
+        XCTAssertTrue(try MacTab5NativeCloud.parseProgressPage(Data(base64Encoded: "CkwKSgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEiIaDhIDYmFkMgd2aXNpYmxlOhAKDmNvbW1hbmQgc2VjcmV0")!).messages.isEmpty)
         XCTAssertThrowsError(try MacTab5NativeCloud.parseProgressPage(
             Data(repeating: 0, count: MacTab5NativeCloud.maximumBytes + 1)))
 
@@ -125,7 +135,7 @@ final class MacTab5NativeCloudTests: XCTestCase {
         XCTAssertThrowsError(try MacTab5NativeCloud.readProgress(thread) { _ in throw MacNativeCloudFailure.authentication }) { error in
             guard case MacNativeCloudFailure.authentication = error else { return XCTFail("Expected account purge") }
         }
-        for malformed in ["CjEKLwokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgcaBRIDYmFk", "CjQKMgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgoaCBIDYmFkMgH/", "CkwKSgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEiIaDhIDYmFkMgd2aXNpYmxlOhAKDmNvbW1hbmQgc2VjcmV0", "CjsKOQokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEhEaDxIDYmFkMgNvbmUyA3R3bw==", "CowDCioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoA"] {
+        for malformed in ["CjEKLwokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgcaBRIDYmFk", "CjQKMgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgoaCBIDYmFkMgH/", "CjsKOQokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEhEaDxIDYmFkMgNvbmUyA3R3bw==", "CowDCioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoACioKJDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMRICCgAKKgokMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDExEgIKAAoqCiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTESAgoA"] {
             XCTAssertThrowsError(try MacTab5NativeCloud.parseProgressPage(Data(base64Encoded: malformed)!))
         }
         XCTAssertThrowsError(try MacTab5NativeCloud.parseProgressPage(Data([10,0,18,129,8]) + Data(repeating: 0, count: 1025)))

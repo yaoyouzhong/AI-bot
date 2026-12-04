@@ -127,11 +127,11 @@ enum MacTab5NativeCloud {
         var messages: [ProgressMessage] = []
         for raw in try Proto.rows(payload, limit: 8) {
             let entry = try Proto.read(raw), itemFields = try Proto.read(Proto.bytes(entry, 2))
-            let variants = itemFields.filter { (1...19).contains($0.tag) }
-            guard variants.count <= 1, variants.allSatisfy({ $0.kind == 2 }),
-                  variants.isEmpty || itemFields.count == 1 else { throw MacNativeCloudFailure.packet }
-            guard let item = variants.first, item.tag == 3 else { continue }
-            // Other item variants need neither identity nor content decoding.
+            // History rows are independent. Skip opaque or ambiguous oneof envelopes
+            // without interpreting nested content. Only an unambiguous AgentMessage
+            // can contribute text; structural page/field limits still fail closed.
+            guard itemFields.count == 1, let item = itemFields.first,
+                  item.tag == 3, item.kind == 2 else { continue }
             let turn = try Proto.text(entry, 1, optional: true)
             guard turn.isEmpty || UUID(uuidString: turn) != nil else { throw MacNativeCloudFailure.packet }
             let agent = try Proto.read(item.data), id = try Proto.text(agent, 2)

@@ -152,13 +152,13 @@ internal static class Tab5NativeCloud
         {
             var entry = Proto.Read(raw);
             var item = Proto.Read(Proto.Bytes(entry, 2));
-            var variants = item.Where(f => f.Tag is >= 1 and <= 19).ToArray();
-            if (variants.Length > 1 || variants.Any(f => f.Kind != 2) ||
-                variants.Length != 0 && item.Count != 1) throw new IOException("Ambiguous cloud item");
-            if (variants.Length == 0 || variants[0].Tag != 3) continue; // do not parse other item identities or content
+            // History rows are independent. Skip opaque or ambiguous oneof envelopes
+            // without interpreting any nested content; never promote extra/unknown
+            // fields to assistant text. Structural page/field limits still fail closed.
+            if (item.Count != 1 || item[0].Tag != 3 || item[0].Kind != 2) continue;
             string turn = Proto.Text(entry, 1, optional: true);
             if (turn.Length != 0 && !Guid.TryParseExact(turn, "D", out _)) throw new IOException("Invalid progress turn");
-            var agent = Proto.Read(variants[0].Data);
+            var agent = Proto.Read(item[0].Data);
             string id = Proto.Text(agent, 2);
             if (id.Length == 0 || Encoding.UTF8.GetByteCount(id) > 512) throw new IOException("Invalid progress identity");
             string? text = CleanProgress(Proto.Text(agent, 6));
