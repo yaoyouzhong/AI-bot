@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "checkedOn": "2026-10-12",
-  "originalTextsRevision": "2026-11-12",
-  "catalogSha256": "5eca04546475135ff865ed132e510e905794d3534bcb7e6db1722b4591b70f44",
-  "verifiedEvidenceRecords": 7486,
+  "originalTextsRevision": "2026-11-30",
+  "catalogSha256": "cad19e7d2ad969442733cd93d15a05ed53e4ff0542cb5f9a16cb56b2c78e275f",
+  "verifiedEvidenceRecords": 7488,
   "totalWorks": 2632,
   "categories": {
     "calligraphy": 867,
@@ -17,8 +17,8 @@
   "omittedLooking": 0,
   "transcriptions": {
     "source_verified": 508,
-    "reference_verified": 259,
-    "not_available": 100
+    "reference_verified": 262,
+    "not_available": 97
   },
   "sourcesByKind": {
     "artic": 9,
@@ -33,7 +33,7 @@
   "missingFields": {
     "context": 972,
     "date": 71,
-    "transcription": 100
+    "transcription": 97
   },
   "gaps": [
     {
@@ -4632,16 +4632,6 @@
       "status": "no_reviewed_work_specific_context"
     },
     {
-      "id": "met-671037",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
-      "id": "met-671039",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
       "id": "met-77197",
       "field": "context",
       "status": "no_reviewed_work_specific_context"
@@ -5722,11 +5712,6 @@
       "status": "no_reviewed_work_specific_context"
     },
     {
-      "id": "colbase-tnm-TB-1234",
-      "field": "transcription",
-      "status": "not_available"
-    },
-    {
       "id": "colbase-tnm-TB-885",
       "field": "context",
       "status": "no_reviewed_work_specific_context"
@@ -5760,10 +5745,10 @@
     "artwork_main_body_transcription": 38,
     "literary_reference_excerpt_not_object_transcription": 15,
     "literary_reference_not_object_transcription": 1,
-    "museum_translation_paraphrase_not_object_transcription": 34
+    "museum_translation_paraphrase_not_object_transcription": 36
   },
-  "readableCalligraphy": 767,
-  "missingCalligraphyReading": 100,
+  "readableCalligraphy": 770,
+  "missingCalligraphyReading": 97,
   "fullLibraryEditorialRevision": "2026-11-12",
   "fullLibraryEditorialWorks": 1056,
   "libraryIncludingAnnualOnly": {
@@ -5777,10 +5762,10 @@
     "omittedLooking": 0,
     "transcriptions": {
       "source_verified": 508,
-      "reference_verified": 321,
-      "not_available": 100
+      "reference_verified": 324,
+      "not_available": 97
     },
-    "readableCalligraphy": 829,
-    "missingCalligraphyReading": 100
+    "readableCalligraphy": 832,
+    "missingCalligraphyReading": 97
   }
 }

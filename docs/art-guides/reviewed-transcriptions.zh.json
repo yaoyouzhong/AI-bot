@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedOn": "2026-10-12",
+  "checkedOn": "2026-11-30",
   "scope": "Museum-checked written bodies and separately labelled literary reference texts. Identified compositions only; signatures, dedications, seals and commentaries are not inferred from common texts.",
   "works": {
     "cma-2003.354": {
@@ -35524,6 +35524,74 @@
           "evidenceSha256": "88293bf26c674465873c2d6aa563b1eda53585c2c8c8b7b081073415550174e9",
           "checkedOn": "2026-11-12",
           "scope": "work_identity_and_museum_image"
+        }
+      ]
+    },
+    "colbase-tnm-TB-1234": {
+      "status": "reference_verified",
+      "sourceId": "literature_shixiuzhaiji",
+      "composition": "山居雜詠為顧玄言作二十二首（選八首）",
+      "text": "莫是龍《山居雜詠為顧玄言作二十二首》選八首\n（古籍參考校讀稿，題名據詩集）\n\n《顧令公祠》\n仰止千載人，棲遲五湖長。\n恍坐琴堂清，依然衆山響。\n\n《龍谷關》\n闔門藹真氣，險壑接幽麓。\n日夕樵蘇還，人語應空谷。\n\n《迴賞寮》\n吟眺興不極，迴賞有餘音。\n顧此巖壑美，一往情彌深。\n\n《蒼松障》\n翠微何處深，望入蒼松障。\n風疏雲不飛，閒墮人衣上。\n\n《沃亭》\n紅亭結水上，四面開芙蕖。\n群籟落巖際，坐令清聽虛。\n\n《修竹圃》\n修竹緣清渠，空山足蕭爽。\n不入清風林，安知隔塵鞅。\n\n《蔭界》\n投足蓮花界，息身祇樹林。\n慈雲一片色，大地萬重陰。\n\n《石雪瀨》\n一夜鳴山雨，滿地生澗花。\n坐餘深竹冷，清淺弄平沙。",
+      "explanation": "八首均据《石秀斋集》卷十第3、4叶（《四库全书存目丛书》集部188册495页）比对墨迹。逐首题名来自诗集，非原卷题字；个别草书异体尚待精校，此为参考原文，不作馆方释文。石雪瀨第二句墨迹与本刻本作「滿地」，1609年沈氏梅居刊本作「滿池」。",
+      "checkedOn": "2026-11-27",
+      "scope": "literary_reference_not_object_transcription",
+      "imageEvidence": [],
+      "sources": [
+        {
+          "id": "literature_shixiuzhaiji",
+          "url": "https://commons.wikimedia.org/wiki/File:四庫全書存目叢書集部188冊.pdf",
+          "dataUrl": "https://upload.wikimedia.org/wikipedia/commons/6/60/四庫全書存目叢書集部188冊.pdf#page=499",
+          "publisher": "《四庫全書存目叢書》影印本／Wikimedia Commons",
+          "accessed": "2026-11-27",
+          "method": "downloaded_facsimile_manual_review",
+          "snapshot": "sources/TB-1234-shixiuzhaiji-20261127.txt",
+          "evidenceSha256": "2e7a845f66965d4c6471b6dad3b6c6f005af2ae309e4d7487050596aa86e68fb",
+          "scope": "identified_composition_reference_text",
+          "locator": "集部188册495页（PDF第499页），石秀齋集卷十第3、4葉"
+        }
+      ]
+    },
+    "met-671037": {
+      "status": "reference_verified",
+      "text": "池大雅答复青木夙夜来信，称一两日内寄出对方所请的画作，欣闻对方获得珍稀古镜，并提及前日曾等待对方来访。\n\nEnglish reference (paraphrase): Taiga acknowledges Shōemon’s letter, promises to dispatch a requested painting shortly, expresses relief at the acquisition of a rare mirror, and recalls waiting for a visit two days earlier.",
+      "explanation": "依据原收藏机构 Burke Foundation 英文图录译文整理的内容参考；中英文均为独立概述，非墨迹逐字原文。正式英文译文见来源。原作字形尚未逐字核定。",
+      "scope": "museum_translation_paraphrase_not_object_transcription",
+      "checkedOn": "2026-11-30",
+      "sourceId": "burke_english_catalogue_20261130",
+      "imageEvidence": [],
+      "sources": [
+        {
+          "id": "burke_english_catalogue_20261130",
+          "url": "https://burkecollection.org/catalogue/535-letter-addressed-to-sh%C5%8Demon-yo-sh%C5%8Demon-also-known-as-aoki-shukuya-d",
+          "publisher": "Mary and Jackson Burke Foundation",
+          "locator": "Art through a Lifetime, vol. I, catalogue entry 535; Additional details / Text",
+          "checkedOn": "2026-11-30",
+          "scope": "museum_translation",
+          "method": "exact_original_collection_catalogue_english_translation_review_and_met_identity_match",
+          "snapshot": "sources/met-671037-burke-20261130.json",
+          "evidenceSha256": "085c5b5dedbba6353f39612744420302471cc8c9804f86b4a25a3ca83ef50648"
+        }
+      ]
+    },
+    "met-671039": {
+      "status": "reference_verified",
+      "text": "池大雅向伊藤华冈问安，称自己近来患病，现已完成名为 Kyūjo 的画作，为延误致歉；提到大年（韩天寿）已归，接下来可着手画扇，并答应应请再画一面。信末署六月十一日，附言向华冈夫人交代将安排华冈赴京都。背面另有收发人款。\n\nEnglish reference (paraphrase): Taiga apologizes for a delay after illness and reports that his painting Kyūjo is finished. He mentions Dainen’s return and plans further fan paintings. The letter is dated the eleventh day of month six; a postscript concerns arrangements for Kakō’s Kyoto trip, and an address appears on the reverse.",
+      "explanation": "依据原收藏机构 Burke Foundation 英文图录译文整理的内容参考；中英文均为独立概述，非墨迹逐字原文。正式英文译文见来源。原作字形尚未逐字核定。",
+      "scope": "museum_translation_paraphrase_not_object_transcription",
+      "checkedOn": "2026-11-30",
+      "sourceId": "burke_english_catalogue_20261130",
+      "imageEvidence": [],
+      "sources": [
+        {
+          "id": "burke_english_catalogue_20261130",
+          "url": "https://burkecollection.org/catalogue/537-letter-addressed-to-it%C5%8D-kak%C5%8D",
+          "publisher": "Mary and Jackson Burke Foundation",
+          "locator": "Art through a Lifetime, vol. I, catalogue entry 537; Additional details / Text",
+          "checkedOn": "2026-11-30",
+          "scope": "museum_translation",
+          "method": "exact_original_collection_catalogue_english_translation_review_and_met_identity_match",
+          "snapshot": "sources/met-671039-burke-20261130.json",
+          "evidenceSha256": "6f55cc16fd85bb676e8e729de092d46d226b620aa1a0caebaf4533105ea67f6f"
         }
       ]
     }
