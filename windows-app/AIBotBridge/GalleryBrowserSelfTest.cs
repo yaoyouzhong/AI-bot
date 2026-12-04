@@ -20,7 +20,7 @@ internal static class GalleryBrowserSelfTest
                     bitmap.Save(Path.Combine(directory,name),ImageFormat.Jpeg);
                 }
                 works.Add(new(id,category,title,author,"https://example.invalid/"+id,"fixture",frames,id,frames));
-                guides.Add(new{id,category,workId=id,title=index==0?title+"（核实中文名）":title,author=index==0?author+"（核实名）":author,period="测试年代",museum="测试藏馆",brief="用于验证浏览界面的测试资料。",overview="简介应与安装包中的作品身份一致，更新后立即重读。",looking=index==1?"":"这是一段已核实内容的测试字段。",
+                guides.Add(new{id,category,workId=id,title=index==0?title+"（核实中文名）":title,author=index==0?author+"（核实名）":author,period="测试年代",museum="测试藏馆",brief="用于验证浏览界面的测试资料。",overview=index==0?"用于验证浏览界面的测试资料。简介应与安装包中的作品身份一致，更新后立即重读。":"简介应与安装包中的作品身份一致，更新后立即重读。",looking=index==1?"":"这是一段已核实内容的测试字段。",
                     transcription=new{status=index==1?"withheld_pending_review":"source_verified",text=new string('文',2000),explanation="仅用于测试完整原文显示。"},sources=new[]{new{id="fixture",url="https://example.invalid/"+id}}});
             }
             File.WriteAllBytes(Path.Combine(directory,"catalog.json"),JsonSerializer.SerializeToUtf8Bytes(works,JsonDefaults.Options));
@@ -119,7 +119,7 @@ internal static class GalleryBrowserSelfTest
             await Wait(()=>browser.PendingLoads==0&&browser.SelectedWorkId is not null);
             Check(Control<ComboBox>("browse-category").SelectedIndex==1,"Default is not calligraphy");Control<ComboBox>("browse-category").SelectedIndex=0;await Wait(()=>browser.PendingLoads==0);
             Check(!Descendants(browser).Any(c=>c.Text.Contains("在 Tab5 查看")),"Unrequested device action present");
-            Control<DateTimePicker>("browse-date").Value=new DateTime(2026,1,1);await Click("browse-find-date");Check(browser.SelectedWorkId=="painting0","Date selection failed");Capture(browser,"painting-reader");
+            Control<DateTimePicker>("browse-date").Value=new DateTime(2026,1,1);await Click("browse-find-date");Check(browser.SelectedWorkId=="painting0","Date selection failed");Check(Control<TextBox>("browse-reading-简介").Text=="用于验证浏览界面的测试资料。简介应与安装包中的作品身份一致，更新后立即重读。","Overview prefix repeated or unique suffix lost");Capture(browser,"painting-reader");
             var stableImage=Control<GalleryImageView>("browse-image");int emptyFrames=0;EventHandler observe=(_,_)=>{if(!stableImage.HasImage)emptyFrames++;};stableImage.ViewChanged+=observe;
             Check(stableImage.ImeMode==ImeMode.Disable&&Control<ListBox>("browse-works").ImeMode==ImeMode.Disable,"Artwork browsing permits IME composition");
             Check(Control<TextBox>("browse-search").ImeMode!=ImeMode.Disable,"Search IME disabled");
@@ -133,6 +133,7 @@ internal static class GalleryBrowserSelfTest
             Control<GalleryImageView>("browse-image").Focus();CommandKey(browser,Keys.Right);await Wait(()=>browser.PendingLoads==0);Check(Control<Label>("browse-page-count").Text=="2 / 2 页","Right key did not turn page");
             Control<ListBox>("browse-works").SelectedIndex=1;await Wait(()=>browser.PendingLoads==0);Check(browser.SelectedWorkId=="painting1"&&!Control<Button>("browse-next-page").Enabled,"Work navigation retained old page");
             var image=Control<GalleryImageView>("browse-image");image.Focus();int singleRevision=image.ImageRevision;CommandKey(browser,Keys.Left);CommandKey(browser,Keys.Right);Check(browser.PendingLoads==0&&image.ImageRevision==singleRevision,"Single page reloaded");image.ZoomAt(3,new(120,80));image.ContextMenuStrip!.Items.Find("browse-fit",false).OfType<ToolStripMenuItem>().Single().PerformClick();Check(image.Zoom==1,"Image menu fit reset failed");
+            Check(Control<TextBox>("browse-reading-简介").Text=="用于验证浏览界面的测试资料。"+Environment.NewLine+Environment.NewLine+"简介应与安装包中的作品身份一致，更新后立即重读。","Independent brief or overview lost");
             Check(Control<TextBox>("browse-reading-原文").Text.Contains("暂无已核实原文"),"Unverified text appeared in UI");
             Control<TextBox>("browse-search").Text="核实中文名";await Wait(()=>browser.PendingLoads==0);Check(Control<ListBox>("browse-works").Items.Count==1&&browser.SelectedWorkId=="painting0","Displayed Chinese title search failed");
             Control<TextBox>("browse-search").Text="核实名";await Wait(()=>browser.PendingLoads==0);Check(Control<ListBox>("browse-works").Items.Count==1,"Displayed Chinese artist search failed");
@@ -162,7 +163,7 @@ internal static class GalleryBrowserSelfTest
                         await Wait(()=>browser.PendingLoads==0);Check(fullEmpty==0&&Control<Label>("browse-page-count").Text=="2 / 2 页","Rapid page turns blanked image or committed stale request");
                         CommandKey(full,Keys.Right);await Wait(()=>browser.PendingLoads==0);Check(Control<Label>("browse-page-count").Text=="1 / 2 页","Fullscreen right boundary did not wrap");CommandKey(full,Keys.Left);await Wait(()=>browser.PendingLoads==0);Check(Control<Label>("browse-page-count").Text=="2 / 2 页"&&full.View.PreviousPage&&full.View.NextPage,"Fullscreen left boundary did not wrap");
                         ((Button)full.Controls.Find("fullscreen-details",true).Single()).PerformClick();
-                        var reader=full.Controls.Find("fullscreen-reading",true).OfType<TabControl>().Single();Check(reader.Visible,"Fullscreen details did not open");CheckReadingKeys(full,"fullscreen",full.View);reader.SelectedIndex=2;
+                        var reader=full.Controls.Find("fullscreen-reading",true).OfType<TabControl>().Single();Check(reader.Visible,"Fullscreen details did not open");Check(full.Controls.Find("fullscreen-reading-简介",true).OfType<TextBox>().Single().Text=="用于验证浏览界面的测试资料。简介应与安装包中的作品身份一致，更新后立即重读。","Fullscreen guide differs from normal reader");CheckReadingKeys(full,"fullscreen",full.View);reader.SelectedIndex=2;
                         Check(full.Controls.Find("fullscreen-reading-原文",true).OfType<TextBox>().Single().Text.StartsWith(new string('文',2000)),"Fullscreen lost original text");Capture(full,"fullscreen-details");
                         CommandKey(full,Keys.Escape);Check(!reader.Visible&&!full.IsDisposed&&full.View.Zoom==1,"Esc should return to same artwork before leaving fullscreen");
                         CommandKey(full,Keys.Left);await Wait(()=>browser.PendingLoads==0);Check(Control<Label>("browse-page-count").Text=="1 / 2 页"&&full.View.HasImage,"Fullscreen left key failed");Capture(full,"fullscreen-navigation");
