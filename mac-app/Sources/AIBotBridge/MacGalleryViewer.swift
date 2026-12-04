@@ -142,7 +142,7 @@ struct MacGalleryPage {
     var metadata: String { [guide["author"] as? String ?? work.author,guide["period"] as? String ?? "",guide["museum"] as? String ?? "",hd ? "高清原图 \(Int(image.size.width))×\(Int(image.size.height))":"标准预览"].filter { !$0.isEmpty }.joined(separator:" · ") }
     var chapters: [String] {
         func joined(_ keys: [String], _ fallback: String) -> String { let parts = keys.compactMap { guide[$0] as? String }.filter { !$0.isEmpty }; return parts.isEmpty ? fallback:parts.joined(separator:"\n\n") }
-        return [joined(["brief","overview"],"此图库尚未提供作品简介。") + "\n\n许可：" + work.license,
+        return [MacArtGuideDisplay.introduction(guide["brief"] as? String,guide["overview"] as? String) + "\n\n许可：" + work.license,
                 joined(["looking"],"此作品暂无已核实的欣赏提示。"), joined(["transcription","explanation"],"此作品暂无已核实原文。")]
     }
 }

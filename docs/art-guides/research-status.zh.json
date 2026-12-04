@@ -8981,7 +8981,7 @@
         "evidenceSha256": "e91ba04b7657e1ff3346068992847c83c38008a872595d9a2f9dbd6662ebd29c",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-36003",
         "url": "https://www.metmuseum.org/art/collection/search/36003",
@@ -9005,14 +9005,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "museum_partial_inscription_user_approved",
+        "reason": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：少林寺之二，錄似際泰世兄政。阮大鋮 馆方中文著录为佚名仿阮大铖，署款不证明真迹。",
+        "nextStep": "Resolve explicit missing glyphs only when reliable evidence becomes available.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 110,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "sourceId": "met_partial_inscription_36003_20261202",
+        "snapshot": "sources/met-36003-20261202-partial-museum-inscription-evidence.json",
+        "evidenceSha256": "3e3be56bc3dc27edfe152525b7056ba2a7460fe774f9ccee9f6ebc071a383694"
       },
       "annualReselection": {
         "status": "research_or_scope_review_required",
@@ -9500,7 +9503,7 @@
         "evidenceSha256": "e92f0c6fae13d248992f3a6bcc069d043f327e2b366e1af494f4eb142b4d1642",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-48876",
         "url": "https://www.metmuseum.org/art/collection/search/48876",
@@ -9524,14 +9527,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：三橋文彭書於停雲館中。",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 80,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_inscription_48876_20261202",
+        "snapshot": "sources/met-48876-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "ef5940a83939fe28be0bf41df49b76b0f8525d794cfe728f7cc109685f739f15"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -9772,7 +9778,7 @@
         "evidenceSha256": "ba05af95158bceb904c1416d525181c07d56012ef280354c1ece2a94bf095b68",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-01",
       "additionalMuseumCheck": {
         "id": "met-48905",
         "url": "https://www.metmuseum.org/art/collection/search/48905",
@@ -9796,14 +9802,25 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "same_object_reference_user_reviewed_completion_pending_image",
+        "reason": "同件图版（18.3×53.7 cm、金笺、大都会）参考释文54字；第六句开头原缺两字，2026-12-01 用户提出并审定采用「色界」，与上句佛教语境相符，为审定补字，非馆方释文或独立原图逐字校核。款为病栖长干僧舍一首，周天球（参考）。",
+        "nextStep": "Independently compare the two user-approved characters with the original image if available.",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "source": {
+          "id": "zhou_bingqi_user_review_20261201",
+          "url": "https://m.zitiewang.com/shufa/zhou6414.htm",
+          "publisher": "字帖网同件图版释文；用户审定补字",
+          "locator": "同件图版（18.3×53.7 cm、金笺、大都会）参考释文54字；第六句开头原缺两字，2026-12-01 用户提出并审定采用「色界」，与上句佛教语境相符，为审定补字，非馆方释文或独立原图逐字校核。款为病栖长干僧舍一首，周天球（参考）。",
+          "checkedOn": "2026-12-01",
+          "scope": "same_object_reference_with_user_approved_two_character_completion",
+          "method": "same_work_reference_with_explicit_user_editorial_review",
+          "snapshot": "sources/met-48905-20261201-user-reviewed-evidence.json",
+          "evidenceSha256": "d0bf3705c6cc2a94ff1c5cc3b2551c2c59ed7711ff5aa49e1cebf6214856c1f4"
+        }
       },
       "annualReselection": {
         "status": "research_or_scope_review_required",
@@ -10447,7 +10464,7 @@
         "evidenceSha256": "305c65a316563c673da46a8a8a46bd406378d1d6e59280bf2e602106600be3f4",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-48963",
         "url": "https://www.metmuseum.org/art/collection/search/48963",
@@ -10471,14 +10488,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品的 Signatures, Inscriptions, and Markings 标签页明确载有完整正文和作者款识，用户于2026-12-02提供页面截图并指明馆录网址，保留馆方原读「須供無緣達，開軒候小車」。主文40字；款识另计。馆方题名五绝与正文八句五律不一致，按正文记录，不改原馆题名。",
+        "nextStep": "Retain museum source and evidence.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 40,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_chen_jiru_inscription_20261202",
+        "snapshot": "sources/met-48963-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "dff16f1b07bef2b282286f8c5a2953dca59e96fb417654c5f78b74a01b973134"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -10560,7 +10580,7 @@
         "evidenceSha256": "588e9b45866ed6f344ab9a637843edf6ebe0ae44a70a41e25803bc8e575bd1c9",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-48965",
         "url": "https://www.metmuseum.org/art/collection/search/48965",
@@ -10584,14 +10604,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "museum_partial_inscription_user_approved",
+        "reason": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：次小孤山作。應陽為維之先生書。",
+        "nextStep": "Resolve explicit missing glyphs only when reliable evidence becomes available.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 55,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_partial_inscription_48965_20261202",
+        "snapshot": "sources/met-48965-20261202-partial-museum-inscription-evidence.json",
+        "evidenceSha256": "296f63f2623da976d20df38071704f70194d09f37ed8d9f6d4aeaf981b01394b"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -10704,7 +10727,7 @@
         "evidenceSha256": "b405d363e628ac609ca7cf85c66767a6faaf7a59f11a3e430f08e6339b02d1f5",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-49015",
         "url": "https://www.metmuseum.org/art/collection/search/49015",
@@ -10728,14 +10751,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：似汝受年詞兄。之麟",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 56,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "sourceId": "met_inscription_49015_20261202",
+        "snapshot": "sources/met-49015-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "4bf65c6217158d51bdb57ab23e8e08aed1e3a77a52e57b7879fae8128a6298ea"
       },
       "annualReselection": {
         "status": "research_or_scope_review_required",
@@ -10863,7 +10889,7 @@
         "evidenceSha256": "7795235d9506226ea38b1fa699fdd215e0af4c8ccca7cce3d1b501d88937fb92",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-01",
       "additionalMuseumCheck": {
         "id": "met-49043",
         "url": "https://www.metmuseum.org/art/collection/search/49043",
@@ -10887,14 +10913,25 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "identified_poem_reference_verified_variants_pending",
+        "reason": "《倪文贞集》（四库全书本）诗集卷下《茌平道中》完整七律参考。翁万戈《顾洛阜原藏中国历代书画名迹考释》目录列《自书茌平道中诗》扇；大都会同一旧藏馆方记录及同尺寸作品目录（16.8×47.9 cm）相符。尚未逐字核定此扇墨迹及题款，古籍版本异文、字形与款识待原图核对；不把参考诗文标为墨迹原文。",
+        "nextStep": "Compare original image and manuscript variants.",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "source": {
+          "id": "ni_chiping_reference_20261201",
+          "url": "https://zh.wikisource.org/zh-hant/倪文貞集_(四庫全書本)/詩集卷下",
+          "publisher": "《倪文贞集》诗集卷下",
+          "locator": "《倪文贞集》（四库全书本）诗集卷下《茌平道中》完整七律参考。翁万戈《顾洛阜原藏中国历代书画名迹考释》目录列《自书茌平道中诗》扇；大都会同一旧藏馆方记录及同尺寸作品目录（16.8×47.9 cm）相符。尚未逐字核定此扇墨迹及题款，古籍版本异文、字形与款识待原图核对；不把参考诗文标为墨迹原文。",
+          "checkedOn": "2026-12-01",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "method": "identified_poem_and_same_work_catalogue_comparison",
+          "snapshot": "sources/met-49043-20261201-original-evidence.json",
+          "evidenceSha256": "2e5b279cb3373684b878e89f87f1867b8ee67598a9e9fcfd4d188e6d42748a7e"
+        }
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -10973,7 +11010,7 @@
         "evidenceSha256": "300d2d4342fb18d31d4bf7bfc101c728173fbddf98d820b129fcc95ec9fb239f",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-49097",
         "url": "https://www.metmuseum.org/art/collection/search/49097",
@@ -10997,14 +11034,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。 款识一字馆方存疑，正文完整。 款识：贈雪堂子為文山(止?)詞兄。陳名夏",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 56,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "sourceId": "met_inscription_49097_20261202",
+        "snapshot": "sources/met-49097-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "0ba288e1657543d80b3b57d9a727bc8799e3aba152954c248b659f2faab3b311"
       },
       "annualReselection": {
         "status": "research_or_scope_review_required",
@@ -14994,7 +15034,7 @@
         "evidenceSha256": "3f94189f36f83f84ef287ca43df90b804dea8afe5a15df1493d50f1dc88dede6",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "imageReviews": [
         {
           "image": "artifacts\\development\\tab5-daily-art\\originals\\colbase-tnm-TB-1616-0.jpg",
@@ -15037,14 +15077,17 @@
         "meibun": null
       },
       "original": {
-        "status": "not_available",
-        "researchState": "image_review_unresolved",
-        "reason": "已核看合摄上下联各七字及梦花题赠、吉罗居士款；若干草字仍未确定，未找到同件完整可靠释文。不以通用七言联替代；所核合摄一图已覆盖两联。",
-        "nextStep": "逐字对照可靠释文与古籍；保留疑字，不以试读或近似句补造。",
+        "status": "reference_verified",
+        "researchState": "user_reviewed_classical_reference_confirmed",
+        "reason": "館藏同件合攝圖與使用者共同辨識並審定；上聯出自蘇軾《次韻米黻二王書跋尾二首》其一，下聯出自白居易《歲日家宴戲示弟侄等兼呈張侍御二十八丈殷判官二十三兄》；方回另有「閒呼」句，本次據圖及使用者審定取「笑呼」。僅錄正文，不稱館方正式釋文。",
+        "nextStep": "Retain evidence; compare an official catalogue transcription if later available.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 14,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "sourceId": "jiangren_user_review_20261202",
+        "snapshot": "sources/colbase-tnm-TB-1616-20261202-user-reviewed-evidence.json",
+        "evidenceSha256": "6c84bfe9c1bc25b33351767e1629928fc71bb110a76bda3d61ecc57ed77ca22d"
       },
       "annualReselection": {
         "status": "research_or_scope_review_required",
@@ -15587,7 +15630,7 @@
         "evidenceSha256": "67bf587a7010053aac529fe6118201d81566bb9fdb72bc0764c23e4176a8ea43",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-35976",
         "url": "https://www.metmuseum.org/art/collection/search/35976",
@@ -15611,14 +15654,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：書似子翁大詞壇正。查士標 馆方为佚名仿作，所署书家为查士标，不据款改归属。",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 40,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_inscription_35976_20261202",
+        "snapshot": "sources/met-35976-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "8a36cd2eb7f65310593114308c69891a0a74cbd7a73464d8b7ee0494d11262b2"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -15639,7 +15685,7 @@
         "evidenceSha256": "b86c6385751625970069081f6fd9a4ca7dbe46eb575dbd297cab9d0c6f2b3e41",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-35980",
         "url": "https://www.metmuseum.org/art/collection/search/35980",
@@ -15663,14 +15709,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：已丑夏五月為孝先年家翁丈。王鐸 馆方为佚名仿作，所署书家为王铎，不据款改归属。",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 49,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_inscription_35980_20261202",
+        "snapshot": "sources/met-35980-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "5ec0ef4e6874a1bbe0d80a6c286737a4df183f7724ebeea2b2b7e281b6a6728a"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -15691,7 +15740,7 @@
         "evidenceSha256": "c2820666a290167b49984fd1748d3ebb240be9f78a605d74cb15b7c099f9390b",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-35982",
         "url": "https://www.metmuseum.org/art/collection/search/35982",
@@ -15715,14 +15764,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：元日對雪，奉寄袁相公作，呈汝直契兄請正。王穉登 馆方为佚名仿作，所署书家为王穉登，不据款改归属。",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 56,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_inscription_35982_20261202",
+        "snapshot": "sources/met-35982-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "b2033c5baf8d4301b52d8bb5e36fb176785ed86b89875e5028d50e08fb732eff"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -15795,7 +15847,7 @@
         "evidenceSha256": "d55686500a5a77c3246622d9e8552e1df6f5a096c311f499c810faf3132bada8",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-35991",
         "url": "https://www.metmuseum.org/art/collection/search/35991",
@@ -15819,14 +15871,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：洪綬似憲子社兄教之。 馆方为佚名仿作，所署书家为陈洪绶，不据款改归属。",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 28,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_inscription_35991_20261202",
+        "snapshot": "sources/met-35991-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "67773f6883d1863643f6998f8a4120ce41640748a29b092cbc522aa81ac24d07"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -15847,7 +15902,7 @@
         "evidenceSha256": "bb7a211a7855225bdb46dc12f938e36fda5cf1f8acfdce6b051495e9339691c9",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-45784",
         "url": "https://www.metmuseum.org/art/collection/search/45784",
@@ -15871,14 +15926,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。  款识：徵明 馆方为佚名仿作，所署书家为文徵明，不据款改归属。",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 56,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_inscription_45784_20261202",
+        "snapshot": "sources/met-45784-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "f5470cd18ffce2932369284094f32795479092bea6d7094361ee1acf21b12f91"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -15899,7 +15957,7 @@
         "evidenceSha256": "c4fd19a3fdb04dd9458bc860ce7c5fedb0f58235fe85231ca3fdcde0359de421",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-45814",
         "url": "https://www.metmuseum.org/art/collection/search/45814",
@@ -15923,14 +15981,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "museum_partial_inscription_user_approved",
+        "reason": "馆方同件原始著录页释文，保留馆方异体字与缺字标记囗，非完整逐字核定。款识：雅宜山人寵",
+        "nextStep": "Resolve explicit missing glyphs only when reliable evidence becomes available.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 104,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "met_partial_inscription_45814_20261202",
+        "snapshot": "sources/met-45814-20261202-partial-museum-inscription-evidence.json",
+        "evidenceSha256": "9e9dcdd293d52044a62442844334153eb952b30c02bde831b4e9bd6755acb3d3"
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -15951,7 +16012,7 @@
         "evidenceSha256": "97d1482d9ff9bb7e1ddede7ceb3a36d80c1ce82679ff8a34ea4fc5cb08c80ae6",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-01",
       "additionalMuseumCheck": {
         "id": "met-48906",
         "url": "https://www.metmuseum.org/art/collection/search/48906",
@@ -15975,14 +16036,25 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "identified_poem_reference_verified_variants_pending",
+        "reason": "古籍所载周天球《观象台作》诗本参考，非此扇墨迹逐字核定。同件图版（17.5×54.0 cm、金笺、大都会）释文第二句作早臨、斜醺，第六句作胡月，第七句作己；《明诗正声》卷十三电子文本第六句作胡天，末字作閒，尚须原图核对。保留馆方明清佚名仿周天球属性，署款不证明真迹。",
+        "nextStep": "Compare original image and manuscript variants.",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "source": {
+          "id": "zhou_guanxiang_reference_20261201",
+          "url": "https://zh.wikisource.org/zh-hans/六藝之一錄_(四庫全書本)/卷390",
+          "publisher": "《六艺之一录》卷390《周幼海诗草》；同件图版释文对照",
+          "locator": "古籍所载周天球《观象台作》诗本参考，非此扇墨迹逐字核定。同件图版（17.5×54.0 cm、金笺、大都会）释文第二句作早臨、斜醺，第六句作胡月，第七句作己；《明诗正声》卷十三电子文本第六句作胡天，末字作閒，尚须原图核对。保留馆方明清佚名仿周天球属性，署款不证明真迹。",
+          "checkedOn": "2026-12-01",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "method": "identified_poem_and_same_work_reference_comparison",
+          "snapshot": "sources/met-48906-20261201-original-evidence.json",
+          "evidenceSha256": "9225b8265d09a974c2217acde7c052b6034262a8c1009c4c14ddb93297315d41"
+        }
       },
       "looking": {
         "researchState": "additional_museum_record_no_analysis",
@@ -17126,7 +17198,7 @@
         "evidenceSha256": "06589cb6b9ccc05f89e568e13f52de26887d478c71a83ac216ebf7bcb8e3fa57",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-01",
       "imageReviews": [
         {
           "image": "artifacts\\development\\tab5-daily-art\\originals\\colbase-tnm-TB-1542-0.jpg",
@@ -17174,14 +17246,25 @@
         "meibun": "上款「子林仁兄屬集阮刻北宋本石鼓字時丁巳首夏」 ; 下款「七十四叟呉昌碩」 ; 鈐印「俊卿之印」 ; 倉碩 ; 遊印「歸仁里民」 ; 鑑蔵印「定静堂印」 ; 子林藏名人書畫"
       },
       "original": {
-        "status": "not_available",
-        "researchState": "image_review_unresolved",
-        "reason": "已核看上下联各八字与旁款，馆录题款说明集阮刻北宋本石鼓字；若干古文字构形仍需对照同一版本可靠核定，不因八言联题名就补通用集字联。",
-        "nextStep": "逐字对照可靠释文与古籍；保留疑字，不以试读或近似句补造。",
+        "status": "source_verified",
+        "researchState": "published_museum_main_text_verified",
+        "reason": "馆方2024-02-02专题文章读作天馬出斿嚢弓執矢、淵魚共楽微雨夕陰；TB-1542，1917年，七十四岁集石鼓文字。",
+        "nextStep": "如需校勘古文字和款识，继续核原图",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 16,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "source": {
+          "id": "tnm_wu_20261201",
+          "url": "https://www.tnm.jp/modules/rblog/index.php/1/2024/02/02/wuchangshuo1/?bclm=1800850208",
+          "publisher": "东京国立博物馆",
+          "locator": "馆方2024-02-02专题文章读作天馬出斿嚢弓執矢、淵魚共楽微雨夕陰；TB-1542，1917年，七十四岁集石鼓文字。",
+          "checkedOn": "2026-12-01",
+          "scope": "main_text",
+          "method": "official_publication_reading_review",
+          "snapshot": "sources/colbase-tnm-TB-1542-20261201-original-evidence.json",
+          "evidenceSha256": "3e1b20c235d880fb38442179a95eaf041494a6d7e08e8e930525676485fb2c98"
+        }
       },
       "annualReselection": {
         "status": "research_or_scope_review_required",
@@ -18816,15 +18899,26 @@
         "evidenceSha256": "306bad1a53cc463d582291b4435683156b252f4a5c93330fc2d295c5cebddfb6",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-11-30",
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "catalogue_english_translation_reference_verified_object_transcription_pending",
+        "reason": "已核对 Burke 正式图录英译及 Met 馆藏号、作者、尺寸与捐赠记录一致；原作字形尚未逐字核定。",
+        "nextStep": "查阅《池大雅作品集》(1960) 第 796 项并比对馆方高清墨迹，补核原文。",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "source": {
+          "id": "burke_english_catalogue_20261130",
+          "url": "https://burkecollection.org/catalogue/535-letter-addressed-to-sh%C5%8Demon-yo-sh%C5%8Demon-also-known-as-aoki-shukuya-d",
+          "publisher": "Mary and Jackson Burke Foundation",
+          "locator": "Art through a Lifetime, vol. I, catalogue entry 535; Additional details / Text",
+          "checkedOn": "2026-11-30",
+          "scope": "museum_translation",
+          "method": "exact_original_collection_catalogue_english_translation_review_and_met_identity_match",
+          "snapshot": "sources/met-671037-burke-20261130.json",
+          "evidenceSha256": "085c5b5dedbba6353f39612744420302471cc8c9804f86b4a25a3ca83ef50648"
+        }
       },
       "looking": {
         "researchState": "no_analysis_in_retained_record",
@@ -18845,15 +18939,26 @@
         "evidenceSha256": "be75d709761eaac51274b89ff3dc8ef75f5a43b7c2dfc22e991512a471e04e45",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-11-30",
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "catalogue_english_translation_reference_verified_object_transcription_pending",
+        "reason": "已核对 Burke 正式图录英译及 Met 馆藏号、作者、尺寸与捐赠记录一致；原作字形尚未逐字核定。",
+        "nextStep": "查阅《池大雅作品集》(1960) 第 798 项并比对馆方高清墨迹，补核原文。",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "source": {
+          "id": "burke_english_catalogue_20261130",
+          "url": "https://burkecollection.org/catalogue/537-letter-addressed-to-it%C5%8D-kak%C5%8D",
+          "publisher": "Mary and Jackson Burke Foundation",
+          "locator": "Art through a Lifetime, vol. I, catalogue entry 537; Additional details / Text",
+          "checkedOn": "2026-11-30",
+          "scope": "museum_translation",
+          "method": "exact_original_collection_catalogue_english_translation_review_and_met_identity_match",
+          "snapshot": "sources/met-671039-burke-20261130.json",
+          "evidenceSha256": "6f55cc16fd85bb676e8e729de092d46d226b620aa1a0caebaf4533105ea67f6f"
+        }
       },
       "looking": {
         "researchState": "no_analysis_in_retained_record",
@@ -21449,15 +21554,18 @@
         "evidenceSha256": "50bd74e89fbd431e541221c0aacee680c789aa839058a0295227ce3eb47cced5",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-03",
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "same_letter_published_text_image_matched",
+        "reason": "与明尼阿波利斯艺术博物馆馆藏号 2013.29.984 的高清墨迹逐行比较，确认《徂徠集》卷二十二〈復爽鳩子方〉第二封为同一封书札，所述岁末、援笙及家猫畏声等内容吻合。此处采用公开古籍刊本参考文字，保留古籍电子文本可能存在的 OCR 异字及原件款识差异，不冒充馆方释文或逐字墨迹定稿。",
+        "nextStep": "Exact cursive manuscript character variants remain to be verified.",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
+        "sourceId": "sorai_collection_vol22_reference_20261203",
+        "snapshot": "sources/mia-118190-20261203-reference-evidence.json",
+        "evidenceSha256": "42cc460af14235f2982a13a399e3c2dac769572c52b990798d9ea98941b3e089"
       },
       "looking": {
         "researchState": "no_analysis_in_retained_record",
@@ -23481,7 +23589,7 @@
         "evidenceSha256": "afb465246da0d28a4e682d423d55cf69b5cdcd20a7397e2f1e20d5dd65e11936",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "additionalMuseumCheck": {
         "id": "met-45384",
         "url": "https://www.metmuseum.org/art/collection/search/45384",
@@ -23505,14 +23613,17 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "source_verified",
+        "researchState": "museum_inscription_confirmed",
+        "reason": "大都会博物馆同件作品释文标签页完整正文，保留馆方用字。 馆方同时发布 Joseph Scheier-Dolberg 英译。 款识：屠隆",
+        "nextStep": "Retain evidence and original attribution.",
         "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
+        "sourceInscriptionHanCharacterCount": 28,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "sourceId": "met_inscription_45384_20261202",
+        "snapshot": "sources/met-45384-20261202-museum-inscription-evidence.json",
+        "evidenceSha256": "9e396e8f481b183bc18e26414d0b8dba8d70039a450ad138e0164a14f58bfd98"
       }
     },
     "met-48970": {
@@ -30654,7 +30765,7 @@
         "evidenceSha256": "cb1a58aa07aceb61c156a167e710aea0711245eb3b0f3cf4fc87811f956dfc6e",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-02",
       "imageReview": {
         "image": "artifacts/development/tab5-daily-art/originals/colbase-tnm-TB-1401-1.jpg",
         "evidenceSha256": "86c1afd53749de38fecf5a29a800f2609bee5991f41c03525d9d4f2aabb7162d",
@@ -30685,15 +30796,18 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "image_review_unresolved",
-        "reason": "已核看完整主文图，馆录仅说明取法经历。检索到西泠印社相关研究PDF，但网页读取失败、直接HTTP返回403，未取得全文；帖文识别与墨迹疑字尚待核实，不能把其他临帖作品的释文挪作本幅。",
-        "nextStep": "查同件作品图录释文或明确篇章的可靠古籍影印，不据近似帖文填字。",
+        "status": "reference_verified",
+        "researchState": "identified_copy_source_user_approved",
+        "reason": "台北故宫《淳化祖帖（七）晉王羲之書小園帖》著录全文，用户确认用作王铎临帖参考。东京国立博物馆1639年《临右军帖》是节录和异写的临作，不等同王羲之完整原帖，未逐字核定王铎墨迹。2013年《王铎书法类编·临王羲之王献之1》第12页同件图版经视觉核对一致；薛龙春讲座四帖拼临例为另一件作品，已排除。",
+        "nextStep": "Exact abridged copy wording remains unverified.",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
         "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json",
-        "remainingObjectCheck": "临右军帖短幅已看，但尚未可靠辨定具体帖文及所有涨墨处字形；不以二王常见文本代填。"
+        "remainingObjectCheck": "临右军帖短幅已看，但尚未可靠辨定具体帖文及所有涨墨处字形；不以二王常见文本代填。",
+        "sourceId": "npm_xiaoyuan_reference_20261202",
+        "snapshot": "sources/colbase-tnm-TB-1401-20261202-reference-evidence.json",
+        "evidenceSha256": "fbc4f908cfcb82853717992cbe4839d5b1c837f62174797b58cd556966d89e0e"
       },
       "parallelBodyInvestigation": {
         "id": "colbase-tnm-TB-1401",
@@ -32901,7 +33015,7 @@
         "evidenceSha256": "e937ba0013cd062df2d935f1a65fad765b3fc92b6ec6142a38d7a356626a505e",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-12-01",
       "additionalMuseumCheck": {
         "id": "colbase-tnm-TB-1575",
         "url": "https://colbase.nich.go.jp/colbaseapi/v2/collection_items/tnm/TB-1575?locale=ja",
@@ -32927,14 +33041,25 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
+        "status": "reference_verified",
+        "researchState": "identified_poem_reference_verified_variants_pending",
+        "reason": "同件图版161×46.3cm、东京国立博物馆藏，与官方资料一致；诗集原文：https://zh.wikisource.org/zh-hant/倪文貞集_(四庫全書本)/全覽2",
+        "nextStep": "比对高清手迹校订第五至第八句异文及款识",
         "exhaustiveSearchCompleted": false,
         "sourceInscriptionHanCharacterCount": 0,
         "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json"
+        "previousCompleteMuseumRecordReview": "round-20261011-19/annual-original-evidence-review.json",
+        "source": {
+          "id": "ni_shanxing_20261201",
+          "url": "https://sf.tiptop.cn/mingjia/mingqing/2020-04-26/671.html",
+          "publisher": "集大家书法（同件图版释文参考）",
+          "locator": "同件图版161×46.3cm、东京国立博物馆藏，与官方资料一致；诗集原文：https://zh.wikisource.org/zh-hant/倪文貞集_(四庫全書本)/全覽2",
+          "checkedOn": "2026-12-01",
+          "scope": "identified_poem_reference_not_object_transcription",
+          "method": "identified_poem_and_same_work_reference_comparison",
+          "snapshot": "sources/colbase-tnm-TB-1575-20261201-original-evidence.json",
+          "evidenceSha256": "c7b3d8445c8316bed362776fe8836cc0c7d8256fb54451386b57682efe4e00c6"
+        }
       }
     },
     "colbase-tnm-TB-1588": {
@@ -43275,7 +43400,7 @@
         "evidenceSha256": "789cd5b1b98a6238cdda97578be504714ae150393ce0128d3f52b92a21ef1c22",
         "originalCheckedOn": "2026-10-08"
       },
-      "checkedOn": "2026-10-11",
+      "checkedOn": "2026-11-27",
       "additionalMuseumCheck": {
         "id": "colbase-tnm-TB-1234",
         "url": "https://colbase.nich.go.jp/colbaseapi/v2/collection_items/tnm/TB-1234?locale=ja",
@@ -43301,14 +43426,23 @@
         }
       ],
       "original": {
-        "status": "not_available",
-        "researchState": "source_record_gap",
-        "reason": "当前已保存馆录的释文字段未提供可直接审定的完整汉字正文；作品基本资料或文字内容介绍不能替代原文。",
-        "nextStep": "继续查馆方全文、著录与原图；没有新增可靠证据前保持正文未核实。",
-        "exhaustiveSearchCompleted": false,
-        "sourceInscriptionHanCharacterCount": 0,
-        "newCheck": "本轮核对同件公开馆录或保留完整馆页；馆录主文、题款印章、英语翻译分别判断。未确认全部主文及字形的件继续保留缺口，不称检索已穷尽。",
-        "previousCompleteMuseumRecordReview": "baseline-research-status.zh.json"
+        "status": "reference_verified",
+        "researchState": "literary_reference_verified_object_collation_pending",
+        "reason": "八首均定位到《石秀齋集》卷十第3、4葉，已比对馆方八段图；逐字墨迹精校仍保留缺口。",
+        "source": {
+          "id": "literature_shixiuzhaiji",
+          "url": "https://commons.wikimedia.org/wiki/File:四庫全書存目叢書集部188冊.pdf",
+          "dataUrl": "https://upload.wikimedia.org/wikipedia/commons/6/60/四庫全書存目叢書集部188冊.pdf#page=499",
+          "publisher": "《四庫全書存目叢書》影印本／Wikimedia Commons",
+          "accessed": "2026-11-27",
+          "method": "downloaded_facsimile_manual_review",
+          "snapshot": "sources/TB-1234-shixiuzhaiji-20261127.txt",
+          "evidenceSha256": "2e7a845f66965d4c6471b6dad3b6c6f005af2ae309e4d7487050596aa86e68fb",
+          "scope": "identified_composition_reference_text",
+          "locator": "集部188册495页（PDF第499页），石秀齋集卷十第3、4葉"
+        },
+        "nextStep": "个别草书字形重新核准后再考虑正式原作录文。",
+        "exhaustiveSearchCompleted": false
       }
     },
     "colbase-tnm-TB-885": {

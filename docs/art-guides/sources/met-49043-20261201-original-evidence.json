@@ -1,0 +1,19 @@
+{
+  "id": "met-49043",
+  "accession": "1989.363.121",
+  "dimensions": "16.8 × 47.9厘米",
+  "museumUrl": "https://www.metmuseum.org/art/collection/search/49043",
+  "verifiedOn": "2026-12-01",
+  "scope": "identified_poem_reference_not_object_transcription",
+  "referenceText": "長原浩浩暢如鋪，可有培塿一個無。\n剩欲千金購鳥語，堪將萬馬擬松呼。\n靈文杜甫防蔥肆，朝服王戎負酒壚。\n徒爾風塵徒爾老，修人豈必勝侏儒。",
+  "explanation": "《倪文贞集》（四库全书本）诗集卷下《茌平道中》完整七律参考。翁万戈《顾洛阜原藏中国历代书画名迹考释》目录列《自书茌平道中诗》扇；大都会同一旧藏馆方记录及同尺寸作品目录（16.8×47.9 cm）相符。尚未逐字核定此扇墨迹及题款，古籍版本异文、字形与款识待原图核对；不把参考诗文标为墨迹原文。",
+  "sources": [
+    "https://zh.wikisource.org/zh-hant/倪文貞集_(四庫全書本)/詩集卷下",
+    "https://ctext.org/wiki.pl?chapter=987920&if=gb",
+    "https://www.megbook.com.hk/mall/detail.jsp?proID=3331484",
+    "https://kknews.cc/culture/jr5nbbp.html",
+    "https://www.metmuseum.org/art/collection/search/49043",
+    "https://collectionapi.metmuseum.org/api/collection/v1/iiif/49043/150543/main-image"
+  ],
+  "originalImageTranscriptionVerified": false
+}
