@@ -143,7 +143,7 @@ struct MacGalleryPage {
     var chapters: [String] {
         func joined(_ keys: [String], _ fallback: String) -> String { let parts = keys.compactMap { guide[$0] as? String }.filter { !$0.isEmpty }; return parts.isEmpty ? fallback:parts.joined(separator:"\n\n") }
         return [MacArtGuideDisplay.introduction(guide["brief"] as? String,guide["overview"] as? String) + "\n\n许可：" + work.license,
-                joined(["looking"],"此作品暂无已核实的欣赏提示。"), joined(["transcription","explanation"],"此作品暂无已核实原文。")]
+                joined(["looking"],"此作品暂无已核实的欣赏提示。"), MacArtGuideDisplay.original(guide["title"] as? String, guide["transcription"] as? String, guide["explanation"] as? String)]
     }
 }
 

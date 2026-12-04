@@ -24,4 +24,23 @@ final class MacArtGuideDisplayTests: XCTestCase {
         XCTAssertEqual(page.guide["brief"] as? String, guide["brief"])
         XCTAssertEqual(page.guide["overview"] as? String, guide["overview"])
     }
+
+    func testOriginalLayoutAndChapterIndependence() {
+        let poem = "橋畔垂楊下碧溪。君家元在北橋西。來時不似人間世。日暖花香山鳥啼。"
+        let lines = "橋畔垂楊下碧溪。\n君家元在北橋西。\n來時不似人間世。\n日暖花香山鳥啼。"
+        XCTAssertEqual(MacArtGuideDisplay.original("书七言绝句", poem, "释文。"), lines + "\n\n释文。")
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("书札", poem), poem)
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("对联", "永夜閒階臥桂影\r\n清晨簾幕卷輕霜"), "永夜閒階臥桂影\n清晨簾幕卷輕霜")
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("行书七言联", "雪下蓬莱三岛隔，涛翻沧海万鱼飞。"), "雪下蓬莱三岛隔，\n涛翻沧海万鱼飞。")
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("诗", poem + "某某署"), poem + "某某署")
+        let unpunctuated = String(repeating:"文",count:2400)
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("书札", unpunctuated), unpunctuated)
+        let sentence = String(repeating:"山水清幽古木苍松",count:3) + "。"
+        let long = String(repeating:sentence,count:12)
+        let block = String(repeating:sentence,count:4)
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("序", long), [block,block,block].joined(separator:"\n\n"))
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("序", long + "（原注）"), long + "（原注）")
+        XCTAssertEqual(MacArtGuideDisplay.originalBody("书札", long), long)
+        XCTAssertEqual(MacArtGuideDisplay.original("作品",nil,"未核实的说明"),"此作品暂无已核实原文。")
+    }
 }

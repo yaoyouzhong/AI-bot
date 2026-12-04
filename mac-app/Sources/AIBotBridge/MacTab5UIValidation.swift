@@ -539,6 +539,46 @@ enum MacTab5UIValidation {
         guard fullscreen.stage.key(key(34,"i")),fullscreen.stage.comparison.reading else { throw MacTab5Error.invalidPacket }
         guard fullscreen.stage.key(key(124,"")),fullscreen.stage.comparison.reader.selectedIndex == 1 else { throw MacTab5Error.invalidPacket }
         guard fullscreen.stage.key(key(53,"")),!fullscreen.stage.comparison.reading else { throw MacTab5Error.invalidPacket }
+        // Actual shared NSTextView in both ordinary and full-screen stages.
+        // Render the same isolated original/interpretation fixtures, never altering a pack.
+        let verse = "橋畔垂楊下碧溪。君家元在北橋西。來時不似人間世。日暖花香山鳥啼。"
+        let verseLines = "橋畔垂楊下碧溪。\n君家元在北橋西。\n來時不似人間世。\n日暖花香山鳥啼。"
+        let long = "题名\n\n原有一行。\r\n原有二行。\n\n" + String(repeating:"文",count:2000) + "\n独立落款"
+        let longLines = long.replacingOccurrences(of:"\r\n",with:"\n")
+        let originalWork = try gallery.browserWorks("calligraphy")[0], originalData = try gallery.browserPage(originalWork,frame:0)
+        for (name,title,raw,expected) in [("verse","书七言绝句",verse,verseLines),("long","书札",long,longLines)] {
+            var guide = originalData.1
+            guide["title"] = title; guide["transcription"] = raw; guide["explanation"] = "独立释文。"
+            let fixture = MacGalleryPage(work:originalWork,frame:0,image:NSImage(data:originalData.0)!,hd:false,guide:guide)
+            for (label,w,stage,size) in [("normal",window,browser.stage,NSSize(width:1020,height:720)),
+                                        ("fullscreen",full,fullscreen.stage,NSSize(width:1440,height:900))] {
+                w.setContentSize(size); w.appearance = NSAppearance(named:.aqua)
+                stage.update(fixture); stage.comparison.reading = true
+                w.contentView?.layoutSubtreeIfNeeded()
+                let reader = stage.comparison.reader
+                guard let button = descendants(reader).compactMap({ $0 as? NSButton }).first(where:{$0.title == "原文"}) else { throw MacTab5Error.invalidPacket }
+                button.performClick(nil); w.contentView?.layoutSubtreeIfNeeded()
+                guard let scroll = reader.subviews.compactMap({ $0 as? NSScrollView }).first(where:{ !$0.isHidden }),
+                      let text = scroll.documentView as? NSTextView, reader.selectedIndex == 2,
+                      text.string == expected + "\n\n独立释文。", !text.isEditable, text.isSelectable,
+                      scroll.hasVerticalScroller, !text.isHorizontallyResizable,
+                      let manager = text.layoutManager, let container = text.textContainer,
+                      container.widthTracksTextView else { throw MacTab5LocalError.invalid("Original reader display/scroll mismatch") }
+                manager.ensureLayout(for:container)
+                let firstBreak = (expected as NSString).range(of:"\n").location
+                let first = manager.lineFragmentRect(forGlyphAt:manager.glyphIndexForCharacter(at:0),effectiveRange:nil)
+                let second = manager.lineFragmentRect(forGlyphAt:manager.glyphIndexForCharacter(at:firstBreak+1),effectiveRange:nil)
+                guard second.minY > first.minY else { throw MacTab5LocalError.invalid("Original reader line boundary lost") }
+                text.scrollToBeginningOfDocument(nil)
+                try render(w.contentView!,to:output.appendingPathComponent("gallery-original-\(name)-\(label).png"))
+                if name == "long" {
+                    let initialY = scroll.contentView.bounds.minY
+                    text.scrollRangeToVisible(NSRange(location:(text.string as NSString).length-1,length:1))
+                    guard scroll.contentView.bounds.minY > initialY else { throw MacTab5LocalError.invalid("Long original cannot scroll") }
+                    text.scrollToBeginningOfDocument(nil)
+                }
+            }
+        }
         window.close(); full.close()
     }
 
