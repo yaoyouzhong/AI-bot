@@ -1,3 +1,11 @@
+# 0.2.327-ui R2 对应源码 / Corresponding source
+
+[327-R2 完整源码与 SHA-256](tab5-327-source/README.md)。基于已公开并固定哈希的 325-R9 源码，回放仓库 326-R1/326-R3/327-R1/327-R2 覆盖层；全部重放源码与原构建树逐字节相同。新归档的 1135 个清单成员全部核验；相对公开基线无成员删除、仅 17 个文本成员变化（含清单和说明），其余二进制字节不变，变化文本经过公共内容检查。原应用 SHA256 `0559ef1cbeb7f574e9aa0c37c1a19b00863bc60a855f16a1d82a8e6a4f58c266` 不变。归档仅登记精确路径和 SHA-256，不放宽其他素材门禁；独立重编逐位复现及新包装实机验收未宣称完成。
+
+The exact archive path and SHA-256 are registered in the material inventory and public-content guard. The snapshot contains only the previously reviewed public source and the reviewed textual overlays; all replayed source bytes match the retained original build tree. The application was not rebuilt.
+
+---
+
 # TAB5 0.2.325-ui 对应源码 / Corresponding source
 
 [完整 .325 工程、许可和核验说明](tab5-325-source/README.md)对应本地修订 R9。首刷和升级包使用相同的应用镜像，构建输入和镜像摘要见包内清单。

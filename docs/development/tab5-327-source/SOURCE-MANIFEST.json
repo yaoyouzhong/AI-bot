@@ -1,0 +1,71 @@
+{
+  "version": "0.2.327-ui",
+  "internalRevision": "R2",
+  "edition": "standard",
+  "optionalArt": true,
+  "bundledArt": false,
+  "applicationSha256": "0559ef1cbeb7f574e9aa0c37c1a19b00863bc60a855f16a1d82a8e6a4f58c266",
+  "applicationBytes": 7205168,
+  "elfSha256": "ea3a5306c374160432a69963056dadbbcc6a55b237ed2bcf4d772f2783088d06",
+  "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+  "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+  "baselineVersion": "0.2.325-ui",
+  "baselineSourceZipSha256": "2c062e1aeb0736604e515380f44db2f734d9ff849282a64c4827c3b10260a589",
+  "baselineSourceRef": "tab5-v0.2.325-ui",
+  "sourceCommit": "1d143d372e5f9eff54e93000fa1469350aafbbc1",
+  "sourceCommitKind": "public repository containing exact firmware overlay",
+  "reproducibleBinaryVerified": false,
+  "sourceReplayByteExact": true,
+  "flashSegments": [
+    {
+      "name": "bootloader.bin",
+      "offset": 8192,
+      "size": 23392,
+      "sha256": "ad6eac42898cdb26fab17fcf9a3ddbb16ed251fc83a2f56034d64bd2fdc7bf96"
+    },
+    {
+      "name": "partition-table.bin",
+      "offset": 32768,
+      "size": 3072,
+      "sha256": "52a1c65d9ff837241076abf39b4cc93333361f9f52ba1e8fde1ff2b50db0faad"
+    },
+    {
+      "name": "otadata.bin",
+      "offset": 65536,
+      "size": 8192,
+      "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f"
+    },
+    {
+      "name": "application.bin",
+      "offset": 131072,
+      "size": 7205168,
+      "sha256": "0559ef1cbeb7f574e9aa0c37c1a19b00863bc60a855f16a1d82a8e6a4f58c266"
+    }
+  ],
+  "firmwareOverlaySha256": {
+    "firmware/main/ui.c": "89aefc7157a5e2a02c9b708ec8689b92f2002b2cfad42d87491d4bed20ae82c2",
+    "firmware/main/ui_claude_reader.h": "d5e50ee452ad0015b9e50c63cb3de131c2dfe310101162d73da69853aea6bc40",
+    "firmware/main/ui_claude_companion.h": "0e922e7d7e51311611d7b5890cc03d0cc7508ea0684991b2b7706cb045a988b2",
+    "firmware/main/build_revision.h": "a87da3b66c5b5c5edbd9d368fbd289aeeaf20b85a8614c9f5ee66f3e7db61db6",
+    "tests/ui-preview/preview.c": "c7c0f9de3379745b58a5b633a9be1bc2e9ffe2c88932869ba0b7bd1054b83f6d"
+  },
+  "overlayPatches": [
+    {
+      "path": "docs/development/tab5-326-r1-trial/326-r1.patch",
+      "sha256": "5feb02da03b745020d24509efa0f75b496b1433e43ab8ea83b7f25042c47d6eb"
+    },
+    {
+      "path": "docs/development/tab5-326-settings-scroll/326-r1-to-r3.patch",
+      "sha256": "db4984fe7706e5abe02fff81ec00a0130785bfb511194123c6fcb8731b0173b7"
+    },
+    {
+      "path": "docs/development/tab5-327-cloud-activity/327-r1.patch",
+      "sha256": "cc1f0aa7b503921ba68bc78de7388170e6d73f0fe5913871d5a3c543dcd93a42"
+    },
+    {
+      "path": "docs/development/tab5-327-cloud-activity/327-r1-to-r2.patch",
+      "sha256": "893452b2a715f9491beacc5aacf6e72e64987cfe0c4a503222d1314c8ea4e63a"
+    }
+  ],
+  "note": "Original R2 build, no firmware recompilation. Public source snapshot reconstructed exactly from reviewed base and overlays; summary/notes do not imply new hardware acceptance."
+}
