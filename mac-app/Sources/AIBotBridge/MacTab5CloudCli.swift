@@ -29,36 +29,112 @@ enum MacTab5CloudCli {
             return data
         } catch { observeOwner(nil); throw error }
     }
-    static func read(executable: () -> String?, observeOwner: (String?) -> Void) throws -> Data {
-        guard let path = executable() else { observeOwner(nil); throw CocoaError(.fileNoSuchFile) }
-        let deadline = Date().addingTimeInterval(12)
-        return try readScoped(readOwner: {
-            let rpc = MacTab5CodexRPC(executable: { path }, cloudAccountRead: true)
-            defer { rpc.stop() }
-            return parseOwner(try rpc.call("account/read", ["refreshToken": false], deadline: deadline))
-        }, readList: { try list(path: path, deadline: deadline) }, observeOwner: observeOwner)
+    // mkdtemp creates a unique owner-only 0700 directory atomically.
+    // Only this directory is ever removed; no real diagnostic contents are read.
+    final class CaptureDirectory {
+        let url: URL
+        private var active = false
+        init() throws {
+            var template = FileManager.default.temporaryDirectory.appendingPathComponent("aibot-cloud-XXXXXX").path.utf8CString
+            url = try template.withUnsafeMutableBufferPointer { buffer in
+                guard let created = mkdtemp(buffer.baseAddress!) else { throw CocoaError(.fileWriteNoPermission) }
+                return URL(fileURLWithPath: String(cString: created), isDirectory: true)
+            }
+            do {
+                // Known official append_error_log silently ignores an open failure.
+                // Prevent the relative file write without following a symlink.
+                try FileManager.default.createDirectory(at: url.appendingPathComponent("error.log"), withIntermediateDirectories: false)
+            } catch {
+                try FileManager.default.removeItem(at: url)
+                throw error
+            }
+        }
+        func start(_ child: Process, arguments: [String]) throws {
+            guard !active, !url.path.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+            else { throw CocoaError(.fileWriteNoPermission) }
+            let quoted = "\"" + url.path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+            child.currentDirectoryURL = url
+            child.arguments = ["-c", "sqlite_home=" + quoted, "-c", "log_dir=" + quoted] + arguments
+            try child.run()
+            active = true
+        }
+        func stop(_ child: Process) {
+            // The stdio owner reader closes stdin first. Give it a short
+            // opportunity to exit, then terminate unresponsive captures.
+            let grace = ProcessInfo.processInfo.systemUptime + 0.15
+            while child.isRunning && ProcessInfo.processInfo.systemUptime < grace {
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+            if child.isRunning { kill(child.processIdentifier, SIGKILL) }
+            // Separate bounded cleanup deadline, including when the sample expired.
+            let deadline = ProcessInfo.processInfo.systemUptime + 3
+            while child.isRunning && ProcessInfo.processInfo.systemUptime < deadline {
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+            guard !child.isRunning else { return }
+            child.waitUntilExit()
+            active = false
+        }
+        func cleanup() throws {
+            // No deletion while a known child may still be writing. Abrupt bridge
+            // termination or a failed cleanup can leave the private directory.
+            guard !active else { throw CocoaError(.fileWriteUnknown) }
+            try FileManager.default.removeItem(at: url)
+        }
     }
 
-    private static func list(path: String, deadline: Date) throws -> Data {
-        let remaining = deadline.timeIntervalSinceNow
-        guard remaining > 0 else { throw CocoaError(.fileReadUnknown) }
+    static func read(executable: () -> String?, observeOwner: (String?) -> Void,
+                     timeout: TimeInterval = 12) throws -> Data {
+        do {
+            guard let path = executable(), path.hasPrefix("/") else { throw CocoaError(.fileNoSuchFile) }
+            guard ["HOME", "CODEX_HOME"].allSatisfy({ key in
+                guard let pointer = key.withCString({ getenv($0) }) else { return true }
+                let value = String(cString: pointer)
+                return value.isEmpty || value.hasPrefix("/")
+            }) else { throw CocoaError(.fileReadNoPermission) }
+            let deadline = Date().addingTimeInterval(timeout)
+            let capture = try CaptureDirectory()
+            let result: Data
+            do {
+                result = try readScoped(readOwner: {
+                    let rpc = MacTab5CodexRPC(executable: { path }, cloudAccountRead: true, cloudCapture: capture)
+                    defer { rpc.stop() }
+                    return parseOwner(try rpc.call("account/read", ["refreshToken": false], deadline: deadline))
+                }, readList: { try list(path: path, capture: capture, deadline: deadline) }, observeOwner: observeOwner)
+            } catch {
+                try capture.cleanup()
+                throw error
+            }
+            try capture.cleanup()
+            return result
+        } catch { observeOwner(nil); throw error }
+    }
+
+    private static func list(path: String, capture: CaptureDirectory, deadline: Date) throws -> Data {
+        guard deadline.timeIntervalSinceNow > 0 else { throw CocoaError(.fileReadUnknown) }
         let child = Process(), stdout = Pipe()
         child.executableURL = URL(fileURLWithPath: path)
-        child.arguments = ["cloud", "list", "--json", "--limit", "20"]
         child.standardInput = FileHandle.nullDevice
         child.standardOutput = stdout
         child.standardError = FileHandle.nullDevice
-        try child.run()
-        let timeout = DispatchWorkItem { if child.isRunning { kill(child.processIdentifier, SIGKILL) } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + remaining, execute: timeout)
-        defer { timeout.cancel(); if child.isRunning { kill(child.processIdentifier, SIGKILL) } }
+        try capture.start(child, arguments: ["cloud", "list", "--json", "--limit", "20"])
+        defer { capture.stop(child) }
+        let handle = stdout.fileHandleForReading
         var data = Data()
-        while let bytes = try stdout.fileHandleForReading.read(upToCount: 8192), !bytes.isEmpty {
+        while true {
+            // An inherited pipe writer must not keep a canceled capture blocked.
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { throw CocoaError(.fileReadUnknown) }
+            var descriptor = pollfd(fd: handle.fileDescriptor, events: Int16(POLLIN), revents: 0)
+            let ready = poll(&descriptor, 1, Int32(min(remaining * 1000 + 1, 250)))
+            if ready == 0 || (ready < 0 && errno == EINTR) { continue }
+            guard ready > 0, descriptor.revents & Int16(POLLERR | POLLNVAL) == 0 else { throw CocoaError(.fileReadUnknown) }
+            guard let bytes = try handle.read(upToCount: 8192), !bytes.isEmpty else { break }
             guard data.count + bytes.count <= 256 * 1024 else { throw CocoaError(.fileReadTooLarge) }
             data.append(bytes)
         }
-        child.waitUntilExit()
-        guard child.terminationStatus == 0, Date() <= deadline else { throw CocoaError(.fileReadUnknown) }
+        while child.isRunning && deadline.timeIntervalSinceNow > 0 { Thread.sleep(forTimeInterval: 0.02) }
+        guard !child.isRunning, child.terminationStatus == 0, Date() <= deadline else { throw CocoaError(.fileReadUnknown) }
         return data
     }
 }

@@ -72,3 +72,14 @@
 - 验证只使用合成夹具，不访问真实账号。Windows 及 Mac 用例覆盖公开账号字段、旧版本缺失字段、跨账号/工作区拒绝、读序和不转发不支持的进展字段。需要正式原生 CI 和授权后的真实双端旧/新客户端、TAB5 R2 实机验证才可判定交付通过。
 - 固件保持先前验收原包（327-R2，固件来源 `1d143d372e5f9eff54e93000fa1469350aafbbc1`，ZIP SHA256 `a4e718194416384bb00d6b39f1984cc4b5189df2b9a2ac8f1145fb0a594237fc`），不构建、不刷机。#108 继续保留草稿，不合并、不发布；#109 不改。
 - 本轮云端核验：C# 原源码 net8 合成自测通过（含旧客户端缺失字段/命令、前后账号和工作区一致性、失败清除及不转发 progress）；Windows Release win-x64 Linux 交叉编译成功，0 警告、0 错误，不代替 Windows 原生运行验证。327-R2 原 ZIP SHA256 已复核一致。Mac 原生编译/XCTest 交由本次 CI；未执行真实账户请求、固件构建/刷机、产品发布。
+
+
+## 独立审核修正：官方 CLI 诊断文件的采集隔离（2026-12-04）
+
+上一候选 `85d1b600532e406752d30e11265c44d89c4da640` 的真实端验收证据仍保留，但不当作新候选通过。公开接口独立审核确认 [0.174.0 cloud-tasks/lib.rs](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/cloud-tasks/src/lib.rs#L132) 的 List 在返回任务（包括空列表）前初始化 backend、[util.rs](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/cloud-tasks/src/util.rs#L17) 尝试追加相对 CWD 的 error.log，含诊断和账号标识。发现同版本 [App Server 启动](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/app-server/src/lib.rs) 还初始化 SQLite 状态、诊断日志库；[公开配置 schema](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/core/config.schema.json) 支持 sqlite_home 与 log_dir，后者显式设置可路由 SQLite 日志（有受管 sqlite_home 则受管路径优先）。官方 dispatcher 将顶层 -c 传给 cloud / app-server。未运行任何真实账号命令、未读取真实日志、凭据或本机状态 DB。
+
+- 两端每次采集新建唯一当前用户受限目录，Windows 原子创建并设置保护的当前用户 DACL、启动前校验（Unix 合成验证 0700），Mac 原子 mkdtemp 0700。三次公开调用均在同一目录；预建 error.log 目录，阻断已确认的固定文件追加（官方忽略失败），不接触桥接原 CWD 的已有日志。公开进程级 -c 将 sqlite_home、log_dir 指到本次目录，保留环境与 HOME/CODEX_HOME、账号/受管配置，不设旁路账号、不使用非公开接口。相对 HOME/CODEX_HOME 或非绝对 CLI 路径 fail closed。旧客户端不支持该配置/命令时仅云端不可用。
+- 成功、非零、超限、超时、账号切换均在确认已启动子进程退出后移除属于本次采集的目录，失败同步清空摘要。Windows 终止进程树并独立等待直接子进程（最多 3 秒）；Mac 仅云采集 App Server 使用硬停止及独立有界等待，列表使用 poll 限制管道读取；原本地连接路径及只读方法不变。不删除仍有已知运行子进程的目录，不扫描或清理其他历史目录；异常退出、锁文件、无法停止可能留受限残留。OS 管理员/同用户其他进程、第三方自身正常账号写入、受管或绝对路径、异常后台子孙进程与安全擦除不在此保证内，不能宣称第三方 CLI 完全无写盘。当前采集失败时隐藏云端摘要，本地优先/控制授权不变。仅用合成 CLI 测试副作用，不读清理目录中的诊断内容。
+- Windows 离线回归入口：`python scripts/test_tab5_cloud_cli_capture.py`（真实 C# 适配器与独立合成 CLI，模拟 error.log 追加被阻、额外诊断文件、同 CWD、进程级配置、HOME/CODEX_HOME 保持、权限、退出、清理、原 CWD 合成 sentinel、空结果、非零、超限、列表和账号超时、工作区切换及账号进程非零）。纳入原 Windows CI。Mac 新增 XCTest 离线 CLI 夹具覆盖对应情况；原 Mac 本地 App Server 未改变默认启动、退出行为。CI 与真实端验收分别记录。
+- 端侧验收：先确认同一新 SHA、独立审核、Windows/Mac 正式 CI；两端先用合成自测验证权限与清理，仅在经授权的实际客户端试验确认公开状态、有/无支持能力与本地优先。只核对副作用存在性/权限/清理情况，不查看真实账号标识或日志内容，不变更原有日志、账号或日用配置。若实际受管路径无法满足隐私边界，保持云端不可用/门禁阻塞，不绕过限制。Windows 等待接管新候选，Mac 旧 SHA 证据不代表新 SHA；保持 327-R2 原包，不重建、刷机、发布或合并。
+- 本轮 Linux 实际运行 `test_tab5_cloud_cli_capture.py` 7 个合成子进程路径全部通过，原 C# 摘要/账号隔离自测通过，Windows Release win-x64 交叉编译 0 警告/0 错误。受限目录权限、相同 CWD、进程退出、清理与原 CWD 合成 sentinel 已断言；Windows 原生 DACL、Mac 0700/离线 XCTest 等待本次正式 CI。Windows 以取消注册主动中断可能阻塞的管道读取；目录清理不复用采样取消 token。327-R2 原 ZIP SHA256 复核一致。

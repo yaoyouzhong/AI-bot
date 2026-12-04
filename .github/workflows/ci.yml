@@ -114,6 +114,7 @@ jobs:
         shell: pwsh
         run: |
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-public
+          python scripts/test_tab5_cloud_cli_capture.py
 
   macos:
     needs: changes

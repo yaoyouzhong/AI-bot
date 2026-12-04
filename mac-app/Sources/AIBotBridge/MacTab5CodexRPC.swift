@@ -41,8 +41,10 @@ final class MacTab5CodexRPC {
     private let executable: () -> String?
     private let readMethods: Set<String>
     private let cloudAccountRead: Bool
-    init(executable: @escaping () -> String? = MacTab5CodexRPC.locate, cloudAccountRead: Bool = false) {
-        self.executable = executable; self.cloudAccountRead = cloudAccountRead
+    private let cloudCapture: MacTab5CloudCli.CaptureDirectory?
+    init(executable: @escaping () -> String? = MacTab5CodexRPC.locate, cloudAccountRead: Bool = false,
+         cloudCapture: MacTab5CloudCli.CaptureDirectory? = nil) {
+        self.executable = executable; self.cloudAccountRead = cloudAccountRead; self.cloudCapture = cloudCapture
         readMethods = cloudAccountRead ? ["account/read"] :
             ["thread/list", "thread/read", "thread/turns/list", "thread/items/list"]
     }
@@ -108,7 +110,12 @@ final class MacTab5CodexRPC {
         child.arguments = ["app-server", "--listen", "stdio://"]
         child.standardInput = stdin; child.standardOutput = stdout; child.standardError = stderr
         condition.lock(); ended = false; answers.removeAll(); generation = UUID(); let owner = generation; condition.unlock()
-        do { try child.run() } catch { throw MacTab5CodexFailure.cliUnavailable }
+        do {
+            if cloudAccountRead {
+                guard let cloudCapture else { throw MacTab5CodexFailure.readOnlyUnavailable }
+                try cloudCapture.start(child, arguments: ["app-server", "--listen", "stdio://"])
+            } else { try child.run() }
+        } catch { throw MacTab5CodexFailure.cliUnavailable }
         process = child; input = stdin.fileHandleForWriting
         // Drain diagnostics without retaining or logging paths, prompts or tokens.
         DispatchQueue.global(qos: .utility).async { while !stderr.fileHandleForReading.availableData.isEmpty {} }
@@ -157,7 +164,10 @@ final class MacTab5CodexRPC {
     }
     private func stopLocked() {
         try? input?.close(); input = nil
-        if let child = process, child.isRunning { child.terminate() }
+        if let child = process {
+            if cloudAccountRead { cloudCapture?.stop(child) }
+            else if child.isRunning { child.terminate() }
+        }
         process = nil; condition.lock(); ended = true; generation = UUID(); answers.removeAll(); condition.broadcast(); condition.unlock()
     }
 }
