@@ -19,6 +19,7 @@ internal sealed class Tab5CloudActivity
     private long _next, _sampledAt, _generation;
     private bool _enabled, _running, _failed;
     private Tab5CloudSummary? _last;
+    private string? _owner;
 
     internal Tab5CloudActivity(Func<string> executable, Func<CancellationToken, Task<byte[]>>? readFixture = null, Func<long>? clock = null)
     {
@@ -32,7 +33,7 @@ internal sealed class Tab5CloudActivity
         {
             if (!enabled || lifetime.IsCancellationRequested)
             {
-                if (_enabled) { _generation++; _last = null; _enabled = false; _next = 0; }
+                if (_enabled) { _generation++; _last = null; _owner = null; _enabled = false; _next = 0; }
                 return null;
             }
             _enabled = true;
@@ -46,8 +47,8 @@ internal sealed class Tab5CloudActivity
                 {
                     bool success = false;
                     Tab5CloudSummary? value = null;
-                    try { value = Parse(await (_readFixture?.Invoke(lifetime) ?? ReadAsync(lifetime)), DateTimeOffset.UtcNow); success = true; }
-                    catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or
+                    try { value = Parse(await (_readFixture?.Invoke(lifetime) ?? ReadAsync(lifetime, generation)), DateTimeOffset.UtcNow); success = true; }
+                    catch (Exception ex) when (ex is IOException or HttpRequestException or JsonException or InvalidOperationException or
                         UnauthorizedAccessException or System.ComponentModel.Win32Exception or
                         System.Runtime.InteropServices.COMException or OperationCanceledException or NotSupportedException) { }
                     finally
@@ -86,7 +87,7 @@ internal sealed class Tab5CloudActivity
                 updated > now.AddMinutes(5)) continue;
             string state = S("status") switch {
                 "pending" => "pending", // CLI combines queued and in-progress; do not claim exact running/waiting.
-                "ready" or "applied" => "completed", "error" => "error", _ => ""
+                "ready" or "applied" => "completed", "error" => "error", "unknown" => "unknown", _ => ""
             };
             if (state.Length == 0 || state != "pending" && now - updated > TimeSpan.FromMinutes(15)) continue;
             string title = Clean(S("title"), 60), environment = Clean(S("environment_label"), 32);
@@ -99,40 +100,20 @@ internal sealed class Tab5CloudActivity
     private static string Clean(string value, int count) =>
         string.Concat(value.EnumerateRunes().Take(count).Select(r => Rune.IsControl(r) ? " " : r.ToString())).Trim();
 
-    private async Task<byte[]> ReadAsync(CancellationToken lifetime)
+    internal void ObserveOwner(string? owner, long generation)
+    {
+        lock (_gate)
+        {
+            if (!_enabled || generation != _generation) return;
+            if (owner is null || owner != _owner) _last = null;
+            _owner = owner;
+        }
+    }
+
+    private async Task<byte[]> ReadAsync(CancellationToken lifetime, long generation)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
-        var token = deadline.Token;
-        var start = new ProcessStartInfo(_executable()) {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
-        };
-        foreach (string arg in new[] { "cloud", "list", "--json", "--limit", "20" }) start.ArgumentList.Add(arg);
-        using var child = Process.Start(start) ?? throw new IOException("Cloud CLI unavailable");
-        child.StandardInput.Close();
-        try
-        {
-            // No stderr content retained, no shell, no credential retrieval.
-            var drain = child.StandardError.BaseStream.CopyToAsync(Stream.Null, token);
-            using var output = new MemoryStream();
-            byte[] buffer = new byte[8192];
-            while (true)
-            {
-                int count = await child.StandardOutput.BaseStream.ReadAsync(buffer, token);
-                if (count == 0) break;
-                if (output.Length + count > MaximumBytes) throw new IOException("Cloud list too large");
-                output.Write(buffer, 0, count);
-            }
-            await child.WaitForExitAsync(token);
-            await drain;
-            if (child.ExitCode != 0) throw new IOException("Cloud CLI unavailable");
-            return output.ToArray();
-        }
-        finally
-        {
-            try { if (!child.HasExited) child.Kill(entireProcessTree: true); }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        }
+        return await Tab5NativeCloud.ReadAsync(_executable(), owner => ObserveOwner(owner, generation), deadline.Token);
     }
 }

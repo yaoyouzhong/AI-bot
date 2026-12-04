@@ -7,6 +7,7 @@ internal static class Tab5CloudActivitySelfTest
 {
     internal static void Run()
     {
+        Tab5NativeCloudSelfTest.Run();
         static void Require(bool ok, string message) { if (!ok) throw new InvalidOperationException("Cloud activity: " + message); }
         var now = DateTimeOffset.Parse("2026-12-03T02:00:00Z");
         Tab5CloudSummary? Parse(string json) => Tab5CloudActivity.Parse(Encoding.UTF8.GetBytes(json), now);

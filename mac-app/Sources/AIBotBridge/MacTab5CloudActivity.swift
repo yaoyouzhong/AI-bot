@@ -16,12 +16,13 @@ final class MacTab5CloudActivity {
     private var enabled = false, running = false, failed = false
     private var generation = 0, next: TimeInterval = -.infinity, sampledAt: TimeInterval = -.infinity
     private var last: MacTab5CloudSummary?
+    private var owner: String?
     init(executable: @escaping () -> String?) { self.executable = executable }
 
     func snapshot(enabled requested: Bool) -> MacTab5CloudSummary? {
         lock.lock(); defer { lock.unlock() }
         if !requested {
-            if enabled { generation += 1; last = nil; enabled = false; next = -.infinity }
+            if enabled { generation += 1; last = nil; owner = nil; enabled = false; next = -.infinity }
             return nil
         }
         enabled = true
@@ -31,7 +32,7 @@ final class MacTab5CloudActivity {
             let current = generation
             queue.async { [weak self] in
                 guard let self else { return }
-                do { self.finish(try Self.parse(self.read(), now: Date()), success: true, generation: current) }
+                do { self.finish(try Self.parse(self.read(generation: current), now: Date()), success: true, generation: current) }
                 catch { self.finish(nil, success: false, generation: current) }
             }
         }
@@ -66,6 +67,7 @@ final class MacTab5CloudActivity {
             case "pending": state = "pending" // queued and in-progress are not distinguished by the CLI
             case "ready", "applied": state = "completed"
             case "error": state = "error"
+            case "unknown": state = "unknown"
             default: continue
             }
             guard state == "pending" || now.timeIntervalSince(updated) <= 900 else { continue }
@@ -86,26 +88,16 @@ final class MacTab5CloudActivity {
         }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func read() throws -> Data {
-        guard let path = executable() else { throw CocoaError(.fileNoSuchFile) }
-        let child = Process(), stdout = Pipe()
-        child.executableURL = URL(fileURLWithPath: path)
-        child.arguments = ["cloud", "list", "--json", "--limit", "20"]
-        child.standardInput = FileHandle.nullDevice
-        child.standardOutput = stdout
-        child.standardError = FileHandle.nullDevice
-        let started = ProcessInfo.processInfo.systemUptime
-        try child.run()
-        let timeout = DispatchWorkItem { if child.isRunning { child.terminate() } }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 12, execute: timeout)
-        defer { timeout.cancel(); if child.isRunning { child.terminate() } }
-        var data = Data()
-        while let bytes = try stdout.fileHandleForReading.read(upToCount: 8192), !bytes.isEmpty {
-            guard data.count + bytes.count <= Self.maximumBytes else { throw CocoaError(.fileReadTooLarge) }
-            data.append(bytes)
-        }
-        child.waitUntilExit()
-        guard child.terminationStatus == 0, ProcessInfo.processInfo.systemUptime - started <= 12 else { throw CocoaError(.fileReadUnknown) }
-        return data
+    func observeOwner(_ value: String?, generation current: Int) {
+        lock.lock(); defer { lock.unlock() }
+        guard enabled, current == generation else { return }
+        if value == nil || value != owner { last = nil }
+        owner = value
+    }
+
+    private func read(generation current: Int) throws -> Data {
+        try MacTab5NativeCloud.read(executable: executable, observeOwner: { [weak self] value in
+            self?.observeOwner(value, generation: current)
+        })
     }
 }

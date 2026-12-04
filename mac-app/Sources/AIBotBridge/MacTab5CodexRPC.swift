@@ -39,8 +39,13 @@ final class MacTab5CodexRPC {
     private var generation = UUID()
     private var nextID = 0
     private let executable: () -> String?
-    private static let readMethods: Set<String> = ["thread/list", "thread/read", "thread/turns/list", "thread/items/list"]
-    init(executable: @escaping () -> String? = MacTab5CodexRPC.locate) { self.executable = executable }
+    private let readMethods: Set<String>
+    private let cloudAuthentication: Bool
+    init(executable: @escaping () -> String? = MacTab5CodexRPC.locate, cloudAuthentication: Bool = false) {
+        self.executable = executable; self.cloudAuthentication = cloudAuthentication
+        readMethods = cloudAuthentication ? ["account/read", "getAuthStatus"] :
+            ["thread/list", "thread/read", "thread/turns/list", "thread/items/list"]
+    }
     var canMutate: Bool { false }
     static func locate() -> String? {
         var applications = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex").compactMap(\.bundleURL)
@@ -63,7 +68,7 @@ final class MacTab5CodexRPC {
     func call(_ method: String, _ params: [String: Any], deadline: Date) throws -> [String: Any] {
         guard calls.lock(before: deadline) else { throw MacTab5CodexFailure.timeout }
         defer { calls.unlock() }
-        guard Self.readMethods.contains(method) else { throw MacTab5CodexFailure.readOnlyConnection }
+        guard readMethods.contains(method) else { throw MacTab5CodexFailure.readOnlyConnection }
         do {
             if process?.isRunning != true {
                 guard deadline > Date() else { throw MacTab5CodexFailure.timeout }
@@ -79,7 +84,7 @@ final class MacTab5CodexRPC {
     // A separate read-only reader is owned by the explicit submission adapter.
     // Do not queue behind history requests or extend the device's RPC deadline.
     func queueReceipt(task: String, expected: String) -> MacCodexQueueReceipt? {
-        guard MacTab5Codex.id(task) == task, calls.try() else { return nil }
+        guard !cloudAuthentication, MacTab5Codex.id(task) == task, calls.try() else { return nil }
         defer { calls.unlock() }
         let deadline = Date().addingTimeInterval(0.6)
         do {
