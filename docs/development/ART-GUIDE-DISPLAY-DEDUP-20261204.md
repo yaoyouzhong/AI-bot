@@ -30,3 +30,32 @@ Windows `GalleryBrowserForm.LoadDetailAsync` 把 brief 与 overview 无条件拼
 - `python scripts/test_gallery_long_readers.py` 通过 7 件长文本分页和保持全文的检验（含用户示例）。`test_gallery_pack_guides.py` 在前置图录验证后因已有工作树缺少 `calligraphy-01-00-portrait.jpg` 停止，未宣称整包测试通过。
 - Windows 已追加实际普通/全屏简介控件及不重复作品的断言；Mac 已追加真实样例和章节、许可、欣赏、原文/释文不变的 XCTest。Linux 不能运行 WinForms/AppKit；待 Windows 运行 Release、status-once 和 gallery-browser 自测，Mac 执行 swift test、swift build -c release 及图库浏览验收。两端实际原生渲染视觉检查仍待完成，不将文本/交叉构建等同于真机 UI 验收。
 - 接收端先保护任何未提交研究数据（严禁 reset/覆盖），只接收桌面源码、测试和本交接。由独立审核确认 diff 不含图录或固件，再按实际使用库验证用户示例、另一条前缀含独有后缀作品、非重复作品、年度补充书法、普通/全屏阅读、欣赏提示和原文。
+
+## 同一 PR 承接已审阅释文研究（2026-12-04）
+
+保留两个来源提交：云端显示修复 `284ae898e628199136b836dfd1d17e6b8ec8a9c1`，Windows 研究快照 `d716eb7dd57bc45949f94544cdb5077679db3edc`。快照为 31 个研究文件（4 修改、27 新增），没有改变显示逻辑或年度资料。原本机研究工作树和未提交资料维持原状。
+
+按既有 `refresh_coverage` 派生方法重算覆盖率、gaps、catalog SHA 和修订日期，核对 24 件书法、26 条新证据 SHA-256 与来源身份、研究状态一致；20 条直接文本匹配，1 条为有记录的日文通行字形转换，2 条为明确标注的中英释意参考，1 条文学参考按公开出处逐字核对（不冒充作品墨迹释文）。3 个参考文本文件在仓库 reference-texts，与档案 sources 引用按精确文件名和 SHA 匹配。本次核验继承上一轮 7486 条已核验证据，新增 26 条；未声称重新取得历史图片或逐一重新访问全部来源。原有 331 条图片核验为历史数据。未把参考记录升格为原作录文。
+
+| 口径 | source_verified | reference_verified | not_available |
+| --- | ---: | ---: | ---: |
+| 主图录 867 书法 | 519 | 272 | 76 |
+| 含年度独有 62 件的 929 书法 | 519 | 334 | 76 |
+
+可读 853 件；76 件继续未核实。24 件与年度选集交集为空；只更新全量书法标准和高清包，年度精选及名画沿用原版本。原文分页 7 篇 26 页、C# 全库合成 3382 项再次通过，不需改变已验收 UI。脚本 `refresh_art_research_delta.py --base-ref 284ae898e628199136b836dfd1d17e6b8ec8a9c1` 只读核对，明确加 `--write` 才生成 coverage。
+
+### 单类别正式素材复用（Windows 执行，云端不重传图片）
+
+`scripts/repackage_art_guide_delta.py` 读取已安装正式全量标准包（PACK.json 清单含 929 件、7162 页、独立 annual-index）和已核验的 HD 可移植目录。只在新输出目录生成新版本；旧包永久不改。先验证旧标准每个文件 SHA，校对受影响的旧 guide 字段与研究基线；对 24 件应用生产 `select_guides` 的文本变化，完整验证 929 行（包括 62 件已安装的年度独有导读），未改的 905 行原样保留。不会用未经验证的 raw 年度数据替代、不会跳过 looking evidence。标准索引与图片均保留原 SHA。可通过 `--new-standard` 和 `--new-standard-sha` 验证已生成的标准 ZIP 而不重建；没有则在新输出目录创建。
+
+高清端重用原 SHA256SUMS 列出的所有素材，核对原 HD 和内置 standard.zip、全量身份、横竖屏标准图 SHA、高清索引页身份及来源哈希；更新外层 catalog edition、必要的说明版本、内置标准 ZIP 与校验清单。禁止把安装时生成且含本机绝对路径的 desktop-originals.json 打入包。不包含新固件、图片不缩放、不重新编码、不传输原图。新 ZIP 全成员重新读取校验，输出 SHA sidecar 与 validation.json。源目录必须是已验证的完整包，不是仅有散图的目录。
+
+用实际 Windows 已核验路径替换占位符：
+
+```powershell
+python scripts/repackage_art_guide_delta.py --old-standard "<原正式全量书法标准目录>" --old-hd "<原正式全量书法高清素材目录>" --base-ref 284ae898e628199136b836dfd1d17e6b8ec8a9c1 --category calligraphy --old-version 2026.11.12.1 --version 2026.12.04.1 --expected-changes 24 --expected-works 929 --expected-frames 7162 --output "<全新候选输出目录>"
+```
+
+若标准包已生成，只追加 `--new-standard "<原候选ZIP>" --new-standard-sha <已核验SHA256>`；拒绝任何非允许成员或元数据差异。标准和高清命名分别为 AI-bot-gallery-calligraphy-standard-2026.12.04.1.zip / AI-bot-gallery-calligraphy-hd-2026.12.04.1.zip。完成后在独立验收目录走实际生产标准/高清导入器及 SHA 核验，不部署到日用目录，不发布。
+
+云端实际通过 `test_repackage_art_guide_delta.py`：使用真实 24 件研究行与 1 件不变行、50 个合成图像字节成员，验证标准+HD 更新、原图和索引保持、已有标准 ZIP 复用、篡改来源拒绝。本合成测试不冒充真实图片解码或安装。真实 929 件大包仅在具备正式原始素材的 Windows 端实施并验收。
