@@ -93,7 +93,7 @@ final class MacTab5CloudActivityTests: XCTestCase {
         func quote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\"'\"'") + "'" }
         var seen = Set<String>()
         for (mode, count) in [("success",3),("nonzero",2),("oversize",2),("timeout",2),
-                              ("switch",3),("owner-timeout",1),("owner-nonzero",1)] {
+                              ("partial-timeout",2),("switch",3),("owner-timeout",1),("owner-nonzero",1)] {
             let executable = root.appendingPathComponent("fixture-" + mode)
             let audit = root.appendingPathComponent(mode + ".txt")
             // No networking, real account, third-party executable or credential file.
@@ -121,6 +121,7 @@ final class MacTab5CloudActivityTests: XCTestCase {
                     nonzero) exit 17 ;;
                     oversize) printf '%300000s' x; exit 0 ;;
                     timeout) exec /bin/sleep 30 ;;
+                    partial-timeout) printf '%s' '{"tasks":'; exec /bin/sleep 30 ;;
                 esac
                 printf '%s' '{"tasks":[]}'
                 exit 0
@@ -147,16 +148,18 @@ final class MacTab5CloudActivityTests: XCTestCase {
             try Data(script.utf8).write(to: executable)
             try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
             var owner: String? = "previous-fake-owner", success = false
+            let deadline: TimeInterval = mode == "partial-timeout" ? 3 : (mode.contains("timeout") ? 4 : 12)
             let started = ProcessInfo.processInfo.systemUptime
             do {
                 let list = try MacTab5CloudCli.read(executable: { executable.path }, observeOwner: { owner = $0 },
-                    timeout: mode.contains("timeout") ? 4 : 12)
+                    timeout: deadline)
                 XCTAssertEqual(String(decoding: list, as: UTF8.self), #"{"tasks":[]}"#)
                 success = true
             } catch { }
             XCTAssertEqual(success, mode == "success", mode)
             XCTAssertEqual(owner != nil, success, mode)
-            XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - started, 18, mode)
+            // The sample plus bounded cleanup must never wait for the fixture's 30-second sleep.
+            XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - started, deadline + 3.5, mode)
             let rows = try String(contentsOf: audit, encoding: .utf8).split(separator: "\n").map { $0.split(separator: "\t") }
             XCTAssertEqual(rows.count, count, mode)
             let cwd = try XCTUnwrap(rows.first?.first.map(String.init), mode)

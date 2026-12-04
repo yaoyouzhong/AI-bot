@@ -119,22 +119,33 @@ enum MacTab5CloudCli {
         child.standardError = FileHandle.nullDevice
         try capture.start(child, arguments: ["cloud", "list", "--json", "--limit", "20"])
         defer { capture.stop(child) }
-        let handle = stdout.fileHandleForReading
-        var data = Data()
+        let fd = stdout.fileHandleForReading.fileDescriptor
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else { throw CocoaError(.fileReadUnknown) }
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 8192)
+        // FileHandle.read(upToCount:) may wait to fill the requested amount even
+        // after poll reports a partial fragment. Only nonblocking POSIX read may
+        // follow readiness, so partial stdout cannot extend the sample deadline.
+        let monotonicDeadline = ProcessInfo.processInfo.systemUptime + max(0, deadline.timeIntervalSinceNow)
         while true {
-            // An inherited pipe writer must not keep a canceled capture blocked.
-            let remaining = deadline.timeIntervalSinceNow
+            let remaining = min(deadline.timeIntervalSinceNow, monotonicDeadline - ProcessInfo.processInfo.systemUptime)
             guard remaining > 0 else { throw CocoaError(.fileReadUnknown) }
-            var descriptor = pollfd(fd: handle.fileDescriptor, events: Int16(POLLIN), revents: 0)
-            let ready = poll(&descriptor, 1, Int32(min(remaining * 1000 + 1, 250)))
-            if ready == 0 || (ready < 0 && errno == EINTR) { continue }
+            var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            let ready = poll(&descriptor, 1, Int32(min(remaining * 1000 + 1, 250))), pollError = errno
+            if ready == 0 || (ready < 0 && pollError == EINTR) { continue }
             guard ready > 0, descriptor.revents & Int16(POLLERR | POLLNVAL) == 0 else { throw CocoaError(.fileReadUnknown) }
-            guard let bytes = try handle.read(upToCount: 8192), !bytes.isEmpty else { break }
-            guard data.count + bytes.count <= 256 * 1024 else { throw CocoaError(.fileReadTooLarge) }
-            data.append(bytes)
+            let (count, readError) = buffer.withUnsafeMutableBytes { bytes -> (Int, Int32) in
+                let count = Darwin.read(fd, bytes.baseAddress, bytes.count)
+                return (count, errno)
+            }
+            if count == 0 { break }
+            if count < 0 && [EINTR, EAGAIN, EWOULDBLOCK].contains(readError) { continue }
+            guard count > 0 else { throw CocoaError(.fileReadUnknown) }
+            guard data.count + count <= 256 * 1024 else { throw CocoaError(.fileReadTooLarge) }
+            data.append(contentsOf: buffer.prefix(count))
         }
-        while child.isRunning && deadline.timeIntervalSinceNow > 0 { Thread.sleep(forTimeInterval: 0.02) }
-        guard !child.isRunning, child.terminationStatus == 0, Date() <= deadline else { throw CocoaError(.fileReadUnknown) }
+        while child.isRunning && deadline.timeIntervalSinceNow > 0 && ProcessInfo.processInfo.systemUptime < monotonicDeadline { Thread.sleep(forTimeInterval: 0.02) }
+        guard !child.isRunning, child.terminationStatus == 0, Date() <= deadline, ProcessInfo.processInfo.systemUptime <= monotonicDeadline else { throw CocoaError(.fileReadUnknown) }
         return data
     }
 }

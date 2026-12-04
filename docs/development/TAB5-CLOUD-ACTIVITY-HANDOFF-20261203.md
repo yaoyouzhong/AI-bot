@@ -83,3 +83,8 @@
 - Windows 离线回归入口：`python scripts/test_tab5_cloud_cli_capture.py`（真实 C# 适配器与独立合成 CLI，模拟 error.log 追加被阻、额外诊断文件、同 CWD、进程级配置、HOME/CODEX_HOME 保持、权限、退出、清理、原 CWD 合成 sentinel、空结果、非零、超限、列表和账号超时、工作区切换及账号进程非零）。纳入原 Windows CI。Mac 新增 XCTest 离线 CLI 夹具覆盖对应情况；原 Mac 本地 App Server 未改变默认启动、退出行为。CI 与真实端验收分别记录。
 - 端侧验收：先确认同一新 SHA、独立审核、Windows/Mac 正式 CI；两端先用合成自测验证权限与清理，仅在经授权的实际客户端试验确认公开状态、有/无支持能力与本地优先。只核对副作用存在性/权限/清理情况，不查看真实账号标识或日志内容，不变更原有日志、账号或日用配置。若实际受管路径无法满足隐私边界，保持云端不可用/门禁阻塞，不绕过限制。Windows 等待接管新候选，Mac 旧 SHA 证据不代表新 SHA；保持 327-R2 原包，不重建、刷机、发布或合并。
 - 本轮 Linux 实际运行 `test_tab5_cloud_cli_capture.py` 7 个合成子进程路径全部通过，原 C# 摘要/账号隔离自测通过，Windows Release win-x64 交叉编译 0 警告/0 错误。受限目录权限、相同 CWD、进程退出、清理与原 CWD 合成 sentinel 已断言；Windows 原生 DACL、Mac 0700/离线 XCTest 等待本次正式 CI。Windows 以取消注册主动中断可能阻塞的管道读取；目录清理不复用采样取消 token。327-R2 原 ZIP SHA256 复核一致。
+
+
+### Mac 部分 stdout 阻塞边界复审（a6c174e 的后续）
+
+独立复审在 Mac 实际采集函数定位：poll 就绪只表示已有部分字节，Foundation FileHandle.read(upToCount:) 仍可能等待填满；3 秒设定实际耗时 8.488 秒（状态清除、进程退出和目录回收通过）。仅 Mac 列表读取改为 O_NONBLOCK + POSIX read，保存原 256 KiB 上限，poll 每次最多 250ms，同一采集的共享截止时间并辅以单调时钟，处理 EINTR/EAGAIN/HUP；超时后仍走原独立终止/清理。新增离线部分 JSON 输出后挂起 30 秒夹具，采集 3 秒、总耗时必须小于 6.5 秒（包含清理预算），保留其他 7 条测试。Windows 代码不变。上一 SHA CI 同一提交第二次运行成功，但不能覆盖新发现的边界；新 SHA 需原生专项/CI 和独立复审，不宣称实机通过。
