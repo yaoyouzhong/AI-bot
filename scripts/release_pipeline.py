@@ -16,7 +16,7 @@ import sys
 
 from artifact_names import COMPONENT_KEYS, ESP_FLASH_TEMPLATE, UPDATE_ALIASES, name as artifact_name, names, resolve
 from component_versions import ROOT, components, desktop_platform, versions
-from github_cli import run_cli
+from github_cli import run_cli, release_view_identity
 from prepare_release_assets import prepare
 from upload_release_resumable import upload
 
@@ -336,7 +336,7 @@ def ensure_tag(repository, candidate, remote="origin"):
 
 def remote_identity(repository, tag):
     # Drafts cannot reliably be fetched through GET releases/tags/:tag.
-    view = gh_json(["release", "view", tag, "--repo", repository, "--json", "databaseId,tagName,isDraft"])
+    view = release_view_identity(repository, tag, json_call=gh_json)
     value = gh_json(["api", f"repos/{repository}/releases/{view['databaseId']}"])
     if value["tag_name"] != tag:
         raise ValueError("Remote release identity mismatch")
@@ -450,7 +450,7 @@ def promote(directory, acceptance, repository, *, execute=False, publish=False, 
                      minimal_bridge_assets=minimal_bridge_assets, minimal_tab5_assets=minimal_tab5_assets)
     title = release_title(candidate, product_title)
     ensure_tag(repository, candidate)
-    existing = run_cli(["release", "view", candidate["tag"], "--repo", repository, "--json", "databaseId"], check=False, timeout=90)
+    existing = run_cli(["release", "view", candidate["tag"], "--repo", repository, "--json", "apiUrl"], check=False, timeout=90)
     if existing.returncode:
         # Distinguish a missing release from auth/network failures before mutation.
         releases = gh_json(["api", f"repos/{repository}/releases?per_page=100"])

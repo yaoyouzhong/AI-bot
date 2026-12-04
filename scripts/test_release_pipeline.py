@@ -251,7 +251,7 @@ class CandidateTests(unittest.TestCase):
         calls = {"upload": 0, "publish": 0}
         def fake_json(args):
             if args[0] == "api": return deepcopy(release)
-            return {"databaseId": 123, "tagName": candidate["tag"], "isDraft": release["draft"]}
+            return {"apiUrl": "https://api.github.com/repos/owner/repo/releases/123", "tagName": candidate["tag"], "isDraft": release["draft"]}
         def fake_cli(args, **kwargs):
             if args[:2] == ["release", "edit"]:
                 calls["publish"] += 1
@@ -406,7 +406,7 @@ class UploadAndScopeTests(unittest.TestCase):
             manifest={artifact.name:pipeline.file_record(artifact)}
             def cli(args,**kwargs):
                 if args[0]=='api': return SimpleNamespace(stdout=json.dumps({'tag_name':'test','draft':False,'assets':[]}).encode())
-                if args[:2]==['release','view']: return SimpleNamespace(stdout=json.dumps({'databaseId':1,'tagName':'test','isDraft':True}).encode())
+                if args[:2]==['release','view']: return SimpleNamespace(stdout=json.dumps({'apiUrl':'https://api.github.com/repos/owner/repo/releases/1','tagName':'test','isDraft':True}).encode())
                 self.fail('Must not upload into a now-public Release')
             with patch('upload_release_resumable.run_cli',cli):
                 with self.assertRaisesRegex(ValueError,'published release'):

@@ -223,8 +223,8 @@ class HandoffTests(unittest.TestCase):
                 value = {"login":"publisher"}
             elif "/pulls/" in path:
                 value = {"base":{"ref":"main"}}
-            elif "--paginate" in args:
-                value = [deepcopy(comments)]
+            elif "?per_page=100&page=" in args[1]:
+                value = deepcopy(comments)
             else:
                 method = args[args.index("--method") + 1]
                 actions.append(method)
@@ -236,6 +236,25 @@ class HandoffTests(unittest.TestCase):
             for content in ("pending", "passed", "passed"):
                 release_handoff.update_pr("owner/repo", 85, release_handoff.MARKER + "\n" + content)
         self.assertEqual(actions, ["POST", "PATCH"])
+
+    def test_handoff_paginates_without_slurp_and_does_not_duplicate(self):
+        pages=[]
+        body=release_handoff.MARKER+"\ncurrent"
+        def gh(args,**kwargs):
+            path=args[1]
+            self.assertNotIn("--slurp",args)
+            self.assertNotIn("--method",args)
+            if path=="user":value={"login":"publisher"}
+            elif "/pulls/" in path:value={"base":{"ref":"main"}}
+            elif path.endswith("page=1"):
+                pages.append(1);value=[{"user":{"login":"other"},"body":"historical"} for _ in range(100)]
+            elif path.endswith("page=2"):
+                pages.append(2);value=[{"user":{"login":"publisher"},"body":body,"html_url":"existing","id":1}]
+            else:self.fail(args)
+            return SimpleNamespace(stdout=json.dumps(value).encode())
+        with patch.object(release_handoff,"run_cli",side_effect=gh):
+            self.assertEqual(release_handoff.update_pr("owner/repo",85,body),"existing")
+        self.assertEqual(pages,[1,2])
 
 
 if __name__ == "__main__":

@@ -65,8 +65,18 @@ def update_pr(repository, number, body):
         raise ValueError("Release handoff PR must target main")
     author = api("user")["login"]
     endpoint = f"repos/{repository}/issues/{number}/comments"
-    pages = api(endpoint + "?per_page=100", "--paginate", "--slurp")
-    matches = [c for page in pages for c in page if c["user"]["login"] == author
+    # Explicit pages work even on old gh clients without --slurp.
+    comments = []
+    for page in range(1, 101):
+        rows = api(endpoint + f"?per_page=100&page={page}")
+        if not isinstance(rows, list) or len(rows) > 100:
+            raise ValueError("Invalid release handoff comment page")
+        comments.extend(rows)
+        if len(rows) < 100:
+            break
+    else:
+        raise ValueError("Release handoff pagination limit reached")
+    matches = [c for c in comments if c["user"]["login"] == author
                and (c["body"] or "").startswith(MARKER + "\n")]
     if len(matches) > 1:
         raise ValueError("Multiple current-candidate comments exist on this PR")

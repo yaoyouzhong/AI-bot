@@ -24,6 +24,12 @@ try {
     if (!$OutputDirectory) {
         $OutputDirectory = Join-Path $repoPath ('artifacts\windows-package-' + (Split-Path $ScratchDirectory -Leaf))
     }
+    # Fail before the long native build on known launch-path/dependency blockers.
+    python (Join-Path $PSScriptRoot 'native_release_preflight.py') windows-path --scratch $ScratchDirectory
+    if ($LASTEXITCODE -ne 0) { throw 'Native path budget exceeded; use a shorter isolated checkout' }
+    # Use the existing official pinned/hash/signature checks. This prepares only
+    # task scratch/cache; the installer reuses/revalidates the same cache bytes.
+    & (Join-Path $PSScriptRoot 'prepare_tightvnc_component.ps1') -StageDirectory (Join-Path $ScratchDirectory 'dependency-preflight') -CacheDirectory (Join-Path $repoPath 'artifacts/installer-tools/tightvnc')
     # The verified source copy is also the source of the publish operation.
     $verifyArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'verify_release_local.ps1'), '-ScratchDirectory', $ScratchDirectory)
     if ($Firmware) { $verifyArguments += '-Firmware' }

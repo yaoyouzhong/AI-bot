@@ -1,5 +1,6 @@
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -41,7 +42,7 @@ class ResumableUploadTests(unittest.TestCase):
 
             def fake(args, **kwargs):
                 if args[:2] == ['release', 'view']:
-                    result = {'databaseId': 123, 'tagName': 'test', 'isDraft': True}
+                    result = {'apiUrl': 'https://api.github.com/repos/owner/repo/releases/123', 'tagName': 'test', 'isDraft': True}
                 elif args[0] == 'api':
                     result = {'tag_name': 'test', 'assets': assets.copy()}
                 else:
@@ -62,6 +63,28 @@ class ResumableUploadTests(unittest.TestCase):
                 uploader.upload('owner/repo', 'test', root, manifest, root / 'state.json', workers=1)
                 self.assertEqual(2, len(calls))
             self.assertEqual(2, len(json.loads((root / 'state.json').read_text())['verified']))
+
+    def test_auth_failure_stops_before_other_assets_or_retries(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = {}
+            for name, data in [("SHA256SUMS.txt", b"sum"), ("big.zip", b"more bytes")]:
+                path=root/name; path.write_bytes(data)
+                manifest[name]={"bytes":len(data),"sha256":uploader.digest(path)}
+            uploads=[]
+            def fake(args, **kwargs):
+                if args[:2]==["release","view"]:
+                    self.assertIn("apiUrl,tagName,isDraft",args)
+                    return SimpleNamespace(stdout=json.dumps({"apiUrl":"https://api.github.com/repos/o/r/releases/42","tagName":"v1","isDraft":True}).encode())
+                if args[0]=="api":
+                    return SimpleNamespace(stdout=b'{"tag_name":"v1","draft":true,"assets":[]}')
+                uploads.append(Path(args[3]).name)
+                raise subprocess.CalledProcessError(1,args,stderr=b"HTTP 401: Bad credentials")
+            with patch.object(uploader,"run_cli",side_effect=fake),patch.object(uploader.time,"sleep") as sleep:
+                with self.assertRaisesRegex(ValueError,"HTTP 401"):
+                    uploader.upload("o/r","v1",root,manifest,root/"state.json",require_draft=True)
+                sleep.assert_not_called()
+            self.assertEqual(uploads,["SHA256SUMS.txt"])
 
     def test_local_hash_failure_prevents_network_mutation(self):
         with TemporaryDirectory() as directory:
