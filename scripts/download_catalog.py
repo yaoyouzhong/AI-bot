@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -62,6 +63,13 @@ def display_size(size):
     return f"{size / 1024:.0f} KiB" if size < 1048576 else f"{size / 1048576:.0f} MiB"
 
 
+def download_target(tag):
+    """Gallery tags are independent of product/component version allocation."""
+    if match := re.fullmatch(r"gallery-(\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)", tag):
+        return "gallery", match[1]
+    return release_target(tag)
+
+
 def validate(data):
     if data.get("schemaVersion") != 1 or set(data.get("downloads", {})) != set(SPECS):
         raise ValueError("Download index must contain all seven supported downloads")
@@ -75,7 +83,9 @@ def validate(data):
             filenames = (ESP_FLASH_TEMPLATE.format(version=version), *filenames)
         if not re.fullmatch(pattern, version) or item["file"] not in filenames:
             raise ValueError(f"Wrong version/package for {key}")
-        tag_component, tag_version = release_target(item["tag"])
+        tag_component, tag_version = download_target(item["tag"])
+        if tag_component == "gallery" and (component != "gallery" or tag_version != version):
+            raise ValueError(f"Gallery tag and package disagree: {key}")
         if (component != "gallery" and not valid_product_tag(item["tag"]) and tag_component != "bundle"
                 and (tag_component, tag_version) != (component, version)):
             raise ValueError(f"Tag and package disagree: {key}")
@@ -94,18 +104,101 @@ def load():
     return validate(json.loads(CATALOG.read_text(encoding="utf-8")))
 
 
-def load_hd():
-    data = json.loads(HD_CATALOG.read_text(encoding="utf-8"))
-    if data.get("schemaVersion") != 1 or set(data.get("collections", {})) != {"painting", "calligraphy"}:
+def validate_hd(data):
+    """Normalize old shared identity and new independent identities without writing the index."""
+    if data.get("schemaVersion") not in (1, 2) or set(data.get("collections", {})) != {"painting", "calligraphy"}:
         raise ValueError("HD index must contain both complete collections")
-    if not re.fullmatch(r"gallery-\d{4}\.\d{2}\.\d{2}(?:\.\d+)?", data["tag"]):
-        release_target(data["tag"])
-    for key, item in data["collections"].items():
-        expected = artifact_names(key + "-hd", data["version"])
-        if (item["file"] not in expected or item["size"] <= 0 or item["parts"] <= 0
-                or not re.fullmatch(r"[0-9a-f]{64}", item["sha256"])):
+    legacy = data["schemaVersion"] == 1
+    expected_fields = {"schemaVersion", "collections"} | ({"version", "tag"} if legacy else set())
+    if set(data) != expected_fields:
+        raise ValueError("Ambiguous HD index identity")
+    collections = {}
+    for key, original in data["collections"].items():
+        item = dict(original)
+        if legacy:
+            if {"version", "tag", "manifestFile"} & item.keys():
+                raise ValueError("Legacy HD index cannot override its shared identity")
+            tag = data["tag"]
+            item.update(version=data["version"], tag=tag,
+                        manifestFile="HD-Gallery-parts-3.json" if tag.startswith("gallery-") else "HD-Gallery-parts.json")
+        if set(item) != {"version", "tag", "manifestFile", "file", "size", "parts", "sha256"}:
+            raise ValueError(f"Incomplete HD identity: {key}")
+        component, version = download_target(item["tag"])
+        if component == "gallery" and version != item["version"]:
+            raise ValueError(f"HD gallery tag and package disagree: {key}")
+        expected = artifact_names(key + "-hd", item["version"])
+        if (item["file"] not in expected or type(item["size"]) is not int or item["size"] <= 0
+                or type(item["parts"]) is not int or item["parts"] <= 0
+                or not re.fullmatch(r"[0-9a-f]{64}", item["sha256"])
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.json", item["manifestFile"])):
             raise ValueError(f"Invalid complete HD archive: {key}")
-    return data
+        collections[key] = item
+    return {"schemaVersion": 2, "collections": collections}
+
+
+def load_hd():
+    return validate_hd(json.loads(HD_CATALOG.read_text(encoding="utf-8")))
+
+
+def hd_archive(item, manifest):
+    """Bind the selected archive and ordered part records to its complete identity."""
+    if manifest.get("schema") != 1 or not isinstance(manifest.get("archives"), list):
+        raise ValueError("Unsupported HD part manifest")
+    archives = [a for a in manifest["archives"] if a["name"] == item["file"]]
+    if len(archives) != 1:
+        raise ValueError(f"Missing or ambiguous HD archive: {item['file']}")
+    archive = archives[0]
+    parts = archive["parts"]
+    if not isinstance(parts, list) or not parts:
+        raise ValueError("HD archive has no parts")
+    if (archive.get("bytes"), archive.get("sha256"), len(parts)) != (item["size"], item["sha256"], item["parts"]):
+        raise ValueError(f"Published HD manifest mismatch: {item['file']}")
+    numbers = []
+    for part in parts:
+        match = re.fullmatch(re.escape(item["file"]) + r"\.part(\d{3,})", part["name"])
+        if (not match or type(part["bytes"]) is not int or part["bytes"] <= 0
+                or not re.fullmatch(r"[0-9a-f]{64}", part["sha256"])):
+            raise ValueError(f"Invalid HD part: {item['file']}")
+        numbers.append(int(match[1]))
+    if (numbers != list(range(numbers[0], numbers[0] + len(numbers)))
+            or numbers[0] < 1 or sum(part["bytes"] for part in parts) != item["size"]):
+        raise ValueError(f"HD part order/size mismatch: {item['file']}")
+    return archive
+
+
+def prepare_hd_index(data, category, version, tag, original_size, original_sha256, manifest_path):
+    """Preview a single-category index only after verifying the actual ordered parts."""
+    if category not in ("painting", "calligraphy") or download_target(tag) != ("gallery", version):
+        raise ValueError("Independent HD candidate requires its own gallery version/tag")
+    manifest_path = Path(manifest_path)
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise ValueError("Expected local part manifest")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if len(manifest.get("archives", [])) != 1:
+        raise ValueError("Expected one independent archive in the part manifest")
+    archive = manifest["archives"][0]
+    item = {"version": version, "tag": tag, "manifestFile": manifest_path.name,
+            "file": archive["name"], "size": original_size, "parts": len(archive["parts"]),
+            "sha256": original_sha256}
+    preview = validate_hd(data)
+    preview["collections"][category] = item
+    preview = validate_hd(preview)
+    archive = hd_archive(item, manifest)
+    whole = hashlib.sha256()
+    for part in archive["parts"]:
+        path = manifest_path.parent / part["name"]
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != part["bytes"]:
+            raise ValueError(f"Missing or invalid local HD part: {part['name']}")
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            while block := stream.read(1024 * 1024):
+                digest.update(block)
+                whole.update(block)
+        if digest.hexdigest() != part["sha256"]:
+            raise ValueError(f"Local HD part hash mismatch: {part['name']}")
+    if whole.hexdigest() != original_sha256:
+        raise ValueError("Reassembled HD archive differs from the original")
+    return preview
 
 
 def public_releases():
@@ -127,7 +220,7 @@ def discover(releases):
             if release.get("draft") or release.get("prerelease"):
                 continue
             try:
-                tag_component, tag_version = release_target(release["tag_name"])
+                tag_component, tag_version = download_target(release["tag_name"])
             except ValueError:
                 continue
             product = valid_product_tag(release["tag_name"]) and PRODUCT_ONLY_MARKER in (release.get("body") or "")
@@ -142,6 +235,8 @@ def discover(releases):
                 if not match:
                     continue
                 version, priority = match
+                if tag_component == "gallery" and (component != "gallery" or tag_version != version):
+                    continue
                 if not product:
                     if component != "gallery" and tag_component != "bundle" and (tag_component, tag_version) != (component, version):
                         continue
@@ -160,8 +255,55 @@ def discover(releases):
     return validate({"schemaVersion": 1, "downloads": entries})
 
 
+def read_sums(item, filename="SHA256SUMS.txt"):
+    with request(asset_url(item, filename)) as response:
+        lines = response.read().decode("utf-8-sig").splitlines()
+    sums = {}
+    for line in lines:
+        if match := re.fullmatch(r"([a-fA-F0-9]{64})\s+\*?(.+)", line):
+            name = match[2]
+            if name in sums:
+                raise ValueError("Ambiguous published checksum: " + name)
+            sums[name] = match[1].lower()
+    return sums
+
+
+def verify_hd_online(hd, releases, sums):
+    stable = {r["tag_name"]: r for r in releases if not r.get("draft") and not r.get("prerelease")}
+    manifests = {}
+    for key, item in hd["collections"].items():
+        tag = item["tag"]
+        manifest_name = item["manifestFile"]
+        if tag not in stable:
+            raise ValueError(f"HD release is not public: {tag}")
+        rows = stable[tag]["assets"]
+        assets = {a["name"]: a for a in rows}
+        if len(assets) != len(rows) or manifest_name not in assets or "SHA256SUMS.txt" not in assets:
+            raise ValueError(f"Missing or ambiguous HD publication assets: {tag}")
+        sum_key = (tag, "SHA256SUMS.txt")
+        if sum_key not in sums:
+            sums[sum_key] = read_sums(item)
+        checksums = sums[sum_key]
+        def verify_asset(name, size, digest):
+            asset = assets.get(name, {})
+            if (asset.get("size") != size or checksums.get(name) != digest
+                    or (asset.get("digest") and asset["digest"] != "sha256:" + digest)):
+                raise ValueError(f"Published HD asset mismatch: {name}")
+        identity = (tag, manifest_name)
+        if identity not in manifests:
+            with request(asset_url(item, manifest_name)) as response:
+                raw = response.read()
+            verify_asset(manifest_name, len(raw), hashlib.sha256(raw).hexdigest())
+            manifests[identity] = json.loads(raw)
+        archive = hd_archive(item, manifests[identity])
+        for part in archive["parts"]:
+            verify_asset(part["name"], part["bytes"], part["sha256"])
+        print(f"OK HD {key}: complete archive and published part identities")
+
+
 def verify_online(data):
-    latest = discover(public_releases())
+    releases = public_releases()
+    latest = discover(releases)
     if latest != data:
         raise ValueError("Public downloads changed; run refresh and review the diff")
     sums = {}
@@ -170,10 +312,7 @@ def verify_online(data):
         checksum = checksum_name(item)
         identity = (tag, checksum)
         if identity not in sums:
-            with request(asset_url(item, checksum)) as response:
-                lines = response.read().decode("utf-8-sig").splitlines()
-            sums[identity] = dict((m[2], m[1].lower()) for line in lines
-                             if (m := re.fullmatch(r"([a-fA-F0-9]{64})\s+\*?(.+)", line)))
+            sums[identity] = read_sums(item, checksum)
         if sums[identity].get(item["file"]) != item["sha256"]:
             raise ValueError(f"Published checksum mismatch: {key}")
         with request(asset_url(item), "HEAD") as response:
@@ -183,15 +322,7 @@ def verify_online(data):
             if length and int(length) != item["size"]:
                 raise ValueError(f"Download size changed: {key}")
         print(f"OK {key}: public asset, checksum and download URL")
-    hd = load_hd()
-    manifest_name = "HD-Gallery-parts-3.json" if hd["tag"].startswith("gallery-") else "HD-Gallery-parts.json"
-    with request(asset_url(hd, manifest_name)) as response:
-        archives = {a["name"]: a for a in json.load(response)["archives"]}
-    for key, item in hd["collections"].items():
-        archive = archives.get(item["file"], {})
-        if (archive.get("bytes"), archive.get("sha256"), len(archive.get("parts", []))) != (item["size"], item["sha256"], item["parts"]):
-            raise ValueError(f"Published HD manifest mismatch: {key}")
-        print(f"OK HD {key}: complete archive size, hash and part count")
+    verify_hd_online(load_hd(), releases, sums)
 
 
 
@@ -209,9 +340,9 @@ def table(data, language="zh", tag=None, *, install_only=False):
     # Keep the exact catalog rows, including verified asset sizes and names.
     changed = {key for key, item in entries.items() if item["tag"] == tag}
     if tag and not changed:
-        component, version = release_target(tag)
+        component, version = download_target(tag)
         for key, (kind, template, _, _) in SPECS.items():
-            if kind == component or component == "bundle" and kind in ("bridge", "esp8266"):
+            if component != "gallery" and (kind == component or component == "bundle" and kind in ("bridge", "esp8266")):
                 # Draft notes must not invent a download for an unselected platform.
                 if (component == "bridge" and version == versions(ROOT)["bridge"]
                         and desktop_platform(ROOT) != "all" and key != desktop_platform(ROOT)):
@@ -234,7 +365,7 @@ def table(data, language="zh", tag=None, *, install_only=False):
             collection = hd[key]
             title = spec[2].replace("标准版", "高清完整版") if zh else spec[3].replace("standard", "complete HD")
             label = ("下载" if zh else "Download") + f" · {collection['size'] / 1073741824:.2f} GiB"
-            lines.append(f"| {title} | {gallery_display_version(key, hd_catalog['version'], language)} | [{label}]({HD_GUIDE}#download) | [SHA-256]({HD_GUIDE}#{key}) |")
+            lines.append(f"| {title} | {gallery_display_version(key, collection['version'], language)} | [{label}]({HD_GUIDE}#download) | [SHA-256]({HD_GUIDE}#{key}) |")
     return "\n".join(lines)
 
 

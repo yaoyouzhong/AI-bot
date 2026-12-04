@@ -1,6 +1,10 @@
 """Download completeness and component release isolation regressions."""
 import copy
 import io
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -35,6 +39,127 @@ class DownloadCatalogTests(unittest.TestCase):
                 release['assets'].append({'name': catalog.checksum_name(entry)})
         return list(releases.values())
 
+    def test_independent_gallery_tag_updates_only_calligraphy_and_never_draft(self):
+        version = self.next_gallery_version()
+        tag = "gallery-" + version
+        file = catalog.artifact_names("calligraphy", version)[0]
+        item = {"version": version, "tag": tag, "file": file, "size": 123, "sha256": "a"*64}
+        release = {"tag_name": tag, "published_at": "2027-01-01", "draft": False,
+                   "prerelease": False, "assets": [{"name": file, "size": 123, "digest": "sha256:"+"a"*64},
+                    {"name": "SHA256SUMS.txt"}, {"name": "AI-bot-bridge-v99.0.0-windows-x64-setup.exe", "size": 1, "digest": "sha256:"+"b"*64},
+                    {"name": "AI-bot-gallery-painting-standard-2099.01.01.zip", "size": 1, "digest": "sha256:"+"b"*64}]}
+        expected = copy.deepcopy(self.data)
+        expected["downloads"]["calligraphy"] = item
+        self.assertEqual(catalog.discover(self.releases() + [release]), expected)
+        for flag in ("draft", "prerelease"):
+            self.assertEqual(catalog.discover(self.releases() + [{**release, flag: True}]), self.data)
+        for language in ("zh", "en"):
+            self.assertEqual(catalog.table(self.data, language, tag=tag), catalog.table(self.data, language))
+            before = catalog.table(self.data, language).splitlines()
+            after = catalog.table(expected, language).splitlines()
+            self.assertEqual([i for i,(a,b) in enumerate(zip(before,after)) if a != b], [7])
+
+    def test_hd_legacy_normalization_and_mixed_version_are_isolated(self):
+        legacy = json.loads(catalog.HD_CATALOG.read_text())
+        normalized = catalog.validate_hd(legacy)
+        self.assertEqual(catalog.validate_hd(normalized), normalized)
+        if legacy["schemaVersion"] == 1:
+            for key, item in legacy["collections"].items():
+                entry = normalized["collections"][key]
+                self.assertEqual({k: entry[k] for k in item}, item)
+                self.assertEqual(entry["tag"], legacy["tag"])
+        changed = copy.deepcopy(normalized)
+        version = self.next_gallery_version()
+        changed["collections"]["calligraphy"].update(version=version, tag="gallery-"+version,
+            file=catalog.artifact_names("calligraphy-hd", version)[0], manifestFile="HD-Gallery-parts.json",
+            size=6319924890, parts=6, sha256="a"*64)
+        self.assertEqual(catalog.validate_hd(changed)["collections"]["painting"], normalized["collections"]["painting"])
+        for language in ("zh", "en"):
+            before = catalog.table(self.data, language).splitlines()
+            with patch.object(catalog, "load_hd", return_value=catalog.validate_hd(changed)):
+                after = catalog.table(self.data, language).splitlines()
+            self.assertEqual([i for i,(a,b) in enumerate(zip(before,after)) if a != b], [8])
+        for invalid in ({"manifestFile": "../wrong.json"}, {"tag": "gallery-2000.01.01"}, {"parts": 0},
+                        {"file": normalized["collections"]["painting"]["file"]}):
+            bad = copy.deepcopy(changed)
+            bad["collections"]["calligraphy"].update(invalid)
+            with self.assertRaises(ValueError):
+                catalog.validate_hd(bad)
+
+    def test_prepare_independent_hd_preview_checks_actual_six_parts(self):
+        from upload_release_resumable import split
+        with TemporaryDirectory() as root:
+            root = Path(root)
+            version = self.next_gallery_version()
+            name = catalog.artifact_names("calligraphy-hd", version)[0]
+            original = root/name
+            original.write_bytes(b"abcdef"*10)
+            parts = root/"parts"
+            manifest = split([original],parts,10)
+            path = parts/"HD-Gallery-parts.json"
+            path.write_text(json.dumps(manifest))
+            before = catalog.load_hd()
+            sha = hashlib.sha256(original.read_bytes()).hexdigest()
+            args = (before,"calligraphy",version,"gallery-"+version,60,sha,path)
+            preview = catalog.prepare_hd_index(*args)
+            self.assertEqual(preview["collections"]["painting"],before["collections"]["painting"])
+            self.assertEqual(preview["collections"]["calligraphy"]["parts"],6)
+            self.assertEqual(preview["collections"]["calligraphy"]["sha256"],sha)
+            with self.assertRaisesRegex(ValueError,"Published HD manifest mismatch"):
+                catalog.prepare_hd_index(before,"calligraphy",version,"gallery-"+version,60,"a"*64,path)
+            broken = copy.deepcopy(manifest)
+            broken["archives"][0]["parts"].reverse()
+            path.write_text(json.dumps(broken))
+            with self.assertRaisesRegex(ValueError,"order/size mismatch"):
+                catalog.prepare_hd_index(*args)
+            path.write_text(json.dumps(manifest))
+            # Same-size corruption must be detected; no original is rewritten.
+            part = parts/manifest["archives"][0]["parts"][2]["name"]
+            part.write_bytes(b"x"*10)
+            with self.assertRaisesRegex(ValueError,"hash mismatch"):
+                catalog.prepare_hd_index(*args)
+            self.assertEqual(original.read_bytes(),b"abcdef"*10)
+            self.assertEqual(catalog.load_hd(),before)
+
+    def test_hd_online_reads_separate_manifests_and_checks_published_parts(self):
+        # Small synthetic release records only. Use old real manifest metadata and a new six-part fixture.
+        old_manifest = json.loads((catalog.ROOT/"scripts/Gallery-HD-candidate.json").read_text())
+        old = {"schemaVersion":1,"version":"2026.11.12.1","tag":"gallery-2026.11.12.1",
+               "collections": {key: {"file": a["name"], "size": a["bytes"], "sha256": a["sha256"], "parts":len(a["parts"])}
+                   for key, a in zip(("painting","calligraphy"),old_manifest["archives"])}}
+        new = catalog.validate_hd(old)
+        painting = new["collections"]["painting"]
+        version = self.next_gallery_version()
+        item = new["collections"]["calligraphy"]
+        name = catalog.artifact_names("calligraphy-hd",version)[0]
+        item.update(version=version,tag="gallery-"+version,manifestFile="HD-Gallery-parts.json",
+                    file=name,size=60,parts=6,sha256="a"*64)
+        new_manifest = {"schema":1,"archives":[{"name":name,"bytes":60,"sha256":"a"*64,
+            "parts":[{"name":f"{name}.part{i:03d}","bytes":10,"sha256":"b"*64} for i in range(1,7)]}]}
+        replies, releases = {}, []
+        for entry, manifest in [(painting,old_manifest),(item,new_manifest)]:
+            raw=json.dumps(manifest).encode()
+            archive=catalog.hd_archive(entry,manifest)
+            manifest_name=entry["manifestFile"]
+            records=[{"name":manifest_name,"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()},*archive["parts"]]
+            # Legacy server may not have digests; checksums still bind every part.
+            assets=[{"name":r["name"],"size":r["bytes"],"digest":None if entry is painting else "sha256:"+r["sha256"]} for r in records]
+            assets.append({"name":"SHA256SUMS.txt"})
+            releases.append({"tag_name":entry["tag"],"assets":assets,"draft":False,"prerelease":False})
+            replies[catalog.asset_url(entry,manifest_name)] = raw
+            replies[catalog.asset_url(entry,"SHA256SUMS.txt")] = "".join(f"{r['sha256']}  {r['name']}\n" for r in records).encode()
+        def request(url):
+            return io.BytesIO(replies[url])
+        with patch.object(catalog,"request",side_effect=request) as requests:
+            catalog.verify_hd_online(catalog.validate_hd(new),releases,{})
+            self.assertEqual(requests.call_count,4)
+            releases[1]["assets"][1]["digest"] = "sha256:"+"c"*64
+            with self.assertRaisesRegex(ValueError,"Published HD asset mismatch"):
+                catalog.verify_hd_online(new,releases,{})
+            releases[1]["draft"] = True
+            with self.assertRaisesRegex(ValueError,"not public"):
+                catalog.verify_hd_online(new,releases,{})
+
     def test_missing_download_and_mismatched_pair_are_rejected(self):
         for key in catalog.SPECS:
             data = copy.deepcopy(self.data)
@@ -56,8 +181,8 @@ class DownloadCatalogTests(unittest.TestCase):
                 index = next(i for i, row in enumerate(rows) if catalog.asset_url(item) in row)
                 self.assertIn(catalog.gallery_display_version(key, item["version"], language), rows[index])
                 self.assertIn(item["version"], rows[index])
-                self.assertIn(catalog.gallery_display_version(key, hd["version"], language), rows[index + 1])
-                self.assertIn(hd["version"], rows[index + 1])
+                self.assertIn(catalog.gallery_display_version(key, hd["collections"][key]["version"], language), rows[index + 1])
+                self.assertIn(hd["collections"][key]["version"], rows[index + 1])
                 self.assertIn(item["file"], rows[index])
         self.assertEqual(before, self.data)
         for key in ("painting", "calligraphy"):
@@ -128,7 +253,7 @@ class DownloadCatalogTests(unittest.TestCase):
 
     def test_gallery_table_exposes_exact_installed_package_versions(self):
         versions = {self.data["downloads"][key]["version"] for key in ("painting", "calligraphy")}
-        versions.add(catalog.load_hd()["version"])
+        versions.update(item["version"] for item in catalog.load_hd()["collections"].values())
         for language, label in (("zh", "包"), ("en", "package")):
             table = catalog.table(self.data, language)
             for version in versions:
@@ -229,7 +354,7 @@ class DownloadCatalogTests(unittest.TestCase):
                 self.assertIn(f"[{action} · {collection['size'] / 1073741824:.2f} GiB]({catalog.HD_GUIDE}#download)", row)
                 self.assertNotIn(".part", row)
                 # Complete archives are merged locally, not single published ZIP assets.
-                self.assertNotIn(catalog.asset_url(hd, collection["file"]), row)
+                self.assertNotIn(catalog.asset_url(collection), row)
             for item in self.data["downloads"].values():
                 size = f"{item['size'] / 1024:.0f} KiB" if item['size'] < 1048576 else f"{item['size'] / 1048576:.0f} MiB"
                 self.assertIn(f"[{action} · {size}]({catalog.asset_url(item)})", "\n".join(rows))
