@@ -24,6 +24,9 @@ try {
     if (!$OutputDirectory) {
         $OutputDirectory = Join-Path $repoPath ('artifacts\windows-package-' + (Split-Path $ScratchDirectory -Leaf))
     }
+    $sourceCommit = if ($env:AIBOT_RELEASE_SOURCE) { $env:AIBOT_RELEASE_SOURCE } elseif ($env:GITHUB_SHA) { $env:GITHUB_SHA } else { (git rev-parse HEAD).Trim() }
+    python (Join-Path $PSScriptRoot 'native_release_preflight.py') native-probe --repo $repoPath --source $sourceCommit --platform windows
+    if ($LASTEXITCODE -ne 0) { throw 'Native checkout/write preflight failed' }
     # Fail before the long native build on known launch-path/dependency blockers.
     python (Join-Path $PSScriptRoot 'native_release_preflight.py') windows-path --scratch $ScratchDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Native path budget exceeded; use a shorter isolated checkout' }

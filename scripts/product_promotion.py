@@ -287,6 +287,24 @@ def release_entries(plan, allow_deferred=False):
 def promote_product_set(plan, *, execute=False, publish=False, commit_closeout=False, allow_deferred=False,
                         scope_reason=None, handoff_pr=None):
     data, entries = release_entries(plan, allow_deferred)
+    # Newly planned manual releases designate their publisher before native
+    # builds. Repeat the metadata identity check before any mutation. Legacy
+    # plans and the existing GitHub Actions token path retain compatibility.
+    if "publisher" in data:
+        from native_release_preflight import publisher_probe
+        import sys
+        publisher = data["publisher"]
+        if (not isinstance(publisher, dict) or set(publisher) != {"platform", "account"}
+                or publisher["platform"] not in ("windows", "macos", "cloud")
+                or not isinstance(publisher["account"], str) or not publisher["account"]):
+            raise ValueError("Expected publisher platform and authenticated account")
+        if execute:
+            actual = {"win32":"windows", "darwin":"macos"}.get(sys.platform,"cloud")
+            if publisher["platform"] != actual:
+                raise ValueError("This is not the selected publisher platform")
+            identity = publisher_probe(data["repository"])
+            if identity["publisherAccount"].lower() != publisher["account"].lower():
+                raise ValueError("This is not the selected authenticated publisher account")
     return promote_product(entries, data['repository'], execute=execute, publish=publish,
                            commit_closeout=commit_closeout, scope_reason=scope_reason,
                            handoff_pr=handoff_pr if handoff_pr is not None else data.get('releasePr'))

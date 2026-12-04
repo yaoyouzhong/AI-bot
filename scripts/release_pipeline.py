@@ -97,10 +97,16 @@ def assemble(raw, output, component, platform, source, *, require_stamps=False, 
         stamps = [read(p) for p in raw.glob("BUILD-SOURCE-*.json")]
         if not stamps or any(s["sourceCommit"] != source for s in stamps):
             raise ValueError("Native build source SHAs disagree")
+        manifest = {}
         for name in selected:
             records = [s["files"][name] for s in stamps if name in s["files"]]
-            if not records or any(record != file_record(raw / name) for record in records):
+            if not records or any(record != records[0] for record in records):
                 raise ValueError("Native build provenance mismatch: " + name)
+            manifest[name] = records[0]
+        from native_release_preflight import transfer_check
+        transfer = transfer_check(manifest, raw)
+        if not transfer["ready"]:
+            raise ValueError("Native build provenance mismatch: " + ", ".join(transfer["missing"] + transfer["mismatch"]))
     if output.exists():
         candidate = verify(output, expected_source=source)
         if candidate['component'] != component or candidate['desktopPlatform'] != platform:

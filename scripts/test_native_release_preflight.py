@@ -74,13 +74,85 @@ class NativeReleasePreflightTests(unittest.TestCase):
         self.assertFalse(any(args[0]=="clone" for args in calls))
 
     def test_metadata_only_does_not_claim_new_binary_acceptance(self):
-        self.assertTrue(p.metadata_scope(["VERSION","docs/RELEASE.md"])["metadataOnly"])
+        self.assertTrue(p.metadata_scope(["VERSION","docs/INSTALL.zh.md"])["metadataOnly"])
         self.assertFalse(p.metadata_scope(["VERSION","scripts/package_windows_local.ps1"])["metadataOnly"])
         self.assertFalse(p.metadata_scope(["windows-app/AIBotBridge/Program.cs"])["metadataOnly"])
+        for path in ("docs/art-guides/catalog.zh.json", "docs/development/TAB5-CHANGELOG.zh.md",
+                     "docs/assets/screens/tab5.png", "docs/MAC_PACKAGE.md", "docs/NEW-UNKNOWN.md"):
+            with self.subTest(path=path):
+                result=p.metadata_scope([path])
+                self.assertFalse(result["metadataOnly"])
+                self.assertEqual(result["requiresFreshSourceReview"],[path])
+                self.assertFalse(result["productSourcePathsUnchanged"])
         file="windows-app/AIBotBridge/AIBotBridge.csproj"
         self.assertTrue(p.version_only(file,b"<Version>0.6.41</Version>",b"<Version>0.6.42</Version>"))
         self.assertFalse(p.version_only(file,b"<Version>0.6.41</Version>",b"<Version>0.6.42</Version><Unsafe>true</Unsafe>"))
         self.assertTrue(p.metadata_scope([file,"scripts/tool.py"],[file])["productSourcePathsUnchanged"])
+
+    def test_publisher_identity_never_claims_upload_permission(self):
+        from types import SimpleNamespace
+        def run(args, **kwargs):
+            data = {"login": "fixture"} if args == ["api", "user"] else {
+                "full_name":"o/r", "permissions":{"push":True}}
+            return SimpleNamespace(stdout=json.dumps(data))
+        with patch("github_cli.run_cli",side_effect=run) as cli:
+            result=p.publisher_probe("o/r")
+            self.assertTrue(result["metadataPermissionConfirmed"])
+            self.assertFalse(result["uploadPermissionConfirmed"])
+            self.assertEqual(cli.call_count,2)
+        with patch("github_cli.run_cli",side_effect=subprocess.CalledProcessError(1,["gh"])):
+            with self.assertRaisesRegex(ValueError,"normal authorized sign-in"):
+                p.publisher_probe("o/r")
+
+    def test_selected_publisher_mismatch_stops_before_promotion(self):
+        import product_promotion as promotion
+        platform={"win32":"windows","darwin":"macos"}.get(sys.platform,"cloud")
+        data={"repository":"o/r","publisher":{"platform":platform,"account":"selected"}}
+        with patch.object(promotion,"release_entries",return_value=(data,[])),patch.object(promotion,"promote_product") as promote,patch.object(p,"publisher_probe",return_value={"publisherAccount":"wrong"}):
+            with self.assertRaisesRegex(ValueError,"selected authenticated publisher"):
+                promotion.promote_product_set(Path("plan.json"),execute=True)
+            promote.assert_not_called()
+            # Local plan preview is independent of network/authorization.
+            promotion.promote_product_set(Path("plan.json"))
+            promote.assert_called_once()
+
+    def test_fixed_signing_locked_keychain_stops_without_identity_query(self):
+        with patch.object(p.sys,"platform","darwin"),patch.object(p,"macos_keychain_status",return_value=None),patch.object(p.subprocess,"run") as command:
+            result=p.macos_signing_probe("a"*40)
+            self.assertFalse(result["ready"])
+            self.assertFalse(result["actualSigningVerified"])
+            command.assert_not_called()
+
+    def test_fixed_signing_status_does_not_claim_actual_signing(self):
+        from types import SimpleNamespace
+        with patch.object(p.sys,"platform","darwin"),patch.object(p,"macos_keychain_status",return_value="/fixture/login"),patch.object(p.subprocess,"run",return_value=SimpleNamespace(stdout='  1) '+ "A"*40 +' "Fixture"')) as command:
+            result=p.macos_signing_probe("a"*40)
+            self.assertTrue(result["ready"])
+            self.assertFalse(result["actualSigningVerified"])
+            self.assertFalse(p.macos_signing_probe("b"*40)["ready"])
+            self.assertEqual(command.call_args.args[0],["/usr/bin/security","find-identity","-v","-p","codesigning","/fixture/login"])
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX shell fixture")
+    def test_mac_sign_failure_precedes_build_or_test(self):
+        # Execute the existing inner entries with synthetic command stubs.
+        # No genuine signing, Swift test/build, or credential lookup.
+        import os
+        root=Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp); bin_dir=folder/"bin"; bin_dir.mkdir()
+            for name, contents in {"uname":"echo arm64", "git":"echo " + "a"*40,
+                "python3":'case "$2" in native-probe) exit 0;; macos-signing) echo FIXED_SIGNING_BLOCKED; exit 75;; *) exit 99;; esac',
+                "swift":"exit 99"}.items():
+                target=bin_dir/name
+                target.write_text("#!/usr/bin/env bash\n"+contents+"\n");target.chmod(0o755)
+            env={**os.environ,"PATH":str(bin_dir)+os.pathsep+os.environ["PATH"],
+                 "AIBOT_MAC_SIGN_MODE":"fixed","AIBOT_MAC_SIGN_IDENTITY":"a"*40}
+            for entry in ("package_macos.sh","build_macos_app.sh"):
+                run=subprocess.run(["bash",str(root/"scripts"/entry),"--scratch-task",str(folder/"scratch"),str(folder/"output")],
+                                   env=env,capture_output=True,text=True)
+                self.assertEqual(run.returncode,75,run.stderr)
+                self.assertIn("FIXED_SIGNING_BLOCKED",run.stdout)
+                self.assertFalse((folder/"output").exists())
 
     def test_actual_native_probe_executes_in_clean_synthetic_repo(self):
         with tempfile.TemporaryDirectory() as tmp:

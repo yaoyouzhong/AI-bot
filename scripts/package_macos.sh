@@ -12,6 +12,12 @@ fi
 scratch="$2"
 output="$3"
 [[ "$(uname -m)" == arm64 ]] || { echo 'This candidate targets Apple Silicon only' >&2; exit 1; }
+# Native receipt and signing status precede even Swift tests. CI can still
+# create its existing non-fixed candidate; that is not fixed-signing acceptance.
+probe_args=()
+if [[ "${AIBOT_MAC_SIGN_MODE:-auto}" != fixed ]]; then probe_args+=(--allow-nonfixed); fi
+python3 scripts/native_release_preflight.py native-probe --repo "$repo_root" --source "${AIBOT_RELEASE_SOURCE:-${GITHUB_SHA:-$(git rev-parse HEAD)}}" --platform macos ${probe_args[@]+"${probe_args[@]}"}
+. "$repo_root/scripts/macos_signing.sh"
 python3 scripts/check_version.py --component bridge
 python3 scripts/check_public_content.py
 python3 scripts/collect_distribution_materials.py verify

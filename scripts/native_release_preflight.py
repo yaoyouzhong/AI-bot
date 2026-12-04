@@ -58,13 +58,13 @@ def file_record(path):
 def transfer_check(manifest, target):
     if (target.exists() or target.is_symlink()) and not stat.S_ISDIR(safe(target).st_mode):
         raise ValueError("Expected private regular transfer directory")
-    if not manifest:
-        raise ValueError("Empty transfer manifest")
+    if not isinstance(manifest, dict) or not manifest:
+        raise ValueError("Expected nonempty trusted transfer manifest")
     verified, missing, mismatch = [], [], []
     for name, record in sorted(manifest.items()):
         if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name)
-                or set(record) != {"bytes", "sha256"} or type(record["bytes"]) is not int
-                or record["bytes"] < 0 or not SHA.fullmatch(record["sha256"])):
+                or not isinstance(record, dict) or set(record) != {"bytes", "sha256"} or type(record["bytes"]) is not int
+                or record["bytes"] < 0 or not isinstance(record["sha256"], str) or not SHA.fullmatch(record["sha256"])):
             raise ValueError("Invalid transfer manifest entry")
         path = target / name
         if path.is_symlink() or path.exists():
@@ -137,7 +137,75 @@ def machine_diagnostic(root, manifest_path, expected_sha):
         "warning":"Not an ACL/signature/identity check or repair authorization. No move/delete; retain strict machine guard."}
 
 
-def native_probe(repo, source, platform, publisher=False):
+def publisher_probe(repository):
+    """Normal authenticated REST metadata only, never a test release/upload."""
+    from github_cli import run_cli
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("Expected owner/repository")
+    try:
+        account = json.loads(run_cli(["api", "user"], timeout=30).stdout)
+        repo = json.loads(run_cli(["api", "repos/" + repository], timeout=30).stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise ValueError("Publisher REST identity unavailable; use normal authorized sign-in or select another publisher") from None
+    if not account.get("login") or repo.get("full_name", "").lower() != repository.lower() or repo.get("permissions", {}).get("push") is not True:
+        raise ValueError("Publisher REST identity/repository write permission not confirmed")
+    return {"publisherAccount": account["login"], "repository": repository,
+            "metadataPermissionConfirmed": True, "uploadPermissionConfirmed": False}
+
+
+def macos_keychain_status(keychain):
+    """Read the OS status flags only; never unlock, request a private key or prompt."""
+    import ctypes as c
+    security = c.CDLL("/System/Library/Frameworks/Security.framework/Security")
+    core = c.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    ref = c.c_void_p()
+    core.CFRelease.argtypes = [c.c_void_p]
+    # The interaction flag is process-local, not a Keychain or system setting.
+    security.SecKeychainSetUserInteractionAllowed.argtypes = [c.c_ubyte]
+    if security.SecKeychainSetUserInteractionAllowed(0):
+        return None
+    security.SecKeychainOpen.argtypes = [c.c_char_p, c.POINTER(c.c_void_p)]
+    security.SecKeychainCopyDefault.argtypes = [c.POINTER(c.c_void_p)]
+    security.SecKeychainGetStatus.argtypes = [c.c_void_p, c.POINTER(c.c_uint32)]
+    security.SecKeychainGetPath.argtypes = [c.c_void_p, c.POINTER(c.c_uint32), c.c_void_p]
+    rc = security.SecKeychainOpen(os.fsencode(keychain), c.byref(ref)) if keychain else security.SecKeychainCopyDefault(c.byref(ref))
+    if rc or not ref:
+        return None
+    try:
+        status = c.c_uint32()
+        if security.SecKeychainGetStatus(ref, c.byref(status)) or not status.value & 1:
+            return None
+        path = c.create_string_buffer(4096)
+        size = c.c_uint32(len(path))
+        if security.SecKeychainGetPath(ref, c.byref(size), path):
+            return None
+        return os.fsdecode(path.value)
+    finally:
+        core.CFRelease(ref)
+
+
+def macos_signing_probe(fingerprint, keychain=None):
+    blocked = {"ready": False, "fixedSignature": True, "keychainStatus": "unavailable",
+               "actualSigningVerified": False, "recovery": "Use the normal authorized Mac desktop signing session; retry this preflight or defer. Do not change signer or fall back to ad-hoc."}
+    if sys.platform != "darwin" or not re.fullmatch(r"[0-9a-fA-F]{40}", fingerprint):
+        return blocked
+    try:
+        available = macos_keychain_status(keychain)
+        if not available:
+            return blocked
+        # Public identity metadata only, same official lookup used by the helper.
+        identities = subprocess.run(["/usr/bin/security", "find-identity", "-v", "-p", "codesigning", available],
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=True)
+        matches = re.findall(r"^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+", identities.stdout, re.M)
+        if fingerprint.lower() not in {identity.lower() for identity in matches}:
+            return {**blocked, "keychainStatus": "pinned-identity-unavailable"}
+    except (OSError, AttributeError, subprocess.SubprocessError):
+        return blocked
+    return {"ready": True, "fixedSignature": True, "keychainStatus": "available",
+            "actualSigningVerified": False, "warning": "Status only; existing exact codesign verification is still required."}
+
+
+def native_probe(repo, source, platform, publisher=False, repository=None, require_fixed=True):
     if not re.fullmatch(r"[0-9a-f]{40}", source):
         raise ValueError("Expected complete source SHA")
     git=lambda *a: subprocess.check_output(["git","-C",str(repo),*a],text=True).strip()
@@ -146,7 +214,7 @@ def native_probe(repo, source, platform, publisher=False):
     actual={"win32":"windows","darwin":"macos"}.get(sys.platform,"cloud")
     if platform!=actual:
         raise ValueError("Native platform mismatch")
-    if platform=="macos" and os.environ.get("AIBOT_MAC_SIGN_MODE")!="fixed":
+    if platform=="macos" and require_fixed and os.environ.get("AIBOT_MAC_SIGN_MODE")!="fixed":
         raise ValueError("Explicit fixed-signature mode required; no fallback or signing performed")
     if publisher:
         try:
@@ -155,7 +223,9 @@ def native_probe(repo, source, platform, publisher=False):
             identity_ready = False
         if not identity_ready:
             raise ValueError("Publisher must configure its real checkout Git identity before release")
-        subprocess.run(["gh","--version"],check=True,stdout=subprocess.DEVNULL)
+        if not repository:
+            raise ValueError("Specify the intended publisher repository")
+        publisher_status = publisher_probe(repository)
     # A real write/read/delete in isolated temporary task dir distinguishes help
     # output from an actual executable native-task receipt.
     with tempfile.TemporaryDirectory(prefix="release-probe-",dir=repo) as folder:
@@ -163,7 +233,8 @@ def native_probe(repo, source, platform, publisher=False):
         if f.read_bytes()!=b"native-release-preflight":
             raise ValueError("Native task write/read probe failed")
     return {"sourceCommit":source,"platform":actual,"localProbeExecuted":True,"cleanCheckout":True,
-            "publisherIdentityChecked":publisher,"nativeAcceptance":False,"warning":"This local probe does not authorize or prove dispatch, signing, UAC, install or device work."}
+            "publisherIdentityChecked":publisher, **(publisher_status if publisher else {}),
+            "fixedSignatureRequested":platform=="macos" and os.environ.get("AIBOT_MAC_SIGN_MODE")=="fixed","nativeAcceptance":False,"warning":"This local probe does not authorize or prove dispatch, signing, UAC, install or device work."}
 
 
 def version_only(path, before, after):
@@ -184,7 +255,9 @@ def metadata_scope(paths, version_only_paths=()):
     exact = {"VERSION","CHANGELOG.md","CHANGELOG.zh.md","README.md","README.en.md",
              "DOWNLOADS.md","DOWNLOADS.en.md","download-catalog.json","release-manifest.json","versions/TAB5"}
     version_only_paths=set(version_only_paths)
-    impacted = sorted(path for path in paths if path not in exact and not path.startswith("docs/") and path not in version_only_paths)
+    exact.update({"docs/INSTALL.zh.md", "docs/FIRST-INSTALL.zh.md", "docs/COMPONENT-VERSIONS.md",
+                  "docs/UPDATES.zh.md", "docs/DOWNLOAD.zh.md", "docs/QUICKSTART.en.md"})
+    impacted = sorted(path for path in paths if path not in exact and path not in version_only_paths)
     changed_runtime=sorted(path for path in impacted if not path.startswith(("scripts/","licenses/",".github/","ops/")))
     return {"metadataOnly": not impacted, "productSourcePathsUnchanged":not changed_runtime,
             "versionOnlyFiles":sorted(version_only_paths),"requiresFreshSourceReview": impacted,
@@ -198,16 +271,23 @@ def main():
     w=sub.add_parser("windows-path");w.add_argument("--scratch",required=True)
     t=sub.add_parser("transfer");t.add_argument("--manifest",type=Path,required=True);t.add_argument("--target",type=Path,required=True)
     m=sub.add_parser("machine-diagnostic");m.add_argument("--root",type=Path,required=True);m.add_argument("--manifest",type=Path,required=True);m.add_argument("--manifest-sha256",required=True)
-    n=sub.add_parser("native-probe");n.add_argument("--repo",type=Path,required=True);n.add_argument("--source",required=True);n.add_argument("--platform",choices=["windows","macos","cloud"],required=True);n.add_argument("--publisher",action="store_true")
+    n=sub.add_parser("native-probe");n.add_argument("--repo",type=Path,required=True);n.add_argument("--source",required=True);n.add_argument("--platform",choices=["windows","macos","cloud"],required=True);n.add_argument("--publisher",action="store_true");n.add_argument("--repository");n.add_argument("--allow-nonfixed",action="store_true",help="CI/development candidate only; not fixed-signing acceptance")
+    sub.add_parser("macos-signing").add_argument("--fingerprint",required=True)
     q=sub.add_parser("metadata-scope");q.add_argument("--repo",type=Path,required=True);q.add_argument("--base",required=True);q.add_argument("--head",required=True)
     args=ap.parse_args()
     if args.command=="windows-path": result=windows_path_budget(args.scratch)
-    elif args.command=="transfer": result=transfer_check(json.loads(args.manifest.read_text()),args.target)
+    elif args.command=="transfer":
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
+        result=transfer_check(manifest.get("files", manifest),args.target)
+    elif args.command=="macos-signing":
+        result=macos_signing_probe(args.fingerprint,os.environ.get("AIBOT_MAC_SIGN_KEYCHAIN"))
+        print(json.dumps(result,indent=2))
+        return 0 if result["ready"] else 75
     elif args.command=="machine-diagnostic": result=machine_diagnostic(args.root,args.manifest,args.manifest_sha256)
     elif args.command=="metadata-scope":
         for sha in (args.base,args.head):
             if not re.fullmatch(r"[0-9a-f]{40}",sha): raise ValueError("Expected full source SHAs")
-        data=subprocess.check_output(["git","-C",str(args.repo),"diff","--name-only","-z",args.base,args.head])
+        data=subprocess.check_output(["git","-C",str(args.repo),"diff","--no-renames","--name-only","-z",args.base,args.head])
         paths=[path.decode("utf-8") for path in data.split(b"\0") if path]
         verified=[]
         for path in paths:
@@ -216,7 +296,7 @@ def main():
             reader=lambda sha: subprocess.check_output(["git","-C",str(args.repo),"show",sha+":"+path])
             if version_only(path,reader(args.base),reader(args.head)): verified.append(path)
         result=metadata_scope(paths,verified)
-    else: result=native_probe(args.repo,args.source,args.platform,publisher=args.publisher)
+    else: result=native_probe(args.repo,args.source,args.platform,publisher=args.publisher,repository=args.repository,require_fixed=not args.allow_nonfixed)
     print(json.dumps(result,indent=2))
     return 0 if result.get("ready",True) else 2
 
