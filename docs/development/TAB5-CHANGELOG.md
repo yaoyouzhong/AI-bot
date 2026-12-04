@@ -8,7 +8,7 @@ TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5`
 
 - Overview supports read-only Codex Cloud task titles, environment labels and processing status with the updated desktop bridge.
 - Cloud tasks do not enter the actionable local conversation list or change local waiting, unread or conversation controls.
-- Open **View progress** on the cloud overview card to read recent assistant updates; the view refreshes automatically and remains read-only.
+- The cloud overview card retains the read-only **View progress** entry; the current public CLI does not provide per-task assistant progress, so the reader shows its unavailable-content placeholder without inventing progress.
 - Restore the Codex mascot when cloud activity is selected, with the appropriate working or result animation.
 
 ## 0.2.326-ui - 2026-12-02

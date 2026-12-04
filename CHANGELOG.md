@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.42 - 2026-12-04
+
+### Windows and Apple Silicon Mac
+
+- **Show read-only Codex Cloud task summaries on TAB5.** With TAB5 firmware 327, display task titles, environments and states visible through the public interface, while local conversations retain priority. Older Codex clients or unavailable queries retain existing local functionality. The public interface does not guarantee coverage of every cloud Work/Dot session or provide per-task progress.
+- **Improve painting and calligraphy introductions.** Artwork details no longer repeat an identical leading summary, retaining distinct background and viewing guidance.
+- **Improve calligraphy original-text layout.** Normal and full-screen reading preserve existing paragraphs and signatures, use established punctuation to arrange verified verse and couplets, add reading space for long texts, and keep the explanation separate. Text without verified boundaries wraps naturally without changing artwork data.
+
+### Apple Silicon Mac
+
+- **Fix repeated resource frames over TAB5 Wi-Fi.** After the device acknowledges an asset, the bridge no longer resends that resource from an old status cache.
+
 ## 0.6.41 - 2026-12-03
 
 ### Windows and Apple Silicon Mac
