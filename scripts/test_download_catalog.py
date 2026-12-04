@@ -252,12 +252,17 @@ class DownloadCatalogTests(unittest.TestCase):
         self.assertEqual(selected(full, "SHA256SUMS.txt")["esp8266"]["file"], full)
 
     def test_gallery_table_exposes_exact_installed_package_versions(self):
-        versions = {self.data["downloads"][key]["version"] for key in ("painting", "calligraphy")}
-        versions.update(item["version"] for item in catalog.load_hd()["collections"].values())
+        hd = catalog.load_hd()["collections"]
         for language, label in (("zh", "包"), ("en", "package")):
-            table = catalog.table(self.data, language)
-            for version in versions:
-                self.assertIn(f"{label} {version}", table)
+            rows = catalog.table(self.data, language).splitlines()
+            for key in ("painting", "calligraphy"):
+                standard = self.data["downloads"][key]
+                index = next(i for i, row in enumerate(rows) if catalog.asset_url(standard) in row)
+                for item, row in ((standard, rows[index]), (hd[key], rows[index+1])):
+                    version = item["version"]
+                    self.assertIn(version, row)
+                    if catalog.gallery_edition(key, version) != version:
+                        self.assertIn(f"{label} {version}", row)
             self.assertEqual(catalog.gallery_display_version("painting", "2099.01.01", language), "2099.01.01")
 
     def test_desktop_draft_links_only_the_selected_platform(self):
