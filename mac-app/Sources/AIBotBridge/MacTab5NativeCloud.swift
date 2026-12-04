@@ -2,11 +2,11 @@ import Foundation
 
 enum MacNativeCloudFailure: Error { case authentication, transport, packet }
 
-// Read-only native Work/Cloud metadata; tags follow OpenAI codex
+// Read-only native Work/Cloud summaries and recent assistant progress; tags follow OpenAI codex
 // rust-v0.175.0-alpha.27 cloud-client (MIT/Apache-2.0). Never activate,
-// attach, read items, control a thread, or read credential files.
+// attach, control a thread, expose reasoning/tool output, or read credential files.
 enum MacTab5NativeCloud {
-    static let maximumBytes = 256 * 1024
+    static let maximumBytes = 256 * 1024, maximumProgressBytes = 4096
     private static let origin = "https://codex-cloud-backend.chatgpt.com/oaiproto.codex_app_server_backend.ThreadService/"
     struct Row: Equatable {
         let id: String, title: String, state: String
@@ -38,11 +38,14 @@ enum MacTab5NativeCloud {
                 } catch MacNativeCloudFailure.authentication { throw MacNativeCloudFailure.authentication }
                 catch { state = "unknown" } // idle/interrupted never implies completion
             }
+            let progress = try readProgress(row.id) { try unary("ListItems", $0, credentials, deadline) }
             let timestamp = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: TimeInterval(row.updatedAt)))
-            return try JSONSerialization.data(withJSONObject: ["tasks": [[
+            var task: [String: Any] = [
                 "id": row.id, "title": row.title, "status": state == "completed" ? "ready" : state,
                 "updated_at": timestamp, "environment_label": "Codex Cloud"
-            ]]])
+            ]
+            if let progress { task["progress"] = progress }
+            return try JSONSerialization.data(withJSONObject: ["tasks": [task]])
         } catch MacNativeCloudFailure.authentication {
             observeOwner(nil); throw MacNativeCloudFailure.authentication
         }
@@ -80,6 +83,80 @@ enum MacTab5NativeCloud {
         case 3: return "error"
         default: return "unknown"
         }
+    }
+
+    struct ProgressMessage: CustomStringConvertible {
+        let key: String, text: String
+        var description: String { "Cloud progress [redacted]" }
+    }
+    struct ProgressPage {
+        let messages: [ProgressMessage]
+        let nextCursor: String?
+    }
+
+    // Stored snapshots only. Limit both rows and pages, and retain valid
+    // metadata when optional progress cannot be read.
+    static func readProgress(_ threadID: String, fetch: (Data) throws -> Data) throws -> String? {
+        do {
+            guard UUID(uuidString: threadID) != nil else { throw MacNativeCloudFailure.packet }
+            var messages: [ProgressMessage] = [], seen = Set<String>(), cursor: String?
+            for _ in 0..<2 {
+                var request = try Proto.string(1, threadID)
+                if let cursor { request.append(try Proto.string(3, cursor)) }
+                request.append(contentsOf: [32, 8, 40, 2]) // limit=8, descending; default access
+                let page = try parseProgressPage(fetch(request))
+                for message in page.messages where seen.insert(message.key).inserted {
+                    messages.append(message)
+                    if messages.count == 2 { break }
+                }
+                if messages.count == 2 || page.nextCursor == nil { break }
+                cursor = page.nextCursor
+            }
+            guard !messages.isEmpty else { return nil }
+            // Reverse server order and reserve room for the newest message.
+            let budget = (maximumProgressBytes - (messages.count - 1) * 2) / messages.count
+            return cleanProgress(messages.reversed().compactMap { cleanProgress($0.text, maximumBytes: budget) }
+                .joined(separator: "\n\n"))
+        } catch MacNativeCloudFailure.authentication { throw MacNativeCloudFailure.authentication }
+        catch { return nil }
+    }
+
+    static func parseProgressPage(_ payload: Data) throws -> ProgressPage {
+        let page = try Proto.read(payload), cursor = try Proto.text(page, 2, optional: true)
+        guard cursor.utf8.count <= 1024 else { throw MacNativeCloudFailure.packet }
+        var messages: [ProgressMessage] = []
+        for raw in try Proto.rows(payload, limit: 8) {
+            let entry = try Proto.read(raw), itemFields = try Proto.read(Proto.bytes(entry, 2))
+            let variants = itemFields.filter { (1...19).contains($0.tag) }
+            guard variants.count <= 1, variants.allSatisfy({ $0.kind == 2 }),
+                  variants.isEmpty || itemFields.count == 1 else { throw MacNativeCloudFailure.packet }
+            guard let item = variants.first, item.tag == 3 else { continue }
+            // Other item variants need neither identity nor content decoding.
+            let turn = try Proto.text(entry, 1, optional: true)
+            guard turn.isEmpty || UUID(uuidString: turn) != nil else { throw MacNativeCloudFailure.packet }
+            let agent = try Proto.read(item.data), id = try Proto.text(agent, 2)
+            guard !id.isEmpty, id.utf8.count <= 512 else { throw MacNativeCloudFailure.packet }
+            if let text = cleanProgress(try Proto.text(agent, 6)) {
+                messages.append(ProgressMessage(key: id, text: text))
+            }
+        }
+        return ProgressPage(messages: messages, nextCursor: cursor.isEmpty ? nil : cursor)
+    }
+
+    static func cleanProgress(_ value: String, maximumBytes: Int = maximumProgressBytes) -> String? {
+        let normalized = value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let clean = normalized.unicodeScalars.map {
+            CharacterSet.controlCharacters.contains($0) && $0.value != 9 && $0.value != 10 ? " " : String($0)
+        }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        if clean.utf8.count <= maximumBytes { return clean }
+        var result = "", count = 0
+        for scalar in clean.unicodeScalars {
+            let text = String(scalar), length = text.utf8.count
+            if count + length > maximumBytes - 3 { break }
+            result += text; count += length
+        }
+        return result.trimmingCharacters(in: .whitespacesAndNewlines) + "\u{2026}"
     }
 
     private static func authenticate(executable: @escaping () -> String?, deadline: Date) throws -> Credentials {
@@ -123,7 +200,7 @@ enum MacTab5NativeCloud {
     }
 
     private static func unary(_ method: String, _ payload: Data, _ credentials: Credentials, _ deadline: Date) throws -> Data {
-        guard ["ListThreads", "ListTurns"].contains(method), deadline > Date() else { throw MacNativeCloudFailure.transport }
+        guard ["ListThreads", "ListTurns", "ListItems"].contains(method), deadline > Date() else { throw MacNativeCloudFailure.transport }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("aibot-cloud-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
@@ -263,8 +340,10 @@ enum MacTab5NativeCloud {
         }
         static func string(_ tag: Int, _ value: String) throws -> Data {
             let text = Data(value.utf8)
-            guard tag == 1, text.count <= 127 else { throw MacNativeCloudFailure.packet }
-            var result = Data([10, UInt8(text.count)]); result.append(text); return result
+            guard [1, 3].contains(tag), text.count <= (tag == 1 ? 127 : 1024) else { throw MacNativeCloudFailure.packet }
+            var result = Data([UInt8((tag << 3) | 2)]), length = UInt32(text.count)
+            repeat { result.append(UInt8(length & 127) | (length > 127 ? 128 : 0)); length >>= 7 } while length != 0
+            result.append(text); return result
         }
     }
 }

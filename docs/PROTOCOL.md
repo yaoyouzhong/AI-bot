@@ -384,13 +384,14 @@ TAB5 0.2.22 USB 网络管理：`tab5_wifi_list` 返回 ssid/label/connected/sele
 TAB5 状态帧 `data.cloudActivity` 是独立、可选的单条摘要，不属于 `codexTasks.tasks` 或 `overviewTask`：
 
 ```json
-{"cloudActivity":{"title":"云端固件开发","environment":"AI-bot","state":"pending","updatedAt":1796176800}}
+{"cloudActivity":{"title":"云端固件开发","environment":"AI-bot","state":"pending","updatedAt":1796176800,"progress":"正在验证固件。"}}
 ```
 
 - `title` 最多 60 个 Unicode 标量，`environment` 最多 32 个；去除控制字符；`updatedAt` 是服务端更新时间的 Unix 秒。
 - `state` 为 `pending`（云端活动中，不区分排队、等待或运行）、`completed`（最新存储回合明确完成）、`error`（系统错误或最新回合失败）或 `unknown`（空闲但结果未证实、查询失败或数据陈旧）。未知状态不猜测，不把空闲或中断当作完成。仅采集最近一页最多 20 项，优先显示 pending；非 pending 最多保留 15 分钟。刷新间隔 30 秒，失败或超过 45 秒标未知，超过 90 秒移除；活动来源关闭立即清空。
-- 仅通过已认证的本机桥接现有状态通道发送；没有云任务 ID、URL、正文、凭据或控制绑定，不改变协议 version=1。旧固件忽略字段；新版 TAB5 保留本地会话优先级、未读和等待状态，仅在合适时以只读卡片标明云端来源，禁用会话入口。任何客户端均不得因该字段授权读取、发送、停止、应用或恢复任务。
-- Windows/Mac 通过各自已安装官方 CLI 的独立 stdio App Server，只调用 `account/read` 和 `getAuthStatus`；前后账号一致时在内存取得当前认证，仅读取官方公开 cloud-client 对应的固定 HTTPS 原生 `ListThreads`，以及必要时最新一条 `ListTurns` 元数据。认证不进参数、文件、日志或设备状态，不读取 OAuth 文件，不读取正文或执行会话操作。该接口仍属实验性；超时、未登录或不兼容时保持本地显示，不将失败视为云端空闲。检测到账号切换或认证失效时清掉旧摘要。云端标签不是 Git 提交来源标记。
+- R2 新增可选 `progress`：单条摘要对应的最近最多两条用户可见助手消息（非推理、用户输入、工具或命令记录），去重、按时间正序合并，规范换行和控制字符，总计最多 4096 UTF-8 字节。仅在已有鉴权状态通道传递，不发送独立云任务 ID、URL、认证凭据或控制绑定；文字本身可能含用户私有内容，不应记录或公开披露。普通进展查询失败时保留有效状态并省略进展，陈旧状态沿原缓存失效规则处理；认证失效清除旧摘要。
+- 协议仍为 version=1。R1 固件忽略 progress；R2 总览提供「查看进展」只读入口及 Codex 萌宠状态。进展页随状态快照更新，断链或主机更换清屏，保持本地会话优先级、未读、等待与草稿。入口不授权云端发送、停止、应用、恢复或读取任意其他任务。
+- Windows/Mac 通过各自已安装官方 CLI 的独立 stdio App Server，只调用 `account/read` 和 `getAuthStatus`；前后账号一致时在内存取得当前认证，仅读取官方公开 cloud-client 对应的固定 HTTPS 原生 `ListThreads`，以及必要时最新一条 `ListTurns` 元数据；R2 仅对选中条目调用 `ListItems`（每页最多 8 项、最多 2 页，总响应上限 256 KiB/次），提取用户可见 AgentMessage.text。认证不进参数、文件、日志或设备状态，不读取 OAuth 文件，不执行会话操作。该接口仍属实验性；超时、未登录或不兼容时保持本地显示，不将失败视为云端空闲。检测到账号切换或认证失效时清掉旧摘要。云端标签不是 Git 提交来源标记。
 
 ## Codex 桌面已读同步（可选字段）
 

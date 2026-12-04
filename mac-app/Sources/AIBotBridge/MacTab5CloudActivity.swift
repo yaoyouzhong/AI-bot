@@ -1,12 +1,21 @@
 import Foundation
 
-// Display metadata only. Cloud task identifiers never enter the local
+// Display summary and bounded recent assistant text. Cloud task identifiers never enter the local
 // conversation catalog, reply reader or control entitlement checks.
 struct MacTab5CloudSummary: Equatable {
     let title: String, environment: String, state: String
     let updatedAt: Int64
-    var wire: [String: Any] { ["title": title, "environment": environment, "state": state, "updatedAt": updatedAt] }
-    var unknown: Self { .init(title: title, environment: environment, state: "unknown", updatedAt: updatedAt) }
+    let progress: String?
+    init(title: String, environment: String, state: String, updatedAt: Int64, progress: String? = nil) {
+        self.title = title; self.environment = environment; self.state = state
+        self.updatedAt = updatedAt; self.progress = progress
+    }
+    var wire: [String: Any] {
+        var value: [String: Any] = ["title": title, "environment": environment, "state": state, "updatedAt": updatedAt]
+        if let progress { value["progress"] = progress }
+        return value
+    }
+    var unknown: Self { .init(title: title, environment: environment, state: "unknown", updatedAt: updatedAt, progress: progress) }
 }
 
 final class MacTab5CloudActivity {
@@ -74,7 +83,8 @@ final class MacTab5CloudActivity {
             let title = clean(task["title"] as? String ?? "", limit: 60)
             candidates.append(.init(title: title.isEmpty ? "Codex 云端任务" : title,
                                     environment: clean(task["environment_label"] as? String ?? "", limit: 32),
-                                    state: state, updatedAt: Int64(updated.timeIntervalSince1970)))
+                                    state: state, updatedAt: Int64(updated.timeIntervalSince1970),
+                                    progress: MacTab5NativeCloud.cleanProgress(task["progress"] as? String ?? "")))
         }
         return candidates.sorted {
             if ($0.state == "pending") != ($1.state == "pending") { return $0.state == "pending" }

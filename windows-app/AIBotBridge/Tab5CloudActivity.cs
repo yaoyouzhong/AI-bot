@@ -2,12 +2,14 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AIBotBridge;
 
 // Deliberately has no task ID or command binding. Cloud task IDs are not local
 // desktop conversation IDs, and a cloud list response grants no mutation rights.
-internal sealed record Tab5CloudSummary(string Title, string Environment, string State, long UpdatedAt);
+internal sealed record Tab5CloudSummary(string Title, string Environment, string State, long UpdatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Progress = null);
 
 internal sealed class Tab5CloudActivity
 {
@@ -92,7 +94,7 @@ internal sealed class Tab5CloudActivity
             if (state.Length == 0 || state != "pending" && now - updated > TimeSpan.FromMinutes(15)) continue;
             string title = Clean(S("title"), 60), environment = Clean(S("environment_label"), 32);
             if (title.Length == 0) title = "Codex 云端任务";
-            candidates.Add(new(title, environment, state, updated.ToUnixTimeSeconds()));
+            candidates.Add(new(title, environment, state, updated.ToUnixTimeSeconds(), Tab5NativeCloud.CleanProgress(S("progress"))));
         }
         return candidates.OrderByDescending(t => t.State == "pending").ThenByDescending(t => t.UpdatedAt).FirstOrDefault();
     }

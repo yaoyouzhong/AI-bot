@@ -7,12 +7,12 @@ using System.Text.Json;
 
 namespace AIBotBridge;
 
-// Read-only Work/Cloud metadata. The fixed native endpoint and protobuf tags
+// Read-only Work/Cloud summaries and recent assistant progress. Protobuf tags
 // follow OpenAI codex rust-v0.175.0-alpha.27 cloud-client (MIT/Apache-2.0).
-// No activation, Attach, item/history content, mutation, or credential files.
+// No activation, Attach, mutation, reasoning/tool output, or credential files.
 internal static class Tab5NativeCloud
 {
-    internal const int MaximumBytes = 256 * 1024;
+    internal const int MaximumBytes = 256 * 1024, MaximumProgressBytes = 4096;
     private const string Origin = "https://codex-cloud-backend.chatgpt.com/oaiproto.codex_app_server_backend.ThreadService/";
     private static readonly HttpClient Client = new(new HttpClientHandler {
         AllowAutoRedirect = false, UseCookies = false, MaxResponseHeadersLength = 16
@@ -53,12 +53,16 @@ internal static class Tab5NativeCloud
                 catch (AuthUnavailable) { throw; }
                 catch (Exception ex) when (ex is IOException or HttpRequestException or OperationCanceledException) { }
             }
+            string? progress = await ReadProgressAsync(row.Id,
+                (request, lifetime) => Unary("ListItems", request, credentials, lifetime), token);
             string status = row.State switch { "completed" => "ready", _ => row.State };
-            return JsonSerializer.SerializeToUtf8Bytes(new { tasks = new[] { new {
-                id = row.Id, title = row.Title, status,
-                updated_at = DateTimeOffset.FromUnixTimeSeconds(row.UpdatedAt).ToString("O"),
-                environment_label = "Codex Cloud"
-            } } });
+            var task = new Dictionary<string, object> {
+                ["id"] = row.Id, ["title"] = row.Title, ["status"] = status,
+                ["updated_at"] = DateTimeOffset.FromUnixTimeSeconds(row.UpdatedAt).ToString("O"),
+                ["environment_label"] = "Codex Cloud"
+            };
+            if (progress is not null) task["progress"] = progress;
+            return JsonSerializer.SerializeToUtf8Bytes(new { tasks = new[] { task } });
         }
         catch (AuthUnavailable) { observeOwner(null); throw; }
     }
@@ -94,9 +98,89 @@ internal static class Tab5NativeCloud
         var rows = Proto.Rows(payload, 1);
         if (rows.Count == 0) return "unknown";
         var fields = Proto.Read(rows[0]);
-        // ListTurns supplies metadata only; never call ListItems or retain errors.
+        // Completion still comes only from turn metadata, never message phase or item timestamps.
         if (!Guid.TryParseExact(Proto.Text(fields, 4), "D", out _)) throw new IOException("Invalid cloud turn");
         return Proto.Number(fields, 8) switch { 1 => "completed", 3 => "error", _ => "unknown" };
+    }
+
+    internal sealed record ProgressMessage(string Key, string Text)
+    {
+        public override string ToString() => "Cloud progress [redacted]";
+    }
+    internal sealed record ProgressPage(IReadOnlyList<ProgressMessage> Messages, string? NextCursor);
+
+    // Only the selected thread is read. No attachment, control binding, or
+    // unbounded pagination; a progress failure must not erase valid metadata.
+    internal static async Task<string?> ReadProgressAsync(string threadId,
+        Func<byte[], CancellationToken, Task<byte[]>> fetch, CancellationToken token)
+    {
+        try
+        {
+            if (!Guid.TryParseExact(threadId, "D", out _)) throw new IOException("Invalid cloud selector");
+            var messages = new List<ProgressMessage>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            string? cursor = null;
+            for (int page = 0; page < 2; page++)
+            {
+                byte[] request = Proto.String(1, threadId)
+                    .Concat(cursor is null ? [] : Proto.String(3, cursor))
+                    .Concat(new byte[] { 32, 8, 40, 2 }).ToArray(); // limit=8, descending; no shared access
+                var result = ParseProgressPage(await fetch(request, token));
+                foreach (var message in result.Messages)
+                    if (seen.Add(message.Key)) { messages.Add(message); if (messages.Count == 2) break; }
+                if (messages.Count == 2 || result.NextCursor is null) break;
+                cursor = result.NextCursor;
+            }
+            if (messages.Count == 0) return null;
+            // Server rows arrive newest first. Give both messages room so a
+            // long older message cannot hide the most recent update.
+            int budget = (MaximumProgressBytes - (messages.Count - 1) * 2) / messages.Count;
+            return CleanProgress(string.Join("\n\n", messages.AsEnumerable().Reverse()
+                .Select(m => CleanProgress(m.Text, budget))));
+        }
+        catch (AuthUnavailable) { throw; }
+        catch (Exception ex) when (ex is IOException or HttpRequestException or OperationCanceledException) { return null; }
+    }
+
+    internal static ProgressPage ParseProgressPage(byte[] payload)
+    {
+        var page = Proto.Read(payload);
+        string cursor = Proto.Text(page, 2, optional: true);
+        if (Encoding.UTF8.GetByteCount(cursor) > 1024) throw new IOException("Cloud cursor too large");
+        var messages = new List<ProgressMessage>();
+        foreach (byte[] raw in Proto.Rows(payload, 8))
+        {
+            var entry = Proto.Read(raw);
+            var item = Proto.Read(Proto.Bytes(entry, 2));
+            var variants = item.Where(f => f.Tag is >= 1 and <= 19).ToArray();
+            if (variants.Length > 1 || variants.Any(f => f.Kind != 2) ||
+                variants.Length != 0 && item.Count != 1) throw new IOException("Ambiguous cloud item");
+            if (variants.Length == 0 || variants[0].Tag != 3) continue; // do not parse other item identities or content
+            string turn = Proto.Text(entry, 1, optional: true);
+            if (turn.Length != 0 && !Guid.TryParseExact(turn, "D", out _)) throw new IOException("Invalid progress turn");
+            var agent = Proto.Read(variants[0].Data);
+            string id = Proto.Text(agent, 2);
+            if (id.Length == 0 || Encoding.UTF8.GetByteCount(id) > 512) throw new IOException("Invalid progress identity");
+            string? text = CleanProgress(Proto.Text(agent, 6));
+            if (text is not null) messages.Add(new(id, text));
+        }
+        return new(messages, cursor.Length == 0 ? null : cursor);
+    }
+
+    internal static string? CleanProgress(string value, int maximumBytes = MaximumProgressBytes)
+    {
+        string normalized = value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string clean = string.Concat(normalized.EnumerateRunes().Select(r =>
+            Rune.IsControl(r) && r.Value is not (9 or 10) ? " " : r.ToString())).Trim();
+        if (clean.Length == 0) return null;
+        if (Encoding.UTF8.GetByteCount(clean) <= maximumBytes) return clean;
+        var result = new StringBuilder(); int count = 0;
+        foreach (var rune in clean.EnumerateRunes())
+        {
+            if (count + rune.Utf8SequenceLength > maximumBytes - 3) break;
+            result.Append(rune.ToString()); count += rune.Utf8SequenceLength;
+        }
+        return result.ToString().TrimEnd() + "\u2026";
     }
 
     internal static byte[] Unframe(byte[] data)
@@ -116,7 +200,7 @@ internal static class Tab5NativeCloud
 
     private static async Task<byte[]> Unary(string method, byte[] payload, Credentials credentials, CancellationToken token)
     {
-        if (method is not ("ListThreads" or "ListTurns")) throw new IOException("Read-only cloud method required");
+        if (method is not ("ListThreads" or "ListTurns" or "ListItems")) throw new IOException("Read-only cloud method required");
         using var request = new HttpRequestMessage(HttpMethod.Post, Origin + method) {
             Version = HttpVersion.Version20, VersionPolicy = HttpVersionPolicy.RequestVersionExact
         };
@@ -291,8 +375,11 @@ internal static class Tab5NativeCloud
         internal static byte[] String(int tag, string value)
         {
             byte[] text = Encoding.UTF8.GetBytes(value);
-            if (tag != 1 || text.Length > 127) throw new IOException("Invalid cloud selector");
-            return new byte[] { 10, (byte)text.Length }.Concat(text).ToArray();
+            if (tag is not (1 or 3) || text.Length > (tag == 1 ? 127 : 1024)) throw new IOException("Invalid cloud selector");
+            var output = new List<byte> { (byte)((tag << 3) | 2) };
+            uint length = (uint)text.Length;
+            do { output.Add((byte)((length & 127) | (length > 127 ? 128U : 0))); length >>= 7; } while (length != 0);
+            output.AddRange(text); return output.ToArray();
         }
     }
 }

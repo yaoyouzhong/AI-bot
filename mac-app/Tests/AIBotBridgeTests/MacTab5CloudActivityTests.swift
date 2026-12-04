@@ -20,6 +20,29 @@ final class MacTab5CloudActivityTests: XCTestCase {
         XCTAssertEqual(task.unknown.state, "unknown")
     }
 
+    func testOptionalProgressAndUnknownCopy() throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-03T02:00:00Z")!
+        let task: [String: Any] = [
+            "id": "progress_fixture", "title": "synthetic", "status": "pending",
+            "updated_at": "2026-12-03T01:59:59Z", "progress": "\u{1}first\r\nsecond\u{1}line"
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["tasks": [task]])
+        let value = try XCTUnwrap(MacTab5CloudActivity.parse(data, now: now))
+        XCTAssertEqual(value.progress, "first\nsecond line")
+        XCTAssertEqual(value.state, "pending")
+        XCTAssertEqual(value.unknown.progress, value.progress)
+        XCTAssertNil(value.wire["id"])
+        XCTAssertEqual(value.wire["progress"] as? String, value.progress)
+        let missing = MacTab5CloudSummary(title: "synthetic", environment: "", state: "pending", updatedAt: 0)
+        XCTAssertNil(missing.wire["progress"])
+        var large = task
+        large["progress"] = String(repeating: "\u{4e91}", count: 1500)
+        let bounded = try XCTUnwrap(MacTab5CloudActivity.parse(
+            JSONSerialization.data(withJSONObject: ["tasks": [large]]), now: now)?.progress)
+        XCTAssertLessThanOrEqual(bounded.utf8.count, 4096)
+        XCTAssertTrue(bounded.hasSuffix("\u{2026}"))
+    }
+
     func testTerminalAndInvalidList() throws {
         let now = ISO8601DateFormatter().date(from: "2026-12-03T02:00:00Z")!
         func parse(_ text: String) throws -> MacTab5CloudSummary? {
