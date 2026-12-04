@@ -188,10 +188,10 @@ def standard(args, output):
     verify_zip(target,new_manifest["files"],extra=("PACK.json",))
     with zipfile.ZipFile(target) as z:
         require(json.loads(z.read(GUIDES))==result, "New standard rows differ")
-    return target,new_manifest,works
+    return target,new_manifest,works,manifest
 
 
-def hd(args, output, standard_zip, manifest, works):
+def hd(args, output, standard_zip, manifest, works, verified_old_standard):
     root=args.old_hd.resolve()
     lines=file_at(root,"SHA256SUMS.txt").read_text(encoding="utf-8-sig").splitlines()
     hashes={}
@@ -201,15 +201,30 @@ def hd(args, output, standard_zip, manifest, works):
     require("desktop-originals.json" not in hashes and "SHA256SUMS.txt" not in hashes
             and {"standard.zip","catalog.json","desktop-index.relative.json"} <= hashes.keys(),
             "HD must be the verified portable complete-pack contents, not a local absolute-path index")
-    verify_directory(root,hashes)
+    # The production importer removes the verified embedded archive after
+    # installation. In that layout, authenticate all retained HD members and
+    # compare the HD preview mapping against the separately verified standard
+    # source. Do not claim the removed archive's original ZIP hash was checked.
+    embedded = root / "standard.zip"
+    has_embedded = embedded.exists() or embedded.is_symlink()
+    if has_embedded:
+        verify_directory(root, hashes)
+        with zipfile.ZipFile(file_at(root,"standard.zip")) as z:
+            old_manifest=json.loads(z.read("PACK.json"))
+    else:
+        require((root / "standard").is_dir() and (root / "desktop-originals.json").is_file(),
+                "Missing embedded standard in a non-installed HD directory")
+        verify_directory(root,{n:h for n,h in hashes.items() if n!="standard.zip"})
+        old_manifest=verified_old_standard
+        print("Installed HD: removed archive unavailable; retained HD files and independently verified standard mapping checked")
     catalog=read_json(file_at(root,"catalog.json"))
     require(catalog["schema"]==1 and catalog["category"]==args.category
             and len(catalog["works"])==len(works),"HD category or work count differs")
     old_edition=catalog["edition"]
-    artifact_name(args.category+"-hd",old_edition)
-    require(tuple(map(int,args.version.split("."))) > tuple(map(int,old_edition.split("."))),"HD version must increase")
-    with zipfile.ZipFile(file_at(root,"standard.zip")) as z:
-        old_manifest=json.loads(z.read("PACK.json"))
+    edition_version=old_edition.removesuffix("-full")
+    suffix="-full" if old_edition.endswith("-full") else ""
+    artifact_name(args.category+"-hd",edition_version)
+    require(tuple(map(int,args.version.split("."))) > tuple(map(int,edition_version.split("."))),"HD version must increase")
     # The embedded old standard may have an earlier text edition, but must
     # carry the identical works and preview hashes.
     require(old_manifest["category"]==args.category and old_manifest.get("collection")=="full"
@@ -232,12 +247,12 @@ def hd(args, output, standard_zip, manifest, works):
                 "HD page differs from verified standard preview")
         seen.add(f)
     require(seen==frames.keys(),"Incomplete HD mapping")
-    catalog["edition"]=args.version
+    catalog["edition"]=args.version+suffix
     updates={"catalog.json":encode(catalog)}
     if "README.md" in hashes:
         raw=file_at(root,"README.md").read_bytes()
         versions=sorted({old_edition.encode(),old_manifest["version"].encode()},key=len,reverse=True)
-        updates["README.md"]=re.sub(b"|".join(re.escape(x) for x in versions),args.version.encode(),raw)
+        updates["README.md"]=re.sub(b"|".join(re.escape(x) for x in versions),lambda m: (args.version+suffix).encode() if m.group()==old_edition.encode() else args.version.encode(),raw)
     new_hashes=dict(hashes)
     new_hashes.update({n:hashlib.sha256(b).hexdigest() for n,b in updates.items()})
     new_hashes["standard.zip"]=hash_file(standard_zip)
@@ -245,6 +260,31 @@ def hd(args, output, standard_zip, manifest, works):
     target=output/artifact_name(args.category+"-hd",args.version)
     total=sum((standard_zip.stat().st_size if n=="standard.zip" else len(updates[n]) if n in updates else file_at(root,n).stat().st_size) for n in hashes)
     require(total <= MAX_HD and standard_zip.stat().st_size <= MAX_FILE and len(hashes)+1 <= 20000,"HD importer size/count bound exceeded")
+    if args.new_hd:
+        target=args.new_hd.resolve()
+        require(hash_file(target)==args.new_hd_sha.lower(),"New HD ZIP checksum differs")
+        with zipfile.ZipFile(target) as z:
+            names=z.namelist()
+            require(bool(names) and "/" in names[0],"HD archive root missing")
+            prefix=safe_name(names[0].split("/",1)[0]).as_posix()+"/"
+            require(json.loads(z.read(prefix+"catalog.json"))==catalog,"New HD catalog differs")
+            # Serialization and LF/CRLF can differ; the permitted version
+            # change must nevertheless be the only README text change.
+            supplied=z.read(prefix+"catalog.json")
+            new_hashes["catalog.json"]=hashlib.sha256(supplied).hexdigest()
+            if "README.md" in updates:
+                supplied=z.read(prefix+"README.md")
+                require(supplied.replace(b"\r\n",b"\n")==updates["README.md"].replace(b"\r\n",b"\n"),
+                        "New HD README differs")
+                new_hashes["README.md"]=hashlib.sha256(supplied).hexdigest()
+            lines=z.read(prefix+"SHA256SUMS.txt").decode("utf-8-sig").splitlines()
+            listed={}
+            for line in lines:
+                require(re.fullmatch(r"[0-9a-fA-F]{64}  .+",line) and line[66:] not in listed,"Bad new HD checksum listing")
+                listed[line[66:]]=line[:64].lower()
+            require(listed=={n:h.lower() for n,h in new_hashes.items()},"New HD manifest differs")
+        verify_zip(target,new_hashes,prefix,extra=(prefix+"SHA256SUMS.txt",))
+        return target
     with zipfile.ZipFile(target,"x",compression=zipfile.ZIP_STORED,allowZip64=True) as z:
         for n,h in new_hashes.items():
             if n in updates:
@@ -261,11 +301,12 @@ def main(args):
         artifact_name(args.category,version)
     require(not args.output.exists(),"Use a new output directory")
     require(not args.new_standard or re.fullmatch(r"[0-9a-fA-F]{64}",args.new_standard_sha or ""),"Existing new standard requires its SHA-256")
+    require(not args.new_hd or (args.old_hd and args.new_standard and re.fullmatch(r"[0-9a-fA-F]{64}",args.new_hd_sha or "")),"Existing new HD requires verified old HD, existing new standard and SHA-256")
     args.output.mkdir(parents=True)
-    std,manifest,works=standard(args,args.output)
+    std,manifest,works,verified_old_standard=standard(args,args.output)
     files=[std]
     if args.old_hd:
-        files.append(hd(args,args.output,std,manifest,works))
+        files.append(hd(args,args.output,std,manifest,works,verified_old_standard))
     receipts=[]
     for file in files:
         sha=hash_file(file)
@@ -281,7 +322,9 @@ if __name__=="__main__":
     p.add_argument("--old-standard",type=Path,required=True)
     p.add_argument("--new-standard",type=Path,help="Optionally verify already generated candidate instead of re-creating")
     p.add_argument("--new-standard-sha")
-    p.add_argument("--old-hd",type=Path,help="Installed portable HD directory with original SHA256SUMS")
+    p.add_argument("--old-hd",type=Path,help="Portable HD contents or installed directory with original SHA256SUMS")
+    p.add_argument("--new-hd",type=Path,help="Verify existing HD candidate without rebuilding")
+    p.add_argument("--new-hd-sha")
     p.add_argument("--catalog",type=Path,default=ROOT/"docs/art-guides/catalog.zh.json")
     p.add_argument("--base-ref",required=True)
     p.add_argument("--category",choices=("painting","calligraphy"),required=True)

@@ -44,7 +44,7 @@ def run(base):
         source=b"synthetic HD material"
         (hd/"source.jpg").write_bytes(source)
         srcsha=hashlib.sha256(source).hexdigest()
-        (hd/"catalog.json").write_bytes(encode({"schema":1,"category":"calligraphy","edition":old_version,
+        (hd/"catalog.json").write_bytes(encode({"schema":1,"category":"calligraphy","edition":old_version+"-full",
             "works":[{"id":w["id"],"workId":w["workId"]} for w in works]}))
         (hd/"desktop-index.relative.json").write_bytes(encode({"schema":1,"sources":{"a":{"path":"source.jpg","sha256":srcsha,"width":10,"height":10}},
             "pages":[{"category":"calligraphy","id":w["id"],"workId":w["workId"],"frame":w["frames"][0],"previewSha256":hashes[w["frames"][0]],
@@ -56,7 +56,7 @@ def run(base):
         (hd/"desktop-originals.json").write_text('{"localOnly":true}')
         a=SimpleNamespace(old_standard=std,old_hd=hd,catalog=new_path,base_ref=base,category="calligraphy",
             old_version=old_version,version=version,expected_changes=len(changed),expected_works=len(works),expected_frames=len(works)*2,
-            output=root/"new",new_standard=None,new_standard_sha=None)
+            output=root/"new",new_standard=None,new_standard_sha=None,new_hd=None,new_hd_sha=None)
         main(a)
         standard_zip=next(a.output.glob("*standard*.zip"));hd_zip=next(a.output.glob("*hd*.zip"))
         with zipfile.ZipFile(standard_zip) as z:
@@ -71,6 +71,13 @@ def run(base):
             assert prefix+"desktop-originals.json" not in z.namelist()
         a.output=root/"existing"
         a.new_standard=standard_zip;a.new_standard_sha=hash_file(standard_zip)
+        main(a)
+        # Match the real production import layout: embedded standard ZIP is
+        # removed and the generated local index is present.
+        (hd/"standard.zip").unlink()
+        (hd/"standard").mkdir()
+        a.output=root/"installed"
+        a.new_hd=hd_zip;a.new_hd_sha=hash_file(hd_zip)
         main(a)
         # Reject modified source despite unchanged listing.
         (hd/"source.jpg").write_bytes(b"changed")

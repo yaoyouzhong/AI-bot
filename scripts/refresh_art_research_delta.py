@@ -107,7 +107,9 @@ def validate(base):
     report = old_json(base, "coverage.json")
     assert report["verifiedEvidenceRecords"] == sum(len(w["sources"]) for w in previous)
     report["originalTextsRevision"] = after["originalTextsRevision"]
-    report["catalogSha256"] = digest(path)
+    # Coverage stores the Git LF-normalized catalogue hash, not the
+    # workstation checkout hash (Git may materialize CRLF on Windows).
+    report["catalogSha256"] = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     report["verifiedEvidenceRecords"] += counts["verifiedNewSourceRecords"]
     assert report["verifiedEvidenceRecords"] == sum(len(w["sources"]) for w in current)
     scopes = Counter(report["reconciledReadingScopes"])
