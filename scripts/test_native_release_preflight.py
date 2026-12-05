@@ -162,6 +162,24 @@ class NativeReleasePreflightTests(unittest.TestCase):
             ]):
                 self.assertFalse(p.macos_signing_probe(fingerprint, local_certificate_sha256=local_sha)["ready"])
 
+    def test_fixed_local_identity_rejects_ambiguous_or_additional_status(self):
+        from types import SimpleNamespace
+        fingerprint, local_sha = "a" * 40, "b" * 64
+        valid = SimpleNamespace(stdout="0 valid identities found")
+        row = f'  1) {fingerprint.upper()} "Fixture" (CSSMERR_TP_NOT_TRUSTED)'
+        for lines in (row + " (unknown additional status)", row + " (CSSMERR_TP_CERT_EXPIRED)",
+                      row + "\n" + row, row.replace("(CSSMERR_TP_NOT_TRUSTED)", '"CSSMERR_TP_NOT_TRUSTED"'),
+                      row.replace("Fixture", "Fixture CSSMERR_TP_CERT_EXPIRED")):
+            # A CSSMERR string inside the human-readable subject is not an
+            # additional Security status. Reject conservatively if ambiguous.
+            with self.subTest(lines=lines), patch.object(p.sys, "platform", "darwin"), patch.object(
+                p, "macos_keychain_status", return_value="/fixture/release"
+            ), patch.object(p, "macos_pinned_local_certificate", return_value=True) as certificate, patch.object(
+                p.subprocess, "run", side_effect=[valid, SimpleNamespace(stdout=lines)]
+            ):
+                self.assertFalse(p.macos_signing_probe(fingerprint, local_certificate_sha256=local_sha)["ready"])
+                certificate.assert_not_called()
+
     def test_fixed_local_public_certificate_requires_both_pins_and_current_self_issued_metadata(self):
         from types import SimpleNamespace
         import ssl
@@ -176,11 +194,30 @@ class NativeReleasePreflightTests(unittest.TestCase):
             ("0" * 64, metadata, False),
             (sha256, metadata.replace("issuer=Fixture", "issuer=Other"), False),
             (sha256, metadata.replace("2040", "2021"), False),
+            (sha256, metadata.replace("2020", "2030"), False),
+            (sha256, metadata + "subject=Fixture\n", False),
+            (sha256, metadata.replace("notAfter=", "unexpected="), False),
         ):
             with self.subTest(expected=expected), patch.object(p.subprocess, "run", side_effect=[
                 certs, SimpleNamespace(stdout=fields)
             ]), patch.object(p.time, "time", return_value=1796000000):
                 self.assertEqual(p.macos_pinned_local_certificate("/fixture/release", fingerprint, requested_sha), expected)
+
+    def test_local_certificate_rejects_wrong_sha1_duplicate_or_malformed_pin(self):
+        from types import SimpleNamespace
+        import ssl
+        der = b"synthetic certificate"
+        pem = ssl.DER_cert_to_PEM_cert(der)
+        fingerprint, sha256 = hashlib.sha1(der).hexdigest(), hashlib.sha256(der).hexdigest()
+        for rows, requested_sha1 in ((pem, "0"*40), (pem+pem, fingerprint)):
+            with self.subTest(requested_sha1=requested_sha1), patch.object(
+                p.subprocess, "run", return_value=SimpleNamespace(stdout=rows)
+            ) as command:
+                self.assertFalse(p.macos_pinned_local_certificate("/fixture", requested_sha1, sha256))
+                self.assertEqual(command.call_count,1)
+        with patch.object(p.subprocess, "run") as command:
+            self.assertFalse(p.macos_pinned_local_certificate("/fixture", fingerprint, "not-a-pin"))
+            command.assert_not_called()
 
     @unittest.skipIf(sys.platform == "win32", "POSIX shell fixture")
     def test_mac_sign_failure_precedes_build_or_test(self):

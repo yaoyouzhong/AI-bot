@@ -208,7 +208,12 @@ def macos_pinned_local_certificate(keychain, fingerprint, expected_sha256):
     metadata = subprocess.run(
         ["/usr/bin/openssl", "x509", "-noout", "-subject", "-issuer", "-dates"],
         input=matches[0], capture_output=True, text=True, timeout=10, check=True)
-    fields = dict(line.split("=", 1) for line in metadata.stdout.splitlines() if "=" in line)
+    lines = [line for line in metadata.stdout.splitlines() if line]
+    if len(lines) != 4 or any("=" not in line for line in lines):
+        return False
+    fields = dict(line.split("=", 1) for line in lines)
+    if set(fields) != {"subject", "issuer", "notBefore", "notAfter"}:
+        return False
     if not fields.get("subject") or fields.get("subject") != fields.get("issuer"):
         return False
     now = time.time()
@@ -245,6 +250,10 @@ def macos_signing_probe(fingerprint, keychain=None, local_certificate_sha256=Non
                         if re.match(r"^\s*\d+\)\s+" + re.escape(fingerprint) + r"\s+", line, re.I)]
             if (len(matching) != 1
                     or re.findall(r"CSSMERR_[A-Z0-9_]+", matching[0]) != ["CSSMERR_TP_NOT_TRUSTED"]
+                    # Match the whole documented row, not a substring with
+                    # another unknown status that happens not to use CSSMERR.
+                    or not re.fullmatch(r'\s*\d+\)\s+[0-9A-Fa-f]{40}\s+"[^"\r\n]*"\s+\(CSSMERR_TP_NOT_TRUSTED\)\s*',
+                                        matching[0])
                     or not macos_pinned_local_certificate(available, fingerprint, local_certificate_sha256)):
                 return unavailable
             return {"ready": True, "fixedSignature": True, "keychainStatus": "pinned-local-identity-available",
