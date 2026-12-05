@@ -74,7 +74,7 @@ def retry_abandoned_tasks(root):
                 print(f"Mac release scratch cleanup pending: {error}", file=sys.stderr)
 
 
-def run_task(root, command, output):
+def run_task(root, command, output, *, preflight_only=False):
     retry_abandoned_tasks(root)
     task = root / f"mac-{secrets.token_hex(6)}"
     lease_path = task.with_suffix(".lease")
@@ -92,7 +92,7 @@ def run_task(root, command, output):
             claimed = True
             # A worker inherits the lease even if its supervisor is interrupted.
             child = subprocess.Popen(
-                [*command, "--scratch-task", str(task), str(output)],
+                [*command, "--scratch-task", str(task), str(output), *(["--preflight-only"] if preflight_only else [])],
                 pass_fds=(lease.fileno(),),
             )
             return child.wait()
@@ -116,6 +116,7 @@ def main():
     parser.add_argument("repo", type=Path)
     parser.add_argument("script", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--preflight-only", action="store_true")
     args = parser.parse_args()
     try:
         repo = args.repo.resolve()
@@ -123,7 +124,7 @@ def main():
         root = scratch_root(repo)
         if output.is_relative_to(root):
             raise ValueError(f"Release output must be outside scratch: {output}")
-        result = run_task(root, ["bash", str(args.script.resolve())], output)
+        result = run_task(root, ["bash", str(args.script.resolve())], output, preflight_only=args.preflight_only)
         return 128 - result if result < 0 else result
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)

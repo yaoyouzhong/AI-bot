@@ -1,5 +1,7 @@
 """Run the real GitHub CLI without a visible Windows console or PATH GUI shim."""
 import os
+import json
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -50,6 +52,21 @@ def run_cli(args, *, cwd=None, check=True, timeout=None):
     env = {**os.environ, 'GH_PROMPT_DISABLED': '1', 'GH_PAGER': 'cat'}
     return subprocess.run(command(args), cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True,
                           check=check, timeout=timeout, env=env, **options)
+
+
+def release_view_identity(repository, tag, *, json_call=None):
+    """Use apiUrl, available on both older and newer gh, not databaseId."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("Invalid GitHub repository")
+    if json_call is None:
+        json_call = lambda args: json.loads(run_cli(args, timeout=90).stdout)
+    view = json_call(["release", "view", tag, "--repo", repository,
+                      "--json", "apiUrl,tagName,isDraft"])
+    match = re.fullmatch(r"https://api.github.com/repos/" + re.escape(repository) + r"/releases/([1-9]\d*)",
+                         view.get("apiUrl", ""), flags=re.IGNORECASE)
+    if not match or view.get("tagName") != tag or type(view.get("isDraft")) is not bool:
+        raise ValueError("Remote release identity mismatch")
+    return {"databaseId": int(match[1]), "tagName": tag, "isDraft": view["isDraft"]}
 
 
 if __name__ == '__main__':
