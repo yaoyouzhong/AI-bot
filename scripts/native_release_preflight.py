@@ -10,10 +10,12 @@ import ntpath
 import os
 from pathlib import Path, PurePosixPath
 import re
+import ssl
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 SHA = re.compile(r"[0-9a-f]{64}")
 REQUIRED = {"aibotbridge.exe", "aibotbridge.dll", "aibotbridge.deps.json", "aibotbridge.runtimeconfig.json"}
@@ -184,7 +186,37 @@ def macos_keychain_status(keychain):
         core.CFRelease(ref)
 
 
-def macos_signing_probe(fingerprint, keychain=None):
+def macos_pinned_local_certificate(keychain, fingerprint, expected_sha256):
+    """Public certificate metadata only, not a trust or signing operation.
+
+    The local self-issued certificate is explicitly pinned independently of
+    the SHA-1 identifier used by codesign. Never change OS trust.
+    """
+    if not SHA.fullmatch(expected_sha256):
+        return False
+    certificates = subprocess.run(
+        ["/usr/bin/security", "find-certificate", "-a", "-p", keychain],
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=True)
+    matches = []
+    for pem in re.findall(r"-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----", certificates.stdout):
+        der = ssl.PEM_cert_to_DER_cert(pem)
+        if (hashlib.sha1(der).hexdigest() == fingerprint.lower()
+                and hashlib.sha256(der).hexdigest() == expected_sha256):
+            matches.append(pem)
+    if len(matches) != 1:
+        return False
+    metadata = subprocess.run(
+        ["/usr/bin/openssl", "x509", "-noout", "-subject", "-issuer", "-dates"],
+        input=matches[0], capture_output=True, text=True, timeout=10, check=True)
+    fields = dict(line.split("=", 1) for line in metadata.stdout.splitlines() if "=" in line)
+    if not fields.get("subject") or fields.get("subject") != fields.get("issuer"):
+        return False
+    now = time.time()
+    return (ssl.cert_time_to_seconds(fields["notBefore"]) <= now
+            <= ssl.cert_time_to_seconds(fields["notAfter"]))
+
+
+def macos_signing_probe(fingerprint, keychain=None, local_certificate_sha256=None):
     blocked = {"ready": False, "fixedSignature": True, "keychainStatus": "unavailable",
                "actualSigningVerified": False, "recovery": "Use the normal authorized Mac desktop signing session; retry this preflight or defer. Do not change signer or fall back to ad-hoc."}
     if sys.platform != "darwin" or not re.fullmatch(r"[0-9a-fA-F]{40}", fingerprint):
@@ -198,8 +230,27 @@ def macos_signing_probe(fingerprint, keychain=None):
                                     stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=True)
         matches = re.findall(r"^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+", identities.stdout, re.M)
         if fingerprint.lower() not in {identity.lower() for identity in matches}:
-            return {**blocked, "keychainStatus": "pinned-identity-unavailable"}
-    except (OSError, AttributeError, subprocess.SubprocessError):
+            unavailable = {**blocked, "keychainStatus": "pinned-identity-unavailable"}
+            # Fixed self-signed local releases are documented as unnotarized.
+            # They may be absent from the OS *trusted* identity list even
+            # though codesign can use the exact identity. This opt-in is
+            # limited to an independently pinned public certificate and the
+            # single NOT_TRUSTED status; other certificate failures stay blocked.
+            if not local_certificate_sha256 or not SHA.fullmatch(local_certificate_sha256):
+                return unavailable
+            all_identities = subprocess.run(
+                ["/usr/bin/security", "find-identity", "-p", "codesigning", available],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=True)
+            matching = [line for line in all_identities.stdout.splitlines()
+                        if re.match(r"^\s*\d+\)\s+" + re.escape(fingerprint) + r"\s+", line, re.I)]
+            if (len(matching) != 1
+                    or re.findall(r"CSSMERR_[A-Z0-9_]+", matching[0]) != ["CSSMERR_TP_NOT_TRUSTED"]
+                    or not macos_pinned_local_certificate(available, fingerprint, local_certificate_sha256)):
+                return unavailable
+            return {"ready": True, "fixedSignature": True, "keychainStatus": "pinned-local-identity-available",
+                    "systemTrustStatus": "not-trusted", "actualSigningVerified": False,
+                    "warning": "Explicitly pinned local self-issued certificate. OS trust is unchanged; actual exact codesign verification remains mandatory. No Gatekeeper or notarization claim."}
+    except (OSError, AttributeError, KeyError, ValueError, subprocess.SubprocessError):
         return blocked
     return {"ready": True, "fixedSignature": True, "keychainStatus": "available",
             "actualSigningVerified": False, "warning": "Status only; existing exact codesign verification is still required."}
@@ -280,7 +331,8 @@ def main():
         manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
         result=transfer_check(manifest.get("files", manifest),args.target)
     elif args.command=="macos-signing":
-        result=macos_signing_probe(args.fingerprint,os.environ.get("AIBOT_MAC_SIGN_KEYCHAIN"))
+        result=macos_signing_probe(args.fingerprint,os.environ.get("AIBOT_MAC_SIGN_KEYCHAIN"),
+                                   os.environ.get("AIBOT_MAC_SIGN_LOCAL_CERT_SHA256"))
         print(json.dumps(result,indent=2))
         return 0 if result["ready"] else 75
     elif args.command=="machine-diagnostic": result=machine_diagnostic(args.root,args.manifest,args.manifest_sha256)
