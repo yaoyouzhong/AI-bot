@@ -8,12 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 import re
 import threading
 import time
 
-from github_cli import run_cli
+from github_cli import run_cli, release_view_identity
 
 
 def digest(path):
@@ -62,13 +63,10 @@ def upload(repository, tag, directory, manifest, state_path, workers=2, retries=
         if path.stat().st_size != expected['bytes'] or digest(path) != expected['sha256']:
             raise ValueError('Local asset mismatch: ' + name)
     lock = threading.Lock()
+    stopped = threading.Event()
     state = {'repository': repository, 'tag': tag, 'verified': {}}
 
-    def release():
-        return json.loads(run_cli(['release', 'view', tag, '--repo', repository,
-                                   '--json', 'databaseId,tagName,isDraft']).stdout)
-
-    identity = release()
+    identity = release_view_identity(repository, tag, json_call=lambda args: json.loads(run_cli(args, timeout=90).stdout))
     if identity['tagName'] != tag:
         raise ValueError('Release tag mismatch')
     release_id = identity['databaseId']
@@ -82,10 +80,12 @@ def upload(repository, tag, directory, manifest, state_path, workers=2, retries=
     def one(item):
         name, expected = item
         for attempt in range(1, retries + 1):
+            if stopped.is_set():
+                raise ValueError("Upload stopped after a terminal failure")
             try:
                 current = api()
                 asset = next((a for a in current['assets'] if a['name'] == name), None)
-                if asset and asset['size'] == expected['bytes'] and asset.get('digest') == 'sha256:' + expected['sha256']:
+                if asset and asset.get('state') == 'uploaded' and asset['size'] == expected['bytes'] and asset.get('digest') == 'sha256:' + expected['sha256']:
                     with lock:
                         state['verified'][name] = {'id': asset['id'], 'bytes': asset['size'], 'digest': asset['digest']}
                         temporary = state_path.with_suffix('.partial')
@@ -103,7 +103,7 @@ def upload(repository, tag, directory, manifest, state_path, workers=2, retries=
                 # Verify on the next loop, including when a prior upload succeeded
                 # server-side but the connection dropped before receiving its response.
                 asset = next(a for a in api()['assets'] if a['name'] == name)
-                if asset['size'] != expected['bytes'] or asset.get('digest') != 'sha256:' + expected['sha256']:
+                if asset.get("state") != "uploaded" or asset['size'] != expected['bytes'] or asset.get('digest') != 'sha256:' + expected['sha256']:
                     raise ValueError('Server digest mismatch: ' + name)
                 with lock:
                     state['verified'][name] = {'id': asset['id'], 'bytes': asset['size'], 'digest': asset['digest']}
@@ -113,14 +113,35 @@ def upload(repository, tag, directory, manifest, state_path, workers=2, retries=
                 print('SERVER_DIGEST_VERIFIED', name, flush=True)
                 return
             except ValueError:
+                stopped.set()
                 raise
             except Exception as error:
+                if isinstance(error, subprocess.CalledProcessError):
+                    stderr = error.stderr or b""
+                    if isinstance(stderr, bytes):
+                        stderr = stderr.decode(errors="replace")
+                    match = re.search(r"HTTP (401|403)\b", stderr)
+                    if match:
+                        stopped.set()
+                        # Do not print raw stderr, credentials, signed URLs or headers.
+                        raise ValueError(f"Upload stopped: HTTP {match[1]}; verify official publisher authentication/permission before resuming this draft") from None
                 print('UPLOAD_RETRY', name, type(error).__name__, flush=True)
                 if attempt == retries:
+                    stopped.set()
                     raise
                 time.sleep(min(30, attempt * 3))
+    ordered = sorted(manifest.items(), key=lambda i: i[1]['bytes'])
+    # Probe the actual upload host with the smallest *missing* authorized asset,
+    # not a fabricated attachment. A confirmed good remote asset is never reuploaded.
+    current = api()
+    existing = {a["name"]: a for a in current["assets"]}
+    probe = next((item for item in ordered if existing.get(item[0], {}).get("state") != "uploaded" or existing.get(item[0], {}).get("size") != item[1]["bytes"]
+                  or existing.get(item[0], {}).get("digest") != "sha256:" + item[1]["sha256"]), None)
+    if probe:
+        one(probe)
+        ordered.remove(probe)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(one, sorted(manifest.items(), key=lambda i: i[1]['bytes'])))
+        list(pool.map(one, ordered))
     print('UPLOAD_COMPLETE', len(state['verified']), flush=True)
 
 

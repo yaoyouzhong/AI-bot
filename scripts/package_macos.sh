@@ -3,18 +3,45 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
 if [[ "${1:-}" != --scratch-task ]]; then
-    output="${1:?Usage: bash scripts/package_macos.sh NEW_OUTPUT_DIRECTORY}"
+    preflight_only=""
+    if [[ "${1:-}" == --preflight-only ]]; then
+        preflight_only=--preflight-only
+        shift
+    fi
+    output="${1:?Usage: bash scripts/package_macos.sh [--preflight-only] NEW_OUTPUT_DIRECTORY}"
+    [[ "$#" -eq 1 ]] || { echo 'Unexpected package argument' >&2; exit 1; }
     [[ ! -e "$output" && ! -L "$output" ]] || { echo 'Use a new output directory' >&2; exit 1; }
-    python3 scripts/macos_release_scratch.py "$repo_root" "$repo_root/scripts/package_macos.sh" "$output"
-    echo "MAC_PACKAGE_OK output=$output"
+    python3 scripts/macos_release_scratch.py "$repo_root" "$repo_root/scripts/package_macos.sh" "$output" ${preflight_only:+"$preflight_only"}
+    if [[ -z "$preflight_only" ]]; then
+        echo "MAC_PACKAGE_OK output=$output"
+    fi
     exit 0
 fi
 scratch="$2"
 output="$3"
+preflight_only="${4:-}"
+[[ -z "$preflight_only" || "$preflight_only" == --preflight-only ]] || { echo 'Unexpected worker argument' >&2; exit 1; }
 [[ "$(uname -m)" == arm64 ]] || { echo 'This candidate targets Apple Silicon only' >&2; exit 1; }
+# Native receipt and signing status precede even Swift tests. CI can still
+# create its existing non-fixed candidate; that is not fixed-signing acceptance.
+probe_args=()
+if [[ "${AIBOT_MAC_SIGN_MODE:-auto}" != fixed ]]; then
+    if [[ "$preflight_only" == --preflight-only ]]; then
+        echo 'Formal preflight-only requires AIBOT_MAC_SIGN_MODE=fixed; CI/development builds retain their existing mode.' >&2
+        exit 1
+    fi
+    probe_args+=(--allow-nonfixed)
+fi
+source_commit="${AIBOT_RELEASE_SOURCE:-${GITHUB_SHA:-$(git rev-parse HEAD)}}"
+python3 scripts/native_release_preflight.py native-probe --repo "$repo_root" --source "$source_commit" --platform macos ${probe_args[@]+"${probe_args[@]}"}
+. "$repo_root/scripts/macos_signing.sh"
 python3 scripts/check_version.py --component bridge
 python3 scripts/check_public_content.py
 python3 scripts/collect_distribution_materials.py verify
+# Both modes consume a fresh status in this same lease; no stale pass can
+# authorize signing or bypass the normal build and exact signature verification.
+echo "MAC_PACKAGE_PREFLIGHT_OK source=$source_commit; fixedSignatureMode=$sign_mode; buildStarted=false; nativeAcceptance=false"
+if [[ "$preflight_only" == --preflight-only ]]; then exit 0; fi
 swift test --package-path mac-app --scratch-path "$scratch/swift"
 stage="$scratch/stage"
 bash scripts/build_macos_app.sh --scratch-task "$scratch" "$stage/AIBotBridge.app"

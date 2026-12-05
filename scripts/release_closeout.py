@@ -52,6 +52,15 @@ def closeout_pr(root, repository, tag):
     existing = find_pr(repository, branch)
     if existing and existing["state"] == "MERGED":
         return {"pullRequest": existing["url"], "state": "merged"}
+    # Fail before clone/refresh when the publisher lacks its configured identity.
+    # Never set global defaults or invent a name/email.
+    try:
+        author_name = git(root, "config", "--get", "user.name")
+        author_email = git(root, "config", "--get", "user.email")
+    except subprocess.CalledProcessError:
+        raise ValueError("Configure the real Git commit identity for this checkout before closeout") from None
+    if not author_name or not author_email:
+        raise ValueError("Configure the real Git commit identity for this checkout before closeout")
     # Start from the remote PR tip on retry, including any editorial commits.
     # A sparse, disposable clone keeps the publisher's index and workspace intact.
     with tempfile.TemporaryDirectory(prefix="aibot-closeout-") as temporary:
@@ -81,8 +90,8 @@ def closeout_pr(root, repository, tag):
             hooks = git(root, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
             # Use the publishing device's configured identity and origin hook.
             git(checkout, "-c", "core.hooksPath=" + hooks,
-                "-c", "user.name=" + git(root, "config", "--get", "user.name"),
-                "-c", "user.email=" + git(root, "config", "--get", "user.email"),
+                "-c", "user.name=" + author_name,
+                "-c", "user.email=" + author_email,
                 "commit", "-m", "Sync published downloads for " + tag, "-m", marker)
         elif not remote_branch:
             return {"state": "already-current"}
