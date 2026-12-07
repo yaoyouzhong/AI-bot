@@ -46,6 +46,7 @@ internal static class PublicSelfTest
         DataSourceSelfTest.Run();
         MediaPlayerSelfTest.RunAsync().GetAwaiter().GetResult();
         Task.Run(SerialDisconnectSelfTest.RunAsync).GetAwaiter().GetResult();
+        ArtGuideDisplaySelfTest.Run();
         GalleryPackSelfTest.Run();
         Tab5ArtGuides.SelfTest();
         Task.Run(UpdateSelfTest.RunAsync).GetAwaiter().GetResult();

@@ -1,0 +1,63 @@
+# Windows 简介与四套图库候选交接
+
+## 范围与来源
+
+- 云端：AI-bot 配置环境 `codex-cloud-aibot`，Linux，基于 `main` 的 `c0aa97bbd285fc45e57b1787bb5c16f5f0e2c328` 开发；候选分支 `codex/gallery-introduction-reading-validation`。最终源码身份以本 PR 的提交 SHA 为准。
+- 授权终点：代码、可执行回归、独立候选提交和 PR；暂不合入或发布。不经过 AutoLoop；真实来源 trailer 按仓库规则保留。
+- 发布范围：仅 Windows 桥接及精品／全量名画、精品／全量书法。Mac 没有改动，用户明确无需 Mac 验收或重打包；不改固件，不部署设备，不覆盖正式图库。最终版本号、候选包与公开发布由根会话唯一负责人协调。
+- 精品书法继续减少碑帖，只保留很短且适合小屏者，其余换成知名作品或知名书家，保持 366 件；名单由 Windows 图库会话提供。本 PR 不替换、猜测或改写其数据。
+
+## 用户可见行为与 UI 设计
+
+用户从“检查更新 → 屏保图库 → 浏览图库”打开作品，查看普通窗口或全屏中的“简介”。此前 LF 数据直接交给原生 EDIT 控件，可能丢失可见的段落／元数据换行。本次在显示边界把 LF、CR、CRLF 统一为 CRLF；先用逻辑 LF 比较完整简介前缀，再去重，保留背景后缀、空行和逐项元数据。
+
+沿用现有只读多行文本框、普通／最小窗口及全屏布局、100/150/200% 缩放、字体、字号、颜色、间距和滚动行为，无新增按钮或交互。正文数据与设备协议不因显示格式改写。视觉通过条件是背景后缀仍可读，段落空行和年代／材质／尺寸各自行显示，无重复简介；键盘滚动及全屏阅读保持原行为。`GalleryBrowserSelfTest` 的实际入口夹具已包含混合换行及元数据，截图与原生渲染仍须在 Windows 检查。
+
+## 名画释文输入契约
+
+沿用 `transcription`，新增显式 `readingLevel`；来源仍放在作品的 `sources` 中，并由 `sourceId` 精确关联。不得按文字长度、标题或正文内容推断“完整”。
+
+| readingLevel | scope | explanation 的可见前缀 | 发布含义 |
+| --- | --- | --- | --- |
+| `poem_or_colophon` | `painting_poem_or_colophon_transcription` | `【完整诗文／题跋】` | 已核对的完整诗文或题跋 |
+| `title` | `painting_title_transcription` | `【题名】` | 只核实题名，不是完整诗文 |
+| `signature` | `painting_signature_transcription` | `【署款】` | 只核实署款 |
+| `partial` | `painting_partial_inscription` | `【部分释文】` | 仅已核对的部分，不能当作全文 |
+| `uncertain` | `painting_uncertain_inscription` | `【存疑释文】`（研究记录） | 保持 `withheld_pending_review`，打包时清空阅读文字与说明 |
+
+前四类使用 `source_verified`，必须保留原文字形、非空释义、HTTPS 来源、64 位证据 SHA-256 与定位信息。当前中文／日文题跋输入要求原有非拉丁字母字形；只有罗马字转写，或标记 `isRomanized=true`／`script=romanized` 的记录不得作为原文发布。题名、署款与部分释文不得通过另附参考全文膨胀成作品原文。书法既有 scope、参考全文与迁移格式保留。
+
+通过馆方文字核对的名画来源使用 `scope=work_identity_and_museum_transcribed_inscription`，`snapshot` 是证据根目录内的 UTF-8 快照，`locator` 指向原文字段；`verify_reading_evidence` 验证快照摘要及原文确实出现。以图核对者沿用 `imageEvidence` 的文件名及摘要。打包保留可移植 URL、摘要、等级及标记，不依赖研究电脑路径。
+
+Windows 图库会话当前已定位 92 件原文字形候选（39 完整诗文题跋、12 题名、2 署款、39 部分），另 5 件仅罗马字不发布。本 PR 没有取得这批实际候选及最新书法替换清单，不能把夹具测试当作这 92 件通过。最小交接仅需四套 `PACK.json`、`catalog.json`、`guides.zh.json`、`annual-index.json`（全量）及新增释文来源／等级／排除清单；图片大包保留 Windows。
+
+## 已执行与待验
+
+云端实际执行：
+
+- `python -m unittest discover -s scripts -p test_art_reading_contract.py -v`：8 项通过，包括四 ZIP 夹具的清单／摘要验证、缺包与篡改拒绝、已有书法数据回归及实际候选清单选择零／一篇长文。
+- `python scripts/test_gallery_long_readers.py`：归档年度文本通过，长篇 ID、页拼接与摘要从数据计算。可用 `--guides <候选导读> --catalog <候选目录>` 验证变动后的精品名单，不固定为 6 或 7。
+- `dotnet run --project scripts/art_guide_display_tests/Display.csproj -c Release`：10 组真实 C# 显示函数回归通过。相同回归已接入 Windows `--self-test-public`。
+- Linux 上 Windows 目标交叉编译通过；使用 `-p:EnableWindowsTargeting=true -p:DefaultAppHostRuntimeIdentifier=win-x64`，0 警告、0 错误。这不是 Windows 原生运行或安装包验收。
+- `python scripts/test_release_packaging.py`：22 项通过，其中 3 项平台条件跳过；`python scripts/test_artifact_names.py`：2 项通过。现有 2,632 件导读通过 `select_guides` 的身份、字段、来源与边界校验。
+- 无 Mac 或固件代码改动，无设备操作。此 PR 不含图像、正式候选安装包或图库 ZIP。
+
+待验收：Windows｜从此 PR 最终 SHA 原生构建，运行 `--status-once` 与 `--self-test-public`；通过生产图库管理入口执行下面的浏览回归并检查截图。涉及本次简介渲染，影响 Windows 发布。
+
+```powershell
+dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
+dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
+dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-public
+dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-gallery-browser artifacts/gallery-introduction-native
+```
+
+待验收：Windows 图库会话｜用四套最终 ZIP 运行只读验证器，检查实际报告的精品各 366 件、全量书法 929 件、全量名画 1765 件及最终名单；精品／全量共有作品的原文、等级与年度顺序必须一致。报告逐包记录完整文件摘要、类别等级统计和动态长篇 ID。以下路径替换为现有实际候选路径，输出使用新目录／文件。
+
+```powershell
+python scripts/verify_gallery_candidates.py --pack <精品名画.zip> --pack <全量名画.zip> --pack <精品书法.zip> --pack <全量书法.zip> --output <新的四包验证报告.json>
+dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-gallery-collection-pack <实际候选.zip> <新的对应验收目录>
+```
+
+第二条命令逐包运行四次：使用生产 `GalleryPack.Install` 导入隔离测试 profile，核对全部作品、横竖屏帧、Windows 完整原文、旧读者升级提示、v3 分页、精确重组 SHA-256 和非法／过期请求拒绝。全量模式只在隔离 profile 暂时启用并恢复；不会写正式图库。原年度书法验收命令继续可用。`annual-pack-verification.json` 为兼容保留的输出名，内部记录实际类别、集合、数量、ZIP SHA-256 和长篇 ID，不表示只有年度包可验。
+
+根会话汇集实际 Windows 原生运行、渲染截图及最终四 ZIP 报告后决定候选冻结与发布；将最终源码 SHA、安装包／图库摘要及验收结论回填本交接。未取得的证据保持待验，Mac 不列为阻塞项。

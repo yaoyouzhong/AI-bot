@@ -1,0 +1,1 @@
+AIBotBridge.ArtGuideDisplaySelfTest.Run();

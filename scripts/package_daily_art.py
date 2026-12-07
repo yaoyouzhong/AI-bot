@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import zipfile
 from artifact_names import name as artifact_name
+from art_reading_contract import validate_reading
 
 ROOT = Path(__file__).resolve().parents[1]
 LICENSES = {
@@ -90,6 +91,7 @@ def select_guides(document, works, version):
                     or any(not sources[s].get('evidenceSha256') for s in basis['sourceIds'])):
                 raise ValueError('Looking text lacks reviewed authoritative evidence: '+work['id'])
         original = row["transcription"]
+        validate_reading(work['category'], original, row['sources'])
         if original["status"] not in ("source_verified", "reference_verified", "not_available", "withheld_pending_review"):
             raise ValueError("Invalid original review status")
         if original["status"] in ("source_verified", "reference_verified"):

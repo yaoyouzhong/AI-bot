@@ -9,6 +9,8 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
+from art_reading_contract import (MUSEUM_PAINTING_INSCRIPTION, PAINTING_LEVELS,
+                                  reading_statistics, validate_reading)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -144,7 +146,11 @@ def replaces_reviewed_text(old, new, review):
     old_digest = text_digest(old['text'])
     scope = new['scope']
     if old_digest == review.get('correctsReadingSha256'):
-        return old.get('scope') == scope and scope in OBJECT_SCOPES and bool(new['imageEvidence'])
+        return old.get('scope') == scope and (
+            scope in OBJECT_SCOPES and bool(new.get('imageEvidence'))
+            or scope in {value[0] for value in PAINTING_LEVELS.values()}
+            and any(s.get('id') == new.get('sourceId') and s.get('evidenceSha256')
+                    for s in review['sources']))
     if old.get('scope') == 'artwork_main_body_excerpt' and old_digest == review.get('replacesExcerptSha256'):
         return scope == 'artwork_main_body_transcription' or (
             scope == 'literary_reference_excerpt_not_object_transcription'
@@ -164,18 +170,30 @@ def apply_readings(works, reviews):
         review = reviews[key]
         entry = {k: v for k, v in review.items() if k not in REVIEW_FIELDS}
         scope, status = entry['scope'], entry['status']
+        if work['category'] == 'painting':
+            validate_reading('painting', entry, review['sources'])
         source_ids = {s['id'] for s in review['sources']}
-        same_object_evidence = entry['imageEvidence'] or (
+        same_object_evidence = entry.get('imageEvidence') or (
             scope == 'artwork_main_body_excerpt' and
             any(s['id'] == entry['sourceId'] and s['scope'] == MUSEUM_EXCERPT for s in review['sources']))
-        if (work['category'] != 'calligraphy' or not entry['text'].strip() or not entry['explanation'].strip()
+        painting_evidence = entry.get('imageEvidence') or any(
+            s['id'] == entry.get('sourceId') and s.get('scope') == MUSEUM_PAINTING_INSCRIPTION
+            for s in review['sources'])
+        painting = work['category'] == 'painting' and (
+            status == 'source_verified' and painting_evidence
+            or status == 'withheld_pending_review' and entry.get('readingLevel') == 'uncertain'
+            and scope == PAINTING_LEVELS['uncertain'][0])
+        calligraphy = work['category'] == 'calligraphy' and (
+            status == 'source_verified' and scope in OBJECT_SCOPES and same_object_evidence
+            or status == 'reference_verified' and scope in REFERENCE_SCOPES)
+        if (work['category'] not in ('calligraphy', 'painting')
+                or status in READABLE and (not entry['text'].strip() or not entry['explanation'].strip())
                 or len(source_ids) != len(review['sources']) or entry['sourceId'] not in source_ids
-                or not ((status == 'source_verified' and scope in OBJECT_SCOPES and same_object_evidence)
-                        or (status == 'reference_verified' and scope in REFERENCE_SCOPES))):
+                or not (painting or calligraphy)):
             raise ValueError('Invalid reading source or scope: ' + key)
         complete = entry.get('completeReferenceText')
         if bool(complete) != bool(entry.get('completeReferenceTextSha256')) or (
-                complete and (scope not in REFERENCE_SCOPES
+                complete and (scope not in REFERENCE_SCOPES and work['category'] != 'painting'
                               or text_digest(complete) != entry['completeReferenceTextSha256'])):
             raise ValueError('Invalid complete reference text: ' + key)
         old = work['transcription']
@@ -198,20 +216,23 @@ def file_digest(path):
 
 def verify_reading_evidence(reviews, snapshots, roots):
     assets = defaultdict(list)
-    wanted = {proof['asset'] for review in reviews.values() for proof in review['imageEvidence']}
+    wanted = {proof['asset'] for review in reviews.values() for proof in review.get('imageEvidence', [])}
     for root in roots:
         for path in root.rglob('*'):
             if path.name in wanted and path.is_file() and root in path.resolve().parents:
                 assets[path.name].append(path)
     count = 0
     for key, review in reviews.items():
-        if review['status'] == 'source_verified' and not review['imageEvidence']:
+        if review['status'] == 'source_verified' and not review.get('imageEvidence'):
             source = next(s for s in review['sources'] if s['id'] == review['sourceId'])
             path = (snapshots / source['snapshot']).resolve()
-            if (snapshots not in path.parents or source['scope'] != MUSEUM_EXCERPT
-                    or not source.get('locator') or review['text'] not in path.read_text(encoding='utf-8-sig')):
+            allowed_scope = MUSEUM_PAINTING_INSCRIPTION if review.get('scope') in {
+                value[0] for value in PAINTING_LEVELS.values()} else MUSEUM_EXCERPT
+            if (snapshots not in path.parents or source['scope'] != allowed_scope
+                    or not source.get('locator') or file_digest(path) != source.get('evidenceSha256')
+                    or review['text'] not in path.read_text(encoding='utf-8-sig')):
                 raise ValueError('Museum excerpt missing from source: ' + key)
-        for proof in review['imageEvidence']:
+        for proof in review.get('imageEvidence', []):
             if not any(file_digest(path) == proof['evidenceSha256'] for path in assets[proof['asset']]):
                 raise ValueError(f'Missing or changed reading image for {key}: {proof["asset"]}')
             count += 1
@@ -228,6 +249,7 @@ def summarize(works):
         'authoritativeLooking': looking,
         'omittedLooking': len(works) - looking,
         'transcriptions': dict(statuses),
+        'readingsByCategory': reading_statistics(works),
         'readableCalligraphy': sum(statuses[s] for s in READABLE),
         'missingCalligraphyReading': sum(statuses.values()) - sum(statuses[s] for s in READABLE),
     }
