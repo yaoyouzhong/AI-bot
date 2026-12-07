@@ -1,19 +1,23 @@
 {
-  "schemaVersion": 1,
-  "version": "2026.11.12.1",
-  "tag": "gallery-2026.11.12.1",
+  "schemaVersion": 2,
   "collections": {
     "painting": {
-      "file": "AI-bot-gallery-painting-hd-2026.11.12.1.zip",
-      "size": 3141293222,
+      "version": "2026.12.07.3",
+      "tag": "v1.0.52",
+      "manifestFile": "HD-Gallery-parts.json",
+      "file": "AI-bot-gallery-painting-hd-2026.12.07.3.zip",
+      "size": 3141484076,
       "parts": 2,
-      "sha256": "5173ef666cac71a2b13cfa8a85c952b2cc391d03afcf96342a17caf36326228b"
+      "sha256": "d30fd023d729925ebcf72dbe4fce620c6acd51e11fe09d908b90e548f8105db6"
     },
     "calligraphy": {
-      "file": "AI-bot-gallery-calligraphy-hd-2026.11.12.1.zip",
-      "size": 3104737018,
+      "version": "2026.12.07.2",
+      "tag": "v1.0.52",
+      "manifestFile": "HD-Gallery-parts.json",
+      "file": "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip",
+      "size": 2394709185,
       "parts": 2,
-      "sha256": "5fc40849c20fb033faf9222d3a48a2f75377ccb6b64d8283530a9cef45a7176a"
+      "sha256": "f2130aac17d903c4bf34714685b3351c0df4095201adf39f2121218be72ad89c"
     }
   }
 }

@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.42",
-      "tag": "v1.0.51",
-      "file": "AI-bot-bridge-v0.6.42-windows-x64-setup.exe",
-      "size": 32277791,
-      "sha256": "ec2d176f7b95193166d896bdf53450bed8c1bb63134aab9076d5c77301dcbf69"
+      "version": "0.6.43",
+      "tag": "v1.0.52",
+      "file": "AI-bot-bridge-v0.6.43-windows-x64-setup.exe",
+      "size": 32267803,
+      "sha256": "9db52a0b1c4904cfbc42d4f568da23ea068b61b668e6b172a8f054332661dab7"
     },
     "macos": {
       "version": "0.6.42",
@@ -37,18 +37,18 @@
       "sha256": "3949ca0ee1de0d4abe385081703aa9fc4f7264b25ad37e76d0dbc8962a31295f"
     },
     "calligraphy": {
-      "version": "2026.11.12.1",
-      "tag": "v0.6.20",
-      "file": "AI-bot-gallery-calligraphy-standard-2026.11.12.1.zip",
-      "size": 911344091,
-      "sha256": "ff2197e1272ca0df67a251d1427e8ca8a94c3ef9d5ed958db4cbe1cbbedd796e"
+      "version": "2026.12.07.2",
+      "tag": "v1.0.52",
+      "file": "AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip",
+      "size": 678848913,
+      "sha256": "15af90e5fc66e6693ca2a7d7e8ea65ed211431fc02370bb977fa3c5f9c8792bf"
     },
     "painting": {
-      "version": "2026.11.12.1",
-      "tag": "v0.6.20",
-      "file": "AI-bot-gallery-painting-standard-2026.11.12.1.zip",
-      "size": 200561171,
-      "sha256": "f2d72d5bad8cf62c64af9196c59aaf236a7efb53edc5d7d4f919cb76804f9e78"
+      "version": "2026.12.07.3",
+      "tag": "v1.0.52",
+      "file": "AI-bot-gallery-painting-standard-2026.12.07.3.zip",
+      "size": 200593946,
+      "sha256": "420c6471381ba39363b9ca83430b76ab7cac6a429e432187aa4bc61f3a1f8070"
     }
   }
 }

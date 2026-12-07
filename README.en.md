@@ -141,7 +141,7 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 ## Recent updates
 
-**Desktop bridge 0.6.42 / TAB5 firmware 327.** Windows and Mac add read-only Codex Cloud task summaries on TAB5, retaining local-conversation priority and older-client compatibility; the public interface does not provide per-task progress. Improve artwork introduction deduplication and calligraphy text layout; Mac fixes repeated acknowledged resources over Wi-Fi. Existing artwork packages remain unchanged. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.51)
+**Windows bridge 0.6.43 / Artwork edition 2026.3.** Restore paragraphs and metadata line breaks in normal and full-screen artwork introductions. Both calligraphy editions contain 366 reviewed readings with 63 works changed; curated painting adds 48 original-script readings labelled as complete poems/colophons, titles or partial readings. Mac remains at 0.6.42 and TAB5 at 327; no firmware update is needed. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52)
 
 **Windows and Mac bridge 0.6.36**　Use the official API or web sign-in to check Xiaomi MiMo personal Token Plan credits in Model Accounts → Xiaomi MiMo. Windows Update Center now recognizes internal build suffixes and verifies the public installer before showing the upgrade confirmation. [Bridge release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 
@@ -151,7 +151,7 @@ MiMo keeps the last successful result for each source. The API reports credits f
 
 With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather provider supplies the matching sub-index. The three-hour pressure trend appears after enough readings from the same location, source and pressure reference. [See the TAB5 screens](docs/FEATURES.zh.md#tab5)
 
-**Artwork edition 2026.2** updates guides, appreciation and sources for 366 paintings and 366 calligraphy works. Standard and HD editions are available. [Artwork downloads](docs/GALLERY-PACKS.md)
+**Artwork edition 2026.3** offers standard and HD editions of 366 paintings and 366 calligraphy works, with reviewed calligraphy readings throughout and explicitly scoped painting originals. [Artwork downloads](docs/GALLERY-PACKS.md)
 
 ## Downloads and device pairing
 
@@ -160,7 +160,7 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.42 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-bridge-v0.6.42-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.43 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-bridge-v0.6.43-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) |
 | Mac bridge · macOS 13+ / Apple Silicon | 0.6.42 | [Download · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-bridge-v0.6.42-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.8 | [Download · 384 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) |
 | TAB5 · first install from factory system | 0.2.327-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-tab5-0.2.327-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/SHA256SUMS.txt) |
@@ -170,18 +170,18 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Daily Calligraphy · standard | 2026.2 (package 2026.11.12.1) | [Download · 869 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-calligraphy-standard-2026.11.12.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) |
-| Daily Calligraphy · complete HD | 2026.2 (package 2026.11.12.1) | [Download · 2.89 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#calligraphy) |
-| Daily Painting · standard | 2026.2 (package 2026.11.12.1) | [Download · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-painting-standard-2026.11.12.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) |
-| Daily Painting · complete HD | 2026.2 (package 2026.11.12.1) | [Download · 2.93 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#painting) |
+| Daily Calligraphy · standard | 2026.3 (package 2026.12.07.2) | [Download · 647 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) |
+| Daily Calligraphy · complete HD | 2026.3 (package 2026.12.07.2) | [Download · 2.23 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#calligraphy) |
+| Daily Painting · standard | 2026.3 (package 2026.12.07.3) | [Download · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-painting-standard-2026.12.07.3.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) |
+| Daily Painting · complete HD | 2026.3 (package 2026.12.07.3) | [Download · 2.93 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#painting) |
 
 [English quick start](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/QUICKSTART.en.md) · [Illustrated guide (中文)](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md) · [Artwork collections](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-PACKS.md)
 <!-- downloads:end -->
 
 [Artwork downloads and import](docs/GALLERY-PACKS.md#english)
 
-- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. Requires Windows bridge 0.6.0+ and TAB5 0.2.145-ui+.
-- **Choose an edition**: choose standard or complete HD for each collection. HD includes standard previews and guides, so a separate standard import is unnecessary. Bridge 0.6.7+ displays HD originals; TAB5 uses device previews. Follow the HD size links in the table to download, merge and import. Standard painting is retained.
+- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. This edition uses Windows bridge 0.6.43; Mac remains at 0.6.42 and TAB5 at 327, without reflashing.
+- **Choose an edition**: choose standard or complete HD for each collection. HD includes standard previews and guides, so a separate standard import is unnecessary. The computer displays HD originals; TAB5 uses device previews. Follow the HD size links in the table to download, merge and import. Both standard collections are updated.
 
 ## Setup and future updates
 
@@ -195,7 +195,7 @@ On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware 
 
 **Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.44) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 source and builds](tab5/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)

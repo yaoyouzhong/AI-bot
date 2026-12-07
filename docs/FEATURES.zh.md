@@ -404,7 +404,9 @@ Mac 的麦克风、语音识别、蓝牙和辅助功能等权限按实际使用�
 </details>
 
 <details>
-<summary>展开年度图库与电脑浏览界面</summary>
+<summary>展开年度图库与电脑浏览界面（历史原生示例）</summary>
+
+截图复用历史原生浏览布局，图中旧资料版本不代表当前精品内容。当前 [2026.3 精品图库](GALLERY-PACKS.md)包含书法 366 件正式原文和名画 48 件有范围标记的原文，Windows 0.6.43 修复简介段落换行。
 
 <a href="assets/screens/gallery-packs.png"><img src="assets/screens/gallery-packs.png" width="680" alt="年度图库：主要操作排成一行"></a>
 
