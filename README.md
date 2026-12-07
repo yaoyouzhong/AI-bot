@@ -141,7 +141,7 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 ## 最新更新
 
-**桌面桥接 0.6.42 / TAB5 固件 327**　Windows 和 Mac 配合 TAB5 新增只读 Codex Cloud 任务摘要，保留本地会话优先及旧客户端兼容；公开接口暂不提供逐项进展。改善作品简介去重和书法原文阅读排版，Mac 修复 Wi-Fi 已确认资源重复发送。现有图库资源包不变。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.51)
+**Windows 桥接 0.6.43 / 精选图库 2026.3**　修复普通窗口和全屏作品简介的段落、年代与材质换行。书法精品各版均为 366 件已核实原文，调整 63 件作品；名画精品加入 48 件已核实原文字形并标明完整诗文题跋、题名或部分释文。Mac 保持 0.6.42，TAB5 保持 327，无需更新固件。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52)
 
 **Windows 和 Mac 桥接 0.6.36**　小米 MiMo 个人 Token Plan 新增官方 API 额度查询，在「模型账号 → 小米 MiMo」中可选择官方 API 或网页登录。Windows 更新中心也能识别内部测试版的版本后缀，完成正式安装包校验后进入升级确认。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 
@@ -151,7 +151,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 搭配桥接 0.6.35 或更高版本，TAB5 可以在气象来源提供相应分指数时显示 PM2.5 等级。积累同地点、同来源、同口径的观测后，可显示近 3 小时气压变化。[查看 TAB5 界面](docs/FEATURES.zh.md#tab5)
 
-**精选图库 2026.2** 更新名画和书法各 366 件的导览、赏析和出处，提供标准版与高清版。[图库下载](docs/GALLERY-PACKS.md)
+**精选图库 2026.3** 提供名画和书法各 366 件的标准版与高清版；书法原文全覆盖，名画原文按核实范围标注。[图库下载](docs/GALLERY-PACKS.md)
 
 ## 下载与搭配
 
@@ -160,7 +160,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.42 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-bridge-v0.6.42-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.43 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-bridge-v0.6.43-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) |
 | Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.42 | [下载 · 19 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-bridge-v0.6.42-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/SHA256SUMS.txt) |
 | ESP8266 小屏 · 首刷／升级通用 | 0.5.8 | [下载 · 384 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip.sha256) |
 | TAB5 · 出厂系统首次安装 | 0.2.327-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-tab5-0.2.327-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/SHA256SUMS.txt) |
@@ -170,18 +170,18 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| 每日书法 · 标准版 | 2026.2（包 2026.11.12.1） | [下载 · 869 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-calligraphy-standard-2026.11.12.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) |
-| 每日书法 · 高清完整版 | 2026.2（包 2026.11.12.1） | [下载 · 2.89 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#calligraphy) |
-| 每日名画 · 标准版 | 2026.2（包 2026.11.12.1） | [下载 · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-painting-standard-2026.11.12.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) |
-| 每日名画 · 高清完整版 | 2026.2（包 2026.11.12.1） | [下载 · 2.93 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#painting) |
+| 每日书法 · 标准版 | 2026.3（包 2026.12.07.2） | [下载 · 647 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) |
+| 每日书法 · 高清完整版 | 2026.3（包 2026.12.07.2） | [下载 · 2.23 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#calligraphy) |
+| 每日名画 · 标准版 | 2026.3（包 2026.12.07.3） | [下载 · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-painting-standard-2026.12.07.3.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) |
+| 每日名画 · 高清完整版 | 2026.3（包 2026.12.07.3） | [下载 · 2.93 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#painting) |
 
 [首次安装图文指南](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md) · [升级与排错](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/INSTALL.zh.md) · [书画精选图库](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-PACKS.md)
 <!-- downloads:end -->
 
 [图库下载与导入](docs/GALLERY-PACKS.md)
 
-- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。图库要求 Windows 桥接 0.6.0+、TAB5 0.2.145-ui+。
-- **图库版本选择**：同一类别选择标准版或高清完整版即可。高清版含对应标准图和导读，无需重复安装；电脑桥接 0.6.7+ 可浏览高清原作，TAB5 使用适配展示图。点击上表高清版的大小链接，按说明下载、合并后导入；普通版与高清版均可从上表选择。
+- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。本版使用 Windows 桥接 0.6.43；Mac 保持 0.6.42，TAB5 保持 327，无需刷机。
+- **图库版本选择**：同一类别选择标准版或高清完整版即可。高清版含对应标准图和导读，无需重复安装；电脑可浏览高清原作，TAB5 使用适配展示图。点击上表高清版的大小链接，按说明下载、合并后导入；普通版与高清版均可从上表选择。
 
 ## 安装与后续更新
 

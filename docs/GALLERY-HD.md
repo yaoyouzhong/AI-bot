@@ -1,57 +1,81 @@
-# 高清完整图库 / Complete HD collections
+# 精品高清图库 / Curated HD collections
 
-名画与书法各 366 件，内容版次 **2026.2**，内部包版本为 2026.11.12.1。[版次说明](GALLERY-VERSIONS.md)。完整包包含高清素材、TAB5 标准展示图、简介、已核实欣赏资料、原文或明确标注的参考文本，以及来源和许可；无需先安装标准版。电脑优先使用高清，TAB5 使用适配设备的展示图。
+名画与书法各 366 件，内容版次 **2026.3**；名画资源版本 **2026.12.07.3**，书法资源版本 **2026.12.07.2**。[版次说明](GALLERY-VERSIONS.md)。每个完整 HD ZIP 含桌面高清素材、同版 TAB5 标准展示图、导读、已核实原文或明确标注的参考文本，以及来源和许可；无需先安装标准版。TAB5 使用标准展示图，不接收桌面高清原作。
 
 <a id="download"></a>
 
-## 推荐下载与安装
+## 下载与安装
 
-从[图库下载表](GALLERY-PACKS.md)选择同类的标准版或高清完整版即可；高清名画 **2.93 GiB／2 段**，高清书法 **2.89 GiB／2 段**。以下下载工具同时支持两套，按提示选择一套。
+1. 从[图库下载表](GALLERY-PACKS.md)选择标准版或精品高清版。高清名画 **2.93 GiB／2 段**，高清书法 **2.23 GiB／2 段**，每段不超过 1.76 GiB。
+2. 在下方下载所选类别的 **全部两个分卷**，放入一个新文件夹；也下载 [SHA256SUMS.txt](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) 和 [HD-Gallery-parts.json](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/HD-Gallery-parts.json)。文件名中的资源版本必须相同，不能混用旧版分卷。
+3. 逐段核对 SHA-256，再按编号合并到一个不存在的新 ZIP 路径，核对下方完整 ZIP 摘要。合并时预留至少 **6 GiB**，导入还需额外安装空间；保留分卷以便中断后重用。只需标准图时，可直接下载标准 ZIP，省去合并。
+4. Windows 使用[桥接 0.6.43](../DOWNLOADS.md)，Mac 沿用当前 0.6.42。打开 **设备中心 → 屏保图库 → 安装图库包…**（Windows 也可从“检查更新 → 屏保图库”进入），选择完整 ZIP，无需解压；不能导入单个 `.partNNN`。
 
-1. 安装 [AI-bot 桥接 0.6.20](../DOWNLOADS.md)。
-2. Windows 或 Mac 下载[高清图库下载工具 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/AI-bot-HD-Gallery-Downloader-2026.3.zip)，解压到空文件夹。Mac 如提示无法打开，可在 Finder 中右键选择“打开”并按系统提示操作。
-3. Windows 双击 **Download-HD-Gallery.cmd**，Mac 双击 **Download-HD-Gallery.command**，输入 **1（名画）**或 **2（书法）**。工具逐段下载并检查 SHA-256，再合并、核验完整 ZIP。中断后再次运行即可续传；已完成段不重复下载，未完成段用 HTTP Range 接着下载（服务端不支持 Range 时只重下该段）。不改变系统执行策略。
-4. 合并时预留至少 **6 GiB**，导入还需额外安装空间。原分段保留，不覆盖不同的已有 ZIP。
-5. 打开 **设备中心 → 屏保图库 → 安装图库包…**，选择合并后的完整 ZIP，无需手动解压，不能直接选 `.partNNN`。
+本版只提供下列精品包，不提供全量作品库的公开包或下载入口。旧版附件和链接继续保留。
 
-手动下载时可从下方获取相应的两个分段。建议使用下载工具自动校验和合并，再在桥接中导入生成的 ZIP。
-
-只需 TAB5 标准展示图的用户，可从[图库下载表](GALLERY-PACKS.md)选标准名画或标准书法。高清分段及校验清单见[图库发布页](https://github.com/yaoyouzhong/AI-bot/releases/tag/gallery-2026.11.12.1)和 [SHA256SUMS.txt](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/SHA256SUMS.txt)。
-
-## 手动分段与完整哈希
-
-分段下载完成后需要合并并核对完整 ZIP 的 SHA-256。Windows 与 Mac 可使用下载工具自动处理。
+## 分卷与完整哈希
 
 <a id="painting"></a>
 
-<details>
-<summary>高清名画，2 段，完整 ZIP 3,141,293,222 字节</summary>
+### 精品高清名画
 
-完整 ZIP SHA-256 为 `5173ef666cac71a2b13cfa8a85c952b2cc391d03afcf96342a17caf36326228b`。
+完整 ZIP：`AI-bot-gallery-painting-hd-2026.12.07.3.zip`，**3,141,484,076 字节**。
 
-- [名画第 1 段](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/AI-bot-gallery-painting-hd-2026.11.12.1.zip.part201)
-- [名画第 2 段](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/AI-bot-gallery-painting-hd-2026.11.12.1.zip.part202)
+SHA-256：`d30fd023d729925ebcf72dbe4fce620c6acd51e11fe09d908b90e548f8105db6`。
 
-</details>
+- [名画第 1 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-painting-hd-2026.12.07.3.zip.part001)（1,887,436,800 字节） · SHA-256：`ef45df61608e33e14cf013d6977a947f8aefaeced8108c549ca2a24ce128f49d`
+- [名画第 2 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-painting-hd-2026.12.07.3.zip.part002)（1,254,047,276 字节） · SHA-256：`295d41d0a97f5128c5f74ec31777a5459a13fbc949b984bef2306281dec7571a`
 
 <a id="calligraphy"></a>
 
+### 精品高清书法
+
+完整 ZIP：`AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip`，**2,394,709,185 字节**。
+
+SHA-256：`f2130aac17d903c4bf34714685b3351c0df4095201adf39f2121218be72ad89c`。
+
+- [书法第 1 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part001)（1,887,436,800 字节） · SHA-256：`3e76c8172708a8eeb2ac08bd66d5171c108c0a4ce5240a3e252535a6ba500389`
+- [书法第 2 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part002)（507,272,385 字节） · SHA-256：`f4860f16ca94e84bdac5f9ef05a7ad33f7faf18a099c7385898a84d3a9271ddf`
+
+## 合并示例
+
+先确认目标 ZIP 尚不存在，再运行所选类别对应的两行命令；不要覆盖已有的不同文件。返回的完整摘要必须与上方一致。
+
+### Windows
+
+```powershell
+cmd /c copy /b "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part001"+"AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part002" "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip"
+Get-FileHash "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip" -Algorithm SHA256
+cmd /c copy /b "AI-bot-gallery-painting-hd-2026.12.07.3.zip.part001"+"AI-bot-gallery-painting-hd-2026.12.07.3.zip.part002" "AI-bot-gallery-painting-hd-2026.12.07.3.zip"
+Get-FileHash "AI-bot-gallery-painting-hd-2026.12.07.3.zip" -Algorithm SHA256
+```
+
+### macOS
+
+```bash
+cat "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part001" "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part002" > "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip"
+shasum -a 256 "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip"
+cat "AI-bot-gallery-painting-hd-2026.12.07.3.zip.part001" "AI-bot-gallery-painting-hd-2026.12.07.3.zip.part002" > "AI-bot-gallery-painting-hd-2026.12.07.3.zip"
+shasum -a 256 "AI-bot-gallery-painting-hd-2026.12.07.3.zip"
+```
+
 <details>
-<summary>高清书法，2 段，完整 ZIP 3,104,737,018 字节</summary>
+<summary>历史 2026.2 下载工具</summary>
 
-完整 ZIP SHA-256 为 `5fc40849c20fb033faf9222d3a48a2f75377ccb6b64d8283530a9cef45a7176a`。
-
-- [书法第 1 段](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/AI-bot-gallery-calligraphy-hd-2026.11.12.1.zip.part201)
-- [书法第 2 段](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/AI-bot-gallery-calligraphy-hd-2026.11.12.1.zip.part202)
+此前的[下载工具 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/AI-bot-HD-Gallery-Downloader-2026.3.zip)与其内置的旧版清单一同保留。它的原名称不表示已包含本次新资源；本次 2026.3 使用上方已经核对的分卷、摘要和合并步骤。历史包见[版次说明](GALLERY-VERSIONS.md)。
 
 </details>
 
 ## 画质与内容边界
 
-取消或导入失败保留旧图库；图片、资料和对应预览一起更新。高清原作采用有界解码，超大作品并非无限放大仍保持全部原始像素。分发版《汉宫春晓图》使用处理后的 JPEG，不含 1.2 GB TIFF；处理和来源记录随包保留。作品图像的原许可独立适用。
+导入失败或取消保留旧图库；图像、资料和对应预览一起更新。高清素材采用有界解码，放大能力受解码尺寸限制。分发版《汉宫春晓图》使用处理后的 JPEG，不含 1.2 GB TIFF；处理和来源记录随包保留。作品图像的原许可独立适用。
+
+本次 Windows 验证覆盖真实标准原包的隔离导入、浏览和阅读；HD 核对归档摘要、原图及内嵌同版标准包，不扩大为分别执行原生 HD 安装的结论。Mac 没有新安装包或本轮补验。
 
 ## English
 
-Both complete HD editions contain 366 works, desktop originals, matching TAB5 previews, guides and source/license records. Standard installation is unnecessary. Install bridge 0.6.20, download and extract the HD downloader ZIP linked above to an empty folder, run Download-HD-Gallery.cmd on Windows or Download-HD-Gallery.command on Mac and choose 1 (painting) or 2 (calligraphy). It downloads two parts, resumes interrupted HTTP transfers, verifies each part and the final archive, and retains all parts. Run again after interruption. Reserve at least 6 GiB for download plus merging, with additional import space. Import the complete ZIP through Device Center → Artwork Collections → Install Gallery Package; never import an individual part.
+Curated HD edition 2026.3 contains 366 paintings or 366 calligraphy works, including desktop originals, matching TAB5 previews, guides, reviewed readings and source/license records. Painting uses resource version 2026.12.07.3 (2.93 GiB); calligraphy uses 2026.12.07.2 (2.23 GiB). Each category has two parts. Download both matching parts above, verify them using SHA256SUMS.txt, merge them in order to a new ZIP, then compare its SHA-256 with the complete archive digest above. Do not mix older parts or overwrite a different existing ZIP. Reserve at least 6 GiB for download and merging, plus import space.
 
-Manual part links are listed above. Completed upload/download parts are reused; GitHub upload recovery occurs at part boundaries because its release API does not resume inside one asset. Edition 2026.2 is available as standard and complete HD (package version 2026.11.12.1). Use the corresponding standard package for device previews and the complete HD package for desktop detail. Bounded image decoding, distribution derivatives and individual licenses retain their stated limits.
+Use the Windows or macOS commands above for your chosen category. Windows uses bridge 0.6.43; Mac remains at 0.6.42. Import the complete ZIP through Device Center → Artwork Collections → Install Gallery Package; never import a single part. Standard packages are also available if desktop originals are unnecessary. Older downloads remain available; the historical downloader retains its embedded older manifest and does not imply support for these new resources.
+
+Only curated collections are public. Full-library archives and links are excluded. Windows acceptance covers real standard-package import, browsing and reading. HD evidence covers archive hashes, original images and the matching embedded standard package; it is not a claim of separate native HD installation. No new Mac package or Mac acceptance is included. Bounded decoding, distribution derivatives and individual licenses retain their stated limits.

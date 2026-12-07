@@ -2,7 +2,7 @@
 
 第一次安装？请先按[首次安装图文指南](FIRST-INSTALL.zh.md)逐步操作。
 
-适用于 **Windows 桥接 0.6.42、Mac 桥接 0.6.42、TAB5 327、ESP8266 0.5.8**，说明更新于 2026-12-04。Windows 与 Apple Silicon Mac 均支持两类设备。
+适用于 **Windows 桥接 0.6.43、Mac 桥接 0.6.42、TAB5 327、ESP8266 0.5.8**，说明更新于 2026-12-07。Windows 与 Apple Silicon Mac 均支持两类设备。
 
 天气来源提供相应数据时，可在 TAB5 查看 PM2.5 单项等级。气压趋势需要积累同地点、同来源、同口径的观测。
 
@@ -23,7 +23,7 @@ Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择�
 
 | 你要做什么 | 下载什么 |
 | --- | --- |
-| Windows 安装应用 | [Windows 安装器](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-bridge-v0.6.42-windows-x64-setup.exe) |
+| Windows 安装应用 | [Windows 安装器](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-bridge-v0.6.43-windows-x64-setup.exe) |
 | Mac 安装应用（macOS 13+、M 系列芯片） | [Mac 应用 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-bridge-v0.6.42-macos-arm64.zip) |
 | ESP8266 首刷或更新 | [ESP8266 精简刷机 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.5.8/AI-bot-esp8266-0.5.8-flash.zip) |
 | TAB5 从出厂系统首次安装 | [TAB5 首刷 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.51/AI-bot-tab5-0.2.327-ui-first-install.zip) |

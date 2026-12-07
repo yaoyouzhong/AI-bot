@@ -1,6 +1,6 @@
 # Windows 0.6.43 与精品图库发布准备
 
-当前仅准备，未合入、创建标签、上传或公开发布。拟定下一产品版本 `AI-bot v1.0.52`，Windows 桥接 `0.6.43`，图库内容版 `2026.3`；正式版本以根会话冻结结果为准。Mac 仍交付已公开的 `0.6.42`，TAB5 327 与 ESP8266 0.5.8 不变。Mac plist 仅按仓库规则镜像共用源码版本，不构建或发布 Mac。
+**已正式发布：** [AI-bot v1.0.52](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52)，Windows 桥接 0.6.43、精品图库内容版 2026.3。实际验收源码及两个标签指向 `9d25f35d100d27d6595de5c130aa6d0ddb63f3ea`，PR #115 合入提交为 `178814327497dab2ae4d598a3956723ad7f9a0f7`。Mac 保留公开版 0.6.42，TAB5 327 与 ESP8266 0.5.8 不变。[最终收尾证据](RELEASE-1052-CLOSEOUT-20261207.md)。
 
 ## 已核对的证据
 
@@ -12,7 +12,7 @@
 
 ## 公开资产白名单与下载兼容
 
-名画精品资源版本 `2026.12.07.3`，书法精品 `2026.12.07.2`，标准与 HD 各 366 件。精确的精品输入白名单（文件名、大小、摘要）见 [gallery-20261207-public-assets.json](gallery-20261207-public-assets.json)，只包含两个标准 ZIP、两个精品 HD 的四个分卷、`HD-Gallery-parts.json` 和图库校验文件。
+名画精品资源版本 `2026.12.07.3`，书法精品 `2026.12.07.2`，标准与 HD 各 366 件。精确的精品输入白名单（文件名、大小、摘要）见 [gallery-20261207-public-assets.json](gallery-20261207-public-assets.json)，最终只包含 Windows 安装器、两个标准 ZIP、四个精品 HD 分卷、`HD-Gallery-parts.json` 和合并后的 `SHA256SUMS.txt`，共 9 件、6,447,906,220 字节。
 
 | 标准精品包 | 字节 | SHA-256 |
 | --- | ---: | --- |
@@ -25,25 +25,10 @@
 
 旧精品下载兼容保留：`painting`／`calligraphy` 两标准键、原有附件命名读取规则、两个精品 HD 键、既有 `HD-Gallery-parts.json` 结构。新增版本映射到内容版 `2026.3`。拟将两个标准及两个精品 HD 索引指向同一产品页 `v1.0.52`，各类别保留实际独立资源版本；使用已有索引格式，不改变旧版本 URL。
 
-云端已生成并验证私有的下一版图库索引预览，未覆盖正式 `download-catalog.json` 或 `gallery-hd-downloads.json`。Windows 新安装器摘要确认后补 Windows 条目，保留 Mac／固件条目；只有附件实际公开并核验后才刷新正式索引及下载页面。
+正式公开后，云端已核验九个下载链接和服务端摘要，更新标准／HD 索引及中英文下载页，保留 Mac 与固件原条目；旧附件与 URL 不替换。
 
-## 桥接安装器缺项与一次打包交接
+## Windows 已验收原包
 
-交接包中没有 Windows 安装器、安装器 SHA-256、冻结候选清单或实际安装回执。当前版本已递增至 0.6.43，`release-manifest.json` 已设为 `windows`，中英文更新说明同步。除版本元数据、嵌入的更新说明及图库版本展示映射外，已验运行行为未再修改。
+安装器为 `AI-bot-bridge-v0.6.43-windows-x64-setup.exe`，32,267,803 字节，SHA-256 `9db52a0b1c4904cfbc42d4f568da23ea068b61b668e6b172a8f054332661dab7`。正常安装升级、111 个程序文件、实际启动、简介及名画原文验收通过；资料无缺失。最终私有安装回执摘要为 `351c4ec750b35f1421871026ab3b3a2cd2a8846b6e1b590513a563a93248ad46`，替代早期沙盒 pending 回执。
 
-Windows 接收端从本 PR 的版本准备提交冻结完整 SHA，只打包 Windows 桥接一次，不重新打包图库、Mac 或固件；复用已完成的普通功能及图库验收。按现有原生打包入口生成安装器，保留该次入口自身要求的产物校验，不另行安排普通测试轮次：
-
-```powershell
-git fetch origin codex/gallery-introduction-reading-validation
-git switch codex/gallery-introduction-reading-validation
-git pull --ff-only
-git rev-parse HEAD
-python scripts/check_version.py --component bridge
-powershell -NoProfile -File scripts/package_windows_local.ps1 -OutputDirectory artifacts/windows-0643-final-pr115
-```
-
-回传安装器 `AI-bot-bridge-v0.6.43-windows-x64-setup.exe` 的完整源码 SHA、大小、SHA-256、构建回执、许可证及候选清单；补实际安装／启动与资料保留检查，确认运行版本 0.6.43 和受影响简介显示。原包冻结后不为文档交接或上传再次构建。
-
-根会话收到桥接原包身份后，将安装器加入最终公开白名单；图库输入已有 `SHA256SUMS.txt` 与桥接发布的同名校验文件须合并为一份最终清单，重新记录该清单摘要，不能互相覆盖。除这份最终汇总校验文件外，精品六个数据文件及 HD 清单继续使用现有验收摘要，图库不重打包。
-
-下一步由根会话将冻结 SHA 与此记录转交 Windows 会话 `6b117d35-398c-83ea-bfd3-661ff4532065` 完成桥接原包交接。云端会话未提供可调用的跨会话发送工具；文件已自行核对，无需用户查文件 ID。最终发布仍只由根会话统一执行，本准备记录不执行公开操作。
+Windows 仅上传已验原包并保持同一草稿；云端核验服务端后于 2026-12-07 13:15:01 UTC 正式公开，承担最终发布及索引收尾。最终合并校验文件为 919 字节，SHA-256 `ed289c12a2ceebbd858eb9a3ee2b5e1477a955ccb185aa00eb8ab7ef66d225b4`，保留原 CRLF 字节。所有原包未重建、未替换，两个全量类别始终仅本地使用。

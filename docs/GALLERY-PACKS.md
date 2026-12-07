@@ -1,13 +1,13 @@
 # 图库包 / Gallery packs
 
-名画与书法各 366 件独立作品。两类的标准版和高清版均为 **2026.2** 内容版，内部包版本为 **2026.11.12.1**。本版更新逐件导览、赏析、可核实的书法正文或参考，以及对应来源。
+名画与书法各 366 件独立作品。两类的标准版和高清版均为 **2026.3** 内容版；名画包版本 **2026.12.07.3**，书法包版本 **2026.12.07.2**。书法 366 件全部有正式原文，调整 63 件，仅保留两件简短石刻；名画精品含 48 件已核实原文，分别标注完整诗文题跋、题名或部分释文。
 
 | 作品 / Collection | 普通版 / Standard | 高清版 / HD |
 | --- | --- | --- |
-| 名画 / Painting | [下载 / Download](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-painting-standard-2026.11.12.1.zip) | [2.93 GiB · 2 段 / parts](GALLERY-HD.md#painting) |
-| 书法 / Calligraphy | [下载 / Download](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/AI-bot-gallery-calligraphy-standard-2026.11.12.1.zip) | [2.89 GiB · 2 段 / parts](GALLERY-HD.md#calligraphy) |
+| 名画 / Painting | [下载 / Download](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-painting-standard-2026.12.07.3.zip) | [2.93 GiB · 2 段 / parts](GALLERY-HD.md#painting) |
+| 书法 / Calligraphy | [下载 / Download](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip) | [2.23 GiB · 2 段 / parts](GALLERY-HD.md#calligraphy) |
 
-[高清下载与合并 / HD download and merge](GALLERY-HD.md#download) · [普通版 SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v0.6.20/SHA256SUMS.txt) · [高清版 SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.11.12.1/SHA256SUMS.txt) · [版次说明 / Edition history](GALLERY-VERSIONS.md)
+[高清下载与合并 / HD download and merge](GALLERY-HD.md#download) · [普通版 SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) · [高清版 SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) · [版次说明 / Edition history](GALLERY-VERSIONS.md)
 
 ## 下载、浏览与导入
 
@@ -16,7 +16,11 @@
 3. 点击 **浏览作品**，按标题、作者、日期或拼音查找。图片与阅读区独立；左右键循环翻页，I 展开阅读，F 全屏，Esc 返回。全屏可滚轮缩放、拖动、恢复适合屏幕。
 4. TAB5 **设置 → 屏幕与声音**选择每日名画或每日书法并预览。横屏资料位于作品左侧，竖屏保留简化信息。
 
-![当前电脑高清作品浏览](assets/screens/gallery-browser.png)
+![电脑高清作品浏览，历史原生界面示例](assets/screens/gallery-browser.png)
+
+截图复用历史原生界面，展示浏览布局；截图中的旧资料版本不是当前下载版次。当前版次以本页下载表为准。
+
+The historical native screenshot illustrates the unchanged browser layout; its older data version is not the current downloadable edition.
 
 图片、简介、权威欣赏资料、已核实原文或明确标注的参考文本与来源一起更新。欣赏提示逐件保留权威出处，无证据留空，不将推测或参考文本写成馆方原文。原作按需有界解码；标准图放大不会增加原图细节。各作品原许可继续适用，项目 MIT 许可不替代图像许可。
 
@@ -30,6 +34,6 @@
 
 ## English
 
-Edition 2026.2 contains 366 independent paintings and 366 calligraphy works, available in standard and complete HD packages (2026.11.12.1). Both editions include device previews, updated guides and source attribution. The HD edition adds desktop originals. Follow the [resumable download and merge guide](GALLERY-HD.md), then import the complete ZIP through Device Center → Artwork Collections. App upgrades preserve installed collections, and failed or cancelled imports preserve existing data.
+Edition 2026.3 contains 366 paintings and 366 calligraphy works in standard and HD packages: painting 2026.12.07.3, calligraphy 2026.12.07.2. All calligraphy works have reviewed readings, with 63 works changed and two short stone inscriptions retained. Painting includes 48 verified originals with explicit complete-poem/colophon, title or partial labels. Both editions include device previews, guides and source attribution. The HD edition adds desktop originals. Follow the [part download and merge guide](GALLERY-HD.md), then import the complete ZIP through Device Center → Artwork Collections. App upgrades preserve installed collections, and failed or cancelled imports preserve existing data.
 
 On Windows and Mac, choose **Device Center → Artwork Collections → Install Gallery Package** and select a complete standard or HD ZIP. Desktop browsing supports title/artist/date/pinyin search, wrapped page navigation, independent reading, fullscreen, wheel zoom and pan. HD decoding is bounded and desktop-only; TAB5 receives standard previews. Explicit opt-in TF storage copies complete installed previews/guides over USB/Wi-Fi, resumes verified progress and reuses unchanged JPEGs. Device cache remains the default; no unrelated files are removed. Complete imports and full page reads were verified in isolation for edition 2026.1. Native captures are separate from physical firmware acceptance; see the release record for retained evidence and open boundaries.

@@ -27,8 +27,12 @@
     "bytes": 1378,
     "sha256": "5f0b2c8026ef9b767236f64f1c2b2a725abe07ef0e8fd9dcd069fe84539bb551"
   },
+  "AI-bot-bridge-v0.6.43-windows-x64-setup.exe": {
+    "bytes": 32267803,
+    "sha256": "9db52a0b1c4904cfbc42d4f568da23ea068b61b668e6b172a8f054332661dab7"
+  },
   "SHA256SUMS.txt": {
-    "bytes": 808,
-    "sha256": "e33a8111ee08082d48edd93f43db5b5d6f3d8550e77b6a35d9d92ad97d9fb306"
+    "bytes": 919,
+    "sha256": "ed289c12a2ceebbd858eb9a3ee2b5e1477a955ccb185aa00eb8ab7ef66d225b4"
   }
 }

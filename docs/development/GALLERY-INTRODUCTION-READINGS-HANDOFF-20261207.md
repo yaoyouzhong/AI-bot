@@ -1,5 +1,7 @@
 # Windows 简介与四套图库候选交接
 
+状态更新：v1.0.52 已正式公开；本文保留初始开发／交接边界，最终结果见[发布收尾](RELEASE-1052-CLOSEOUT-20261207.md)。
+
 ## 范围与来源
 
 - 云端：AI-bot 配置环境 `codex-cloud-aibot`，Linux，基于 `main` 的 `c0aa97bbd285fc45e57b1787bb5c16f5f0e2c328` 开发；候选分支 `codex/gallery-introduction-reading-validation`。最终源码身份以本 PR 的提交 SHA 为准。
@@ -63,4 +65,4 @@ dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.c
 
 第二条命令逐包运行四次：使用生产 `GalleryPack.Install` 导入隔离测试 profile，核对全部作品、横竖屏帧、Windows 完整原文、旧读者升级提示、v3 分页、精确重组 SHA-256 和非法／过期请求拒绝。全量模式只在隔离 profile 暂时启用并恢复；不会写正式图库。原年度书法验收命令继续可用。`annual-pack-verification.json` 为兼容保留的输出名，内部记录实际类别、集合、数量、ZIP SHA-256 和长篇 ID，不表示只有年度包可验。
 
-后续状态：Windows 原生浏览及四套标准 ZIP 的隔离导入验收已完成，云端已交叉核对私有回执、实际清单、正文摘要及精品白名单。精品书法长篇为 4 件，全量书法为 9 件，不固定旧数量。HD 沿用 Windows 的原包摘要及内嵌标准包一致性证据，不声称已分别执行原生 HD 安装。详见[发布准备记录](GALLERY-RELEASE-1.0.52-PREP-20261207.md)。桥接安装器仍需绑定最终 0.6.43 源码、文件摘要及实际安装／启动回执；已验图库不重新打包，Mac 不列为阻塞项。
+后续状态：Windows 原生浏览及四套标准 ZIP 的隔离导入验收已完成，云端已交叉核对私有回执、实际清单、正文摘要及精品白名单。精品书法长篇为 4 件，全量书法为 9 件，不固定旧数量。HD 沿用 Windows 的原包摘要及内嵌标准包一致性证据，不声称已分别执行原生 HD 安装。详见[发布准备记录](GALLERY-RELEASE-1.0.52-PREP-20261207.md)。桥接 0.6.43 的最终安装器已绑定冻结源码及摘要，实际安装／启动／资料保留通过；v1.0.52 已由云端正式发布，见[收尾证据](RELEASE-1052-CLOSEOUT-20261207.md)。已验图库未重新打包，Mac 不列为阻塞项。
