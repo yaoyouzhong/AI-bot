@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.43 - 2026-12-07
+
+### Windows
+
+- **Restore paragraphs and metadata line breaks in artwork introductions.** In Check for updates → Artwork collections → Browse collection, background paragraphs and date, material and dimensions appear on separate lines. Summary deduplication and distinct background remain intact in normal and full-screen reading.
+- **Label the verified extent of painting inscriptions.** Updated curated guides distinguish complete poems or colophons, titles, signatures and partial readings. Unreviewed text and romanization alone are not presented as originals. Existing calligraphy readings and complete reference texts remain compatible.
+
+### Optional curated collections
+
+- **Update curated painting and calligraphy, with 366 works in each standard and HD edition.** The calligraphy selection replaces 63 works, favouring well-known works or artists over most rubbings while retaining two short stone inscriptions. Curated painting adds 48 verified original-script readings. Use the existing gallery download/import entry; collections remain separate from the bridge installer.
+- This delivery includes Windows 0.6.43 and the two curated gallery categories. Mac remains at the published 0.6.42; no firmware update is required.
+
 ## 0.6.42 - 2026-12-04
 
 ### Windows and Apple Silicon Mac
