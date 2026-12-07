@@ -13,6 +13,7 @@ from collections import Counter
 from pathlib import Path
 
 from collect_art_guide_sources import CATALOG, ROOT, clean, normalize, read
+from art_reading_contract import reading_statistics, validate_reading
 
 GUIDES = ROOT / 'docs/art-guides'
 
@@ -270,6 +271,7 @@ def build(evidence, output):
             w['sources'].extend(reviewed.get('sources', []))
             if reviewed.get('sourceId') not in {s['id'] for s in w['sources']}:
                 raise ValueError('Transcription source identity missing: '+c['id'])
+            validate_reading(c['category'], w['transcription'], w['sources'])
         # Encyclopedia background is labelled secondary evidence in the overview.
         # It never fills the separately reviewed authoritative-looking field.
         if c['id'] in background_reviews:
@@ -342,6 +344,7 @@ def build(evidence, output):
               'authoritativeLooking': sum(bool(w['looking']) for w in works),
               'omittedLooking': sum(not w['looking'] for w in works),
               'transcriptions': dict(Counter(w['transcription']['status'] for w in works if w['category']=='calligraphy')),
+              'readingsByCategory': reading_statistics(works),
               'sourcesByKind': dict(Counter(r['sourceKind'] for r in records.values())),
               'missingFields': dict(Counter(g['field'] for g in gaps)), 'gaps': gaps,
               'runtimeIntegrated': False, 'hardwareVerified': False}

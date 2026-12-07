@@ -1,0 +1,34 @@
+{
+  "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part001": {
+    "bytes": 1887436800,
+    "sha256": "3e76c8172708a8eeb2ac08bd66d5171c108c0a4ce5240a3e252535a6ba500389"
+  },
+  "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part002": {
+    "bytes": 507272385,
+    "sha256": "f4860f16ca94e84bdac5f9ef05a7ad33f7faf18a099c7385898a84d3a9271ddf"
+  },
+  "AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip": {
+    "bytes": 678848913,
+    "sha256": "15af90e5fc66e6693ca2a7d7e8ea65ed211431fc02370bb977fa3c5f9c8792bf"
+  },
+  "AI-bot-gallery-painting-hd-2026.12.07.3.zip.part001": {
+    "bytes": 1887436800,
+    "sha256": "ef45df61608e33e14cf013d6977a947f8aefaeced8108c549ca2a24ce128f49d"
+  },
+  "AI-bot-gallery-painting-hd-2026.12.07.3.zip.part002": {
+    "bytes": 1254047276,
+    "sha256": "295d41d0a97f5128c5f74ec31777a5459a13fbc949b984bef2306281dec7571a"
+  },
+  "AI-bot-gallery-painting-standard-2026.12.07.3.zip": {
+    "bytes": 200593946,
+    "sha256": "420c6471381ba39363b9ca83430b76ab7cac6a429e432187aa4bc61f3a1f8070"
+  },
+  "HD-Gallery-parts.json": {
+    "bytes": 1378,
+    "sha256": "5f0b2c8026ef9b767236f64f1c2b2a725abe07ef0e8fd9dcd069fe84539bb551"
+  },
+  "SHA256SUMS.txt": {
+    "bytes": 808,
+    "sha256": "e33a8111ee08082d48edd93f43db5b5d6f3d8550e77b6a35d9d92ad97d9fb306"
+  }
+}

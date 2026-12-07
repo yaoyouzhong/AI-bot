@@ -37,8 +37,8 @@ START, END = "<!-- downloads:start -->", "<!-- downloads:end -->"
 # editions include the matching standard previews and guides. Unknown revisions
 # retain their package version until their content edition is reviewed.
 GALLERY_EDITIONS = {
-    "painting": {"2026.10.14.1": "2026.1", "2026.10.16": "2026.1", "2026.11.12.1": "2026.2"},
-    "calligraphy": {"2026.10.15.1": "2026.1", "2026.10.16": "2026.1", "2026.11.12.1": "2026.2"},
+    "painting": {"2026.10.14.1": "2026.1", "2026.10.16": "2026.1", "2026.11.12.1": "2026.2", "2026.12.07.3": "2026.3"},
+    "calligraphy": {"2026.10.15.1": "2026.1", "2026.10.16": "2026.1", "2026.11.12.1": "2026.2", "2026.12.07.2": "2026.3"},
 }
 
 
