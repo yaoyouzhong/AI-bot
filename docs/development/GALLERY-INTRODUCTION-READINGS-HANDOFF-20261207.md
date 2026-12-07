@@ -4,7 +4,9 @@
 
 - 云端：AI-bot 配置环境 `codex-cloud-aibot`，Linux，基于 `main` 的 `c0aa97bbd285fc45e57b1787bb5c16f5f0e2c328` 开发；候选分支 `codex/gallery-introduction-reading-validation`。最终源码身份以本 PR 的提交 SHA 为准。
 - 授权终点：代码、可执行回归、独立候选提交和 PR；暂不合入或发布。不经过 AutoLoop；真实来源 trailer 按仓库规则保留。
-- 发布范围：仅 Windows 桥接及精品／全量名画、精品／全量书法。Mac 没有改动，用户明确无需 Mac 验收或重打包；不改固件，不部署设备，不覆盖正式图库。最终版本号、候选包与公开发布由根会话唯一负责人协调。
+- 对外发布范围：Windows 桥接、名画精品和书法精品，各精品保持 366 件。全量库此前从未公开发布；本次 1765 件名画、929 件书法只打包供本地使用，禁止上传全量 ZIP、分卷或提供全量下载入口。四套本地打包和验证不等于四套公开发布，不设计公开全量的新机制。最终版本号、精品候选包与公开发布由根会话唯一负责人协调。
+- 旧精品下载入口保持兼容：沿用现有 `painting`／`calligraphy` 资源键及标准版附件命名，保留 `AI-bot-DailyPainting-Curated-*`、`AI-bot-DailyCalligraphy-Curated-*` 的读取兼容。本 PR 不修改下载索引、下载 URL、客户端附件识别或发布／上传脚本。现有 `GalleryUpdateCatalog.Read` 与 `GalleryUpdateSelfTest` 已覆盖标准名和旧精品名共存。
+- Mac 没有改动，用户明确无需 Mac 验收或重打包；不改固件，不部署设备，不覆盖正式图库。
 - 精品书法继续减少碑帖，只保留很短且适合小屏者，其余换成知名作品或知名书家，保持 366 件；名单由 Windows 图库会话提供。本 PR 不替换、猜测或改写其数据。
 
 ## 用户可见行为与 UI 设计
@@ -41,8 +43,9 @@ Windows 图库会话当前已定位 92 件原文字形候选（39 完整诗文�
 - Linux 上 Windows 目标交叉编译通过；使用 `-p:EnableWindowsTargeting=true -p:DefaultAppHostRuntimeIdentifier=win-x64`，0 警告、0 错误。这不是 Windows 原生运行或安装包验收。
 - `python scripts/test_release_packaging.py`：22 项通过，其中 3 项平台条件跳过；`python scripts/test_artifact_names.py`：2 项通过。现有 2,632 件导读通过 `select_guides` 的身份、字段、来源与边界校验。
 - 无 Mac 或固件代码改动，无设备操作。此 PR 不含图像、正式候选安装包或图库 ZIP。
+- 源码 `519a1fee36a18e41d49163df5c29737e68a1b4bd` 的 [Windows 原生 CI](https://github.com/yaoyouzhong/AI-bot/actions/runs/47792618357) 已通过构建、`--status-once`、`--self-test-public`（包含 10 组简介回归）及必需的 `alignment-check`。这份记录补齐下列命令的 CI 原生执行；实际图库入口渲染截图、候选安装包和实际 ZIP 验收仍待完成。本次发布范围修订只改交接说明，运行代码和原有功能验证身份保持该 SHA。
 
-待验收：Windows｜从此 PR 最终 SHA 原生构建，运行 `--status-once` 与 `--self-test-public`；通过生产图库管理入口执行下面的浏览回归并检查截图。涉及本次简介渲染，影响 Windows 发布。
+待验收：Windows｜原生构建、状态与公共回归已有上述 CI 证据；在本地候选上通过生产图库管理入口执行下面的浏览回归并检查截图，记录实际安装包身份。涉及本次简介渲染，影响 Windows 发布。
 
 ```powershell
 dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
@@ -51,7 +54,7 @@ dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.c
 dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-gallery-browser artifacts/gallery-introduction-native
 ```
 
-待验收：Windows 图库会话｜用四套最终 ZIP 运行只读验证器，检查实际报告的精品各 366 件、全量书法 929 件、全量名画 1765 件及最终名单；精品／全量共有作品的原文、等级与年度顺序必须一致。报告逐包记录完整文件摘要、类别等级统计和动态长篇 ID。以下路径替换为现有实际候选路径，输出使用新目录／文件。
+待验收：Windows 图库会话｜在 Windows 本地用四套最终 ZIP 运行只读验证器，检查实际报告的精品各 366 件、全量书法 929 件、全量名画 1765 件及最终名单；精品／全量共有作品的原文、等级与年度顺序必须一致。报告逐包记录完整文件摘要、类别等级统计和动态长篇 ID。两个全量包及其验证始终保留本地，不进入公开附件、分卷、下载索引或发布上传输入。以下路径替换为现有实际候选路径，输出使用新目录／文件。
 
 ```powershell
 python scripts/verify_gallery_candidates.py --pack <精品名画.zip> --pack <全量名画.zip> --pack <精品书法.zip> --pack <全量书法.zip> --output <新的四包验证报告.json>
@@ -60,4 +63,4 @@ dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.c
 
 第二条命令逐包运行四次：使用生产 `GalleryPack.Install` 导入隔离测试 profile，核对全部作品、横竖屏帧、Windows 完整原文、旧读者升级提示、v3 分页、精确重组 SHA-256 和非法／过期请求拒绝。全量模式只在隔离 profile 暂时启用并恢复；不会写正式图库。原年度书法验收命令继续可用。`annual-pack-verification.json` 为兼容保留的输出名，内部记录实际类别、集合、数量、ZIP SHA-256 和长篇 ID，不表示只有年度包可验。
 
-根会话汇集实际 Windows 原生运行、渲染截图及最终四 ZIP 报告后决定候选冻结与发布；将最终源码 SHA、安装包／图库摘要及验收结论回填本交接。未取得的证据保持待验，Mac 不列为阻塞项。
+根会话汇集实际 Windows 原生运行、渲染截图及本地四 ZIP 报告后决定候选冻结；公开发布只晋级 Windows 桥接和两个精品原包，全量原包只作本地交付。将最终源码 SHA、安装包／图库摘要及各自公开或本地用途的验收结论回填本交接。未取得的证据保持待验，Mac 不列为阻塞项。
