@@ -204,18 +204,28 @@ final class MacMirrorWindow:NSObject,NSPopoverDelegate {
     init(anchor:NSStatusBarButton,capture:@escaping()->MacStatusSnapshot,resources:@escaping()->[MacResourcePayload],select:@escaping(String)->Void,brightness:@escaping(Int)->Bool) {
         self.anchor=anchor;self.capture=capture;changeMode=select;changeBrightness=brightness
         super.init()
-        let content=NSViewController();content.view=NSView(frame:NSRect(x:0,y:0,width:316,height:424))
-        scene.frame=NSRect(x:14,y:122,width:288,height:288);scene.capture=capture;scene.resources=resources
+        let modeKeys=["mirror.auto_short",nil,nil,"mirror.network_short","mirror.music_short","mirror.stocks_short"] as [String?]
+        let fixedLabels=["","Claude","Codex","","",""]
+        let font=NSFont.systemFont(ofSize:NSFont.smallSystemFontSize)
+        let segmentWidths=modeKeys.enumerated().map { index,key in
+            let labels=key.map { key in ["zh-CN","en"].map { UiText.get(key,language:$0) } } ?? [fixedLabels[index]]
+            return ceil(labels.map { ($0 as NSString).size(withAttributes:[.font:font]).width }.max() ?? 0)+24
+        }
+        let width=max(316,segmentWidths.reduce(0,+)+24)
+        let content=NSViewController();content.view=NSView(frame:NSRect(x:0,y:0,width:width,height:424))
+        scene.frame=NSRect(x:(width-288)/2,y:122,width:288,height:288);scene.capture=capture;scene.resources=resources
         content.view.addSubview(scene)
         controls=NSSegmentedControl(labels:[UiText.get("mirror.auto_short"),"Claude","Codex",UiText.get("mirror.network_short"),UiText.get("mirror.music_short"),UiText.get("mirror.stocks_short")],trackingMode:.selectOne,target:self,action:#selector(modeChanged))
+        controls.font=font
+        for (index,width) in segmentWidths.enumerated() { controls.setWidth(width,forSegment:index) }
         UiText.bind(controls,slot:"options") { target in for (index,key) in [(0,"mirror.auto_short"),(3,"mirror.network_short"),(4,"mirror.music_short"),(5,"mirror.stocks_short")] { target.setLabel(UiText.get(key),forSegment:index) } }
-        controls.frame=NSRect(x:8,y:86,width:300,height:24);content.view.addSubview(controls)
+        controls.frame=NSRect(x:8,y:86,width:width-16,height:24);content.view.addSubview(controls)
         let sun=NSTextField(labelWithString:"☀");sun.frame=NSRect(x:16,y:56,width:22,height:22);content.view.addSubview(sun)
         slider=NSSlider(value:100,minValue:0,maxValue:100,target:self,action:#selector(levelChanged));slider.isContinuous=true
-        slider.frame=NSRect(x:44,y:56,width:208,height:22);content.view.addSubview(slider)
-        valueLabel.frame=NSRect(x:260,y:56,width:40,height:22);valueLabel.alignment = .right;valueLabel.font = .monospacedDigitSystemFont(ofSize:11,weight:.regular);content.view.addSubview(valueLabel)
-        statusLabel.frame=NSRect(x:10,y:26,width:296,height:22);statusLabel.alignment = .center;statusLabel.font = .systemFont(ofSize:11);statusLabel.textColor = .secondaryLabelColor;content.view.addSubview(statusLabel)
-        panel.contentViewController=content;panel.contentSize=NSSize(width:316,height:424);panel.behavior = .transient;panel.delegate=self
+        slider.frame=NSRect(x:44,y:56,width:width-108,height:22);content.view.addSubview(slider)
+        valueLabel.frame=NSRect(x:width-56,y:56,width:40,height:22);valueLabel.alignment = .right;valueLabel.font = .monospacedDigitSystemFont(ofSize:11,weight:.regular);content.view.addSubview(valueLabel)
+        statusLabel.frame=NSRect(x:10,y:26,width:width-20,height:22);statusLabel.alignment = .center;statusLabel.font = .systemFont(ofSize:11);statusLabel.textColor = .secondaryLabelColor;content.view.addSubview(statusLabel)
+        panel.contentViewController=content;panel.contentSize=NSSize(width:width,height:424);panel.behavior = .transient;panel.delegate=self
     }
     var validationContent:NSView { panel.contentViewController!.view }
     @objc private func modeChanged(){let index=controls.selectedSegment;if modes.indices.contains(index){changeMode(modes[index])}}

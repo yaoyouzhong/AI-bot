@@ -36,7 +36,7 @@ import AppKit
         let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength);item.isVisible=false;statusItem=item
         guard let anchor=item.button else { throw MacTab5Error.unavailable }
         mirror=MacMirrorWindow(anchor:anchor,capture:{ snap },resources:{ [] },select:{ _ in c.actions += 1 },brightness:{ _ in c.actions += 1;return false })
-        let mirrorWindow=NSWindowController(window:MacBridgeSettingsStyle.window(UiText.text("mirror.window"),width:316,height:424,minimumHeight:424));mirrorWindow.window?.contentView=mirror.validationContent
+        let mirrorWindow=NSWindowController(window:MacBridgeSettingsStyle.window(UiText.text("mirror.window"),width:mirror.validationContent.frame.width,height:424,minimumHeight:424));mirrorWindow.window?.contentView=mirror.validationContent
         let readout=MacInformationWindow(UiText.text("runtime.connection_details"),presentationCapture:{ c.reads += 1;return UiText.text("app.esp_snapshot",Self.raw,Self.raw,8765,Self.raw,Self.raw) },capture:{ c.actions += 1;return "unexpected raw capture" })
         controllers=[tools,features,install,flash,unlock,preview,mirrorWindow,readout]
         let windows=try controllers.map { guard let value=$0.window else { throw MacTab5Error.unavailable };return value };self.windows=windows
@@ -68,6 +68,15 @@ import AppKit
         try Self.require(controllers.enumerated().allSatisfy({ $0.element.window === windows[$0.offset] && $0.element.window?.contentView === contents[$0.offset] }) && contents.map({ MacSettingsDraft.editableValues(in:$0) })==drafts,"Language replaced a real window, draft, option or selection")
         let encoded=try Self.snapshotData(snapshot)
         try Self.require(currentImage === image && encoded==snapshotBytes,"Language changed preview pixels or encoded snapshot content")
+        guard let segments=Self.descendants(contents[6]).compactMap({ $0 as? NSSegmentedControl }).first else { throw MacTab5Error.unavailable }
+        var segmentWidth:CGFloat=0
+        for index in 0..<segments.segmentCount {
+            let label=segments.label(forSegment:index) ?? ""
+            let textWidth=ceil((label as NSString).size(withAttributes:[.font:segments.font ?? NSFont.systemFont(ofSize:NSFont.smallSystemFontSize)]).width)
+            try Self.require(segments.width(forSegment:index)>=textWidth+20,"Mirror mode label is clipped: "+label)
+            segmentWidth += segments.width(forSegment:index)
+        }
+        try Self.require(segments.bounds.width>=segmentWidth,"Mirror mode bar cannot contain all measured segments")
         try Self.require(model.snapshot(token).1==rawNote && service.firmwareControl.summary==rawFirmware && counters.rawStages.count==3,"Language changed raw diagnostics or model state")
         try Self.require(NSDictionary(dictionary:defaults.persistentDomain(forName:suite) ?? [:]).isEqual(to:before),"Language wrote feature preferences")
         try Self.require(recovery.alert.buttons[0].keyEquivalent=="\r" && recovery.alert.buttons[1].keyEquivalent.isEmpty && !recovery.alert.buttons[1].isEnabled,"Recovery safe defaults changed")
@@ -102,6 +111,8 @@ import AppKit
             window.setFrame(original,display:false);contents[index].layoutSubtreeIfNeeded()
         }
         print("DESKTOP_UI_TOOLS_MINIMUM_OK language=\(prefix) native_minimum_windows=6 reachable_buttons=\(reachable) no_permission_actions not_physical_retina_evidence")
+        recovery.alert.layout()
+        for button in recovery.alert.buttons { try Self.require(button.bounds.width+2>=button.intrinsicContentSize.width,"Recovery alert clips a button: "+button.title) }
         if let view=recovery.alert.window.contentView { view.layoutSubtreeIfNeeded();try MacTab5UIValidation.render(view,to:output.appendingPathComponent("\(prefix)-tools-delivery-confirmation.png")) }
     }
     func complete() throws { try check();windows.forEach { $0.performClose(nil) };try Self.require(counters.actions==0,"Closing a fixture performed an external action");print("DESKTOP_UI_TOOLS_OK connection features install flash unlock_test mirror preview readout recovery actual_windows opaque_drafts_choices_content_pixels zero_actions_no_reread raw_stage_benchmark_compatibility") }
