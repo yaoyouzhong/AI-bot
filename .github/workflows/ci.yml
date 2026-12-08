@@ -126,7 +126,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-language "$env:RUNNER_TEMP/ui-language-windows"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/test_isolated_desktop_ui.py windows-app/AIBotBridge/bin/Release/net8.0-windows/AIBotBridge.exe
+          python scripts/test_isolated_desktop_ui.py windows-app/AIBotBridge/bin/Release/net8.0-windows10.0.19041.0/AIBotBridge.exe
       - name: Retain isolated UI language renders
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
