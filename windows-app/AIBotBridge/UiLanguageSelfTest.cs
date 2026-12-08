@@ -83,6 +83,7 @@ internal static class UiLanguageSelfTest
         Check(menu.Items[0].Text=="Device Center"&&menu.Items.Cast<ToolStripItem>().Any(i=>i.Text?.Contains("保存 / current device {1}")==true),"Menu or opaque device name changed incorrectly");
         Check(BridgeSettings.Load().Get(UiText.SettingKey)=="en","Fresh settings load did not retain the selection");
         Capture("en-device-center");CaptureEditors("en");services.Capture("en");
+        ValidateMinimumEditorLayouts(directory,store);
         using var failure=new UiLanguageControl(_=>(false,"simulated I/O"),"en");
         selected.Controls.Add(failure);failure.Selector.SelectedIndex=0;
         Check(UiText.Language=="en"&&failure.Selector.SelectedIndex==1&&failure.Receipt.Visible&&failure.Receipt.Text.StartsWith("Could not save",StringComparison.Ordinal),"Failed save applied a language or claimed success");
@@ -108,5 +109,38 @@ internal static class UiLanguageSelfTest
         finally{UnsavedChanges.Confirm=confirm;}
         Check(discarded==extraEditors.Length&&extraEditors.All(form=>form.IsDisposed)&&voiceWrites==0&&System.Text.Json.JsonSerializer.Serialize(agendaStore.Snapshot())==agendaBefore&&System.Text.Json.JsonSerializer.Serialize(store.Snapshot)==deviceRegistryBefore,"Cancelling actual advanced editors changed storage or skipped dirty checks");
         center.Close();Console.WriteLine("DESKTOP_UI_ADVANCED_OK birthday agenda stocks weather data voice pins real_windows opaque_drafts stable_options no_selection_events dirty_cancel_no_save");Console.WriteLine("DESKTOP_UI_NATIVE_OK immediate_selection persistence failure_preserved real_editor_identity_body_dirty_cancel_unchanged_store menu current_page");
+    }
+    private static void ValidateMinimumEditorLayouts(string directory,DeviceRegistryStore store)
+    {
+        foreach(float scale in new[]{1f,1.75f}) {
+            using var http=new HttpClient(new OfflineSearch());
+            using var stocks=new SettingsForm(BridgeSettings.CreatePublicSelfTestSettings(),includeDeviceSettings:false,search:new StockSearchService(http));
+            using var weather=new MigratedWeather.WeatherSettingsForm(new MigratedWeather.WeatherMonitor(),
+                locatePosition:()=>throw new InvalidOperationException("Location forbidden in layout fixture"),openLocationSettings:()=>throw new InvalidOperationException("Settings forbidden in layout fixture"));
+            using var data=new DeviceDataForm(store,store.Snapshot.Devices.Single(d=>d.Kind==HardwareKind.Tab5).Id);
+            var forms=new Form[]{stocks,weather,data};
+            foreach(var form in forms) {
+                form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);
+                if(scale!=1) { float size=form.Font.Size;form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));form.Font=new Font(form.Font.FontFamily,size*scale,form.Font.Style); }
+                form.Size=form.MinimumSize;form.Show();
+            }
+            for(int i=0;i<6;i++)Application.DoEvents();
+            var list=Children(stocks).OfType<ListView>().Single(view=>view.Items.Count>0);
+            foreach(ListViewItem item in list.Items)Check(list.Columns[1].Width>=TextRenderer.MeasureText(item.SubItems[1].Text,list.Font).Width,"Minimum stock market column clips its actual label");
+            var music=Children(data).OfType<CheckBox>().Single(box=>box.Name=="source-music");
+            Check(music.Width>=music.GetPreferredSize(Size.Empty).Width,"Minimum data checkbox clips Music information");
+            var viewport=Children(weather).OfType<FlowLayoutPanel>().Single(panel=>panel.Name=="weather-body");
+            var fallback=Children(weather).OfType<Label>().Single(label=>label.Name=="weather-fallback");
+            viewport.ScrollControlIntoView(fallback);for(int i=0;i<6;i++)Application.DoEvents();
+            var visible=viewport.RectangleToClient(fallback.RectangleToScreen(fallback.ClientRectangle));
+            Check(visible.Top>=-1&&visible.Bottom<=viewport.ClientSize.Height+1,"Minimum weather fallback is not fully reachable by scrolling");
+            foreach(var form in forms) {
+                using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));
+                string name="en-minimum-"+form.GetType().Name+"-synthetic-"+scale.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
+                bitmap.Save(Path.Combine(directory,name+".png"),ImageFormat.Png);
+                var metadata=System.Text.Json.JsonSerializer.Serialize(new{form.DeviceDpi,FontPixels=form.Font.Height,Scale=scale,form.Size,form.MinimumSize});File.WriteAllText(Path.Combine(directory,name+".json"),metadata);Console.WriteLine("DESKTOP_UI_MINIMUM_RENDER "+metadata);form.Close();
+            }
+        }
+        Console.WriteLine("DESKTOP_UI_MINIMUM_LAYOUT_OK stock_market_width weather_fallback_scroll data_music_label actual_controls synthetic_scale_1_1.75 not_monitor_dpi_evidence");
     }
 }

@@ -274,6 +274,17 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     }
     func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text(canCancel ? "updates.busy":"updates.preparing_install")) }; return !busy }
     private func current(_ key: String) -> String {
+        // Stable identity for comparisons and in-flight target validation.
+        switch key {
+        case "bridge": return Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "开发版"
+        case "tab5": return tab5?.connectionStatus.firmware ?? "待连接"
+        default:
+            let esp=espConnection()
+            if let version=esp.firmware { return MacReleaseCatalog.version(version)==nil ? "版本上报无效":version }
+            return esp.port != nil ? "旧固件未上报":"连接设备后查看"
+        }
+    }
+    private func displayedCurrent(_ key: String) -> String {
         switch key {
         case "bridge": return Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? UiText.get("updates.development")
         case "tab5": return tab5?.connectionStatus.firmware ?? UiText.get("updates.waiting_device")
@@ -300,7 +311,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                         gallery.updates.isEmpty ? (checked ? "—" : UiText.get("updates.query")) : UiText.format("updates.new_packs",gallery.updates.count),
                         gallery.updates.isEmpty ? (checked ? UiText.get("updates.manageable") : UiText.get("updates.unchecked")) : UiText.get("updates.available_status")]
             }
-            return [UiText.get("updates."+(key=="bridge" ? "bridge_mac":key=="esp8266" ? "esp":"tab5")), current(key), releases[key]?.version ?? UiText.get("updates.query"),
+            return [UiText.get("updates."+(key=="bridge" ? "bridge_mac":key=="esp8266" ? "esp":"tab5")), displayedCurrent(key), releases[key]?.version ?? UiText.get("updates.query"),
                     available.contains(key) ? UiText.get("updates.available_status") : releases[key] == nil ? (checked ? UiText.get("updates.no_release") : UiText.get("updates.unchecked")) : "—"]
         }
         let index = selected.flatMap { ordered.firstIndex(of: $0) } ?? 0

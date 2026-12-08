@@ -727,7 +727,7 @@
 "updates.checked" = "Checked · {0}";
 "updates.checking" = "Checking published app, firmware and gallery updates…";
 "updates.connect_version" = "Connect the device to view";
-"updates.current" = "Current version / installation";
+"updates.current" = "Current / installed";
 "updates.current_block" = "Already up to date";
 "updates.current_status" = "Up to date";
 "updates.development" = "Development build";

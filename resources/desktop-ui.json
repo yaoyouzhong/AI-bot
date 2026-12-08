@@ -2768,7 +2768,7 @@
     },
     "updates.current": {
       "zh-CN": "当前版本 / 安装",
-      "en": "Current version / installation"
+      "en": "Current / installed"
     },
     "updates.latest": {
       "zh-CN": "最新发布",

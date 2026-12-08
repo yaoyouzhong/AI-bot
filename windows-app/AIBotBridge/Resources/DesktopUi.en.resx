@@ -2212,7 +2212,7 @@ Bridge</value>
     <value>Connect the device to view</value>
   </data>
   <data xml:space="preserve" name="updates.current">
-    <value>Current version / installation</value>
+    <value>Current / installed</value>
   </data>
   <data xml:space="preserve" name="updates.current_block">
     <value>Already up to date</value>

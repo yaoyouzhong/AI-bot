@@ -44,7 +44,8 @@ internal sealed class SettingsForm : Form
         UiText.Options(_market,"stocks.all_markets","stocks.market_sh","stocks.market_sz","stocks.market_bj","stocks.market_hk","stocks.market_us");_market.SelectedIndex=0;
         _stocks.Columns.Add(UiText.Get("stocks.name"),240);_stocks.Columns.Add(UiText.Get("stocks.market"),100);_stocks.Columns.Add(UiText.Get("stocks.symbol"),140);UiText.Column(_stocks.Columns[0],"stocks.name");UiText.Column(_stocks.Columns[1],"stocks.market");UiText.Column(_stocks.Columns[2],"stocks.symbol");
         foreach(string raw in settings.GetList("stock_symbols","sh000001").Distinct(StringComparer.OrdinalIgnoreCase)){string symbol=StockService.Normalize(raw);AddStock(symbol.Length>0?symbol:raw);}
-        _stocks.SizeChanged+=(_,_)=>{int width=Math.Max(200,_stocks.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4);_stocks.Columns[0].Width=Math.Max(100,width-_stocks.Columns[1].Width-_stocks.Columns[2].Width);};
+        _stocks.SizeChanged+=(_,_)=>FitStockColumns();
+        _stocks.FontChanged+=(_,_)=>FitStockColumns();
         if (int.TryParse(settings.Get("screensaver_timeout_minutes"), out var minutes))
             _screenSaver.Value = Math.Clamp(minutes, 0, 1440);
         _serialPort.Text = settings.Get("serial_port");
@@ -60,7 +61,8 @@ internal sealed class SettingsForm : Form
         _suggestionPane.ColumnStyles.Add(new(SizeType.Percent,100));_suggestions.Columns.Add(UiText.Get("stocks.name"),240);_suggestions.Columns.Add(UiText.Get("stocks.market"),100);_suggestions.Columns.Add(UiText.Get("stocks.symbol"),140);UiText.Column(_suggestions.Columns[0],"stocks.name");UiText.Column(_suggestions.Columns[1],"stocks.market");UiText.Column(_suggestions.Columns[2],"stocks.symbol");_suggestions.Margin=Padding.Empty;_suggestionPane.Controls.Add(_suggestions,0,0);
         var pick=UiText.Localize(new Button{Text=UiText.Get("stocks.add_watchlist"),Name="add-stock",Enabled=false,Margin=new(0,6,0,0)},"stocks.add_watchlist");SettingsWindow.StyleButton(pick);
         _suggestionPane.Controls.Add(pick,0,1);layout.Controls.Add(_suggestionPane,0,4);
-        _suggestions.SizeChanged+=(_,_)=>_suggestions.Columns[0].Width=Math.Max(100,_suggestions.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4-_suggestions.Columns[1].Width-_suggestions.Columns[2].Width);
+        _suggestions.SizeChanged+=(_,_)=>FitStockColumns();
+        _suggestions.FontChanged+=(_,_)=>FitStockColumns();
         _suggestions.SelectedIndexChanged+=(_,_)=>pick.Enabled=_suggestions.SelectedItems.Count>0;
         void Pick(){if(_suggestions.SelectedItems.Count==0)return;var result=(StockSearchResult)_suggestions.SelectedItems[0].Tag!;if(!TryAddStocks(result.Symbol,0,out var error)){UiText.SetRawText(_stockStatus,error);return;}_names[result.Symbol]=result.Name;foreach(ListViewItem item in _stocks.Items)if((string)item.Tag! ==result.Symbol)item.Text=result.Name;_stockInput.Clear();UiText.SetText(_stockStatus,"stocks.added_pending");}
         pick.Click+=(_,_)=>Pick();_suggestions.DoubleClick+=(_,_)=>Pick();_suggestions.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Pick();}};
@@ -167,6 +169,18 @@ internal sealed class SettingsForm : Form
             if(!_names.ContainsKey(symbol)&&!_quotes.Any(q=>q.Symbol.Equals(symbol,StringComparison.OrdinalIgnoreCase)))item.Text=UiText.Get("stocks.name_pending");
         }
         foreach(ListViewItem item in _suggestions.Items)if(item.Tag is StockSearchResult result)item.SubItems[1].Text=MarketTitle(result.Symbol);
+        FitStockColumns();
+    }
+    private void FitStockColumns()
+    {
+        foreach(var list in new[]{_stocks,_suggestions}) {
+            if(list.Columns.Count<3)continue;
+            string[] keys=["stocks.market","stocks.market_sh","stocks.market_sz","stocks.market_bj","stocks.market_hk","stocks.market_us","stocks.pending"];
+            int market=keys.Max(key=>TextRenderer.MeasureText(UiText.Get(key),list.Font).Width)+Math.Max(12,list.Font.Height);
+            if(list.Columns[1].Width!=market)list.Columns[1].Width=market;
+            int width=Math.Max(200,list.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4);
+            list.Columns[0].Width=Math.Max(100,width-market-list.Columns[2].Width);
+        }
     }
     private static string MarketTitle(string symbol)=>UiText.Get(symbol.Length>2?symbol[..2] switch {"sh"=>"stocks.market_sh","sz"=>"stocks.market_sz","bj"=>"stocks.market_bj","hk"=>"stocks.market_hk","us"=>"stocks.market_us",_=>"stocks.pending"}:"stocks.pending");
     internal string EditFingerprint=>System.Text.Json.JsonSerializer.Serialize(new {Symbols=StockSymbols,Query=_stockInput.Text,Market=_market.SelectedIndex,ScreenSaver=_screenSaver.Value,Port=_serialPort.Text});

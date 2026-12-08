@@ -27,6 +27,25 @@ internal sealed class DeviceDataForm : Form
             var check=UiText.Localize(new CheckBox{Text=UiText.Get(labels[i]),Name="source-"+key,AutoSize=true,Checked=device.Sources.Contains(key),Margin=new Padding(0,4,8,4)},labels[i]);
             sources.Add(key,check);sourceGrid.Controls.Add(check,i%3,i/3);
         }
+        bool arrangingSources=false;
+        void FitSourceColumns() {
+            if(arrangingSources||sourceGrid.IsDisposed)return;
+            int wanted=sources.Values.Max(check=>check.GetPreferredSize(Size.Empty).Width+check.Margin.Horizontal)+8;
+            int columns=Math.Clamp(Math.Max(1,sourceGrid.ClientSize.Width)/Math.Max(1,wanted),1,3);
+            if(columns==sourceGrid.ColumnCount)return;
+            arrangingSources=true;sourceGrid.SuspendLayout();
+            try {
+                int rows=(sources.Count+columns-1)/columns;
+                sourceGrid.ColumnCount=Math.Max(sourceGrid.ColumnCount,columns);sourceGrid.RowCount=Math.Max(sourceGrid.RowCount,rows);
+                for(int i=0;i<DeviceRegistryStore.SourceIds.Length;i++)sourceGrid.SetCellPosition(sources[DeviceRegistryStore.SourceIds[i]],new(i%columns,i/columns));
+                sourceGrid.ColumnCount=columns;sourceGrid.RowCount=rows;
+                sourceGrid.ColumnStyles.Clear();sourceGrid.RowStyles.Clear();
+                for(int column=0;column<columns;column++)sourceGrid.ColumnStyles.Add(new(SizeType.Percent,100F/columns));
+                for(int row=0;row<sourceGrid.RowCount;row++)sourceGrid.RowStyles.Add(new(SizeType.AutoSize));
+            }finally{sourceGrid.ResumeLayout(true);arrangingSources=false;}
+        }
+        sourceGrid.SizeChanged+=(_,_)=>FitSourceColumns();
+        foreach(var check in sources.Values){check.TextChanged+=(_,_)=>FitSourceColumns();check.FontChanged+=(_,_)=>FitSourceColumns();}
         body.Controls.Add(sourceGrid);body.Controls.Add(UiText.Localize(Heading(UiText.Get("data.providers")),"data.providers"));
         var relation=Note("");relation.Name="quota-relation";body.Controls.Add(relation);
         var models=new TableLayoutPanel{AutoSize=true,ColumnCount=3,RowCount=9,Margin=Padding.Empty,Name="provider-options"};

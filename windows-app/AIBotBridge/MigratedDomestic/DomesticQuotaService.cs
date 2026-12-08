@@ -633,6 +633,7 @@ sealed partial class DomesticQuotaAuthForm : Form
     int _navigationGeneration;
     int? _firstWebNavigation;
     bool _deepSeekBillCaptured;
+    bool _deepSeekApiConfigured;
     int _webRecoveryRequest;
     int _webRecoveryCount;
     bool _capturedForNavigation;
@@ -657,12 +658,15 @@ sealed partial class DomesticQuotaAuthForm : Form
     }
     void UpdateDeepSeekSources(bool relabelOnly=false) {
         _deepSeekSources.Visible=_activeProvider?.Id=="deepseek";
-        if(!relabelOnly)_refreshWeb.Visible=_deepSeekSources.Visible&&_service.HasOfficialApi("deepseek");
+        if(!relabelOnly) {
+            _deepSeekApiConfigured=_deepSeekSources.Visible&&_service.HasOfficialApi("deepseek");
+            _refreshWeb.Visible=_deepSeekApiConfigured;
+        }
         if(_activeProvider?.Id!="deepseek")return;
         var s=_service.Snapshot;
         string Value(double? n)=>n.HasValue?n.Value.ToString("0.00",CultureInfo.InvariantCulture):UiText.Get("accounts.waiting_value");
         string Time(DateTime? time)=>time?.ToLocalTime().ToString("MM-dd HH:mm:ss")??UiText.Get("accounts.never_refreshed");
-        string api=s.DeepSeekApiFetchedAt.HasValue?UiText.Format("accounts.api_balance",s.DeepSeekApiCurrency,Value(s.DeepSeekApiBalance),Time(s.DeepSeekApiFetchedAt)):UiText.Get("accounts.api_not_configured");
+        string api=s.DeepSeekApiFetchedAt.HasValue||_deepSeekApiConfigured?UiText.Format("accounts.api_balance",s.DeepSeekApiCurrency,Value(s.DeepSeekApiBalance),Time(s.DeepSeekApiFetchedAt)):UiText.Get("accounts.api_not_configured");
         _deepSeekSources.Text=api+(_service.RefreshHealth.Failed("deepseek")?UiText.Get("accounts.old_values"):"")+"\n"+
             UiText.Format("accounts.web_balance",s.DeepSeekWebCurrency,Value(s.DeepSeekWebBalance),Value(s.DeepSeekWebUsedCost),Time(s.DeepSeekWebFetchedAt))+
             (_service.RefreshHealth.Failed("deepseek-web")?UiText.Get("accounts.old_values"):"")+"\n"+UiText.Get("accounts.independent_sources");
@@ -1087,12 +1091,13 @@ sealed partial class DomesticQuotaAuthForm : Form
         var card = new TableLayoutPanel
         {
             Width = 240, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            ColumnCount = 2, RowCount = 2, Padding = new Padding(12, 10, 12, 10),
+            ColumnCount = 1, RowCount = 3, Padding = new Padding(12, 10, 12, 10),
             Margin = new Padding(0, 0, 0, 8),
             BackColor = Color.White, Cursor = Cursors.Hand, Tag = provider.Id,
         };
         card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var name = new Label
@@ -1110,7 +1115,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         var badge = new Label
         {
             Text = provider.Id is "stepfun" or "baidu" or "xiaomi" or "volcengine" or "tencent" or "huawei" ? UiText.Get("accounts.pending") : provider.CaptureSupported ? UiText.Get("accounts.available") : UiText.Get("accounts.not_connected"), AutoSize = true,
-            Padding = new Padding(8, 2, 8, 2), Margin = new Padding(0), Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            Padding = new Padding(8, 2, 8, 2), Margin = new Padding(0,6,0,0), Anchor = AnchorStyles.Top | AnchorStyles.Left,
             Font = new Font("Microsoft YaHei UI", 7.5f, FontStyle.Bold), Cursor = Cursors.Hand,
             ForeColor = provider.CaptureSupported ? Color.FromArgb(22, 101, 52) : Color.FromArgb(100, 116, 139),
             BackColor = provider.CaptureSupported ? Color.FromArgb(220, 252, 231) : Color.FromArgb(241, 245, 249),
@@ -1122,9 +1127,8 @@ sealed partial class DomesticQuotaAuthForm : Form
         product.Click += Click;
         badge.Click += Click;
         card.Controls.Add(name, 0, 0);
-        card.Controls.Add(badge, 1, 0);
         card.Controls.Add(product, 0, 1);
-        card.SetColumnSpan(product, 2);
+        card.Controls.Add(badge, 0, 2);
         _providerCards[provider.Id] = card;
         return card;
     }

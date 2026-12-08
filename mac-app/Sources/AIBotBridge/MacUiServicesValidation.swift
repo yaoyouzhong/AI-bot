@@ -26,7 +26,9 @@ import AppKit
         let defaults=UserDefaults(suiteName:suiteName)!;self.defaults=defaults
         let counters=Counters();self.counters=counters
         let store=MacDataStore(defaults:defaults)
-        let account=MacDomesticQuotaWindow(service:.init(store:store),store:store,defaults:defaults,loadPages:false)
+        let accountService=MacDomesticQuotaService(store:store,defaults:defaults,
+            readMiMoCredential:{ _ in throw MacTab5Error.unavailable },saveMiMoCredential:{ _,_ in throw MacTab5Error.unavailable })
+        let account=MacDomesticQuotaWindow(service:accountService,store:store,defaults:defaults,loadPages:false)
         account.selectProvider("baidu",userAction:false);account.selectContentMode("package")
         let notifications=MacNotificationWindow(service:MacNotifications(directory:profileRoot),confirmDiscard:{ counters.discarded += 1;return true })
         let runtime=MacRuntimeWindow(file:.init("runtime-health.json",directory:profileRoot,initial:{ .init() },validate:{ try $0.validate() }),capture:{ "raw diagnostic {0}{1}" },reload:{ counters.actions += 1 },deviceCapture:{ "raw device diagnostic {0}" },confirmDiscard:{ counters.discarded += 1;return true })

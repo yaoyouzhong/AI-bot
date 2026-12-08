@@ -85,9 +85,9 @@ final class DesktopUiLanguageTests: XCTestCase {
         XCTAssertEqual(code,"requested")
         XCTAssertEqual(MacNotifications.outcome(kind:"attention",options:options,at:now,last:nil,onDevice:false),"已请求通知")
         XCTAssertEqual(UiText.get("notice."+code),"Notification requested")
-        let table=MacSettingsTable(keys:["birthday.reminder_column"])
+        let table=MacSettingsTable(keys:["birthday.reminder_column"],headerHints:["birthday.reminder_column_help"])
         XCTAssertEqual(table.table.tableColumns.first?.title,"Date / reminder")
-        XCTAssertEqual(table.table.tableColumns.first?.headerToolTip,"Date / reminder")
+        XCTAssertEqual(table.table.tableColumns.first?.headerToolTip,"Birthday date and advance reminder")
     }
 
     @MainActor func testVoiceDesktopPresentationLeavesRoutingAndRawDeviceNameAlone() throws {

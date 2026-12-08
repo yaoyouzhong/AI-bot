@@ -18,6 +18,8 @@ sealed class WeatherSettingsForm : Form
     readonly RadioButton _free = new() { Name="weather-source-free",Text="免费天气 · Open-Meteo",AutoSize=true };
     readonly RadioButton _qweather = new() { Name="weather-source-qweather",Text="和风天气",AutoSize=true };
     readonly TableLayoutPanel _credentials;
+    readonly FlowLayoutPanel _body;
+    bool _fittingScroll;
     readonly Label _location = new() { AutoSize = true, ForeColor = Color.FromArgb(90, 106, 123) };
     readonly Label _status = new() { Name="weather-result",AutoSize = true, Padding = new Padding(10,6,10,6), BackColor = Color.FromArgb(232, 240, 249),Visible=false };
     readonly Button _locate = new() { Name = "weather-locate", Text = "获取当前位置" };
@@ -66,7 +68,7 @@ sealed class WeatherSettingsForm : Form
         header.Controls.Add(UiText.Localize(new Label { Text=UiText.Get("weather.title"), AutoSize=true, Font=SettingsWindow.TitleFont(), Margin=new Padding(0,0,0,6) },"weather.title"));
         header.Controls.Add(UiText.Localize(new Label { Text=UiText.Get("weather.shared"), AutoSize=true, ForeColor=Color.FromArgb(90,106,123), Margin=Padding.Empty },"weather.shared"));
         root.Controls.Add(header,0,0);
-        var body = new FlowLayoutPanel { Name="weather-body", Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoScroll=true, Padding=new Padding(24,8,20,8), Margin=Padding.Empty };
+        var body = _body = new FlowLayoutPanel { Name="weather-body", Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoScroll=true, Padding=new Padding(24,8,20,8), Margin=Padding.Empty };
         body.Controls.Add(UiText.Localize(new Label{Text=UiText.Get("weather.position"),AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,0,0,10)},"weather.position"));
         var modes=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(0,0,0,12)};
         _autoLocation.Margin=new Padding(0,0,20,0);_manualLocation.Margin=Padding.Empty;modes.Controls.AddRange([_autoLocation,_manualLocation]);body.Controls.Add(modes);
@@ -129,8 +131,9 @@ sealed class WeatherSettingsForm : Form
         _credentials.Controls.Add(new Label{Text="API Key",AutoSize=true,Margin=new(0,5,12,8)},0,1);_apiKey.Margin=new(0,0,0,8);_credentials.Controls.Add(_apiKey,1,1);
         var keyNote=SourceNote("weather.credentials_note",Padding.Empty);_credentials.Controls.Add(keyNote,0,2);_credentials.SetColumnSpan(keyNote,2);
         _credentials.SizeChanged+=(_,_)=>keyNote.MaximumSize=new(Math.Max(100,_credentials.ClientSize.Width-_credentials.Padding.Horizontal),0);body.Controls.Add(_credentials);
-        var fallback=SourceNote("weather.fallback",new(0,8,0,0));body.Controls.Add(fallback);
+        var fallback=SourceNote("weather.fallback",new(0,8,0,0));fallback.Name="weather-fallback";body.Controls.Add(fallback);
         SettingsWindow.FitFlow(body);
+        body.Layout+=(_,_)=>FitScrollRange();
         root.Controls.Add(body,0,1);
         _status.Margin=new Padding(24,10,24,0);_status.Dock=DockStyle.Fill;root.Controls.Add(_status,0,2);
         root.SizeChanged+=(_,_)=>_status.MaximumSize=new Size(Math.Max(100,root.ClientSize.Width-_status.Margin.Horizontal),0);
@@ -165,7 +168,17 @@ sealed class WeatherSettingsForm : Form
         cancel.CausesValidation=false;
         cancel.Click+=(_,_)=>Close();
         SettingsWindow.FitScreen(this);
+        UiText.Bind(this,target=>target.FitScrollRange(),"scroll-range");
         ResumeLayout(true);
+    }
+
+    void FitScrollRange()
+    {
+        if(_fittingScroll||_body.IsDisposed)return;_fittingScroll=true;
+        try {
+            int bottom=_body.Controls.Cast<Control>().Where(control=>control.Visible).Select(control=>control.Bottom+control.Margin.Bottom-_body.AutoScrollPosition.Y).DefaultIfEmpty(0).Max()+_body.Padding.Bottom;
+            if(_body.AutoScrollMinSize.Height!=bottom)_body.AutoScrollMinSize=new(0,bottom);
+        }finally{_fittingScroll=false;}
     }
 
     static Label SourceNote(string key,Padding margin){var label=new Label{AutoSize=true,ForeColor=Color.FromArgb(90,106,123),Margin=margin};return key.Length==0?label:UiText.Localize(label,key);}
