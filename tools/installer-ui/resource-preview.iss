@@ -25,6 +25,8 @@ ShowLanguageDialog=yes
 
 [Code]
 var Report: TStringList; OutputDirectory: String; Failed: Boolean;
+function BitBlt(Destination: THandle; X, Y, Width, Height: Integer; Source: THandle; SourceX, SourceY: Integer; RasterOperation: Cardinal): BOOL;
+  external 'BitBlt@gdi32.dll stdcall';
 function GetDC(Window: THandle): THandle;
   external 'GetDC@user32.dll stdcall';
 function ReleaseDC(Window, DC: THandle): Integer;
@@ -77,15 +79,19 @@ begin
   finally Bitmap.Free; end;
 end;
 procedure Capture(Name: String);
-var Bitmap: TBitmap;
+var Bitmap: TBitmap; Source: THandle;
 begin
   WizardForm.Show; WizardForm.Repaint; WizardForm.Update;
   Bitmap := TBitmap.Create;
   try
     Bitmap.Width := WizardForm.ClientWidth; Bitmap.Height := WizardForm.ClientHeight;
-    { VCL paints itself and its native children directly into the memory DC.
-      WM_PRINT is independent of desktop composition/off-screen PrintWindow support. }
-    SendMessage(WizardForm.Handle, $0317, Bitmap.Canvas.Handle, 4 + 8 + 16);
+    { The isolated CI desktop displays only this action-free preview. Capture
+      the actual native client pixels; no reconstructed/composited controls. }
+    Source := GetDC(WizardForm.Handle);
+    try
+      if not BitBlt(Bitmap.Canvas.Handle, 0, 0, Bitmap.Width, Bitmap.Height, Source, 0, 0, $00CC0020) then
+        RaiseException('Native client capture failed');
+    finally ReleaseDC(WizardForm.Handle, Source); end;
     Bitmap.SaveToFile(OutputDirectory + '\' + ActiveLanguage + '-' + Name + '.bmp');
     CheckButtons;
   finally Bitmap.Free; end;
@@ -143,7 +149,7 @@ begin
     RecordValue('language', ActiveLanguage);
     { The Python driver inserts native SetupMessage/CustomMessage table reads here. }
     ;@@DUMP@@
-    WizardForm.SizeAndCenterOnShow := False; WizardForm.Left := -20000; WizardForm.Top := -20000;
+    WizardForm.SizeAndCenterOnShow := False; WizardForm.Left := 24; WizardForm.Top := 24;
     WizardForm.BackButton.Visible := False;
     CheckLabel(WizardForm.WelcomeLabel1, 'welcome.title');CheckLabel(WizardForm.WelcomeLabel2, 'welcome.body');
     Capture('welcome');

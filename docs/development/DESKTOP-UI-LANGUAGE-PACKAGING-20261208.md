@@ -12,7 +12,7 @@ Mac七条UsageDescription提供zh-Hans/en的InfoPlist.strings，置于.app/Conte
 
 ## 验证与安全边界
 
-静态合同检查资源键/占位符完整、默认值、安装Pascal控制流及命令/路径与f12e7a0保持相同、Info.plist非本地化字段保持。Windows原生使用既有固定哈希Inno 6.4.3：以非可执行占位载荷编译生产脚本，只运行原有SELFTEST/CHECKONLY退出入口；另建无Files/Run/Registry/Icons、lowest权限且安装路由不可进入的独立资源预览脚本，加载同一语言文件，验证编译后标准/自定义消息并离屏绘制原生VCL资源预览。预览不证明真实安装/卸载完成。
+静态合同检查资源键/占位符完整、默认值、安装Pascal控制流及命令/路径与f12e7a0保持相同、Info.plist非本地化字段保持。Windows原生使用既有固定哈希Inno 6.4.3：以非可执行占位载荷编译生产脚本，只运行原有SELFTEST/CHECKONLY退出入口；另建无Files/Run/Registry/Icons、lowest权限且安装路由不可进入的独立资源预览脚本，加载同一语言文件，验证编译后标准/自定义消息并在CI独立桌面显示/捕获原生VCL资源预览（离屏API在该运行器返回空图，保留非空像素断言）。预览不证明真实安装/卸载完成。
 
 Mac仅组装未签名、无可执行文件的临时资源.app，调用同一资源stager；分进程用显式AppleLanguages参数验证Foundation localizedInfoDictionary读取，并用AppKit离屏展示七条实际资源。只测试资源查找/文字可读，不调用任何权限API、不启动临时.app、不执行构建脚本里的签名链。
 
