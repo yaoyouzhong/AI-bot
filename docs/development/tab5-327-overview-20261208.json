@@ -1,0 +1,22 @@
+{
+  "version": "0.2.327-ui",
+  "sourceCommit": "1d143d372e5f9eff54e93000fa1469350aafbbc1",
+  "archiveSha256": "e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3",
+  "unchangedArchiveFiles": 1135,
+  "fixtureOnlyChange": "Before home-full-layout capture, tick the production companion, assert visible WORKING, capture and exit. Production UI, fonts and assets match the public archive.",
+  "fixtureEnvironment": {
+    "TAB5_FONT_PAGES_PREVIEW": "1",
+    "TAB5_MONTHLY_TERM_COLOR_PREVIEW": "1",
+    "TAB5_VECTOR_FONT_RAW": "zlib-decompressed published tab5_ui_outline.zlib"
+  },
+  "outputDimensions": [
+    1280,
+    720
+  ],
+  "pngSha256": "3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d",
+  "ppmSha256": "4ff80e003808750f1864eb6fb5f412d2aa4bf6afc1445ad8e56da8c74dc97d68",
+  "ppmPngPixelsEqual": true,
+  "nativeResult": "HOMEPAGE_327_WORKING_COMPANION_OK",
+  "hardwareTested": false,
+  "changes": "Documentation, screenshot and provenance only; no product source, firmware, version or release changes."
+}

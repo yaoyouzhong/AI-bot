@@ -10,8 +10,8 @@ Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your c
 
 [Project reference for agents](docs/for-agents.md) · [简体中文](README.md)
 
-<p><img src="docs/assets/screens/tab5-overview-0324.png" width="760" alt="Native M5Stack Tab5 overview showing task progress, Codex weekly quota, model balances, a clock and weather"></p>
-<sub>TAB5 0.2.324-ui native UI with demonstration data. <a href="docs/SCREENSHOTS.md">Screenshot credits</a></sub>
+<p><img src="docs/assets/screens/tab5-overview-0324.png" width="760" alt="Native M5Stack Tab5 overview showing the working companion, task progress, Codex weekly quota, model balances, a clock and weather"></p>
+<sub>TAB5 0.2.327-ui native UI showing the working Codex companion, with demonstration data. <a href="docs/SCREENSHOTS.md">Screenshot credits</a></sub>
 
 ## Choose your desktop display
 
@@ -96,7 +96,7 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 <tr>
 <td align="center" valign="middle"><img src="docs/assets/screens/device-center.png" width="240" alt="Windows Device Center: My Devices and device settings"></td>
 <td align="center" valign="middle"><img src="docs/assets/screens/codex.png" width="180" alt="ESP8266 display: Codex status and quotas"></td>
-<td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0324.png" width="260" alt="TAB5 overview: task, quotas, clock and weather"></td>
+<td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0324.png" width="260" alt="TAB5 327 overview: working companion, task, quotas, clock and weather"></td>
 </tr>
 <tr><td align="center" nowrap="nowrap">Accounts, devices and updates</td><td align="center" nowrap="nowrap">Status, quotas and daily info</td><td align="center" nowrap="nowrap">Touch controls and overview</td></tr>
 </tbody>
