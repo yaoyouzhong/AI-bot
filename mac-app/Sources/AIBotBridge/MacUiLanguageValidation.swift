@@ -49,6 +49,7 @@ enum MacUiLanguageValidation {
         // Actual advanced editors, isolated defaults/stores and synthetic microphone metadata.
         // No service refresh, credentials, account access, microphone capture or message send.
         let agendaStore = MacAgenda(directory: root)
+        try agendaStore.file.update { $0.items = [] }
         let agendaBefore = try agendaStore.file.read()
         var discarded = 0, unexpectedSaves = 0
         let agenda = MacAgendaWindow(store: agendaStore, confirmDiscard: { discarded += 1; return true })

@@ -202,8 +202,8 @@ final class MacQuotaHistoryWindow: NSWindowController {
     private let detail = MacBridgeSettingsStyle.note("选择日期查看采样范围。")
     private let table = MacSettingsTable(["日期（北京时间）", "观测额度增量", "完整性"]), status = MacBridgeSettingsStyle.note("")
     init(store: MacDataStore) {
-        self.store = store; super.init(window: MacBridgeSettingsStyle.window(UiText.text("desktop.quota_history"), width: 820, height: 700))
-        let page = MacBridgeSettingsPage(); page.heading(UiText.text("desktop.quota_history"), subtitle: "Codex 账户额度历史。缺失值不记作零；橙色表示采样不完整。")
+        self.store = store; super.init(window: MacBridgeSettingsStyle.window("额度历史", width: 820, height: 700))
+        let page = MacBridgeSettingsPage(); page.heading("额度历史", subtitle: "Codex 账户额度历史。缺失值不记作零；橙色表示采样不完整。")
         page.add(MacBridgeSettingsStyle.row([metric,days])); days.target = self; days.action = #selector(refresh); metric.target = self; metric.action = #selector(refresh)
         page.add(chart); chart.heightAnchor.constraint(equalToConstant: 200).isActive = true
         page.add(table); table.heightAnchor.constraint(equalToConstant: 300).isActive = true
