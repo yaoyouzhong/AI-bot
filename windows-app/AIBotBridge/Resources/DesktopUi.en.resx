@@ -461,6 +461,21 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="accounts.zoom_note">
     <value>Zoom out to reveal hidden popup close buttons.</value>
   </data>
+  <data xml:space="preserve" name="activity.detecting">
+    <value>Detecting</value>
+  </data>
+  <data xml:space="preserve" name="activity.idle">
+    <value>Idle</value>
+  </data>
+  <data xml:space="preserve" name="activity.none">
+    <value>No recent activity</value>
+  </data>
+  <data xml:space="preserve" name="activity.recent">
+    <value>Recent activity</value>
+  </data>
+  <data xml:space="preserve" name="activity.working">
+    <value>Working</value>
+  </data>
   <data xml:space="preserve" name="agenda.all">
     <value>All</value>
   </data>
@@ -608,6 +623,305 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>Workday dates need an update. Reminders are paused.</value>
   </data>
+  <data xml:space="preserve" name="app.active">
+    <value>Active</value>
+  </data>
+  <data xml:space="preserve" name="app.brightness_missing">
+    <value>USB disconnected. Brightness has not been read.</value>
+  </data>
+  <data xml:space="preserve" name="app.cancel">
+    <value>Cancel</value>
+  </data>
+  <data xml:space="preserve" name="app.cannot_import">
+    <value>Cannot import</value>
+  </data>
+  <data xml:space="preserve" name="app.cannot_read">
+    <value>Cannot read</value>
+  </data>
+  <data xml:space="preserve" name="app.cannot_reset">
+    <value>Cannot reset</value>
+  </data>
+  <data xml:space="preserve" name="app.config_failed">
+    <value>Device configuration not loaded</value>
+  </data>
+  <data xml:space="preserve" name="app.config_retained">
+    <value>The original file is retained. Device connections are paused.</value>
+  </data>
+  <data xml:space="preserve" name="app.connection_mode">
+    <value>Connection mode…</value>
+  </data>
+  <data xml:space="preserve" name="app.copy_lan">
+    <value>Copy LAN address</value>
+  </data>
+  <data xml:space="preserve" name="app.data_failed">
+    <value>Cannot save data settings</value>
+  </data>
+  <data xml:space="preserve" name="app.device_info">
+    <value>Device information</value>
+  </data>
+  <data xml:space="preserve" name="app.device_info_body">
+    <value>Device: {0}
+Protocol: v{1}
+IP: {2}
+USB: {3}
+Bridge: {4}
+Page: {5}
+Brightness: {6}%</value>
+  </data>
+  <data xml:space="preserve" name="app.discovery_failed">
+    <value>TAB5 discovery did not start</value>
+  </data>
+  <data xml:space="preserve" name="app.discovery_help">
+    <value>USB remains available. For Wi-Fi, send the computer address over USB first.</value>
+  </data>
+  <data xml:space="preserve" name="app.discovery_not_ok">
+    <value>Discovery test failed</value>
+  </data>
+  <data xml:space="preserve" name="app.discovery_ok">
+    <value>Discovery test passed</value>
+  </data>
+  <data xml:space="preserve" name="app.discovery_recovery">
+    <value>Normal USB sending resumed and the original LAN settings were sent again if possible.
+</value>
+  </data>
+  <data xml:space="preserve" name="app.discovery_test">
+    <value>Discovery test</value>
+  </data>
+  <data xml:space="preserve" name="app.esp_connection">
+    <value>Connection settings</value>
+  </data>
+  <data xml:space="preserve" name="app.esp_connection_help">
+    <value>ESP8266 prefers USB and falls back to Wi-Fi. USB-only / Wi-Fi-only modes are available in Device management.</value>
+  </data>
+  <data xml:space="preserve" name="app.esp_no_address">
+    <value>Not discovered</value>
+  </data>
+  <data xml:space="preserve" name="app.esp_snapshot">
+    <value>USB: {0}
+Device address: {1}
+LAN port: {2}
+
+Raw connection diagnostics:
+{3}
+{4}</value>
+  </data>
+  <data xml:space="preserve" name="app.fallback">
+    <value>Fallback test</value>
+  </data>
+  <data xml:space="preserve" name="app.fallback_body">
+    <value>Keep USB connected. Normal sending pauses for about 12 seconds while LAN stays running, then USB resumes. Fallback is expected to fail on an isolated network.</value>
+  </data>
+  <data xml:space="preserve" name="app.fallback_confirmed">
+    <value>Device counters confirmed Wi-Fi fallback and USB recovery.</value>
+  </data>
+  <data xml:space="preserve" name="app.fallback_recovery">
+    <value>USB sending resumed. Check the LAN address, network isolation, firewall and device Wi-Fi configuration. A firmware fault is not assumed.</value>
+  </data>
+  <data xml:space="preserve" name="app.fallback_title">
+    <value>Test Wi-Fi fallback</value>
+  </data>
+  <data xml:space="preserve" name="app.icon_failed">
+    <value>Icon import failed</value>
+  </data>
+  <data xml:space="preserve" name="app.icon_imported">
+    <value>Icons imported</value>
+  </data>
+  <data xml:space="preserve" name="app.icon_imported_body">
+    <value>Original 40×40 icons saved. Waiting for USB or Wi-Fi sync.</value>
+  </data>
+  <data xml:space="preserve" name="app.import_failed">
+    <value>Import failed</value>
+  </data>
+  <data xml:space="preserve" name="app.inactive">
+    <value>Inactive</value>
+  </data>
+  <data xml:space="preserve" name="app.keychain_error">
+    <value>Keychain returned an error.</value>
+  </data>
+  <data xml:space="preserve" name="app.lan_failed">
+    <value>LAN service failed to start</value>
+  </data>
+  <data xml:space="preserve" name="app.lan_requirements">
+    <value>Requires a running LAN service, a private IPv4 address and a device with a completed USB handshake.</value>
+  </data>
+  <data xml:space="preserve" name="app.legacy_icon_picker">
+    <value>Choose the previous local folder (icons stay in the private cache)</value>
+  </data>
+  <data xml:space="preserve" name="app.legacy_pet_body">
+    <value>The original-size, six-frame Claude and Codex animations are saved in the local cache. Existing custom companions are unchanged.</value>
+  </data>
+  <data xml:space="preserve" name="app.legacy_pet_imported">
+    <value>Default companions imported</value>
+  </data>
+  <data xml:space="preserve" name="app.legacy_pet_picker">
+    <value>Choose the previous local project folder (imports private cache only; nothing is added to the repository)</value>
+  </data>
+  <data xml:space="preserve" name="app.monitor_off">
+    <value>Monitoring disabled</value>
+  </data>
+  <data xml:space="preserve" name="app.monitor_on">
+    <value>Monitoring enabled</value>
+  </data>
+  <data xml:space="preserve" name="app.not_provisioned">
+    <value>Not sent</value>
+  </data>
+  <data xml:space="preserve" name="app.not_sent">
+    <value>Not sent</value>
+  </data>
+  <data xml:space="preserve" name="app.pairing_token">
+    <value>Pairing token…</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_failed">
+    <value>Cannot save companion</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_imported">
+    <value>Companion imported</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_license">
+    <value>{0}
+License: {1}</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_picker">
+    <value>Choose a companion image with an explicit license</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_restored">
+    <value>Default companion restored for {0}. The saved cache will sync over USB or Wi-Fi.</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_saved">
+    <value>Companion saved</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_saved_body">
+    <value>Companions for both roles are saved. USB sync is not fully confirmed; it will continue after reconnection. Wi-Fi fallback also uses this cache.</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_sent">
+    <value>Companion sent and displayed.</value>
+  </data>
+  <data xml:space="preserve" name="app.pet_sent_not_selected">
+    <value>Companion sent, but switching the page failed.</value>
+  </data>
+  <data xml:space="preserve" name="app.provision_lan">
+    <value>Send LAN settings</value>
+  </data>
+  <data xml:space="preserve" name="app.provisioned">
+    <value>Sent</value>
+  </data>
+  <data xml:space="preserve" name="app.provisioned_body">
+    <value>The device received the current LAN address and Keychain pairing token.</value>
+  </data>
+  <data xml:space="preserve" name="app.read_failed">
+    <value>Read failed</value>
+  </data>
+  <data xml:space="preserve" name="app.read_requirements">
+    <value>Requires a USB-connected device running recent firmware. LAN access between devices is not required.</value>
+  </data>
+  <data xml:space="preserve" name="app.reset_action">
+    <value>Reset and restart</value>
+  </data>
+  <data xml:space="preserve" name="app.reset_body">
+    <value>The device will delete saved Wi-Fi settings and restart immediately. Wi-Fi must be configured again.</value>
+  </data>
+  <data xml:space="preserve" name="app.reset_failed">
+    <value>Reset failed</value>
+  </data>
+  <data xml:space="preserve" name="app.reset_network">
+    <value>Reset network…</value>
+  </data>
+  <data xml:space="preserve" name="app.reset_requirements">
+    <value>Requires a USB-connected device running recent firmware. A Wi-Fi address or pairing token is not required.</value>
+  </data>
+  <data xml:space="preserve" name="app.reset_sent">
+    <value>The device is clearing Wi-Fi settings and restarting.</value>
+  </data>
+  <data xml:space="preserve" name="app.reset_title">
+    <value>Reset device Wi-Fi?</value>
+  </data>
+  <data xml:space="preserve" name="app.restore_failed">
+    <value>Cannot restore</value>
+  </data>
+  <data xml:space="preserve" name="app.restore_first">
+    <value>Import default companions from the previous local version first.
+</value>
+  </data>
+  <data xml:space="preserve" name="app.restored">
+    <value>Restored</value>
+  </data>
+  <data xml:space="preserve" name="app.save_failed">
+    <value>Save failed</value>
+  </data>
+  <data xml:space="preserve" name="app.saved">
+    <value>Saved</value>
+  </data>
+  <data xml:space="preserve" name="app.screensaver">
+    <value>ESP8266 automatic screen saver</value>
+  </data>
+  <data xml:space="preserve" name="app.screensaver_help">
+    <value>Start the screen saver after the idle delay; input restores the previous page.</value>
+  </data>
+  <data xml:space="preserve" name="app.screensaver_invalid">
+    <value>Enter a delay from 0 to 1440 minutes.</value>
+  </data>
+  <data xml:space="preserve" name="app.screensaver_minutes">
+    <value>Delay in minutes (0–1440; 0 disables)</value>
+  </data>
+  <data xml:space="preserve" name="app.screensaver_wait">
+    <value>Screen saver delay…</value>
+  </data>
+  <data xml:space="preserve" name="app.sent">
+    <value>Sent</value>
+  </data>
+  <data xml:space="preserve" name="app.start">
+    <value>Start</value>
+  </data>
+  <data xml:space="preserve" name="app.tab5_missing">
+    <value>TAB5 service has not started</value>
+  </data>
+  <data xml:space="preserve" name="app.test_failed">
+    <value>Test failed</value>
+  </data>
+  <data xml:space="preserve" name="app.test_ok">
+    <value>Test passed</value>
+  </data>
+  <data xml:space="preserve" name="app.token_access">
+    <value>Cannot access the device pairing token</value>
+  </data>
+  <data xml:space="preserve" name="app.token_access_help">
+    <value>Check Keychain authorization, then restart. A failed read does not replace the existing token or repeatedly request a password.</value>
+  </data>
+  <data xml:space="preserve" name="app.token_field">
+    <value>Device pairing token</value>
+  </data>
+  <data xml:space="preserve" name="app.token_help">
+    <value>The token needs at least 32 characters and is stored only in the current user’s Keychain. Saving sends LAN settings over USB.</value>
+  </data>
+  <data xml:space="preserve" name="app.token_invalid">
+    <value>The token must contain at least 32 characters.</value>
+  </data>
+  <data xml:space="preserve" name="app.token_placeholder">
+    <value>Enter a new pairing token</value>
+  </data>
+  <data xml:space="preserve" name="app.token_saved">
+    <value>Pairing token saved in Keychain. It will be sent automatically on the next USB connection.</value>
+  </data>
+  <data xml:space="preserve" name="app.token_saved_sent">
+    <value>Pairing token saved in Keychain and sent over USB.</value>
+  </data>
+  <data xml:space="preserve" name="app.token_title">
+    <value>Display pairing token</value>
+  </data>
+  <data xml:space="preserve" name="app.tray.tooltip">
+    <value>AI-bot Bridge
+Codex: {0}
+Claude: {1}</value>
+  </data>
+  <data xml:space="preserve" name="app.update_count">
+    <value>, {0} updates available</value>
+  </data>
+  <data xml:space="preserve" name="app.usb_handshake">
+    <value>The device has not completed its USB handshake.</value>
+  </data>
+  <data xml:space="preserve" name="app.weather_saved">
+    <value>Weather will refresh now. The last successful data is retained if the network fails.</value>
+  </data>
   <data xml:space="preserve" name="appearance.autosave">
     <value>Saved automatically</value>
   </data>
@@ -694,6 +1008,51 @@ This build protects local desktop permissions and Keychain credentials. Features
   </data>
   <data xml:space="preserve" name="appearance.weather_saved">
     <value>Weather animation is saved automatically and updated when the device connects.</value>
+  </data>
+  <data xml:space="preserve" name="approval.allow">
+    <value>Allow once</value>
+  </data>
+  <data xml:space="preserve" name="approval.deny">
+    <value>Deny</value>
+  </data>
+  <data xml:space="preserve" name="approval.hint">
+    <value>Review the parameters. Allow applies only to this single request.</value>
+  </data>
+  <data xml:space="preserve" name="approval.later">
+    <value>Review later</value>
+  </data>
+  <data xml:space="preserve" name="approval.title">
+    <value>Claude action confirmation</value>
+  </data>
+  <data xml:space="preserve" name="approval.tool">
+    <value>Claude requests {0}</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.alibaba">
+    <value>Alibaba Cloud Bailian</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.cached">
+    <value>Quota for {0} updated and cached.</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.heading">
+    <value>Model accounts</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.loading">
+    <value>Loading sign-in page…</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.opening">
+    <value>Opening {0}…</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.refresh">
+    <value>Open / refresh</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.signin">
+    <value>Sign in to the selected provider.</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.title">
+    <value>AI-bot · Model quota authorization</value>
+  </data>
+  <data xml:space="preserve" name="auth.legacy.webview">
+    <value>WebView2 could not start. Install or repair WebView2 Runtime.</value>
   </data>
   <data xml:space="preserve" name="backup.back">
     <value>Back</value>
@@ -847,6 +1206,141 @@ Backup: {1}</value>
   </data>
   <data xml:space="preserve" name="backup.window">
     <value>AI-bot · Configuration transfer</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.aligned">
+    <value>Aligned bulk I/O {0} MiB · Edge I/O {1} B</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.cancelled">
+    <value>Benchmark stopped</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.cancelled_detail">
+    <value>Stopped</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.complete">
+    <value>Benchmark complete</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.complete_detail">
+    <value>Available transports benchmarked</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.direction_rate">
+    <value>{0} {1} KiB/s</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.down">
+    <value>Download</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.error">
+    <value>Error status {0}. See details.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.error_code">
+    <value>Error status: {0}</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.failed">
+    <value>Benchmark incomplete</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.failures">
+    <value>{0} samples failed. See details.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.gallery">
+    <value>Gallery card writes · {0} · {1}/8 samples</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.gallery_detail">
+    <value>Gallery → TF card · {0} · {1}/8 samples complete</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.gallery_overlap">
+    <value>Timing includes sample verification and disk flushes. Receiving and card writes overlap; their times cannot be added. Existing galleries are retained.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.gallery_phases">
+    <value>Receive phase {0} s · Card writes {1} s · {2} receives during card writes</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.gallery_rate">
+    <value>Received {0} MiB · Total {1} s · {2} KiB/s</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.image">
+    <value>Full firmware SHA-256: {0}; {1} bytes</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.invalid_phases">
+    <value>Invalid phase timing data</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.invalid_sample">
+    <value>Invalid sample data. See details.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.io">
+    <value>Card reads {0} ms / {1} MiB · Writes {2} ms / {3} MiB · Flush {4} ms ({5} times)</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.isolation_busy">
+    <value>Wi-Fi is recovering. Retry later.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.isolation_mode">
+    <value>The Wi-Fi pause precheck requires Bluetooth-only mode with USB retained.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.isolation_prepare">
+    <value>Wi-Fi pause unconfirmed. This transfer did not start.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.isolation_restore">
+    <value>Wi-Fi restoration unconfirmed. Check the connection and network.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.mac_failure">
+    <value>{0} sample failed: {1}</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.mac_gallery">
+    <value>Gallery card writes · {0} · {1}/8 samples · {2} KiB/s</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.mac_phases">
+    <value>Receive {0} ms · Card writes {1} ms · {2} parallel receives · Error status {3}</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.mac_sample">
+    <value>{0} sample {1}: {2} KiB · {3} s · Error status {4}</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.not_tested">
+    <value>Not benchmarked</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.prompt">
+    <value>Choose a test type, then start the benchmark.</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.rate">
+    <value>{0} KiB/s   {1} MiB / {2} s</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.rpc">
+    <value>Request encoding {0} ms · Transfer/service wait {1} ms · Decrypt/decode {2} ms · Card-write wait {3} ms (streaming) · {4} requests</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.running">
+    <value>Benchmarking…</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.running_detail">
+    <value>Benchmarking (valid data only)</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.rx">
+    <value>Network bulk reads {0} ms · Receive wait {1} ms · {2} parallel receives · Peak buffer {3} KiB</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.sample">
+    <value>{0} {1} sample {2}: {3} KiB, {4} s, {5} KiB/s</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.sample_bytes">
+    <value>{0} {1} sample {2}: {3} bytes</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.sample_failure">
+    <value>, failure code {0}</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.sample_memory">
+    <value>  Encode {0} ms · Transfer wait {1} ms · Decode {2} ms; minimum internal memory {3} B, minimum largest block {4} B</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.starting">
+    <value>Preparing…</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.unavailable">
+    <value>No benchmark transport is available in this mode</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.up">
+    <value>Upload</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.usb_rx">
+    <value>USB received {0} KiB · Buffered reads {1} ms · Copy {2} ms · Longest receive wake-up {3}</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.wifi_pause">
+    <value>Temporarily pausing Wi-Fi…</value>
+  </data>
+  <data xml:space="preserve" name="benchmark.wifi_restore">
+    <value>Restoring Wi-Fi…</value>
   </data>
   <data xml:space="preserve" name="birthday.add">
     <value>Add to list</value>
@@ -2017,6 +2511,422 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="editor.discard_confirmation">
     <value>Discard unsaved changes and close?</value>
   </data>
+  <data xml:space="preserve" name="features.access_missing">
+    <value>System Accessibility: disabled. Tasks and replies can still be viewed.</value>
+  </data>
+  <data xml:space="preserve" name="features.access_ready">
+    <value>System Accessibility: available</value>
+  </data>
+  <data xml:space="preserve" name="features.access_settings">
+    <value>Open Accessibility settings…</value>
+  </data>
+  <data xml:space="preserve" name="features.add_shortcut">
+    <value>Add shortcut…</value>
+  </data>
+  <data xml:space="preserve" name="features.allow_codex">
+    <value>Allow TAB5 to view Codex sessions and public replies, and sync encrypted drafts</value>
+  </data>
+  <data xml:space="preserve" name="features.allow_computer">
+    <value>Allow TAB5 to adjust volume, mute, lock the screen and open shortcuts</value>
+  </data>
+  <data xml:space="preserve" name="features.allow_desktop">
+    <value>Allow the quick console to open and verify the Codex desktop input</value>
+  </data>
+  <data xml:space="preserve" name="features.allow_music">
+    <value>Allow TAB5 to play, pause and skip music</value>
+  </data>
+  <data xml:space="preserve" name="features.allow_send">
+    <value>Allow sending or interrupting Codex tasks after an explicit click on TAB5</value>
+  </data>
+  <data xml:space="preserve" name="features.choose_cli">
+    <value>Choose Codex CLI…</value>
+  </data>
+  <data xml:space="preserve" name="features.claude">
+    <value>Claude sessions</value>
+  </data>
+  <data xml:space="preserve" name="features.claude_help">
+    <value>Use Claude Code sessions already open in Terminal, including text, images, follow-ups and stop. Sending selects the corresponding tab and pauses if a desktop draft exists.</value>
+  </data>
+  <data xml:space="preserve" name="features.cli_saved">
+    <value>CLI path saved. The local Codex instance will be used.</value>
+  </data>
+  <data xml:space="preserve" name="features.codex">
+    <value>Codex sessions</value>
+  </data>
+  <data xml:space="preserve" name="features.codex_diagnostics">
+    <value>Codex: {0}
+Recent session requests (local diagnostics; excludes transfer time):
+{1}</value>
+  </data>
+  <data xml:space="preserve" name="features.codex_enable">
+    <value>Enable TAB5 Codex sessions and public replies</value>
+  </data>
+  <data xml:space="preserve" name="features.codex_first">
+    <value>Enable Codex session reading first.</value>
+  </data>
+  <data xml:space="preserve" name="features.codex_help">
+    <value>Read local tasks and public replies, with manual sending and interruption.</value>
+  </data>
+  <data xml:space="preserve" name="features.codex_safety">
+    <value>Only confirmed tasks are used, with their original model and approval settings. Follow-ups respect Codex queue / steer settings and pause for existing desktop drafts, attachments or question cards. Photo follow-ups are unsupported. Drafts are encrypted locally; disabling or quitting disconnects.</value>
+  </data>
+  <data xml:space="preserve" name="features.collect_music">
+    <value>Collect playback information from Apple Music / Spotify</value>
+  </data>
+  <data xml:space="preserve" name="features.computer">
+    <value>Computer control</value>
+  </data>
+  <data xml:space="preserve" name="features.computer_enable">
+    <value>Enable TAB5 computer control</value>
+  </data>
+  <data xml:space="preserve" name="features.computer_help">
+    <value>Configure volume, mute, screen locking and shortcuts available to TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="features.configure">
+    <value>Complete the macOS permission prompts. Permissions already granted will be reused.</value>
+  </data>
+  <data xml:space="preserve" name="features.default">
+    <value>Standard features are enabled by default. Changes here take effect immediately and are retained.</value>
+  </data>
+  <data xml:space="preserve" name="features.desktop_denied">
+    <value>Desktop direct access is enabled; macOS currently does not allow control of the input.</value>
+  </data>
+  <data xml:space="preserve" name="features.desktop_diagnostics">
+    <value>Desktop direct access: {0}</value>
+  </data>
+  <data xml:space="preserve" name="features.desktop_enable">
+    <value>Enable direct access to Codex desktop and input verification</value>
+  </data>
+  <data xml:space="preserve" name="features.desktop_help">
+    <value>Direct access needs Accessibility permission (called Device Control &amp; Data Access on some macOS versions) to verify the Codex session and input. If verification fails, no action is taken and drafts are retained.</value>
+  </data>
+  <data xml:space="preserve" name="features.desktop_section">
+    <value>Desktop direct access</value>
+  </data>
+  <data xml:space="preserve" name="features.diagnostics">
+    <value>Connection and diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="features.lock_help">
+    <value>Screen locking requires Accessibility permission. Unlock is unavailable when the lock state is unknown.</value>
+  </data>
+  <data xml:space="preserve" name="features.music">
+    <value>Music playback</value>
+  </data>
+  <data xml:space="preserve" name="features.music_artwork">
+    <value>If artwork is missing, the song, artist and album are used to search Apple’s public catalog. No account is involved.</value>
+  </data>
+  <data xml:space="preserve" name="features.music_diagnostics">
+    <value>Playback diagnostics: {0}</value>
+  </data>
+  <data xml:space="preserve" name="features.music_disabled">
+    <value>Music: disabled</value>
+  </data>
+  <data xml:space="preserve" name="features.music_enable">
+    <value>Enable TAB5 music playback, pause and track skipping</value>
+  </data>
+  <data xml:space="preserve" name="features.music_first">
+    <value>Enable music collection first.</value>
+  </data>
+  <data xml:space="preserve" name="features.music_help">
+    <value>Playback information and controls are enabled by default. Confirm macOS Automation permission when prompted.</value>
+  </data>
+  <data xml:space="preserve" name="features.music_supported">
+    <value>Supports Apple Music and Spotify. Playback is checked after an action; track skipping is never repeated automatically.</value>
+  </data>
+  <data xml:space="preserve" name="features.permission_diagnostics">
+    <value>Session permission diagnostics: {0}</value>
+  </data>
+  <data xml:space="preserve" name="features.permissions">
+    <value>System permissions</value>
+  </data>
+  <data xml:space="preserve" name="features.permissions_help">
+    <value>Permissions: System Settings → Privacy &amp; Security → Automation / Accessibility.</value>
+  </data>
+  <data xml:space="preserve" name="features.playback">
+    <value>Playback status</value>
+  </data>
+  <data xml:space="preserve" name="features.read_only">
+    <value>This connection is read-only. Sending, follow-ups and interruption are unavailable.</value>
+  </data>
+  <data xml:space="preserve" name="features.recover">
+    <value>Review unconfirmed deliveries…</value>
+  </data>
+  <data xml:space="preserve" name="features.recover_cancelled">
+    <value>Cancelled. Unconfirmed records and drafts are unchanged.</value>
+  </data>
+  <data xml:space="preserve" name="features.recover_empty">
+    <value>No text follow-up can be confirmed manually. Changes to records or drafts leave their state unchanged.</value>
+  </data>
+  <data xml:space="preserve" name="features.recover_failed">
+    <value>Unconfirmed records are temporarily unreadable. Nothing was changed.</value>
+  </data>
+  <data xml:space="preserve" name="features.recover_loading">
+    <value>Reading unconfirmed deliveries…</value>
+  </data>
+  <data xml:space="preserve" name="features.recover_ok">
+    <value>Manual confirmation recorded. Tap Check delivery once on TAB5 to unlock. Nothing will be resent.</value>
+  </data>
+  <data xml:space="preserve" name="features.remove_shortcut">
+    <value>Remove selected</value>
+  </data>
+  <data xml:space="preserve" name="features.send_enable">
+    <value>Enable manual sending and interruption of Codex tasks from TAB5</value>
+  </data>
+  <data xml:space="preserve" name="features.settings">
+    <value>Open System Settings…</value>
+  </data>
+  <data xml:space="preserve" name="features.shortcut_field">
+    <value>Added apps or folders (up to four)</value>
+  </data>
+  <data xml:space="preserve" name="features.shortcut_help">
+    <value>Only selected shortcuts may be opened. The device cannot specify paths or commands.</value>
+  </data>
+  <data xml:space="preserve" name="features.shortcut_limit">
+    <value>Up to four shortcuts are supported.</value>
+  </data>
+  <data xml:space="preserve" name="features.shortcut_removed">
+    <value>Shortcut removed. The original app or folder is unchanged.</value>
+  </data>
+  <data xml:space="preserve" name="features.shortcut_saved">
+    <value>Shortcut saved.</value>
+  </data>
+  <data xml:space="preserve" name="features.shortcuts">
+    <value>Shortcuts</value>
+  </data>
+  <data xml:space="preserve" name="features.terminal_setup">
+    <value>Set up session permissions…</value>
+  </data>
+  <data xml:space="preserve" name="features.title">
+    <value>Feature settings</value>
+  </data>
+  <data xml:space="preserve" name="flash.access.device">
+    <value>Display connection status</value>
+  </data>
+  <data xml:space="preserve" name="flash.access.file">
+    <value>Firmware file</value>
+  </data>
+  <data xml:space="preserve" name="flash.access.log">
+    <value>Detailed firmware log</value>
+  </data>
+  <data xml:space="preserve" name="flash.backup">
+    <value>Back up only</value>
+  </data>
+  <data xml:space="preserve" name="flash.backup_ok">
+    <value>Backup complete</value>
+  </data>
+  <data xml:space="preserve" name="flash.backups">
+    <value>View backups</value>
+  </data>
+  <data xml:space="preserve" name="flash.browse">
+    <value>Browse…</value>
+  </data>
+  <data xml:space="preserve" name="flash.busy">
+    <value>Working…</value>
+  </data>
+  <data xml:space="preserve" name="flash.cancel">
+    <value>Cancel</value>
+  </data>
+  <data xml:space="preserve" name="flash.cancelled">
+    <value>Cancelled. No new firmware was written. Restarting creates a new full backup.</value>
+  </data>
+  <data xml:space="preserve" name="flash.closing.busy">
+    <value>Cancel and wait for the operation to finish before closing.</value>
+  </data>
+  <data xml:space="preserve" name="flash.closing.write">
+    <value>Writing or verifying. Keep connected and close this window after completion.</value>
+  </data>
+  <data xml:space="preserve" name="flash.connected">
+    <value>USB device connected</value>
+  </data>
+  <data xml:space="preserve" name="flash.device">
+    <value>Device</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.confirming">
+    <value>Confirming the connection…</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.connect">
+    <value>Connect the display</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.connected">
+    <value>Display connected</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.identifying">
+    <value>Identifying the display…</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.multiple">
+    <value>Multiple USB devices found. Reconnect the display once.</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.reconnecting">
+    <value>Waiting for the display to reconnect…</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.retry">
+    <value>Checking the connection again…</value>
+  </data>
+  <data xml:space="preserve" name="flash.device.usb_connected">
+    <value>USB device connected</value>
+  </data>
+  <data xml:space="preserve" name="flash.failure">
+    <value>Operation incomplete: {0}</value>
+  </data>
+  <data xml:space="preserve" name="flash.firmware">
+    <value>Firmware</value>
+  </data>
+  <data xml:space="preserve" name="flash.heading">
+    <value>Display firmware tool</value>
+  </data>
+  <data xml:space="preserve" name="flash.identifying">
+    <value>Identifying the display…</value>
+  </data>
+  <data xml:space="preserve" name="flash.less">
+    <value>Fewer options ▴</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.backup_ok">
+    <value>Backup complete.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.busy">
+    <value>Finish the current display operation first.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.choose">
+    <value>Choose firmware first.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.close">
+    <value>Operation in progress. Keep connected and close after completion.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.device_busy">
+    <value>Finish the current device operation first.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.disconnected">
+    <value>The USB display disconnected. Check for updates again.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.file">
+    <value>Choose the downloaded firmware package</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.less">
+    <value>Less ▴</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.more">
+    <value>More ▾</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.prepared">
+    <value>Firmware verified. Confirm the target is the current display, then choose Start writing.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.section">
+    <value>Device and firmware</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.subtitle">
+    <value>Connect USB and choose firmware. A backup is created before writing.</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.title">
+    <value>ESP8266 firmware tool</value>
+  </data>
+  <data xml:space="preserve" name="flash.mac.write_ok">
+    <value>Write complete. The display is reconnecting.</value>
+  </data>
+  <data xml:space="preserve" name="flash.more">
+    <value>More options ▾</value>
+  </data>
+  <data xml:space="preserve" name="flash.no_device">
+    <value>No device selected</value>
+  </data>
+  <data xml:space="preserve" name="flash.pick">
+    <value>Choose file</value>
+  </data>
+  <data xml:space="preserve" name="flash.pick_filter">
+    <value>AI-bot firmware|*.zip;*.bin</value>
+  </data>
+  <data xml:space="preserve" name="flash.pick_title">
+    <value>Choose an AI-bot firmware ZIP or firmware.bin</value>
+  </data>
+  <data xml:space="preserve" name="flash.placeholder">
+    <value>Choose firmware</value>
+  </data>
+  <data xml:space="preserve" name="flash.prepared">
+    <value>Update downloaded and verified. Connect the display, then choose Start writing. A backup is created first.</value>
+  </data>
+  <data xml:space="preserve" name="flash.refresh">
+    <value>Refresh</value>
+  </data>
+  <data xml:space="preserve" name="flash.scan_error">
+    <value>Device discovery: {0}</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.backup">
+    <value>Backing up; keep the device connected…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.backup_size">
+    <value>Backing up ({0} MB); keep the device connected…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.backup_tab5">
+    <value>Backing up the original firmware (16 MiB); keep connected…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.backup_tab5_mac">
+    <value>Backing up the original 16 MiB flash; keep connected</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.connect">
+    <value>Connecting to the device…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.current">
+    <value>Confirming the current device firmware…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.device">
+    <value>Checking the device…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.firmware">
+    <value>Checking firmware…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.identify_tab5">
+    <value>Checking the TAB5 chip and flash capacity…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.identify_tab5_mac">
+    <value>Checking ESP32-P4, 16 MiB capacity and security status</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.percent">
+    <value>{0} · {1}%</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.prepare">
+    <value>Preparing…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.recheck">
+    <value>Rechecking the display identity…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.retry">
+    <value>Retrying at a compatible speed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.verify">
+    <value>Verifying; keep the device connected…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.verify_backup">
+    <value>Verifying the original firmware backup…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.verify_tab5">
+    <value>Verifying the written contents…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.verify_tab5_mac">
+    <value>Verifying the flash contents</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.write">
+    <value>Writing firmware; do not disconnect…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.write_tab5">
+    <value>Writing; do not disconnect or close the app…</value>
+  </data>
+  <data xml:space="preserve" name="flash.stage.write_tab5_mac">
+    <value>Writing; this step is never retried automatically. Do not disconnect.</value>
+  </data>
+  <data xml:space="preserve" name="flash.start">
+    <value>Start writing</value>
+  </data>
+  <data xml:space="preserve" name="flash.timeout">
+    <value>Tool download timed out. No new firmware was written. Check the network and retry.</value>
+  </data>
+  <data xml:space="preserve" name="flash.title">
+    <value>AI-bot · Display firmware tool</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_reconnect">
+    <value>Write complete. The display is reconnecting.</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_start_bridge">
+    <value>Write complete. Start the bridge to connect the display.</value>
+  </data>
   <data xml:space="preserve" name="gallery.annual">
     <value>Annual collection</value>
   </data>
@@ -2578,11 +3488,86 @@ Complete-day average: no complete statistical days</value>
   <data xml:space="preserve" name="history.windows_changed">
     <value>{0} reset-date changes; observed increments retained, cause unverified</value>
   </data>
+  <data xml:space="preserve" name="install.action">
+    <value>Install AI-bot</value>
+  </data>
+  <data xml:space="preserve" name="install.backup_failure">
+    <value>Backup incomplete or verification failed. Writing did not start; create a new backup before retrying.</value>
+  </data>
+  <data xml:space="preserve" name="install.backup_filter">
+    <value>TAB5 backup record (*.bin.json)|*.bin.json</value>
+  </data>
+  <data xml:space="preserve" name="install.backup_path">
+    <value>Backup saved on this computer: {0}</value>
+  </data>
+  <data xml:space="preserve" name="install.boot_cancelled">
+    <value>Startup check cancelled. Device operation has not been confirmed.</value>
+  </data>
+  <data xml:space="preserve" name="install.boot_failure">
+    <value>Startup not confirmed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="install.boot_ok">
+    <value>Startup verified.</value>
+  </data>
+  <data xml:space="preserve" name="install.boot_pair">
+    <value>Startup verified. Continue to USB pairing.</value>
+  </data>
+  <data xml:space="preserve" name="install.cancel">
+    <value>Cancel preparation</value>
+  </data>
+  <data xml:space="preserve" name="install.cancelled">
+    <value>Cancelled. Nothing was written to the device.</value>
+  </data>
+  <data xml:space="preserve" name="install.cancelled_preparation">
+    <value>Preparation cancelled. Writing has not started.</value>
+  </data>
   <data xml:space="preserve" name="install.caption">
     <value>Software update</value>
   </data>
+  <data xml:space="preserve" name="install.check">
+    <value>Check startup</value>
+  </data>
+  <data xml:space="preserve" name="install.check_package">
+    <value>Checking the installation package…</value>
+  </data>
+  <data xml:space="preserve" name="install.checking_boot">
+    <value>Checking startup…</value>
+  </data>
+  <data xml:space="preserve" name="install.choose_port">
+    <value>Select the device USB port.</value>
+  </data>
+  <data xml:space="preserve" name="install.close">
+    <value>Close</value>
+  </data>
+  <data xml:space="preserve" name="install.confirm_action">
+    <value>Install AI-bot {0}</value>
+  </data>
+  <data xml:space="preserve" name="install.confirm_body">
+    <value>{0} ({1})
+{2}
+
+The app will back up the device before replacing its firmware. Keep USB connected while writing.</value>
+  </data>
+  <data xml:space="preserve" name="install.confirm_restore">
+    <value>Restore the original firmware backup</value>
+  </data>
+  <data xml:space="preserve" name="install.confirm_title">
+    <value>Confirm firmware write</value>
+  </data>
+  <data xml:space="preserve" name="install.connected">
+    <value>USB device connected</value>
+  </data>
   <data xml:space="preserve" name="install.continue">
     <value>Continue</value>
+  </data>
+  <data xml:space="preserve" name="install.detecting">
+    <value>Looking for a USB device…</value>
+  </data>
+  <data xml:space="preserve" name="install.download">
+    <value>Downloading the official first-install package…</value>
+  </data>
+  <data xml:space="preserve" name="install.download_failure">
+    <value>Download failed. Retry or use a local first-install ZIP. Nothing was written to the device.</value>
   </data>
   <data xml:space="preserve" name="install.esp_confirm">
     <value>Confirm this display and target version {0}. A backup is created before upgrading.</value>
@@ -2593,14 +3578,135 @@ Complete-day average: no complete statistical days</value>
   <data xml:space="preserve" name="install.esp_version">
     <value>The display did not report its current version</value>
   </data>
+  <data xml:space="preserve" name="install.failed">
+    <value>Not completed: {0}
+{1}</value>
+  </data>
+  <data xml:space="preserve" name="install.guide.esp">
+    <value>Connect the display to the computer with a USB data cable.</value>
+  </data>
+  <data xml:space="preserve" name="install.guide.restart">
+    <value>Press RESET briefly.
+Wait for AI-bot to appear on the screen.</value>
+  </data>
+  <data xml:space="preserve" name="install.guide.tab5">
+    <value>Connect a USB-C data cable.
+Hold RESET and release when the green LED flashes rapidly.</value>
+  </data>
+  <data xml:space="preserve" name="install.guide.wait">
+    <value>Wait for AI-bot to appear on the display.</value>
+  </data>
   <data xml:space="preserve" name="install.heading">
     <value>Install the AI-bot update?</value>
+  </data>
+  <data xml:space="preserve" name="install.heading.busy">
+    <value>Installing AI-bot</value>
+  </data>
+  <data xml:space="preserve" name="install.heading.complete">
+    <value>Startup verified</value>
+  </data>
+  <data xml:space="preserve" name="install.heading.esp">
+    <value>Connect the display</value>
+  </data>
+  <data xml:space="preserve" name="install.heading.restart">
+    <value>Restart TAB5</value>
+  </data>
+  <data xml:space="preserve" name="install.heading.tab5">
+    <value>Connect TAB5</value>
+  </data>
+  <data xml:space="preserve" name="install.heading.wait">
+    <value>Waiting for the display to start</value>
   </data>
   <data xml:space="preserve" name="install.heading_mac">
     <value>Install the new AI-bot version?</value>
   </data>
   <data xml:space="preserve" name="install.later">
     <value>Later</value>
+  </data>
+  <data xml:space="preserve" name="install.local">
+    <value>Use a local ZIP…</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.after">
+    <value>After installation, restart and check the screen, then return to USB pairing.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.backup">
+    <value>Back up the original flash only…</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.backup_ok">
+    <value>Backup verified: {0}</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.backup_section">
+    <value>Backup and restore</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.backups">
+    <value>Open backup folder</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.cancel">
+    <value>Cancel</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.confirm">
+    <value>Confirm and start</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.confirm_backup">
+    <value>Read and save a full backup of the original device?</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.confirm_body">
+    <value>Port: {0}
+Confirm this is the intended TAB5. Keep power and the data cable connected.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.confirm_install">
+    <value>Back up and replace the original TAB5 firmware and settings?</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.confirm_restore">
+    <value>Back up the current device, then restore the selected full backup?</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.failed">
+    <value>Operation incomplete: {0} Existing backups are retained. Check before retrying.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.first">
+    <value>First installation</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.install">
+    <value>Choose first-install ZIP, back up and install…</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.no_ports">
+    <value>No USB device found. Check the data cable and download mode, then refresh.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.port">
+    <value>Target TAB5 port</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.port_first">
+    <value>Select a TAB5 download port first.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.port_help">
+    <value>Connect a USB-C data cable. Hold RESET for about 2 seconds; release when the green LED flashes rapidly, then refresh ports.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.port_section">
+    <value>Download port</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.prepare">
+    <value>Checking files and preparing tools…</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.private">
+    <value>A backup is created before writing and can only be restored to the same device. Backups contain private settings; do not share them.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.refresh">
+    <value>Refresh USB ports</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.restore">
+    <value>Choose a backup record and restore…</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.select_port">
+    <value>Select the TAB5 download port.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.subtitle">
+    <value>For TAB5 (16 MiB) only. Use Firmware upgrade if AI-bot is already installed.</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.title">
+    <value>First installation and backup restore</value>
+  </data>
+  <data xml:space="preserve" name="install.mac.write_ok">
+    <value>Write verified; the backup is retained. Restart and check the screen and connection.</value>
   </data>
   <data xml:space="preserve" name="install.message">
     <value>AI-bot will exit briefly and reopen after updating.</value>
@@ -2610,8 +3716,38 @@ Complete-day average: no complete statistical days</value>
 
 This upgrade adopts a fixed signing identity. macOS may ask you to confirm some permissions again after restarting.</value>
   </data>
+  <data xml:space="preserve" name="install.not_written">
+    <value>Writing did not start.</value>
+  </data>
+  <data xml:space="preserve" name="install.not_written_esp">
+    <value>Writing did not start. If the display does not respond, reconnect USB and retry.</value>
+  </data>
   <data xml:space="preserve" name="install.now">
     <value>Install now</value>
+  </data>
+  <data xml:space="preserve" name="install.package.esp">
+    <value>ESP8266 display firmware package</value>
+  </data>
+  <data xml:space="preserve" name="install.package.tab5">
+    <value>TAB5 first-install package</value>
+  </data>
+  <data xml:space="preserve" name="install.pair">
+    <value>Continue to USB pairing</value>
+  </data>
+  <data xml:space="preserve" name="install.pick_backup">
+    <value>Choose an original firmware backup record saved by this tool</value>
+  </data>
+  <data xml:space="preserve" name="install.pick_package">
+    <value>Choose {0}</value>
+  </data>
+  <data xml:space="preserve" name="install.port_access">
+    <value>Device USB port</value>
+  </data>
+  <data xml:space="preserve" name="install.recover_esp">
+    <value>Keep connected, check the message and retry.</value>
+  </data>
+  <data xml:space="preserve" name="install.recover_tab5">
+    <value>Keep connected. Re-enter download mode, then choose Restore a backup.</value>
   </data>
   <data xml:space="preserve" name="install.restart">
     <value>Current version {0} → target version {1}
@@ -2619,6 +3755,24 @@ AI-bot exits during installation and reopens when finished.</value>
   </data>
   <data xml:space="preserve" name="install.restart_button">
     <value>Install and restart</value>
+  </data>
+  <data xml:space="preserve" name="install.restore">
+    <value>Restore a backup…</value>
+  </data>
+  <data xml:space="preserve" name="install.restored">
+    <value>Backup restored and verified. Press RESET briefly and check that the original system starts.</value>
+  </data>
+  <data xml:space="preserve" name="install.title">
+    <value>AI-bot · First installation</value>
+  </data>
+  <data xml:space="preserve" name="install.usb_failure">
+    <value>USB discovery failed; retrying. {0}</value>
+  </data>
+  <data xml:space="preserve" name="install.verified">
+    <value>Write verified. The original firmware has been backed up.</value>
+  </data>
+  <data xml:space="preserve" name="install.verify_add">
+    <value>Verify and add</value>
   </data>
   <data xml:space="preserve" name="install.versions">
     <value>Current version {0}, new version {1}</value>
@@ -2644,6 +3798,174 @@ AI-bot exits during installation and reopens when finished.</value>
   <data xml:space="preserve" name="language.title">
     <value>Interface language</value>
   </data>
+  <data xml:space="preserve" name="microphone.allow_retry">
+    <value>After allowing access, return to TAB5 and tap the microphone again.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.allowed">
+    <value>Windows allows AI-bot to access the microphone.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.blocked">
+    <value>Windows blocks microphone access. Check system settings or organization policies.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.close">
+    <value>Close</value>
+  </data>
+  <data xml:space="preserve" name="microphone.denied">
+    <value>Windows has not allowed microphone access. Change it in Settings.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.done">
+    <value>Done</value>
+  </data>
+  <data xml:space="preserve" name="microphone.doubao">
+    <value>Doubao needs separate permission. Try Doubao voice input once in a desktop input field first.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.later">
+    <value>Later</value>
+  </data>
+  <data xml:space="preserve" name="microphone.open">
+    <value>Open microphone settings</value>
+  </data>
+  <data xml:space="preserve" name="microphone.prompt">
+    <value>Windows has not yet allowed AI-bot to access the microphone.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.retry">
+    <value>Tap the microphone on TAB5 again.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.settings">
+    <value>Check permission in Windows Settings → Privacy → Microphone.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.title">
+    <value>TAB5 voice input</value>
+  </data>
+  <data xml:space="preserve" name="microphone.unknown">
+    <value>Cannot read the permission state. Check it in Windows Settings.</value>
+  </data>
+  <data xml:space="preserve" name="microphone.window">
+    <value>AI-bot · Microphone permission</value>
+  </data>
+  <data xml:space="preserve" name="mirror.auto">
+    <value>Slideshow</value>
+  </data>
+  <data xml:space="preserve" name="mirror.auto_short">
+    <value>Auto</value>
+  </data>
+  <data xml:space="preserve" name="mirror.brightness">
+    <value>Screen brightness</value>
+  </data>
+  <data xml:space="preserve" name="mirror.caption">
+    <value>Display mirror</value>
+  </data>
+  <data xml:space="preserve" name="mirror.close">
+    <value>Hide preview</value>
+  </data>
+  <data xml:space="preserve" name="mirror.completed">
+    <value>Task completed</value>
+  </data>
+  <data xml:space="preserve" name="mirror.countdown">
+    <value>Slideshow {0}/{1} · Next in {2}s</value>
+  </data>
+  <data xml:space="preserve" name="mirror.cycling">
+    <value>Slideshow on</value>
+  </data>
+  <data xml:space="preserve" name="mirror.cycling_help">
+    <value>Automatic slideshow is on. Click again to restart it.</value>
+  </data>
+  <data xml:space="preserve" name="mirror.follow">
+    <value>Smart follow</value>
+  </data>
+  <data xml:space="preserve" name="mirror.light">
+    <value>Light</value>
+  </data>
+  <data xml:space="preserve" name="mirror.manual">
+    <value>Manual preview</value>
+  </data>
+  <data xml:space="preserve" name="mirror.music_short">
+    <value>Music</value>
+  </data>
+  <data xml:space="preserve" name="mirror.network_short">
+    <value>Network</value>
+  </data>
+  <data xml:space="preserve" name="mirror.next">
+    <value>Next page</value>
+  </data>
+  <data xml:space="preserve" name="mirror.not_applied">
+    <value>Not applied</value>
+  </data>
+  <data xml:space="preserve" name="mirror.not_sent">
+    <value>Brightness was not sent. The device is offline or diagnostics are running.</value>
+  </data>
+  <data xml:space="preserve" name="mirror.not_sent_short">
+    <value>Not sent</value>
+  </data>
+  <data xml:space="preserve" name="mirror.notice_page">
+    <value>{0} · {1}</value>
+  </data>
+  <data xml:space="preserve" name="mirror.offline">
+    <value>Device unavailable. Connect it and try again.</value>
+  </data>
+  <data xml:space="preserve" name="mirror.offline_short">
+    <value>Offline · retry</value>
+  </data>
+  <data xml:space="preserve" name="mirror.one_page">
+    <value>Slideshow · 1 page selected</value>
+  </data>
+  <data xml:space="preserve" name="mirror.page.domestic_baidu">
+    <value>Qianfan pack</value>
+  </data>
+  <data xml:space="preserve" name="mirror.page.dual">
+    <value>Claude + Codex</value>
+  </data>
+  <data xml:space="preserve" name="mirror.page.system">
+    <value>System monitor</value>
+  </data>
+  <data xml:space="preserve" name="mirror.pages">
+    <value>Choose slideshow pages</value>
+  </data>
+  <data xml:space="preserve" name="mirror.previous">
+    <value>Previous page</value>
+  </data>
+  <data xml:space="preserve" name="mirror.reminding">
+    <value>Reminder</value>
+  </data>
+  <data xml:space="preserve" name="mirror.restarted">
+    <value>Restarted</value>
+  </data>
+  <data xml:space="preserve" name="mirror.screensaver">
+    <value>Screensaver</value>
+  </data>
+  <data xml:space="preserve" name="mirror.sent">
+    <value>Brightness sent</value>
+  </data>
+  <data xml:space="preserve" name="mirror.start_help">
+    <value>Start the automatic slideshow.</value>
+  </data>
+  <data xml:space="preserve" name="mirror.started">
+    <value>Started</value>
+  </data>
+  <data xml:space="preserve" name="mirror.stocks_short">
+    <value>Stocks</value>
+  </data>
+  <data xml:space="preserve" name="mirror.title">
+    <value>Display preview</value>
+  </data>
+  <data xml:space="preserve" name="mirror.trend">
+    <value>Codex quota history</value>
+  </data>
+  <data xml:space="preserve" name="mirror.trend_hint">
+    <value>View daily quota usage records</value>
+  </data>
+  <data xml:space="preserve" name="mirror.usb">
+    <value>USB connected</value>
+  </data>
+  <data xml:space="preserve" name="mirror.usb_hint">
+    <value>Brightness changes are sent over USB</value>
+  </data>
+  <data xml:space="preserve" name="mirror.waiting">
+    <value>Waiting for confirmation</value>
+  </data>
+  <data xml:space="preserve" name="mirror.window">
+    <value>AI-bot 240×240 mirror</value>
+  </data>
   <data xml:space="preserve" name="nav.accounts">
     <value>Accounts and data</value>
   </data>
@@ -2661,6 +3983,60 @@ AI-bot exits during installation and reopens when finished.</value>
   </data>
   <data xml:space="preserve" name="nav.permissions_more">
     <value>System permissions…</value>
+  </data>
+  <data xml:space="preserve" name="notes.bridge">
+    <value>Desktop bridge</value>
+  </data>
+  <data xml:space="preserve" name="notes.bundled_source">
+    <value>{0} · Bundled version notes</value>
+  </data>
+  <data xml:space="preserve" name="notes.checking">
+    <value>Running: {0}     Latest release: checking…</value>
+  </data>
+  <data xml:space="preserve" name="notes.esp">
+    <value>ESP8266 firmware</value>
+  </data>
+  <data xml:space="preserve" name="notes.invalid">
+    <value>No versioned release notes were found in this build.</value>
+  </data>
+  <data xml:space="preserve" name="notes.link_failed">
+    <value>Could not open link</value>
+  </data>
+  <data xml:space="preserve" name="notes.loading">
+    <value>Loading GitHub release notes…</value>
+  </data>
+  <data xml:space="preserve" name="notes.local_source">
+    <value>{0} · Running version notes</value>
+  </data>
+  <data xml:space="preserve" name="notes.missing">
+    <value>This build does not include release notes for this component.</value>
+  </data>
+  <data xml:space="preserve" name="notes.no_notes">
+    <value>No release notes are available.</value>
+  </data>
+  <data xml:space="preserve" name="notes.not_connected">
+    <value>Not connected</value>
+  </data>
+  <data xml:space="preserve" name="notes.not_found">
+    <value>Not found</value>
+  </data>
+  <data xml:space="preserve" name="notes.published_source">
+    <value>{0} · Published release notes</value>
+  </data>
+  <data xml:space="preserve" name="notes.tab5">
+    <value>TAB5 firmware</value>
+  </data>
+  <data xml:space="preserve" name="notes.title">
+    <value>Release notes</value>
+  </data>
+  <data xml:space="preserve" name="notes.unknown">
+    <value>Unknown</value>
+  </data>
+  <data xml:space="preserve" name="notes.versions">
+    <value>Running: {0}     Latest release: {1}</value>
+  </data>
+  <data xml:space="preserve" name="notes.window">
+    <value>AI-bot · All release notes</value>
   </data>
   <data xml:space="preserve" name="notice.attention">
     <value>Waiting for input</value>
@@ -3091,8 +4467,90 @@ AI-bot exits during installation and reopens when finished.</value>
   <data xml:space="preserve" name="pins.window">
     <value>TAB5 · Pinned tasks</value>
   </data>
+  <data xml:space="preserve" name="preview.quality.small">
+    <value> · Smaller preview</value>
+  </data>
+  <data xml:space="preserve" name="preview.quality.standard">
+    <value> · Standard quality</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.changed">
+    <value>The device or host changed. Reopen display preview.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.closed">
+    <value>Preview closed.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.connecting">
+    <value>Connecting to the device. Waiting for the first frame…</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.corrupt">
+    <value>Frame verification failed. Waiting for the next frame.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.error.busy">
+    <value>Device busy. Preview will resume shortly.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.error.capture">
+    <value>A complete frame is not available yet.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.error.connection">
+    <value>The preview connection was interrupted.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.error.encoding">
+    <value>Frame encoding failed.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.error.memory">
+    <value>The device has insufficient memory for preview.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.live">
+    <value>Live mirror · {0} × {1} · {2}{3}</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.memory_small">
+    <value>Memory is limited. Switching to a smaller preview…</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.memory_standard">
+    <value>Memory is limited. Switching to standard quality…</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.offline">
+    <value>Device disconnected. Waiting for the connection to recover.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.progress">
+    <value>Reading frame · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.retry">
+    <value>The read timed out or the connection changed. Waiting for the next frame.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.stale">
+    <value>Frame not updated · {0}</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.stopped">
+    <value>Preview stopped.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.unavailable">
+    <value>Display preview is unavailable in this firmware. A fix will come with a firmware update.</value>
+  </data>
+  <data xml:space="preserve" name="preview.status.unsupported">
+    <value>This firmware does not support display preview.</value>
+  </data>
   <data xml:space="preserve" name="preview.title">
     <value>Display preview</value>
+  </data>
+  <data xml:space="preserve" name="recovery.cancel">
+    <value>Cancel</value>
+  </data>
+  <data xml:space="preserve" name="recovery.confirm">
+    <value>Confirmed delivered on the computer</value>
+  </data>
+  <data xml:space="preserve" name="recovery.empty">
+    <value>No unconfirmed records</value>
+  </data>
+  <data xml:space="preserve" name="recovery.hint">
+    <value>First confirm on the computer that this message was delivered. Confirmation only clears this unconfirmed record; it does not resend or change the desktop input.</value>
+  </data>
+  <data xml:space="preserve" name="recovery.request">
+    <value>{0}
+Request: {1}</value>
+  </data>
+  <data xml:space="preserve" name="recovery.title">
+    <value>Confirm message delivery</value>
   </data>
   <data xml:space="preserve" name="runtime.busy">
     <value>Busy</value>
@@ -3395,6 +4853,82 @@ Disconnected {0} · {1}</value>
   <data xml:space="preserve" name="service_status.zip_filter">
     <value>Diagnostics (*.zip)|*.zip</value>
   </data>
+  <data xml:space="preserve" name="setup.add">
+    <value>Add device</value>
+  </data>
+  <data xml:space="preserve" name="setup.added_model">
+    <value>{0} · Added{1}</value>
+  </data>
+  <data xml:space="preserve" name="setup.all_added">
+    <value>All supported models have been added</value>
+  </data>
+  <data xml:space="preserve" name="setup.already_added">
+    <value>This model has already been added. Manage it in Device Center.</value>
+  </data>
+  <data xml:space="preserve" name="setup.cancelled">
+    <value>Verification was cancelled or timed out. No device was added.</value>
+  </data>
+  <data xml:space="preserve" name="setup.cancelling">
+    <value>Cancelling verification. Wait before closing.</value>
+  </data>
+  <data xml:space="preserve" name="setup.choose_port">
+    <value>Select this device’s USB port. Reconnect and refresh if you are unsure.</value>
+  </data>
+  <data xml:space="preserve" name="setup.connect_existing">
+    <value>Connect an AI-bot device</value>
+  </data>
+  <data xml:space="preserve" name="setup.connect_usb">
+    <value>Connect the display with a USB data cable, then select its model.</value>
+  </data>
+  <data xml:space="preserve" name="setup.disabled_suffix">
+    <value> (disabled)</value>
+  </data>
+  <data xml:space="preserve" name="setup.guide">
+    <value>First-device setup guide</value>
+  </data>
+  <data xml:space="preserve" name="setup.guide_failed">
+    <value>Could not open the installation guide: {0}</value>
+  </data>
+  <data xml:space="preserve" name="setup.install">
+    <value>Install AI-bot on device</value>
+  </data>
+  <data xml:space="preserve" name="setup.model">
+    <value>Device model</value>
+  </data>
+  <data xml:space="preserve" name="setup.no_usb">
+    <value>No USB device found. Connect the data cable, then choose Refresh devices.</value>
+  </data>
+  <data xml:space="preserve" name="setup.one_model">
+    <value>One device of each model is supported. Remove the existing device before replacing it.</value>
+  </data>
+  <data xml:space="preserve" name="setup.operation_failed">
+    <value>Operation could not be completed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="setup.reconnect_installed">
+    <value>Reconnect the newly installed device, then choose Refresh devices.</value>
+  </data>
+  <data xml:space="preserve" name="setup.refresh">
+    <value>Refresh devices</value>
+  </data>
+  <data xml:space="preserve" name="setup.replace_pair">
+    <value>Saved TAB5 pairing data was found. Pair this new device?
+The previous pairing will be backed up with encryption. The previous device will need to be paired again.</value>
+  </data>
+  <data xml:space="preserve" name="setup.replace_title">
+    <value>Replace saved pairing</value>
+  </data>
+  <data xml:space="preserve" name="setup.scan_failed">
+    <value>Scan failed. Try again: {0}</value>
+  </data>
+  <data xml:space="preserve" name="setup.usb">
+    <value>USB device</value>
+  </data>
+  <data xml:space="preserve" name="setup.verify_failed">
+    <value>Device verification failed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="setup.verifying">
+    <value>Verifying device…</value>
+  </data>
   <data xml:space="preserve" name="startup.change_failed">
     <value>Could not {0}: {1}</value>
   </data>
@@ -3583,9 +5117,548 @@ Examples: 000001, 平安, payh / pinganyinhang.</value>
   <data xml:space="preserve" name="stocks.window_device">
     <value>AI-bot · Stocks and device settings</value>
   </data>
+  <data xml:space="preserve" name="tab5.benchmark.collapse">
+    <value>Hide details</value>
+  </data>
+  <data xml:space="preserve" name="tab5.benchmark.details">
+    <value>Show details</value>
+  </data>
+  <data xml:space="preserve" name="tab5.benchmark.gallery">
+    <value>Gallery card writes</value>
+  </data>
+  <data xml:space="preserve" name="tab5.benchmark.gallery_hint">
+    <value>Eight independent samples include transfer, verification and card writes. Existing galleries are retained.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.benchmark.start">
+    <value>Start benchmark</value>
+  </data>
+  <data xml:space="preserve" name="tab5.benchmark.stop">
+    <value>Stop</value>
+  </data>
+  <data xml:space="preserve" name="tab5.benchmark.transport">
+    <value>Transport transfer</value>
+  </data>
+  <data xml:space="preserve" name="tab5.benchmark.transport_hint">
+    <value>Compare upload and download speeds on available transports. Nothing is written to the TF card.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.benchmark">
+    <value>Transfer benchmark</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.close_busy">
+    <value>The device is busy. Finish the upgrade or recording, or stop the benchmark before closing.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.connect_usb">
+    <value>Connect USB, then refresh.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.first_hint">
+    <value>Pair on first use.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.first_install">
+    <value>First installation on a new device…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.install_title">
+    <value>First installation and restore</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.install_verified">
+    <value>Startup confirmed. Select and pair the newly installed TAB5, then configure Wi-Fi.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.offline">
+    <value>Disconnected</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.online">
+    <value>Connected</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.pair">
+    <value>Pair</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.paired">
+    <value>Pairing complete.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.refresh_ports">
+    <value>Refresh devices</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.summary">
+    <value>{0} · Firmware {1}
+USB: {2} · Wi-Fi: {3} · Bluetooth: {4}</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.title">
+    <value>TAB5 connection settings</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.unknown">
+    <value>Unknown</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.unpaired">
+    <value>TAB5 not paired</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.upgrade">
+    <value>Firmware upgrade</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.usb">
+    <value>USB pairing</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.wifi">
+    <value>Wi-Fi</value>
+  </data>
+  <data xml:space="preserve" name="tab5.connection.working">
+    <value>Working…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.active_network">
+    <value>This network is active. Deleting it will switch or disconnect Wi-Fi.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_details">
+    <value>Show / hide details</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_ended">
+    <value>Benchmark ended.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_finished">
+    <value>Benchmark finished.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_gallery_hint">
+    <value>Eight independent samples include transfer, verification and card writes. Existing galleries are retained. Install painting and calligraphy galleries first, and connect USB to read results.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_not_started">
+    <value>Benchmark has not started.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_prompt">
+    <value>Choose a test type, then start the benchmark.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_stopped">
+    <value>Benchmark stopped.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_stopping">
+    <value>Stopping the benchmark…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmark_transport_hint">
+    <value>Compare upload and download speeds on available transports without writing to the TF card. USB is used for control and reading results.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.benchmarking">
+    <value>Benchmarking…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.bluetooth">
+    <value>Bluetooth connection</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.bluetooth_enable">
+    <value>Enable TAB5 Bluetooth connection</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.busy">
+    <value>Finish the current device operation first.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.cancel">
+    <value>Cancel</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.clear_firmware">
+    <value>Stop offering firmware</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.close_busy">
+    <value>Finish the upgrade or stop the benchmark before closing.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.connect_paired_usb">
+    <value>Connect USB to the paired TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.connecting">
+    <value>Saving and connecting…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.delete">
+    <value>Delete</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.deleting">
+    <value>Deleting the network…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.empty_password">
+    <value>This will save a network without a password. Continue?</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.firmware_cleared">
+    <value>Firmware is no longer being offered.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.firmware_ready">
+    <value>Firmware and release notes verified. The upgrade is visible on the device; installation has not started.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.first_install">
+    <value>First installation on a factory device…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.forget_info">
+    <value>Delete this network from the device.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.label_only">
+    <value>To change only the label, choose Save label.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.notes">
+    <value>Release notes</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.notes_body">
+    <value>Version: {0} · {1} bytes
+SHA-256: {2}
+
+{3}</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.notes_placeholder">
+    <value>Choose firmware to see its version, checksum and release notes.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.pair_hint">
+    <value>AI-bot already installed: select a USB port, then pair.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.pairing">
+    <value>Pairing over USB…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.read_wifi">
+    <value>Device networks read.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.reading_wifi">
+    <value>Reading saved device networks…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.reinstall_info">
+    <value>
+This firmware will be transferred and written again. Current settings are retained.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.saving_label">
+    <value>Saving the label…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.stop_failure">
+    <value>{0} {1}</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.stop_unconfirmed">
+    <value>Stop request unconfirmed. The device will finish within the benchmark time limit.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.upgrade_body">
+    <value>Device: {0}
+Version: {1}
+SHA-256: {2}
+
+{3}
+
+Keep power connected. The device will save drafts first.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.upgrade_first">
+    <value>Pair and connect TAB5, then choose firmware first.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.upgrade_requested">
+    <value>Request prepared. Waiting for device confirmation; results will continue to appear above.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.upgrade_title">
+    <value>Start the TAB5 upgrade?</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.verify_connect">
+    <value>Connect TAB5 first. Older firmware requires USB verification.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.tools.verify_waiting">
+    <value>Waiting for three independent live reports. A successful connection does not prove startup verification.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.cancel">
+    <value>Clear selection</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.confirm">
+    <value>Confirm firmware</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.confirm_body">
+    <value>TAB5 firmware {0}
+Size: {1} bytes
+SHA-256: {2}
+ESP32-P4 image structure and built-in checks passed.
+
+{3}
+
+After offering it, choose Start upgrade on the computer. Older devices require one upgrade initiated on TAB5 first.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.offered">
+    <value>Firmware offered. Waiting for device confirmation.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.pick">
+    <value>Choose firmware…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.pick_filter">
+    <value>TAB5 firmware (*.bin)|*.bin</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.pick_title">
+    <value>Choose TAB5 firmware</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.preparing">
+    <value>Preparing the upgrade…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.reinstall">
+    <value>Reinstall</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.reinstall_body">
+    <value>The selected firmware will be transferred and written again at the same version. Current settings are retained. Keep power connected.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.reinstall_title">
+    <value>Reinstall the current version?</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.start">
+    <value>Start upgrade</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.stop">
+    <value>Stop upgrade</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.stopping">
+    <value>Stopping…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.verify">
+    <value>Verify startup</value>
+  </data>
+  <data xml:space="preserve" name="tab5.upgrade.verifying">
+    <value>Verifying startup…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.add">
+    <value>Add</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.connected">
+    <value>Connected</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.connecting">
+    <value>Saved. Connecting…</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.delete_body">
+    <value>Delete “{0}”?{1}</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.delete_title">
+    <value>Delete Wi-Fi</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.deleted">
+    <value>Network deleted.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.empty">
+    <value>No saved networks.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.empty_password">
+    <value>This will save a network without a password. Continue?
+To change only the label, choose Save label.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.empty_password_title">
+    <value>Empty Wi-Fi password</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.forget">
+    <value>Delete selected</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.forget_warning">
+    <value>
+This network is active. Deleting it will switch or disconnect Wi-Fi.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.label">
+    <value>Label</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.label_saved">
+    <value>Label saved.</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.network">
+    <value>2.4 GHz network</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.optional">
+    <value>Optional</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.password">
+    <value>New password</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.password_hint">
+    <value>Enter to change the password</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.refresh">
+    <value>Refresh</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.save_connect">
+    <value>Save and connect</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.save_label">
+    <value>Save label</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.saved">
+    <value>Saved Wi-Fi networks</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.selected">
+    <value>Connecting</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.ssid">
+    <value>Wi-Fi name</value>
+  </data>
+  <data xml:space="preserve" name="tab5.wifi.state">
+    <value>Status</value>
+  </data>
   <data xml:space="preserve" name="transport.bridge_newline">
     <value>
 Bridge</value>
+  </data>
+  <data xml:space="preserve" name="tray.add">
+    <value>Add device</value>
+  </data>
+  <data xml:space="preserve" name="tray.add_failed">
+    <value>Device addition incomplete</value>
+  </data>
+  <data xml:space="preserve" name="tray.add_incomplete">
+    <value>Device addition incomplete</value>
+  </data>
+  <data xml:space="preserve" name="tray.bridge_failed">
+    <value>Bridge operation incomplete</value>
+  </data>
+  <data xml:space="preserve" name="tray.changed">
+    <value>The device or version changed. Check for updates again.</value>
+  </data>
+  <data xml:space="preserve" name="tray.close_upgrade">
+    <value>Close the existing display upgrade window before preparing this update package.</value>
+  </data>
+  <data xml:space="preserve" name="tray.connection">
+    <value>Connection settings</value>
+  </data>
+  <data xml:space="preserve" name="tray.connection_diagnostic">
+    <value>Connection diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="tray.display_mode">
+    <value>Display mode</value>
+  </data>
+  <data xml:space="preserve" name="tray.display_saved">
+    <value>Display selection saved. It will be applied over an available connection; USB is disconnected or a fallback test is running.</value>
+  </data>
+  <data xml:space="preserve" name="tray.draft_busy">
+    <value>A device window has unsaved changes or an operation in progress. Finish it before retrying.</value>
+  </data>
+  <data xml:space="preserve" name="tray.fallback_auto">
+    <value>Select Automatic in Connection settings before testing USB / Wi-Fi switching.</value>
+  </data>
+  <data xml:space="preserve" name="tray.fallback_body">
+    <value>Keep USB connected. Normal USB sending will pause for about 12 seconds while the LAN service stays running, then resume automatically. Fallback is expected to fail on an isolated network. Start?</value>
+  </data>
+  <data xml:space="preserve" name="tray.fallback_ok">
+    <value>Wi-Fi fallback and USB recovery passed.</value>
+  </data>
+  <data xml:space="preserve" name="tray.fallback_title">
+    <value>Wi-Fi fallback test</value>
+  </data>
+  <data xml:space="preserve" name="tray.finish_operation">
+    <value>Finish the current device operation first.</value>
+  </data>
+  <data xml:space="preserve" name="tray.firmware_upgrade">
+    <value>Firmware upgrade</value>
+  </data>
+  <data xml:space="preserve" name="tray.flash">
+    <value>Manual firmware tool</value>
+  </data>
+  <data xml:space="preserve" name="tray.health">
+    <value>System monitoring: {0}</value>
+  </data>
+  <data xml:space="preserve" name="tray.legacy_body">
+    <value>Keep the previous ESP8266 display configuration? The legacy protocol uses a compatibility binding. Verify device information after connecting.</value>
+  </data>
+  <data xml:space="preserve" name="tray.legacy_title">
+    <value>Import previous display</value>
+  </data>
+  <data xml:space="preserve" name="tray.mirror">
+    <value>Device mirror</value>
+  </data>
+  <data xml:space="preserve" name="tray.not_connected">
+    <value>The device is not connected to the bridge service.</value>
+  </data>
+  <data xml:space="preserve" name="tray.open_installer">
+    <value>Open installer</value>
+  </data>
+  <data xml:space="preserve" name="tray.operation_busy">
+    <value>The device is busy. Finish recording, upgrading or installation before retrying.</value>
+  </data>
+  <data xml:space="preserve" name="tray.operation_failed">
+    <value>Device operation incomplete</value>
+  </data>
+  <data xml:space="preserve" name="tray.operation_pending">
+    <value>A device operation is still running. Retry later.</value>
+  </data>
+  <data xml:space="preserve" name="tray.pair_connect">
+    <value>Connect and pair TAB5 first.</value>
+  </data>
+  <data xml:space="preserve" name="tray.pair_first">
+    <value>Pair TAB5 first.</value>
+  </data>
+  <data xml:space="preserve" name="tray.pet_common">
+    <value>Shared companion</value>
+  </data>
+  <data xml:space="preserve" name="tray.pet_failure">
+    <value>Companion asset could not be saved: {0}</value>
+  </data>
+  <data xml:space="preserve" name="tray.pet_filter">
+    <value>Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif</value>
+  </data>
+  <data xml:space="preserve" name="tray.pet_picker">
+    <value>{0}: choose a companion image with an explicit license</value>
+  </data>
+  <data xml:space="preserve" name="tray.pet_saved">
+    <value>Companion saved ({0} frames), available in the mirror immediately. The device will sync over USB. License: {1}</value>
+  </data>
+  <data xml:space="preserve" name="tray.prepare_esp_body">
+    <value>The display did not report a firmware version. Version {0} may be newer, the same or older.
+
+Continuing opens the USB firmware tool. It creates a full backup before you choose Start writing. Continue?</value>
+  </data>
+  <data xml:space="preserve" name="tray.prepare_esp_title">
+    <value>Prepare a manual display upgrade</value>
+  </data>
+  <data xml:space="preserve" name="tray.removed">
+    <value>Device removed.</value>
+  </data>
+  <data xml:space="preserve" name="tray.reset_body">
+    <value>This clears device Wi-Fi settings and restarts it. Wi-Fi must then be configured again. Continue?</value>
+  </data>
+  <data xml:space="preserve" name="tray.reset_ok">
+    <value>The device confirmed the reset and will restart.</value>
+  </data>
+  <data xml:space="preserve" name="tray.reset_title">
+    <value>Reset device Wi-Fi</value>
+  </data>
+  <data xml:space="preserve" name="tray.running">
+    <value>Running</value>
+  </data>
+  <data xml:space="preserve" name="tray.service_failed">
+    <value>Device service did not start</value>
+  </data>
+  <data xml:space="preserve" name="tray.service_restart">
+    <value>The device connection service has not started. Disable and re-enable it.</value>
+  </data>
+  <data xml:space="preserve" name="tray.startup_busy">
+    <value>Saving startup settings. Please wait.</value>
+  </data>
+  <data xml:space="preserve" name="tray.tab5_service">
+    <value>The TAB5 connection service has not started.</value>
+  </data>
+  <data xml:space="preserve" name="tray.tab5_window_busy">
+    <value>Finish the operation in the TAB5 window first.</value>
+  </data>
+  <data xml:space="preserve" name="tray.test_failure">
+    <value>Test failed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="tray.tip_center">
+    <value>AI-bot | Click to open Device center</value>
+  </data>
+  <data xml:space="preserve" name="tray.tip_preview">
+    <value>AI-bot | Click to preview; right-click to manage devices</value>
+  </data>
+  <data xml:space="preserve" name="tray.update_bridge">
+    <value>AI-bot desktop bridge</value>
+  </data>
+  <data xml:space="preserve" name="tray.update_cancelled">
+    <value>Upgrade did not continue</value>
+  </data>
+  <data xml:space="preserve" name="tray.update_count">
+    <value>{0} updates available</value>
+  </data>
+  <data xml:space="preserve" name="tray.update_hint">
+    <value>{0}. Click to view updates.</value>
+  </data>
+  <data xml:space="preserve" name="tray.updates_available">
+    <value>AI-bot updates available</value>
+  </data>
+  <data xml:space="preserve" name="tray.updating">
+    <value>Updating devices. Please wait.</value>
+  </data>
+  <data xml:space="preserve" name="tray.updating_retry">
+    <value>Updating devices. Retry shortly.</value>
+  </data>
+  <data xml:space="preserve" name="tray.upgrade_busy">
+    <value>The device is busy. Finish its current operation before opening the upgrade tools.</value>
+  </data>
+  <data xml:space="preserve" name="tray.usb_admin">
+    <value>AI-bot USB device management</value>
+  </data>
+  <data xml:space="preserve" name="tray.usb_observe">
+    <value>
+The device may have performed the action. Check it first; this will not be retried automatically.</value>
+  </data>
+  <data xml:space="preserve" name="tray.usb_unconfirmed">
+    <value>USB operation unconfirmed: {0}{1}</value>
   </data>
   <data xml:space="preserve" name="unlock.ascii">
     <value>Enter 1–64 ASCII letters, digits or symbols.</value>
@@ -3840,6 +5913,169 @@ Leave both fields blank to keep saved credentials.</value>
   <data xml:space="preserve" name="unlock.temporary_test">
     <value>Temporary unlock test…</value>
   </data>
+  <data xml:space="preserve" name="unlock.test.actual">
+    <value>Actual unlock test</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.auth_ready">
+    <value>{0}Mac account authenticated. Wait for and close the Screen Sharing prompt. This is the same connection; do not re-enter the password or lock yet.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.cancel">
+    <value>Cancel test</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.cancelled">
+    <value>Test cancelled and will not retry. Input already in flight cannot be recalled. If an unlock test started, inspect the password field manually.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.check_connection">
+    <value>Check connection only</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.check_delayed">
+    <value>Check locked-screen connection in 15 seconds</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.connection_delay">
+    <value>Connection-only check starts in 15 seconds. Lock now, then unlock manually after about 25 seconds to inspect the result. This test does not unlock.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.continue">
+    <value>Continue keyboard verification</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.continue_remaining">
+    <value>Choose Continue keyboard verification below ({0} seconds remaining).</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.continue_soon">
+    <value>Choose Continue keyboard verification below when ready.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.countdown">
+    <value>In {0} seconds: {1}</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.countdown_connection">
+    <value>check the connection only. This test does not unlock.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.countdown_help">
+    <value>Keyboard verification comes first, followed by a 15-second countdown. Lock the screen only after the countdown appears.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.countdown_unlock">
+    <value>prepare the password screen and attempt one unlock. Stay locked.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.diagnostic">
+    <value>Raw test diagnostics:
+{0}</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.enroll_help">
+    <value>Verifies the password you explicitly submitted for saving. On success it is saved only to this Mac’s Keychain and is never sent to TAB5. Account authentication allows up to 63 UTF-8 bytes.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.enroll_hint">
+    <value>Verify the local account and public keyboard sample before saving to Keychain. Cancelling, failure or closing does not save.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.expired">
+    <value>Delayed test expired. Re-enter the password and start again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.foreground">
+    <value>Cannot prepare the foreground test window. Account authentication and keys have not started.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.foreground_failed">
+    <value>Cannot prepare the foreground test window. No account authentication or keys started. Close and reopen it.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.heading">
+    <value>One-click unlock tests</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.join">
+    <value>{0}{1}</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.keyboard">
+    <value>Check keyboard only (does not unlock)</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.keyboard_auth">
+    <value>Keyboard-only check (does not unlock): authenticating the Mac account…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.local_hint">
+    <value>Connects only to 127.0.0.1:5900 on this Mac. The password is used only for this test; pending credentials are cleared on start, cancel, close or sleep.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.local_keyboard">
+    <value>Local keyboard self-check (no password)</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.local_ready">
+    <value>Local self-check ready. No password, VNC connection or screen lock is used.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.login_help">
+    <value>Uses the current Mac login password to connect to local Apple Screen Sharing, for this test only; it is not saved. The 63-byte UTF-8 authentication limit is enforced without truncation. Actual unlock input supports English letters, numbers and symbols.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.login_password">
+    <value>Mac login password (current account)</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.not_started">
+    <value>No actual unlock test has started. TAB5 one-click unlock remains disabled.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.once">
+    <value>One attempt only. Do not lock if keyboard verification fails. Cancel, disconnection or a window change stops the test without automatic retry.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.purpose_keyboard">
+    <value>Keyboard-only check (does not unlock): </value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.purpose_unlock">
+    <value>Actual unlock test: </value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.sample">
+    <value>Keyboard test field (public test characters only)</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.sample_section">
+    <value>Unlock steps and keyboard sample</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.self_prepare">
+    <value>Preparing the local self-check. Choose Continue keyboard verification when ready. No password, VNC connection or screen lock is used.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.self_sample">
+    <value>Local self-check: type Ab9!@_-+ in order in the test field within 20 seconds. No password, VNC connection or screen lock is used.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.settle">
+    <value>Release the keyboard, mouse and trackpad for 3 seconds. Waiting for the system input protection interval; do not lock yet…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.sleep">
+    <value>The computer slept and this verification was cancelled. Start again after waking.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.start">
+    <value>Start actual unlock test</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.steps">
+    <value>1. Start, complete authentication and wait for the Screen Sharing prompt.
+2. Choose Continue keyboard verification and release the keyboard/mouse. After Keyboard verified and the 15-second countdown appear, press Control-Command-Q to lock.
+3. Do not type or touch Touch ID while locked. If still locked after 30 seconds, unlock manually to inspect the result.
+Keyboard-only checks disconnect without unlocking.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.subtitle">
+    <value>The Dock icon is shown during local tests. Closing this window restores menu-bar mode.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.title">
+    <value>One-click unlock · Setup and tests</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.unlock_access">
+    <value>Actual unlock testing requires existing Accessibility permission. Account authentication and the countdown have not started.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.unlock_auth">
+    <value>Actual unlock test: authenticating the Mac account. Do not lock yet…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.unlock_delay">
+    <value>In 15 seconds, the password screen will be prepared for one unlock attempt. Lock now and stay on the fingerprint/password screen. If still locked after 40 seconds, unlock manually to inspect the result.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.vnc_auth">
+    <value>Checks VNC authentication only; does not unlock or send keys. Enter the dedicated VNC password.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.vnc_connecting">
+    <value>Verifying the local VNC connection…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.vnc_help">
+    <value>The VNC password verifies a separate virtual session only. Use the Mac account section above for the current desktop keyboard and unlock tests.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.vnc_invalid">
+    <value>Enter a dedicated VNC password of 1–8 ASCII characters.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.vnc_password">
+    <value>VNC password (1–8 ASCII characters)</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.vnc_section">
+    <value>VNC connection diagnostics (does not unlock)</value>
+  </data>
+  <data xml:space="preserve" name="unlock.test.working">
+    <value>Running this test…</value>
+  </data>
   <data xml:space="preserve" name="unlock.title">
     <value>One-click unlock</value>
   </data>
@@ -3939,6 +6175,9 @@ Leave both fields blank to keep saved credentials.</value>
   <data xml:space="preserve" name="updates.checked">
     <value>Checked · {0}</value>
   </data>
+  <data xml:space="preserve" name="updates.checked_mac">
+    <value>Checked for updates.</value>
+  </data>
   <data xml:space="preserve" name="updates.checking">
     <value>Checking published app, firmware and gallery updates…</value>
   </data>
@@ -3999,6 +6238,9 @@ Leave both fields blank to keep saved credentials.</value>
   <data xml:space="preserve" name="updates.failed_mac">
     <value>Upgrade could not continue: {0}</value>
   </data>
+  <data xml:space="preserve" name="updates.finish_device_mac">
+    <value>Finish the current device operation before starting the upgrade.</value>
+  </data>
   <data xml:space="preserve" name="updates.gallery">
     <value>Screensaver galleries</value>
   </data>
@@ -4050,6 +6292,9 @@ Leave both fields blank to keep saved credentials.</value>
   <data xml:space="preserve" name="updates.manual_available">
     <value>Manual upgrade available</value>
   </data>
+  <data xml:space="preserve" name="updates.manual_mac">
+    <value>{0} The verified app is shown in Finder. Quit and replace it manually if needed.</value>
+  </data>
   <data xml:space="preserve" name="updates.missing_release">
     <value>No verified release available</value>
   </data>
@@ -4086,6 +6331,9 @@ Leave both fields blank to keep saved credentials.</value>
   <data xml:space="preserve" name="updates.notes">
     <value>View release notes</value>
   </data>
+  <data xml:space="preserve" name="updates.notification_mac">
+    <value>{0}: {1} → {2}. Click to view updates.</value>
+  </data>
   <data xml:space="preserve" name="updates.offline_legacy">
     <value>Connect the small display first</value>
   </data>
@@ -4112,6 +6360,9 @@ Leave both fields blank to keep saved credentials.</value>
   </data>
   <data xml:space="preserve" name="updates.reminder_failed">
     <value>Notification preference not saved: {0}</value>
+  </data>
+  <data xml:space="preserve" name="updates.reopening_mac">
+    <value>App replaced. Reopening AI-bot…</value>
   </data>
   <data xml:space="preserve" name="updates.retained">
     <value>Installer kept for later installation.</value>
@@ -4178,6 +6429,216 @@ Leave both fields blank to keep saved credentials.</value>
   </data>
   <data xml:space="preserve" name="updates.window">
     <value>AI-bot · Software and firmware</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.after">
+    <value>Startup verification · Available after upgrade</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.auto">
+    <value>Automatically verifying startup…</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.choose">
+    <value>Choose firmware to verify startup</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.failed">
+    <value>Automatic verification failed</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.offline">
+    <value>Startup verification · Waiting for connection</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.ok">
+    <value>Startup verified</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.pending">
+    <value>Startup verification · Not verified</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.restart">
+    <value>Startup verification · Waiting for restart and reconnection</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.self_test">
+    <value>Startup verification · Waiting for device self-test</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.usb">
+    <value>Startup verification · This firmware requires USB</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.boot.wireless">
+    <value>Startup verification · Wireless verification available</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.choose_hint">
+    <value>Choose firmware to see its version and release notes.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.compressed">
+    <value>{0} (compressed blocks)</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.elapsed">
+    <value>{0} · Elapsed {1} s</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.firmware_size">
+    <value>Firmware {0}</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.check">
+    <value>Reading the running device image and startup status.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.final">
+    <value>Firmware transfer is complete. Waiting for device verification and restart; this stage cannot be stopped. Keep power connected.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.offered">
+    <value>Firmware offered. Waiting for the device to confirm its version.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.reconnect">
+    <value>Startup will be verified automatically after the device reconnects. Keep power connected.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.retry">
+    <value>Check the connection, then start the upgrade again.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.running">
+    <value>The device reports the new version. Verify startup.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.self_test">
+    <value>The device is completing its startup self-test. Keep power connected.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.stop">
+    <value>Choose Stop upgrade to cancel this transfer.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.hint.transferring">
+    <value>Transferring. Keep the device connected and powered.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.auto_failed">
+    <value>Automatic startup verification is incomplete; upgrade success is unconfirmed. Verify again after reconnection.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.automatic">
+    <value>Automatically verifying firmware, running partition and live interface over {0}.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.bytes">
+    <value>Provided {0}/{1} bytes. Waiting for device write, verification and startup confirmation.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.check">
+    <value>Verifying the exact firmware, running partition and three live interface samples.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.ended">
+    <value>Device ended this upgrade attempt. Startup of the new version is unconfirmed; check the device.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.failed">
+    <value>Startup verification failed. Success is unconfirmed.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.healthy">
+    <value>Waiting for a healthy startup; verification will repeat automatically.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.http">
+    <value>Mac submitted {0} / {1} KB · {2} KB/s · {3} s
+Waiting for device reception, write and startup verification.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.interrupted">
+    <value>Firmware transfer interrupted. Upgrade success is unconfirmed; check the device.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.mismatch">
+    <value>Automatic startup verification failed: running image or partition mismatch. Upgrade success is unconfirmed.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.none">
+    <value>No firmware selected</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.ok">
+    <value>Startup verified over {0}: {1}, exact ELF, VALID partition and three live samples match.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.provided">
+    <value>Firmware provided. Waiting for the device to write and restart; startup will be verified after reconnection.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.ranges">
+    <value>Preparing firmware block transfer. Waiting for the device.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.ready">
+    <value>Device confirmed that drafts are saved. Waiting to start.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.reconnect">
+    <value>Waiting for reconnection; verification will repeat automatically.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.refused">
+    <value>Device refused to start the upgrade. Check its message; the original firmware is retained.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.request">
+    <value>Requesting TAB5 to save drafts and start the upgrade; not yet confirmed.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.request_unconfirmed">
+    <value>Upgrade request unconfirmed. Check the device before retrying; it will not be resent automatically.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.restarted">
+    <value>Device restarted. Waiting for exact image and partition verification.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.samples">
+    <value>Startup verification: {0}/3 live samples passed.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.selected">
+    <value>Selected {0}; upgrade not started
+SHA-256: {1}
+{2}</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.sending">
+    <value>Providing firmware to TAB5. Waiting for device write and startup verification.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.started">
+    <value>Device confirmed the upgrade has started. Keep power connected; startup is not yet verified.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.timeout">
+    <value>Startup verification timed out. Success is unconfirmed.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.usb_ok">
+    <value>USB startup verified: exact ELF, VALID partition and three live interface samples match.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.mac.version">
+    <value>Device reports version {0}. Waiting for startup verification.</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.none">
+    <value>No firmware selected</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.raw_diagnostic">
+    <value>Raw device diagnostic: {0}</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.checking">
+    <value>Verifying startup</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.failed">
+    <value>Verification failed</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.interrupted">
+    <value>Transfer interrupted</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.not_started">
+    <value>Upgrade not started</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.offline">
+    <value>Waiting for connection</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.preparing">
+    <value>Preparing upgrade</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.ready">
+    <value>Ready to upgrade</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.running">
+    <value>Device running</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.stopped">
+    <value>Stopped</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.stopping">
+    <value>Stopping</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.transferring">
+    <value>Transferring</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.verified">
+    <value>Verified</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.wait_boot">
+    <value>Waiting for startup verification</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.state.wait_verify">
+    <value>Waiting for verification</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.transfer_done">
+    <value>Transferred over {0} · {1}</value>
+  </data>
+  <data xml:space="preserve" name="upgrade.transfer_progress">
+    <value>Transferring over {0} · {1} / {2} ({3}%)</value>
   </data>
   <data xml:space="preserve" name="voice.after_save">
     <value>After saving: </value>

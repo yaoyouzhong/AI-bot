@@ -181,13 +181,14 @@ final class MacVNCKeyboardStart {
 
 final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
     private static var lastResult = "尚未开始实际解锁测试；TAB5 一键解锁能力保持关闭。"
+    private static var lastPresentation=UiText.text("unlock.test.not_started")
     private let password = NSSecureTextField(), status = MacBridgeSettingsStyle.note("")
     private let loginPassword = NSSecureTextField()
     private let keyboardProbe = MacVNCKeyboardProbe()
     private let attempt = MacVNCCheckAttempt()
     private let keyboardStart = MacVNCKeyboardStart()
     private var waitingKeyboardID:UUID?
-    private lazy var continueKeyboard = MacSettingsButton("继续键盘验证") { [weak self] in self?.continueKeyboardCheck() }
+    private lazy var continueKeyboard = MacSettingsButton(UiText.text("unlock.test.continue")) { [weak self] in self?.continueKeyboardCheck() }
     private var pending:DispatchWorkItem?, countdown:Timer?
     private var sleepObserver:NSObjectProtocol?
     private var busy = false
@@ -197,33 +198,34 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
     private var verified:((Data) throws -> Void)?
     init(enrollment:Bool = false) {
         self.enrollment = enrollment
-        super.init(window:MacBridgeSettingsStyle.window("一键解锁 · 设置与测试",width:620,height:680,minimumHeight:500))
+        super.init(window:MacBridgeSettingsStyle.window(UiText.text("unlock.test.title"),width:620,height:680,minimumHeight:500))
         window?.delegate = self
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in
-            guard let self, self.busy else { return }; self.cancel(); self.status.stringValue = "电脑进入睡眠，本次验证已取消；唤醒后请重新开始。"
+            guard let self, self.busy else { return }; self.cancel(); UiText.set(self.status,UiText.text("unlock.test.sleep"))
         }
-        let page = MacBridgeSettingsPage(); page.heading("一键解锁测试",subtitle:"本机测试时显示 Dock 图标，关闭后恢复菜单栏。")
-        page.add(MacBridgeSettingsStyle.note(enrollment ? "先验证本机账户和公开键盘样本，再保存至钥匙串；取消、失败或关闭不保存。":"仅连接本机 127.0.0.1:5900；密码仅供本次测试，开始、取消、关闭或睡眠即清除待用凭据。"))
-        page.section("实际解锁测试")
-        page.field("Mac 登录密码（当前登录账户）",loginPassword)
-        page.add(MacBridgeSettingsStyle.note(enrollment ? "正在验证你明确提交保存的密码。成功后只保存到本机钥匙串，不发送给 TAB5；账户认证上限为 63 个 UTF-8 字节。":"使用当前 Mac 登录密码连接本机 Apple 屏幕共享，仅供本次测试使用，不保存。账户认证上限为 63 个 UTF-8 字节，不截断；实际解锁输入支持英文、数字及符号。"))
-        page.add(MacSettingsButton("开始实际解锁测试") { [weak self] in self?.test(delay:0,unlock:true) })
-        page.add(MacBridgeSettingsStyle.note("先验证键盘，再显示 15 秒倒计时。只有看到倒计时后才锁屏。"))
-        page.add(MacSettingsButton("仅检查键盘（不会解锁）") { [weak self] in self?.test(delay:0,keyboard:true) })
-        page.add(MacSettingsButton("本机键盘自检（无需密码）") { [weak self] in self?.localKeyboardCheck() })
-        page.section("解锁流程与键盘样本")
-        page.add(MacBridgeSettingsStyle.note("1. 开始测试，完成认证并等待屏幕共享提示。\n2. 点击“继续键盘验证”后松开键鼠；看到“键盘验证通过”和 15 秒倒计时，再按 Control-Command-Q 锁屏。\n3. 锁屏后勿按键或触碰 Touch ID；30 秒未解锁时，请自行解锁查看结果。\n“仅检查键盘”完成后断开，不会解锁。"))
-        page.field("键盘测试框（仅使用公开测试字符）",keyboardProbe.field)
-        page.add(MacBridgeSettingsStyle.note("仅尝试一次。键盘验证失败无需锁屏；取消、断连或窗口变化即停止，不自动重试。"))
-        page.section("VNC 连接诊断（不会解锁）")
-        page.field("VNC 专用密码（1–8 位英文字符）",password)
-        page.add(MacBridgeSettingsStyle.note("VNC 专用密码仅验证独立虚拟会话；当前桌面键盘及解锁请用上方 Mac 账户入口。"))
-        page.add(MacBridgeSettingsStyle.note("仅验证 VNC 认证，不解锁、不发送按键；填写 VNC 专用密码。"))
-        page.add(MacSettingsButton("仅检查连接") { [weak self] in self?.test(delay:0) })
-        page.add(MacSettingsButton("15 秒后仅检查锁屏连接") { [weak self] in self?.test(delay:15) })
-        status.stringValue = Self.lastResult
+        let page = MacBridgeSettingsPage(); page.heading(UiText.text("unlock.test.heading"),subtitle:UiText.text("unlock.test.subtitle"))
+        page.add(MacBridgeSettingsStyle.note(UiText.text(enrollment ? "unlock.test.enroll_hint":"unlock.test.local_hint")))
+        page.section(UiText.text("unlock.test.actual"))
+        page.field(UiText.text("unlock.test.login_password"),loginPassword)
+        page.add(MacBridgeSettingsStyle.note(UiText.text(enrollment ? "unlock.test.enroll_help":"unlock.test.login_help")))
+        page.add(MacSettingsButton(UiText.text("unlock.test.start")) { [weak self] in self?.test(delay:0,unlock:true) })
+        page.add(MacBridgeSettingsStyle.note(UiText.text("unlock.test.countdown_help")))
+        page.add(MacSettingsButton(UiText.text("unlock.test.keyboard")) { [weak self] in self?.test(delay:0,keyboard:true) })
+        page.add(MacSettingsButton(UiText.text("unlock.test.local_keyboard")) { [weak self] in self?.localKeyboardCheck() })
+        page.section(UiText.text("unlock.test.sample_section"))
+        page.add(MacBridgeSettingsStyle.note(UiText.text("unlock.test.steps")))
+        page.field(UiText.text("unlock.test.sample"),keyboardProbe.field)
+        page.add(MacBridgeSettingsStyle.note(UiText.text("unlock.test.once")))
+        page.section(UiText.text("unlock.test.vnc_section"))
+        page.field(UiText.text("unlock.test.vnc_password"),password)
+        page.add(MacBridgeSettingsStyle.note(UiText.text("unlock.test.vnc_help")))
+        page.add(MacBridgeSettingsStyle.note(UiText.text("unlock.test.vnc_auth")))
+        page.add(MacSettingsButton(UiText.text("unlock.test.check_connection")) { [weak self] in self?.test(delay:0) })
+        page.add(MacSettingsButton(UiText.text("unlock.test.check_delayed")) { [weak self] in self?.test(delay:15) })
+        UiText.set(status,Self.lastPresentation)
+        UiText.bind(loginPassword,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("unlock.test.login_password")) };UiText.bind(password,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("unlock.test.vnc_password")) }
         continueKeyboard.isEnabled = false
-        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[continueKeyboard,MacSettingsButton("取消测试") { [weak self] in self?.cancel() },MacSettingsButton(key: "common.close", role: .utility) { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[continueKeyboard,MacSettingsButton(UiText.text("unlock.test.cancel")) { [weak self] in self?.cancel() },MacSettingsButton(key: "common.close", role: .utility) { [weak self] in self?.window?.performClose(nil) }])
     }
     required init?(coder:NSCoder) { fatalError() }
     func open() {
@@ -236,7 +238,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
             if foregroundReady,previous != .regular { restoreActivation = previous }
         }
         MacSettingsControls.open(self)
-        if !foregroundReady { status.stringValue = "无法准备前台测试窗口，未开始账户认证或按键；请关闭后重新打开。" }
+        if !foregroundReady { UiText.set(status,UiText.text("unlock.test.foreground_failed")) }
     }
     func beginEnrollment(_ password:Data,save:@escaping (Data) throws -> Void) {
         open(); verified = save
@@ -247,7 +249,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
         password.stringValue = ""; loginPassword.stringValue = ""
         busy = true; password.isEnabled = false; loginPassword.isEnabled = false
         let id = attempt.begin(password:Data(),delay:0,now:ProcessInfo.processInfo.systemUptime)
-        status.stringValue = "本机自检准备中：稍后点击“继续键盘验证”，不需要密码、不连接 VNC、不锁屏。"
+        UiText.set(status,UiText.text("unlock.test.self_prepare"))
         let probe = keyboardProbe, attempt = self.attempt
         DispatchQueue.global(qos:.userInitiated).async { [weak self] in
             let result:String
@@ -257,7 +259,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
                 try probe.begin(); try probe.waitForInputSource(isCancelled:{ !attempt.isCurrent(id) })
                 DispatchQueue.main.async { [weak self] in
                     guard attempt.isCurrent(id) else { return }
-                    self?.status.stringValue = "本机自检：请在测试框依次输入 Ab9!@_-+，20 秒内完成；不需要密码、不连接 VNC、不锁屏。"
+                    self?UiText.set(.status,UiText.text("unlock.test.self_sample"))
                 }
                 let deadline = ProcessInfo.processInfo.systemUptime+20
                 while true {
@@ -275,7 +277,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
                 guard attempt.finish(id),let self else { return }
                 self.busy = false; self.password.isEnabled = true; self.loginPassword.isEnabled = true
                 let receipt = result+"（本测试框收到按下 \(counts.down) 次、抬起 \(counts.up) 次。）"
-                Self.lastResult = receipt; self.status.stringValue = receipt
+                Self.lastResult = receipt;Self.lastPresentation=UiText.text("unlock.test.diagnostic",receipt);UiText.set(self.status,Self.lastPresentation)
             }
         }
     }
@@ -292,11 +294,11 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
                 guard self.attempt.isCurrent(id),self.waitingKeyboardID == id else { return }
                 let now = ProcessInfo.processInfo.systemUptime
                 self.continueKeyboard.isEnabled = self.keyboardStart.canApprove(id,now:now)
-                let purpose = unlock ? "实际解锁测试：":"仅键盘检查（不会解锁）："
-                let intro = authenticated ? purpose+"Mac 账户认证通过；请等待并关闭系统屏幕共享提示。同一连接，无需再次输入密码，暂勿锁屏。":"本机自检已准备；不使用密码、不连接 VNC、不锁屏。"
-                self.status.stringValue = intro+(now < start+MacVNCKeyboardStart.settleSeconds
-                    ? "稍后点击下方“继续键盘验证”。"
-                    : "请点击下方“继续键盘验证”（剩余 \(max(0,Int(ceil(start+MacVNCKeyboardStart.waitSeconds-now)))) 秒）。")
+                let purpose=UiText.text(unlock ? "unlock.test.purpose_unlock":"unlock.test.purpose_keyboard")
+                let intro=authenticated ? UiText.text("unlock.test.auth_ready",purpose) : UiText.text("unlock.test.local_ready")
+                UiText.set(self.status,UiText.text("unlock.test.join",intro,now < start+MacVNCKeyboardStart.settleSeconds
+                    ? UiText.text("unlock.test.continue_soon")
+                    : UiText.text("unlock.test.continue_remaining",max(0,Int(ceil(start+MacVNCKeyboardStart.waitSeconds-now))))))
             }
             update()
             self.countdown = Timer.scheduledTimer(withTimeInterval:0.25,repeats:true) { _ in update() }
@@ -327,13 +329,13 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
               keyboardStart.approve(id,now:ProcessInfo.processInfo.systemUptime) else { return }
         waitingKeyboardID = nil; continueKeyboard.isEnabled = false
         countdown?.invalidate(); countdown = nil
-        status.stringValue = "请松开键盘、鼠标和触控板，保持 3 秒不操作；正在等待系统输入保护间隔结束，暂勿锁屏…"
+        UiText.set(status,UiText.text("unlock.test.settle"))
     }
     private func test(delay:TimeInterval,unlock:Bool = false,keyboard:Bool = false,supplied:Data? = nil) {
         guard !busy else { return }
         guard !(unlock || keyboard) || foregroundReady else {
             password.stringValue = ""; loginPassword.stringValue = ""
-            status.stringValue = "无法准备前台测试窗口，未开始账户认证或按键。"; return
+            UiText.set(status,UiText.text("unlock.test.foreground")); return
         }
         var bytes = Data(password.stringValue.utf8); password.stringValue = ""
         var login = supplied ?? Data(loginPassword.stringValue.utf8); loginPassword.stringValue = ""
@@ -341,19 +343,19 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
         defer { login.resetBytes(in:0..<login.count) }
         if unlock || keyboard {
             do { try MacARDConnection.validate(username:Data(NSUserName().utf8),password:login); if unlock { try MacVNCUnlockTest.validate(login) } }
-            catch { status.stringValue = error.localizedDescription; return }
-            if unlock,!AXIsProcessTrusted() { status.stringValue = "实际解锁测试需要已有的辅助功能授权；未开始账户认证或倒计时。"; return }
+            catch { UiText.raw(status,error.localizedDescription); return }
+            if unlock,!AXIsProcessTrusted() { UiText.set(status,UiText.text("unlock.test.unlock_access")); return }
         }
-        else { guard (1...8).contains(bytes.count),bytes.allSatisfy({ (0x20...0x7e).contains($0) }) else { status.stringValue = "请输入 1–8 位英文字符的 VNC 专用密码。"; return } }
+        else { guard (1...8).contains(bytes.count),bytes.allSatisfy({ (0x20...0x7e).contains($0) }) else { UiText.set(status,UiText.text("unlock.test.vnc_invalid")); return } }
         busy = true; password.isEnabled = false; loginPassword.isEnabled = false
         let now = ProcessInfo.processInfo.systemUptime, due = now+delay
         let id = attempt.begin(password:unlock || keyboard ? login:bytes,delay:delay,now:now)
         if delay > 0 {
-            status.stringValue = unlock ? "15 秒后先准备密码页，再尝试一次解锁。请现在锁屏，停留在指纹或密码界面；40 秒后若仍未解锁，请自行解锁查看原因。":"15 秒后仅检查连接。请现在锁屏，约 25 秒后自行解锁查看结果；本次不会解锁。"
+            UiText.set(status,UiText.text(unlock ? "unlock.test.unlock_delay":"unlock.test.connection_delay"))
             countdown = Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self] _ in
                 guard let self, self.attempt.isCurrent(id) else { return }
                 let remaining = max(0,Int(ceil(due-ProcessInfo.processInfo.systemUptime)))
-                self.status.stringValue = remaining > 0 ? "\(remaining) 秒后\(unlock ? "准备密码页并尝试一次解锁，请保持锁屏。":"仅检查连接，本次不会解锁。")":"正在处理本次测试…"
+                UiText.set(self.status,remaining > 0 ? UiText.text("unlock.test.countdown",remaining,UiText.text(unlock ? "unlock.test.countdown_unlock":"unlock.test.countdown_connection")) : UiText.text("unlock.test.working"))
             }
         }
         let work = DispatchWorkItem { [weak self] in self?.run(id,delayed:delay > 0,unlock:unlock,keyboard:keyboard) }
@@ -364,10 +366,10 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
         pending = nil; countdown?.invalidate(); countdown = nil
         guard var bytes = attempt.take(id,now:ProcessInfo.processInfo.systemUptime) else {
             _ = attempt.finish(id)
-            busy = false; password.isEnabled = true; loginPassword.isEnabled = true; status.stringValue = "延时测试已过期；请重新输入密码后开始。"; return
+            busy = false; password.isEnabled = true; loginPassword.isEnabled = true; UiText.set(status,UiText.text("unlock.test.expired")); return
         }
         let lockObserved = MacScreenLockObservation.shared.displayedValue == true
-        status.stringValue = unlock ? "实际解锁测试：正在认证 Mac 账户，暂勿锁屏…":keyboard ? "仅键盘检查（不会解锁）：正在认证 Mac 账户…":"正在验证本机 VNC 连接…"
+        UiText.set(status,UiText.text(unlock ? "unlock.test.unlock_auth":keyboard ? "unlock.test.keyboard_auth":"unlock.test.vnc_connecting"))
         let attempt = self.attempt, probe = keyboardProbe
         DispatchQueue.global(qos:.userInitiated).async { [weak self] in
             var result:String
@@ -377,7 +379,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
                     result = try MacVNCUnlockTest.run(loginPassword:bytes,probe:probe,isCancelled:{ !attempt.isCurrent(id) },startKeyboard:{ [weak self] in
                         guard let self else { throw MacTab5Error.unavailable }; try self.awaitKeyboardStart(id,unlock:true)
                     },progress:{ message in
-                        DispatchQueue.main.async { [weak self] in guard attempt.isCurrent(id) else { return }; self?.status.stringValue = message }
+                        DispatchQueue.main.async { [weak self] in guard attempt.isCurrent(id) else { return }; if let self { UiText.set(self.status,UiText.text("unlock.test.diagnostic",message)) } }
                     })
                 }
                 else if keyboard {
@@ -404,7 +406,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
                     self.verified = nil
                 }
                 let labeled = (unlock ? "实际解锁测试结果：\n":keyboard ? "仅键盘检查结果（不会解锁）：\n":"")+result
-                self.busy = false; self.password.isEnabled = true; self.loginPassword.isEnabled = true; Self.lastResult = labeled; self.status.stringValue = labeled
+                self.busy = false; self.password.isEnabled = true; self.loginPassword.isEnabled = true; Self.lastResult = labeled;Self.lastPresentation=UiText.text("unlock.test.diagnostic",labeled);UiText.set(self.status,Self.lastPresentation)
             }
         }
     }
@@ -413,7 +415,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
         pending?.cancel(); pending = nil; countdown?.invalidate(); countdown = nil
         attempt.cancel(); keyboardStart.cancel(); waitingKeyboardID = nil; continueKeyboard.isEnabled = false
         busy = false; password.isEnabled = true; password.stringValue = ""; loginPassword.isEnabled = true; loginPassword.stringValue = ""
-        status.stringValue = "本次测试已取消，不会重试。在途输入无法撤回；如已开始解锁测试，请自行检查密码框。"
+        UiText.set(status,UiText.text("unlock.test.cancelled"))
     }
     func windowShouldClose(_ sender:NSWindow) -> Bool {
         if busy { cancel() }

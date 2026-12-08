@@ -11,16 +11,16 @@ internal sealed class FirstInstallForm : Form
     private readonly Icon _appIcon = AppIcon.Load();
     private readonly bool _preview;
     private readonly bool _returnToAdd;
-    private readonly ComboBox _ports = new() { DropDownStyle = ComboBoxStyle.DropDownList, DisplayMember = "Name", AccessibleName = "设备 USB 端口", Margin = new(0, 0, 0, 8) };
+    private readonly ComboBox _ports = new() { DropDownStyle = ComboBoxStyle.DropDownList, DisplayMember = "Name", AccessibleName = "", Margin = new(0, 0, 0, 8) };
     private readonly Label _heading = new() { AutoSize = true, Margin = new(0, 0, 0, 6), Font = new Font("Microsoft YaHei UI", 14f, FontStyle.Bold) };
     private readonly Label _instruction = new() { AutoSize = true, Margin = new(0, 0, 0, 12) };
     private readonly Label _usbStatus = new() { AutoSize = true, Margin = new(0, 0, 0, 8), Padding = new(9, 3, 9, 3) };
     private readonly Label _status = new() { AutoSize = true, Visible = false, Margin = new(0, 0, 0, 6), Padding = new(9, 3, 9, 3) };
     private readonly Label _backup = new() { AutoSize = true, Visible = false, ForeColor = SettingsWindow.Muted, Margin = new(0, 4, 0, 8) };
-    private readonly Button _install = Button("安装 AI-bot", true), _check = Button("检查启动", true),
-        _done = Button("进入 USB 配对", true), _cancel = Button("关闭");
-    private readonly LinkLabel _local = new() { Text = "使用本地 ZIP…", AutoSize = true, Margin = new(0, 4, 16, 2) };
-    private readonly LinkLabel _restore = new() { Text = "恢复备份…", AutoSize = true, Margin = new(0, 4, 8, 2) };
+    private readonly Button _install = Button("install.action", true), _check = Button("install.check", true),
+        _done = Button("install.pair", true), _cancel = Button("install.close");
+    private readonly LinkLabel _local = UiText.Localize(new LinkLabel() { Text = "", AutoSize = true, Margin = new(0, 4, 16, 2) },"install.local");
+    private readonly LinkLabel _restore = UiText.Localize(new LinkLabel() { Text = "", AutoSize = true, Margin = new(0, 4, 8, 2) },"install.restore");
     private readonly FlowLayoutPanel _options;
     private readonly System.Windows.Forms.Timer _scan = new() { Interval = 1200 };
     private readonly ProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 8, Visible = false, Style = ProgressBarStyle.Marquee };
@@ -30,6 +30,7 @@ internal sealed class FirstInstallForm : Form
     private FlashUsbDevice[] _devices = [];
     private string _stageText = "";
     private int _lastPercent = -1;
+    private UiText.Value? _stagePresentation;
     internal FlashUsbDevice? VerifiedDevice { get; private set; }
     internal UsbDeviceInfo? VerifiedEsp { get; private set; }
 
@@ -40,14 +41,14 @@ internal sealed class FirstInstallForm : Form
         if (kind == HardwareKind.Tab5) ArgumentNullException.ThrowIfNull(service);
         SuspendLayout();
         _discover = discover ?? (service is null ? FlashDeviceDiscovery.Read : service.UsbDevices);
-        if (returnToAdd) _check.Text = "验证并添加";
+        if (returnToAdd) UiText.SetText(_check,"install.verify_add");
         if (!preview && returnToAdd && kind == HardwareKind.Tab5) {
             try { _hasRecoveryBackup = Directory.EnumerateFiles(FirmwareFlasher.BackupDirectory, "tab5-*.bin.json").Any(); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
-        if (preview && previewRestart) { _installed = true; Stage(WriteVerified, confirmed: true); }
-        Text = "AI-bot · 首次安装"; Icon = _appIcon; Font = SettingsWindow.BodyFont();
+        if (preview && previewRestart) { _installed = true; StageUi(UiText.Message("install.verified"), confirmed: true); }
+        UiText.SetText(this,"install.title"); Icon = _appIcon; Font = SettingsWindow.BodyFont();
         AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(508, 306); MinimumSize = new Size(466, 365); StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = MaximizeBox = false;
@@ -77,12 +78,12 @@ internal sealed class FirstInstallForm : Form
         };
         _install.Click += async (_, _) => await RunInstallAsync(null, null);
         _local.LinkClicked += async (_, _) => {
-            var package = _kind == HardwareKind.Tab5 ? "TAB5 首刷包" : "ESP8266 小屏固件包";
-            using var pick = new OpenFileDialog { Title = "选择" + package, Filter = $"{package} (*.zip)|*.zip" };
+            var package = _kind == HardwareKind.Tab5 ? UiText.Get("install.package.tab5") : UiText.Get("install.package.esp");
+            using var pick = new OpenFileDialog { Title = UiText.Format("install.pick_package",package), Filter = $"{package} (*.zip)|*.zip" };
             if (pick.ShowDialog(this) == DialogResult.OK) await RunInstallAsync(pick.FileName, null);
         };
         _restore.LinkClicked += async (_, _) => {
-            using var pick = new OpenFileDialog { Title = "选择本工具保存的原固件备份记录", Filter = "TAB5 备份记录 (*.bin.json)|*.bin.json", InitialDirectory = FirmwareFlasher.BackupDirectory };
+            using var pick = new OpenFileDialog { Title = UiText.Get("install.pick_backup"), Filter = UiText.Get("install.backup_filter"), InitialDirectory = FirmwareFlasher.BackupDirectory };
             if (pick.ShowDialog(this) == DialogResult.OK) await RunInstallAsync(null, pick.FileName);
         };
         _check.Click += async (_, _) => await CheckBootAsync();
@@ -93,6 +94,8 @@ internal sealed class FirstInstallForm : Form
         Shown += (_, _) => { if (!_preview) _scan.Start(); };
         CancelButton = _cancel;
         RefreshDevices();
+        UiText.Bind(_ports,p=>p.AccessibleName=UiText.Get("install.port_access"),"accessibility");
+        UiText.Bind(this,_=>UpdateButtons(),"install-layout");
         SettingsWindow.FitScreen(this);
         ResumeLayout(true);
     }
@@ -103,9 +106,9 @@ internal sealed class FirstInstallForm : Form
         base.Dispose(disposing);
     }
 
-    private static Button Button(string text, bool primary = false) { var b = new Button { Text = text }; SettingsWindow.StyleButton(b, primary); return b; }
+    private static Button Button(string text, bool primary = false) { var b = UiText.Localize(new Button(),text); SettingsWindow.StyleButton(b, primary); return b; }
     private static FlowLayoutPanel Row(FlowDirection direction, params Control[] controls) {
-        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = direction, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
+        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, FlowDirection = direction, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
         foreach (var control in controls) {
             if (control is Button) control.Margin = new Padding(8, 0, 0, 0);
             row.Controls.Add(control);
@@ -132,7 +135,7 @@ internal sealed class FirstInstallForm : Form
         } catch (Exception ex) {
             _devices = [];
             _ports.DataSource = null;
-            _usbStatus.Text = "USB 检测失败，正在重试。 " + ex.Message;
+            UiText.SetText(_usbStatus,"install.usb_failure",ex.Message);
             StyleStatus(_usbStatus, false);
         }
         UpdateButtons();
@@ -141,8 +144,7 @@ internal sealed class FirstInstallForm : Form
     private void UpdateUsbStatus()
     {
         bool connected = _ports.SelectedItem is FlashUsbDevice;
-        _usbStatus.Text = connected ? "USB 设备已连接" :
-            _devices.Length == 0 ? "正在检测 USB 设备…" : "请选择设备的 USB 端口。";
+        UiText.SetText(_usbStatus,connected ? "install.connected" : _devices.Length == 0 ? "install.detecting" : "install.choose_port");
         StyleStatus(_usbStatus, connected);
     }
 
@@ -151,14 +153,14 @@ internal sealed class FirstInstallForm : Form
         bool restart = _installed;
         bool tab5 = _kind == HardwareKind.Tab5;
         bool complete = VerifiedDevice is not null;
-        _heading.Text = complete ? "启动检查通过" : restart ? (tab5 ? "重启 TAB5" : "等待小屏启动") :
-            _busy ? "正在安装 AI-bot" : tab5 ? "连接 TAB5" : "连接小屏";
+        _heading.Text = complete ? UiText.Get("install.heading.complete") : restart ? (tab5 ? UiText.Get("install.heading.restart") : UiText.Get("install.heading.wait")) :
+            _busy ? UiText.Get("install.heading.busy") : tab5 ? UiText.Get("install.heading.tab5") : UiText.Get("install.heading.esp");
         _instruction.Visible = !_busy && !complete;
         _instruction.Text = (tab5, restart) switch {
-            (true, false) => "接好 USB-C 数据线。\n长按 RESET，绿灯快闪时松开。",
-            (true, true) => "短按 RESET。\n等屏幕显示 AI-bot。",
-            (false, false) => "用 USB 数据线把小屏接到电脑。",
-            _ => "等小屏显示 AI-bot。"
+            (true, false) => UiText.Get("install.guide.tab5"),
+            (true, true) => UiText.Get("install.guide.restart"),
+            (false, false) => UiText.Get("install.guide.esp"),
+            _ => UiText.Get("install.guide.wait")
         };
         bool needsPortChoice = _devices.Length > 1 || _devices.Length == 1 && !device;
         _usbStatus.Visible = !_busy && !complete && (!restart || !device || needsPortChoice);
@@ -177,7 +179,7 @@ internal sealed class FirstInstallForm : Form
         _done.Visible = !_returnToAdd && complete;
         _done.Enabled = !_busy && VerifiedDevice is not null;
         AcceptButton = complete ? _done : restart ? _check : _install;
-        _cancel.Enabled = !_writing; _cancel.Text = _busy ? "取消准备" : "关闭"; _progress.Visible = _busy;
+        _cancel.Enabled = !_writing; _cancel.Text = _busy ? UiText.Get("install.cancel") : UiText.Get("install.close"); _progress.Visible = _busy;
     }
     private static void StyleStatus(Label label, bool confirmed)
     {
@@ -188,11 +190,18 @@ internal sealed class FirstInstallForm : Form
     private void Stage(string text, bool confirmed = false) {
         if (IsDisposed) return;
         if (InvokeRequired) { BeginInvoke(() => Stage(text, confirmed)); return; }
-        _stageText = text; _lastPercent = -1; _status.Text = text;
+        _stagePresentation = null; _stageText = text; _lastPercent = -1; UiText.SetRawText(_status,text);
         StyleStatus(_status, confirmed);
         _status.Visible = true;
         _progress.Style = ProgressBarStyle.Marquee;
     }
+    private void StageUi(UiText.Value value,bool confirmed=false) {
+        if(IsDisposed)return;
+        if(InvokeRequired){BeginInvoke(()=>StageUi(value,confirmed));return;}
+        Stage(value.Key,confirmed);_stagePresentation=value;PresentStage();
+    }
+    private void PresentStage(){if(_stagePresentation is {} value)UiText.SetText(_status,_lastPercent>=0?UiText.Message("flash.stage.percent",value,_lastPercent):value);}
+    private void PresentFirmware(FirmwareStage stage)=>StageUi(stage.Presentation);
     private async Task<string> RunToolAsync(string executable, string[] args, CancellationToken token) {
         var tail = new Queue<string>();
         void Report(string line) {
@@ -203,7 +212,7 @@ internal sealed class FirstInstallForm : Form
             string stage = _stageText;
             BeginInvoke(() => {
                 if (IsDisposed || stage != _stageText || value == _lastPercent) return;
-                _lastPercent = value; _status.Text = stage + " " + value + "%";
+                _lastPercent = value; if(_stagePresentation is null)UiText.SetRawText(_status,stage + " " + value + "%");else PresentStage();
                 _progress.Style = ProgressBarStyle.Continuous; _progress.Value = value;
             });
         }
@@ -221,7 +230,7 @@ internal sealed class FirstInstallForm : Form
         _mac = _version = _elfSha = null; _operation = new(); UpdateButtons();
         try {
             if (download) {
-                Stage("正在下载官方首刷包…");
+                StageUi(UiText.Message("install.download"));
                 Directory.CreateDirectory(directory);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_operation.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(90));
@@ -231,34 +240,34 @@ internal sealed class FirstInstallForm : Form
                     _downloadFailed = false;
                 } catch (Exception ex) when (ex is not OperationCanceledException || !_operation.IsCancellationRequested) {
                     _downloadFailed = true;
-                    Stage("下载失败，可以重试或使用本地首刷 ZIP。未写入设备。");
+                    StageUi(UiText.Message("install.download_failure"));
                     return;
                 }
             }
-            Stage("正在校验安装材料…");
+            StageUi(UiText.Message("install.check_package"));
             Tab5InstallPackage? package = tab5 && !restore
                 ? await Task.Run(() => Tab5InstallPackage.Load(packagePath!, directory), _operation.Token) : null;
             if (restore) await Task.Run(() => Tab5Installer.ReadBackup(backupRecord!), _operation.Token);
             _operation.Token.ThrowIfCancellationRequested();
-            string model = tab5 ? "TAB5" : "ESP8266 小屏";
+            string model = tab5 ? "TAB5" : UiText.Get("desktop.esp8266_display");
             string version = package?.Manifest.Version ?? (download ? UpdateService.EspFirstInstallVersion : Path.GetFileName(packagePath) ?? "");
-            string action = restore ? "恢复原固件备份" : $"安装 AI-bot {version}";
-            if (MessageBox.Show(this, $"{model}（{device.Port}）\n{action}\n\n程序会先备份，再替换设备固件。写入时请保持 USB 连接。", "确认写入固件",
+            var action = restore ? UiText.Message("install.confirm_restore") : UiText.Message("install.confirm_action",version);
+            if (MessageBox.Show(this, UiText.Format("install.confirm_body",model,device.Port,action), UiText.Get("install.confirm_title"),
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) {
-                Stage("已取消，未写入设备。"); return;
+                StageUi(UiText.Message("install.cancelled")); return;
             }
             void Writing() { _writing = true; UpdateButtons(); }
             if (!tab5) {
                 await FirmwareFlasher.RunUsbAsync(device, packagePath!, bridgeRunning: true, requireCurrentFirmware: false,
-                    text => Stage(text), RunToolAsync, Writing, _ => { }, _operation.Token);
+                    text => Stage(text), RunToolAsync, Writing, _ => { }, _operation.Token, PresentFirmware);
                 // The USB adapter keeps its identity on ESP8266 even when the COM number changes.
                 _selectedIdentity = device.Identity;
                 _installed = true;
-                Stage(WriteVerified, confirmed: true);
+                StageUi(UiText.Message("install.verified"), confirmed: true);
                 return;
             }
-            using var tool = await FirmwareFlasher.PrepareToolAsync(text => Stage(text), _operation.Token);
-            installer = new Tab5Installer((args, token) => RunToolAsync(tool.Executable, args, token), text => Stage(text));
+            using var tool = await FirmwareFlasher.PrepareToolAsync(text => Stage(text), _operation.Token, PresentFirmware);
+            installer = new Tab5Installer((args, token) => RunToolAsync(tool.Executable, args, token), text => Stage(text), PresentFirmware);
             using var lease = await FlashUsbLease.AcquireAsync(_operation.Token);
             try {
                 await _service!.WithInstallUsbAsync(device, async () => {
@@ -273,17 +282,13 @@ internal sealed class FirstInstallForm : Form
                 }
             } finally { await lease.ReleaseAsync(false); }
             _installed = !restore;
-            Stage(restore ? "备份恢复并校验通过。请短按 RESET，检查原系统是否正常启动。" : WriteVerified, confirmed: true);
-        } catch (OperationCanceledException) { Stage("已取消准备，未开始写入。"); }
-        catch (Exception ex) { Stage(($"未完成：{ex.Message}\n") +
-            (_writing ? (tab5 ? "请保持连接，重新进入下载模式后使用「恢复备份」。" : "请保持连接，检查提示后重试。") :
-                tab5 ? "本次未开始写入。" : "本次未开始写入。小屏无响应时，请拔插 USB 后重试。")); }
+            StageUi(UiText.Message(restore ? "install.restored" : "install.verified"), confirmed: true);
+        } catch (OperationCanceledException) { StageUi(UiText.Message("install.cancelled_preparation")); }
+        catch (Exception ex) { StageUi(UiText.Message("install.failed",ex.Message,UiText.Message(_writing ? (tab5 ? "install.recover_tab5" : "install.recover_esp") : tab5 ? "install.not_written" : "install.not_written_esp"))); }
         finally {
             if (installer?.BackupPath is string path) {
                 _hasRecoveryBackup |= installer.BackupVerified;
-                _backup.Text = installer.BackupVerified
-                    ? "备份已保存到本机：" + path
-                    : "备份未完成或校验失败。本次未开始写入，请重新备份后再试。";
+                UiText.SetText(_backup,installer.BackupVerified ? UiText.Message("install.backup_path",path) : UiText.Message("install.backup_failure"));
                 _backup.Visible = !_installed || !_returnToAdd;
             }
             _writing = _busy = false; _operation?.Dispose(); _operation = null;
@@ -295,7 +300,7 @@ internal sealed class FirstInstallForm : Form
         if (_busy || _preview || !_installed || _ports.SelectedItem is not FlashUsbDevice device) return;
         _busy = true; VerifiedDevice = null; VerifiedEsp = null; _operation = new(); UpdateButtons();
         try {
-            Stage("正在检查启动…");
+            StageUi(UiText.Message("install.checking_boot"));
             if (_kind == HardwareKind.Tab5) {
                 using var lease = await FlashUsbLease.AcquireAsync(_operation.Token);
                 try { await _service!.CheckInstalledUsbAsync(device, _mac!, _version!, _elfSha!, _operation.Token); }
@@ -303,9 +308,9 @@ internal sealed class FirstInstallForm : Form
             } else {
                 VerifiedEsp = await DeviceProbe.VerifyEspAsync(device, _operation.Token);
             }
-            VerifiedDevice = device; Stage(_returnToAdd ? "启动检查通过。" : "启动检查通过，请进入 USB 配对。", confirmed: true);
-        } catch (OperationCanceledException) { Stage("启动检查已取消，尚未确认设备运行。"); }
-        catch (Exception ex) { Stage("启动未确认：" + ex.Message); }
+            VerifiedDevice = device; StageUi(UiText.Message(_returnToAdd ? "install.boot_ok" : "install.boot_pair"), confirmed: true);
+        } catch (OperationCanceledException) { StageUi(UiText.Message("install.boot_cancelled")); }
+        catch (Exception ex) { StageUi(UiText.Message("install.boot_failure",ex.Message)); }
         finally { _busy = false; _operation?.Dispose(); _operation = null; UpdateButtons(); }
         if(_returnToAdd&&VerifiedDevice is not null){DialogResult=DialogResult.OK;Close();}
     }

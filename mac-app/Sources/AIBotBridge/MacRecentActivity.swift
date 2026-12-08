@@ -69,6 +69,12 @@ final class MacRecentActivity {
         return Result(codex: latest(".codex/sessions"), claude: latest(".claude/projects"))
     }
 
+    static func uiLabel(state:String,observation:Observation,now:Date = Date()) -> UiText.Value {
+        if state == "working" { return UiText.text("activity.working") }
+        if state == "idle" { return UiText.text("activity.idle") }
+        if let modified=observation.modified,(0..<90).contains(now.timeIntervalSince(modified)) { return UiText.text("activity.recent") }
+        return UiText.text(observation.complete ? "activity.none":"activity.detecting")
+    }
     static func label(state: String, observation: Observation, now: Date = Date()) -> String {
         if state == "working" { return "工作中" }
         if state == "idle" { return "空闲" }

@@ -198,7 +198,7 @@ final class MacMirrorWindow:NSObject,NSPopoverDelegate {
     private var controls:NSSegmentedControl!
     private var slider:NSSlider!
     private let valueLabel=NSTextField(labelWithString:"100%")
-    private let statusLabel=NSTextField(labelWithString:"亮度操作通过 USB 发送")
+    private let statusLabel=MacBridgeSettingsStyle.note(UiText.text("mirror.usb_hint"))
     private let modes=["auto","claude","codex","system","music","stocks"]
     private var lastSent=Date.distantPast
     init(anchor:NSStatusBarButton,capture:@escaping()->MacStatusSnapshot,resources:@escaping()->[MacResourcePayload],select:@escaping(String)->Void,brightness:@escaping(Int)->Bool) {
@@ -207,7 +207,8 @@ final class MacMirrorWindow:NSObject,NSPopoverDelegate {
         let content=NSViewController();content.view=NSView(frame:NSRect(x:0,y:0,width:316,height:424))
         scene.frame=NSRect(x:14,y:122,width:288,height:288);scene.capture=capture;scene.resources=resources
         content.view.addSubview(scene)
-        controls=NSSegmentedControl(labels:["自动","Claude","Codex","网速","音乐","股票"],trackingMode:.selectOne,target:self,action:#selector(modeChanged))
+        controls=NSSegmentedControl(labels:[UiText.get("mirror.auto_short"),"Claude","Codex",UiText.get("mirror.network_short"),UiText.get("mirror.music_short"),UiText.get("mirror.stocks_short")],trackingMode:.selectOne,target:self,action:#selector(modeChanged))
+        UiText.bind(controls,slot:"options") { target in for (index,key) in [(0,"mirror.auto_short"),(3,"mirror.network_short"),(4,"mirror.music_short"),(5,"mirror.stocks_short")] { target.setLabel(UiText.get(key),forSegment:index) } }
         controls.frame=NSRect(x:8,y:86,width:300,height:24);content.view.addSubview(controls)
         let sun=NSTextField(labelWithString:"☀");sun.frame=NSRect(x:16,y:56,width:22,height:22);content.view.addSubview(sun)
         slider=NSSlider(value:100,minValue:0,maxValue:100,target:self,action:#selector(levelChanged));slider.isContinuous=true
@@ -216,8 +217,9 @@ final class MacMirrorWindow:NSObject,NSPopoverDelegate {
         statusLabel.frame=NSRect(x:10,y:26,width:296,height:22);statusLabel.alignment = .center;statusLabel.font = .systemFont(ofSize:11);statusLabel.textColor = .secondaryLabelColor;content.view.addSubview(statusLabel)
         panel.contentViewController=content;panel.contentSize=NSSize(width:316,height:424);panel.behavior = .transient;panel.delegate=self
     }
+    var validationContent:NSView { panel.contentViewController!.view }
     @objc private func modeChanged(){let index=controls.selectedSegment;if modes.indices.contains(index){changeMode(modes[index])}}
-    @objc private func levelChanged(){let level=Int(slider.doubleValue.rounded());valueLabel.stringValue="\(level)%";if NSApp.currentEvent?.type == .leftMouseDragged && Date().timeIntervalSince(lastSent)<0.25{return};lastSent=Date();statusLabel.stringValue=changeBrightness(level) ? "亮度已发送":"设备未连接，亮度未发送"}
+    @objc private func levelChanged(){let level=Int(slider.doubleValue.rounded());valueLabel.stringValue="\(level)%";if NSApp.currentEvent?.type == .leftMouseDragged && Date().timeIntervalSince(lastSent)<0.25{return};lastSent=Date();UiText.set(statusLabel,UiText.text(changeBrightness(level) ? "mirror.sent":"mirror.not_sent"))}
     func open(){if panel.isShown{panel.performClose(nil);return};guard let anchor else{return};panel.show(relativeTo:anchor.bounds,of:anchor,preferredEdge:.minY);tick();timer?.invalidate();timer=Timer.scheduledTimer(withTimeInterval:0.07,repeats:true){[weak self] _ in self?.tick()}}
     private func tick(){controls.selectedSegment=modes.firstIndex(of:capture().displayPolicy?.selectedMode ?? "auto") ?? -1;scene.needsDisplay=true}
     func popoverDidClose(_ notification:Notification){timer?.invalidate();timer=nil}

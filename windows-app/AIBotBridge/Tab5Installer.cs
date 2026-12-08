@@ -8,8 +8,9 @@ internal sealed record Tab5FlashBackup(int Format, string Chip, string Mac, int 
 
 // All device commands retain ROM download mode. No reset, force or whole-chip
 // erase command is issued. No mutation is retried automatically.
-internal sealed class Tab5Installer(FirmwareFlasher.Runner run, Action<string> stage)
+internal sealed class Tab5Installer(FirmwareFlasher.Runner run, Action<string> stage, Action<FirmwareStage>? present = null)
 {
+    private void Report(string code,string diagnostic) { stage(diagnostic); present?.Invoke(new(code)); }
     internal string? BackupPath { get; private set; }
     internal bool BackupVerified { get; private set; }
     internal string? DeviceMac { get; private set; }
@@ -19,7 +20,7 @@ internal sealed class Tab5Installer(FirmwareFlasher.Runner run, Action<string> s
     private async Task<string> IdentifyAsync(string port, CancellationToken token)
     {
         if (!Regex.IsMatch(port, @"^COM[1-9][0-9]*$")) throw new IOException("请选择有效的 TAB5 下载端口。");
-        stage("正在核对芯片和容量…");
+        Report("identify_tab5","正在核对芯片和容量…");
         string info = await run(Command(port, "flash_id"), token);
         if (!Regex.IsMatch(info, @"Chip is ESP32-P4\b") || FirmwareFlasher.ParseFlashSize(info) != Tab5InstallPackage.FlashSize)
             throw new IOException("只支持 16 MiB Flash 的 ESP32-P4 TAB5，未写入任何数据。");
@@ -43,11 +44,11 @@ internal sealed class Tab5Installer(FirmwareFlasher.Runner run, Action<string> s
         BackupVerified = false;
         Directory.CreateDirectory(directory);
         BackupPath = Path.Combine(directory, $"tab5-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bin");
-        stage("正在备份原固件（16 MiB），请保持连接…");
+        Report("backup_tab5","正在备份原固件（16 MiB），请保持连接…");
         await run(Command(port, "read_flash", "0x0", "0x1000000", BackupPath), token);
         if (!File.Exists(BackupPath) || new FileInfo(BackupPath).Length != Tab5InstallPackage.FlashSize)
             throw new IOException("备份不完整，已停止，未写入设备。");
-        stage("正在核验原固件备份…");
+        Report("verify_backup","正在核验原固件备份…");
         await run(Command(port, "verify_flash", "0x0", BackupPath), token);
         string sha = Tab5InstallPackage.Hash(await File.ReadAllBytesAsync(BackupPath, token));
         await File.WriteAllTextAsync(BackupPath + ".json", JsonSerializer.Serialize(new Tab5FlashBackup(1, "esp32p4", mac,
@@ -59,9 +60,9 @@ internal sealed class Tab5Installer(FirmwareFlasher.Runner run, Action<string> s
         if (await ReadMacAsync(port, token) != mac) throw new IOException("设备已更换，已停止。");
         if (!FirmwareFlasher.MatchesHash(image, sha)) throw new IOException("写入镜像已变化，已停止。");
         token.ThrowIfCancellationRequested(); writing();
-        stage("正在写入，请勿拔线或关闭程序…");
+        Report("write_tab5","正在写入，请勿拔线或关闭程序…");
         await run(Command(port, "write_flash", "--flash_mode", "keep", "--flash_freq", "keep", "--flash_size", "keep", "0x0", image), CancellationToken.None);
-        stage("正在核验写入内容…");
+        Report("verify_tab5","正在核验写入内容…");
         await run(Command(port, "verify_flash", "0x0", image), CancellationToken.None);
     }
     internal async Task InstallAsync(string port, Tab5InstallPackage package, string backupDirectory, Action writing, CancellationToken token)

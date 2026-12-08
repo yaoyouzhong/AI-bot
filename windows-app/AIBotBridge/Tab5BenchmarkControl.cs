@@ -19,20 +19,22 @@ internal sealed partial class Tab5Service
     internal string BleQueueComparisonSummary=>_bleQueueComparison.Summary;
     internal string BleOtaProbeDiagnostic=>_bleOtaProbeDiagnostic;
     internal string BenchmarkDiagnostic=>_benchmarkDiagnostic;
-    internal static string FormatBenchmarkOverview(string result) {
+    internal static string FormatBenchmarkOverview(string result,bool ui=false) {
+        string T(string key,string legacy,params object?[] args)=>ui?UiText.Format("benchmark."+key,args):legacy;
+        static string N(double value,string format)=>value.ToString(format,System.Globalization.CultureInfo.InvariantCulture);
         string[] rows=result.Split(';',StringSplitOptions.RemoveEmptyEntries);
-        if(rows.Length==0||rows[0]=="尚未测速")return "选择测试类型，然后开始测速。";
-        string state=rows[0] switch {"running"=>"测速中…","complete"=>"测速完成","failed"=>"测速未全部完成","cancelled"=>"测速已停止",_=>FormatBenchmark(rows[0])};
+        if(rows.Length==0||rows[0]=="尚未测速")return T("prompt","选择测试类型，然后开始测速。");
+        string state=rows[0] switch {"running"=>T("running","测速中…"),"complete"=>T("complete","测速完成"),"failed"=>T("failed","测速未全部完成"),"cancelled"=>T("cancelled","测速已停止"),_=>FormatBenchmark(rows[0],ui)};
         var lines=new List<string>{state};
         var samples=new List<(string Link,string Direction,long Bytes,long Ms,int Error)>();
         foreach(string row in rows.Skip(1)) {
             string[] fields=row.Split(',');
             if(fields.Length==9&&fields[0]=="gallery") {
-                if(!fields.Skip(2).All(x=>uint.TryParse(x,out _))||uint.Parse(fields[2])>8){lines.Add("样本数据无效，请查看详细数据。");continue;}
+                if(!fields.Skip(2).All(x=>uint.TryParse(x,out _))||uint.Parse(fields[2])>8){lines.Add(T("invalid_sample","样本数据无效，请查看详细数据。"));continue;}
                 uint bytes=uint.Parse(fields[3]),ms=uint.Parse(fields[4]);
-                lines.Add($"图库写卡 · {fields[1]} · {fields[2]}/8 个样本");
-                if(ms>0)lines.Add($"{bytes*1000.0/ms/1024:F1} KiB/s   {bytes/1048576.0:F2} MiB / {ms/1000.0:F2} 秒");
-                if(fields[8]!="0")lines.Add($"错误状态 {fields[8]}，请查看详细数据。");
+                lines.Add(T("gallery",$"图库写卡 · {fields[1]} · {fields[2]}/8 个样本",fields[1],fields[2]));
+                if(ms>0)lines.Add(T("rate",$"{bytes*1000.0/ms/1024:F1} KiB/s   {bytes/1048576.0:F2} MiB / {ms/1000.0:F2} 秒",N(bytes*1000.0/ms/1024,"F1"),N(bytes/1048576.0,"F2"),N(ms/1000.0,"F2")));
+                if(fields[8]!="0")lines.Add(T("error",$"错误状态 {fields[8]}，请查看详细数据。",fields[8]));
             } else if(fields.Length>=6&&fields[0] is "USB" or "Wi-Fi" or "BLE"&&fields[1] is "up" or "down"&&
                 long.TryParse(fields[3],out long bytes)&&bytes>=0&&long.TryParse(fields[4],out long ms)&&ms>=0&&int.TryParse(fields[5],out int error))
                 samples.Add((fields[0],fields[1],bytes,ms,error));
@@ -41,56 +43,58 @@ internal sealed partial class Tab5Service
             var rates=new List<string>();
             foreach(string direction in new[]{"up","down"}) {
                 var valid=link.Where(x=>x.Direction==direction&&x.Error==0&&x.Bytes>0&&x.Ms>0).ToArray();
-                if(valid.Length>0)rates.Add($"{(direction=="up"?"上传":"下载")} {valid.Sum(x=>(double)x.Bytes)*1000/valid.Sum(x=>(double)x.Ms)/1024:F1} KiB/s");
+                if(valid.Length>0)rates.Add(T("direction_rate",$"{(direction=="up"?"上传":"下载")} {valid.Sum(x=>(double)x.Bytes)*1000/valid.Sum(x=>(double)x.Ms)/1024:F1} KiB/s",T(direction=="up"?"up":"down",direction=="up"?"上传":"下载"),N(valid.Sum(x=>(double)x.Bytes)*1000/valid.Sum(x=>(double)x.Ms)/1024,"F1")));
             }
             if(rates.Count>0)lines.Add(link.Key+"   "+string.Join("   ",rates));
         }
-        int failures=samples.Count(x=>x.Error!=0);if(failures>0)lines.Add($"{failures} 个样本失败，请查看详细数据。");
+        int failures=samples.Count(x=>x.Error!=0);if(failures>0)lines.Add(T("failures",$"{failures} 个样本失败，请查看详细数据。",failures));
         return string.Join(Environment.NewLine,lines);
     }
-    internal static string FormatBenchmark(string result) {
+    internal static string FormatBenchmark(string result,bool ui=false) {
+        string T(string key,string legacy,params object?[] args)=>ui?UiText.Format("benchmark."+key,args):legacy;
+        static string N(double value,string format)=>value.ToString(format,System.Globalization.CultureInfo.InvariantCulture);
         string[] rows=result.Split(';',StringSplitOptions.RemoveEmptyEntries);
-        if(rows.Length==0)return "尚未测速";
-        var lines=new List<string>{rows[0] switch {"running"=>"测速中（仅统计有效数据）", "complete"=>"已完成可用通道测速", "cancelled"=>"已停止", "failed"=>"测速未全部完成", "unavailable"=>"当前模式没有可测速的连接",
-            "failed:isolation_mode"=>"暂停 Wi-Fi 的预检需要仅蓝牙模式，并保留 USB 连接。",
-            "failed:isolation_busy"=>"Wi-Fi 正在恢复，请稍后重试。",
-            "failed:isolation_prepare"=>"未确认 Wi-Fi 已暂停，本次未开始传输。",
-            "failed:isolation_restore"=>"Wi-Fi 恢复尚未确认，请检查连接与网络。",
+        if(rows.Length==0)return T("not_tested","尚未测速");
+        var lines=new List<string>{rows[0] switch {"running"=>T("running_detail","测速中（仅统计有效数据）"), "complete"=>T("complete_detail","已完成可用通道测速"), "cancelled"=>T("cancelled_detail","已停止"), "failed"=>T("failed","测速未全部完成"), "unavailable"=>T("unavailable","当前模式没有可测速的连接"),
+            "failed:isolation_mode"=>T("isolation_mode","暂停 Wi-Fi 的预检需要仅蓝牙模式，并保留 USB 连接。"),
+            "failed:isolation_busy"=>T("isolation_busy","Wi-Fi 正在恢复，请稍后重试。"),
+            "failed:isolation_prepare"=>T("isolation_prepare","未确认 Wi-Fi 已暂停，本次未开始传输。"),
+            "failed:isolation_restore"=>T("isolation_restore","Wi-Fi 恢复尚未确认，请检查连接与网络。"),
             _=>rows[0]}};
         foreach(string row in rows.Skip(1)) {
             var fields=row.Split(',');
-            if(fields.Length==3&&fields[0]=="image") {lines.Add($"完整固件 SHA-256：{fields[1]}；{fields[2]} 字节");continue;}
+            if(fields.Length==3&&fields[0]=="image") {lines.Add(T("image",$"完整固件 SHA-256：{fields[1]}；{fields[2]} 字节",fields[1],fields[2]));continue;}
             if(fields.Length==9&&fields[0]=="gallery"&&fields.Skip(2).All(x=>long.TryParse(x,out _))) {
                 long bytes=long.Parse(fields[3]),elapsed=long.Parse(fields[4]);
-                lines.Add($"图库 → TF 卡 · {fields[1]} · 完成 {fields[2]}/8 个样本");
-                lines.Add($"实际接收 {bytes/1048576.0:F2} MiB · 总耗时 {elapsed/1000.0:F2} 秒 · {(elapsed>0?bytes*1000.0/elapsed/1024:0):F1} KiB/s");
-                lines.Add($"接收阶段 {long.Parse(fields[5])/1000.0:F2} 秒 · 写卡 {long.Parse(fields[6])/1000.0:F2} 秒 · 写卡期间收到数据 {fields[7]} 次");
-                lines.Add("耗时包含实际样本校验与落盘；接收与写卡有重叠，两项时间不能相加。原图库保留。");
-                if(fields[8]!="0")lines.Add($"错误状态：{fields[8]}");
+                lines.Add(T("gallery_detail",$"图库 → TF 卡 · {fields[1]} · 完成 {fields[2]}/8 个样本",fields[1],fields[2]));
+                lines.Add(T("gallery_rate",$"实际接收 {bytes/1048576.0:F2} MiB · 总耗时 {elapsed/1000.0:F2} 秒 · {(elapsed>0?bytes*1000.0/elapsed/1024:0):F1} KiB/s",N(bytes/1048576.0,"F2"),N(elapsed/1000.0,"F2"),N(elapsed>0?bytes*1000.0/elapsed/1024:0,"F1")));
+                lines.Add(T("gallery_phases",$"接收阶段 {long.Parse(fields[5])/1000.0:F2} 秒 · 写卡 {long.Parse(fields[6])/1000.0:F2} 秒 · 写卡期间收到数据 {fields[7]} 次",N(long.Parse(fields[5])/1000.0,"F2"),N(long.Parse(fields[6])/1000.0,"F2"),fields[7]));
+                lines.Add(T("gallery_overlap","耗时包含实际样本校验与落盘；接收与写卡有重叠，两项时间不能相加。原图库保留。"));
+                if(fields[8]!="0")lines.Add(T("error_code",$"错误状态：{fields[8]}",fields[8]));
                 continue;
             }
             if(fields[0] is "gallery_io" or "gallery_rpc" or "gallery_rx" or "usb_rx") {
                 int expected=fields[0] switch {"gallery_io"=>9,"gallery_rpc"=>6,"gallery_rx"=>5,_=>12};
-                if(fields.Length!=expected||!fields.Skip(1).All(x=>uint.TryParse(x,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out _))){lines.Add("分段耗时数据无效");continue;}
+                if(fields.Length!=expected||!fields.Skip(1).All(x=>uint.TryParse(x,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out _))){lines.Add(T("invalid_phases","分段耗时数据无效"));continue;}
                 if(expected==9) {
-                    lines.Add($"读卡 {fields[3]} ms / {uint.Parse(fields[1])/1048576.0:F2} MiB · 写卡 {fields[4]} ms / {uint.Parse(fields[2])/1048576.0:F2} MiB · 落盘 {fields[5]} ms（{fields[6]} 次）");
-                    lines.Add($"对齐批量读写 {uint.Parse(fields[7])/1048576.0:F2} MiB · 边缘读写 {fields[8]} B");
-                } else if(expected==6) lines.Add($"请求编码 {fields[1]} ms · 传输及服务等待 {fields[2]} ms · 解密解码 {fields[3]} ms · 等待写卡 {fields[4]} ms（流式传输） · {fields[5]} 次请求");
-                else if(expected==5) lines.Add($"网络批量读取 {fields[1]} ms · 等待接收数据 {fields[2]} ms · 并行接收 {fields[3]} 次 · 缓冲最高 {uint.Parse(fields[4])/1024.0:F1} KiB");
+                    lines.Add(T("io",$"读卡 {fields[3]} ms / {uint.Parse(fields[1])/1048576.0:F2} MiB · 写卡 {fields[4]} ms / {uint.Parse(fields[2])/1048576.0:F2} MiB · 落盘 {fields[5]} ms（{fields[6]} 次）",fields[3],N(uint.Parse(fields[1])/1048576.0,"F2"),fields[4],N(uint.Parse(fields[2])/1048576.0,"F2"),fields[5],fields[6]));
+                    lines.Add(T("aligned",$"对齐批量读写 {uint.Parse(fields[7])/1048576.0:F2} MiB · 边缘读写 {fields[8]} B",N(uint.Parse(fields[7])/1048576.0,"F2"),fields[8]));
+                } else if(expected==6) lines.Add(T("rpc",$"请求编码 {fields[1]} ms · 传输及服务等待 {fields[2]} ms · 解密解码 {fields[3]} ms · 等待写卡 {fields[4]} ms（流式传输） · {fields[5]} 次请求",fields[1],fields[2],fields[3],fields[4],fields[5]));
+                else if(expected==5) lines.Add(T("rx",$"网络批量读取 {fields[1]} ms · 等待接收数据 {fields[2]} ms · 并行接收 {fields[3]} 次 · 缓冲最高 {uint.Parse(fields[4])/1024.0:F1} KiB",fields[1],fields[2],fields[3],N(uint.Parse(fields[4])/1024.0,"F1")));
                 else {
                     string wake=uint.Parse(fields[7])<=180_000_000?fields[7]+" μs":"--";
-                    lines.Add($"USB 收包 {uint.Parse(fields[1])/1024.0:F1} KiB · 缓冲读取 {fields[4]} ms · 数据复制 {fields[5]} ms · 接收唤醒最长 {wake}");
+                    lines.Add(T("usb_rx",$"USB 收包 {uint.Parse(fields[1])/1024.0:F1} KiB · 缓冲读取 {fields[4]} ms · 数据复制 {fields[5]} ms · 接收唤醒最长 {wake}",N(uint.Parse(fields[1])/1024.0,"F1"),fields[4],fields[5],wake));
                 }
                 continue;
             }
             if(fields.Length>=4) {
-                string direction=fields[1]=="up"?"上传":"下载";
+                string direction=T(fields[1]=="up"?"up":"down",fields[1]=="up"?"上传":"下载");
                 if(fields.Length>=6&&long.TryParse(fields[3],out long bytes)&&long.TryParse(fields[4],out long ms)) {
-                    lines.Add($"{fields[0]} {direction} 第 {fields[2]} 次：{bytes/1024.0:F0} KiB，{ms/1000.0:F2} 秒，{(ms>0?bytes*1000.0/ms/1024:0):F1} KiB/s"+(fields[5]=="0"?"":$"，失败代码 {fields[5]}"));
-                    if(fields.Length==15)lines.Add($"  编码 {fields[7]} ms · 传输等待 {fields[8]} ms · 解码 {fields[9]} ms；内部内存最低 {fields[12]} B，最大连续块最低 {fields[14]} B");
+                    lines.Add(T("sample",$"{fields[0]} {direction} 第 {fields[2]} 次：{bytes/1024.0:F0} KiB，{ms/1000.0:F2} 秒，{(ms>0?bytes*1000.0/ms/1024:0):F1} KiB/s",fields[0],direction,fields[2],N(bytes/1024.0,"F0"),N(ms/1000.0,"F2"),N(ms>0?bytes*1000.0/ms/1024:0,"F1"))+(fields[5]=="0"?"":T("sample_failure",$"，失败代码 {fields[5]}",fields[5])));
+                    if(fields.Length==15)lines.Add(T("sample_memory",$"  编码 {fields[7]} ms · 传输等待 {fields[8]} ms · 解码 {fields[9]} ms；内部内存最低 {fields[12]} B，最大连续块最低 {fields[14]} B",fields[7],fields[8],fields[9],fields[12],fields[14]));
                 }
-                else lines.Add($"{fields[0]} {direction} 第 {fields[2]} 次：{fields[3]} 字节");
-            } else lines.Add(row switch {"starting"=>"正在准备…","wifi_pause"=>"正在临时暂停 Wi-Fi…","wifi_restore"=>"正在恢复 Wi-Fi…",_=>row});
+                else lines.Add(T("sample_bytes",$"{fields[0]} {direction} 第 {fields[2]} 次：{fields[3]} 字节",fields[0],direction,fields[2],fields[3]));
+            } else lines.Add(row switch {"starting"=>T("starting","正在准备…"),"wifi_pause"=>T("wifi_pause","正在临时暂停 Wi-Fi…"),"wifi_restore"=>T("wifi_restore","正在恢复 Wi-Fi…"),_=>row});
         }
         return string.Join(Environment.NewLine,lines);
     }

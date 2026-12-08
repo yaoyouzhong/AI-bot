@@ -66,7 +66,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     internal void OpenTab5Connection() {var tab=_devices.Snapshot.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Tab5&&d.Enabled);if(tab is null)ShowDevices();else HandleDeviceAction(tab.Id,"tab5");}
     internal void OpenDevices()=>ShowDevices();
     internal void OfferTab5Ota(string path) {
-        if(_tab5 is null||!_tab5.HasPairedDevice)throw new InvalidOperationException("请先配对 TAB5。");
+        if(_tab5 is null||!_tab5.HasPairedDevice)throw new InvalidOperationException(UiText.Get("tray.pair_first"));
         _tab5.OfferOta(path);
         Console.WriteLine("TAB5_OTA_OFFER_READY installation_not_started");
     }
@@ -110,10 +110,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _icon = new NotifyIcon
         {
             Icon = AppIcon.Load(),
-            Text = _devices.Snapshot.Devices.Any(d=>d.Kind==HardwareKind.Esp8266&&d.Enabled)?"AI-bot｜单击预览，右键管理设备":"AI-bot｜单击打开设备中心",
+            Text = _devices.Snapshot.Devices.Any(d=>d.Kind==HardwareKind.Esp8266&&d.Enabled)?UiText.Get("tray.tip_preview"):UiText.Get("tray.tip_center"),
             ContextMenuStrip = menu,
             Visible = true
         };
+        UiText.Bind(_icon,icon=>icon.Text=UiText.Get(_devices.Snapshot.Devices.Any(d=>d.Kind==HardwareKind.Esp8266&&d.Enabled)?"tray.tip_preview":"tray.tip_center"),"tooltip");
         _icon.MouseUp += (_, e) => {
             if(e.Button!=MouseButtons.Left)return;
             var esp=_devices.Snapshot.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Esp8266&&d.Enabled);
@@ -145,7 +146,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _healthSession=health.Session;_healthSequence=health.Sequence;
                 var alerts=health.Alerts.Where(a=>!a.HandledExternally).ToArray();
                 if(alerts.Length>0)Notify("health",health.Session+":"+health.Sequence,
-                    "系统监控："+string.Join(" · ",alerts.Select(a=>a.Title).Distinct().Take(2)),
+                    UiText.Format("tray.health",string.Join(" · ",alerts.Select(a=>a.Title).Distinct().Take(2))),
                     string.Join(" · ",alerts.Select(a=>a.ShortAdvice).Where(s=>s.Length>0).Distinct().Take(1)),
                     alerts.Any(a=>a.State=="error")?ToolTipIcon.Error:ToolTipIcon.Warning);
             }
@@ -196,7 +197,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch(Exception ex){_tab5Error=ex.Message;}
         _flashActions.Enqueue(async ()=> {
             try{if(_tab5Error is not null)throw new InvalidOperationException(_tab5Error);}
-            catch(Exception ex){_tab5Error=ex.Message;MessageBox.Show(ex.Message,"设备服务未启动");ShowDevices();}
+            catch(Exception ex){_tab5Error=ex.Message;MessageBox.Show(ex.Message,UiText.Get("tray.service_failed"));ShowDevices();}
             if(_devices.Snapshot.Devices.Length==0||_devices.Snapshot.LegacyDecisionPending)ShowDevices();
             var token=_shutdown.Token;
             await RequestStartupWeatherLocationAsync();
@@ -236,7 +237,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _icon.ContextMenuStrip=DeviceCenterMenu.Build(_devices.Snapshot,HandleDeviceAction,HandleMenuAction);
         RefreshUpdateEntry();
         _icon.Text=_devices.Snapshot.Devices.Any(d=>d.Kind==HardwareKind.Esp8266&&d.Enabled)
-            ?"AI-bot｜单击预览，右键管理设备":"AI-bot｜单击打开设备中心";
+            ?UiText.Get("tray.tip_preview"):UiText.Get("tray.tip_center");
         old?.Dispose();
         _center?.Reload();
     }
@@ -250,18 +251,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if(!_exiting&&_center is { IsDisposed:false })_center.SetAvailableUpdates(AvailableUpdateCount());
     }
     private async void AddDevice() {
-        if(_changingDevices){MessageBox.Show(SettingsWindow.DialogOwner(_center),"正在更新设备，请稍候再试。","添加设备");return;}
+        if(_changingDevices){MessageBox.Show(SettingsWindow.DialogOwner(_center),UiText.Get("tray.updating_retry"),UiText.Get("tray.add"));return;}
         _changingDevices=true;
         try{
         using var dialog=new AddDeviceForm(_devices.Snapshot);
         if(dialog.ShowDialog(SettingsWindow.DialogOwner(_center))!=DialogResult.OK||dialog.Added is not {} device)return;
         try{_devices.Add(device);await _services.ApplyAsync(_devices.Snapshot);await UpdateDemandAsync();RebuildMenu();if(_center is {IsDisposed:false})_center.SelectDevice(device.Id);}
-        catch(Exception ex){_devices.Remove(device.Id);await _services.ApplyAsync(_devices.Snapshot);MessageBox.Show(ex.Message,"设备添加未完成");RebuildMenu();return;}
+        catch(Exception ex){_devices.Remove(device.Id);await _services.ApplyAsync(_devices.Snapshot);MessageBox.Show(ex.Message,UiText.Get("tray.add_failed"));RebuildMenu();return;}
         if(device.Kind==HardwareKind.Tab5)Tab5VoicePermission.OfferAtStartup(_tab5?.HasPairedDevice==true,_center,_shutdown.Token);
-        }catch(Exception ex){MessageBox.Show(ex.Message,"添加设备未完成");}finally{_changingDevices=false;}
+        }catch(Exception ex){MessageBox.Show(ex.Message,UiText.Get("tray.add_incomplete"));}finally{_changingDevices=false;}
     }
     private async Task ChangeDeviceAsync(RegisteredDevice device,bool remove) {
-        if(_changingDevices||(device.Kind==HardwareKind.Esp8266?(_deviceOperationBusy||_serial.FlashBusy):_tab5?.Busy==true))throw new InvalidOperationException("设备正在处理操作，请结束录音、升级或安装后再试。");
+        if(_changingDevices||(device.Kind==HardwareKind.Esp8266?(_deviceOperationBusy||_serial.FlashBusy):_tab5?.Busy==true))throw new InvalidOperationException(UiText.Get("tray.operation_busy"));
         _changingDevices=true;var previous=_devices.Snapshot;
         try {
             CloseDeviceWindows(device.Id);
@@ -277,7 +278,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if(_devices.Snapshot.Devices.Any(d=>d.Id==id&&d.Kind==HardwareKind.Tab5)&&_tab5?.VoiceSettingsWindow is {} voice)windows.Add(voice);
         foreach(var form in windows.Distinct()) {
             if(form.IsDisposed)continue;form.Close();
-            if(!form.IsDisposed&&form.Visible)throw new InvalidOperationException("设备窗口有未保存内容或正在处理操作，请完成后再试。");
+            if(!form.IsDisposed&&form.Visible)throw new InvalidOperationException(UiText.Get("tray.draft_busy"));
             form.Dispose();
         }
         _deviceWindows.Remove(id);
@@ -289,14 +290,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
     private async void HandleDeviceAction(string id,string action) {
         try {
-            if(_changingDevices)throw new InvalidOperationException("正在更新设备，请稍候。");
+            if(_changingDevices)throw new InvalidOperationException(UiText.Get("tray.updating"));
             if(action=="open-device"){
-                if(!_devices.Snapshot.Devices.Any(d=>d.Id==id))throw new InvalidOperationException("设备已移除。");
+                if(!_devices.Snapshot.Devices.Any(d=>d.Id==id))throw new InvalidOperationException(UiText.Get("tray.removed"));
                 ShowDevices();_center!.SelectDevice(id);return;
             }
             if(action=="dismiss-legacy"){_devices.DismissLegacy();RebuildMenu();return;}
             if(action=="migrate-legacy") {
-                if(MessageBox.Show("沿用原 ESP8266 小屏配置？旧协议采用兼容绑定，连接后核实设备信息。","导入原小屏",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+                if(MessageBox.Show(UiText.Get("tray.legacy_body"),UiText.Get("tray.legacy_title"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
                 _devices.Add(DeviceRegistryStore.Create(HardwareKind.Esp8266,"ESP8266 小屏",null));await _services.ApplyAsync(_devices.Snapshot);await UpdateDemandAsync();RebuildMenu();return;
             }
             if(action is "renamed" or "data-changed"){
@@ -307,7 +308,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 }
                 await UpdateDemandAsync();RebuildMenu();return;
             }
-            var current=_devices.Snapshot.Devices.SingleOrDefault(d=>d.Id==id)??throw new InvalidOperationException("设备已移除。");
+            var current=_devices.Snapshot.Devices.SingleOrDefault(d=>d.Id==id)??throw new InvalidOperationException(UiText.Get("tray.removed"));
             var d=DeviceCapabilities.Require(_devices.Snapshot,id,action,_services.View(current).Online);
             if(action.StartsWith("mode:")){SelectDisplayMode(action[5..]);await UpdateDemandAsync();return;}
             if(action.StartsWith("animation:")){MigratedWeather.WeatherMonitor.Animation=action[10..];return;}
@@ -319,7 +320,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     using(var form=DeviceWindow(d,new GalleryBrowserForm(),UiText.Get("gallery.browser"),"gallery.browser"))await ShowPanelAsync(panelKey,form);
                     RefreshUpdateEntry();break;
                 case "tab5-display":
-                    if(_tab5 is null)throw new InvalidOperationException("TAB5 连接服务未启动。");
+                    if(_tab5 is null)throw new InvalidOperationException(UiText.Get("tray.tab5_service"));
                     using(var form=DeviceWindow(d,new Tab5DisplaySettingsForm(_tab5.DisplaySettingsAsync),UiText.Get("display.title"),"display.title"))await ShowPanelAsync(panelKey,form);break;
                 case "task-pins":
                     using(var form=DeviceWindow(d,new Tab5TaskPinsForm(),UiText.Get("pins.title"),"pins.title"))await ShowPanelAsync(panelKey,form);break;
@@ -330,13 +331,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "data":
                     using(var form=DeviceWindow(d,new DeviceDataForm(_devices,d.Id),UiText.Get("data.title"),"data.title"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){await UpdateDemandAsync();RebuildMenu();}break;
                 case "upgrade-tab5":
-                    if(_tab5?.Busy==true)throw new InvalidOperationException("设备正在处理操作，请结束后再打开升级入口。");
+                    if(_tab5?.Busy==true)throw new InvalidOperationException(UiText.Get("tray.upgrade_busy"));
                     if(_tab5Form is not null&&!_tab5Form.IsDisposed){_tab5Form.ShowUpgrade();PresentPanel(panelKey,_tab5Form);break;}
                     goto case "tab5";
                 case "tab5":
-                    if(_tab5 is null)throw new InvalidOperationException(_services.Error??"设备连接服务未启动，请停用后重新启用。");
-                    if(_tab5Form is null||_tab5Form.IsDisposed)_tab5Form=DeviceWindow(d,new Tab5ConnectionForm(_tab5,showUpgrade:action=="upgrade-tab5"),"连接设置");PresentPanel(panelKey,_tab5Form);break;
-                case "voice": if(_tab5 is null)throw new InvalidOperationException("设备未连接到桥接服务。");_tab5.ShowVoiceSettings(PanelOwner());break;
+                    if(_tab5 is null)throw new InvalidOperationException(_services.Error??UiText.Get("tray.service_restart"));
+                    if(_tab5Form is null||_tab5Form.IsDisposed)_tab5Form=DeviceWindow(d,new Tab5ConnectionForm(_tab5,showUpgrade:action=="upgrade-tab5"),UiText.Get("tray.connection"),"tray.connection");PresentPanel(panelKey,_tab5Form);break;
+                case "voice": if(_tab5 is null)throw new InvalidOperationException(UiText.Get("tray.not_connected"));_tab5.ShowVoiceSettings(PanelOwner());break;
                 case "birthday-settings": using(var form=DeviceWindow(d,new BirthdaySettingsForm(),UiText.Get("birthday.title"),"birthday.title"))await ShowPanelAsync(panelKey,form);break;
                 case "legacy-settings":
                     using(var form=DeviceWindow(d,new LegacyDeviceSettingsForm(_serial,d.ConnectionMode,
@@ -358,20 +359,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
                      }),UiText.Get("display.title"),"display.title"))await ShowPanelAsync(panelKey,form);break;
                 case "mirror":
                     if(d.Kind==HardwareKind.Tab5) {
-                        if(_tab5 is null)throw new InvalidOperationException("设备未连接到桥接服务。");
+                        if(_tab5 is null)throw new InvalidOperationException(UiText.Get("tray.not_connected"));
                         if(_tab5Preview is null||_tab5Preview.IsDisposed)_tab5Preview=DeviceWindow(d,new Tab5ScreenPreviewForm(_tab5,()=>_devices.Snapshot.Devices.Any(current=>current.Id==d.Id&&current.Enabled)),UiText.Get("preview.title"),"preview.title");
                         _tab5Preview.Restart();SettingsWindow.Present(_tab5Preview);break;
                     }
-                    if(_mirror is null||_mirror.IsDisposed)_mirror=DeviceWindow(d,new MirrorForm(_runtime.Capture,()=>_selectedMode,Mode,_serial.SendBrightness,()=>Task.Run(_serial.ReadDeviceInfo)),"设备镜像");_mirror.ShowAtTray();break;
+                    if(_mirror is null||_mirror.IsDisposed)_mirror=DeviceWindow(d,new MirrorForm(_runtime.Capture,()=>_selectedMode,Mode,_serial.SendBrightness,()=>Task.Run(_serial.ReadDeviceInfo)),UiText.Get("tray.mirror"),"tray.mirror");_mirror.ShowAtTray();break;
                 case "appearance": await ShowAppearanceAsync(d);break;
                 case "pet-gallery":
                     if(_petGallery is null||_petGallery.IsDisposed)_petGallery=DeviceWindow(d,new PetGalleryForm(mode=>Mode(mode)),UiText.Get("petgallery.assets"),"petgallery.assets");PresentPanel(panelKey,_petGallery);break;
-                case "flash": using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity),"手动刷机"))await ShowPanelAsync(panelKey,form);break;
+                case "flash": using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity),UiText.Get("tray.flash"),"tray.flash"))await ShowPanelAsync(panelKey,form);break;
                 case "info": await ManageDeviceAsync(false);break;
                 case "reset": await ManageDeviceAsync(true);break;
                 case "fallback": await TestFallbackAsync();break;
             }
-        }catch(Exception ex){MessageBox.Show(ex.Message,"设备操作未完成");}
+        }catch(Exception ex){MessageBox.Show(ex.Message,UiText.Get("tray.operation_failed"));}
     }
 
     private async Task ShowAppearanceAsync(RegisteredDevice device) {
@@ -414,12 +415,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "exit": ExitThread();break;
                 default: ShowDevices();break;
             }
-        }catch(Exception ex){MessageBox.Show(ex.Message,"桥接操作未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+        }catch(Exception ex){MessageBox.Show(ex.Message,UiText.Get("tray.bridge_failed"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}
     }
 
     private async Task ChangeStartupAsync(bool enabled)
     {
-        if(_startupBusy)throw new InvalidOperationException("开机启动设置正在保存，请稍候。");
+        if(_startupBusy)throw new InvalidOperationException(UiText.Get("tray.startup_busy"));
         _startupBusy=true;
         try{await Task.Run(()=>StartupRegistration.SetEnabled(enabled));}
         finally{_startupBusy=false;}
@@ -434,7 +435,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         if (!_services.EspEnabled||!DisplayModes.IsValid(mode)) return false;
         if (!DisplayModes.TrySelect(mode,out var policy,out var error))
-        { MessageBox.Show(error, "显示模式"); return false; }
+        { MessageBox.Show(error, UiText.Get("tray.display_mode")); return false; }
         _selectedMode = mode;
         _automaticScreenSaver = false;
         _temporaryWakeUntil = null;
@@ -442,7 +443,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         PublishDisplayPolicy();
         if (!_serial.SendDisplayMode(mode))
         {
-            MessageBox.Show("显示选择已保存，将通过可用连接应用；USB 当前未连接或正在回退测试。", "AI-bot",
+            MessageBox.Show(UiText.Get("tray.display_saved"), "AI-bot",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         return true;
@@ -519,17 +520,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _statusForm=new BridgeStatusForm(()=>BridgeStatusView.Capture(_devices.Snapshot,_services.View,_runtime.Capture(),_demand,_services.Error,_services.Health),ReconnectDeviceAsync,path=>_services.ExportDiagnostics(path,_devices.Snapshot));
         PresentPanel("common:status",_statusForm);
     }
-    private UpdateDevice[] UpdateDevices()=>[new("bridge","电脑端 AI-bot",Application.ProductVersion.Split('+')[0],"运行中",true,"bridge","打开安装程序"),.._devices.Snapshot.Devices.Select(d=>{
+    private UpdateDevice[] UpdateDevices()=>[new("bridge",UiText.Get("tray.update_bridge"),Application.ProductVersion.Split('+')[0],UiText.Get("tray.running"),true,"bridge",UiText.Get("tray.open_installer")),.._devices.Snapshot.Devices.Select(d=>{
         return UpdateDevice.From(d,_services.View(d));
     })];
     private PreparedUpdate? _installAfterExit;
 
     private async Task<bool> InstallUpdateAsync(UpdateDevice target,PreparedUpdate prepared) {
         prepared.VerifyUnchanged();
-        if(_changingDevices||(target.Component=="bridge"?(_deviceOperationBusy||_services.Busy):target.Component=="esp8266"?(_deviceOperationBusy||_serial.FlashBusy):_tab5?.Busy==true))throw new InvalidOperationException("请先结束正在进行的设备操作。");
+        if(_changingDevices||(target.Component=="bridge"?(_deviceOperationBusy||_services.Busy):target.Component=="esp8266"?(_deviceOperationBusy||_serial.FlashBusy):_tab5?.Busy==true))throw new InvalidOperationException(UiText.Get("tray.finish_operation"));
         var current=UpdateDevices().SingleOrDefault(d=>d.Id==target.Id);
         if(!UpdateService.SameTarget(target,current,prepared.Release))
-            throw new InvalidOperationException("设备或版本已改变，请重新检查更新。");
+            throw new InvalidOperationException(UiText.Get("tray.changed"));
         if(target.Component=="bridge") {
             string executable=Application.ExecutablePath;
             if(!DesktopUpdate.IsInstalled(executable)) {
@@ -543,21 +544,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         var device=_devices.Snapshot.Devices.Single(d=>d.Id==target.Id);
         if(target.Component=="tab5") {
-            if(_tab5 is null||!_tab5.HasPairedDevice||prepared.Tab5 is null)throw new InvalidOperationException("请先连接并配对 TAB5。");
-            if(_tab5Form is not null&&!_tab5Form.IsDisposed){_tab5Form.Close();if(!_tab5Form.IsDisposed&&_tab5Form.Visible)throw new InvalidOperationException("请先结束 TAB5 窗口中的操作。");}
+            if(_tab5 is null||!_tab5.HasPairedDevice||prepared.Tab5 is null)throw new InvalidOperationException(UiText.Get("tray.pair_connect"));
+            if(_tab5Form is not null&&!_tab5Form.IsDisposed){_tab5Form.Close();if(!_tab5Form.IsDisposed&&_tab5Form.Visible)throw new InvalidOperationException(UiText.Get("tray.tab5_window_busy"));}
             _tab5.OfferOta(prepared.Tab5);
-            _tab5Form=DeviceWindow(device,new Tab5ConnectionForm(_tab5,loadNetworks:false,showUpgrade:true),"连接设置");PresentPanel("device:"+device.Id+":tab5",_tab5Form);
+            _tab5Form=DeviceWindow(device,new Tab5ConnectionForm(_tab5,loadNetworks:false,showUpgrade:true),UiText.Get("tray.connection"),"tray.connection");PresentPanel("device:"+device.Id+":tab5",_tab5Form);
             if(Tab5Service.SupportsRemoteOta(target.Version))
                 await _tab5.StartOtaAsync(_shutdown.Token);
         } else {
             if(UpdateService.IsLegacyEsp(target)&&MessageBox.Show(_updatesForm,
-                $"小屏固件未上报版本，无法判断 {prepared.Release.Version} 是否比当前版本更新，也可能是同版本或更旧版本。\n\n继续后将打开 USB 刷机工具，先完整备份，再由你点击开始刷机。是否继续？",
-                "手动准备小屏升级",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)throw new OperationCanceledException();
+                UiText.Format("tray.prepare_esp_body",prepared.Release.Version),
+                UiText.Get("tray.prepare_esp_title"),MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)throw new OperationCanceledException();
             if(!UpdateService.SameTarget(target,UpdateDevices().SingleOrDefault(d=>d.Id==target.Id),prepared.Release))
-                throw new InvalidOperationException("设备或版本已改变，请重新检查更新。");
+                throw new InvalidOperationException(UiText.Get("tray.changed"));
             _deviceOperationBusy=true;
-            try{string key="device:"+device.Id+":flash";if(_panels.Activate(key))throw new InvalidOperationException("请先关闭已有的小屏升级窗口，再准备此更新包。");using var form=DeviceWindow(device,new FirmwareFlashForm(preferredPort:_serial.PortName,preparedFirmware:prepared.File,bridgeRunning:true,expectedUsbIdentity:device.UsbIdentity,
-                startAutomatically:!UpdateService.IsLegacyEsp(target)&&target.Online&&_serial.PortName is not null&&device.UsbIdentity is not null),"固件升级");await ShowPanelAsync(key,form);}
+            try{string key="device:"+device.Id+":flash";if(_panels.Activate(key))throw new InvalidOperationException(UiText.Get("tray.close_upgrade"));using var form=DeviceWindow(device,new FirmwareFlashForm(preferredPort:_serial.PortName,preparedFirmware:prepared.File,bridgeRunning:true,expectedUsbIdentity:device.UsbIdentity,
+                startAutomatically:!UpdateService.IsLegacyEsp(target)&&target.Online&&_serial.PortName is not null&&device.UsbIdentity is not null),UiText.Get("tray.firmware_upgrade"),"tray.firmware_upgrade");await ShowPanelAsync(key,form);}
             finally{_deviceOperationBusy=false;}
         }
         return true;
@@ -580,10 +581,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _updateBalloonDevice=pending[0].Id;
             string description=pending.Length==1
                 ?$"{pending[0].Name}：{pending[0].Version} → {_updates.Available[pending[0].Component].Version}"
-                :$"{pending.Length} 项更新可用";
+                :UiText.Format("tray.update_count",pending.Length);
             _notifications.IgnoreUntrackedBalloon();
             _weatherBalloon=false;_healthBalloon=false;_updateBalloon=true;
-            _icon.ShowBalloonTip(10000,"AI-bot 有可用更新",description+"。点击查看更新。",ToolTipIcon.Info);
+            _icon.ShowBalloonTip(10000,UiText.Get("tray.updates_available"),UiText.Format("tray.update_hint",description),ToolTipIcon.Info);
         }catch(Exception ex) when(ex is HttpRequestException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or OperationCanceledException or KeyNotFoundException){
             // Query errors remain visible in the update center.
         }finally{_checkingUpdates=false;}
@@ -594,7 +595,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _updatesForm.FocusUpdate(deviceId);
     }
     private async Task ReconnectDeviceAsync(string id) {
-        if(_changingDevices||(_devices.Snapshot.Devices.SingleOrDefault(d=>d.Id==id)?.Kind==HardwareKind.Esp8266&&_deviceOperationBusy))throw new InvalidOperationException("设备操作尚未结束，请稍后重试。");
+        if(_changingDevices||(_devices.Snapshot.Devices.SingleOrDefault(d=>d.Id==id)?.Kind==HardwareKind.Esp8266&&_deviceOperationBusy))throw new InvalidOperationException(UiText.Get("tray.operation_pending"));
         _changingDevices=true;
         try {
             CloseDeviceWindows(id);
@@ -606,24 +607,24 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private async Task ManageDeviceAsync(bool reset)
     {
         if (_deviceOperationBusy) return;
-        if (reset && MessageBox.Show("将清除设备 Wi-Fi 配置并重启，之后需要重新配网。是否继续？",
-                "重置设备 Wi-Fi", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
+        if (reset && MessageBox.Show(UiText.Get("tray.reset_body"),
+                UiText.Get("tray.reset_title"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
         _deviceOperationBusy = true;
         try
         {
             var result = await Task.Run(() =>
             {
-                if (reset) { _serial.ResetDeviceWiFi(); return "设备已确认重置，即将重启。"; }
+                if (reset) { _serial.ResetDeviceWiFi(); return UiText.Get("tray.reset_ok"); }
                 return JsonSerializer.Serialize(_serial.ReadDeviceInfo(),
                     new JsonSerializerOptions(JsonDefaults.Options) { WriteIndented = true });
             });
-            if (!_shutdown.IsCancellationRequested) MessageBox.Show(result, "AI-bot USB 设备管理");
+            if (!_shutdown.IsCancellationRequested) MessageBox.Show(result, UiText.Get("tray.usb_admin"));
         }
         catch (Exception ex)
         {
             if (!_shutdown.IsCancellationRequested) MessageBox.Show(
-                "USB 操作未确认：" + ex.Message + (reset ? "\n设备可能已执行，请先观察设备；不会自动重试。" : ""), "AI-bot");
+                UiText.Format("tray.usb_unconfirmed",ex.Message,reset?UiText.Message("tray.usb_observe"):""), "AI-bot");
         }
         finally { _deviceOperationBusy = false; }
     }
@@ -631,21 +632,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private async Task TestFallbackAsync()
     {
         if(_devices.Snapshot.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Esp8266)?.ConnectionMode!=EspConnectionMode.Auto){
-            MessageBox.Show("请先在“连接设置”中选择“自动”，再检查 USB 与 Wi-Fi 自动切换。","连接诊断");return;
+            MessageBox.Show(UiText.Get("tray.fallback_auto"),UiText.Get("tray.connection_diagnostic"));return;
         }
         if (_deviceOperationBusy) return;
-        if (MessageBox.Show("保持 USB 插着。测试将暂停 USB 常规发送约 12 秒，LAN 服务继续运行，" +
-                "随后自动恢复。网络隔离时预期回退不通过。是否开始？", "Wi-Fi 回退测试",
+        if (MessageBox.Show(UiText.Get("tray.fallback_body"), UiText.Get("tray.fallback_title"),
                 MessageBoxButtons.OKCancel) != DialogResult.OK) return;
         _deviceOperationBusy = true;
         try
         {
             await Task.Run(() => WifiFallbackTest.RunAsync(_serial, _shutdown.Token));
-            if (!_shutdown.IsCancellationRequested) MessageBox.Show("Wi-Fi 回退与 USB 恢复均通过。", "AI-bot");
+            if (!_shutdown.IsCancellationRequested) MessageBox.Show(UiText.Get("tray.fallback_ok"), "AI-bot");
         }
         catch (Exception ex)
         {
-            if (!_shutdown.IsCancellationRequested) MessageBox.Show("测试未通过：" + ex.Message, "AI-bot");
+            if (!_shutdown.IsCancellationRequested) MessageBox.Show(UiText.Format("tray.test_failure",ex.Message), "AI-bot");
         }
         finally { _serial.ResumeTransmission(); _deviceOperationBusy = false; }
     }
@@ -707,8 +707,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         using var dialog = new OpenFileDialog
         {
-            Title = $"{owner ?? "通用桌宠"}：选择有明确许可说明的桌宠图片",
-            Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif",
+            Title = UiText.Format("tray.pet_picker",owner is null?UiText.Message("tray.pet_common"):owner),
+            Filter = UiText.Get("tray.pet_filter"),
             CheckFileExists = true,
             Multiselect = false
         };
@@ -725,12 +725,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show("桌宠资源保存失败：" + ex.Message, "AI-bot",
+            MessageBox.Show(UiText.Format("tray.pet_failure",ex.Message), "AI-bot",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         SelectDisplayMode(owner ?? "pet");
-        MessageBox.Show($"桌宠已保存（{animation!.Frames.Length} 帧），镜像立即使用；设备将在 USB 连接后同步。许可说明：{Path.GetFileName(licenseFile)}", "AI-bot",
+        MessageBox.Show(UiText.Format("tray.pet_saved",animation!.Frames.Length,Path.GetFileName(licenseFile)), "AI-bot",
             MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
@@ -741,7 +741,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if(!ClosePanels())return;
         if(update is not null) {
             try {DesktopUpdate.StartAfterExit(update,Application.ExecutablePath);}
-            catch(Exception ex){MessageBox.Show(_center,ex.Message,"升级未继续");return;}
+            catch(Exception ex){MessageBox.Show(_center,ex.Message,UiText.Get("tray.update_cancelled"));return;}
         }
         _exiting=true;
         _healthGuard?.BeginExit();

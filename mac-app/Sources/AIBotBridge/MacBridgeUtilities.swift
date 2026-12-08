@@ -20,19 +20,25 @@ enum MacLoginItem {
 
 final class MacInformationWindow: NSWindowController {
     private let text = MacBridgeSettingsStyle.label(""), capture: () -> String
+    private let content:UiText.Value?
+    private let presentationCapture:(()->UiText.Value)?
     private var timer: Timer?
-    init(_ title: String, titleKey: String? = nil, subtitle: String = "", live: Bool = false, width: CGFloat = 760, height: CGFloat = 620, actions: [NSButton] = [], capture: @escaping () -> String) {
-        self.capture = capture; super.init(window: MacBridgeSettingsStyle.window(title, width: width, height: height, minimumHeight: min(height,440)))
+    init(_ title: String, titleKey: String? = nil, subtitle: String = "", subtitleKey:String? = nil, live: Bool = false, width: CGFloat = 760, height: CGFloat = 620, actions: [NSButton] = [], content:UiText.Value? = nil, presentationCapture:(()->UiText.Value)? = nil, capture: @escaping () -> String) {
+        self.capture = capture;self.content=content;self.presentationCapture=presentationCapture; super.init(window: MacBridgeSettingsStyle.window(title, width: width, height: height, minimumHeight: min(height,440)))
         let page = MacBridgeSettingsPage()
-        if let titleKey { page.headingKey(titleKey); if let window { UiText.bind(window) { $0.title="AI-bot · "+UiText.get(titleKey) } } }
+        if let titleKey { page.headingKey(titleKey,subtitleKey:subtitleKey); if let window { UiText.bind(window) { $0.title="AI-bot · "+UiText.get(titleKey) } } }
         else { page.heading(title, subtitle: subtitle) }
         text.isSelectable = true; page.add(text)
         window?.contentView = MacBridgeSettingsShell(body: page, actions: actions)
-        UiText.bind(self,slot:"readout") { $0.refresh() }; if live { timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() } }
+        refresh(); if live { timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() } }
+    }
+    convenience init(_ title:UiText.Value,subtitle:UiText.Value? = nil,live:Bool = false,width:CGFloat = 760,height:CGFloat = 620,actions:[NSButton] = [],presentationCapture:(()->UiText.Value)? = nil,capture:@escaping () -> String) {
+        precondition(title.arguments.isEmpty && (subtitle?.arguments.isEmpty ?? true))
+        self.init(title.text,titleKey:title.key,subtitle:subtitle?.text ?? "",subtitleKey:subtitle?.key,live:live,width:width,height:height,actions:actions,presentationCapture:presentationCapture,capture:capture)
     }
     required init?(coder: NSCoder) { fatalError() }
     deinit { timer?.invalidate() }
-    private func refresh() { let value = capture(); if text.stringValue != value { text.stringValue = value } }
+    private func refresh() { if let presentationCapture { UiText.set(text,presentationCapture());return };if let content { UiText.set(text,content);return };let value = capture(); if text.stringValue != value { UiText.raw(text,value) } }
     func open() { refresh(); MacSettingsControls.open(self) }
 }
 

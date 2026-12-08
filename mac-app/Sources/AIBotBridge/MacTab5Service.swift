@@ -213,6 +213,17 @@ final class MacTab5Service {
         return ConnectionStatus(device: device, firmware: firmware ?? "未知", reportedFirmware: firmware, usb: usb, wifi: wifi,
                                 bluetooth: bleNote, discovery: discoveryNote, confirmation: confirmation)
     }
+    // Local UI projection only; no protocol or original diagnostic changes.
+    var connectionPresentation:UiText.Value {
+        lock.lock();defer{lock.unlock()}
+        let now=ProcessInfo.processInfo.systemUptime
+        let device:Any=pairing.map { "TAB5 · \($0.deviceId)" as Any } ?? UiText.text("tab5.connection.unpaired")
+        let version:Any=firmware.map { $0 as Any } ?? UiText.text("tab5.connection.unknown")
+        return UiText.text("tab5.connection.summary",device,version,
+            UiText.text(now-lastUSB < 8 ? "tab5.connection.online":"tab5.connection.offline"),
+            UiText.text(lanReady && now-lastWiFi < 8 ? "tab5.connection.online":"tab5.connection.offline"),
+            UiText.text(now-lastBLE < 8 ? "tab5.connection.online":"tab5.connection.offline"))
+    }
     var connectionSummary: String {
         let status = connectionStatus
         return "\(status.device)\nUSB：\(status.usb)\nWi-Fi：\(status.wifi)\n蓝牙：\(status.bluetooth)\n自动发现：\(status.discovery)\(status.confirmation)\n\(hostBindingSummary)"

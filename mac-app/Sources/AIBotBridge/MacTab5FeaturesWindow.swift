@@ -4,12 +4,12 @@ import UniformTypeIdentifiers
 
 final class MacTab5FeaturesWindow: NSWindowController, NSWindowDelegate {
     private let service: MacTab5Service
-    private let computer = NSButton(checkboxWithTitle: "允许 TAB5 调节音量、静音、锁屏和打开常用入口", target: nil, action: nil)
-    private let music = NSButton(checkboxWithTitle: "采集 Apple Music／Spotify 播放信息", target: nil, action: nil)
-    private let musicControl = NSButton(checkboxWithTitle: "允许 TAB5 控制音乐播放、暂停和切歌", target: nil, action: nil)
-    private let codex = NSButton(checkboxWithTitle: "允许 TAB5 查看 Codex 会话与公开回复、同步加密草稿", target: nil, action: nil)
-    private let send = NSButton(checkboxWithTitle: "允许在 TAB5 明确点击后发送或中断 Codex 任务", target: nil, action: nil)
-    private let desktop = NSButton(checkboxWithTitle: "允许快捷控制台打开并核对 Codex 桌面输入框", target: nil, action: nil)
+    private let computer = UiText.checkbox("features.allow_computer",target: nil, action: nil)
+    private let music = UiText.checkbox("features.collect_music",target: nil, action: nil)
+    private let musicControl = UiText.checkbox("features.allow_music",target: nil, action: nil)
+    private let codex = UiText.checkbox("features.allow_codex",target: nil, action: nil)
+    private let send = UiText.checkbox("features.allow_send",target: nil, action: nil)
+    private let desktop = UiText.checkbox("features.allow_desktop",target: nil, action: nil)
     private let launchers = NSPopUpButton()
     private let result = NSTextField(wrappingLabelWithString: "")
     private let codexState = NSTextField(wrappingLabelWithString: "")
@@ -17,78 +17,80 @@ final class MacTab5FeaturesWindow: NSWindowController, NSWindowDelegate {
     private let desktopState = NSTextField(wrappingLabelWithString: "")
     private let accessibilityState = NSTextField(wrappingLabelWithString: "")
     private let terminalPermissions = NSTextField(wrappingLabelWithString: "")
-    private let terminalSetup = NSButton(title: "设置会话权限…", target: nil, action: nil)
+    private let terminalSetup = UiText.button("features.terminal_setup",target: nil,action: nil)
     private let accessibilityTrusted: () -> Bool
+    private let permissionSummary: () -> String
+    private let preferences: UserDefaults
     private var timer: Timer?
     private var deliveryRecoveryBusy = false
     enum Section: Int { case computer, music, codex }
     private var sections: MacBridgeSettingsTabs!
-    init(service: MacTab5Service, focusSection: Section? = nil, accessibilityTrusted: @escaping () -> Bool = { AXIsProcessTrusted() }) {
+    init(service: MacTab5Service, focusSection: Section? = nil, accessibilityTrusted: @escaping () -> Bool = { AXIsProcessTrusted() }, permissionSummary:@escaping ()->String = MacClaudeWindowPermissions.summary, preferences:UserDefaults = .standard, watch:Bool = true) {
         self.service = service
-        self.accessibilityTrusted = accessibilityTrusted
-        let window = MacBridgeSettingsStyle.window("功能设置", height: 640)
+        self.accessibilityTrusted = accessibilityTrusted;self.permissionSummary=permissionSummary;self.preferences=preferences
+        let window = MacBridgeSettingsStyle.window(UiText.text("features.title"), height: 640)
         super.init(window: window); window.delegate = self
         let computerPage = MacBridgeSettingsPage(), musicPage = MacBridgeSettingsPage()
         let codexPage = MacBridgeSettingsPage()
-        sections = MacBridgeSettingsTabs([("电脑控制", computerPage), ("音乐播放", musicPage), ("Codex 会话", codexPage)])
-        result.stringValue = "普通功能默认启用；可在此停用，更改立即生效并保留。"
-        let sectionNames = ["电脑控制", "音乐播放", "Codex 会话"]
-        if let focusSection { window.title = "AI-bot · " + sectionNames[focusSection.rawValue]; sections.select(focusSection.rawValue) }
+        sections = MacBridgeSettingsTabs(keys:[("features.computer", computerPage), ("features.music", musicPage), ("features.codex", codexPage)])
+        UiText.set(result,UiText.text("features.default"))
+        let sectionKeys = ["features.computer", "features.music", "features.codex"]
+        if let focusSection { UiText.bind(window) { $0.title="AI-bot · "+UiText.get(sectionKeys[focusSection.rawValue]) }; sections.select(focusSection.rawValue) }
         window.contentView = MacBridgeSettingsShell(body: focusSection.map { sections.pages[$0.rawValue] } ?? sections, status: result,
-            actions: [NSButton(title: "打开系统设置…", target: self, action: #selector(openSettings))])
+            actions: [UiText.button("features.settings",target: self,action: #selector(openSettings))])
 
-        computerPage.heading("电脑控制", subtitle: "设置 TAB5 可操作的音量、静音、锁屏和常用入口。")
-        computer.title = "启用 TAB5 电脑控制"
+        computerPage.heading(UiText.text("features.computer"), subtitle: UiText.text("features.computer_help"))
+        UiText.set(computer,UiText.text("features.computer_enable"))
         computer.state = service.computer.isEnabled ? .on : .off; computer.target = self; computer.action = #selector(toggleComputer)
         computerPage.add(computer)
-        computerPage.add(MacBridgeSettingsStyle.note("锁屏需辅助功能权限；锁定状态未知时不提供解锁。"))
-        computerPage.section("常用入口")
-        computerPage.field("已添加的程序或文件夹（最多四个）", launchers)
+        computerPage.add(MacBridgeSettingsStyle.note(UiText.text("features.lock_help")))
+        computerPage.section(UiText.text("features.shortcuts"))
+        computerPage.field(UiText.text("features.shortcut_field"), launchers)
         computerPage.add(MacBridgeSettingsStyle.row([
-            NSButton(title: "添加入口…", target: self, action: #selector(addLauncher)),
-            NSButton(title: "移除所选", target: self, action: #selector(removeLauncher))]))
-        computerPage.add(MacBridgeSettingsStyle.note("仅允许打开已选入口，设备不能指定路径或命令。"))
-        computerPage.section("系统权限")
-        computerPage.add(MacBridgeSettingsStyle.note("权限位置：系统设置 → 隐私与安全性 → 自动化／辅助功能。"))
+            UiText.button("features.add_shortcut",target: self,action: #selector(addLauncher)),
+            UiText.button("features.remove_shortcut",target: self,action: #selector(removeLauncher))]))
+        computerPage.add(MacBridgeSettingsStyle.note(UiText.text("features.shortcut_help")))
+        computerPage.section(UiText.text("features.permissions"))
+        computerPage.add(MacBridgeSettingsStyle.note(UiText.text("features.permissions_help")))
 
-        musicPage.heading("音乐播放", subtitle: "默认启用播放信息与控制；系统自动化权限按 macOS 提示确认。")
-        musicControl.title = "启用 TAB5 音乐播放、暂停和切歌"
-        music.state = UserDefaults.standard.bool(forKey: MacMusicService.enabledKey) ? .on : .off; music.target = self; music.action = #selector(toggleMusic)
-        musicControl.state = MacFeaturePreferences.musicControlEnabled() ? .on : .off; musicControl.target = self; musicControl.action = #selector(toggleMusicControl)
+        musicPage.heading(UiText.text("features.music"), subtitle: UiText.text("features.music_help"))
+        UiText.set(musicControl,UiText.text("features.music_enable"))
+        music.state = preferences.bool(forKey: MacMusicService.enabledKey) ? .on : .off; music.target = self; music.action = #selector(toggleMusic)
+        musicControl.state = MacFeaturePreferences.musicControlEnabled(preferences) ? .on : .off; musicControl.target = self; musicControl.action = #selector(toggleMusicControl)
         musicPage.add(music); musicPage.add(musicControl)
-        musicPage.add(MacBridgeSettingsStyle.note("支持 Apple Music、Spotify；操作后核对状态，不自动重复切歌。"))
-        musicPage.add(MacBridgeSettingsStyle.note("缺封面时用歌名、歌手和专辑查询 Apple 公开目录，不涉及账户。"))
-        musicPage.section("播放状态"); musicPage.add(musicState)
+        musicPage.add(MacBridgeSettingsStyle.note(UiText.text("features.music_supported")))
+        musicPage.add(MacBridgeSettingsStyle.note(UiText.text("features.music_artwork")))
+        musicPage.section(UiText.text("features.playback")); musicPage.add(musicState)
 
-        codexPage.heading("Codex 会话", subtitle: "读取本机任务与公开回复；支持手动发送和中断。")
-        codex.title = "启用 TAB5 Codex 会话与公开回复"
-        send.title = "启用 TAB5 手动发送与中断 Codex 任务"
-        desktop.title = "启用 Codex 桌面直达与输入框核对"
+        codexPage.heading(UiText.text("features.codex"), subtitle: UiText.text("features.codex_help"))
+        UiText.set(codex,UiText.text("features.codex_enable"))
+        UiText.set(send,UiText.text("features.send_enable"))
+        UiText.set(desktop,UiText.text("features.desktop_enable"))
         codex.state = service.codex.isEnabled ? .on : .off; codex.target = self; codex.action = #selector(toggleCodex)
-        send.state = UserDefaults.standard.bool(forKey: MacTab5Codex.sendKey) ? .on : .off; send.target = self; send.action = #selector(toggleSend)
+        send.state = preferences.bool(forKey: MacTab5Codex.sendKey) ? .on : .off; send.target = self; send.action = #selector(toggleSend)
         codexPage.add(codex); codexPage.add(send)
-        codexPage.add(MacBridgeSettingsStyle.note("仅操作已确认任务，沿用原模型与审批设置。追加遵循 Codex 排队／引导设置；有电脑草稿、附件或题卡时暂停，不支持带照片追加。草稿本机加密保存，停用或退出后断开。"))
+        codexPage.add(MacBridgeSettingsStyle.note(UiText.text("features.codex_safety")))
         codexPage.add(MacBridgeSettingsStyle.row([
-            NSButton(title: "选择 Codex CLI…", target: self, action: #selector(chooseCLI)),
-            NSButton(title: "处理待确认发送…", target: self, action: #selector(recoverDelivery))]))
-        codexPage.section("Claude 会话")
-        codexPage.add(MacBridgeSettingsStyle.note("操作 Terminal 中已打开的 Claude Code 会话，支持文字、图片、追加和停止。发送时会切到对应标签页，已有电脑草稿时暂停。"))
+            UiText.button("features.choose_cli",target: self,action: #selector(chooseCLI)),
+            UiText.button("features.recover",target: self,action: #selector(recoverDelivery))]))
+        codexPage.section(UiText.text("features.claude"))
+        codexPage.add(MacBridgeSettingsStyle.note(UiText.text("features.claude_help")))
         terminalSetup.target = self; terminalSetup.action = #selector(configureTerminalPermissions)
         codexPage.add(MacBridgeSettingsStyle.row([terminalSetup]))
         codexPage.add(terminalPermissions)
-        codexPage.section("桌面直达")
-        desktop.state = UserDefaults.standard.bool(forKey: MacTab5Desktop.enabledKey) ? .on : .off; desktop.target = self; desktop.action = #selector(toggleDesktop)
+        codexPage.section(UiText.text("features.desktop_section"))
+        desktop.state = preferences.bool(forKey: MacTab5Desktop.enabledKey) ? .on : .off; desktop.target = self; desktop.action = #selector(toggleDesktop)
         codexPage.add(desktop)
-        codexPage.add(MacBridgeSettingsStyle.note("直达需要辅助功能权限（部分 macOS 显示为“设备控制与数据访问”），以核对 Codex 会话和输入框。无法确认时不会操作，草稿保留。"))
+        codexPage.add(MacBridgeSettingsStyle.note(UiText.text("features.desktop_help")))
         codexPage.add(accessibilityState)
-        codexPage.add(MacBridgeSettingsStyle.row([NSButton(title: "打开系统辅助功能设置…", target: self, action: #selector(openAccessibilitySettings))]))
-        codexPage.section("连接与诊断"); codexPage.add(codexState); codexPage.add(desktopState)
+        codexPage.add(MacBridgeSettingsStyle.row([UiText.button("features.access_settings",target: self,action: #selector(openAccessibilitySettings))]))
+        codexPage.section(UiText.text("features.diagnostics")); codexPage.add(codexState); codexPage.add(desktopState)
 
         for label in [codexState, desktopState, musicState, accessibilityState, terminalPermissions] { label.font = .systemFont(ofSize: 12); label.textColor = .secondaryLabelColor }
         reload()
         resizeDocument()
         refreshCodexState()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refreshCodexState() }
+        if watch { timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refreshCodexState() } }
     }
     deinit { timer?.invalidate() }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -96,53 +98,55 @@ final class MacTab5FeaturesWindow: NSWindowController, NSWindowDelegate {
     private func resizeDocument() { window?.contentView?.layoutSubtreeIfNeeded(); sections.pages.forEach { $0.fitDocument() } }
     private func refreshCodexState() {
         let requests = service.interactionDiagnostics.summary
-        let text = "Codex：" + service.codex.summary + (requests.isEmpty ? "" : "\n最近会话请求（仅本机诊断，不含传输耗时）：\n" + requests)
-        let playback = UserDefaults.standard.bool(forKey: MacMusicService.enabledKey) ? service.musicDiagnostics : "音乐：尚未启用"
-        let direct = "直达：" + service.desktop.summary
-        let access = accessibilityTrusted() ? "系统辅助功能：可用" : "系统辅助功能：未启用。仍可查看任务和回复。"
-        let terminal = MacClaudeWindowPermissions.summary()
-        guard codexState.stringValue != text || musicState.stringValue != playback || desktopState.stringValue != direct || accessibilityState.stringValue != access || terminalPermissions.stringValue != terminal else { return }
-        codexState.stringValue = text; musicState.stringValue = playback; desktopState.stringValue = direct; accessibilityState.stringValue = access; terminalPermissions.stringValue = terminal; resizeDocument()
+        let codexSummary=service.codex.summary, desktopSummary=service.desktop.summary
+        let musicEnabled=preferences.bool(forKey:MacMusicService.enabledKey)
+        let playback=musicEnabled ? service.musicDiagnostics : ""
+        let access=accessibilityTrusted(),terminal=permissionSummary()
+        UiText.set(codexState,UiText.text("features.codex_diagnostics",codexSummary,requests))
+        UiText.set(desktopState,UiText.text("features.desktop_diagnostics",desktopSummary))
+        UiText.set(musicState,musicEnabled ? UiText.text("features.music_diagnostics",playback) : UiText.text("features.music_disabled"))
+        UiText.set(accessibilityState,UiText.text(access ? "features.access_ready" : "features.access_missing"))
+        UiText.set(terminalPermissions,UiText.text("features.permission_diagnostics",terminal));resizeDocument()
     }
     func open(section: Section? = nil) { if let section { sections.select(section.rawValue) }; reload(); showWindow(nil); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
     @objc private func configureTerminalPermissions() {
         guard terminalSetup.isEnabled else { return }
         terminalSetup.isEnabled = false
-        result.stringValue = "请完成 macOS 的系统权限确认，已就绪的权限会自动复用。"
+        UiText.set(result,UiText.text("features.configure"))
         MacClaudeWindowPermissions.configure { [weak self] in
             self?.terminalSetup.isEnabled = true
             self?.refreshCodexState()
         }
     }
-    @objc private func toggleComputer() { UserDefaults.standard.set(computer.state == .on, forKey: MacTab5Computer.enabledKey) }
+    @objc private func toggleComputer() { preferences.set(computer.state == .on, forKey: MacTab5Computer.enabledKey) }
     @objc private func toggleMusic() {
-        UserDefaults.standard.set(music.state == .on, forKey: MacMusicService.enabledKey)
-        musicControl.state = MacFeaturePreferences.musicControlEnabled() ? .on : .off
+        preferences.set(music.state == .on, forKey: MacMusicService.enabledKey)
+        musicControl.state = MacFeaturePreferences.musicControlEnabled(preferences) ? .on : .off
     }
     @objc private func toggleMusicControl() {
-        if music.state != .on { musicControl.state = .off; result.stringValue = "请先开启音乐采集。" }
-        UserDefaults.standard.set(musicControl.state == .on, forKey: MacMusicService.controlKey)
+        if music.state != .on { musicControl.state = .off; UiText.set(result,UiText.text("features.music_first")) }
+        preferences.set(musicControl.state == .on, forKey: MacMusicService.controlKey)
     }
-    @objc private func toggleCodex() { UserDefaults.standard.set(codex.state == .on, forKey: MacTab5Codex.enabledKey); if codex.state == .off { UserDefaults.standard.set(false, forKey: MacTab5Codex.sendKey); send.state = .off } }
+    @objc private func toggleCodex() { preferences.set(codex.state == .on, forKey: MacTab5Codex.enabledKey); if codex.state == .off { preferences.set(false, forKey: MacTab5Codex.sendKey); send.state = .off } }
     @objc private func toggleSend() {
         if codex.state != .on || !service.codex.canMutate {
             send.state = .off
-            result.stringValue = "当前连接只读，发送、追加和中断不可用。"
+            UiText.set(result,UiText.text("features.read_only"))
         }
-        UserDefaults.standard.set(send.state == .on, forKey: MacTab5Codex.sendKey)
+        preferences.set(send.state == .on, forKey: MacTab5Codex.sendKey)
     }
     @objc private func toggleDesktop() {
-        if codex.state != .on { desktop.state = .off; result.stringValue = "请先启用 Codex 会话读取。" }
+        if codex.state != .on { desktop.state = .off; UiText.set(result,UiText.text("features.codex_first")) }
         let enabled = desktop.state == .on
-        UserDefaults.standard.set(enabled, forKey: MacTab5Desktop.enabledKey)
+        preferences.set(enabled, forKey: MacTab5Desktop.enabledKey)
         if enabled && !accessibilityTrusted() {
-            result.stringValue = "桌面直达已开启；macOS 目前不允许控制输入框。"
+            UiText.set(result,UiText.text("features.desktop_denied"))
         }
         refreshCodexState()
     }
     @objc private func recoverDelivery() {
         guard !deliveryRecoveryBusy else { return }
-        deliveryRecoveryBusy = true; result.stringValue = "正在读取待确认发送…"
+        deliveryRecoveryBusy = true; UiText.set(result,UiText.text("features.recover_loading"))
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             let pending = Result { try self.service.codex.pendingDeliveries() }
@@ -150,26 +154,26 @@ final class MacTab5FeaturesWindow: NSWindowController, NSWindowDelegate {
                 switch pending {
                 case .failure:
                     self.deliveryRecoveryBusy = false
-                    self.result.stringValue = "待确认记录暂不可读，未修改任何内容。"
+                    UiText.set(self.result,UiText.text("features.recover_failed"))
                 case .success(let items):
                     guard !items.isEmpty else {
                         self.deliveryRecoveryBusy = false
-                        self.result.stringValue = "没有可人工确认的文字追加记录；记录或草稿变化时保持原状态。"
+                        UiText.set(self.result,UiText.text("features.recover_empty"))
                         return
                     }
                     let dialog = MacTab5DeliveryRecoveryAlert(items: items)
                     guard dialog.alert.runModal() == .alertSecondButtonReturn,
                           let selected = dialog.selected else {
                         self.deliveryRecoveryBusy = false
-                        self.result.stringValue = "已取消，待确认记录和草稿保持不变。"; return
+                        UiText.set(self.result,UiText.text("features.recover_cancelled")); return
                     }
                     DispatchQueue.global(qos: .userInitiated).async {
                         let result = Result { try self.service.codex.confirmDelivered(selected) }
                         DispatchQueue.main.async {
                             self.deliveryRecoveryBusy = false
                             switch result {
-                            case .success: self.result.stringValue = "已登记人工确认。请在 TAB5 点一次“查询送达”解除锁定；不会重新发送。"
-                            case .failure(let error): self.result.stringValue = error.localizedDescription
+                            case .success: UiText.set(self.result,UiText.text("features.recover_ok"))
+                            case .failure(let error): UiText.raw(self.result,error.localizedDescription)
                             }
                         }
                     }
@@ -180,7 +184,7 @@ final class MacTab5FeaturesWindow: NSWindowController, NSWindowDelegate {
     @objc private func chooseCLI() {
         let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url, FileManager.default.isExecutableFile(atPath: url.path) else { return }
-        UserDefaults.standard.set(url.resolvingSymlinksInPath().path, forKey: MacTab5CodexRPC.pathKey); result.stringValue = "CLI 路径已保存，将连接本机 Codex。"
+        preferences.set(url.resolvingSymlinksInPath().path, forKey: MacTab5CodexRPC.pathKey); UiText.set(result,UiText.text("features.cli_saved"))
     }
     @objc private func openSettings() { _ = NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app")) }
     @objc private func openAccessibilitySettings() {
@@ -190,25 +194,25 @@ final class MacTab5FeaturesWindow: NSWindowController, NSWindowDelegate {
     }
     private func reload() {
         do { launchers.removeAllItems(); launchers.addItems(withTitles: try service.computer.launchers.load().map(\.name)) }
-        catch { result.stringValue = error.localizedDescription }
+        catch { UiText.raw(result,error.localizedDescription) }
     }
     @objc private func addLauncher() {
         do {
             var values = try service.computer.launchers.load()
-            guard values.count < 4 else { result.stringValue = "最多设置四个常用入口。"; return }
+            guard values.count < 4 else { UiText.set(result,UiText.text("features.shortcut_limit")); return }
             let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = true; panel.allowsMultipleSelection = false
             panel.allowedContentTypes = [.application, .folder]
             guard panel.runModal() == .OK, let url = panel.url else { return }
             let name = String(FileManager.default.displayName(atPath: url.path).prefix(16))
             values.append(.init(id: UUID().uuidString.lowercased(), name: name, path: url.resolvingSymlinksInPath().path))
-            try service.computer.launchers.save(values); reload(); result.stringValue = "入口已保存。"
-        } catch { result.stringValue = error.localizedDescription }
+            try service.computer.launchers.save(values); reload(); UiText.set(result,UiText.text("features.shortcut_saved"))
+        } catch { UiText.raw(result,error.localizedDescription) }
     }
     @objc private func removeLauncher() {
         do {
             var values = try service.computer.launchers.load(); let index = launchers.indexOfSelectedItem
             guard values.indices.contains(index) else { return }; values.remove(at: index)
-            try service.computer.launchers.save(values); reload(); result.stringValue = "入口已移除，原程序或文件夹保持不变。"
-        } catch { result.stringValue = error.localizedDescription }
+            try service.computer.launchers.save(values); reload(); UiText.set(result,UiText.text("features.shortcut_removed"))
+        } catch { UiText.raw(result,error.localizedDescription) }
     }
 }

@@ -34,6 +34,24 @@ internal sealed partial class Tab5Service
             }
         }
     }
+    internal UiText.Value UpgradeBootPresentation {
+        get {
+            lock(_lifecycle) {
+                var image=Volatile.Read(ref _ota);var view=DeviceView;
+                if(image is null)return UiText.Message("upgrade.boot.choose");
+                if(view.Online&&view.Firmware==image.Version&&BootMatches(image,PairedId))return UiText.Message("upgrade.boot.ok");
+                if(_otaDelivery is {} delivery&&AutoBootCurrent(delivery)) {
+                    if(delivery.Verifying)return UiText.Message("upgrade.boot.auto");
+                    if(delivery.VerificationFailure.Length>0)return UiText.Message("upgrade.boot.failed");
+                    if(delivery.BootConfirmationPending)return UiText.Message("upgrade.boot.self_test");
+                    if(!delivery.VerificationFinished)return UiText.Message("upgrade.boot.restart");
+                }
+                if(!view.Online)return UiText.Message("upgrade.boot.offline");
+                if(view.Firmware!=image.Version)return UiText.Message("upgrade.boot.after");
+                return view.Usb=="已连接"?UiText.Message("upgrade.boot.pending"):SupportsWirelessBoot(view.Firmware)?UiText.Message("upgrade.boot.wireless"):UiText.Message("upgrade.boot.usb");
+            }
+        }
+    }
     internal void RecordVerifiedBoot(JsonElement root,Tab5OtaPackage image,string deviceId) {
         VerifyUpgradeDiagnostic(root,image);
         _verifiedBoot=new(deviceId,image.Version,image.ElfSha256,root.GetProperty("partition").GetString()!);

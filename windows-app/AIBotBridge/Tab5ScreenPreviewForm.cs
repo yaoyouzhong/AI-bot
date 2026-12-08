@@ -14,10 +14,11 @@ internal sealed class Tab5ScreenPreviewForm: Form
     private long _shown=long.MinValue;
     private byte[]? _shownPixels;
     private int _shownWidth,_shownHeight;
-    internal Tab5ScreenPreviewForm(Tab5Service service,Func<bool> valid) {
+    private Tab5ScreenPreview.Notice? _shownNotice;private bool _shownStale;
+    internal Tab5ScreenPreviewForm(Tab5Service service,Func<bool> valid,bool watch=true) {
         _service=service;_valid=valid;Text=UiText.Get("preview.title");ClientSize=new(840,540);MinimumSize=new(640,420);
-        Controls.Add(_image);Controls.Add(_status);_timer.Tick+=(_,_)=>RefreshFrame();
-        Shown+=(_,_)=>{_timer.Start();RefreshFrame();};
+        Controls.Add(_image);Controls.Add(_status);UiText.SetText(_status,"preview.status.connecting");_timer.Tick+=(_,_)=>RefreshFrame();
+        Shown+=(_,_)=>{if(watch){_timer.Start();RefreshFrame();}};
         SettingsWindow.FitScreen(this);
         UiText.Bind(this,form=>form.Text=UiText.Get("preview.title"));
     }
@@ -26,12 +27,15 @@ internal sealed class Tab5ScreenPreviewForm: Form
     private void StopPreview(){_service.ScreenPreview.Stop(_token);_token="";ClearImage();}
     private void RefreshFrame() {
         if(!Visible||WindowState==FormWindowState.Minimized){if(_token.Length>0)StopPreview();return;}
-        if(!_valid()){StopPreview();_status.Text=UiText.Get("desktop.the_device_has_been_removed_or_disabled");return;}
+        if(!_valid()){StopPreview();UiText.SetText(_status,"desktop.the_device_has_been_removed_or_disabled");return;}
         var context=_service.ScreenPreviewContext;
         _timer.Interval=context?.Responsive==true&&(context.Transports.Contains("USB")||context.Transports.Contains("Wi-Fi"))?100:1000;
         if(_token.Length==0)_token=_service.ScreenPreview.Start(_service.ScreenPreviewContext);
         _service.ScreenPreview.Renew(_token,_service.ScreenPreviewContext);
-        var snapshot=_service.ScreenPreview.Snapshot(_token);if(_status.Text!=snapshot.Note)_status.Text=snapshot.Note;
+        PresentSnapshot(_service.ScreenPreview.UiSnapshot(_token));
+    }
+    internal void PresentSnapshot(Tab5ScreenPreview.UiFrame snapshot) {
+        if(!ReferenceEquals(_shownNotice,snapshot.Notice)||_shownStale!=snapshot.Stale){_shownNotice=snapshot.Notice;_shownStale=snapshot.Stale;UiText.SetText(_status,PreviewStatusPresentation.Message(snapshot.Notice,snapshot.Stale));}
         if(snapshot.Frame is not {} frame){ClearImage();return;}
         if(frame.Received==_shown)return;
         if(_shownWidth==frame.Width&&_shownHeight==frame.Height&&_shownPixels is not null&&_shownPixels.AsSpan().SequenceEqual(frame.Pixels)){_shown=frame.Received;return;}

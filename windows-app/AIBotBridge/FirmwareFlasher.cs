@@ -19,8 +19,10 @@ internal sealed class FirmwareFlasher
     internal delegate Task<string> ToolRunner(string executable, string[] arguments, CancellationToken cancellation);
     private readonly Runner _run;
     private readonly Action<string> _stage;
+    private readonly Action<FirmwareStage>? _present;
+    private void Report(string code,string diagnostic,params object?[] arguments) { _stage(diagnostic); _present?.Invoke(new(code,arguments)); }
 
-    internal FirmwareFlasher(Runner run, Action<string> stage) { _run = run; _stage = stage; }
+    internal FirmwareFlasher(Runner run, Action<string> stage, Action<FirmwareStage>? present = null) { _run = run; _stage = stage; _present = present; }
 
     internal sealed record ToolInstall(string Executable, string Directory) : IDisposable
     {
@@ -37,11 +39,11 @@ internal sealed class FirmwareFlasher
         if (Directory.Exists(full)) Directory.Delete(full, true);
     }
 
-    internal static async Task<ToolInstall> PrepareToolAsync(Action<string> report, CancellationToken cancellation)
+    internal static async Task<ToolInstall> PrepareToolAsync(Action<string> report, CancellationToken cancellation, Action<FirmwareStage>? present = null)
     {
         Directory.CreateDirectory(CacheDirectory);
         var archive = Path.Combine(AppContext.BaseDirectory, "flash-tools", "esptool-" + ToolVersion + ".zip");
-        report("正在准备…");
+        report("正在准备…"); present?.Invoke(new("prepare"));
         if (!File.Exists(archive)) throw new IOException("安装文件不完整，请重新安装完整版刷机工具。");
         if (!await Task.Run(() => MatchesHash(archive, ToolHash), cancellation))
             throw new IOException("安装文件校验失败，请重新安装完整版刷机工具。");
@@ -81,7 +83,7 @@ internal sealed class FirmwareFlasher
 
     internal static async Task<(string Backup, bool BridgeResumed)> RunUsbAsync(FlashUsbDevice device, string? package, bool bridgeRunning,
         bool requireCurrentFirmware, Action<string> stage, ToolRunner run, Action writing, Action<string> log,
-        CancellationToken token)
+        CancellationToken token, Action<FirmwareStage>? present = null)
     {
         bool backupOnly = package is null;
         using var bridge = new Mutex(false, @"Local\AIBotBridge.Instance." + WindowsIdentity.GetCurrent().User!.Value);
@@ -90,21 +92,21 @@ internal sealed class FirmwareFlasher
         var work = Path.Combine(CacheDirectory, "firmware-" + Guid.NewGuid().ToString("N"));
         try {
             string firmware = backupOnly ? "" : PrepareFirmware(package!, work);
-            using var tool = await PrepareToolAsync(stage, token);
+            using var tool = await PrepareToolAsync(stage, token, present);
             // The modal runs on the resident bridge's mutex-owning thread.
             if (!bridgeRunning) {
                 try { ownsBridge = bridge.WaitOne(0); }
                 catch (AbandonedMutexException) { ownsBridge = true; }
             }
             if (!ownsBridge) {
-                stage("正在连接设备…");
+                stage("正在连接设备…"); present?.Invoke(new("connect"));
                 lease = await FlashUsbLease.AcquireAsync(token);
             }
             var flasher = new FirmwareFlasher(async (args, cancellation) => {
                 FlashDeviceSelection.RequireSame(device, await Task.Run(FlashDeviceDiscovery.Read, cancellation));
                 if (args.Contains("--port")) touchedDevice = true;
                 return await run(tool.Executable, args, cancellation);
-            }, stage);
+            }, stage, present);
             string backup = await flasher.ExecuteAsync(device.Port, firmware, BackupDirectory, backupOnly,
                 () => { writeStarted = true; writing(); }, token, requireCurrentFirmware);
             if (!backupOnly && !BridgeSettings.Load().SaveEditable(new Dictionary<string, string> {
@@ -143,30 +145,30 @@ internal sealed class FirmwareFlasher
         if (!Regex.IsMatch(port, @"^COM[1-9][0-9]*$", RegexOptions.IgnoreCase)) throw new IOException("请选择有效的 COM 端口。");
         var baud = "460800";
         string[] Command(params string[] args) => ["--chip", "esp8266", "--port", port, "--baud", baud, .. args];
-        async Task<string> ReadWithFallback(string stage, params string[] args)
+        async Task<string> ReadWithFallback(string stage, FirmwareStage presentation, params string[] args)
         {
-            _stage(stage);
+            _stage(stage); _present?.Invoke(presentation);
             try { return await _run(Command(args), cancellation); }
             catch (IOException) when (baud == "460800")
             {
                 // Retry only read-only operations, before any write. Retain the
                 // working rate for the later write and verification commands.
                 baud = "115200";
-                _stage("正在以兼容速度重试，" + stage);
+                _stage("正在以兼容速度重试，" + stage); _present?.Invoke(new("retry",presentation));
                 return await _run(Command(args), cancellation);
             }
         }
         if (!backupOnly)
         {
-            _stage("正在检查固件…");
+            Report("firmware","正在检查固件…");
             await _run(["--chip", "esp8266", "image_info", firmware], cancellation);
         }
-        var info = await ReadWithFallback("正在检查设备…", "flash_id");
+        var info = await ReadWithFallback("正在检查设备…", new("device"), "flash_id");
         var capacity = ParseFlashSize(info);
         if (!backupOnly && new FileInfo(firmware).Length > capacity) throw new IOException("固件超过设备存储容量，已停止。");
         Directory.CreateDirectory(backupDirectory);
         var backup = Path.Combine(backupDirectory, $"backup-{port}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bin");
-        await ReadWithFallback($"正在备份（{capacity / 1048576.0:0.#} MB），请保持连接…",
+        await ReadWithFallback($"正在备份（{capacity / 1048576.0:0.#} MB），请保持连接…",new("backup_size",(capacity / 1048576.0).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)),
             "read_flash", "0", capacity.ToString(System.Globalization.CultureInfo.InvariantCulture), backup);
         if (!File.Exists(backup) || new FileInfo(backup).Length != capacity)
             throw new IOException("备份不完整，已停止，未写入新固件。请重试备份。");
@@ -176,13 +178,13 @@ internal sealed class FirmwareFlasher
         cancellation.ThrowIfCancellationRequested();
         if (requireCurrentFirmware)
         {
-            _stage("正在确认与设备当前固件一致…");
+            Report("current","正在确认与设备当前固件一致…");
             await _run(Command("verify_flash", "0x0", firmware), cancellation);
         }
         writing();
-        _stage("正在刷机，请勿拔线…");
+        Report("write","正在刷机，请勿拔线…");
         await _run(Command("write_flash", "0x0", firmware), CancellationToken.None);
-        _stage("即将完成，请保持连接…");
+        Report("verify","即将完成，请保持连接…");
         await _run(Command("verify_flash", "0x0", firmware), CancellationToken.None);
         return backup;
     }

@@ -108,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             }
             if !migrationCancelled { _ = try PairingTokenStore.loadOrCreate() }
         }
-        catch { show("无法访问设备配对令牌", "请检查钥匙串授权后重新启动。读取失败不会替换现有令牌，也不会反复请求密码。") }
+        catch { show(UiText.get("app.token_access"), UiText.get("app.token_access_help")) }
         screenSaverState.select(MacDisplayPolicy.load().selectedMode)
         let music = { [dataStore] in dataStore.snapshot().music }
         let tab5 = MacTab5Service(port: port, computer: MacTab5Computer(music: music, musicUpdated: { [dataStore] in dataStore.update(music: $0) }), networkDiagnostics: { [networkDiagnostics] in networkDiagnostics.snapshot() }, music: { [dataStore] in
@@ -122,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }
         DispatchQueue.global(qos:.utility).async { tab5.unlock.load() }
         do { try devices.migrate(tab5: tab5.currentPairing?.deviceId) }
-        catch { show("设备配置未载入", "原文件已保留，设备连接暂停。" + error.localizedDescription) }
+        catch { show(UiText.get("app.config_failed"), UiText.get("app.config_retained") + error.localizedDescription) }
         tab5.codex.start()
         tab5.claude.start()
         networkDiagnostics.start()
@@ -137,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         do {
             try server?.start()
         } catch {
-            show("LAN 服务启动失败", error.localizedDescription)
+            show(UiText.get("app.lan_failed"), error.localizedDescription)
             server = nil
         }
         let canProvisionLan = server != nil
@@ -164,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         do { try tab5Discovery?.start() }
         catch {
             tab5.setDiscoveryState("未启动；可通过 USB 写入电脑地址")
-            show("TAB5 自动发现未启动", "USB 连接仍可使用；Wi-Fi 请先通过 USB 写入电脑地址。")
+            show(UiText.get("app.discovery_failed"), UiText.get("app.discovery_help"))
         }
         metricsTimer=Timer.scheduledTimer(withTimeInterval:0.25,repeats:true){[weak self] _ in
             guard let self,self.devices.demanded("system"),let metrics=self.systemMetrics.capture() else{return}
@@ -486,14 +486,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let recent = recentActivity.capture()
         let updateCount = updatesWindow?.availableUpdateCount ?? 0
         tab5Window?.setAvailableUpdates(updateCount)
-        let updateLabel = updateCount > 0 ? "，\(updateCount) 项更新可用" : ""
         if let button = statusItem.button {
             let title = updateCount > 0 ? (button.image == nil ? "AI-bot \(updateCount)" : String(updateCount)) : (button.image == nil ? "AI-bot" : "")
             if button.title != title { button.title = title }
             if button.image != nil { button.imagePosition = updateCount > 0 ? .imageLeft : .imageOnly }
-            button.setAccessibilityLabel("AI-bot" + updateLabel)
+            UiText.bind(button,slot:"accessibility") { $0.setAccessibilityLabel("AI-bot"+(updateCount > 0 ? UiText.text("app.update_count",updateCount).text : "")) }
         }
-        statusItem.button?.toolTip = "AI-bot Bridge\nCodex：\(MacRecentActivity.label(state: snapshot.codex.state, observation: recent.codex))\nClaude：\(MacRecentActivity.label(state: snapshot.claude.state, observation: recent.claude))"
+        if let button=statusItem.button { let codex=MacRecentActivity.uiLabel(state:snapshot.codex.state,observation:recent.codex),claude=MacRecentActivity.uiLabel(state:snapshot.claude.state,observation:recent.claude);UiText.bind(button,slot:"tooltip") { $0.toolTip=UiText.text("app.tray.tooltip",codex,claude).text } }
         updateAutomaticScreenSaver(snapshot)
         let health = runtimeHealth.snapshot(metrics:snapshot.systemMetrics,now:Date(),logicalProcessors:ProcessInfo.processInfo.activeProcessorCount,codexEnabled:tab5?.codex.isEnabled ?? false,desktopObserved:tab5?.codex.canMutate ?? false,network:networkDiagnostics.snapshot())
         let keys = (health?["alerts"] as? [[String:Any]] ?? []).compactMap { $0["key"] as? String }
@@ -552,7 +551,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         case .espConnection: openESPConnection()
         case .espFallback: testWiFiFallback()
         case .espData, .tab5Data:
-            do { _ = try devices.edit(action == .espData ? "esp8266":"tab5",dataOnly:true); updateTitle() } catch { show("无法保存数据设置",error.localizedDescription) }
+            do { _ = try devices.edit(action == .espData ? "esp8266":"tab5",dataOnly:true); updateTitle() } catch { show(UiText.get("app.data_failed"),error.localizedDescription) }
         case .quotaHistory:
             if quotaHistoryWindow == nil { quotaHistoryWindow = MacQuotaHistoryWindow(store:dataStore) }; quotaHistoryWindow?.open()
         case .configuration:
@@ -613,11 +612,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private func openRuntime() {
         let window = MacRuntimeWindow(capture:{ [weak self] in
             guard let self else { return "" }; let sample = self.dataStore.snapshot()
-            var lines = [MacRuntimePreferences.current.enabled ? "监控已启用":"监控已停用",self.networkDiagnostics.summary,self.dataStore.systemDiagnostic]
+            var lines = [MacRuntimePreferences.current.enabled ? UiText.get("app.monitor_on"):UiText.get("app.monitor_off"),self.networkDiagnostics.summary,self.dataStore.systemDiagnostic]
             if let health = self.runtimeHealth.snapshot(metrics:sample.systemMetrics,now:Date(),logicalProcessors:ProcessInfo.processInfo.activeProcessorCount,codexEnabled:self.tab5?.codex.isEnabled ?? false,desktopObserved:self.tab5?.codex.canMutate ?? false,network:self.networkDiagnostics.snapshot()), let checks = health["checks"] as? [[String:Any]] {
                 lines += checks.map { "\($0["label"] as? String ?? "")：\($0["summary"] as? String ?? "")\n\($0["detail"] as? String ?? "")" }
             }
-            lines.append(self.tab5?.connectionSummary ?? "TAB5 尚未启动"); return lines.joined(separator:"\n\n")
+            lines.append(self.tab5?.connectionSummary ?? UiText.get("app.tab5_missing")); return lines.joined(separator:"\n\n")
         },reload:{ [weak self] in self?.networkDiagnostics.stop(); self?.networkDiagnostics.start() },
         overviewCapture:{ [weak self] in
             guard let self else { return (nil,nil) }; let metrics = self.dataStore.snapshot().systemMetrics
@@ -641,7 +640,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         informationWindows["about"] = window; window.open()
     }
     private func openESPConnection() {
-        let window = MacInformationWindow("连接设置",subtitle:"ESP8266 使用 USB 优先、Wi-Fi 回退。仅 USB／仅 Wi-Fi 可在设备管理中设置。",live:true,actions:[MacSettingsButton("连接方式…") { [weak self] in do { _ = try self?.devices.edit("esp8266") } catch { self?.show("连接设置",error.localizedDescription) } },MacSettingsButton("屏保等待…") { [weak self] in self?.configureScreenSaver() },MacSettingsButton("复制 LAN 地址") { [weak self] in self?.copyAddress() },MacSettingsButton("配对令牌…") { [weak self] in self?.setPairingToken() },MacSettingsButton("下发 LAN") { [weak self] in self?.reprovisionLan() },MacSettingsButton("回退测试") { [weak self] in self?.testWiFiFallback() },MacSettingsButton("自动发现测试") { [weak self] in self?.testESPDiscovery() },MacSettingsButton("重置网络…") { [weak self] in self?.resetDeviceWiFi() }],capture:{ [weak self] in guard let self else { return "" }; return "USB：\(self.serial?.portName ?? "未连接")\n\(self.serial?.connectionDetail ?? "等待扫描")\n设备地址：\(self.serial?.deviceHost ?? "未发现")\nLAN 端口：\(self.port)\n\n\(self.networkDiagnostics.summary)" }); informationWindows["esp-connection"] = window; window.open()
+        let window = MacInformationWindow(UiText.text("app.esp_connection"),subtitle:UiText.text("app.esp_connection_help"),live:true,actions:[MacSettingsButton(UiText.text("app.connection_mode")) { [weak self] in do { _ = try self?.devices.edit("esp8266") } catch { self?.show(UiText.get("app.esp_connection"),error.localizedDescription) } },MacSettingsButton(UiText.text("app.screensaver_wait")) { [weak self] in self?.configureScreenSaver() },MacSettingsButton(UiText.text("app.copy_lan")) { [weak self] in self?.copyAddress() },MacSettingsButton(UiText.text("app.pairing_token")) { [weak self] in self?.setPairingToken() },MacSettingsButton(UiText.text("app.provision_lan")) { [weak self] in self?.reprovisionLan() },MacSettingsButton(UiText.text("app.fallback")) { [weak self] in self?.testWiFiFallback() },MacSettingsButton(UiText.text("app.discovery_test")) { [weak self] in self?.testESPDiscovery() },MacSettingsButton(UiText.text("app.reset_network")) { [weak self] in self?.resetDeviceWiFi() }],presentationCapture:{ [weak self] in
+            guard let self else { return UiText.text("app.esp_snapshot",UiText.text("tab5.connection.offline"),UiText.text("app.esp_no_address"),0,"","") }
+            return UiText.text("app.esp_snapshot",self.serial?.portName.map { $0 as Any } ?? UiText.text("tab5.connection.offline"),self.serial?.deviceHost.map { $0 as Any } ?? UiText.text("app.esp_no_address"),self.port,self.serial?.connectionDetail ?? "",self.networkDiagnostics.summary)
+        },capture:{ "" } }); informationWindows["esp-connection"] = window; window.open()
     }
     private func openAppearance() {
         let window=MacAppearanceWindow(animation:UserDefaults.standard.string(forKey:"weather_animation") ?? "robot",selectAnimation:{ [weak self] id in
@@ -677,21 +679,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         if gallery == nil {gallery=MacPetGalleryWindow(selectPage:{[weak self] mode in self?.selectMode(mode)})};gallery?.open()
     }
     @objc private func importDefaultPets() {
-        let panel=NSOpenPanel();panel.title="选择本机旧版项目目录（仅导入私有缓存，不加入仓库）";panel.canChooseDirectories=true;panel.canChooseFiles=false;panel.allowsMultipleSelection=false
+        let panel=NSOpenPanel();panel.title=UiText.get("app.legacy_pet_picker");panel.canChooseDirectories=true;panel.canChooseFiles=false;panel.allowsMultipleSelection=false
         guard panel.runModal() == .OK,let root=panel.url else{return}
-        do {try MacPetCache.shared.importDefaults(from:root);show("已导入默认桌宠","Claude 和 Codex 原始尺寸、6 帧动画已保存到本机缓存，现有自选桌宠不变。")}
-        catch {show("导入失败",error.localizedDescription)}
+        do {try MacPetCache.shared.importDefaults(from:root);show(UiText.get("app.legacy_pet_imported"),UiText.get("app.legacy_pet_body"))}
+        catch {show(UiText.get("app.import_failed"),error.localizedDescription)}
     }
     @objc private func importPageLogos() {
-        let panel=NSOpenPanel();panel.title="选择本机旧版目录（图标仅存私有缓存）";panel.canChooseDirectories=true;panel.canChooseFiles=false;panel.allowsMultipleSelection=false
+        let panel=NSOpenPanel();panel.title=UiText.get("app.legacy_icon_picker");panel.canChooseDirectories=true;panel.canChooseFiles=false;panel.allowsMultipleSelection=false
         guard panel.runModal() == .OK,let root=panel.url else{return}
-        do {try MacPetCache.shared.importLogos(from:root);show("图标已导入","原 40×40 图标已保存，等待 USB 或 Wi-Fi 同步。")}
-        catch {show("图标导入失败",error.localizedDescription)}
+        do {try MacPetCache.shared.importLogos(from:root);show(UiText.get("app.icon_imported"),UiText.get("app.icon_imported_body"))}
+        catch {show(UiText.get("app.icon_failed"),error.localizedDescription)}
     }
     @objc private func restorePet(_ sender:NSMenuItem) {
         guard let role=sender.representedObject as? String else{return}
-        do {try MacPetCache.shared.restore(role);show("已恢复","已恢复 \(role) 默认桌宠；USB 或 Wi-Fi 会同步持久化缓存。")}
-        catch {show("无法恢复","请先从本机旧版导入默认桌宠。\n"+error.localizedDescription)}
+        do {try MacPetCache.shared.restore(role);show(UiText.get("app.restored"),UiText.text("app.pet_restored",role).text)}
+        catch {show(UiText.get("app.restore_failed"),UiText.get("app.restore_first")+error.localizedDescription)}
     }
     @objc private func configureCycle() {
         espDisplayWindow = MacESPDisplayWindow(policy:MacDisplayPolicy.load(),apply:{ [weak self] policy in
@@ -701,7 +703,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             MacDisplayPolicy.cycleAnchor = Int64(Date().timeIntervalSince1970)
             self?.screenSaverState.select(policy.selectedMode); self?.reader.select(policy.selectedMode); _ = self?.serial?.sendDisplayMode(policy.selectedMode)
         },brightness:{ [weak self] in self?.serial?.sendBrightness($0) ?? false },read:{ [weak self] done in
-            guard let self, !self.deviceOperationBusy, self.serial?.portName != nil else { done(.failure(MacTab5LocalError.invalid("USB 未连接，亮度尚未读取。"))); return }
+            guard let self, !self.deviceOperationBusy, self.serial?.portName != nil else { done(.failure(MacTab5LocalError.invalid(UiText.get("app.brightness_missing")))); return }
             self.deviceOperationBusy = true
             Task { @MainActor in defer { self.deviceOperationBusy = false }; do { done(.success(try await self.deviceAdminService().fetchInfo().brightness)) } catch { done(.failure(error)) } }
         }); espDisplayWindow?.open()
@@ -710,7 +712,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     @objc private func selectBrightness(_ sender: NSMenuItem) {
         guard let level = sender.representedObject as? Int,
               serial?.sendBrightness(level) == true else {
-            show("未发送", "设备尚未通过 USB 握手连接。")
+            show(UiText.get("app.not_sent"), UiText.get("app.usb_handshake"))
             return
         }
     }
@@ -728,16 +730,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     @objc private func reprovisionLan() {
         guard serial?.provisionLan() == true else {
-            show("未下发", "需要已启动的 LAN 服务、私有 IPv4 地址和已握手 USB 设备。")
+            show(UiText.get("app.not_provisioned"), UiText.get("app.lan_requirements"))
             return
         }
-        show("已下发", "设备已收到当前 LAN 地址和 Keychain 配对令牌。")
+        show(UiText.get("app.provisioned"), UiText.get("app.provisioned_body"))
     }
 
     @objc private func showDeviceInfo() {
         guard !deviceOperationBusy else { return }
         guard serial?.portName != nil else {
-            show("无法读取", "需要通过 USB 连接运行新版固件的设备，无需局域网互访。")
+            show(UiText.get("app.cannot_read"), UiText.get("app.read_requirements"))
             return
         }
         deviceOperationBusy = true
@@ -747,11 +749,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             do {
                 let info = try await service.fetchInfo()
                 await MainActor.run { [weak self] in
-                    self?.show("设备信息", "设备: \(info.device)\n协议: v\(info.version)\nIP: \(info.ip)\nUSB: \(info.usbActive ? "活动" : "非活动")\n桥接: \(info.bridgeOnline ? "在线" : "离线")\n页面: \(info.mode)\n亮度: \(info.brightness)%")
+                    self?.show(UiText.get("app.device_info"), UiText.text("app.device_info_body",info.device,info.version,info.ip,UiText.text(info.usbActive ? "app.active":"app.inactive"),UiText.text(info.bridgeOnline ? "tab5.connection.online":"tab5.connection.offline"),info.mode,info.brightness).text)
                 }
             } catch {
                 await MainActor.run { [weak self] in
-                    self?.show("读取失败", error.localizedDescription)
+                    self?.show(UiText.get("app.read_failed"), error.localizedDescription)
                 }
             }
         }
@@ -760,15 +762,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     @objc private func resetDeviceWiFi() {
         guard !deviceOperationBusy else { return }
         guard serial?.portName != nil else {
-            show("无法重置", "需要通过 USB 连接运行新版固件的设备，无需 Wi-Fi 地址或配对令牌。")
+            show(UiText.get("app.cannot_reset"), UiText.get("app.reset_requirements"))
             return
         }
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = "重置设备 Wi-Fi？"
-        alert.informativeText = "设备将删除已保存的 Wi-Fi 配置并立即重启。重启后必须重新配网。"
-        alert.addButton(withTitle: "重置并重启")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = UiText.get("app.reset_title")
+        alert.informativeText = UiText.get("app.reset_body")
+        alert.addButton(withTitle: UiText.get("app.reset_action"))
+        alert.addButton(withTitle: UiText.get("app.cancel"))
         alert.buttons.first?.keyEquivalent = ""
         alert.buttons.last?.keyEquivalent = "\r"
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -780,11 +782,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             do {
                 try await service.resetWiFi()
                 await MainActor.run { [weak self] in
-                    self?.show("已发送", "设备正在清除 Wi-Fi 配置并重启。")
+                    self?.show(UiText.get("app.sent"), UiText.get("app.reset_sent"))
                 }
             } catch {
                 await MainActor.run { [weak self] in
-                    self?.show("重置失败", error.localizedDescription)
+                    self?.show(UiText.get("app.reset_failed"), error.localizedDescription)
                 }
             }
         }
@@ -801,18 +803,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let service = deviceAdminService()
         Task { @MainActor [weak self] in
             defer { self?.deviceOperationBusy = false }
-            do { let message = try await MacESPDiscoveryDeviceTest.run(serial:serial,service:service,discovery:espDiscovery); self?.show("自动发现测试通过",message) }
-            catch { self?.show("自动发现测试未通过", "已恢复常规 USB 发送并尝试重新下发原 LAN 配置。\n" + error.localizedDescription) }
+            do { let message = try await MacESPDiscoveryDeviceTest.run(serial:serial,service:service,discovery:espDiscovery); self?.show(UiText.get("app.discovery_ok"),message) }
+            catch { self?.show(UiText.get("app.discovery_not_ok"), UiText.get("app.discovery_recovery") + error.localizedDescription) }
         }
     }
 
     @objc private func testWiFiFallback() {
         guard !deviceOperationBusy, let serial else { return }
         let alert = NSAlert()
-        alert.messageText = "测试 Wi-Fi 回退"
-        alert.informativeText = "保持 USB 插着。暂停常规发送约 12 秒，LAN 服务继续运行，然后恢复 USB。网络隔离时预期回退不通过。"
-        alert.addButton(withTitle: "开始")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = UiText.get("app.fallback_title")
+        alert.informativeText = UiText.get("app.fallback_body")
+        alert.addButton(withTitle: UiText.get("app.start"))
+        alert.addButton(withTitle: UiText.get("app.cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         deviceOperationBusy = true
         let service = deviceAdminService()
@@ -828,27 +830,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
                 try await Task.sleep(nanoseconds: 3_000_000_000)
                 let after = try await service.fetchInfo()
                 let result = DeviceInfo.fallbackPassed(before: before, during: during, after: after)
-                self?.show(result ? "测试通过" : "测试未通过", result ?
-                    "Wi-Fi 回退与 USB 恢复均已由设备计数确认。" :
-                    "已恢复 USB 发送。请检查 LAN 地址、网络隔离、防火墙和设备配网；不自动判定固件故障。")
+                self?.show(result ? UiText.get("app.test_ok") : UiText.get("app.test_failed"), result ?
+                    UiText.get("app.fallback_confirmed") :
+                    UiText.get("app.fallback_recovery"))
             } catch {
                 serial.resumeTransmission()
-                self?.show("测试未通过", error.localizedDescription)
+                self?.show(UiText.get("app.test_failed"), error.localizedDescription)
             }
         }
     }
 
     @objc private func configureScreenSaver() {
         let minutes = NSTextField(string:String(Self.screenSaverMinutes()))
-        let form = MacBridgeSettingsForm("ESP8266 自动屏保", subtitle:"达到空闲时间后进入屏保；检测到输入后恢复先前页面。",height:380)
-        form.page.field("等待分钟（0–1440，0 为关闭）",minutes)
-        guard form.run(validating:{ Int(minutes.stringValue).map { (0...1440).contains($0) } == true ? nil:"请输入 0–1440 分钟。" }) else { return }
+        let form = MacBridgeSettingsForm(UiText.text("app.screensaver"), subtitle:UiText.text("app.screensaver_help"),height:380)
+        form.page.field(UiText.text("app.screensaver_minutes"),minutes)
+        guard form.run(validating:{ Int(minutes.stringValue).map { (0...1440).contains($0) } == true ? nil:UiText.get("app.screensaver_invalid") }) else { return }
         UserDefaults.standard.set(Int(minutes.stringValue)!,forKey:"screensaver_timeout_minutes")
     }
 
     @objc private func importPet() {
         let panel = NSOpenPanel()
-        panel.title = "选择有明确许可说明的桌宠图片"
+        panel.title = UiText.get("app.pet_picker")
         panel.allowedContentTypes = [.png, .jpeg, .bmp, .gif]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -858,14 +860,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         do {
             asset = try MacPetAssetImporter.loadAnimation(url)
         } catch {
-            show("无法导入", error.localizedDescription)
+            show(UiText.get("app.cannot_import"), error.localizedDescription)
             return
         }
         let licenseName = asset.licenseURL.lastPathComponent
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             do { try MacPetCache.shared.select("claude",data:asset.data);try MacPetCache.shared.select("codex",data:asset.data) }
-            catch { DispatchQueue.main.async {self.show("桌宠保存失败",error.localizedDescription)};return }
+            catch { DispatchQueue.main.async {self.show(UiText.get("app.pet_failed"),error.localizedDescription)};return }
             let claudeSent = self.serial?.sendResource(kind: .claudePetAnimation, data: asset.data) == true
             let codexSent = self.serial?.sendResource(kind: .codexPetAnimation, data: asset.data) == true
             let sent = claudeSent && codexSent
@@ -873,12 +875,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 if !sent {
-                    self.show("桌宠已保存", "两种角色的桌宠已持久化；当前 USB 同步未全部确认，设备连接后会继续同步，Wi-Fi 回退也会读取此缓存。")
+                    self.show(UiText.get("app.pet_saved"), UiText.get("app.pet_saved_body"))
                     return
                 }
                 self.selectMode("pet")
-                let detail = selected ? "桌宠已发送并切换显示。" : "桌宠已发送，但页面切换失败。"
-                self.show("桌宠导入完成", detail + "\n许可说明：" + licenseName)
+                let detail = selected ? UiText.get("app.pet_sent") : UiText.get("app.pet_sent_not_selected")
+                self.show(UiText.get("app.pet_imported"), UiText.text("app.pet_license",detail,licenseName).text)
             }
         }
     }
@@ -967,7 +969,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }), let preferences else { return }
         preferences.save()
         Task { await self.dataService.refreshDue(force: true) }
-        show("已保存", "天气将立即刷新；网络失败时保留最近一次成功数据。")
+        show(UiText.get("app.saved"), UiText.get("app.weather_saved"))
     }
     private func prepareDomesticQuotas() {
         if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service: domesticQuotaService, store: dataStore, refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } }) }
@@ -978,18 +980,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     @objc private func setPairingToken() {
-        let form = MacBridgeSettingsForm("小屏配对令牌", subtitle: "令牌至少 32 个字符，仅保存到当前用户钥匙串。保存后通过 USB 下发 LAN 配置。", height: 380)
-        let field = NSSecureTextField(); field.placeholderString = "输入新的配对令牌"
-        form.page.field("设备配对令牌", field)
-        guard form.run(validating: { field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count >= 32 ? nil : "令牌必须至少 32 个字符。" }) else { return }
+        let form = MacBridgeSettingsForm(UiText.text("app.token_title"), subtitle: UiText.text("app.token_help"), height: 380)
+        let field = NSSecureTextField(); UiText.placeholder(field,"app.token_placeholder")
+        form.page.field(UiText.text("app.token_field"), field)
+        guard form.run(validating: { field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count >= 32 ? nil : UiText.get("app.token_invalid") }) else { return }
         let token = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             try PairingTokenStore.save(token)
             let provisioned = serial?.provisionLan() == true
-            show("已保存", provisioned ? "配对令牌已写入 Keychain，并已通过 USB 下发。" :
-                    "配对令牌已写入 Keychain；设备下次 USB 连接时自动下发。")
+            show(UiText.get("app.saved"), provisioned ? UiText.get("app.token_saved_sent") :
+                    UiText.get("app.token_saved"))
         }
-        catch { show("保存失败", "Keychain 返回错误。") }
+        catch { show(UiText.get("app.save_failed"), UiText.get("app.keychain_error")) }
     }
 
     @objc private func copyAddress() {

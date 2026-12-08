@@ -378,15 +378,15 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                 checked = true
                 refreshRows(select: focusAvailableAfterCheck ? firstAvailableItem : nil)
                 focusAvailableAfterCheck = false
-                status.stringValue = "已检查更新。"
+                UiText.set(status,UiText.text("updates.checked_mac"))
                 if catalogPage == nil, self.defaults.bool(forKey: Self.automaticKey), Bundle.main.bundleIdentifier != nil {
                     for component in availableComponents {
                         guard let release = result[component] else { continue }
                         let key = "update_notified_" + component
                         guard self.defaults.string(forKey: key) != release.version else { continue }
                         let notice = UNMutableNotificationContent()
-                        notice.title = "AI-bot 有可用更新"
-                        notice.body = "\(componentNames[component] ?? component)：\(current(component)) → \(release.version)。点击查看更新。"
+                        notice.title = UiText.get("tray.updates_available")
+                        notice.body = UiText.text("updates.notification_mac",UiText.text("updates."+(component=="bridge" ? "bridge_mac":component=="esp8266" ? "esp":"tab5")),displayedCurrent(component),release.version).text
                         UNUserNotificationCenter.current().add(.init(identifier: key, content: notice, trigger: nil)) { error in
                             if error == nil { self.defaults.set(release.version, forKey: key) }
                         }
@@ -442,16 +442,16 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                     busy = false
                     do {
                         try installDesktop(app, release.version)
-                        status.stringValue = "已替换应用，正在重新打开 AI-bot…"
+                        UiText.set(status,UiText.text("updates.reopening_mac"))
                     } catch let error as MacDesktopUpdate.SigningError {
                         try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
-                        status.stringValue = error.localizedDescription
+                        UiText.raw(status,error.localizedDescription)
                     } catch MacTab5Error.busy {
                         try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
-                        status.stringValue = "请先完成正在进行的设备操作，再点一键升级。"
+                        UiText.set(status,UiText.text("updates.finish_device_mac"))
                     } catch {
                         NSWorkspace.shared.activateFileViewerSelecting([app])
-                        status.stringValue = error.localizedDescription + " 已在 Finder 中显示校验后的应用，可退出后手动替换。"
+                        UiText.set(status,UiText.text("updates.manual_mac",error.localizedDescription))
                     }
                 } else if key == "tab5", let tab5 {
                     let image = try await Task.detached {

@@ -61,6 +61,6 @@ enum MacAboutWindow {
             MacSettingsButton(UiText.text("about.project")) { open(URL(string:"https://github.com/yaoyouzhong/AI-bot")!) },
             MacSettingsButton(UiText.text("about.help")) { if let url=Bundle.main.url(forResource:"MAC-TAB5-CANDIDATE",withExtension:"md") { open(url) } },
             MacSettingsButton(UiText.text("about.license")) { if let url=Bundle.main.url(forResource:"LICENSE",withExtension:nil) { open(url) } }
-        ],capture:{ UiText.format("about.mac_body",version ?? UiText.get("updates.development"),system) })
+        ],content:UiText.text("about.mac_body",version.map { $0 as Any } ?? UiText.text("updates.development"),system),capture:{ "" })
     }
 }

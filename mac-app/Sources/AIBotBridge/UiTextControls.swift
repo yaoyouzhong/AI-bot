@@ -93,3 +93,9 @@ extension MacBridgeSettingsPage {
         control.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true; add(column)
     }
 }
+
+extension UiText {
+    static func button(_ key:String,target:AnyObject? = nil,action:Selector? = nil) -> NSButton {
+        let button=NSButton(title:get(key),target:target,action:action);set(button,text(key));return button
+    }
+}

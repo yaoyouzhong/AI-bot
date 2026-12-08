@@ -61,8 +61,10 @@ struct MacTab5FlashBackup: Codable {
 final class MacTab5Installer {
     typealias Runner = ([String]) throws -> String
     private let run: Runner, stage: (String) -> Void
+    private let present: ((MacFirmwareStage) -> Void)?
+    private func report(_ code:String,_ diagnostic:String) { stage(diagnostic); present?(MacFirmwareStage(code:code)) }
     private(set) var backup: URL?
-    init(run: @escaping Runner, stage: @escaping (String) -> Void = { _ in }) { self.run = run; self.stage = stage }
+    init(run: @escaping Runner, stage: @escaping (String) -> Void = { _ in }, present: ((MacFirmwareStage) -> Void)? = nil) { self.run = run; self.stage = stage; self.present = present }
     private func command(_ port: String, _ arguments: [String]) throws -> String { try run(["--chip", "esp32p4", "--port", port, "--baud", "460800", "--before", "no_reset", "--after", "no_reset"] + arguments) }
     private func match(_ text: String, _ pattern: String) throws -> String {
         let regex = try NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .anchorsMatchLines]), source = text as NSString
@@ -71,7 +73,7 @@ final class MacTab5Installer {
     private func mac(_ port: String) throws -> String { try match(command(port, ["read_mac"]), "^MAC:\\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})\\s*$") }
     private func identify(_ port: String) throws -> (String, Int) {
         guard port.range(of: "^/dev/cu\\.[A-Za-z0-9_.-]+$", options: .regularExpression) != nil else { throw MacTab5Error.serial }
-        stage("正在核对 ESP32-P4、16 MiB 容量与安全状态")
+        report("identify_tab5_mac","正在核对 ESP32-P4、16 MiB 容量与安全状态")
         let info = try command(port, ["flash_id"])
         guard info.contains("Chip is ESP32-P4"), try MacFirmwareFlasher.flashSize(info) == MacTab5InstallPackage.flashSize else { throw MacTab5Error.unsupported }
         let major = try match(info, "Chip is ESP32-P4.*revision v(\\d+)\\.\\d+"), minor = try match(info, "Chip is ESP32-P4.*revision v\\d+\\.(\\d+)")
@@ -80,7 +82,7 @@ final class MacTab5Installer {
         return (try mac(port), (Int(major) ?? 9999) * 100 + (Int(minor) ?? 9999))
     }
     private func backup(_ port: String, mac: String, directory: URL) throws -> Data {
-        stage("正在备份原机 16 MiB Flash，请保持连接")
+        report("backup_tab5_mac","正在备份原机 16 MiB Flash，请保持连接")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let path = directory.appendingPathComponent("tab5-" + UUID().uuidString.lowercased() + ".bin"); backup = path
         _ = try command(port, ["read_flash", "0x0", "0x1000000", path.path])
@@ -117,9 +119,9 @@ final class MacTab5Installer {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
         defer { try? FileManager.default.removeItem(at: path) }
         guard try mac(port) == identity, MacTab5Protocol.sha256(try Data(contentsOf: path)) == sha else { throw MacTab5Error.identity }
-        stage("正在写入；此步骤不自动重试，请勿拔线")
+        report("write_tab5_mac","正在写入；此步骤不自动重试，请勿拔线")
         _ = try command(port, ["write_flash", "--flash_mode", "keep", "--flash_freq", "keep", "--flash_size", "keep", "0x0", path.path])
-        stage("正在核验 Flash 写入内容")
+        report("verify_tab5_mac","正在核验 Flash 写入内容")
         _ = try command(port, ["verify_flash", "0x0", path.path])
     }
 }

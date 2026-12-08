@@ -13,11 +13,10 @@ final class MacTab5DeliveryRecoveryAlert: NSObject {
     init(items: [MacTab5Codex.PendingDelivery]) {
         self.items = items
         super.init()
-        alert.messageText = "确认消息已送达"
+        UiText.bind(alert) { target in target.messageText=UiText.get("recovery.title");target.informativeText=UiText.get("recovery.hint") }
         alert.icon = NSImage(systemSymbolName: "checkmark.message", accessibilityDescription: nil)
-        alert.informativeText = "请先在电脑确认这条消息已送达。确认后仅解除该条待确认状态，不重发、不改电脑输入框。"
-        alert.addButton(withTitle: "取消")
-        alert.addButton(withTitle: "已在电脑确认送达")
+        alert.addButton(withTitle:UiText.get("recovery.cancel"));UiText.set(alert.buttons[0],UiText.text("recovery.cancel"))
+        alert.addButton(withTitle:UiText.get("recovery.confirm"));UiText.set(alert.buttons[1],UiText.text("recovery.confirm"))
         alert.buttons[0].keyEquivalent = "\r"
         alert.buttons[1].keyEquivalent = ""
         alert.buttons[1].isEnabled = !items.isEmpty
@@ -34,9 +33,9 @@ final class MacTab5DeliveryRecoveryAlert: NSObject {
         alert.accessoryView = accessory; selectionChanged()
     }
     @objc private func selectionChanged() {
-        preview.stringValue = selected.map { String($0.text.prefix(90)) + ($0.text.count > 90 ? "…" : "") } ?? "无待确认记录"
+        if let selected { UiText.raw(preview,String(selected.text.prefix(90)) + (selected.text.count > 90 ? "…" : "")) } else { UiText.set(preview,UiText.text("recovery.empty")) }
         preview.toolTip = selected?.text
-        picker.toolTip = selected.map { $0.title + "\n请求：" + $0.id }
+        if let value=selected { UiText.bind(picker,slot:"tooltip") { $0.toolTip=UiText.text("recovery.request",value.title,value.id).text } } else { picker.toolTip=nil }
     }
     static func render(_ output: URL) throws {
         _ = NSApplication.shared

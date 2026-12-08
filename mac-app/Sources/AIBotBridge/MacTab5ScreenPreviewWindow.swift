@@ -47,6 +47,7 @@ final class MacTab5ScreenPreviewWindow: NSWindowController, NSWindowDelegate {
     private var status: NSTextField { content.status }
     private var token = "", timer: Timer?, shown: TimeInterval?, shownPixels: Data?
     private var shownWidth = 0, shownHeight = 0
+    private var shownNotice:MacTab5ScreenPreview.Notice?,shownStale=false
     init(service: MacTab5Service, name: String, valid: @escaping () -> Bool) {
         self.service = service; self.valid = valid
         let window = MacBridgeSettingsStyle.window(UiText.get("desktop.display_preview") + name,width:840,height:580,minimumHeight:420)
@@ -76,19 +77,22 @@ final class MacTab5ScreenPreviewWindow: NSWindowController, NSWindowDelegate {
             service.screenPreview.stop(token); token = ""; image.image = nil; shown = nil; shownPixels = nil; return
         }
         guard valid() else {
-            service.screenPreview.stop(token); token = ""; image.image = nil; status.stringValue = UiText.get("desktop.the_device_has_been_removed_or_disabled"); return
+            service.screenPreview.stop(token); token = ""; image.image = nil; UiText.set(status,UiText.text("desktop.the_device_has_been_removed_or_disabled")); return
         }
         if token.isEmpty { token = service.screenPreview.start(service.screenPreviewContext) }
         service.screenPreview.renew(token,context:service.screenPreviewContext)
-        let snapshot = service.screenPreview.snapshot(token)
-        if status.stringValue != snapshot.1 { status.stringValue = snapshot.1 }
-        if let frame = snapshot.0, shown != frame.received {
+        presentSnapshot(service.screenPreview.uiSnapshot(token))
+    }
+    // Same production presenter, also usable with explicit in-memory frames in native validation.
+    func presentSnapshot(_ snapshot:MacTab5ScreenPreview.UiFrame) {
+        if shownNotice !== snapshot.notice || shownStale != snapshot.stale {shownNotice=snapshot.notice;shownStale=snapshot.stale;UiText.set(status,snapshot.notice.uiMessage(stale:snapshot.stale))}
+        if let frame = snapshot.frame, shown != frame.received {
             if shownPixels != frame.pixels || shownWidth != frame.width || shownHeight != frame.height {
                 image.image = Self.image(frame); shownPixels = frame.pixels; shownWidth = frame.width; shownHeight = frame.height
             }
             shown = frame.received
             service.screenPreview.observedInWindow(token,received:frame.received)
-        } else if snapshot.0 == nil { image.image = nil; shown = nil; shownPixels = nil }
+        } else if snapshot.frame == nil { image.image = nil; shown = nil; shownPixels = nil }
     }
     func windowWillClose(_ notification:Notification) {
         timer?.invalidate(); timer = nil; service.screenPreview.stop(token); image.image = nil; shown = nil; shownPixels = nil

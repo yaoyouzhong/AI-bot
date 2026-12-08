@@ -76,6 +76,7 @@ internal sealed class FlashDeviceSelection
     internal FlashUsbDevice? Selected { get; private set; }
     internal bool RecognizedBridge { get; private set; }
     internal string Message { get; private set; } = "正在识别小屏…";
+    internal string MessageCode { get; private set; } = "identifying";
     internal FlashDeviceSelection(string? bridgePort = null,string? boundIdentity = null) { _bridgePort = bridgePort; _boundIdentity=boundIdentity; _expectedIdentity=boundIdentity; }
 
     internal void Reset(IReadOnlyList<FlashUsbDevice> devices)
@@ -107,9 +108,9 @@ internal sealed class FlashDeviceSelection
         _previous = now;
         if (Selected is not null) _missingSince = null;
         else _missingSince ??= DateTime.UtcNow;
-        Message = Selected is not null ? (RecognizedBridge ? "小屏已连接" : "USB 设备已连接")
-            : _expectedIdentity is not null ? (DateTime.UtcNow - _missingSince < TimeSpan.FromSeconds(3) ? "正在确认连接…" : "等待小屏重新连接…")
-            : devices.Count == 0 ? "请连接小屏" : "发现多个 USB 设备，请拔插一次小屏";
+        (Message,MessageCode) = Selected is not null ? (RecognizedBridge ? ("小屏已连接","connected") : ("USB 设备已连接","usb_connected"))
+            : _expectedIdentity is not null ? (DateTime.UtcNow - _missingSince < TimeSpan.FromSeconds(3) ? ("正在确认连接…","confirming") : ("等待小屏重新连接…","reconnecting"))
+            : devices.Count == 0 ? ("请连接小屏","connect") : ("发现多个 USB 设备，请拔插一次小屏","multiple");
     }
 
     internal void ScanFailed()
@@ -117,7 +118,7 @@ internal sealed class FlashDeviceSelection
         // Keep identity across transient SetupAPI/registry errors. Disable actions
         // until a successful scan confirms the same physical device again.
         Selected = null;
-        Message = "正在重新检测连接…";
+        Message = "正在重新检测连接…"; MessageCode = "retry";
     }
 
     internal static void RequireSame(FlashUsbDevice expected, IReadOnlyList<FlashUsbDevice> devices)

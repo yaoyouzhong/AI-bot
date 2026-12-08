@@ -70,12 +70,12 @@ internal sealed class GalleryPackForm : Form
         message.TextChanged+=(_,_)=>RefreshOperationRow();cancel.VisibleChanged+=(_,_)=>RefreshOperationRow();RefreshOperationRow();
         var progress=new ProgressBar{Name="gallery-progress",Dock=DockStyle.Fill,Height=8,Visible=false,Margin=new(0,0,0,12)};root.Controls.Add(progress,0,7);
         bool fitting=false,fitPending=false;
-        void FitContentHeight() {
+        void FitScrollPosition() {
             if(fitting||IsDisposed||!Visible)return;fitting=true;
-            try{Height=Math.Min(root.Height+Height-ClientSize.Height,Screen.FromControl(this).WorkingArea.Height-32);if(ClientSize.Height>=root.Height)AutoScrollPosition=Point.Empty;}
+            try{if(ClientSize.Height>=root.Height)AutoScrollPosition=Point.Empty;}
             finally{fitting=false;}
         }
-        root.Layout+=(_,_)=>{if(fitPending||fitting||!IsHandleCreated||IsDisposed)return;fitPending=true;BeginInvoke((Action)(()=>{fitPending=false;FitContentHeight();}));};
+        root.Layout+=(_,_)=>{if(fitPending||fitting||!IsHandleCreated||IsDisposed)return;fitPending=true;BeginInvoke((Action)(()=>{fitPending=false;FitScrollPosition();}));};
         root.SizeChanged+=(_,_)=>{int width=Math.Max(100,root.ClientSize.Width-root.Padding.Horizontal);description.MaximumSize=new(width,0);};
         operationRow.SizeChanged+=(_,_)=>message.MaximumSize=new(Math.Max(100,operationRow.ClientSize.Width-(cancel.Visible?cancel.Width:0)-message.Margin.Horizontal),0);
         static UiText.Value CategoryText(string category)=>UiText.Message(category=="painting"?"gallery.painting":"gallery.calligraphy");
@@ -198,7 +198,7 @@ internal sealed class GalleryPackForm : Form
         tools.Height=operationRow.Height=1;
         SettingsWindow.AddTitleKey(root,"gallery.manager");
         Shown+=async(_,_)=>{
-            FitContentHeight();
+            FitScrollPosition();
             if(_service.CheckedAt is null)await CheckAsync();
             else if(!GalleryPreferences.Full)ShowCatalogStatus();
         };
