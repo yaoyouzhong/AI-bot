@@ -25,8 +25,6 @@ ShowLanguageDialog=yes
 
 [Code]
 var Report: TStringList; OutputDirectory: String; Failed: Boolean;
-function PrintWindow(Window, DC: THandle; Flags: Cardinal): BOOL;
-  external 'PrintWindow@user32.dll stdcall';
 function GetDC(Window: THandle): THandle;
   external 'GetDC@user32.dll stdcall';
 function ReleaseDC(Window, DC: THandle): Integer;
@@ -84,8 +82,10 @@ begin
   WizardForm.Show; WizardForm.Repaint; WizardForm.Update;
   Bitmap := TBitmap.Create;
   try
-    Bitmap.Width := WizardForm.Width; Bitmap.Height := WizardForm.Height;
-    if not PrintWindow(WizardForm.Handle, Bitmap.Canvas.Handle, 2) then RaiseException('Native preview capture failed');
+    Bitmap.Width := WizardForm.ClientWidth; Bitmap.Height := WizardForm.ClientHeight;
+    { VCL paints itself and its native children directly into the memory DC.
+      WM_PRINT is independent of desktop composition/off-screen PrintWindow support. }
+    SendMessage(WizardForm.Handle, $0317, Bitmap.Canvas.Handle, 4 + 8 + 16);
     Bitmap.SaveToFile(OutputDirectory + '\' + ActiveLanguage + '-' + Name + '.bmp');
     CheckButtons;
   finally Bitmap.Free; end;
