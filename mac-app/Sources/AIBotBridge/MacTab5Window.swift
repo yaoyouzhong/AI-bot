@@ -368,7 +368,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         if galleryBrowser == nil { galleryBrowser = MacGalleryBrowser(gallery: service.gallery) }
         galleryBrowser?.open()
     }
-    @objc private func toggleStartup() { do { try MacLoginItem.setEnabled(startup.state == .on); result.stringValue = MacLoginItem.description } catch { UiText.bind(result) { $0.stringValue = UiText.get("desktop.could_not_update_launch_at_login") } + error.localizedDescription }; startup.state = MacLoginItem.enabled ? .on : .off }
+    @objc private func toggleStartup() { do { try MacLoginItem.setEnabled(startup.state == .on); result.stringValue = MacLoginItem.description } catch { let detail = error.localizedDescription; UiText.bind(result) { $0.stringValue = UiText.get("desktop.could_not_update_launch_at_login") + detail } }; startup.state = MacLoginItem.enabled ? .on : .off }
     @objc private func addDevice() {
         guard let registry else { return }
         let kinds = ["tab5","esp8266"].filter { registry.device($0) == nil }

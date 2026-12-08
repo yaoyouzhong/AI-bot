@@ -32,6 +32,10 @@ final class MacBridgeSettingsPage: NSScrollView {
         add(MacBridgeSettingsStyle.label(title, size: 23, weight: .semibold))
         if !subtitle.isEmpty { add(MacBridgeSettingsStyle.note(subtitle)) }
     }
+    func headingKey(_ key: String) {
+        let label = MacBridgeSettingsStyle.label(UiText.get(key), size: 23, weight: .semibold)
+        UiText.bind(label) { $0.stringValue = UiText.get(key) }; add(label)
+    }
 
     func section(_ title: String) {
         if !stack.arrangedSubviews.isEmpty {
@@ -199,6 +203,9 @@ enum MacBridgeAction {
 }
 
 enum MacBridgeSettingsStyle {
+    static func noteKey(_ key: String) -> NSTextField {
+        let label = note(UiText.get(key)); UiText.bind(label) { $0.stringValue = UiText.get(key) }; return label
+    }
     static func window(_ title: String, width: CGFloat = 680, height: CGFloat = 620, minimumHeight: CGFloat = 440) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
