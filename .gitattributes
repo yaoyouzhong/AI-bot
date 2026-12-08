@@ -10,6 +10,7 @@ LICENSE text eol=lf
 *.h text eol=lf
 *.cs text eol=lf
 *.csproj text eol=lf
+*.resx text eol=lf
 *.md text eol=lf
 *.svg text eol=lf
 *.ini text eol=lf

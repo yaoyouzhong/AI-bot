@@ -121,7 +121,9 @@ jobs:
         shell: pwsh
         run: |
           dotnet run --project tools/desktop-ui-language/UiLanguage.Tests.csproj -- resources/desktop-ui.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-resources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-language "$env:RUNNER_TEMP/ui-language-windows"
       - name: Retain isolated UI language renders
         if: always()

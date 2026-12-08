@@ -19,7 +19,7 @@ internal static class UiLanguageSelfTest
         var control=Children(center).OfType<UiLanguageControl>().Single();
         var birthdaysBefore=System.Text.Json.JsonSerializer.Serialize(BirthdayStore.Load());
         using var editor=new BirthdaySettingsForm();UnsavedChanges.TrackKnown(editor);
-        editor.ShowInTaskbar=false;editor.StartPosition=FormStartPosition.Manual;editor.Location=new(-20000,-20000);editor.Show();
+        editor.ShowInTaskbar=false;editor.StartPosition=FormStartPosition.Manual;editor.Location=new(-20000,-20000);editor.Show();Application.DoEvents();
         var content=Children(editor).OfType<TextBox>().Single(field=>field.Name=="birthday-name");
         content.Text="草稿 Draft {0}{1}";
         var editorHandle=editor.Handle;var fingerprint=editor.EditFingerprint;
@@ -30,7 +30,7 @@ internal static class UiLanguageSelfTest
         control.Selector.SelectedIndex=1;control.SaveButton.PerformClick();Application.DoEvents();
         Check(UiText.Language=="en"&&center.Text=="AI-bot · Device Center","Save did not update the actual device center immediately");
         Check(pages.SelectedTab==selected&&content.Text==before&&!content.IsDisposed,"Switch replaced the current page or content");
-        Check(editor.Handle==editorHandle&&ReferenceEquals(Children(editor).OfType<TextBox>().Single(field=>field.Name=="birthday-name"),content)&&editor.EditFingerprint==fingerprint&&UnsavedChanges.HasChanges(editor),"Switch replaced the real editor or its unsaved state");
+        CheckEditor();
         Check(menu.Items[0].Text=="Device Center"&&menu.Items.Cast<ToolStripItem>().Any(i=>i.Text?.Contains("保存 / current device {1}")==true),"Menu or opaque device name changed incorrectly");
         Check(BridgeSettings.Load().Get(UiText.SettingKey)=="en","Fresh settings load did not retain the selection");
         Capture("en-device-center");
@@ -40,7 +40,8 @@ internal static class UiLanguageSelfTest
         selected.Controls.Remove(failure);
         control.Selector.SelectedIndex=0;control.SaveButton.PerformClick();
         Check(UiText.Language=="zh-CN"&&center.Text=="AI-bot · 设备中心"&&content.Text==before,"Switch back changed content");
-        Check(editor.Handle==editorHandle&&ReferenceEquals(Children(editor).OfType<TextBox>().Single(field=>field.Name=="birthday-name"),content)&&editor.EditFingerprint==fingerprint&&UnsavedChanges.HasChanges(editor),"Switch back reset the real editor draft");
+        CheckEditor();
+        void CheckEditor(){Check(editor.Handle==editorHandle,"Real editor window identity changed");Check(ReferenceEquals(Children(editor).OfType<TextBox>().Single(field=>field.Name=="birthday-name"),content),"Real editor field identity changed");Check(editor.EditFingerprint==fingerprint,"Real editor draft changed");Check(UnsavedChanges.HasChanges(editor),"Real editor dirty state was reset");}
         var confirm=UnsavedChanges.Confirm;bool cancelled=false;
         try{UnsavedChanges.Confirm=form=>{cancelled=ReferenceEquals(form,editor);return true;};((Button)editor.CancelButton!).PerformClick();}
         finally{UnsavedChanges.Confirm=confirm;}
