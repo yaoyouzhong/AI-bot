@@ -2,11 +2,11 @@ namespace AIBotBridge;
 
 internal sealed class CycleSettingsForm : Form
 {
-    private sealed record ModeChoice(string Label,string Mode,bool Cycle=false){public override string ToString()=>Label;}
-    private readonly ComboBox _mode=new(){Name="display-mode",DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};
-    private readonly ListView _pages=new(){Name="cycle-pages",Dock=DockStyle.Fill,View=View.Details,CheckBoxes=true,FullRowSelect=true,MultiSelect=false,HideSelection=false,HeaderStyle=ColumnHeaderStyle.None,AccessibleName="轮播页面列表",Margin=Padding.Empty};
+    private sealed record ModeChoice(string Key,string Mode,bool Cycle=false){public override string ToString()=>UiText.Get(Key);}
+    private readonly UiTextComboBox _mode=new(){Name="display-mode",DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill};
+    private readonly ListView _pages=new(){Name="cycle-pages",Dock=DockStyle.Fill,View=View.Details,CheckBoxes=true,FullRowSelect=true,MultiSelect=false,HideSelection=false,HeaderStyle=ColumnHeaderStyle.None,AccessibleName=UiText.Get("display.cycle_list"),Margin=Padding.Empty};
     private readonly ComboBox _interval=new(){Name="cycle-interval",DropDownStyle=ComboBoxStyle.DropDownList,Width=90};
-    private readonly Button _up=new(){Text="上移",AutoSize=true},_down=new(){Text="下移",AutoSize=true};
+    private readonly Button _up=UiText.Localize(new Button(){Text="",AutoSize=true},"display.up"),_down=UiText.Localize(new Button(){Text="",AutoSize=true},"display.down");
     private readonly Label _hint=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray};
     private readonly Label _count=new(){AutoSize=true,Anchor=AnchorStyles.Left,ForeColor=Color.DimGray};
     private readonly BrightnessControl _brightness;
@@ -19,32 +19,35 @@ internal sealed class CycleSettingsForm : Form
 
     internal CycleSettingsForm(Func<Task<UsbDeviceInfo>> read,Func<int,bool> send,Action<DisplayPolicy>? apply=null)
     {
-        SuspendLayout();Text="ESP8266 · 显示设置";AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
+        SuspendLayout();UiText.SetText(this,"display.esp_window");AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         Font=SettingsWindow.BodyFont();ClientSize=new(500,520);MinimumSize=new(460,480);StartPosition=FormStartPosition.CenterScreen;MinimizeBox=false;
         _apply=apply;_saved=DisplayModes.Load(BridgeSettings.Load());
         _brightness=new BrightnessControl(read,send){Dock=DockStyle.Fill,Margin=new Padding(0,0,0,14)};
-        _mode.Items.AddRange([new ModeChoice("自动轮播","auto",true),new ModeChoice("智能跟随","auto")]);
-        foreach(var page in DisplayModes.Pages)_mode.Items.Add(new ModeChoice(page.Label,page.Mode));
-        foreach(var (label,mode) in new[]{("综合动态","activity"),("双模型额度","quotas"),("国产模型","domestic"),("屏保","screensaver")})_mode.Items.Add(new ModeChoice(label,mode));
-        _interval.Items.AddRange([10,15,30,60]);_pages.Columns.Add("页面",300);LoadPolicy(_saved);
+        _mode.Items.AddRange([new ModeChoice("display.auto_cycle","auto",true),new ModeChoice("display.follow","auto")]);
+        foreach(var page in DisplayModes.Pages)_mode.Items.Add(new ModeChoice("display.mode."+page.Mode,page.Mode));
+        foreach(var (label,mode) in new[]{("display.activity","activity"),("display.quotas","quotas"),("display.domestic","domestic"),("display.screensaver","screensaver")})_mode.Items.Add(new ModeChoice(label,mode));
+        _interval.Items.AddRange([10,15,30,60]);_pages.Columns.Add(UiText.Get("display.pages"),300);LoadPolicy(_saved);
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(24),ColumnCount=1,RowCount=6};root.ColumnStyles.Add(new(SizeType.Percent,100));
         for(int i=0;i<6;i++)root.RowStyles.Add(new(i==4?SizeType.Percent:SizeType.AutoSize,i==4?100:0));
         root.Controls.Add(_brightness,0,0);
         var modeRow=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=2,RowCount=1,Margin=new Padding(0,0,0,12)};
         modeRow.ColumnStyles.Add(new(SizeType.AutoSize));modeRow.ColumnStyles.Add(new(SizeType.Percent,100));modeRow.RowStyles.Add(new(SizeType.AutoSize));
-        modeRow.Controls.Add(new Label{Text="显示方式",AutoSize=true,Anchor=AnchorStyles.Left,Margin=new Padding(0,0,12,0)},0,0);modeRow.Controls.Add(_mode,1,0);root.Controls.Add(modeRow,0,1);
+        modeRow.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,Anchor=AnchorStyles.Left,Margin=new Padding(0,0,12,0)},"display.mode"),0,0);modeRow.Controls.Add(_mode,1,0);root.Controls.Add(modeRow,0,1);
         var timing=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,WrapContents=false,Margin=new Padding(0,0,0,8)};
-        timing.Controls.Add(new Label{Text="轮播间隔",AutoSize=true,Margin=new Padding(0,5,12,0)});timing.Controls.Add(_interval);timing.Controls.Add(new Label{Text="秒",AutoSize=true,Margin=new Padding(8,5,0,0)});root.Controls.Add(timing,0,2);
+        timing.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,Margin=new Padding(0,5,12,0)},"display.interval"));timing.Controls.Add(_interval);timing.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,Margin=new Padding(8,5,0,0)},"display.seconds_unit"));root.Controls.Add(timing,0,2);
         _hint.Margin=new Padding(0,0,0,10);root.Controls.Add(_hint,0,3);
         var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=Padding.Empty};body.ColumnStyles.Add(new(SizeType.Percent,100));body.ColumnStyles.Add(new(SizeType.AutoSize));body.RowStyles.Add(new(SizeType.Percent,100));
         body.Controls.Add(_pages,0,0);var moves=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=new Padding(10,0,0,0)};
         _up.Margin=new Padding(0,0,0,8);_down.Margin=Padding.Empty;_up.Click+=(_,_)=>MovePage(-1);_down.Click+=(_,_)=>MovePage(1);moves.Controls.Add(_up);moves.Controls.Add(_down);body.Controls.Add(moves,1,0);root.Controls.Add(body,0,4);
         var footer=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0,12,0,0)};footer.ColumnStyles.Add(new(SizeType.Percent,100));footer.ColumnStyles.Add(new(SizeType.AutoSize));footer.RowStyles.Add(new(SizeType.AutoSize));footer.Controls.Add(_count,0,0);
-        var close=new Button{Text="关闭",AutoSize=true,DialogResult=DialogResult.Cancel};close.Click+=(_,_)=>Close();footer.Controls.Add(close,1,0);root.Controls.Add(footer,0,5);Controls.Add(root);CancelButton=close;AcceptButton=close;
-        SettingsWindow.AddTitle(root,"显示设置");foreach(var button in new[]{_up,_down,close})SettingsWindow.StyleButton(button);
+        var close=UiText.Localize(new Button{Text="",AutoSize=true,DialogResult=DialogResult.Cancel},"common.close");close.Click+=(_,_)=>Close();footer.Controls.Add(close,1,0);root.Controls.Add(footer,0,5);Controls.Add(root);CancelButton=close;AcceptButton=close;
+        SettingsWindow.AddTitleKey(root,"display.title");
+        UiText.Bind(_mode,combo=>combo.Relabel(),"options");
+        UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.mode."+(string)item.Tag!);},"pages");
+        UiText.Bind(_pages,list=>list.AccessibleName=UiText.Get("display.cycle_list"),"accessibility");foreach(var button in new[]{_up,_down,close})SettingsWindow.StyleButton(button);
         _mode.SelectionChangeCommitted+=(_,_)=>{UpdateState();Save(resumeCycle:(_mode.SelectedItem as ModeChoice)?.Cycle==true);};_interval.SelectedIndexChanged+=(_,_)=>Save();
         _pages.SelectedIndexChanged+=(_,_)=>UpdateState();
-        _pages.ItemCheck+=(_,e)=>{if(_ready&&!_loading&&e.NewValue==CheckState.Unchecked&&_pages.CheckedItems.Count==1){e.NewValue=CheckState.Checked;_hint.Text="至少保留一个轮播页面。";}};
+        _pages.ItemCheck+=(_,e)=>{if(_ready&&!_loading&&e.NewValue==CheckState.Unchecked&&_pages.CheckedItems.Count==1){e.NewValue=CheckState.Checked;UiText.SetText(_hint,"display.one_page");}};
         _pages.ItemChecked+=(_,_)=>{if(!_loading){UpdateState();Save();}};
         _pages.Resize+=(_,_)=>_pages.Columns[0].Width=Math.Max(80,_pages.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4);
         _pages.KeyDown+=(_,e)=>{if(e.Alt&&(e.KeyCode==Keys.Up||e.KeyCode==Keys.Down)){MovePage(e.KeyCode==Keys.Up?-1:1);e.Handled=true;e.SuppressKeyPress=true;}};
@@ -58,7 +61,7 @@ internal sealed class CycleSettingsForm : Form
             _mode.SelectedIndex=_mode.Items.Cast<ModeChoice>().ToList().FindIndex(m=>m.Mode==policy.SelectedMode&&(m.Mode!="auto"||m.Cycle==policy.CycleEnabled));
             if(_mode.SelectedIndex<0)_mode.SelectedIndex=0;
             _interval.SelectedItem=policy.IntervalSeconds;_pages.Items.Clear();
-            foreach(string mode in policy.Pages.Concat(DisplayModes.Pages.Select(p=>p.Mode)).Distinct())_pages.Items.Add(new ListViewItem(DisplayModes.Pages.First(p=>p.Mode==mode).Label){Tag=mode,Checked=policy.Pages.Contains(mode)});
+            foreach(string mode in policy.Pages.Concat(DisplayModes.Pages.Select(p=>p.Mode)).Distinct())_pages.Items.Add(new ListViewItem(UiText.Get("display.mode."+mode)){Tag=mode,Checked=policy.Pages.Contains(mode)});
         }finally{_loading=false;}
     }
     private void UpdateState()
@@ -66,8 +69,8 @@ internal sealed class CycleSettingsForm : Form
         bool cycling=(_mode.SelectedItem as ModeChoice)?.Cycle==true;_pages.Enabled=_interval.Enabled=cycling;
         int index=_pages.SelectedIndices.Count==1?_pages.SelectedIndices[0]:-1;
         _up.Enabled=cycling&&index>0;_down.Enabled=cycling&&index>=0&&index<_pages.Items.Count-1;
-        _hint.Text=cycling?"勾选轮播页面，用上移、下移调整顺序。更改自动生效。":"轮播设置已保留，选择“自动轮播”后启用。";
-        _count.Text=$"轮播已选 {_pages.CheckedItems.Count} 页";
+        UiText.SetText(_hint,cycling?"display.cycle_hint":"display.cycle_kept");
+        UiText.SetText(_count,"display.selected",_pages.CheckedItems.Count);
     }
     private void MovePage(int step)
     {
@@ -85,7 +88,7 @@ internal sealed class CycleSettingsForm : Form
         if(policy.Pages.Length==0)return;
         if(!resumeCycle&&policy.SelectedMode==_saved.SelectedMode&&policy.CycleEnabled==_saved.CycleEnabled&&policy.IntervalSeconds==_saved.IntervalSeconds&&policy.Pages.SequenceEqual(_saved.Pages))return;
         if(!BridgeSettings.Load().SaveEditable(new Dictionary<string,string>{["display_mode"]=policy.SelectedMode,["display_cycle_enabled"]=policy.CycleEnabled?"1":"0",["display_cycle_interval_seconds"]=policy.IntervalSeconds.ToString(),["display_cycle_pages"]=string.Join(',',policy.Pages)},out var error)) {
-            LoadPolicy(_saved);UpdateState();_hint.Text=error;return;
+            LoadPolicy(_saved);UpdateState();UiText.SetRawText(_hint,error);return;
         }
         if(resumeCycle)SessionActivityReader.Signals.Acknowledge();
         _saved=policy;_apply?.Invoke(policy);

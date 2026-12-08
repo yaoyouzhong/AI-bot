@@ -2,12 +2,12 @@ namespace AIBotBridge;
 
 internal sealed class PetGalleryForm : Form
 {
-    private readonly TextBox _search = new() { PlaceholderText = "搜索桌宠名称…", Dock = DockStyle.Fill };
+    private readonly TextBox _search = new() { Dock = DockStyle.Fill };
     private readonly ListBox _list = new() { Dock = DockStyle.Fill, IntegralHeight = false };
     private readonly PictureBox _preview = new() { BackColor = Color.Black, SizeMode = PictureBoxSizeMode.CenterImage, Dock = DockStyle.Fill };
     private readonly ComboBox _owner = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    private readonly ComboBox _motion = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    private readonly Button _apply = new() { Text = "应用并同步", Dock = DockStyle.Fill, Enabled = false };
+    private readonly UiTextComboBox _motion = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    private readonly Button _apply = UiText.Localize(new Button() { Text = "", Dock = DockStyle.Fill, Enabled = false },"petgallery.apply");
     private readonly Label _status = new() { Dock = DockStyle.Fill, AutoEllipsis = true };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 40 };
     private readonly CancellationTokenSource _lifetime = new();
@@ -27,7 +27,7 @@ internal sealed class PetGalleryForm : Form
         _selectPage = selectPage;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = "桌宠动画";
+        UiText.SetText(this,"petgallery.animation");
         Font = SettingsWindow.BodyFont();
         ClientSize = new Size(480,540); MinimumSize = new Size(440,480);
         StartPosition = FormStartPosition.CenterScreen;
@@ -39,13 +39,13 @@ internal sealed class PetGalleryForm : Form
         SettingsWindow.StyleButton(_apply,true);_apply.Dock=DockStyle.None;_apply.Anchor=AnchorStyles.Top|AnchorStyles.Left;
         controls.Controls.Add(_owner,0,0); controls.Controls.Add(_motion,1,0); controls.Controls.Add(_apply,2,0);
         layout.Controls.Add(controls,0,3); layout.Controls.Add(_status,0,4);
-        layout.Controls.Add(new Label { Text = "素材来源：petdex.dev", AutoSize=true, Dock = DockStyle.Fill, ForeColor = SystemColors.GrayText },0,5);
+        layout.Controls.Add(UiText.Localize(new Label { Text = "", AutoSize=true, Dock = DockStyle.Fill, ForeColor = SystemColors.GrayText },"petgallery.source"),0,5);
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         _status.AutoSize=true;_status.MinimumSize=new Size(0,30);Controls.Add(layout);
-        _owner.Items.AddRange(["Claude", "Codex"]); _owner.SelectedIndex = 0;
+        UiText.BindPlaceholder(_search,"petgallery.search");_owner.Items.AddRange(["Claude", "Codex"]); _owner.SelectedIndex = 0;
         _motion.DropDownWidth = 240;
-        _motion.Format += (_, e) => { if (e.ListItem is GalleryMotion m) e.Value = m.Label.Split(' ')[0]; };
-        _motion.FormattingEnabled = true;
+        _motion.Format += (_, e) => { if (e.ListItem is GalleryMotion m) e.Value = UiText.Get("petgallery.motion."+m.Row); };
+        _motion.FormattingEnabled = true;UiText.Bind(_motion,t=>t.Relabel(),"options");
         _motion.Items.AddRange(PetGalleryService.Motions.Cast<object>().ToArray()); _motion.SelectedIndex = 7;
         _search.TextChanged += (_,_) => Filter();
         _list.SelectedIndexChanged += async (_,_) => await SelectAsync();
@@ -54,22 +54,22 @@ internal sealed class PetGalleryForm : Form
         _apply.Click += (_,_) => Apply();
         _timer.Tick += (_,_) => PaintFrame(); _timer.Start();
         if (load) Shown += async (_,_) => await LoadAsync();
-        SettingsWindow.AddTitle(layout,"桌宠素材");SettingsWindow.FitScreen(this);
+        SettingsWindow.AddTitleKey(layout,"petgallery.assets");SettingsWindow.FitScreen(this);
         ResumeLayout(true);
     }
     private string SelectedOwner => _owner.SelectedIndex == 0 ? "claude" : "codex";
     private async Task LoadAsync()
     {
-        _status.Text = "正在加载图库…";
+        UiText.SetText(_status,"petgallery.loading");
         try
         {
             var result = await PetGalleryService.Load(_lifetime.Token);
             if (IsDisposed) return;
             _pets = result.Pets; Filter();
-            _status.Text = $"共 {_pets.Length} 个桌宠" + (result.Cached ? "（离线列表缓存）" : "");
+            UiText.SetText(_status,result.Cached?"petgallery.cached_count":"petgallery.count",_pets.Length);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
-        { if (!IsDisposed && !_lifetime.IsCancellationRequested) _status.Text = "列表加载失败：" + ex.Message; }
+        { if (!IsDisposed && !_lifetime.IsCancellationRequested) UiText.SetText(_status,"petgallery.list_failed",ex.Message); }
     }
     private void Filter()
     {
@@ -87,7 +87,7 @@ internal sealed class PetGalleryForm : Form
         var previous = _preview.Image; _preview.Image = null; previous?.Dispose();
         if (_list.SelectedItem is not GalleryPet pet || _motion.SelectedItem is not GalleryMotion motion) return;
         var owner = SelectedOwner;
-        _status.Text = "正在读取动画…";
+        UiText.SetText(_status,"petgallery.loading_animation");
         try
         {
             var sheet = _sheetPet == pet && _sheet is not null ? _sheet : await PetGalleryService.LoadSheet(pet, token);
@@ -96,10 +96,10 @@ internal sealed class PetGalleryForm : Form
             _animation = PetGalleryService.Animate(sheet, motion, owner);
             _started = Environment.TickCount64;
             _apply.Enabled = true; PaintFrame();
-            _status.Text = $"{pet.Name} · {motion.Label} · {owner}";
+            UiText.SetText(_status,"petgallery.selection",pet.Name,UiText.Message("petgallery.motion."+motion.Row),owner);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
-        { if (!IsDisposed && generation == _generation && !token.IsCancellationRequested) _status.Text = "预览失败：" + ex.Message; }
+        { if (!IsDisposed && generation == _generation && !token.IsCancellationRequested) UiText.SetText(_status,"petgallery.preview_failed",ex.Message); }
     }
     private void PaintFrame()
     {
@@ -113,10 +113,10 @@ internal sealed class PetGalleryForm : Form
         {
             PetAnimationStore.Shared.Select(SelectedOwner, _animation);
             _selectPage(SelectedOwner);
-            _status.Text = $"{SelectedOwner} 已保存；设备将在 USB 连接后同步（尚未确认设备显示）。";
+            UiText.SetText(_status,"petgallery.saved_windows",SelectedOwner);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { _status.Text = "保存失败：" + ex.Message; }
+        { UiText.SetText(_status,"petgallery.save_failed",ex.Message); }
     }
     protected override void Dispose(bool disposing)
     {

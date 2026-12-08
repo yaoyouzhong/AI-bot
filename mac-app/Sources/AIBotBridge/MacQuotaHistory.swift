@@ -1,6 +1,7 @@
 import Foundation
 
 struct MacQuotaTrend: Codable, Equatable {
+    struct CoverageSample: Equatable { let at:Date?, weekly:Double? }
     struct Day: Codable, Equatable {
         let date: String
         let label: String
@@ -10,6 +11,7 @@ struct MacQuotaTrend: Codable, Equatable {
         // Local detail fields are not sent to the display or persisted in status caches.
         var samples = 0, resets = 0, uncertainResets = 0, gaps = 0
         var coverage: String? = nil
+        var coverageSamples:[CoverageSample]? = nil
         private enum CodingKeys: String, CodingKey { case date, label, used, partial, carryOver }
     }
     var provider = "codex"
@@ -152,7 +154,7 @@ final class MacQuotaHistory {
             return .init(date: date, label: String(date.suffix(5)),
                          used: comparable == 0 ? nil : (total * 100).rounded() / 100, partial: partial || carryOver > 0,
                          carryOver: carryOver > 0 ? (carryOver * 100).rounded() / 100 : nil,
-                         samples: indices.count, resets: resets, uncertainResets: uncertainResets, gaps: gaps, coverage: coverage)
+                         samples: indices.count, resets: resets, uncertainResets: uncertainResets, gaps: gaps, coverage: coverage, coverageSamples:[first,last,rows.last { $0.at < start },rows.first { $0.at >= end }].map { .init(at:$0?.at,weekly:$0?.weekly) })
         }
         return MacQuotaTrend(days: days, storageWarning: warning)
     }

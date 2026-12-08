@@ -40,7 +40,7 @@ internal sealed class BridgeStatusForm : Form
     private BridgeDeviceStatus[] _rows=[];
     private BridgeStatusView? _latest;
     private DateTime _latestRead;
-    private bool _busy;
+    private bool _busy,_fitting;
     private readonly bool _canReconnect;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
     internal BridgeStatusForm(Func<BridgeStatusView> capture,Func<string,Task>? reconnect=null,Action<string>? export=null)
@@ -48,12 +48,13 @@ internal sealed class BridgeStatusForm : Form
         _capture=capture;_canReconnect=reconnect is not null;UiText.SetText(this,"service_status.window");Font=SettingsWindow.BodyFont();
         AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(760,660);MinimumSize=new(680,580);StartPosition=FormStartPosition.CenterScreen;BackColor=Color.White;
         _devices.Name="status-devices";_data.Name="status-data";
-        var root=_layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=9,Padding=new Padding(24)};
+        var viewport=new Panel{Dock=DockStyle.Fill,AutoScroll=true};Controls.Add(viewport);
+        var root=_layout=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,RowCount=9,Padding=new Padding(24)};viewport.Controls.Add(root);
         root.ColumnStyles.Add(new(SizeType.Percent,100));
-        foreach(var style in new[]{new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Percent,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize)})root.RowStyles.Add(style);
+        foreach(var style in new[]{new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,200),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize)})root.RowStyles.Add(style);
         var heading=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};heading.ColumnStyles.Add(new(SizeType.Percent,100));heading.Controls.Add(UiText.Localize(SettingsWindow.Title(""),"service_status.title"),0,0);heading.Controls.Add(_summary,0,1);
         root.Controls.Add(heading,0,0);root.Controls.Add(Title("service_status.devices"),0,1);root.Controls.Add(_devices,0,2);
-        root.Controls.Add(Title("service_status.data"),0,3);root.Controls.Add(_data,0,4);root.Controls.Add(_error,0,5);root.Controls.Add(_updated,0,6);Controls.Add(root);
+        root.Controls.Add(Title("service_status.data"),0,3);root.Controls.Add(_data,0,4);root.Controls.Add(_error,0,5);root.Controls.Add(_updated,0,6);
         root.RowStyles.Add(new(SizeType.AutoSize));root.RowStyles.Add(new(SizeType.AutoSize));root.Controls.Add(_health,0,7);
         var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=new Padding(0,8,0,0)};
         var exportButton=UiText.Localize(new Button{AutoSize=true,Enabled=export is not null},"service_status.export");
@@ -76,7 +77,7 @@ internal sealed class BridgeStatusForm : Form
         AddColumns(_devices,["service_status.device","service_status.state","service_status.transport","service_status.firmware"],[32,18,18,32]);
         AddColumns(_data,["service_status.source","service_status.state","service_status.last_update"],[32,24,44]);
         root.SizeChanged+=(_,_)=>{foreach(var label in new[]{_summary,_error,_updated,_health})label.MaximumSize=new(Math.Max(100,root.ClientSize.Width-root.Padding.Horizontal),0);FitDeviceRows();};
-        UiText.Bind(this,form=>{if(form._latest is {} value)form.PresentSnapshot(value);},"snapshot");
+        UiText.Bind(this,form=>{if(form._latest is {} value)form.PresentSnapshot(value);form.FitDeviceRows();},"snapshot");FontChanged+=(_,_)=>FitDeviceRows();
         _timer.Tick+=(_,_)=>RefreshStatus();Shown+=(_,_)=>{RefreshStatus();SizeForDataRows();_timer.Start();};SettingsWindow.FitScreen(this);
     }
     internal void RefreshStatus()
@@ -92,28 +93,27 @@ internal sealed class BridgeStatusForm : Form
         UiText.SetText(_summary,"service_status.summary",snapshot.Enabled,snapshot.Devices.Length);
         _rows=snapshot.Devices;
         SetRows(_devices,snapshot.Devices.Length==0?[[UiText.Get("service_status.no_devices"),"—","—","—"]]:snapshot.Devices.Select(d=>new[]{d.Name,d.Status,d.Transport,d.Firmware}).ToArray());
-        FitDeviceRows();SetRows(_data,snapshot.Data.Select(d=>new[]{d.Name,d.Status,d.Updated}).ToArray());
-        UpdateHealth(_canReconnect);
+        SetRows(_data,snapshot.Data.Select(d=>new[]{d.Name,d.Status,d.Updated}).ToArray());
+        FitDeviceRows();UpdateHealth(_canReconnect);
     }
     private void ShowError(string text){UiText.SetRawText(_error,text);_error.Visible=text.Length>0;}
     private void ShowError(UiText.Value value){UiText.SetText(_error,value);_error.Visible=true;}
     private BridgeDeviceStatus? Selected(){int index=_devices.CurrentCell?.RowIndex??-1;return index>=0&&index<_rows.Length?_rows[index]:null;}
-    private void FitDeviceRows()=>_layout.RowStyles[2].Height=Math.Min(ClientSize.Height/4,_devices.ColumnHeadersHeight+_devices.Rows.Cast<DataGridViewRow>().Sum(r=>r.Height)+8);
-    private void SizeForDataRows()
-    {
-        // Use measured native row heights so large system fonts get the same useful capacity.
-        _layout.PerformLayout();
-        int fixedHeight=ClientSize.Height-_data.Height-_devices.Height;
-        int HeightForRows(int count){
-            int dataHeight=_data.ColumnHeadersHeight+_data.Rows.Cast<DataGridViewRow>().Take(count).Sum(r=>r.Height)+8;
-            int deviceHeight=_devices.ColumnHeadersHeight+_devices.Rows.Cast<DataGridViewRow>().Sum(r=>r.Height)+8;
-            int desired=fixedHeight+dataHeight+deviceHeight;
-            return (deviceHeight>desired/4?(int)Math.Ceiling((fixedHeight+dataHeight)*4/3.0):desired)+12;
-        }
-        MinimumSize=new(MinimumSize.Width,Math.Max(MinimumSize.Height,HeightForRows(3)+Height-ClientSize.Height));
-        ClientSize=new(ClientSize.Width,Math.Max(ClientSize.Height,HeightForRows(8)));
-        FitDeviceRows();_layout.PerformLayout();
+    private void FitDeviceRows() {
+        if(_fitting)return;_fitting=true;
+        try {
+            float scale=DeviceDpi/96f;
+            void Fit(DataGridView grid,int row,int capacity,int maximum) {
+                foreach(DataGridViewColumn column in grid.Columns)column.MinimumWidth=Math.Max((int)(60*scale),TextRenderer.MeasureText(column.HeaderText,grid.ColumnHeadersDefaultCellStyle.Font??grid.Font).Width+(int)(24*scale));
+                grid.AutoResizeRows(DataGridViewAutoSizeRowsMode.AllCells);
+                int first=grid.Rows.Count==0?(int)(28*scale):grid.Rows[0].Height;
+                int content=grid.ColumnHeadersHeight+grid.Rows.Cast<DataGridViewRow>().Take(capacity).Sum(r=>r.Height)+SystemInformation.HorizontalScrollBarHeight+8;
+                _layout.RowStyles[row].Height=Math.Max(grid.ColumnHeadersHeight+first+SystemInformation.HorizontalScrollBarHeight+8,Math.Min((int)(maximum*scale),content));
+            }
+            Fit(_devices,2,4,220);Fit(_data,4,8,320);
+        } finally {_fitting=false;}
     }
+    private void SizeForDataRows()=>FitDeviceRows();
     private void UpdateHealth(bool canReconnect) {
         var row=Selected();_reconnect.Enabled=canReconnect&&!_busy&&row?.Enabled==true;
         UiText.Bind(_health,label=>{

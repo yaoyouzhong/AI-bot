@@ -962,6 +962,9 @@ Backup: {1}</value>
   <data xml:space="preserve" name="common.delete">
     <value>Delete</value>
   </data>
+  <data xml:space="preserve" name="common.done">
+    <value>Done</value>
+  </data>
   <data xml:space="preserve" name="common.end">
     <value>End</value>
   </data>
@@ -1015,6 +1018,138 @@ Backup: {1}</value>
   </data>
   <data xml:space="preserve" name="common.unavailable">
     <value>Unavailable</value>
+  </data>
+  <data xml:space="preserve" name="computer.app_picker">
+    <value>Choose a local application</value>
+  </data>
+  <data xml:space="preserve" name="computer.changed">
+    <value>Shortcut settings changed. Reopen this window before editing.</value>
+  </data>
+  <data xml:space="preserve" name="computer.choose_app">
+    <value>Choose app</value>
+  </data>
+  <data xml:space="preserve" name="computer.choose_folder">
+    <value>Choose folder</value>
+  </data>
+  <data xml:space="preserve" name="computer.enable_mac">
+    <value>Allow TAB5 to adjust volume, mute, lock the screen and open shortcuts</value>
+  </data>
+  <data xml:space="preserve" name="computer.entry">
+    <value>Entry {0}</value>
+  </data>
+  <data xml:space="preserve" name="computer.entry_mac">
+    <value>Shortcut {0}</value>
+  </data>
+  <data xml:space="preserve" name="computer.exe_filter">
+    <value>Applications (*.exe)|*.exe</value>
+  </data>
+  <data xml:space="preserve" name="computer.folder_picker">
+    <value>Choose a folder to open from TAB5</value>
+  </data>
+  <data xml:space="preserve" name="computer.mac_note">
+    <value>Up to four shortcuts, shown in order on TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="computer.music_permissions">
+    <value>Music and permissions…</value>
+  </data>
+  <data xml:space="preserve" name="computer.name">
+    <value>Name</value>
+  </data>
+  <data xml:space="preserve" name="computer.name_placeholder">
+    <value>Shortcut name</value>
+  </data>
+  <data xml:space="preserve" name="computer.not_selected">
+    <value>Not selected</value>
+  </data>
+  <data xml:space="preserve" name="computer.path">
+    <value>Location</value>
+  </data>
+  <data xml:space="preserve" name="computer.path_placeholder">
+    <value>No app or folder selected</value>
+  </data>
+  <data xml:space="preserve" name="computer.pick_app">
+    <value>Choose app…</value>
+  </data>
+  <data xml:space="preserve" name="computer.pick_folder">
+    <value>Choose folder…</value>
+  </data>
+  <data xml:space="preserve" name="computer.read_failed">
+    <value>Could not read shortcuts. Select them again and save.</value>
+  </data>
+  <data xml:space="preserve" name="computer.remove">
+    <value>Remove</value>
+  </data>
+  <data xml:space="preserve" name="computer.security_note">
+    <value>Screen locking needs Accessibility permission. Unlocking is configured separately; passwords remain in the local Keychain.</value>
+  </data>
+  <data xml:space="preserve" name="computer.shortcuts">
+    <value>Shortcuts (up to 4)</value>
+  </data>
+  <data xml:space="preserve" name="computer.title">
+    <value>Computer control</value>
+  </data>
+  <data xml:space="preserve" name="computer.unlock">
+    <value>One-click unlock</value>
+  </data>
+  <data xml:space="preserve" name="computer.unlock_mac">
+    <value>One-click unlock settings…</value>
+  </data>
+  <data xml:space="preserve" name="computer.window">
+    <value>TAB5 · Computer control</value>
+  </data>
+  <data xml:space="preserve" name="connection.auto">
+    <value>Automatic (default)</value>
+  </data>
+  <data xml:space="preserve" name="connection.auto_note">
+    <value>Uses USB first, then switches to Wi-Fi after disconnection.</value>
+  </data>
+  <data xml:space="preserve" name="connection.connected_port">
+    <value>Connected · {0}</value>
+  </data>
+  <data xml:space="preserve" name="connection.current">
+    <value>Current transport</value>
+  </data>
+  <data xml:space="preserve" name="connection.disconnected">
+    <value>Disconnected</value>
+  </data>
+  <data xml:space="preserve" name="connection.esp_title">
+    <value>ESP8266 · Connection settings</value>
+  </data>
+  <data xml:space="preserve" name="connection.method">
+    <value>Connection mode</value>
+  </data>
+  <data xml:space="preserve" name="connection.minutes_off">
+    <value>minutes; 0 means off</value>
+  </data>
+  <data xml:space="preserve" name="connection.none">
+    <value>None</value>
+  </data>
+  <data xml:space="preserve" name="connection.reset">
+    <value>Reset network…</value>
+  </data>
+  <data xml:space="preserve" name="connection.saver">
+    <value>Screensaver timeout</value>
+  </data>
+  <data xml:space="preserve" name="connection.title">
+    <value>Connection settings</value>
+  </data>
+  <data xml:space="preserve" name="connection.usb">
+    <value>USB</value>
+  </data>
+  <data xml:space="preserve" name="connection.usb_note">
+    <value>Syncs over USB only; does not switch to Wi-Fi after disconnection.</value>
+  </data>
+  <data xml:space="preserve" name="connection.usb_only">
+    <value>USB only</value>
+  </data>
+  <data xml:space="preserve" name="connection.wifi">
+    <value>Wi-Fi</value>
+  </data>
+  <data xml:space="preserve" name="connection.wifi_note">
+    <value>Syncs over Wi-Fi. USB can still provide power and updates.</value>
+  </data>
+  <data xml:space="preserve" name="connection.wifi_only">
+    <value>Wi-Fi only</value>
   </data>
   <data xml:space="preserve" name="data.balance">
     <value>Account balance</value>
@@ -1639,8 +1774,803 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="devices.remove_title">
     <value>Remove device</value>
   </data>
+  <data xml:space="preserve" name="display.activity">
+    <value>Activity overview</value>
+  </data>
+  <data xml:space="preserve" name="display.alert">
+    <value>Alerts</value>
+  </data>
+  <data xml:space="preserve" name="display.alerts">
+    <value>Task alerts</value>
+  </data>
+  <data xml:space="preserve" name="display.auto">
+    <value>Automatic</value>
+  </data>
+  <data xml:space="preserve" name="display.auto_cycle">
+    <value>Automatic slideshow</value>
+  </data>
+  <data xml:space="preserve" name="display.auto_note">
+    <value>Changes apply automatically</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness">
+    <value>Screen brightness · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_not_read">
+    <value>Brightness not read yet</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_percent">
+    <value>Brightness %</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_read_failed">
+    <value>Could not read brightness. Check the USB connection.</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_reading">
+    <value>Screen brightness · reading</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_send_failed">
+    <value>Brightness was not sent. Check the USB connection.</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_unknown">
+    <value>Screen brightness · not read</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle">
+    <value>Slideshow</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_hint">
+    <value>Select pages and use Move up or Move down to reorder them. Changes apply automatically.</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_kept">
+    <value>Slideshow settings are retained. Choose Automatic slideshow to enable them.</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_list">
+    <value>Slideshow page list</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_page">
+    <value>Slideshow pages</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_pages">
+    <value>Slideshow pages</value>
+  </data>
+  <data xml:space="preserve" name="display.domestic">
+    <value>Other models</value>
+  </data>
+  <data xml:space="preserve" name="display.down">
+    <value>Move down</value>
+  </data>
+  <data xml:space="preserve" name="display.esp_note">
+    <value>Changes apply automatically. Slideshow pages and order are retained when changing modes.</value>
+  </data>
+  <data xml:space="preserve" name="display.esp_window">
+    <value>ESP8266 · Display settings</value>
+  </data>
+  <data xml:space="preserve" name="display.follow">
+    <value>Smart follow</value>
+  </data>
+  <data xml:space="preserve" name="display.interval">
+    <value>Slideshow interval</value>
+  </data>
+  <data xml:space="preserve" name="display.minutes">
+    <value>{0} minutes</value>
+  </data>
+  <data xml:space="preserve" name="display.mode">
+    <value>Display mode</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.claude">
+    <value>Claude</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.codex">
+    <value>Codex</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_alibaba">
+    <value>Alibaba Cloud</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_baidu">
+    <value>Qianfan model resource pack</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_deepseek">
+    <value>DeepSeek</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_kimi">
+    <value>Kimi</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_minimax">
+    <value>MiniMax</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_stepfun">
+    <value>StepFun balance</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_xiaomi">
+    <value>Xiaomi MiMo</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_zhipu">
+    <value>Zhipu GLM</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.dual">
+    <value>Claude + Codex quotas</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.music">
+    <value>Music playback</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.pet">
+    <value>Companion</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.stocks">
+    <value>Stock quotes</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.system">
+    <value>System monitoring</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.weather">
+    <value>Weather clock</value>
+  </data>
+  <data xml:space="preserve" name="display.move_down">
+    <value>Move {0} down</value>
+  </data>
+  <data xml:space="preserve" name="display.move_up">
+    <value>Move {0} up</value>
+  </data>
+  <data xml:space="preserve" name="display.muted">
+    <value>Mute</value>
+  </data>
+  <data xml:space="preserve" name="display.off">
+    <value>Off</value>
+  </data>
+  <data xml:space="preserve" name="display.one_page">
+    <value>Keep at least one slideshow page.</value>
+  </data>
+  <data xml:space="preserve" name="display.pages">
+    <value>Pages</value>
+  </data>
+  <data xml:space="preserve" name="display.quotas">
+    <value>Dual model quotas</value>
+  </data>
+  <data xml:space="preserve" name="display.read">
+    <value>Read again</value>
+  </data>
+  <data xml:space="preserve" name="display.read_brightness">
+    <value>Read brightness</value>
+  </data>
+  <data xml:space="preserve" name="display.read_done">
+    <value>Read successfully</value>
+  </data>
+  <data xml:space="preserve" name="display.reading">
+    <value>Reading…</value>
+  </data>
+  <data xml:space="preserve" name="display.reading_brightness">
+    <value>Reading brightness…</value>
+  </data>
+  <data xml:space="preserve" name="display.save_device">
+    <value>Save to device</value>
+  </data>
+  <data xml:space="preserve" name="display.saved_device">
+    <value>Saved by the device</value>
+  </data>
+  <data xml:space="preserve" name="display.saved_pages">
+    <value>Slideshow: {0} pages selected · Saved automatically</value>
+  </data>
+  <data xml:space="preserve" name="display.screen_brightness">
+    <value>Screen brightness</value>
+  </data>
+  <data xml:space="preserve" name="display.screensaver">
+    <value>Screensaver</value>
+  </data>
+  <data xml:space="preserve" name="display.seconds">
+    <value>{0} seconds</value>
+  </data>
+  <data xml:space="preserve" name="display.seconds_unit">
+    <value>seconds</value>
+  </data>
+  <data xml:space="preserve" name="display.selected">
+    <value>Slideshow: {0} pages selected</value>
+  </data>
+  <data xml:space="preserve" name="display.sent_brightness">
+    <value>Sent {0}% · Read to verify the device value</value>
+  </data>
+  <data xml:space="preserve" name="display.spacing">
+    <value>Interval</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.0">
+    <value>Overview</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.1">
+    <value>Model quotas</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.2">
+    <value>Weather</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.3">
+    <value>Stocks</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.4">
+    <value>Computer status</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.5">
+    <value>Music</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.6">
+    <value>Companion</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.7">
+    <value>Clock</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5_window">
+    <value>TAB5 · Display settings</value>
+  </data>
+  <data xml:space="preserve" name="display.title">
+    <value>Display settings</value>
+  </data>
+  <data xml:space="preserve" name="display.up">
+    <value>Move up</value>
+  </data>
+  <data xml:space="preserve" name="display.usb_not_sent">
+    <value>USB disconnected; not sent</value>
+  </data>
+  <data xml:space="preserve" name="display.volume_percent">
+    <value>Volume %</value>
+  </data>
+  <data xml:space="preserve" name="display.wait_close">
+    <value>Wait for device confirmation before closing.</value>
+  </data>
+  <data xml:space="preserve" name="display.wait_device">
+    <value>Waiting for device confirmation…</value>
+  </data>
   <data xml:space="preserve" name="editor.discard_confirmation">
     <value>Discard unsaved changes and close?</value>
+  </data>
+  <data xml:space="preserve" name="gallery.annual">
+    <value>Annual collection</value>
+  </data>
+  <data xml:space="preserve" name="gallery.annual_index">
+    <value> (annual index)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.annual_selected">
+    <value>Annual collection selected. Full packages use their annual index.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.available">
+    <value>Available</value>
+  </data>
+  <data xml:space="preserve" name="gallery.browser">
+    <value>Browse artworks</value>
+  </data>
+  <data xml:space="preserve" name="gallery.calligraphy">
+    <value>Daily calligraphy</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cancel">
+    <value>Cancel operation</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cancelled">
+    <value>Update cancelled. The existing gallery and download progress are retained.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cancelling">
+    <value>Cancelling. The existing gallery is retained…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.canvas_accessibility">
+    <value>Artwork image: scroll or pinch to zoom, drag to pan, double-click for full screen</value>
+  </data>
+  <data xml:space="preserve" name="gallery.catalog_failed">
+    <value>Could not load gallery: {0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.chapter_hint">
+    <value>← → Change chapter</value>
+  </data>
+  <data xml:space="preserve" name="gallery.check_failed">
+    <value>Check incomplete. Previous results retained: {0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.check_package">
+    <value>Checking the gallery package. It will be enabled when complete…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.checked">
+    <value>Published galleries checked.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.checked_time">
+    <value>Online curated collections checked · {0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.checking">
+    <value>Checking published painting and calligraphy collections…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.choice_failed">
+    <value>Selection was not saved: {0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.choose">
+    <value>Select an artwork</value>
+  </data>
+  <data xml:space="preserve" name="gallery.choose_hint">
+    <value>Select an installed artwork.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cleanup">
+    <value>{0} Download cache could not be removed: {1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.count">
+    <value>{0} · {1} artworks</value>
+  </data>
+  <data xml:space="preserve" name="gallery.count_version">
+    <value>{0} · {1} artworks · {2}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.current">
+    <value>Up to date</value>
+  </data>
+  <data xml:space="preserve" name="gallery.description">
+    <value>Choose a collection to enjoy on your computer or use as a TAB5 screensaver.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.details">
+    <value>Artwork details (I)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.directory">
+    <value>Open gallery folder</value>
+  </data>
+  <data xml:space="preserve" name="gallery.download">
+    <value>Download &amp; install</value>
+  </data>
+  <data xml:space="preserve" name="gallery.download_progress">
+    <value>Downloading and verifying {0} collection {1} · {2}% (resumable)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.download_resumable">
+    <value>Downloading and verifying gallery (resumable)…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.downloading">
+    <value>Downloading and verifying {0} collection {1}…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.edition_count">
+    <value>{0} {1} · {2} artworks</value>
+  </data>
+  <data xml:space="preserve" name="gallery.edition_version">
+    <value>{0} {1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.exit_fullscreen">
+    <value>Exit full screen (Esc)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.file_changed">
+    <value>The downloaded file changed. The existing gallery is retained.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.filtered_count">
+    <value>{0} · {1} / {2} artworks</value>
+  </data>
+  <data xml:space="preserve" name="gallery.find_date">
+    <value>Find by date</value>
+  </data>
+  <data xml:space="preserve" name="gallery.first">
+    <value>First page</value>
+  </data>
+  <data xml:space="preserve" name="gallery.fit">
+    <value>Fit to window</value>
+  </data>
+  <data xml:space="preserve" name="gallery.fit_screen">
+    <value>Fit to screen</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full">
+    <value>Full collection</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full_missing">
+    <value>Full collection is not installed. The annual collection is retained.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full_required">
+    <value>Install a full collection package with an annual index.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full_selected">
+    <value>Full collection selected. Install a full package if needed.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.fullscreen">
+    <value>Full screen</value>
+  </data>
+  <data xml:space="preserve" name="gallery.guides_updated">
+    <value>Images and guides were updated together.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd">
+    <value>HD original {0}×{1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_description">
+    <value>Uses HD images on your computer to show more detail</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_edition">
+    <value>HD</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_fallback">
+    <value>Collections without HD assets use standard images.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_installed">
+    <value>Recently installed: {0} HD {1}.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_ready">
+    <value>HD installed</value>
+  </data>
+  <data xml:space="preserve" name="gallery.import">
+    <value>Install gallery package…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.incompatible">
+    <value>Incompatible gallery image dimensions.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_cancelled">
+    <value>Installation cancelled. The existing gallery is retained.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_failed">
+    <value>Gallery installation failed: {0} The existing gallery is retained.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_progress">
+    <value>Verifying and installing gallery · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.installed">
+    <value>Installed</value>
+  </data>
+  <data xml:space="preserve" name="gallery.installed_summary">
+    <value>{0} installed · {1} · {2} artworks. Previous version retained as a backup.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.installing">
+    <value>Verifying and installing. The existing gallery is retained until validation completes…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.instructions">
+    <value>Download &amp; installation guide</value>
+  </data>
+  <data xml:space="preserve" name="gallery.introduction">
+    <value>Introduction</value>
+  </data>
+  <data xml:space="preserve" name="gallery.invalid_release">
+    <value>Unavailable</value>
+  </data>
+  <data xml:space="preserve" name="gallery.license">
+    <value>{0}
+
+License: {1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.loading_catalog">
+    <value>Loading gallery…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.loading_installed">
+    <value>Loading installed galleries…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.loading_work">
+    <value>Loading artwork…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.local_install">
+    <value>Install locally</value>
+  </data>
+  <data xml:space="preserve" name="gallery.local_newer">
+    <value>Local version is newer</value>
+  </data>
+  <data xml:space="preserve" name="gallery.looking">
+    <value>Viewing tips</value>
+  </data>
+  <data xml:space="preserve" name="gallery.mac_description">
+    <value>Browse collections or use them as a TAB5 screensaver.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.manager">
+    <value>Screensaver galleries</value>
+  </data>
+  <data xml:space="preserve" name="gallery.metadata">
+    <value>{0} · {1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.missing">
+    <value>Install this collection in Software &amp; firmware → Screensaver galleries.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.missing_hd_suffix">
+    <value> · HD assets not installed</value>
+  </data>
+  <data xml:space="preserve" name="gallery.more">
+    <value>More</value>
+  </data>
+  <data xml:space="preserve" name="gallery.navigation_hint">
+    <value>Scroll / pinch to zoom · Drag to pan · ← → Pages · I Details · ⌘0 Fit</value>
+  </data>
+  <data xml:space="preserve" name="gallery.next">
+    <value>Next page</value>
+  </data>
+  <data xml:space="preserve" name="gallery.no_hd">
+    <value>HD not installed</value>
+  </data>
+  <data xml:space="preserve" name="gallery.no_looking">
+    <value>No verified viewing tips are available for this artwork.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.no_matches">
+    <value>No matching artworks. Try another search.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.not_installed">
+    <value>Not installed</value>
+  </data>
+  <data xml:space="preserve" name="gallery.online_missing">
+    <value>Online standard collection: no published release</value>
+  </data>
+  <data xml:space="preserve" name="gallery.online_unchecked">
+    <value>Online standard collection: not checked</value>
+  </data>
+  <data xml:space="preserve" name="gallery.online_version">
+    <value>Online standard collection: {0} · {1} MiB</value>
+  </data>
+  <data xml:space="preserve" name="gallery.operation_cancelled">
+    <value>Operation cancelled. The existing gallery is retained; downloads can resume.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.operation_failed">
+    <value>Operation incomplete. The existing gallery is retained: {0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.original">
+    <value>Original text</value>
+  </data>
+  <data xml:space="preserve" name="gallery.package_filter">
+    <value>AI-bot gallery packages (*.zip)|*.zip</value>
+  </data>
+  <data xml:space="preserve" name="gallery.page_failed">
+    <value>Page {0} / {1} · Could not change page. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.page_hint">
+    <value>← → Change page</value>
+  </data>
+  <data xml:space="preserve" name="gallery.pages">
+    <value>Page {0} / {1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.painting">
+    <value>Daily paintings</value>
+  </data>
+  <data xml:space="preserve" name="gallery.pending">
+    <value>Not installed</value>
+  </data>
+  <data xml:space="preserve" name="gallery.previous">
+    <value>Previous page</value>
+  </data>
+  <data xml:space="preserve" name="gallery.quality">
+    <value>Desktop quality</value>
+  </data>
+  <data xml:space="preserve" name="gallery.quality_detail">
+    <value>Standard: adapted display images on your computer.
+HD: high-resolution images for zooming in on details.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.quality_notes">
+    <value>Image quality</value>
+  </data>
+  <data xml:space="preserve" name="gallery.query">
+    <value>Artwork title or artist</value>
+  </data>
+  <data xml:space="preserve" name="gallery.reimport">
+    <value>Reimport the gallery in Screensaver galleries, then refresh.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.retain_failed">
+    <value>Loading failed. The last image is retained. Refresh or reinstall the gallery.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.return">
+    <value>Return to artwork (I)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.same_device_images">
+    <value>Within the same collection, Standard and HD use the same images on TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.scope">
+    <value>Collection</value>
+  </data>
+  <data xml:space="preserve" name="gallery.search">
+    <value>Search</value>
+  </data>
+  <data xml:space="preserve" name="gallery.select_package">
+    <value>Install a standard or HD gallery package</value>
+  </data>
+  <data xml:space="preserve" name="gallery.shared_images">
+    <value>Annual and full collections share images</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard">
+    <value>Standard preview</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard_description">
+    <value>Uses adapted display images on your computer</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard_edition">
+    <value>Standard</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard_installed">
+    <value>{0} standard collection installed · {1} artworks.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.today">
+    <value>Today</value>
+  </data>
+  <data xml:space="preserve" name="gallery.unavailable">
+    <value>No local gallery is available. Install one in Software &amp; firmware → Screensaver galleries.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.unchecked">
+    <value>Not checked</value>
+  </data>
+  <data xml:space="preserve" name="gallery.update_available">
+    <value>Update available</value>
+  </data>
+  <data xml:space="preserve" name="gallery.update_failed">
+    <value>Update incomplete: {0} Retry to resume downloading. The existing gallery is retained.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.updated">
+    <value>{0} updated · {1} · {2} artworks
+Previous version retained as a backup. {3}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.upgrade">
+    <value>Download &amp; upgrade</value>
+  </data>
+  <data xml:space="preserve" name="gallery.value_suffix">
+    <value>{0}{1}{2}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.verifying">
+    <value>Download verified. Validating and installing; the previous gallery is retained until validation completes.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.wait">
+    <value>Cancel the operation or wait for installation to finish.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.work_failed">
+    <value>Could not load artwork: {0}
+Refresh the collection. Reimport the gallery if files are missing.</value>
+  </data>
+  <data xml:space="preserve" name="gallery.zoom_hint">
+    <value>Scroll to zoom</value>
+  </data>
+  <data xml:space="preserve" name="history.average_mac">
+    <value>Complete-day average {0} ({1} days)</value>
+  </data>
+  <data xml:space="preserve" name="history.baseline">
+    <value>Waiting for the first quota reading. It establishes the baseline.</value>
+  </data>
+  <data xml:space="preserve" name="history.carry">
+    <value>Includes {0} points carried across days</value>
+  </data>
+  <data xml:space="preserve" name="history.carry_mac">
+    <value>Includes cross-day carry-over {0}</value>
+  </data>
+  <data xml:space="preserve" name="history.chart">
+    <value>Chart</value>
+  </data>
+  <data xml:space="preserve" name="history.codex_title">
+    <value>Codex quota trends</value>
+  </data>
+  <data xml:space="preserve" name="history.complete">
+    <value>Complete statistical day</value>
+  </data>
+  <data xml:space="preserve" name="history.coverage">
+    <value>First/last samples: {0} → {1}; previous: {2}; next: {3}</value>
+  </data>
+  <data xml:space="preserve" name="history.coverage_unknown">
+    <value>Sampling coverage unknown</value>
+  </data>
+  <data xml:space="preserve" name="history.daily_average">
+    <value>
+Daily average {0}% ({1} complete statistical days)</value>
+  </data>
+  <data xml:space="preserve" name="history.daily_metric">
+    <value>Daily recorded usage (weekly quota)</value>
+  </data>
+  <data xml:space="preserve" name="history.daily_note">
+    <value>Weekly quota percentage points · Beijing time · -- means no comparable samples
+Continues from the last valid record and accumulates reset segments. Cross-day carry-over belongs to the resumed observation day and is excluded from complete-day averages.</value>
+  </data>
+  <data xml:space="preserve" name="history.date">
+    <value>Date</value>
+  </data>
+  <data xml:space="preserve" name="history.date_beijing">
+    <value>Date (Beijing time)</value>
+  </data>
+  <data xml:space="preserve" name="history.details">
+    <value>Details</value>
+  </data>
+  <data xml:space="preserve" name="history.empty_chart">
+    <value>No comparable history. Generated automatically once recording begins.</value>
+  </data>
+  <data xml:space="preserve" name="history.five_hour">
+    <value>Five-hour used (%)</value>
+  </data>
+  <data xml:space="preserve" name="history.full_sample">
+    <value>Complete sampling</value>
+  </data>
+  <data xml:space="preserve" name="history.gaps_covered">
+    <value>Sampling gaps covered by cumulative values</value>
+  </data>
+  <data xml:space="preserve" name="history.gaps_partial">
+    <value>Sampling gaps or invalid records</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_mac_note">
+    <value>Last usage-ratio snapshot each hour, not daily consumption. Recorded by newer versions; missing fields in older history remain unknown.</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_metric">
+    <value>Five-hour usage ratio</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_note">
+    <value>Last usage-ratio snapshot each hour, not daily consumption.</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_valid">
+    <value>Last valid sample each hour.</value>
+  </data>
+  <data xml:space="preserve" name="history.in_progress">
+    <value>In progress; recorded periods only</value>
+  </data>
+  <data xml:space="preserve" name="history.integrity">
+    <value>Completeness</value>
+  </data>
+  <data xml:space="preserve" name="history.mac_note">
+    <value>Codex account quota history. Missing values are unknown; orange indicates incomplete sampling.</value>
+  </data>
+  <data xml:space="preserve" name="history.no_average">
+    <value>
+Complete-day average: no complete statistical days</value>
+  </data>
+  <data xml:space="preserve" name="history.no_complete">
+    <value>No complete statistical days</value>
+  </data>
+  <data xml:space="preserve" name="history.no_history">
+    <value>No history available yet.</value>
+  </data>
+  <data xml:space="preserve" name="history.not_collected">
+    <value>Not collected</value>
+  </data>
+  <data xml:space="preserve" name="history.notes">
+    <value>Notes</value>
+  </data>
+  <data xml:space="preserve" name="history.observed">
+    <value>Observed quota increment</value>
+  </data>
+  <data xml:space="preserve" name="history.partial">
+    <value>Recorded periods only; not a full-day total</value>
+  </data>
+  <data xml:space="preserve" name="history.partial_sample">
+    <value>Partial sampling</value>
+  </data>
+  <data xml:space="preserve" name="history.range30">
+    <value>Last 30 days</value>
+  </data>
+  <data xml:space="preserve" name="history.range7">
+    <value>Last 7 days</value>
+  </data>
+  <data xml:space="preserve" name="history.recorded">
+    <value>Recorded usage</value>
+  </data>
+  <data xml:space="preserve" name="history.recorded_at">
+    <value>Recording began {0}    Updated {1}</value>
+  </data>
+  <data xml:space="preserve" name="history.recorded_axis">
+    <value>Recorded usage (weekly quota points)</value>
+  </data>
+  <data xml:space="preserve" name="history.reset_at">
+    <value>Reset time</value>
+  </data>
+  <data xml:space="preserve" name="history.resets">
+    <value>{0} quota resets; segments accumulated</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_at">
+    <value>Sample time</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_beijing">
+    <value>Sample time (Beijing time)</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_detail">
+    <value>Samples {0}; resets {1}; unverified changes {2}; gaps {3}.
+{4}</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_value">
+    <value>{0} ({1})</value>
+  </data>
+  <data xml:space="preserve" name="history.samples">
+    <value>Samples</value>
+  </data>
+  <data xml:space="preserve" name="history.select_date">
+    <value>Select a date to view sampling coverage.</value>
+  </data>
+  <data xml:space="preserve" name="history.select_detail">
+    <value>Select a date to view first/last samples, resets and sampling gaps. Cross-day carry-over belongs to the next observation day and is marked partial.</value>
+  </data>
+  <data xml:space="preserve" name="history.storage_warning">
+    <value>Could not read or save history. The original file is retained.</value>
+  </data>
+  <data xml:space="preserve" name="history.title">
+    <value>Quota history</value>
+  </data>
+  <data xml:space="preserve" name="history.uncertain">
+    <value>{0} unverified quota changes excluded</value>
+  </data>
+  <data xml:space="preserve" name="history.unit_mac">
+    <value>Unit: weekly quota percentage points; {0}. Local log token counts are excluded.</value>
+  </data>
+  <data xml:space="preserve" name="history.unit_tip">
+    <value>Unit: weekly quota percentage points. A rise from 68% to 70% records 2 points.</value>
+  </data>
+  <data xml:space="preserve" name="history.unknown">
+    <value>Unknown</value>
+  </data>
+  <data xml:space="preserve" name="history.used">
+    <value>Used (%)</value>
+  </data>
+  <data xml:space="preserve" name="history.used_axis">
+    <value>Usage ratio (%)</value>
+  </data>
+  <data xml:space="preserve" name="history.weekly_percent">
+    <value>Weekly quota (%)</value>
+  </data>
+  <data xml:space="preserve" name="history.windows_changed">
+    <value>{0} reset-date changes; observed increments retained, cause unverified</value>
   </data>
   <data xml:space="preserve" name="install.caption">
     <value>Software update</value>
@@ -1839,6 +2769,288 @@ AI-bot exits during installation and reopens when finished.</value>
   </data>
   <data xml:space="preserve" name="notification.task_complete">
     <value>{0} task completed</value>
+  </data>
+  <data xml:space="preserve" name="permission.accessibility_note">
+    <value>Enable the bridge under Accessibility in System Settings. If an enabled entry does not work, remove only its old list entry with −, then use + to add the app revealed by the Finder button below. Return here to check.</value>
+  </data>
+  <data xml:space="preserve" name="permission.allow_notification">
+    <value>Allow notifications…</value>
+  </data>
+  <data xml:space="preserve" name="permission.app_denied">
+    <value>Current app not authorized</value>
+  </data>
+  <data xml:space="preserve" name="permission.authorize">
+    <value>Authorize…</value>
+  </data>
+  <data xml:space="preserve" name="permission.authorize_app">
+    <value>Authorize current app…</value>
+  </data>
+  <data xml:space="preserve" name="permission.authorize_events">
+    <value>Authorize System Events…</value>
+  </data>
+  <data xml:space="preserve" name="permission.check">
+    <value>Check status…</value>
+  </data>
+  <data xml:space="preserve" name="permission.confirm_input">
+    <value>Confirm input permission…</value>
+  </data>
+  <data xml:space="preserve" name="permission.confirm_prompt">
+    <value>Confirm the system prompt</value>
+  </data>
+  <data xml:space="preserve" name="permission.conflict_note">
+    <value>Another bridge copy is in Applications. Install the version you intend to use, launch it from there, then authorize it.</value>
+  </data>
+  <data xml:space="preserve" name="permission.events_unchecked">
+    <value>System Events has not been checked. Check it when needed.</value>
+  </data>
+  <data xml:space="preserve" name="permission.finder">
+    <value>Show current app in Finder</value>
+  </data>
+  <data xml:space="preserve" name="permission.initial_note">
+    <value>Confirm the macOS prompts in order, then follow the Accessibility instructions in System Settings. You can return through Device Center → Bridge Settings.</value>
+  </data>
+  <data xml:space="preserve" name="permission.input_note">
+    <value>Confirm input permission to allow the device to control Mac applications.</value>
+  </data>
+  <data xml:space="preserve" name="permission.input_pending">
+    <value>Authorized; input pending</value>
+  </data>
+  <data xml:space="preserve" name="permission.later">
+    <value>Finish later</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_note">
+    <value>Allow notifications to receive task and update reminders. Choose Allow in the system prompt at the top right.</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_optional">
+    <value>Notifications can be handled separately from other permissions.</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_pending">
+    <value>No system confirmation yet</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_prompt">
+    <value>Confirm at the top right</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_settings">
+    <value>Open notification settings…</value>
+  </data>
+  <data xml:space="preserve" name="permission.open_authorize">
+    <value>Open and authorize…</value>
+  </data>
+  <data xml:space="preserve" name="permission.open_settings">
+    <value>Open System Settings…</value>
+  </data>
+  <data xml:space="preserve" name="permission.pending">
+    <value>{0} items still need attention.</value>
+  </data>
+  <data xml:space="preserve" name="permission.processing">
+    <value>Processing: {0}</value>
+  </data>
+  <data xml:space="preserve" name="permission.retry_notification">
+    <value>Retry notification permission…</value>
+  </data>
+  <data xml:space="preserve" name="permission.reviewed">
+    <value>Available permissions have been checked.</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.allowed">
+    <value>Authorized</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.checking">
+    <value>Checking</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.conflictingcopy">
+    <value>Complete installation first</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.lastcheckedallowed">
+    <value>Previously authorized</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.openapp">
+    <value>Open the app to authorize</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.request">
+    <value>Authorization needed</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.settings">
+    <value>Confirm in System Settings</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.unavailable">
+    <value>Unavailable</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.unused">
+    <value>Not in use</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.accessibility.detail">
+    <value>Allows controlling Mac applications from the device.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.accessibility.title">
+    <value>Accessibility</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.bluetooth.detail">
+    <value>Connects to a paired TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.bluetooth.title">
+    <value>Bluetooth</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.localnetwork.detail">
+    <value>Discovers devices and supports Wi-Fi connections.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.localnetwork.title">
+    <value>Local network</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.location.detail">
+    <value>Updates local weather using your approximate location.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.location.title">
+    <value>Weather location</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.microphone.detail">
+    <value>Captures audio only after you start a recording with the Mac microphone.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.microphone.title">
+    <value>Microphone</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.music.detail">
+    <value>Displays playback status and allows playback control from TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.music.title">
+    <value>Music automation</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.notifications.detail">
+    <value>Receives task, quota, runtime issue and update notifications.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.notifications.title">
+    <value>Notifications</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.speech.detail">
+    <value>Used for Mac offline recognition; works alongside Doubao settings.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.speech.title">
+    <value>Speech recognition</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.spotify.detail">
+    <value>Displays playback status and allows playback control from TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.spotify.title">
+    <value>Spotify automation</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.systemevents.detail">
+    <value>Allows locking the Mac from TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.systemevents.title">
+    <value>System Events automation</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.terminal.detail">
+    <value>Can be authorized in advance. Claude Code controls require a paired TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.terminal.title">
+    <value>Terminal automation</value>
+  </data>
+  <data xml:space="preserve" name="permission.system_managed">
+    <value>Managed by the system</value>
+  </data>
+  <data xml:space="preserve" name="permission.title">
+    <value>System permissions</value>
+  </data>
+  <data xml:space="preserve" name="permission.unchecked">
+    <value>Not checked</value>
+  </data>
+  <data xml:space="preserve" name="permission.unchecked_note">
+    <value> Not checked does not mean unauthorized.</value>
+  </data>
+  <data xml:space="preserve" name="permission.upgrade_note">
+    <value>Confirm these permissions again after upgrading. You can also return through Device Center → Bridge Settings.</value>
+  </data>
+  <data xml:space="preserve" name="permission.voice_note">
+    <value>Complete these permissions in System Settings, then tap the TAB5 microphone again. Recording will not start automatically.</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.animation">
+    <value>Companion animations</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.apply">
+    <value>Apply &amp; sync</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.assets">
+    <value>Companion assets</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.cached_count">
+    <value>{0} companions (offline list cache)</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.count">
+    <value>{0} companions</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.list_failed">
+    <value>Could not load companion list: {0}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.loading">
+    <value>Loading companion gallery…</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.loading_animation">
+    <value>Loading animation…</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.local">
+    <value>Assets are stored locally and are not distributed with the installer.</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion">
+    <value>Motion</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.0">
+    <value>Idle</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.1">
+    <value>Run right</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.2">
+    <value>Run left</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.3">
+    <value>Wave</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.4">
+    <value>Jump</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.5">
+    <value>Failed</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.6">
+    <value>Waiting</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.7">
+    <value>Run in place</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.8">
+    <value>Thinking</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.owner">
+    <value>Apply to</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.preview">
+    <value>Animation preview</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.preview_failed">
+    <value>Preview failed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.save_failed">
+    <value>Save failed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.saved_mac">
+    <value>Saved to {0}, awaiting bridge sync; device display has not been confirmed.</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.saved_windows">
+    <value>{0} saved. It will sync over USB; device display has not been confirmed.</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.search">
+    <value>Search companion names…</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.selection">
+    <value>{0} · {1} · {2}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.source">
+    <value>Assets from petdex.dev</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.subtitle">
+    <value>Preview petdex animations and apply them to Claude or Codex.</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.title">
+    <value>Companion gallery</value>
   </data>
   <data xml:space="preserve" name="pins.count">
     <value>Selected {0} / 32</value>
@@ -2368,6 +3580,307 @@ Examples: 000001, 平安, payh / pinganyinhang.</value>
   <data xml:space="preserve" name="transport.bridge_newline">
     <value>
 Bridge</value>
+  </data>
+  <data xml:space="preserve" name="unlock.ascii">
+    <value>Enter 1–64 ASCII letters, digits or symbols.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.auto_configure">
+    <value>Automatic setup pending</value>
+  </data>
+  <data xml:space="preserve" name="unlock.auto_join">
+    <value>Connect automatically</value>
+  </data>
+  <data xml:space="preserve" name="unlock.auto_join_pending">
+    <value>Automatic connection pending</value>
+  </data>
+  <data xml:space="preserve" name="unlock.busy">
+    <value>Finishing setup. Please wait.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.character_probe">
+    <value>Test character trigger once…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_config">
+    <value>Check configuration</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_connection">
+    <value>Check connection</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_not_saved">
+    <value>Not saved. Check the component again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_settings">
+    <value>Check settings</value>
+  </data>
+  <data xml:space="preserve" name="unlock.checking">
+    <value>Checking…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.checking_keychain">
+    <value>Checking local Keychain configuration…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.choose_method">
+    <value>Choose PIN or password</value>
+  </data>
+  <data xml:space="preserve" name="unlock.choose_method_sentence">
+    <value>Choose PIN or password.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.cleanup_pending">
+    <value>Cleanup pending</value>
+  </data>
+  <data xml:space="preserve" name="unlock.component_busy">
+    <value>Wait for the component operation to finish before closing.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.component_note">
+    <value>Uses the current account’s local unlock component. Unlocking pauses until a protected session is confirmed ended; protection and system settings remain unchanged.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.configure">
+    <value>Complete the settings below</value>
+  </data>
+  <data xml:space="preserve" name="unlock.configured_diagnostic">
+    <value>Configured · {0}</value>
+  </data>
+  <data xml:space="preserve" name="unlock.configuring">
+    <value>Configuring. Respond to the administrator prompt…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.connection_failed">
+    <value>Connection failed. Reconnect or check the component.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.connection_ok">
+    <value>Connection verified.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.connection_tests">
+    <value>Connection and testing</value>
+  </data>
+  <data xml:space="preserve" name="unlock.credential">
+    <value>Windows PIN or password</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete">
+    <value>Delete credentials</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_failed">
+    <value>Could not delete. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_password">
+    <value>Delete password</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_password_note">
+    <value>Also disables Wi-Fi, USB and Bluetooth one-click unlock. Device pairing is retained.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_password_prompt">
+    <value>Delete the locally saved unlock password?</value>
+  </data>
+  <data xml:space="preserve" name="unlock.deleted">
+    <value>Deleted.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.edit_unlocked">
+    <value>Unlock the computer before changing settings.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.enable">
+    <value>Enable one-click unlock</value>
+  </data>
+  <data xml:space="preserve" name="unlock.enable_wifi">
+    <value>Allow Wi-Fi unlock</value>
+  </data>
+  <data xml:space="preserve" name="unlock.existing_config">
+    <value>Existing TightVNC configuration</value>
+  </data>
+  <data xml:space="preserve" name="unlock.existing_joined">
+    <value>Existing installation connected</value>
+  </data>
+  <data xml:space="preserve" name="unlock.eye_note">
+    <value>Hold to reveal the PIN; release to hide it. You can hold Space on the keyboard.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.finish_uninstall">
+    <value>Finish uninstall</value>
+  </data>
+  <data xml:space="preserve" name="unlock.hello_pin">
+    <value>Windows Hello PIN</value>
+  </data>
+  <data xml:space="preserve" name="unlock.hold_show">
+    <value>Hold to reveal {0}</value>
+  </data>
+  <data xml:space="preserve" name="unlock.install">
+    <value>Install and enable</value>
+  </data>
+  <data xml:space="preserve" name="unlock.install_first">
+    <value>Install and enable the component first.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.join_first">
+    <value>Connect the component automatically first.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.keychain_delete_pending">
+    <value>Disabled; Keychain deletion was not confirmed. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.local_component">
+    <value>Local unlock component</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_credential_note">
+    <value>Leave blank to keep the password. Supports ASCII letters, digits and symbols, up to 63 bytes. After system authentication and public keyboard verification, it is stored in the local Keychain for this account and paired TAB5 only.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_local">
+    <value>Allow TAB5 one-click unlock over USB/Bluetooth</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_note">
+    <value>The password stays on the Mac. TAB5 only sends an unlock request.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_password">
+    <value>Mac login password</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_wifi">
+    <value>Allow TAB5 one-click unlock over Wi-Fi</value>
+  </data>
+  <data xml:space="preserve" name="unlock.method">
+    <value>Sign-in method</value>
+  </data>
+  <data xml:space="preserve" name="unlock.method_pending">
+    <value>Sign-in method not ready</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mismatch">
+    <value>The entries differ. Enter them again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.needs_password">
+    <value>{0}; requires the current paired password and enabled switch.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.new_password">
+    <value>New password</value>
+  </data>
+  <data xml:space="preserve" name="unlock.not_installed">
+    <value>Not installed</value>
+  </data>
+  <data xml:space="preserve" name="unlock.not_saved_retry">
+    <value>Settings were not saved. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.off">
+    <value>Off</value>
+  </data>
+  <data xml:space="preserve" name="unlock.operation_failed">
+    <value>Operation incomplete. Check the component again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pair_first">
+    <value>Pair TAB5 first</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pair_first_sentence">
+    <value>Pair TAB5 first.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.password_mismatch">
+    <value>Enter the same non-empty password twice.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pin_note">
+    <value>1–64 ASCII letters, digits, spaces or symbols.
+Leave both fields blank to keep saved credentials.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pin_window">
+    <value>TAB5 · One-click unlock</value>
+  </data>
+  <data xml:space="preserve" name="unlock.probe_note">
+    <value>Applies to the next Wi-Fi request within 2 minutes: types the public character a without using a password, Return or Delete. Test in an empty password field and clear it afterwards.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.ready">
+    <value>Ready</value>
+  </data>
+  <data xml:space="preserve" name="unlock.refresh_diagnostics">
+    <value>Refresh unlock diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="unlock.rejoin">
+    <value>Reconnect</value>
+  </data>
+  <data xml:space="preserve" name="unlock.remove_note">
+    <value>Remove the TightVNC Server installed by AI-bot and disable Wi-Fi unlock. Windows PIN and pairing are retained.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.remove_title">
+    <value>Remove unlock component</value>
+  </data>
+  <data xml:space="preserve" name="unlock.repeat">
+    <value>Enter again</value>
+  </data>
+  <data xml:space="preserve" name="unlock.repeat_credential">
+    <value>Enter PIN or password again</value>
+  </data>
+  <data xml:space="preserve" name="unlock.repeat_same">
+    <value>Enter the same PIN or password twice.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.requirements">
+    <value>View requirements</value>
+  </data>
+  <data xml:space="preserve" name="unlock.requirements_body">
+    <value>TightVNC Server must run as a LocalSystem service, allow local connections only, use password authentication, disable web access, logs and lock-on-disconnect, and allow keyboard input. Existing settings are retained. Ask an administrator to adjust TightVNC, then check again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.restart_pending">
+    <value>Restart pending</value>
+  </data>
+  <data xml:space="preserve" name="unlock.save_changes">
+    <value>Save changes</value>
+  </data>
+  <data xml:space="preserve" name="unlock.save_failed">
+    <value>Could not save. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.save_first">
+    <value>Save settings first.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.saved">
+    <value>Saved.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.service_stopped">
+    <value>Service not running</value>
+  </data>
+  <data xml:space="preserve" name="unlock.session_changed">
+    <value>The session or device changed. Save again.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.sharing">
+    <value>Open Screen Sharing settings</value>
+  </data>
+  <data xml:space="preserve" name="unlock.start_join">
+    <value>Start and connect</value>
+  </data>
+  <data xml:space="preserve" name="unlock.temporary_test">
+    <value>Temporary unlock test…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.title">
+    <value>One-click unlock</value>
+  </data>
+  <data xml:space="preserve" name="unlock.transport_note">
+    <value>USB/Bluetooth requires TAB5 firmware with Mac unlock support and does not use a Windows numeric PIN. Passwords are never sent. Each request tries once; cancellation, disconnection, disabling or session changes stop it without retrying another transport.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.uninstall">
+    <value>Uninstall component</value>
+  </data>
+  <data xml:space="preserve" name="unlock.uninstalling">
+    <value>Uninstalling. Respond to the administrator prompt…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.unlock_first">
+    <value>Unlock the computer first.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.unmanaged">
+    <value>Cannot manage automatically</value>
+  </data>
+  <data xml:space="preserve" name="unlock.unverified_password">
+    <value>The new password has not been verified. Enter it again and choose Verify and save password.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.verified_saved">
+    <value>Password verified and saved. Select allowed unlock transports, then save.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.verify_save">
+    <value>Verify and save password</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_disabled">
+    <value>Wi-Fi unlock disabled.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_off">
+    <value>Wi-Fi unlock is off.</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_pending">
+    <value>Wi-Fi not ready</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_title">
+    <value>Wi-Fi unlock</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_window">
+    <value>TAB5 · Wi-Fi unlock</value>
+  </data>
+  <data xml:space="preserve" name="unlock.windows_credential">
+    <value>Windows PIN / password</value>
+  </data>
+  <data xml:space="preserve" name="unlock.windows_password">
+    <value>Windows password</value>
   </data>
   <data xml:space="preserve" name="updates.all_notes">
     <value>View all release notes</value>
@@ -3103,5 +4616,8 @@ Bridge</value>
   </data>
   <data xml:space="preserve" name="weather.window">
     <value>AI-bot · Weather and location</value>
+  </data>
+  <data xml:space="preserve" name="window.title">
+    <value>AI-bot · {0}</value>
   </data>
 </root>

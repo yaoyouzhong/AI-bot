@@ -7,6 +7,8 @@ namespace AIBotBridge;
 /// Only explicit UI resource lookups are translated. Content and wire values never enter this class.
 internal static partial class UiText
 {
+    internal sealed record Value(string Key, object?[] Arguments);
+    internal static Value Message(string key, params object?[] arguments) => new(key, arguments);
     internal const string SettingKey = "ui_language";
     private static string _language = "zh-CN";
     internal static string Language => Volatile.Read(ref _language);
@@ -30,6 +32,7 @@ internal static partial class UiText
     internal static string FormatFor(string language, string key, params object?[] arguments) =>
         Placeholder.Replace(Get(key, language), match => {
             int index = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-            return index < arguments.Length ? Convert.ToString(arguments[index], CultureInfo.InvariantCulture) ?? "" : match.Value;
+            if(index>=arguments.Length)return match.Value;
+            return arguments[index] is Value value?FormatFor(language,value.Key,value.Arguments):Convert.ToString(arguments[index],CultureInfo.InvariantCulture)??"";
         });
 }

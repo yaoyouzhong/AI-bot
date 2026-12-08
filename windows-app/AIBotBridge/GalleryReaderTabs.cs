@@ -8,7 +8,8 @@ internal sealed class GalleryReaderTabs : TabControl
         ImeMode=ImeMode.Disable;Name=prefix+"-reading";Dock=DockStyle.Fill;Margin=System.Windows.Forms.Padding.Empty;
         SizeMode=TabSizeMode.Fixed;ItemSize=new(128,48);DrawMode=TabDrawMode.OwnerDrawFixed;
         foreach(string name in new[]{"简介","欣赏提示","原文"}){
-            var tab=new TabPage(name){Padding=new(24),BackColor=Color.FromArgb(250,249,246)};TabPages.Add(tab);
+            string key=name switch{"简介"=>"gallery.introduction","欣赏提示"=>"gallery.looking",_=>"gallery.original"};
+            var tab=UiText.Localize(new TabPage(){Tag=name,Padding=new(24),BackColor=Color.FromArgb(250,249,246)},key);TabPages.Add(tab);
             var text=new TextBox{Name=prefix+"-reading-"+name,Dock=DockStyle.Fill,Multiline=true,WordWrap=true,ReadOnly=true,ImeMode=ImeMode.Disable,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
                 BackColor=tab.BackColor,ForeColor=SettingsWindow.Ink,Font=new Font("Microsoft YaHei UI",11.5f)};
             tab.Controls.Add(text);Bodies[name]=text;
@@ -17,7 +18,7 @@ internal sealed class GalleryReaderTabs : TabControl
     // Exact key matches leave text selection and modified editing shortcuts alone.
     internal bool HandleReadingKey(Keys key) {
         bool alt=key==(Keys.Alt|Keys.Left)||key==(Keys.Alt|Keys.Right);
-        var body=Bodies[TabPages[SelectedIndex].Text];
+        var body=Bodies[(string)TabPages[SelectedIndex].Tag!];
         if(alt||key is Keys.Left or Keys.Right){
             if(!alt&&body.Focused&&body.SelectionLength>0)return false;
             int direction=(key&Keys.KeyCode)==Keys.Left?-1:1;

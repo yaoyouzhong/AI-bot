@@ -103,7 +103,9 @@ enum MacUiLanguageValidation {
         defer { services.dispose() }
         let support=try MacUiSupportValidation(output:output)
         defer { support.dispose() }
-        try checkAdvanced(); try captureAdvanced("zh"); try services.capture("zh");try support.capture("zh")
+        let remaining=try MacUiRemainingValidation(root:root,output:output,service:service)
+        defer { remaining.dispose() }
+        try checkAdvanced(); try captureAdvanced("zh"); try services.capture("zh");try support.capture("zh");try remaining.capture("zh")
 
         try capture("zh-device-center")
         language.selector.selectItem(at: 1); language.selector.sendAction(language.selector.action, to: language.selector.target)
@@ -113,14 +115,14 @@ enum MacUiLanguageValidation {
               descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               defaults.string(forKey: UiText.settingKey) == "en", menu.items.first?.title == "Device Center"
         else { throw MacTab5LocalError.invalid("Immediate UI language switch or content preservation failed") }
-        try checkAdvanced(); try services.check();try support.check(); try captureAdvanced("en"); try services.capture("en");try support.capture("en")
+        try checkAdvanced(); try services.check();try support.check();try remaining.check(); try captureAdvanced("en"); try services.capture("en");try support.capture("en");try remaining.capture("en")
         try capture("en-device-center")
         language.selector.selectItem(at: 0); language.selector.sendAction(language.selector.action, to: language.selector.target)
         guard window.title == "AI-bot · 设备中心", draft.stringValue == original else { throw MacTab5LocalError.invalid("Switching back changed editor content or missed window title") }
         guard editor.window === editorWindow, editorWindow.contentView === editorContent, editorWindow.windowNumber == editorNumber, editor.hasUnsavedChanges,
               descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               let cancel = descendants(editorContent).compactMap({ $0 as? NSButton }).first(where: { $0.keyEquivalent == "\u{1b}" }) else { throw MacTab5LocalError.invalid("Switching back changed real editor identity/dirty state or cancel action") }
-        try checkAdvanced(); try services.check();try support.check(); try services.cancel();try support.complete()
+        try checkAdvanced(); try services.check();try support.check();try remaining.check(); try services.cancel();try support.complete();try remaining.complete()
         for window in extraWindows { window.performClose(nil) }
         guard discarded == extraWindows.count, unexpectedSaves == 0, extraWindows.allSatisfy({ !$0.isVisible }),
               try agendaStore.file.read() == agendaBefore, try pinStore.read() == pinsBefore,

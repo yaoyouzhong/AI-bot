@@ -12,6 +12,23 @@ final class DesktopUiLanguageTests: XCTestCase {
         XCTAssertTrue(UiText.formatted("devices.remove_confirm", language: "en", arguments: [content]).contains(content))
     }
 
+    func testQuotaCoverageUiMetadataDoesNotChangeWireEncoding() throws {
+        let original=MacQuotaTrend.Day(date:"2026-12-08",label:"12-08",used:3,partial:false)
+        var projected=original
+        projected.coverageSamples=[.init(at:Date(timeIntervalSince1970:100),weekly:70)]
+        projected.coverage="原始覆盖 Raw {0}"
+        let encoder=JSONEncoder();encoder.outputFormatting=[.sortedKeys]
+        XCTAssertEqual(try encoder.encode(original),try encoder.encode(projected))
+        XCTAssertNil(try JSONDecoder().decode(MacQuotaTrend.Day.self,from:encoder.encode(projected)).coverageSamples)
+    }
+
+    func testExplicitNestedUiValuesKeepOpaqueContentAndTargetLanguage() {
+        let content="原文 {0}{1} / gallery.browser"
+        XCTAssertEqual(UiText.formatted("window.title",language:"en",arguments:[UiText.text("gallery.browser")]),"AI-bot · Browse artworks")
+        XCTAssertEqual(UiText.formatted("window.title",language:"zh-CN",arguments:[UiText.text("gallery.browser")]),"AI-bot · 浏览作品")
+        XCTAssertEqual(UiText.formatted("gallery.metadata",language:"en",arguments:[content,UiText.text("gallery.hd",1280,720)]),content+" · HD original 1280×720")
+    }
+
     @MainActor func testSelectionAppliesImmediatelyWithoutReplacingDraftAndPersists() throws {
         _ = NSApplication.shared
         let suite = "AI-bot-ui-language-test-" + UUID().uuidString

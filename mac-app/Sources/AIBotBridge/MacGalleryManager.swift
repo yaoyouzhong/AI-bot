@@ -107,26 +107,26 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
     private let status = MacBridgeSettingsStyle.note("")
     private var current: [NSTextField] = [], latest: [NSTextField] = [], buttons: [NSButton] = [], controls: [NSButton] = []
     private let progress = NSProgressIndicator(), cancel = NSButton()
-    private let collection = NSPopUpButton(), quality = NSPopUpButton()
+    private let collection = MacSettingsControls.popup(keys:["gallery.annual","gallery.full"]), quality = MacSettingsControls.popup(keys:["gallery.standard_edition","gallery.hd_edition"])
     private var operation:Task<Void,Never>?, installation:MacGalleryProgress?, releases:[String:MacGalleryRelease] = [:], checked = false
     private(set) var busy = false
     init(gallery:MacTab5Gallery,browse:@escaping ()->Void,catalogChanged: @escaping ([String: MacGalleryRelease]) -> Void = { _ in }) {
         self.gallery = gallery; self.browse = browse; self.catalogChanged = catalogChanged
-        super.init(window:MacBridgeSettingsStyle.window("屏保图库",width:680,height:600,minimumHeight:520)); window?.delegate = self
-        let page = MacBridgeSettingsPage(); page.heading("屏保图库",subtitle:"浏览作品集，也可用于 TAB5 屏保。")
-        collection.addItems(withTitles:["年度版","全量版"]); collection.selectItem(at:gallery.fullCollection ? 1:0); collection.target = self; collection.action = #selector(changeGallerySelection)
-        quality.addItems(withTitles:["普通版","高清版"]); quality.selectItem(at:gallery.useHighQuality ? 1:0); quality.target = self; quality.action = #selector(changeGallerySelection)
-        page.add(MacBridgeSettingsStyle.row([MacBridgeSettingsStyle.label("作品范围"),collection,MacBridgeSettingsStyle.label("电脑画质"),quality,NSView()]))
-        for (i,name) in ["每日名画","每日书法"].enumerated() {
-            page.section(name); let installed = MacBridgeSettingsStyle.label(""), online = MacBridgeSettingsStyle.note(""); current.append(installed); latest.append(online)
-            page.add(installed); let button = MacSettingsButton("下载并安装") { [weak self] in self?.download(i) }; buttons.append(button)
+        super.init(window:MacBridgeSettingsStyle.window(UiText.text("gallery.manager"),width:680,height:600,minimumHeight:520)); window?.delegate = self
+        let page = MacBridgeSettingsPage(); page.heading(UiText.text("gallery.manager"),subtitle:UiText.text("gallery.mac_description"))
+        collection.selectItem(at:gallery.fullCollection ? 1:0); collection.target = self; collection.action = #selector(changeGallerySelection)
+        quality.selectItem(at:gallery.useHighQuality ? 1:0); quality.target = self; quality.action = #selector(changeGallerySelection)
+        page.add(MacBridgeSettingsStyle.row([MacBridgeSettingsStyle.label(UiText.text("gallery.scope")),collection,MacBridgeSettingsStyle.label(UiText.text("gallery.quality")),quality,NSView()]))
+        for (i,key) in ["gallery.painting","gallery.calligraphy"].enumerated() {
+            page.section(UiText.text(key)); let installed = MacBridgeSettingsStyle.label(""), online = MacBridgeSettingsStyle.note(""); current.append(installed); latest.append(online)
+            page.add(installed); let button = MacSettingsButton(UiText.text("gallery.download")) { [weak self] in self?.download(i) }; buttons.append(button)
             page.add(MacBridgeSettingsStyle.row([online,NSView(),button]))
         }
-        page.section("画质说明"); page.add(MacBridgeSettingsStyle.label("普通版：电脑使用适配后的展示图。\n高清版：电脑使用高清图片，可放大查看更多细节。")); page.add(MacBridgeSettingsStyle.note("同一作品范围下，普通版和高清版的 TAB5 显示相同。"))
+        page.section(UiText.text("gallery.quality_notes")); page.add(MacBridgeSettingsStyle.label(UiText.text("gallery.quality_detail"))); page.add(MacBridgeSettingsStyle.note(UiText.text("gallery.same_device_images")))
         progress.isIndeterminate = false; progress.minValue = 0; progress.maxValue = 100; progress.isHidden = true; page.add(progress)
-        cancel.title = "取消操作"; cancel.target = self; cancel.action = #selector(cancelGalleryOperation); cancel.isHidden = true; page.add(cancel)
-        controls = [MacSettingsButton("浏览作品",browse),MacSettingsButton("安装图库包…") { [weak self] in self?.importPack() },MacSettingsButton("检查更新") { [weak self] in self?.check() }]
-        page.add(MacBridgeSettingsStyle.row([MacSettingsButton("打开图库目录") { [weak self] in guard let self else { return }; do { try FileManager.default.createDirectory(at:self.gallery.directory,withIntermediateDirectories:true); NSWorkspace.shared.open(self.gallery.directory) } catch { self.status.stringValue = error.localizedDescription } },MacSettingsButton("下载与安装说明") { NSWorkspace.shared.open(URL(string:"https://github.com/yaoyouzhong/AI-bot/blob/main/DOWNLOADS.md")!) }]))
+        UiText.set(cancel,UiText.text("gallery.cancel")); cancel.target = self; cancel.action = #selector(cancelGalleryOperation); cancel.isHidden = true; page.add(cancel)
+        controls = [MacSettingsButton(UiText.text("gallery.browser"),browse),MacSettingsButton(UiText.text("gallery.import")) { [weak self] in self?.importPack() },MacSettingsButton(UiText.text("updates.check")) { [weak self] in self?.check() }]
+        page.add(MacBridgeSettingsStyle.row([MacSettingsButton(UiText.text("gallery.directory")) { [weak self] in guard let self else { return }; do { try FileManager.default.createDirectory(at:self.gallery.directory,withIntermediateDirectories:true); NSWorkspace.shared.open(self.gallery.directory) } catch { UiText.raw(self.status,error.localizedDescription) } },MacSettingsButton(UiText.text("gallery.instructions")) { NSWorkspace.shared.open(URL(string:"https://github.com/yaoyouzhong/AI-bot/blob/main/DOWNLOADS.md")!) }]))
         window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:controls); refresh()
     }
     required init?(coder:NSCoder) { fatalError() }
@@ -137,37 +137,45 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
         MacSettingsControls.open(self)
         if !checked && !gallery.fullCollection { check() }
     }
-    func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { status.stringValue = "请先取消操作或等待安装结束。" }; return !busy }
+    func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text("gallery.wait")) }; return !busy }
     private let categories = ["painting","calligraphy"]
     @objc private func changeGallerySelection() {
         guard !busy else { return }
         gallery.selectCollection(full:collection.indexOfSelectedItem == 1,high:quality.indexOfSelectedItem == 1)
         NotificationCenter.default.post(name:Notification.Name("AIBotGallerySelectionChanged"),object:gallery)
-        status.stringValue = gallery.fullCollection ? "已选择全量版；如尚未安装，请安装全量图库包。":"已选择年度版；从全量图库按年度索引选取作品。"
+        UiText.set(status,UiText.text(gallery.fullCollection ? "gallery.full_selected":"gallery.annual_selected"))
         refresh()
     }
     private func installed(_ category:String) -> MacTab5GalleryManifest? { try? gallery.installed(category) }
     private func refresh() {
         for (i,category) in categories.enumerated() {
             let pack = installed(category), hd = gallery.useHighQuality && FileManager.default.fileExists(atPath:gallery.directory.appendingPathComponent(category+"/desktop/desktop-index.relative.json").path)
-            current[i].stringValue = pack.map { "\(hd ? "高清版":"普通版") \(hd ? gallery.hdEdition(category) ?? "已安装" : $0.version) · \($0.works) 件作品" + (gallery.useHighQuality && !hd ? " · 高清素材未安装":"") } ?? "尚未安装"
-            if pack?.collection == "full" && !gallery.fullCollection { current[i].stringValue += "（按年度索引显示）" }
-            if gallery.fullCollection && pack?.collection != "full" { current[i].stringValue = "全量图库尚未安装，现有年度图库已保留" }
-            let release = releases[category]; latest[i].stringValue = pack?.collection == "full" ? "年度版与全量版共用图片" : gallery.fullCollection ? "请安装包含年度索引的全量图库包" : release.map { "线上标准版：\($0.version) · \($0.asset.size/1048576) MiB" } ?? (checked ? "线上标准版：暂无正式发布":"线上标准版：尚未检查")
+            if let pack {
+                let edition=UiText.text(hd ? "gallery.hd_edition":"gallery.standard_edition")
+                let version:Any=hd ? gallery.hdEdition(category).map { $0 as Any } ?? UiText.text("gallery.installed") : pack.version
+                let base=UiText.text("gallery.edition_count",edition,version,pack.works)
+                UiText.set(current[i],UiText.text("gallery.value_suffix",base,gallery.useHighQuality && !hd ? UiText.text("gallery.missing_hd_suffix") : "",pack.collection == "full" && !gallery.fullCollection ? UiText.text("gallery.annual_index") : ""))
+            } else { UiText.set(current[i],UiText.text("gallery.not_installed")) }
+            if gallery.fullCollection && pack?.collection != "full" { UiText.set(current[i],UiText.text("gallery.full_missing")) }
+            let release=releases[category]
+            if pack?.collection == "full" { UiText.set(latest[i],UiText.text("gallery.shared_images")) }
+            else if gallery.fullCollection { UiText.set(latest[i],UiText.text("gallery.full_required")) }
+            else if let release { UiText.set(latest[i],UiText.text("gallery.online_version",release.version,release.asset.size/1048576)) }
+            else { UiText.set(latest[i],UiText.text(checked ? "gallery.online_missing":"gallery.online_unchecked")) }
             let newer = release.map { r in pack.flatMap { MacGalleryRelease.number($0.version) }.map { $0.lexicographicallyPrecedes(MacGalleryRelease.number(r.version)!) } ?? true } ?? false
-            buttons[i].isEnabled = !busy && !gallery.fullCollection && pack?.collection != "full" && !hd && newer; buttons[i].title = gallery.fullCollection || pack?.collection == "full" ? "本地安装" : hd ? "已安装高清版" : pack == nil ? "下载并安装":newer ? "下载并升级":"已安装"
+            buttons[i].isEnabled = !busy && !gallery.fullCollection && pack?.collection != "full" && !hd && newer; UiText.set(buttons[i],UiText.text(gallery.fullCollection || pack?.collection == "full" ? "gallery.local_install" : hd ? "gallery.hd_ready" : pack == nil ? "gallery.download":newer ? "gallery.upgrade":"gallery.installed"))
         }
         controls.forEach { $0.isEnabled = !busy }; controls.last?.isEnabled = !busy && !gallery.fullCollection; collection.isEnabled = !busy; quality.isEnabled = !busy; cancel.isHidden = !busy; progress.isHidden = !busy; window?.contentView?.layoutSubtreeIfNeeded()
     }
-    @objc private func cancelGalleryOperation() { operation?.cancel(); installation?.cancel(); status.stringValue = "正在取消，保留原图库…" }
-    private func run(_ message:String,_ body:@escaping () async throws -> String) {
-        guard !busy else { return }; busy = true; progress.doubleValue = 0; status.stringValue = message; refresh()
-        operation = Task { [weak self] in guard let self else { return }; do { let text = try await body(); await MainActor.run { self.status.stringValue = text } }
-            catch { await MainActor.run { self.status.stringValue = error is CancellationError ? "操作已取消，原图库保留；下载可继续。":"操作未完成，保留原图库："+error.localizedDescription } }
+    @objc private func cancelGalleryOperation() { operation?.cancel(); installation?.cancel(); UiText.set(status,UiText.text("gallery.cancelling")) }
+    private func run(_ message:UiText.Value,_ body:@escaping () async throws -> UiText.Value) {
+        guard !busy else { return }; busy = true; progress.doubleValue = 0; UiText.set(status,message); refresh()
+        operation = Task { [weak self] in guard let self else { return }; do { let text = try await body(); await MainActor.run { UiText.set(self.status,text) } }
+            catch { await MainActor.run { UiText.set(self.status,error is CancellationError ? UiText.text("gallery.operation_cancelled"):UiText.text("gallery.operation_failed",error.localizedDescription)) } }
             await MainActor.run { self.busy = false; self.operation = nil; self.installation = nil; self.refresh() }
         }
     }
-    private func check() { run("正在检查名画与书法的正式精选集…") { [self] in
+    private func check() { run(UiText.text("gallery.checking")) { [self] in
         var found:[String:MacGalleryRelease] = [:], complete = false
         for page in 1...10 {
             let (rows,count) = try MacGalleryRelease.parse(await downloader.metadata(URL(string:"https://api.github.com/repos/yaoyouzhong/AI-bot/releases?per_page=100&page=\(page)")!,maximum:2*1024*1024))
@@ -175,18 +183,18 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
             if count < 100 { complete = true; break }
         }
         guard complete else { throw MacTab5LocalError.invalid("发布目录超过查询范围。") }
-        await MainActor.run { self.releases = found; self.checked = true; self.catalogChanged(found) }; return "已检查正式发布的图库。"
+        await MainActor.run { self.releases = found; self.checked = true; self.catalogChanged(found) }; return UiText.text("gallery.checked")
     } }
-    private func install(_ url:URL, expected:MacGalleryRelease? = nil) async throws -> String {
-        let state = MacGalleryProgress { [weak self] value in DispatchQueue.main.async { self?.progress.doubleValue = 70+value*30 } }; await MainActor.run { self.installation = state; self.status.stringValue = "正在验证与安装，旧图库保留到新包校验完成…" }
+    private func install(_ url:URL, expected:MacGalleryRelease? = nil) async throws -> UiText.Value {
+        let state = MacGalleryProgress { [weak self] value in DispatchQueue.main.async { self?.progress.doubleValue = 70+value*30 } }; await MainActor.run { self.installation = state; UiText.set(self.status,UiText.text("gallery.installing")) }
         let result = try await withTaskCancellationHandler(operation:{ try await Task.detached { [gallery] in
             if let expected { let archive = try MacTab5Archive(url); let bytes = try archive.read("PACK.json",maximum:2*1024*1024); let pack = try JSONDecoder().decode(MacTab5GalleryManifest.self,from:bytes); guard pack.category == expected.category, pack.version == expected.version else { throw MacTab5Error.invalidPacket } }
             return try gallery.install(url,progress:state)
         }.value },onCancel:{ state.cancel() })
-        return "\(result.category == "painting" ? "每日名画":"每日书法")已安装 · \(gallery.hdEdition(result.category).map { "高清版 " + $0 } ?? result.version) · \(result.works) 件作品。旧版保留为备份。"
+        return UiText.text("gallery.installed_summary",UiText.text(result.category == "painting" ? "gallery.painting":"gallery.calligraphy"),gallery.hdEdition(result.category).map { UiText.text("gallery.edition_version",UiText.text("gallery.hd_edition"),$0) as Any } ?? result.version,result.works)
     }
-    private func importPack() { guard !busy else { return }; let panel = NSOpenPanel(); panel.allowedContentTypes = [.zip]; panel.allowsMultipleSelection = false; panel.title = "安装标准版或高清完整图库"; guard panel.runModal() == .OK, let url = panel.url else { return }; run("正在检查图库包…") { [self] in try await install(url) } }
-    private func download(_ index:Int) { guard let release = releases[categories[index]] else { return }; run("正在下载并校验图库（支持断点续传）…") { [self] in
+    private func importPack() { guard !busy else { return }; let panel = NSOpenPanel(); panel.allowedContentTypes = [.zip]; panel.allowsMultipleSelection = false; panel.title = UiText.get("gallery.select_package"); guard panel.runModal() == .OK, let url = panel.url else { return }; run(UiText.text("gallery.check_package")) { [self] in try await install(url) } }
+    private func download(_ index:Int) { guard let release = releases[categories[index]] else { return }; run(UiText.text("gallery.download_resumable")) { [self] in
         let file = try await downloader.download(release,root:gallery.directory) { [weak self] value in DispatchQueue.main.async { self?.progress.doubleValue = value*70 } }
         try Task.checkCancellation(); let result = try await install(file,expected:release); try? FileManager.default.removeItem(at:file); return result
     } }

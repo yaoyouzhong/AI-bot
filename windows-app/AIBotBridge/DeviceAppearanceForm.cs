@@ -15,12 +15,12 @@ internal sealed class DeviceAppearanceForm : Form
         body.Controls.Add(Heading("appearance.weather"));
         string[] values=["robot","house","plant","pet","off"];
         var choices=new UiTextComboBox{Name="appearance-animation",DropDownStyle=ComboBoxStyle.DropDownList};
-        UiText.Options(choices,"appearance.robot","appearance.house","appearance.plant","appearance.pet","appearance.off");
+        UiText.Options(choices,"appearance.robot","appearance.house","appearance.plant","appearance.pet","appearance.off");UiText.FitOptions(choices);
         choices.SelectedIndex=Math.Max(0,Array.IndexOf(values,animation));
         choices.SelectedIndexChanged+=(_,_)=>selectAnimation(values[choices.SelectedIndex]);body.Controls.Add(choices);
         var heading=Heading("appearance.pets");heading.Margin=new Padding(3,16,3,8);body.Controls.Add(heading);
         var rows=new TableLayoutPanel{AutoSize=true,ColumnCount=3,RowCount=3,Margin=Padding.Empty};
-        rows.ColumnStyles.Add(new(SizeType.AutoSize));rows.ColumnStyles.Add(new(SizeType.Percent,50));rows.ColumnStyles.Add(new(SizeType.Percent,50));
+        rows.ColumnStyles.Add(new(SizeType.AutoSize));rows.ColumnStyles.Add(new(SizeType.AutoSize));rows.ColumnStyles.Add(new(SizeType.AutoSize));
         var feedback=UiText.Localize(new Label{AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,10,0,0)},"appearance.autosave");
         int row=0;
         foreach(var (label,owner) in new (string,string?)[]{("通用",null),("Claude","claude"),("Codex","codex")}) {

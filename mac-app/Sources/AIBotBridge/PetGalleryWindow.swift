@@ -57,8 +57,8 @@ final class MacGalleryService: NSObject, URLSessionTaskDelegate {
 
 final class MacPetGalleryWindow: NSWindowController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSWindowDelegate {
     private let search=NSSearchField(), table=NSTableView(), preview=NSImageView(), roleSelector=NSPopUpButton(), motion=NSPopUpButton()
-    private let status=NSTextField(wrappingLabelWithString:"正在读取图库…")
-    private let apply=NSButton(title:"应用并同步",target:nil,action:nil)
+    private let status=MacBridgeSettingsStyle.note(UiText.text("petgallery.loading"))
+    private let apply=MacSettingsButton(UiText.text("petgallery.apply")) {}
     private var all:[MacGalleryPet]=[], filtered:[MacGalleryPet]=[], animation:MacPetAnimation?
     private var work:Task<Void,Never>?, loadWork:Task<Void,Never>?, timer:Timer?
     private var generation=0, started=Date()
@@ -66,32 +66,32 @@ final class MacPetGalleryWindow: NSWindowController, NSTableViewDataSource, NSTa
     private let selectPage:(String)->Void
     init(selectPage:@escaping(String)->Void) {
         self.selectPage=selectPage
-        let window = MacBridgeSettingsStyle.window("桌宠图库", width: 800, height: 660, minimumHeight: 500)
+        let window = MacBridgeSettingsStyle.window(UiText.text("petgallery.title"), width: 800, height: 660, minimumHeight: 500)
         super.init(window: window); window.delegate = self
         let page = MacBridgeSettingsPage()
         window.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [apply])
-        page.heading("桌宠图库", subtitle: "预览 petdex 动画，应用到 Claude 或 Codex。")
-        search.placeholderString = "搜索桌宠名称…"; search.delegate = self; page.add(search)
+        page.heading(UiText.text("petgallery.title"), subtitle: UiText.text("petgallery.subtitle"))
+        UiText.placeholder(search,"petgallery.search"); search.delegate = self; page.add(search)
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("pet")))
         table.headerView = nil; table.dataSource = self; table.delegate = self; table.rowHeight = 28
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         let scroll = NSScrollView(); scroll.documentView = table; scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
         let editor = NSStackView(); editor.orientation = .vertical; editor.alignment = .leading; editor.spacing = 16
-        editor.addArrangedSubview(MacBridgeSettingsStyle.label("动画预览", size: 15, weight: .semibold))
+        editor.addArrangedSubview(MacBridgeSettingsStyle.label(UiText.text("petgallery.preview"), size: 15, weight: .semibold))
         preview.imageScaling = .scaleNone; preview.wantsLayer = true; preview.layer?.backgroundColor = NSColor.black.cgColor
         editor.addArrangedSubview(preview); preview.heightAnchor.constraint(equalToConstant: 180).isActive = true
         preview.widthAnchor.constraint(equalTo: editor.widthAnchor).isActive = true
-        roleSelector.addItems(withTitles: ["Claude", "Codex"]); motion.addItems(withTitles: MacGalleryMotion.all.map(\.label)); motion.selectItem(at: 7)
+        roleSelector.addItems(withTitles: ["Claude", "Codex"]); motion.addItems(withTitles: MacGalleryMotion.all.map { UiText.get("petgallery.motion."+String($0.row)) });UiText.bind(motion,slot:"options") { popup in for (index,value) in MacGalleryMotion.all.enumerated() { popup.item(at:index)?.title=UiText.get("petgallery.motion."+String(value.row)) } }; motion.selectItem(at: 7)
         roleSelector.target = self; roleSelector.action = #selector(selectionChanged)
         motion.target = self; motion.action = #selector(selectionChanged)
-        for (title, control) in [("应用对象", roleSelector), ("动画动作", motion)] {
-            editor.addArrangedSubview(MacBridgeSettingsStyle.label(title)); editor.addArrangedSubview(control)
+        for (key, control) in [("petgallery.owner", roleSelector), ("petgallery.motion", motion)] {
+            editor.addArrangedSubview(MacBridgeSettingsStyle.label(UiText.text(key))); editor.addArrangedSubview(control)
             control.widthAnchor.constraint(equalTo: editor.widthAnchor).isActive = true
         }
         let columns = NSStackView(views: [scroll, editor]); columns.spacing = 24; columns.distribution = .fillEqually; columns.alignment = .top
         scroll.heightAnchor.constraint(equalTo: editor.heightAnchor).isActive = true; page.add(columns)
         apply.target = self; apply.action = #selector(save); apply.isEnabled = false
-        page.add(MacBridgeSettingsStyle.note("素材仅存本机，不随安装包分发。"))
+        page.add(MacBridgeSettingsStyle.note(UiText.text("petgallery.local")))
 
     }
     required init?(coder:NSCoder) {fatalError("init(coder:) unsupported")}
@@ -101,8 +101,8 @@ final class MacPetGalleryWindow: NSWindowController, NSTableViewDataSource, NSTa
         guard all.isEmpty else {return}
         loadWork?.cancel();loadWork=Task {@MainActor [weak self] in
             guard let self else {return}
-            do {let pets=try await MacGalleryService.shared.list();try Task.checkCancellation();self.all=pets.sorted{$0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending};self.filter();self.status.stringValue="共 \(pets.count) 个桌宠"}
-            catch {if !Task.isCancelled {self.status.stringValue="加载失败："+error.localizedDescription}}
+            do {let pets=try await MacGalleryService.shared.list();try Task.checkCancellation();self.all=pets.sorted{$0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending};self.filter();UiText.set(self.status,UiText.text("petgallery.count",pets.count))}
+            catch {if !Task.isCancelled {UiText.set(self.status,UiText.text("petgallery.list_failed",error.localizedDescription))}}
         }
     }
     func windowWillClose(_ notification:Notification) {work?.cancel();loadWork?.cancel();timer?.invalidate();generation+=1}
@@ -121,14 +121,14 @@ final class MacPetGalleryWindow: NSWindowController, NSTableViewDataSource, NSTa
                 let image:CGImage
                 if self.cachedSlug==pet.slug,let cached=self.cachedImage {image=cached} else {image=try await MacGalleryService.shared.sheet(pet)}
                 try Task.checkCancellation();guard self.generation==current else {return}
-                self.cachedSlug=pet.slug;self.cachedImage=image;self.animation=try MacGalleryService.animate(image,motion:selectedMotion,owner:selectedOwner);self.started=Date();self.apply.isEnabled=true;self.paint();self.status.stringValue=pet.displayName+" · "+selectedMotion.label
-            } catch {if !Task.isCancelled && self.generation==current {self.status.stringValue="预览失败："+error.localizedDescription}}
+                self.cachedSlug=pet.slug;self.cachedImage=image;self.animation=try MacGalleryService.animate(image,motion:selectedMotion,owner:selectedOwner);self.started=Date();self.apply.isEnabled=true;self.paint();UiText.set(self.status,UiText.text("petgallery.selection",pet.displayName,UiText.text("petgallery.motion."+String(selectedMotion.row)),selectedOwner))
+            } catch {if !Task.isCancelled && self.generation==current {UiText.set(self.status,UiText.text("petgallery.preview_failed",error.localizedDescription))}}
         }
     }
     private func paint() {preview.image=animation?.image(milliseconds:Int(Date().timeIntervalSince(started)*1000))}
     @objc private func save() {
         guard let animation else {return};let role=roleSelector.indexOfSelectedItem==0 ? "claude":"codex"
-        do {try MacPetCache.shared.select(role,data:animation.encode());selectPage(role);status.stringValue="已保存到 \(role)，等待桥接同步；未确认设备显示。"}
-        catch {status.stringValue="保存失败："+error.localizedDescription}
+        do {try MacPetCache.shared.select(role,data:animation.encode());selectPage(role);UiText.set(status,UiText.text("petgallery.saved_mac",role))}
+        catch {UiText.set(status,UiText.text("petgallery.save_failed",error.localizedDescription))}
     }
 }

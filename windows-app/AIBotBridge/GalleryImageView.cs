@@ -21,7 +21,7 @@ internal class GalleryImageView : Control
         SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.Selectable,true);
         // Viewing surfaces must deliver letter shortcuts before IME composition.
         ImeMode=ImeMode.Disable;TabStop=true;BackColor=SettingsWindow.Surface;Cursor=Cursors.Hand;
-        AccessibleName="作品图片：滚轮缩放，拖动查看，双击全屏";
+        UiText.Bind(this,view=>view.AccessibleName=UiText.Get("gallery.canvas_accessibility"),"accessibility");
     }
     internal void SetImage(Bitmap? image){var previous=_image;_image=image;ImageRevision++;previous?.Dispose();ResetView();}
     internal Bitmap? CopyImage()=>_image is null?null:new Bitmap(_image);
@@ -67,7 +67,7 @@ internal sealed class GalleryImageFullscreenForm : Form
     private readonly Label _page=new(){Name="fullscreen-page",AutoSize=true,ForeColor=Color.White,Margin=new(8,7,16,0)};
     private readonly Label _state=new(){Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.White,Visible=false};
     private readonly GalleryReaderTabs _reading=new("fullscreen"){Visible=false};
-    private readonly Button _details=new(){Name="fullscreen-details",Text="作品详情 (I)"};
+    private readonly Button _details=UiText.Localize(new Button(){Name="fullscreen-details",Text=""},"gallery.details");
     private readonly Label _title=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=SettingsWindow.Ink},_metadata=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=SettingsWindow.Muted};
     private readonly Label _hint=new(){AutoSize=true,ForeColor=SettingsWindow.Muted,Margin=new(10,7,0,0)};
     private bool _readingOpen,_hasPrevious,_hasNext;
@@ -88,9 +88,9 @@ internal sealed class GalleryImageFullscreenForm : Form
         Resize+=(_,_)=>MeasureHeading();MeasureHeading();
         tools.Controls.Add(_page);_page.ForeColor=SettingsWindow.Muted;_page.Visible=changePage is not null;
         SettingsWindow.StyleButton(_details);_details.Click+=(_,_)=>ToggleReading();_details.Visible=changePage is not null;footer.Controls.Add(_details,1,0);
-        var fit=new Button{Name="fullscreen-fit",Text="适合屏幕",Margin=new(0,0,10,0)};SettingsWindow.StyleButton(fit);fit.Click+=(_,_)=>View.ResetView();tools.Controls.Add(fit);
-        var close=new Button{Name="fullscreen-close",Text="退出全屏 (Esc)",Margin=new(0,0,10,0)};SettingsWindow.StyleButton(close);close.Click+=(_,_)=>Close();tools.Controls.Add(close);
-        _hint.Text=changePage is null?"滚轮缩放":"← → 翻页";tools.Controls.Add(_hint);
+        var fit=UiText.Localize(new Button{Name="fullscreen-fit",Text="",Margin=new(0,0,10,0)},"gallery.fit_screen");SettingsWindow.StyleButton(fit);fit.Click+=(_,_)=>View.ResetView();tools.Controls.Add(fit);
+        var close=UiText.Localize(new Button{Name="fullscreen-close",Text="",Margin=new(0,0,10,0)},"gallery.exit_fullscreen");SettingsWindow.StyleButton(close);close.Click+=(_,_)=>Close();tools.Controls.Add(close);
+        UiText.SetText(_hint,changePage is null?"gallery.zoom_hint":"gallery.page_hint");tools.Controls.Add(_hint);
         View.MouseDoubleClick+=(_,_)=>Close();KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape){e.Handled=true;if(_readingOpen)ToggleReading();else Close();}};Shown+=(_,_)=>View.Focus();
     }
     private void MeasureHeading(){
@@ -99,7 +99,7 @@ internal sealed class GalleryImageFullscreenForm : Form
         float height=_heading.Padding.Vertical+_title.Margin.Vertical+_metadata.Margin.Vertical+_title.GetPreferredSize(new(width,0)).Height+_metadata.GetPreferredSize(new(width,0)).Height;
         _layout.RowStyles[0].SizeType=SizeType.Absolute;_layout.RowStyles[0].Height=height;
     }
-    private void ToggleReading(){_readingOpen=!_readingOpen;_layout.SetRow(_heading,0);_heading.Visible=true;_comparison.ShowReading(_readingOpen);if(_readingOpen){_reading.BringToFront();_reading.Focus();}else View.Focus();_hint.Text=_readingOpen?"← → 切换栏目":"← → 翻页";_details.Text=_readingOpen?"返回作品 (I)":"作品详情 (I)";UpdateArrows();}
+    private void ToggleReading(){_readingOpen=!_readingOpen;_layout.SetRow(_heading,0);_heading.Visible=true;_comparison.ShowReading(_readingOpen);if(_readingOpen){_reading.BringToFront();_reading.Focus();}else View.Focus();UiText.SetText(_hint,_readingOpen?"gallery.chapter_hint":"gallery.page_hint");UiText.SetText(_details,_readingOpen?"gallery.return":"gallery.details");UpdateArrows();}
     private void UpdateArrows(){if(View.PreviousPage==_hasPrevious&&View.NextPage==_hasNext)return;View.PreviousPage=_hasPrevious;View.NextPage=_hasNext;View.Invalidate();}
     internal void SetPage(Bitmap? image,bool replaceImage,string message,string page,bool previous,bool next,string title,string metadata,Dictionary<string,string> reading){
         if(replaceImage)View.SetImage(image);_state.Text=message;_state.Visible=!View.HasImage;_page.Text=page;_hasPrevious=previous;_hasNext=next;UpdateArrows();

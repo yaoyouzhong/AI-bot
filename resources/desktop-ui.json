@@ -4093,6 +4093,2014 @@
     "isolated.title": {
       "zh-CN": "{0} · 隔离 UI",
       "en": "{0} · Isolated UI"
+    },
+    "history.title": {
+      "zh-CN": "额度历史",
+      "en": "Quota history"
+    },
+    "history.codex_title": {
+      "zh-CN": "Codex 额度趋势",
+      "en": "Codex quota trends"
+    },
+    "history.range7": {
+      "zh-CN": "近 7 天",
+      "en": "Last 7 days"
+    },
+    "history.range30": {
+      "zh-CN": "近 30 天",
+      "en": "Last 30 days"
+    },
+    "history.daily_metric": {
+      "zh-CN": "每日已记录用量（周额度）",
+      "en": "Daily recorded usage (weekly quota)"
+    },
+    "history.hourly_metric": {
+      "zh-CN": "五小时已用比例",
+      "en": "Five-hour usage ratio"
+    },
+    "history.chart": {
+      "zh-CN": "趋势图",
+      "en": "Chart"
+    },
+    "history.details": {
+      "zh-CN": "数据明细",
+      "en": "Details"
+    },
+    "history.recorded_at": {
+      "zh-CN": "记录始于 {0}    更新于 {1}",
+      "en": "Recording began {0}    Updated {1}"
+    },
+    "history.baseline": {
+      "zh-CN": "等待首次读取额度，首条记录仅作基线。",
+      "en": "Waiting for the first quota reading. It establishes the baseline."
+    },
+    "history.daily_average": {
+      "zh-CN": "\n日均使用 {0}%（{1} 个完整统计日）",
+      "en": "\nDaily average {0}% ({1} complete statistical days)"
+    },
+    "history.no_average": {
+      "zh-CN": "\n完整日均：暂无完整统计日",
+      "en": "\nComplete-day average: no complete statistical days"
+    },
+    "history.date": {
+      "zh-CN": "日期",
+      "en": "Date"
+    },
+    "history.recorded": {
+      "zh-CN": "已记录用量",
+      "en": "Recorded usage"
+    },
+    "history.samples": {
+      "zh-CN": "采样数",
+      "en": "Samples"
+    },
+    "history.notes": {
+      "zh-CN": "说明",
+      "en": "Notes"
+    },
+    "history.unit_tip": {
+      "zh-CN": "单位：周额度百分点。例如已用比例从 68% 增至 70%，记录用量为 2。",
+      "en": "Unit: weekly quota percentage points. A rise from 68% to 70% records 2 points."
+    },
+    "history.carry": {
+      "zh-CN": "含跨日补记 {0} 个百分点",
+      "en": "Includes {0} points carried across days"
+    },
+    "history.resets": {
+      "zh-CN": "额度重置 {0} 次，分段累计",
+      "en": "{0} quota resets; segments accumulated"
+    },
+    "history.uncertain": {
+      "zh-CN": "{0} 处额度变化无法核实，未计入",
+      "en": "{0} unverified quota changes excluded"
+    },
+    "history.windows_changed": {
+      "zh-CN": "{0} 处重置日期变化，已保留观测增量，原因待核实",
+      "en": "{0} reset-date changes; observed increments retained, cause unverified"
+    },
+    "history.gaps_partial": {
+      "zh-CN": "存在采样间隔或无效记录",
+      "en": "Sampling gaps or invalid records"
+    },
+    "history.gaps_covered": {
+      "zh-CN": "采样间隔已由累计值补算",
+      "en": "Sampling gaps covered by cumulative values"
+    },
+    "history.not_collected": {
+      "zh-CN": "未采集",
+      "en": "Not collected"
+    },
+    "history.in_progress": {
+      "zh-CN": "统计中；仅已记录时段",
+      "en": "In progress; recorded periods only"
+    },
+    "history.partial": {
+      "zh-CN": "仅已记录时段，非全天总量",
+      "en": "Recorded periods only; not a full-day total"
+    },
+    "history.complete": {
+      "zh-CN": "完整统计日",
+      "en": "Complete statistical day"
+    },
+    "history.sample_at": {
+      "zh-CN": "采样时间",
+      "en": "Sample time"
+    },
+    "history.used": {
+      "zh-CN": "已用（%）",
+      "en": "Used (%)"
+    },
+    "history.reset_at": {
+      "zh-CN": "重置时间",
+      "en": "Reset time"
+    },
+    "history.daily_note": {
+      "zh-CN": "单位：周额度百分点 · 按北京时间统计 · -- 表示无可比较采样\n接续上次有效记录，重置分段累计；跨日补记归入恢复采集日，不计入完整日均。",
+      "en": "Weekly quota percentage points · Beijing time · -- means no comparable samples\nContinues from the last valid record and accumulates reset segments. Cross-day carry-over belongs to the resumed observation day and is excluded from complete-day averages."
+    },
+    "history.hourly_note": {
+      "zh-CN": "每小时最后一个已用比例快照，非每日消耗。",
+      "en": "Last usage-ratio snapshot each hour, not daily consumption."
+    },
+    "history.empty_chart": {
+      "zh-CN": "暂无可比较历史 · 开始记录后自动生成",
+      "en": "No comparable history. Generated automatically once recording begins."
+    },
+    "history.used_axis": {
+      "zh-CN": "已用比例（%）",
+      "en": "Usage ratio (%)"
+    },
+    "history.recorded_axis": {
+      "zh-CN": "已记录用量（周额度百分点）",
+      "en": "Recorded usage (weekly quota points)"
+    },
+    "history.mac_note": {
+      "zh-CN": "Codex 账户额度历史。缺失值不记作零；橙色表示采样不完整。",
+      "en": "Codex account quota history. Missing values are unknown; orange indicates incomplete sampling."
+    },
+    "history.date_beijing": {
+      "zh-CN": "日期（北京时间）",
+      "en": "Date (Beijing time)"
+    },
+    "history.observed": {
+      "zh-CN": "观测额度增量",
+      "en": "Observed quota increment"
+    },
+    "history.integrity": {
+      "zh-CN": "完整性",
+      "en": "Completeness"
+    },
+    "history.select_date": {
+      "zh-CN": "选择日期查看采样范围。",
+      "en": "Select a date to view sampling coverage."
+    },
+    "history.hourly_valid": {
+      "zh-CN": "每小时最后一个有效采样。",
+      "en": "Last valid sample each hour."
+    },
+    "history.sample_beijing": {
+      "zh-CN": "采样时间（北京时间）",
+      "en": "Sample time (Beijing time)"
+    },
+    "history.five_hour": {
+      "zh-CN": "五小时已用（%）",
+      "en": "Five-hour used (%)"
+    },
+    "history.hourly_mac_note": {
+      "zh-CN": "每小时最后一个已用比例快照，非每日消耗。新版开始记录；旧历史缺少此字段时保持未知。",
+      "en": "Last usage-ratio snapshot each hour, not daily consumption. Recorded by newer versions; missing fields in older history remain unknown."
+    },
+    "history.no_history": {
+      "zh-CN": "尚无可用历史。",
+      "en": "No history available yet."
+    },
+    "history.carry_mac": {
+      "zh-CN": "含跨日补记 {0}",
+      "en": "Includes cross-day carry-over {0}"
+    },
+    "history.partial_sample": {
+      "zh-CN": "部分采样",
+      "en": "Partial sampling"
+    },
+    "history.full_sample": {
+      "zh-CN": "完整采样",
+      "en": "Complete sampling"
+    },
+    "history.no_complete": {
+      "zh-CN": "暂无完整统计日",
+      "en": "No complete statistical days"
+    },
+    "history.average_mac": {
+      "zh-CN": "完整日均 {0}（{1} 天）",
+      "en": "Complete-day average {0} ({1} days)"
+    },
+    "history.storage_warning": {
+      "zh-CN": "历史文件读取或保存异常，原文件已保留。",
+      "en": "Could not read or save history. The original file is retained."
+    },
+    "history.unit_mac": {
+      "zh-CN": "单位：周额度百分点；{0}。本机日志 token 数不参与统计。",
+      "en": "Unit: weekly quota percentage points; {0}. Local log token counts are excluded."
+    },
+    "history.select_detail": {
+      "zh-CN": "选择日期查看首末采样、重置和采样间断。跨日补记计入下一次观测日，并标记为部分采样。",
+      "en": "Select a date to view first/last samples, resets and sampling gaps. Cross-day carry-over belongs to the next observation day and is marked partial."
+    },
+    "history.sample_detail": {
+      "zh-CN": "采样 {0} 次；重置 {1} 次；未确认变化 {2} 次；间断 {3} 次。\n{4}",
+      "en": "Samples {0}; resets {1}; unverified changes {2}; gaps {3}.\n{4}"
+    },
+    "history.coverage_unknown": {
+      "zh-CN": "采样范围未知",
+      "en": "Sampling coverage unknown"
+    },
+    "history.coverage": {
+      "zh-CN": "首末采样：{0} → {1}；前一采样：{2}；后一采样：{3}",
+      "en": "First/last samples: {0} → {1}; previous: {2}; next: {3}"
+    },
+    "history.sample_value": {
+      "zh-CN": "{0}（{1}）",
+      "en": "{0} ({1})"
+    },
+    "history.unknown": {
+      "zh-CN": "未知",
+      "en": "Unknown"
+    },
+    "permission.step.location.title": {
+      "zh-CN": "天气定位",
+      "en": "Weather location"
+    },
+    "permission.step.location.detail": {
+      "zh-CN": "使用大致位置更新本地天气。",
+      "en": "Updates local weather using your approximate location."
+    },
+    "permission.step.speech.title": {
+      "zh-CN": "语音识别",
+      "en": "Speech recognition"
+    },
+    "permission.step.speech.detail": {
+      "zh-CN": "供 Mac 本地识别使用，可与豆包设置并存。",
+      "en": "Used for Mac offline recognition; works alongside Doubao settings."
+    },
+    "permission.step.microphone.title": {
+      "zh-CN": "麦克风",
+      "en": "Microphone"
+    },
+    "permission.step.microphone.detail": {
+      "zh-CN": "仅在你开始使用 Mac 麦克风的录音后收音。",
+      "en": "Captures audio only after you start a recording with the Mac microphone."
+    },
+    "permission.step.notifications.title": {
+      "zh-CN": "系统通知",
+      "en": "Notifications"
+    },
+    "permission.step.notifications.detail": {
+      "zh-CN": "接收任务、额度、运行异常和版本更新提醒。",
+      "en": "Receives task, quota, runtime issue and update notifications."
+    },
+    "permission.step.bluetooth.title": {
+      "zh-CN": "蓝牙",
+      "en": "Bluetooth"
+    },
+    "permission.step.bluetooth.detail": {
+      "zh-CN": "连接已配对的 TAB5。",
+      "en": "Connects to a paired TAB5."
+    },
+    "permission.step.localnetwork.title": {
+      "zh-CN": "本地网络",
+      "en": "Local network"
+    },
+    "permission.step.localnetwork.detail": {
+      "zh-CN": "发现设备并支持 Wi-Fi 连接。",
+      "en": "Discovers devices and supports Wi-Fi connections."
+    },
+    "permission.step.terminal.title": {
+      "zh-CN": "Terminal 自动化",
+      "en": "Terminal automation"
+    },
+    "permission.step.terminal.detail": {
+      "zh-CN": "可提前授权；配对 TAB5 后才能操作 Claude Code 会话。",
+      "en": "Can be authorized in advance. Claude Code controls require a paired TAB5."
+    },
+    "permission.step.music.title": {
+      "zh-CN": "音乐自动化",
+      "en": "Music automation"
+    },
+    "permission.step.music.detail": {
+      "zh-CN": "显示播放状态，并支持从 TAB5 控制播放。",
+      "en": "Displays playback status and allows playback control from TAB5."
+    },
+    "permission.step.spotify.title": {
+      "zh-CN": "Spotify 自动化",
+      "en": "Spotify automation"
+    },
+    "permission.step.spotify.detail": {
+      "zh-CN": "显示播放状态，并支持从 TAB5 控制播放。",
+      "en": "Displays playback status and allows playback control from TAB5."
+    },
+    "permission.step.systemevents.title": {
+      "zh-CN": "系统事件自动化",
+      "en": "System Events automation"
+    },
+    "permission.step.systemevents.detail": {
+      "zh-CN": "允许从 TAB5 锁定 Mac。",
+      "en": "Allows locking the Mac from TAB5."
+    },
+    "permission.step.accessibility.title": {
+      "zh-CN": "辅助功能",
+      "en": "Accessibility"
+    },
+    "permission.step.accessibility.detail": {
+      "zh-CN": "允许从设备操作 Mac 上的应用。",
+      "en": "Allows controlling Mac applications from the device."
+    },
+    "permission.state.unused": {
+      "zh-CN": "当前未使用",
+      "en": "Not in use"
+    },
+    "permission.state.conflictingcopy": {
+      "zh-CN": "请先完成安装",
+      "en": "Complete installation first"
+    },
+    "permission.state.checking": {
+      "zh-CN": "正在检查",
+      "en": "Checking"
+    },
+    "permission.state.request": {
+      "zh-CN": "待授权",
+      "en": "Authorization needed"
+    },
+    "permission.state.settings": {
+      "zh-CN": "请在系统设置中确认",
+      "en": "Confirm in System Settings"
+    },
+    "permission.state.allowed": {
+      "zh-CN": "已授权",
+      "en": "Authorized"
+    },
+    "permission.state.lastcheckedallowed": {
+      "zh-CN": "上次检查已授权",
+      "en": "Previously authorized"
+    },
+    "permission.state.openapp": {
+      "zh-CN": "打开应用后可授权",
+      "en": "Open the app to authorize"
+    },
+    "permission.state.unavailable": {
+      "zh-CN": "当前不可用",
+      "en": "Unavailable"
+    },
+    "permission.later": {
+      "zh-CN": "稍后完成",
+      "en": "Finish later"
+    },
+    "permission.finder": {
+      "zh-CN": "在 Finder 中显示当前 App",
+      "en": "Show current app in Finder"
+    },
+    "permission.notification_settings": {
+      "zh-CN": "打开通知设置…",
+      "en": "Open notification settings…"
+    },
+    "permission.title": {
+      "zh-CN": "系统授权",
+      "en": "System permissions"
+    },
+    "permission.authorize": {
+      "zh-CN": "授权…",
+      "en": "Authorize…"
+    },
+    "permission.voice_note": {
+      "zh-CN": "请在系统设置中补办下列权限，完成后回到 TAB5 重新点击麦克风。不会自动开始录音。",
+      "en": "Complete these permissions in System Settings, then tap the TAB5 microphone again. Recording will not start automatically."
+    },
+    "permission.upgrade_note": {
+      "zh-CN": "这些权限需要在升级后重新确认。也可稍后从「设备中心 → 桥接设置」补办。",
+      "en": "Confirm these permissions again after upgrading. You can also return through Device Center → Bridge Settings."
+    },
+    "permission.initial_note": {
+      "zh-CN": "请依次确认 macOS 提示，并按指引在系统设置中开启辅助功能。也可稍后从「设备中心 → 桥接设置」补办。",
+      "en": "Confirm the macOS prompts in order, then follow the Accessibility instructions in System Settings. You can return through Device Center → Bridge Settings."
+    },
+    "permission.conflict_note": {
+      "zh-CN": "「应用程序」中还有另一份桥接。请先安装要用的版本，从那里启动后再授权。",
+      "en": "Another bridge copy is in Applications. Install the version you intend to use, launch it from there, then authorize it."
+    },
+    "permission.app_denied": {
+      "zh-CN": "当前 App 未授权",
+      "en": "Current app not authorized"
+    },
+    "permission.accessibility_note": {
+      "zh-CN": "在系统设置的「辅助功能」中开启桥接。若已开启仍未生效，用「−」仅移除列表里的旧条目，再用「＋」添加下方 Finder 按钮显示的 App。返回此页可查看结果。",
+      "en": "Enable the bridge under Accessibility in System Settings. If an enabled entry does not work, remove only its old list entry with −, then use + to add the app revealed by the Finder button below. Return here to check."
+    },
+    "permission.authorize_app": {
+      "zh-CN": "授权当前 App…",
+      "en": "Authorize current app…"
+    },
+    "permission.input_pending": {
+      "zh-CN": "已授权，输入待确认",
+      "en": "Authorized; input pending"
+    },
+    "permission.input_note": {
+      "zh-CN": "确认输入权限后，设备即可操作 Mac 上的应用。",
+      "en": "Confirm input permission to allow the device to control Mac applications."
+    },
+    "permission.confirm_input": {
+      "zh-CN": "确认输入权限…",
+      "en": "Confirm input permission…"
+    },
+    "permission.unchecked": {
+      "zh-CN": "尚未检查",
+      "en": "Not checked"
+    },
+    "permission.unchecked_note": {
+      "zh-CN": "尚未检查不代表未授权。",
+      "en": " Not checked does not mean unauthorized."
+    },
+    "permission.check": {
+      "zh-CN": "检查状态…",
+      "en": "Check status…"
+    },
+    "permission.confirm_prompt": {
+      "zh-CN": "请确认系统提示",
+      "en": "Confirm the system prompt"
+    },
+    "permission.authorize_events": {
+      "zh-CN": "授权系统事件…",
+      "en": "Authorize System Events…"
+    },
+    "permission.notification_prompt": {
+      "zh-CN": "请到右上角确认",
+      "en": "Confirm at the top right"
+    },
+    "permission.notification_pending": {
+      "zh-CN": "尚未收到系统确认",
+      "en": "No system confirmation yet"
+    },
+    "permission.notification_note": {
+      "zh-CN": "允许后可接收任务和更新提醒。请在屏幕右上角的系统提示中点「允许」。",
+      "en": "Allow notifications to receive task and update reminders. Choose Allow in the system prompt at the top right."
+    },
+    "permission.retry_notification": {
+      "zh-CN": "重试通知授权…",
+      "en": "Retry notification permission…"
+    },
+    "permission.allow_notification": {
+      "zh-CN": "允许通知…",
+      "en": "Allow notifications…"
+    },
+    "permission.system_managed": {
+      "zh-CN": "由系统管理",
+      "en": "Managed by the system"
+    },
+    "permission.open_authorize": {
+      "zh-CN": "打开并授权…",
+      "en": "Open and authorize…"
+    },
+    "permission.open_settings": {
+      "zh-CN": "打开系统设置…",
+      "en": "Open System Settings…"
+    },
+    "permission.pending": {
+      "zh-CN": "还有 {0} 项可处理。",
+      "en": "{0} items still need attention."
+    },
+    "permission.events_unchecked": {
+      "zh-CN": "系统事件尚未检查，可按需检查。",
+      "en": "System Events has not been checked. Check it when needed."
+    },
+    "permission.notification_optional": {
+      "zh-CN": "通知可单独处理，不影响其他权限。",
+      "en": "Notifications can be handled separately from other permissions."
+    },
+    "permission.reviewed": {
+      "zh-CN": "已检查当前可用的权限。",
+      "en": "Available permissions have been checked."
+    },
+    "permission.processing": {
+      "zh-CN": "正在处理：{0}",
+      "en": "Processing: {0}"
+    },
+    "common.done": {
+      "zh-CN": "完成",
+      "en": "Done"
+    },
+    "computer.window": {
+      "zh-CN": "TAB5 · 电脑控制",
+      "en": "TAB5 · Computer control"
+    },
+    "computer.title": {
+      "zh-CN": "电脑控制",
+      "en": "Computer control"
+    },
+    "computer.unlock": {
+      "zh-CN": "一键解锁设置",
+      "en": "One-click unlock"
+    },
+    "computer.shortcuts": {
+      "zh-CN": "快捷启动项（最多 4 项）",
+      "en": "Shortcuts (up to 4)"
+    },
+    "computer.read_failed": {
+      "zh-CN": "常用启动配置未能读取，请重新选择并保存。",
+      "en": "Could not read shortcuts. Select them again and save."
+    },
+    "computer.name_placeholder": {
+      "zh-CN": "启动名称",
+      "en": "Shortcut name"
+    },
+    "computer.path_placeholder": {
+      "zh-CN": "未选择软件或文件夹",
+      "en": "No app or folder selected"
+    },
+    "computer.choose_app": {
+      "zh-CN": "选择软件",
+      "en": "Choose app"
+    },
+    "computer.app_picker": {
+      "zh-CN": "选择本机软件",
+      "en": "Choose a local application"
+    },
+    "computer.exe_filter": {
+      "zh-CN": "应用程序 (*.exe)|*.exe",
+      "en": "Applications (*.exe)|*.exe"
+    },
+    "computer.choose_folder": {
+      "zh-CN": "选择文件夹",
+      "en": "Choose folder"
+    },
+    "computer.folder_picker": {
+      "zh-CN": "选择要从 TAB5 打开的文件夹",
+      "en": "Choose a folder to open from TAB5"
+    },
+    "computer.remove": {
+      "zh-CN": "移除",
+      "en": "Remove"
+    },
+    "computer.entry": {
+      "zh-CN": "启动 {0}",
+      "en": "Entry {0}"
+    },
+    "computer.mac_note": {
+      "zh-CN": "最多四个入口，按顺序显示在 TAB5。",
+      "en": "Up to four shortcuts, shown in order on TAB5."
+    },
+    "computer.enable_mac": {
+      "zh-CN": "允许 TAB5 调节音量、静音、锁屏和打开常用入口",
+      "en": "Allow TAB5 to adjust volume, mute, lock the screen and open shortcuts"
+    },
+    "computer.security_note": {
+      "zh-CN": "锁屏需辅助功能权限。解锁另行设置，密码仅存本机钥匙串。",
+      "en": "Screen locking needs Accessibility permission. Unlocking is configured separately; passwords remain in the local Keychain."
+    },
+    "computer.unlock_mac": {
+      "zh-CN": "一键解锁设置…",
+      "en": "One-click unlock settings…"
+    },
+    "computer.not_selected": {
+      "zh-CN": "尚未选择",
+      "en": "Not selected"
+    },
+    "computer.pick_app": {
+      "zh-CN": "选应用…",
+      "en": "Choose app…"
+    },
+    "computer.pick_folder": {
+      "zh-CN": "选文件夹…",
+      "en": "Choose folder…"
+    },
+    "computer.entry_mac": {
+      "zh-CN": "常用入口 {0}",
+      "en": "Shortcut {0}"
+    },
+    "computer.name": {
+      "zh-CN": "名称",
+      "en": "Name"
+    },
+    "computer.path": {
+      "zh-CN": "位置",
+      "en": "Location"
+    },
+    "computer.music_permissions": {
+      "zh-CN": "音乐与权限…",
+      "en": "Music and permissions…"
+    },
+    "computer.changed": {
+      "zh-CN": "入口配置已变化，请重新打开后编辑。",
+      "en": "Shortcut settings changed. Reopen this window before editing."
+    },
+    "unlock.title": {
+      "zh-CN": "一键解锁",
+      "en": "One-click unlock"
+    },
+    "unlock.pin_window": {
+      "zh-CN": "TAB5 · 一键解锁",
+      "en": "TAB5 · One-click unlock"
+    },
+    "unlock.wifi_window": {
+      "zh-CN": "TAB5 · Wi-Fi 一键解锁",
+      "en": "TAB5 · Wi-Fi unlock"
+    },
+    "unlock.wifi_title": {
+      "zh-CN": "Wi-Fi 一键解锁",
+      "en": "Wi-Fi unlock"
+    },
+    "unlock.enable": {
+      "zh-CN": "启用一键解锁",
+      "en": "Enable one-click unlock"
+    },
+    "unlock.enable_wifi": {
+      "zh-CN": "允许 Wi-Fi 解锁",
+      "en": "Allow Wi-Fi unlock"
+    },
+    "unlock.method": {
+      "zh-CN": "登录方式",
+      "en": "Sign-in method"
+    },
+    "unlock.choose_method": {
+      "zh-CN": "请选择 PIN 或密码",
+      "en": "Choose PIN or password"
+    },
+    "unlock.windows_password": {
+      "zh-CN": "Windows 密码",
+      "en": "Windows password"
+    },
+    "unlock.windows_credential": {
+      "zh-CN": "Windows PIN / 密码",
+      "en": "Windows PIN / password"
+    },
+    "unlock.credential": {
+      "zh-CN": "Windows PIN 或密码",
+      "en": "Windows PIN or password"
+    },
+    "unlock.repeat": {
+      "zh-CN": "再次输入",
+      "en": "Enter again"
+    },
+    "unlock.repeat_credential": {
+      "zh-CN": "再次输入 PIN 或密码",
+      "en": "Enter PIN or password again"
+    },
+    "unlock.pin_note": {
+      "zh-CN": "1–64 位：英文字母、数字、空格和英文符号。\n已有凭据时，可留空仅修改登录方式。",
+      "en": "1–64 ASCII letters, digits, spaces or symbols.\nLeave both fields blank to keep saved credentials."
+    },
+    "unlock.delete": {
+      "zh-CN": "删除凭据",
+      "en": "Delete credentials"
+    },
+    "unlock.save_changes": {
+      "zh-CN": "保存修改",
+      "en": "Save changes"
+    },
+    "unlock.pair_first": {
+      "zh-CN": "请先配对 TAB5",
+      "en": "Pair TAB5 first"
+    },
+    "unlock.off": {
+      "zh-CN": "已关闭",
+      "en": "Off"
+    },
+    "unlock.configure": {
+      "zh-CN": "请完成下方设置",
+      "en": "Complete the settings below"
+    },
+    "unlock.ready": {
+      "zh-CN": "已就绪",
+      "en": "Ready"
+    },
+    "unlock.method_pending": {
+      "zh-CN": "登录方式尚未就绪",
+      "en": "Sign-in method not ready"
+    },
+    "unlock.wifi_pending": {
+      "zh-CN": "Wi-Fi 尚未就绪",
+      "en": "Wi-Fi not ready"
+    },
+    "unlock.unlock_first": {
+      "zh-CN": "请先解锁电脑。",
+      "en": "Unlock the computer first."
+    },
+    "unlock.not_saved_retry": {
+      "zh-CN": "设置未保存，请重试。",
+      "en": "Settings were not saved. Try again."
+    },
+    "unlock.edit_unlocked": {
+      "zh-CN": "请先在电脑解锁后设置。",
+      "en": "Unlock the computer before changing settings."
+    },
+    "unlock.pair_first_sentence": {
+      "zh-CN": "请先配对 TAB5。",
+      "en": "Pair TAB5 first."
+    },
+    "unlock.choose_method_sentence": {
+      "zh-CN": "请选择 PIN 或密码。",
+      "en": "Choose PIN or password."
+    },
+    "unlock.repeat_same": {
+      "zh-CN": "请输入两次相同的 PIN 或密码。",
+      "en": "Enter the same PIN or password twice."
+    },
+    "unlock.ascii": {
+      "zh-CN": "请输入 1–64 位字母、数字或英文符号。",
+      "en": "Enter 1–64 ASCII letters, digits or symbols."
+    },
+    "unlock.session_changed": {
+      "zh-CN": "会话或设备已变化，请重新保存。",
+      "en": "The session or device changed. Save again."
+    },
+    "unlock.saved": {
+      "zh-CN": "已保存。",
+      "en": "Saved."
+    },
+    "unlock.mismatch": {
+      "zh-CN": "两次输入不一致，请重新输入。",
+      "en": "The entries differ. Enter them again."
+    },
+    "unlock.save_failed": {
+      "zh-CN": "未能保存，请重试。",
+      "en": "Could not save. Try again."
+    },
+    "unlock.deleted": {
+      "zh-CN": "已删除。",
+      "en": "Deleted."
+    },
+    "unlock.delete_failed": {
+      "zh-CN": "未能删除，请重试。",
+      "en": "Could not delete. Try again."
+    },
+    "unlock.busy": {
+      "zh-CN": "正在完成配置，请稍候。",
+      "en": "Finishing setup. Please wait."
+    },
+    "unlock.eye_note": {
+      "zh-CN": "按住显示 PIN，松开隐藏。键盘可按住空格。",
+      "en": "Hold to reveal the PIN; release to hide it. You can hold Space on the keyboard."
+    },
+    "unlock.hold_show": {
+      "zh-CN": "按住显示{0}",
+      "en": "Hold to reveal {0}"
+    },
+    "unlock.remove_note": {
+      "zh-CN": "将卸载由 AI-bot 安装的 TightVNC Server，Wi-Fi 解锁将停用。Windows PIN 和配对保留。",
+      "en": "Remove the TightVNC Server installed by AI-bot and disable Wi-Fi unlock. Windows PIN and pairing are retained."
+    },
+    "unlock.remove_title": {
+      "zh-CN": "卸载解锁组件",
+      "en": "Remove unlock component"
+    },
+    "unlock.checking": {
+      "zh-CN": "正在检查…",
+      "en": "Checking…"
+    },
+    "unlock.install": {
+      "zh-CN": "安装并启用",
+      "en": "Install and enable"
+    },
+    "unlock.uninstall": {
+      "zh-CN": "卸载组件",
+      "en": "Uninstall component"
+    },
+    "unlock.requirements": {
+      "zh-CN": "查看配置要求",
+      "en": "View requirements"
+    },
+    "unlock.check_connection": {
+      "zh-CN": "检查连接",
+      "en": "Check connection"
+    },
+    "unlock.existing_config": {
+      "zh-CN": "现有 TightVNC 配置",
+      "en": "Existing TightVNC configuration"
+    },
+    "unlock.component_busy": {
+      "zh-CN": "组件正在处理，请完成后关闭。",
+      "en": "Wait for the component operation to finish before closing."
+    },
+    "unlock.not_installed": {
+      "zh-CN": "未安装",
+      "en": "Not installed"
+    },
+    "unlock.auto_configure": {
+      "zh-CN": "待自动配置",
+      "en": "Automatic setup pending"
+    },
+    "unlock.service_stopped": {
+      "zh-CN": "服务未启动",
+      "en": "Service not running"
+    },
+    "unlock.existing_joined": {
+      "zh-CN": "已接入已有安装",
+      "en": "Existing installation connected"
+    },
+    "unlock.auto_join_pending": {
+      "zh-CN": "待自动接入",
+      "en": "Automatic connection pending"
+    },
+    "unlock.check_settings": {
+      "zh-CN": "需检查设置",
+      "en": "Check settings"
+    },
+    "unlock.restart_pending": {
+      "zh-CN": "等待重启",
+      "en": "Restart pending"
+    },
+    "unlock.cleanup_pending": {
+      "zh-CN": "等待清理",
+      "en": "Cleanup pending"
+    },
+    "unlock.unmanaged": {
+      "zh-CN": "无法自动管理",
+      "en": "Cannot manage automatically"
+    },
+    "unlock.start_join": {
+      "zh-CN": "启动并接入",
+      "en": "Start and connect"
+    },
+    "unlock.rejoin": {
+      "zh-CN": "重新接入",
+      "en": "Reconnect"
+    },
+    "unlock.auto_join": {
+      "zh-CN": "自动接入",
+      "en": "Connect automatically"
+    },
+    "unlock.finish_uninstall": {
+      "zh-CN": "完成卸载",
+      "en": "Finish uninstall"
+    },
+    "unlock.install_first": {
+      "zh-CN": "请先安装并启用组件。",
+      "en": "Install and enable the component first."
+    },
+    "unlock.join_first": {
+      "zh-CN": "请先自动接入组件。",
+      "en": "Connect the component automatically first."
+    },
+    "unlock.wifi_off": {
+      "zh-CN": "Wi-Fi 解锁已关闭。",
+      "en": "Wi-Fi unlock is off."
+    },
+    "unlock.wifi_disabled": {
+      "zh-CN": "已关闭 Wi-Fi 解锁。",
+      "en": "Wi-Fi unlock disabled."
+    },
+    "unlock.check_not_saved": {
+      "zh-CN": "未保存，请重新检查组件。",
+      "en": "Not saved. Check the component again."
+    },
+    "unlock.save_first": {
+      "zh-CN": "请先保存设置。",
+      "en": "Save settings first."
+    },
+    "unlock.connection_ok": {
+      "zh-CN": "连接正常。",
+      "en": "Connection verified."
+    },
+    "unlock.connection_failed": {
+      "zh-CN": "连接失败，请重新接入或检查组件。",
+      "en": "Connection failed. Reconnect or check the component."
+    },
+    "unlock.uninstalling": {
+      "zh-CN": "正在卸载，请处理管理员提示…",
+      "en": "Uninstalling. Respond to the administrator prompt…"
+    },
+    "unlock.configuring": {
+      "zh-CN": "正在配置，请处理管理员提示…",
+      "en": "Configuring. Respond to the administrator prompt…"
+    },
+    "unlock.operation_failed": {
+      "zh-CN": "操作未完成，请重新检查组件。",
+      "en": "Operation incomplete. Check the component again."
+    },
+    "unlock.requirements_body": {
+      "zh-CN": "TightVNC Server 须作为 LocalSystem 服务运行；只允许本机连接，启用密码认证，关闭 Web 访问、日志和断开后锁屏，允许键盘输入。现有设置将保留，请由管理员在 TightVNC 中调整后重新检查。",
+      "en": "TightVNC Server must run as a LocalSystem service, allow local connections only, use password authentication, disable web access, logs and lock-on-disconnect, and allow keyboard input. Existing settings are retained. Ask an administrator to adjust TightVNC, then check again."
+    },
+    "unlock.mac_wifi": {
+      "zh-CN": "允许 TAB5 通过 Wi-Fi 一键解锁",
+      "en": "Allow TAB5 one-click unlock over Wi-Fi"
+    },
+    "unlock.mac_local": {
+      "zh-CN": "允许 TAB5 通过 USB／蓝牙一键解锁",
+      "en": "Allow TAB5 one-click unlock over USB/Bluetooth"
+    },
+    "unlock.mac_note": {
+      "zh-CN": "密码仅留在 Mac，TAB5 只发送解锁请求。",
+      "en": "The password stays on the Mac. TAB5 only sends an unlock request."
+    },
+    "unlock.mac_password": {
+      "zh-CN": "Mac 登录密码",
+      "en": "Mac login password"
+    },
+    "unlock.new_password": {
+      "zh-CN": "新密码",
+      "en": "New password"
+    },
+    "unlock.mac_credential_note": {
+      "zh-CN": "留空保留原密码。支持英文、数字、符号，最多 63 字节。系统认证和公开键盘验证通过后存入本机钥匙串，仅供当前账户及配对 TAB5 使用。",
+      "en": "Leave blank to keep the password. Supports ASCII letters, digits and symbols, up to 63 bytes. After system authentication and public keyboard verification, it is stored in the local Keychain for this account and paired TAB5 only."
+    },
+    "unlock.verify_save": {
+      "zh-CN": "验证并保存密码",
+      "en": "Verify and save password"
+    },
+    "unlock.delete_password": {
+      "zh-CN": "删除密码",
+      "en": "Delete password"
+    },
+    "unlock.local_component": {
+      "zh-CN": "本机解锁组件",
+      "en": "Local unlock component"
+    },
+    "unlock.component_note": {
+      "zh-CN": "使用当前账户的本机解锁组件。受保护会话未确认结束时暂停解锁，不退出保护或更改系统设置。",
+      "en": "Uses the current account’s local unlock component. Unlocking pauses until a protected session is confirmed ended; protection and system settings remain unchanged."
+    },
+    "unlock.sharing": {
+      "zh-CN": "打开屏幕共享设置",
+      "en": "Open Screen Sharing settings"
+    },
+    "unlock.connection_tests": {
+      "zh-CN": "连接与测试",
+      "en": "Connection and testing"
+    },
+    "unlock.transport_note": {
+      "zh-CN": "USB／蓝牙需支持 Mac 解锁的 TAB5 固件，不使用 Windows 数字 PIN。密码不下发；每次只尝试一次，取消、断连、停用或会话变化即停止，不切换通道重试。",
+      "en": "USB/Bluetooth requires TAB5 firmware with Mac unlock support and does not use a Windows numeric PIN. Passwords are never sent. Each request tries once; cancellation, disconnection, disabling or session changes stop it without retrying another transport."
+    },
+    "unlock.temporary_test": {
+      "zh-CN": "临时解锁测试…",
+      "en": "Temporary unlock test…"
+    },
+    "unlock.character_probe": {
+      "zh-CN": "下一次仅测试字符触发…",
+      "en": "Test character trigger once…"
+    },
+    "unlock.probe_note": {
+      "zh-CN": "仅下一次 Wi-Fi 请求有效（2 分钟内）：输入公开字符 a，不使用密码、不按回车或删除。请在空密码框测试，完成后自行清空。",
+      "en": "Applies to the next Wi-Fi request within 2 minutes: types the public character a without using a password, Return or Delete. Test in an empty password field and clear it afterwards."
+    },
+    "unlock.refresh_diagnostics": {
+      "zh-CN": "刷新解锁诊断",
+      "en": "Refresh unlock diagnostics"
+    },
+    "unlock.check_config": {
+      "zh-CN": "检查配置",
+      "en": "Check configuration"
+    },
+    "unlock.password_mismatch": {
+      "zh-CN": "两次密码需一致且不能为空；请重新填写。",
+      "en": "Enter the same non-empty password twice."
+    },
+    "unlock.verified_saved": {
+      "zh-CN": "密码已验证并保存；选择允许的解锁通道后点保存。",
+      "en": "Password verified and saved. Select allowed unlock transports, then save."
+    },
+    "unlock.unverified_password": {
+      "zh-CN": "新密码尚未验证，请重新填写并点击“验证并保存密码”。",
+      "en": "The new password has not been verified. Enter it again and choose Verify and save password."
+    },
+    "unlock.delete_password_prompt": {
+      "zh-CN": "删除本机保存的解锁密码？",
+      "en": "Delete the locally saved unlock password?"
+    },
+    "unlock.delete_password_note": {
+      "zh-CN": "同时关闭 Wi-Fi、USB 和蓝牙一键解锁，设备配对保留。",
+      "en": "Also disables Wi-Fi, USB and Bluetooth one-click unlock. Device pairing is retained."
+    },
+    "unlock.keychain_delete_pending": {
+      "zh-CN": "已停用；钥匙串删除未确认，请重试。",
+      "en": "Disabled; Keychain deletion was not confirmed. Try again."
+    },
+    "unlock.checking_keychain": {
+      "zh-CN": "正在检查本机钥匙串配置…",
+      "en": "Checking local Keychain configuration…"
+    },
+    "unlock.configured_diagnostic": {
+      "zh-CN": "已配置 · {0}",
+      "en": "Configured · {0}"
+    },
+    "unlock.needs_password": {
+      "zh-CN": "{0}；需当前配对密码及开启开关。",
+      "en": "{0}; requires the current paired password and enabled switch."
+    },
+    "unlock.hello_pin": {
+      "zh-CN": "Windows Hello PIN",
+      "en": "Windows Hello PIN"
+    },
+    "display.mode.claude": {
+      "zh-CN": "Claude",
+      "en": "Claude"
+    },
+    "display.mode.codex": {
+      "zh-CN": "Codex",
+      "en": "Codex"
+    },
+    "display.mode.dual": {
+      "zh-CN": "Claude + Codex 额度",
+      "en": "Claude + Codex quotas"
+    },
+    "display.mode.domestic_alibaba": {
+      "zh-CN": "阿里云",
+      "en": "Alibaba Cloud"
+    },
+    "display.mode.domestic_kimi": {
+      "zh-CN": "Kimi",
+      "en": "Kimi"
+    },
+    "display.mode.domestic_minimax": {
+      "zh-CN": "MiniMax",
+      "en": "MiniMax"
+    },
+    "display.mode.domestic_deepseek": {
+      "zh-CN": "DeepSeek",
+      "en": "DeepSeek"
+    },
+    "display.mode.domestic_zhipu": {
+      "zh-CN": "智谱 GLM",
+      "en": "Zhipu GLM"
+    },
+    "display.mode.domestic_stepfun": {
+      "zh-CN": "阶跃星辰余额",
+      "en": "StepFun balance"
+    },
+    "display.mode.domestic_baidu": {
+      "zh-CN": "千帆模型资源包",
+      "en": "Qianfan model resource pack"
+    },
+    "display.mode.domestic_xiaomi": {
+      "zh-CN": "小米 MiMo",
+      "en": "Xiaomi MiMo"
+    },
+    "display.mode.system": {
+      "zh-CN": "系统监控",
+      "en": "System monitoring"
+    },
+    "display.mode.music": {
+      "zh-CN": "音乐播放",
+      "en": "Music playback"
+    },
+    "display.mode.stocks": {
+      "zh-CN": "股票行情",
+      "en": "Stock quotes"
+    },
+    "display.mode.weather": {
+      "zh-CN": "天气时钟",
+      "en": "Weather clock"
+    },
+    "display.mode.pet": {
+      "zh-CN": "桌宠",
+      "en": "Companion"
+    },
+    "display.tab5.0": {
+      "zh-CN": "总览",
+      "en": "Overview"
+    },
+    "display.tab5.1": {
+      "zh-CN": "模型额度",
+      "en": "Model quotas"
+    },
+    "display.tab5.2": {
+      "zh-CN": "天气",
+      "en": "Weather"
+    },
+    "display.tab5.3": {
+      "zh-CN": "行情",
+      "en": "Stocks"
+    },
+    "display.tab5.4": {
+      "zh-CN": "电脑状态",
+      "en": "Computer status"
+    },
+    "display.tab5.5": {
+      "zh-CN": "音乐",
+      "en": "Music"
+    },
+    "display.tab5.6": {
+      "zh-CN": "桌宠",
+      "en": "Companion"
+    },
+    "display.tab5.7": {
+      "zh-CN": "时钟",
+      "en": "Clock"
+    },
+    "display.title": {
+      "zh-CN": "显示设置",
+      "en": "Display settings"
+    },
+    "display.esp_window": {
+      "zh-CN": "ESP8266 · 显示设置",
+      "en": "ESP8266 · Display settings"
+    },
+    "display.tab5_window": {
+      "zh-CN": "TAB5 · 显示设置",
+      "en": "TAB5 · Display settings"
+    },
+    "display.auto_cycle": {
+      "zh-CN": "自动轮播",
+      "en": "Automatic slideshow"
+    },
+    "display.follow": {
+      "zh-CN": "智能跟随",
+      "en": "Smart follow"
+    },
+    "display.activity": {
+      "zh-CN": "综合动态",
+      "en": "Activity overview"
+    },
+    "display.quotas": {
+      "zh-CN": "双模型额度",
+      "en": "Dual model quotas"
+    },
+    "display.domestic": {
+      "zh-CN": "国产模型",
+      "en": "Other models"
+    },
+    "display.screensaver": {
+      "zh-CN": "屏保",
+      "en": "Screensaver"
+    },
+    "display.mode": {
+      "zh-CN": "显示方式",
+      "en": "Display mode"
+    },
+    "display.interval": {
+      "zh-CN": "轮播间隔",
+      "en": "Slideshow interval"
+    },
+    "display.seconds_unit": {
+      "zh-CN": "秒",
+      "en": "seconds"
+    },
+    "display.up": {
+      "zh-CN": "上移",
+      "en": "Move up"
+    },
+    "display.down": {
+      "zh-CN": "下移",
+      "en": "Move down"
+    },
+    "display.pages": {
+      "zh-CN": "页面",
+      "en": "Pages"
+    },
+    "display.cycle_list": {
+      "zh-CN": "轮播页面列表",
+      "en": "Slideshow page list"
+    },
+    "display.one_page": {
+      "zh-CN": "至少保留一个轮播页面。",
+      "en": "Keep at least one slideshow page."
+    },
+    "display.cycle_hint": {
+      "zh-CN": "勾选轮播页面，用上移、下移调整顺序。更改自动生效。",
+      "en": "Select pages and use Move up or Move down to reorder them. Changes apply automatically."
+    },
+    "display.cycle_kept": {
+      "zh-CN": "轮播设置已保留，选择“自动轮播”后启用。",
+      "en": "Slideshow settings are retained. Choose Automatic slideshow to enable them."
+    },
+    "display.selected": {
+      "zh-CN": "轮播已选 {0} 页",
+      "en": "Slideshow: {0} pages selected"
+    },
+    "display.brightness_reading": {
+      "zh-CN": "屏幕亮度 · 读取中",
+      "en": "Screen brightness · reading"
+    },
+    "display.auto_note": {
+      "zh-CN": "调整后自动生效",
+      "en": "Changes apply automatically"
+    },
+    "display.brightness": {
+      "zh-CN": "屏幕亮度 · {0}%",
+      "en": "Screen brightness · {0}%"
+    },
+    "display.brightness_unknown": {
+      "zh-CN": "屏幕亮度 · 未读取",
+      "en": "Screen brightness · not read"
+    },
+    "display.brightness_read_failed": {
+      "zh-CN": "未读到当前亮度，请检查 USB 连接。",
+      "en": "Could not read brightness. Check the USB connection."
+    },
+    "display.brightness_send_failed": {
+      "zh-CN": "亮度未发送，请检查 USB 连接。",
+      "en": "Brightness was not sent. Check the USB connection."
+    },
+    "display.brightness_percent": {
+      "zh-CN": "亮度 %",
+      "en": "Brightness %"
+    },
+    "display.volume_percent": {
+      "zh-CN": "音量 %",
+      "en": "Volume %"
+    },
+    "display.muted": {
+      "zh-CN": "静音",
+      "en": "Mute"
+    },
+    "display.cycle": {
+      "zh-CN": "轮播",
+      "en": "Slideshow"
+    },
+    "display.alerts": {
+      "zh-CN": "任务提醒",
+      "en": "Task alerts"
+    },
+    "display.read": {
+      "zh-CN": "重新读取",
+      "en": "Read again"
+    },
+    "display.save_device": {
+      "zh-CN": "保存到设备",
+      "en": "Save to device"
+    },
+    "display.auto": {
+      "zh-CN": "自动",
+      "en": "Automatic"
+    },
+    "display.seconds": {
+      "zh-CN": "{0} 秒",
+      "en": "{0} seconds"
+    },
+    "display.minutes": {
+      "zh-CN": "{0} 分钟",
+      "en": "{0} minutes"
+    },
+    "display.off": {
+      "zh-CN": "关闭",
+      "en": "Off"
+    },
+    "display.spacing": {
+      "zh-CN": "间隔",
+      "en": "Interval"
+    },
+    "display.alert": {
+      "zh-CN": "提醒",
+      "en": "Alerts"
+    },
+    "display.cycle_pages": {
+      "zh-CN": "轮播页面",
+      "en": "Slideshow pages"
+    },
+    "display.cycle_page": {
+      "zh-CN": "轮播页",
+      "en": "Slideshow pages"
+    },
+    "display.wait_close": {
+      "zh-CN": "正在等待设备确认，请完成后再关闭。",
+      "en": "Wait for device confirmation before closing."
+    },
+    "display.wait_device": {
+      "zh-CN": "等待设备确认…",
+      "en": "Waiting for device confirmation…"
+    },
+    "display.reading": {
+      "zh-CN": "正在读取…",
+      "en": "Reading…"
+    },
+    "display.saved_device": {
+      "zh-CN": "设备已保存",
+      "en": "Saved by the device"
+    },
+    "display.read_done": {
+      "zh-CN": "已读取",
+      "en": "Read successfully"
+    },
+    "display.esp_note": {
+      "zh-CN": "调整自动生效；轮播页面和顺序会在切换显示方式后保留。",
+      "en": "Changes apply automatically. Slideshow pages and order are retained when changing modes."
+    },
+    "display.brightness_not_read": {
+      "zh-CN": "尚未读取亮度",
+      "en": "Brightness not read yet"
+    },
+    "display.screen_brightness": {
+      "zh-CN": "屏幕亮度",
+      "en": "Screen brightness"
+    },
+    "display.read_brightness": {
+      "zh-CN": "读取亮度",
+      "en": "Read brightness"
+    },
+    "display.reading_brightness": {
+      "zh-CN": "正在读取亮度…",
+      "en": "Reading brightness…"
+    },
+    "display.sent_brightness": {
+      "zh-CN": "已发送 {0}% · 读取可核对设备值",
+      "en": "Sent {0}% · Read to verify the device value"
+    },
+    "display.usb_not_sent": {
+      "zh-CN": "USB 未连接，未发送",
+      "en": "USB disconnected; not sent"
+    },
+    "display.saved_pages": {
+      "zh-CN": "轮播已选 {0} 页 · 自动保存",
+      "en": "Slideshow: {0} pages selected · Saved automatically"
+    },
+    "display.move_up": {
+      "zh-CN": "上移{0}",
+      "en": "Move {0} up"
+    },
+    "display.move_down": {
+      "zh-CN": "下移{0}",
+      "en": "Move {0} down"
+    },
+    "connection.title": {
+      "zh-CN": "连接设置",
+      "en": "Connection settings"
+    },
+    "connection.esp_title": {
+      "zh-CN": "ESP8266 · 连接设置",
+      "en": "ESP8266 · Connection settings"
+    },
+    "connection.method": {
+      "zh-CN": "连接方式",
+      "en": "Connection mode"
+    },
+    "connection.auto": {
+      "zh-CN": "自动（默认）",
+      "en": "Automatic (default)"
+    },
+    "connection.usb_only": {
+      "zh-CN": "仅 USB",
+      "en": "USB only"
+    },
+    "connection.wifi_only": {
+      "zh-CN": "仅 Wi-Fi",
+      "en": "Wi-Fi only"
+    },
+    "connection.usb_note": {
+      "zh-CN": "仅通过 USB 同步，断开后不切换 Wi-Fi。",
+      "en": "Syncs over USB only; does not switch to Wi-Fi after disconnection."
+    },
+    "connection.wifi_note": {
+      "zh-CN": "通过 Wi-Fi 同步，USB 仍可供电和升级。",
+      "en": "Syncs over Wi-Fi. USB can still provide power and updates."
+    },
+    "connection.auto_note": {
+      "zh-CN": "优先 USB，断开后自动切换 Wi-Fi。",
+      "en": "Uses USB first, then switches to Wi-Fi after disconnection."
+    },
+    "connection.current": {
+      "zh-CN": "当前通道",
+      "en": "Current transport"
+    },
+    "connection.usb": {
+      "zh-CN": "USB",
+      "en": "USB"
+    },
+    "connection.wifi": {
+      "zh-CN": "Wi-Fi",
+      "en": "Wi-Fi"
+    },
+    "connection.reset": {
+      "zh-CN": "重置网络…",
+      "en": "Reset network…"
+    },
+    "connection.none": {
+      "zh-CN": "无",
+      "en": "None"
+    },
+    "connection.disconnected": {
+      "zh-CN": "未连接",
+      "en": "Disconnected"
+    },
+    "connection.connected_port": {
+      "zh-CN": "已连接 · {0}",
+      "en": "Connected · {0}"
+    },
+    "connection.saver": {
+      "zh-CN": "屏保等待",
+      "en": "Screensaver timeout"
+    },
+    "connection.minutes_off": {
+      "zh-CN": "分钟，0 为关闭",
+      "en": "minutes; 0 means off"
+    },
+    "history.weekly_percent": {
+      "zh-CN": "周额度（%）",
+      "en": "Weekly quota (%)"
+    },
+    "gallery.browser": {
+      "zh-CN": "浏览作品",
+      "en": "Browse artworks"
+    },
+    "gallery.painting": {
+      "zh-CN": "每日名画",
+      "en": "Daily paintings"
+    },
+    "gallery.calligraphy": {
+      "zh-CN": "每日书法",
+      "en": "Daily calligraphy"
+    },
+    "gallery.query": {
+      "zh-CN": "作品名或作者",
+      "en": "Artwork title or artist"
+    },
+    "gallery.find_date": {
+      "zh-CN": "按日期查找",
+      "en": "Find by date"
+    },
+    "gallery.today": {
+      "zh-CN": "今日",
+      "en": "Today"
+    },
+    "gallery.search": {
+      "zh-CN": "搜索",
+      "en": "Search"
+    },
+    "gallery.details": {
+      "zh-CN": "作品详情 (I)",
+      "en": "Artwork details (I)"
+    },
+    "gallery.return": {
+      "zh-CN": "返回作品 (I)",
+      "en": "Return to artwork (I)"
+    },
+    "gallery.fullscreen": {
+      "zh-CN": "全屏观看",
+      "en": "Full screen"
+    },
+    "gallery.fit": {
+      "zh-CN": "适合窗口",
+      "en": "Fit to window"
+    },
+    "gallery.fit_screen": {
+      "zh-CN": "适合屏幕",
+      "en": "Fit to screen"
+    },
+    "gallery.exit_fullscreen": {
+      "zh-CN": "退出全屏 (Esc)",
+      "en": "Exit full screen (Esc)"
+    },
+    "gallery.previous": {
+      "zh-CN": "上一页",
+      "en": "Previous page"
+    },
+    "gallery.next": {
+      "zh-CN": "下一页",
+      "en": "Next page"
+    },
+    "gallery.first": {
+      "zh-CN": "第一页",
+      "en": "First page"
+    },
+    "gallery.introduction": {
+      "zh-CN": "简介",
+      "en": "Introduction"
+    },
+    "gallery.looking": {
+      "zh-CN": "欣赏提示",
+      "en": "Viewing tips"
+    },
+    "gallery.original": {
+      "zh-CN": "原文",
+      "en": "Original text"
+    },
+    "gallery.loading_catalog": {
+      "zh-CN": "正在读取图库…",
+      "en": "Loading gallery…"
+    },
+    "gallery.loading_installed": {
+      "zh-CN": "正在读取已安装的图库…",
+      "en": "Loading installed galleries…"
+    },
+    "gallery.catalog_failed": {
+      "zh-CN": "图库读取失败：{0}",
+      "en": "Could not load gallery: {0}"
+    },
+    "gallery.reimport": {
+      "zh-CN": "请返回屏保图库重新导入，再点击刷新。",
+      "en": "Reimport the gallery in Screensaver galleries, then refresh."
+    },
+    "gallery.missing": {
+      "zh-CN": "尚未安装这类图库，请到「软件固件 → 屏保图库」安装。",
+      "en": "Install this collection in Software & firmware → Screensaver galleries."
+    },
+    "gallery.unavailable": {
+      "zh-CN": "本机暂无可用图库，请到「软件固件 → 屏保图库」安装。",
+      "en": "No local gallery is available. Install one in Software & firmware → Screensaver galleries."
+    },
+    "gallery.no_matches": {
+      "zh-CN": "没有匹配的作品，请更换搜索词。",
+      "en": "No matching artworks. Try another search."
+    },
+    "gallery.loading_work": {
+      "zh-CN": "正在读取作品…",
+      "en": "Loading artwork…"
+    },
+    "gallery.count": {
+      "zh-CN": "{0} · {1} 件",
+      "en": "{0} · {1} artworks"
+    },
+    "gallery.count_version": {
+      "zh-CN": "{0} · {1} 件 · {2}",
+      "en": "{0} · {1} artworks · {2}"
+    },
+    "gallery.filtered_count": {
+      "zh-CN": "{0} · {1} / {2} 件作品",
+      "en": "{0} · {1} / {2} artworks"
+    },
+    "gallery.standard": {
+      "zh-CN": "标准预览",
+      "en": "Standard preview"
+    },
+    "gallery.hd": {
+      "zh-CN": "高清原图 {0}×{1}",
+      "en": "HD original {0}×{1}"
+    },
+    "gallery.metadata": {
+      "zh-CN": "{0} · {1}",
+      "en": "{0} · {1}"
+    },
+    "gallery.no_looking": {
+      "zh-CN": "此作品暂无已核实的欣赏提示。",
+      "en": "No verified viewing tips are available for this artwork."
+    },
+    "gallery.work_failed": {
+      "zh-CN": "作品读取失败：{0}\n请刷新目录；缺少文件时重新导入图库。",
+      "en": "Could not load artwork: {0}\nRefresh the collection. Reimport the gallery if files are missing."
+    },
+    "gallery.retain_failed": {
+      "zh-CN": "读取失败，保留上次成功画面。请刷新或重新安装图库。",
+      "en": "Loading failed. The last image is retained. Refresh or reinstall the gallery."
+    },
+    "gallery.pages": {
+      "zh-CN": "{0} / {1} 页",
+      "en": "Page {0} / {1}"
+    },
+    "gallery.page_failed": {
+      "zh-CN": "{0} / {1} 页 · 翻页失败，请重试",
+      "en": "Page {0} / {1} · Could not change page. Try again."
+    },
+    "gallery.incompatible": {
+      "zh-CN": "图库图片尺寸不兼容。",
+      "en": "Incompatible gallery image dimensions."
+    },
+    "gallery.zoom_hint": {
+      "zh-CN": "滚轮缩放",
+      "en": "Scroll to zoom"
+    },
+    "gallery.page_hint": {
+      "zh-CN": "← → 翻页",
+      "en": "← → Change page"
+    },
+    "gallery.chapter_hint": {
+      "zh-CN": "← → 切换栏目",
+      "en": "← → Change chapter"
+    },
+    "gallery.choose": {
+      "zh-CN": "选择作品",
+      "en": "Select an artwork"
+    },
+    "gallery.choose_hint": {
+      "zh-CN": "请选择已安装的作品。",
+      "en": "Select an installed artwork."
+    },
+    "gallery.navigation_hint": {
+      "zh-CN": "滚轮 / 双指缩放 · 拖动查看 · ← → 翻页 · I 图文对照 · ⌘0 适合窗口",
+      "en": "Scroll / pinch to zoom · Drag to pan · ← → Pages · I Details · ⌘0 Fit"
+    },
+    "gallery.canvas_accessibility": {
+      "zh-CN": "作品图片：滚轮或双指缩放，拖动查看，双击切换全屏",
+      "en": "Artwork image: scroll or pinch to zoom, drag to pan, double-click for full screen"
+    },
+    "gallery.license": {
+      "zh-CN": "{0}\n\n许可：{1}",
+      "en": "{0}\n\nLicense: {1}"
+    },
+    "window.title": {
+      "zh-CN": "AI-bot · {0}",
+      "en": "AI-bot · {0}"
+    },
+    "gallery.manager": {
+      "zh-CN": "屏保图库",
+      "en": "Screensaver galleries"
+    },
+    "gallery.description": {
+      "zh-CN": "选择喜欢的作品集，在电脑欣赏，也可用于 TAB5 屏保。",
+      "en": "Choose a collection to enjoy on your computer or use as a TAB5 screensaver."
+    },
+    "gallery.annual": {
+      "zh-CN": "年度版",
+      "en": "Annual collection"
+    },
+    "gallery.full": {
+      "zh-CN": "全量版",
+      "en": "Full collection"
+    },
+    "gallery.standard_edition": {
+      "zh-CN": "普通版",
+      "en": "Standard"
+    },
+    "gallery.hd_edition": {
+      "zh-CN": "高清版",
+      "en": "HD"
+    },
+    "gallery.scope": {
+      "zh-CN": "作品范围",
+      "en": "Collection"
+    },
+    "gallery.quality": {
+      "zh-CN": "电脑画质",
+      "en": "Desktop quality"
+    },
+    "gallery.download": {
+      "zh-CN": "下载并安装",
+      "en": "Download & install"
+    },
+    "gallery.upgrade": {
+      "zh-CN": "下载并升级",
+      "en": "Download & upgrade"
+    },
+    "gallery.standard_description": {
+      "zh-CN": "电脑使用适配后的展示图",
+      "en": "Uses adapted display images on your computer"
+    },
+    "gallery.hd_description": {
+      "zh-CN": "电脑使用高清图片，可查看更多细节",
+      "en": "Uses HD images on your computer to show more detail"
+    },
+    "gallery.import": {
+      "zh-CN": "安装图库包…",
+      "en": "Install gallery package…"
+    },
+    "gallery.more": {
+      "zh-CN": "更多",
+      "en": "More"
+    },
+    "gallery.directory": {
+      "zh-CN": "打开图库目录",
+      "en": "Open gallery folder"
+    },
+    "gallery.instructions": {
+      "zh-CN": "下载与安装说明",
+      "en": "Download & installation guide"
+    },
+    "gallery.cancel": {
+      "zh-CN": "取消操作",
+      "en": "Cancel operation"
+    },
+    "gallery.no_hd": {
+      "zh-CN": "高清未安装",
+      "en": "HD not installed"
+    },
+    "gallery.not_installed": {
+      "zh-CN": "尚未安装",
+      "en": "Not installed"
+    },
+    "gallery.installed": {
+      "zh-CN": "已安装",
+      "en": "Installed"
+    },
+    "gallery.pending": {
+      "zh-CN": "待安装",
+      "en": "Not installed"
+    },
+    "gallery.full_missing": {
+      "zh-CN": "全量图库尚未安装，现有年度图库已保留",
+      "en": "Full collection is not installed. The annual collection is retained."
+    },
+    "gallery.full_required": {
+      "zh-CN": "请安装包含年度索引的全量图库包",
+      "en": "Install a full collection package with an annual index."
+    },
+    "gallery.available": {
+      "zh-CN": "可安装",
+      "en": "Available"
+    },
+    "gallery.update_available": {
+      "zh-CN": "有更新",
+      "en": "Update available"
+    },
+    "gallery.current": {
+      "zh-CN": "已是最新",
+      "en": "Up to date"
+    },
+    "gallery.local_newer": {
+      "zh-CN": "本机较新",
+      "en": "Local version is newer"
+    },
+    "gallery.unchecked": {
+      "zh-CN": "待检查",
+      "en": "Not checked"
+    },
+    "gallery.invalid_release": {
+      "zh-CN": "暂不可用",
+      "en": "Unavailable"
+    },
+    "gallery.edition_version": {
+      "zh-CN": "{0} {1}",
+      "en": "{0} {1}"
+    },
+    "gallery.edition_count": {
+      "zh-CN": "{0} {1} · {2} 件",
+      "en": "{0} {1} · {2} artworks"
+    },
+    "gallery.hd_fallback": {
+      "zh-CN": "未安装高清素材的类别暂用普通图。",
+      "en": "Collections without HD assets use standard images."
+    },
+    "gallery.choice_failed": {
+      "zh-CN": "切换未保存：{0}",
+      "en": "Selection was not saved: {0}"
+    },
+    "gallery.check_failed": {
+      "zh-CN": "检查未完成，保留上次结果：{0}",
+      "en": "Check incomplete. Previous results retained: {0}"
+    },
+    "gallery.checked_time": {
+      "zh-CN": "已检查线上精选集 · {0}",
+      "en": "Online curated collections checked · {0}"
+    },
+    "gallery.checking": {
+      "zh-CN": "正在检查名画和书法的正式精选集…",
+      "en": "Checking published painting and calligraphy collections…"
+    },
+    "gallery.downloading": {
+      "zh-CN": "正在下载并校验{0}精选集 {1}…",
+      "en": "Downloading and verifying {0} collection {1}…"
+    },
+    "gallery.download_progress": {
+      "zh-CN": "正在下载并校验{0}精选集 {1} · {2}%（支持断点续传）",
+      "en": "Downloading and verifying {0} collection {1} · {2}% (resumable)"
+    },
+    "gallery.verifying": {
+      "zh-CN": "下载校验通过，正在验证和安装；旧图库保留到新包校验完成。",
+      "en": "Download verified. Validating and installing; the previous gallery is retained until validation completes."
+    },
+    "gallery.file_changed": {
+      "zh-CN": "下载文件已改变，原图库保持不变。",
+      "en": "The downloaded file changed. The existing gallery is retained."
+    },
+    "gallery.updated": {
+      "zh-CN": "{0}已更新 · {1} · {2} 件\n旧版保留为备份。{3}",
+      "en": "{0} updated · {1} · {2} artworks\nPrevious version retained as a backup. {3}"
+    },
+    "gallery.guides_updated": {
+      "zh-CN": "图片和导读已一起更新。",
+      "en": "Images and guides were updated together."
+    },
+    "gallery.cancelled": {
+      "zh-CN": "更新已取消，原图库保持不变；已下载进度保留，下次继续。",
+      "en": "Update cancelled. The existing gallery and download progress are retained."
+    },
+    "gallery.update_failed": {
+      "zh-CN": "更新未完成：{0} 可重试继续下载，原图库保持不变。",
+      "en": "Update incomplete: {0} Retry to resume downloading. The existing gallery is retained."
+    },
+    "gallery.cleanup": {
+      "zh-CN": "{0} 下载缓存未清理：{1}",
+      "en": "{0} Download cache could not be removed: {1}"
+    },
+    "gallery.select_package": {
+      "zh-CN": "安装标准版或高清完整图库",
+      "en": "Install a standard or HD gallery package"
+    },
+    "gallery.package_filter": {
+      "zh-CN": "AI-bot 图库包 (*.zip)|*.zip",
+      "en": "AI-bot gallery packages (*.zip)|*.zip"
+    },
+    "gallery.check_package": {
+      "zh-CN": "正在检查图库包，完成后自动启用…",
+      "en": "Checking the gallery package. It will be enabled when complete…"
+    },
+    "gallery.install_progress": {
+      "zh-CN": "正在校验并安装图库 · {0}%",
+      "en": "Verifying and installing gallery · {0}%"
+    },
+    "gallery.standard_installed": {
+      "zh-CN": "{0}普通版已安装 · {1} 件。",
+      "en": "{0} standard collection installed · {1} artworks."
+    },
+    "gallery.hd_installed": {
+      "zh-CN": "最近安装：{0}高清版 {1}。",
+      "en": "Recently installed: {0} HD {1}."
+    },
+    "gallery.install_cancelled": {
+      "zh-CN": "安装已取消，原有图库保持不变。",
+      "en": "Installation cancelled. The existing gallery is retained."
+    },
+    "gallery.install_failed": {
+      "zh-CN": "图库安装失败：{0} 原有图库保持不变。",
+      "en": "Gallery installation failed: {0} The existing gallery is retained."
+    },
+    "gallery.mac_description": {
+      "zh-CN": "浏览作品集，也可用于 TAB5 屏保。",
+      "en": "Browse collections or use them as a TAB5 screensaver."
+    },
+    "gallery.quality_notes": {
+      "zh-CN": "画质说明",
+      "en": "Image quality"
+    },
+    "gallery.quality_detail": {
+      "zh-CN": "普通版：电脑使用适配后的展示图。\n高清版：电脑使用高清图片，可放大查看更多细节。",
+      "en": "Standard: adapted display images on your computer.\nHD: high-resolution images for zooming in on details."
+    },
+    "gallery.same_device_images": {
+      "zh-CN": "同一作品范围下，普通版和高清版的 TAB5 显示相同。",
+      "en": "Within the same collection, Standard and HD use the same images on TAB5."
+    },
+    "gallery.wait": {
+      "zh-CN": "请先取消操作或等待安装结束。",
+      "en": "Cancel the operation or wait for installation to finish."
+    },
+    "gallery.full_selected": {
+      "zh-CN": "已选择全量版；如尚未安装，请安装全量图库包。",
+      "en": "Full collection selected. Install a full package if needed."
+    },
+    "gallery.annual_selected": {
+      "zh-CN": "已选择年度版；从全量图库按年度索引选取作品。",
+      "en": "Annual collection selected. Full packages use their annual index."
+    },
+    "gallery.annual_index": {
+      "zh-CN": "（按年度索引显示）",
+      "en": " (annual index)"
+    },
+    "gallery.missing_hd_suffix": {
+      "zh-CN": " · 高清素材未安装",
+      "en": " · HD assets not installed"
+    },
+    "gallery.shared_images": {
+      "zh-CN": "年度版与全量版共用图片",
+      "en": "Annual and full collections share images"
+    },
+    "gallery.online_version": {
+      "zh-CN": "线上标准版：{0} · {1} MiB",
+      "en": "Online standard collection: {0} · {1} MiB"
+    },
+    "gallery.online_missing": {
+      "zh-CN": "线上标准版：暂无正式发布",
+      "en": "Online standard collection: no published release"
+    },
+    "gallery.online_unchecked": {
+      "zh-CN": "线上标准版：尚未检查",
+      "en": "Online standard collection: not checked"
+    },
+    "gallery.local_install": {
+      "zh-CN": "本地安装",
+      "en": "Install locally"
+    },
+    "gallery.hd_ready": {
+      "zh-CN": "已安装高清版",
+      "en": "HD installed"
+    },
+    "gallery.cancelling": {
+      "zh-CN": "正在取消，保留原图库…",
+      "en": "Cancelling. The existing gallery is retained…"
+    },
+    "gallery.operation_cancelled": {
+      "zh-CN": "操作已取消，原图库保留；下载可继续。",
+      "en": "Operation cancelled. The existing gallery is retained; downloads can resume."
+    },
+    "gallery.operation_failed": {
+      "zh-CN": "操作未完成，保留原图库：{0}",
+      "en": "Operation incomplete. The existing gallery is retained: {0}"
+    },
+    "gallery.checked": {
+      "zh-CN": "已检查正式发布的图库。",
+      "en": "Published galleries checked."
+    },
+    "gallery.installing": {
+      "zh-CN": "正在验证与安装，旧图库保留到新包校验完成…",
+      "en": "Verifying and installing. The existing gallery is retained until validation completes…"
+    },
+    "gallery.installed_summary": {
+      "zh-CN": "{0}已安装 · {1} · {2} 件作品。旧版保留为备份。",
+      "en": "{0} installed · {1} · {2} artworks. Previous version retained as a backup."
+    },
+    "gallery.download_resumable": {
+      "zh-CN": "正在下载并校验图库（支持断点续传）…",
+      "en": "Downloading and verifying gallery (resumable)…"
+    },
+    "gallery.value_suffix": {
+      "zh-CN": "{0}{1}{2}",
+      "en": "{0}{1}{2}"
+    },
+    "petgallery.title": {
+      "zh-CN": "桌宠图库",
+      "en": "Companion gallery"
+    },
+    "petgallery.animation": {
+      "zh-CN": "桌宠动画",
+      "en": "Companion animations"
+    },
+    "petgallery.assets": {
+      "zh-CN": "桌宠素材",
+      "en": "Companion assets"
+    },
+    "petgallery.search": {
+      "zh-CN": "搜索桌宠名称…",
+      "en": "Search companion names…"
+    },
+    "petgallery.apply": {
+      "zh-CN": "应用并同步",
+      "en": "Apply & sync"
+    },
+    "petgallery.source": {
+      "zh-CN": "素材来源：petdex.dev",
+      "en": "Assets from petdex.dev"
+    },
+    "petgallery.loading": {
+      "zh-CN": "正在加载图库…",
+      "en": "Loading companion gallery…"
+    },
+    "petgallery.count": {
+      "zh-CN": "共 {0} 个桌宠",
+      "en": "{0} companions"
+    },
+    "petgallery.cached_count": {
+      "zh-CN": "共 {0} 个桌宠（离线列表缓存）",
+      "en": "{0} companions (offline list cache)"
+    },
+    "petgallery.list_failed": {
+      "zh-CN": "列表加载失败：{0}",
+      "en": "Could not load companion list: {0}"
+    },
+    "petgallery.loading_animation": {
+      "zh-CN": "正在读取动画…",
+      "en": "Loading animation…"
+    },
+    "petgallery.preview_failed": {
+      "zh-CN": "预览失败：{0}",
+      "en": "Preview failed: {0}"
+    },
+    "petgallery.selection": {
+      "zh-CN": "{0} · {1} · {2}",
+      "en": "{0} · {1} · {2}"
+    },
+    "petgallery.saved_windows": {
+      "zh-CN": "{0} 已保存；设备将在 USB 连接后同步（尚未确认设备显示）。",
+      "en": "{0} saved. It will sync over USB; device display has not been confirmed."
+    },
+    "petgallery.saved_mac": {
+      "zh-CN": "已保存到 {0}，等待桥接同步；未确认设备显示。",
+      "en": "Saved to {0}, awaiting bridge sync; device display has not been confirmed."
+    },
+    "petgallery.save_failed": {
+      "zh-CN": "保存失败：{0}",
+      "en": "Save failed: {0}"
+    },
+    "petgallery.subtitle": {
+      "zh-CN": "预览 petdex 动画，应用到 Claude 或 Codex。",
+      "en": "Preview petdex animations and apply them to Claude or Codex."
+    },
+    "petgallery.preview": {
+      "zh-CN": "动画预览",
+      "en": "Animation preview"
+    },
+    "petgallery.owner": {
+      "zh-CN": "应用对象",
+      "en": "Apply to"
+    },
+    "petgallery.motion": {
+      "zh-CN": "动画动作",
+      "en": "Motion"
+    },
+    "petgallery.local": {
+      "zh-CN": "素材仅存本机，不随安装包分发。",
+      "en": "Assets are stored locally and are not distributed with the installer."
+    },
+    "petgallery.motion.0": {
+      "zh-CN": "待机",
+      "en": "Idle"
+    },
+    "petgallery.motion.1": {
+      "zh-CN": "右跑",
+      "en": "Run right"
+    },
+    "petgallery.motion.2": {
+      "zh-CN": "左跑",
+      "en": "Run left"
+    },
+    "petgallery.motion.3": {
+      "zh-CN": "挥手",
+      "en": "Wave"
+    },
+    "petgallery.motion.4": {
+      "zh-CN": "跳跃",
+      "en": "Jump"
+    },
+    "petgallery.motion.5": {
+      "zh-CN": "失败",
+      "en": "Failed"
+    },
+    "petgallery.motion.6": {
+      "zh-CN": "等待",
+      "en": "Waiting"
+    },
+    "petgallery.motion.7": {
+      "zh-CN": "原地跑",
+      "en": "Run in place"
+    },
+    "petgallery.motion.8": {
+      "zh-CN": "思考",
+      "en": "Thinking"
     }
   }
 }

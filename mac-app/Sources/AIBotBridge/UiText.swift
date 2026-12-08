@@ -57,7 +57,9 @@ enum UiText {
         for match in pattern.matches(in: source, range: NSRange(source.startIndex..., in: source)).reversed() {
             let indexText = (source as NSString).substring(with: match.range(at: 1))
             if let index = Int(indexText), index < arguments.count {
-                result.replaceCharacters(in: match.range, with: String(describing: arguments[index]))
+                let value=arguments[index]
+                let text=(value as? Value).map { formatted($0.key,language:language,arguments:$0.arguments) } ?? String(describing:value)
+                result.replaceCharacters(in: match.range, with: text)
             }
         }
         return result as String

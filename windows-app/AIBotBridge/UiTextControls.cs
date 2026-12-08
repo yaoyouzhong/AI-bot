@@ -2,8 +2,6 @@ namespace AIBotBridge;
 
 internal static partial class UiText
 {
-    internal sealed record Value(string Key, object?[] Arguments);
-    internal static Value Message(string key, params object?[] arguments) => new(key, arguments);
     internal static void SetText(Control control, Value value) => SetText(control, value.Key, value.Arguments);
     // Explicit app-owned text only. No discovery by control text or content lookup.
     internal static T Localize<T>(T control, string key, params object?[] arguments) where T : Control
@@ -25,6 +23,19 @@ internal static partial class UiText
         control.Items.AddRange(keys.Select(key => (object)new Option(key)).ToArray());
         // Items retain identity/index; repainting cannot fire selection or reset drafts.
         Bind(control, target => target.Relabel(), "options");
+    }
+    internal static void FitOptions(UiTextComboBox control,int minimum=100)
+    {
+        void Fit(UiTextComboBox target) {
+            int width=target.Items.Cast<object>().Select(item=>TextRenderer.MeasureText(item.ToString()??"",target.Font).Width).DefaultIfEmpty(0).Max()+SystemInformation.VerticalScrollBarWidth+20;
+            target.Width=Math.Max(minimum,width);target.DropDownWidth=target.Width;
+        }
+        Bind(control,Fit,"option-width");control.FontChanged+=(_,_)=>Fit(control);
+    }
+    internal static void FitButton(Button control)
+    {
+        void Fit(){if(!control.IsDisposed)control.Width=Math.Max(control.MinimumSize.Width,TextRenderer.MeasureText(control.Text,control.Font).Width+control.Font.Height*2);}
+        control.TextChanged+=(_,_)=>Fit();control.FontChanged+=(_,_)=>Fit();Fit();
     }
     private sealed record Option(string Key) { public override string ToString() => Get(Key); }
     internal static void Column(ColumnHeader column, string key) => Bind(column, target => target.Text = Get(key));

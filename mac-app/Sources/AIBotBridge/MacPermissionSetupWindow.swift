@@ -8,9 +8,9 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
     private let readState: (Step) async -> State
     private let request: (Step, State) async -> Void
     private let page = MacBridgeSettingsPage()
-    private let closeButton = NSButton(title: "稍后完成", target: nil, action: nil)
-    private let revealAppButton = NSButton(title: "在 Finder 中显示当前 App", target: nil, action: nil)
-    private let notificationSettingsButton = NSButton(title: "打开通知设置…", target: nil, action: nil)
+    private let closeButton = NSButton(title: UiText.get("permission.later"), target: nil, action: nil)
+    private let revealAppButton = NSButton(title: UiText.get("permission.finder"), target: nil, action: nil)
+    private let notificationSettingsButton = NSButton(title: UiText.get("permission.notification_settings"), target: nil, action: nil)
     private let subtitle = MacBridgeSettingsStyle.note("")
     private let progress = MacBridgeSettingsStyle.note("")
     private var rows: [Step: (view: NSView, detail: NSTextField, status: NSTextField, button: NSButton)] = [:]
@@ -19,6 +19,7 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
     private var notificationRequestPending = false
     private var offerNotificationAfterGuide = false
     private var notificationTask: Task<Void, Never>?
+    private var launchMode:MacPermissionSetup.LaunchMode?
     private var activeStep: Step?
     private var followUpAccessibilityRequest = false
     private var states: [Step: State] = [:]
@@ -30,7 +31,7 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
     init(readState: @escaping (Step) async -> State, request: @escaping (Step, State) async -> Void) {
         self.readState = readState
         self.request = request
-        let window = MacBridgeSettingsStyle.window("系统授权", width: 680, height: 650, minimumHeight: 470)
+        let window = MacBridgeSettingsStyle.window(UiText.text("permission.title"), width: 680, height: 650, minimumHeight: 470)
         super.init(window: window)
         window.delegate = self
         window.contentView = MacBridgeSettingsShell(body: page, status: progress,
@@ -38,39 +39,45 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
         progress.identifier = .init("permission-summary")
         subtitle.identifier = .init("permission-subtitle")
         closeButton.identifier = .init("permission-close")
-        page.heading("系统授权")
+        page.heading(UiText.text("permission.title"))
         page.add(subtitle)
         configurePresentation()
         for (index, step) in Step.allCases.enumerated() {
             let status = MacBridgeSettingsStyle.note("")
             status.identifier = .init("permission-status-\(step)")
-            let detail = MacBridgeSettingsStyle.note(step.detail)
-            let button = NSButton(title: "授权…", target: self, action: #selector(allow(_:)))
+            let detail = MacBridgeSettingsStyle.note("")
+            let button = NSButton(title: UiText.get("permission.authorize"), target: self, action: #selector(allow(_:)))
             button.tag = index
             button.identifier = .init("permission-\(step)")
             style(button)
-            let labels = NSStackView(views: [MacBridgeSettingsStyle.label(step.title, weight: .semibold), detail])
+            let labels = NSStackView(views: [MacBridgeSettingsStyle.label(UiText.text(step.uiTitleKey), weight: .semibold), detail])
             labels.orientation = .vertical
             labels.alignment = .leading
             labels.spacing = 3
             labels.setContentHuggingPriority(.defaultLow, for: .horizontal)
             status.setContentCompressionResistancePriority(.required, for: .horizontal)
             button.setContentCompressionResistancePriority(.required, for: .horizontal)
-            let row = MacBridgeSettingsStyle.row([labels, status, button])
+            let actions=MacBridgeSettingsStyle.row([status,button])
+            let row=NSStackView(views:[labels,actions]);row.orientation = .vertical;row.alignment = .leading;row.spacing=8
+            labels.widthAnchor.constraint(equalTo:row.widthAnchor).isActive=true
+            actions.widthAnchor.constraint(equalTo:row.widthAnchor).isActive=true
             page.add(row)
-            labels.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 0.53).isActive = true
-            status.widthAnchor.constraint(equalToConstant: 112).isActive = true
+            status.widthAnchor.constraint(equalTo:row.widthAnchor,multiplier:0.5).isActive=true
             rows[step] = (row, detail, status, button)
         }
         style(closeButton)
         closeButton.target = self; closeButton.action = #selector(dismiss)
         closeButton.keyEquivalent = "\u{1b}"
+        UiText.set(revealAppButton,UiText.text("permission.finder"));UiText.set(notificationSettingsButton,UiText.text("permission.notification_settings"))
         style(revealAppButton)
         revealAppButton.target = self; revealAppButton.action = #selector(revealCurrentApp)
         style(notificationSettingsButton)
         notificationSettingsButton.identifier = .init("permission-notification-settings")
         notificationSettingsButton.target = self; notificationSettingsButton.action = #selector(openNotificationSettings)
         display([:])
+        UiText.bind(self,slot:"permission-presentation") { controller in
+            controller.relabelSubtitle();controller.present(controller.states,active:controller.activeStep,scrollActive:false)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -86,12 +93,16 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
         let upgrade = mode == .upgrade
         isVoiceRepair = voiceRepair
         visibleSteps = upgrade || voiceRepair ? steps : Step.allCases
-        subtitle.stringValue = voiceRepair
-            ? "请在系统设置中补办下列权限，完成后回到 TAB5 重新点击麦克风。不会自动开始录音。"
-            : upgrade
-            ? "这些权限需要在升级后重新确认。也可稍后从「设备中心 → 桥接设置」补办。"
-            : "请依次确认 macOS 提示，并按指引在系统设置中开启辅助功能。也可稍后从「设备中心 → 桥接设置」补办。"
+        launchMode=mode;relabelSubtitle()
         for (step, row) in rows { row.view.isHidden = !visibleSteps.contains(step) }
+    }
+
+    private func relabelSubtitle() {
+        subtitle.stringValue = isVoiceRepair
+            ? UiText.get("permission.voice_note")
+            : launchMode == .upgrade
+            ? UiText.get("permission.upgrade_note")
+            : UiText.get("permission.initial_note")
     }
 
     func openVoiceRepair(steps: [Step]) {
@@ -177,48 +188,52 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
     func display(_ states: [Step: State], active: Step? = nil) {
         self.states = states
         activeStep = active
+        present(states,active:active,scrollActive:true)
+    }
+    private func present(_ states:[Step:State],active:Step?,scrollActive:Bool) {
         for (step, row) in rows {
             let state = states[step] ?? .checking
             switch (step, state) {
             case (.accessibility, .conflictingCopy):
-                row.status.stringValue = state.caption
-                row.detail.stringValue = "「应用程序」中还有另一份桥接。请先安装要用的版本，从那里启动后再授权。"
+                row.status.stringValue = state.uiCaption
+                row.detail.stringValue = UiText.get("permission.conflict_note")
+                row.button.title = UiText.get("permission.authorize")
             case (.accessibility, .settings):
-                row.status.stringValue = "当前 App 未授权"
-                row.detail.stringValue = "在系统设置的「辅助功能」中开启桥接。若已开启仍未生效，用「−」仅移除列表里的旧条目，再用「＋」添加下方 Finder 按钮显示的 App。返回此页可查看结果。"
-                row.button.title = "授权当前 App…"
+                row.status.stringValue = UiText.get("permission.app_denied")
+                row.detail.stringValue = UiText.get("permission.accessibility_note")
+                row.button.title = UiText.get("permission.authorize_app")
             case (.accessibility, .request):
-                row.status.stringValue = "已授权，输入待确认"
-                row.detail.stringValue = "确认输入权限后，设备即可操作 Mac 上的应用。"
-                row.button.title = "确认输入权限…"
+                row.status.stringValue = UiText.get("permission.input_pending")
+                row.detail.stringValue = UiText.get("permission.input_note")
+                row.button.title = UiText.get("permission.confirm_input")
             case (.accessibility, _):
-                row.status.stringValue = state.caption
-                row.detail.stringValue = step.detail
-                row.button.title = "授权…"
+                row.status.stringValue = state.uiCaption
+                row.detail.stringValue = step.uiDetail
+                row.button.title = UiText.get("permission.authorize")
             case (.systemEvents, .openApp):
-                row.status.stringValue = active == step ? "正在检查" : "尚未检查"
-                row.detail.stringValue = step.detail + "尚未检查不代表未授权。"
-                row.button.title = "检查状态…"
+                row.status.stringValue = active == step ? UiText.get("permission.state.checking") : UiText.get("permission.unchecked")
+                row.detail.stringValue = step.uiDetail + UiText.get("permission.unchecked_note")
+                row.button.title = UiText.get("permission.check")
             case (.systemEvents, .request):
-                row.status.stringValue = active == step ? "请确认系统提示" : state.caption
-                row.detail.stringValue = step.detail
-                row.button.title = "授权系统事件…"
+                row.status.stringValue = active == step ? UiText.get("permission.confirm_prompt") : state.uiCaption
+                row.detail.stringValue = step.uiDetail
+                row.button.title = UiText.get("permission.authorize_events")
             case (.notifications, .request):
-                row.status.stringValue = notificationTask != nil ? "请到右上角确认" :
-                    notificationRequestPending ? "尚未收到系统确认" : state.caption
-                row.detail.stringValue = "允许后可接收任务和更新提醒。请在屏幕右上角的系统提示中点「允许」。"
-                row.button.title = notificationRequestPending ? "重试通知授权…" : "允许通知…"
+                row.status.stringValue = notificationTask != nil ? UiText.get("permission.notification_prompt") :
+                    notificationRequestPending ? UiText.get("permission.notification_pending") : state.uiCaption
+                row.detail.stringValue = UiText.get("permission.notification_note")
+                row.button.title = notificationRequestPending ? UiText.get("permission.retry_notification") : UiText.get("permission.allow_notification")
             case (.notifications, .settings):
-                row.status.stringValue = state.caption
-                row.detail.stringValue = step.detail
-                row.button.title = "打开通知设置…"
+                row.status.stringValue = state.uiCaption
+                row.detail.stringValue = step.uiDetail
+                row.button.title = UiText.get("permission.notification_settings")
             default:
-                if step == .systemEvents || step == .notifications { row.detail.stringValue = step.detail }
-                row.status.stringValue = active == step ? "请确认系统提示" :
-                    step == .localNetwork && state == .settings ? "由系统管理" : state.caption
-                row.button.title = state == .openApp ? "打开并授权…" : state == .settings ? "打开系统设置…" : "授权…"
+                row.detail.stringValue = step.uiDetail
+                row.status.stringValue = active == step ? UiText.get("permission.confirm_prompt") :
+                    step == .localNetwork && state == .settings ? UiText.get("permission.system_managed") : state.uiCaption
+                row.button.title = state == .openApp ? UiText.get("permission.open_authorize") : state == .settings ? UiText.get("permission.open_settings") : UiText.get("permission.authorize")
             }
-            row.button.setAccessibilityLabel(row.button.title + " " + step.title)
+            row.button.setAccessibilityLabel(row.button.title + " " + step.uiTitle)
             row.button.isHidden = !state.needsPermission
             row.button.isEnabled = state.needsPermission && requestTask == nil && (step != .notifications || notificationTask == nil)
         }
@@ -228,16 +243,16 @@ final class MacPermissionSetupWindow: NSWindowController, NSWindowDelegate {
             $0 != .localNetwork && $0 != .notifications && ($0 != .systemEvents || !systemEventsUnchecked) &&
                 states[$0]?.needsAttention == true
         }.count
-        let summary = pending > 0 ? "还有 \(pending) 项可处理。" :
-            systemEventsUnchecked ? "系统事件尚未检查，可按需检查。" :
-            notificationOptional ? "通知可单独处理，不影响其他权限。" : "已检查当前可用的权限。"
-        progress.stringValue = active.map { "正在处理：\($0.title)" } ?? summary
-        closeButton.title = pending > 0 || active != nil ? "稍后完成" : systemEventsUnchecked || notificationOptional ? "关闭" : "完成"
+        let summary = pending > 0 ? UiText.format("permission.pending",pending) :
+            systemEventsUnchecked ? UiText.get("permission.events_unchecked") :
+            notificationOptional ? UiText.get("permission.notification_optional") : UiText.get("permission.reviewed")
+        progress.stringValue = active.map { UiText.format("permission.processing",$0.uiTitle) } ?? summary
+        closeButton.title = pending > 0 || active != nil ? UiText.get("permission.later") : systemEventsUnchecked || notificationOptional ? UiText.get("common.close") : UiText.get("common.done")
         revealAppButton.isHidden = !visibleSteps.contains(.accessibility) || (states[.accessibility] != .settings && states[.accessibility] != .conflictingCopy)
             || (active != nil && active != .accessibility)
         notificationSettingsButton.isHidden = !visibleSteps.contains(.notifications) || states[.notifications] != .request
         page.needsLayout = true
-        if let active, let row = rows[active]?.view {
+        if scrollActive,let active, let row = rows[active]?.view {
             page.layoutSubtreeIfNeeded()
             row.scrollToVisible(row.bounds)
         }

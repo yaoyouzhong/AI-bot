@@ -148,7 +148,7 @@ private final class MacQuotaChart: NSView {
             labels = formattedLabels(decimals: 0, suffix: "%")
             if needsMoreRoom(labels) {
                 labels = formattedLabels(decimals: 0, suffix: "")
-                unit = NSAttributedString(string: "周额度（%）", attributes: dateStyle)
+                unit = NSAttributedString(string: UiText.get("history.weekly_percent"), attributes: dateStyle)
             }
         }
         let vertical = needsMoreRoom(labels)
@@ -196,48 +196,65 @@ private final class MacQuotaChart: NSView {
 }
 final class MacQuotaHistoryWindow: NSWindowController {
     private let store: MacDataStore
-    private let days = MacSettingsControls.popup(["最近 7 天", "最近 30 天"]), chart = MacQuotaChart()
-    private let metric = MacSettingsControls.popup(["每日已记录用量（周额度）","五小时已用比例"])
+    private let days = MacSettingsControls.popup(keys:["history.range7","history.range30"]), chart = MacQuotaChart()
+    private let metric = MacSettingsControls.popup(keys:["history.daily_metric","history.hourly_metric"])
     private var timer: Timer?
     private var displayedDays: [MacQuotaTrend.Day] = []
-    private let detail = MacBridgeSettingsStyle.note("选择日期查看采样范围。")
-    private let table = MacSettingsTable(["日期（北京时间）", "观测额度增量", "完整性"]), status = MacBridgeSettingsStyle.note("")
+    private let detail = MacBridgeSettingsStyle.note(UiText.text("history.select_date"))
+    private let table = MacSettingsTable(keys:["history.date_beijing","history.observed","history.integrity"]), status = MacBridgeSettingsStyle.note("")
     init(store: MacDataStore) {
-        self.store = store; super.init(window: MacBridgeSettingsStyle.window("额度历史", width: 820, height: 700))
-        let page = MacBridgeSettingsPage(); page.heading("额度历史", subtitle: "Codex 账户额度历史。缺失值不记作零；橙色表示采样不完整。")
+        self.store = store; super.init(window: MacBridgeSettingsStyle.window(UiText.text("history.title"), width: 820, height: 700))
+        let page = MacBridgeSettingsPage(); page.heading(UiText.text("history.title"), subtitle: UiText.text("history.mac_note"))
         page.add(MacBridgeSettingsStyle.row([metric,days])); days.target = self; days.action = #selector(refresh); metric.target = self; metric.action = #selector(refresh)
         page.add(chart); chart.heightAnchor.constraint(equalToConstant: 200).isActive = true
         page.add(table); table.heightAnchor.constraint(equalToConstant: 300).isActive = true
-        page.add(detail); table.selected = { [weak self] index in self?.showDetail(index) }
+        page.add(detail); table.selected = { [weak self] index in if self?.chart.points == false { self?.showDetail(index) } }
         window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.refresh() }]); refresh()
+        UiText.bind(self,slot:"history") { $0.present() }
         timer = Timer.scheduledTimer(withTimeInterval:30,repeats:true) { [weak self] _ in if self?.window?.isVisible == true { self?.refresh() } }
     }
     deinit { timer?.invalidate() }
     required init?(coder: NSCoder) { fatalError() }
     func open() { refresh(); MacSettingsControls.open(self) }
+    private var cachedTrend:MacQuotaTrend?, cachedHourly:[MacQuotaHistory.Observation]=[]
     @objc private func refresh() {
-        let count = days.indexOfSelectedItem == 0 ? 7 : 30
+        let count=days.indexOfSelectedItem==0 ? 7:30
+        cachedTrend=store.history(days:count);cachedHourly=store.hourlyHistory(days:count);present()
+    }
+    private func present() {
+        let selected=table.selectedRow
+        defer { if selected>=0 && selected<table.rows.count { table.select(selected);if !chart.points { showDetail(selected) } } }
         chart.points = metric.indexOfSelectedItem == 1
         if chart.points {
-            displayedDays = []; detail.stringValue = "每小时最后一个有效采样。"
-            let values = store.hourlyHistory(days:count), formatter = DateFormatter(); formatter.dateFormat = "MM-dd HH:mm"; formatter.timeZone = TimeZone(identifier:"Asia/Shanghai")
+            displayedDays = []; detail.stringValue = UiText.get("history.hourly_valid")
+            let values = cachedHourly, formatter = DateFormatter(); formatter.dateFormat = "MM-dd HH:mm"; formatter.timeZone = TimeZone(identifier:"Asia/Shanghai")
             chart.days = values.map { .init(date:formatter.string(from:$0.at),label:formatter.string(from:$0.at),used:$0.primary,partial:false) }
-            for (column,title) in zip(table.table.tableColumns,["采样时间（北京时间）","五小时已用（%）","重置时间"]) { column.title = title }
+            for (column,title) in zip(table.table.tableColumns,["history.sample_beijing","history.five_hour","history.reset_at"].map { UiText.get($0) }) { column.title = title }
             table.rows = values.reversed().map { [formatter.string(from:$0.at),$0.primary.map { String(format:"%.2f",$0) } ?? "—",$0.primaryReset.map(formatter.string(from:)) ?? "—"] }
-            status.stringValue = "每小时最后一个已用比例快照，非每日消耗。新版开始记录；旧历史缺少此字段时保持未知。"; return
+            status.stringValue = UiText.get("history.hourly_mac_note"); return
         }
-        guard let value = store.history(days:count) else { status.stringValue = "尚无可用历史。"; return }
-        for (column,title) in zip(table.table.tableColumns,["日期（北京时间）","观测额度增量","完整性"]) { column.title = title }
+        guard let value = cachedTrend else { status.stringValue = UiText.get("history.no_history"); return }
+        for (column,title) in zip(table.table.tableColumns,["history.date_beijing","history.observed","history.integrity"].map { UiText.get($0) }) { column.title = title }
         chart.days = value.days; displayedDays = value.days.reversed()
-        table.rows = displayedDays.map { [$0.date, $0.used.map { String(format: "%.2f", $0) } ?? "—", ($0.carryOver ?? 0) > 0 ? String(format:"含跨日补记 %.2f",$0.carryOver!) : ($0.partial ? "部分采样" : "完整采样")] }
+        table.rows = displayedDays.map { [$0.date, $0.used.map { String(format: "%.2f", $0) } ?? "—", ($0.carryOver ?? 0) > 0 ? UiText.format("history.carry_mac",String(format:"%.2f",$0.carryOver!)) : ($0.partial ? UiText.get("history.partial_sample") : UiText.get("history.full_sample"))] }
         showDetail(table.selectedRow)
         let complete = value.days.filter { !$0.partial && $0.used != nil }
-        let average = complete.isEmpty ? "暂无完整统计日" : String(format:"完整日均 %.2f（%d 天）",complete.compactMap(\.used).reduce(0,+)/Double(complete.count),complete.count)
-        status.stringValue = value.storageWarning ? "历史文件读取或保存异常，原文件已保留。" : "单位：周额度百分点；\(average)。本机日志 token 数不参与统计。"
+        let average = complete.isEmpty ? UiText.get("history.no_complete") : UiText.format("history.average_mac",String(format:"%.2f",complete.compactMap(\.used).reduce(0,+)/Double(complete.count)),complete.count)
+        status.stringValue = value.storageWarning ? UiText.get("history.storage_warning") : UiText.format("history.unit_mac",average)
     }
     private func showDetail(_ index: Int) {
-        guard displayedDays.indices.contains(index) else { detail.stringValue = "选择日期查看首末采样、重置和采样间断。跨日补记计入下一次观测日，并标记为部分采样。"; return }
+        guard displayedDays.indices.contains(index) else { detail.stringValue = UiText.get("history.select_detail"); return }
         let day = displayedDays[index]
-        detail.stringValue = "采样 \(day.samples) 次；重置 \(day.resets) 次；未确认变化 \(day.uncertainResets) 次；间断 \(day.gaps) 次。\n" + (day.coverage ?? "采样范围未知")
+        detail.stringValue = UiText.format("history.sample_detail",day.samples,day.resets,day.uncertainResets,day.gaps,coverage(day))
     }
+    private func coverage(_ day:MacQuotaTrend.Day)->String {
+        guard let samples=day.coverageSamples,samples.count==4 else { return day.coverage ?? UiText.get("history.coverage_unknown") }
+        let clock=DateFormatter();clock.timeZone=TimeZone(identifier:"Asia/Shanghai");clock.dateFormat="MM-dd HH:mm:ss"
+        let values=samples.map { sample -> String in
+            guard let at=sample.at else { return "—" }
+            return UiText.format("history.sample_value",clock.string(from:at),sample.weekly.map { String(format:"%.2f%%",$0) } ?? UiText.get("history.unknown"))
+        }
+        return UiText.format("history.coverage",values[0],values[1],values[2],values[3])
+    }
+
 }

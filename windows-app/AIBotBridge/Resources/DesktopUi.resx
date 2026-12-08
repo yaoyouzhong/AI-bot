@@ -962,6 +962,9 @@
   <data xml:space="preserve" name="common.delete">
     <value>删除</value>
   </data>
+  <data xml:space="preserve" name="common.done">
+    <value>完成</value>
+  </data>
   <data xml:space="preserve" name="common.end">
     <value>结束</value>
   </data>
@@ -1015,6 +1018,138 @@
   </data>
   <data xml:space="preserve" name="common.unavailable">
     <value>不可用</value>
+  </data>
+  <data xml:space="preserve" name="computer.app_picker">
+    <value>选择本机软件</value>
+  </data>
+  <data xml:space="preserve" name="computer.changed">
+    <value>入口配置已变化，请重新打开后编辑。</value>
+  </data>
+  <data xml:space="preserve" name="computer.choose_app">
+    <value>选择软件</value>
+  </data>
+  <data xml:space="preserve" name="computer.choose_folder">
+    <value>选择文件夹</value>
+  </data>
+  <data xml:space="preserve" name="computer.enable_mac">
+    <value>允许 TAB5 调节音量、静音、锁屏和打开常用入口</value>
+  </data>
+  <data xml:space="preserve" name="computer.entry">
+    <value>启动 {0}</value>
+  </data>
+  <data xml:space="preserve" name="computer.entry_mac">
+    <value>常用入口 {0}</value>
+  </data>
+  <data xml:space="preserve" name="computer.exe_filter">
+    <value>应用程序 (*.exe)|*.exe</value>
+  </data>
+  <data xml:space="preserve" name="computer.folder_picker">
+    <value>选择要从 TAB5 打开的文件夹</value>
+  </data>
+  <data xml:space="preserve" name="computer.mac_note">
+    <value>最多四个入口，按顺序显示在 TAB5。</value>
+  </data>
+  <data xml:space="preserve" name="computer.music_permissions">
+    <value>音乐与权限…</value>
+  </data>
+  <data xml:space="preserve" name="computer.name">
+    <value>名称</value>
+  </data>
+  <data xml:space="preserve" name="computer.name_placeholder">
+    <value>启动名称</value>
+  </data>
+  <data xml:space="preserve" name="computer.not_selected">
+    <value>尚未选择</value>
+  </data>
+  <data xml:space="preserve" name="computer.path">
+    <value>位置</value>
+  </data>
+  <data xml:space="preserve" name="computer.path_placeholder">
+    <value>未选择软件或文件夹</value>
+  </data>
+  <data xml:space="preserve" name="computer.pick_app">
+    <value>选应用…</value>
+  </data>
+  <data xml:space="preserve" name="computer.pick_folder">
+    <value>选文件夹…</value>
+  </data>
+  <data xml:space="preserve" name="computer.read_failed">
+    <value>常用启动配置未能读取，请重新选择并保存。</value>
+  </data>
+  <data xml:space="preserve" name="computer.remove">
+    <value>移除</value>
+  </data>
+  <data xml:space="preserve" name="computer.security_note">
+    <value>锁屏需辅助功能权限。解锁另行设置，密码仅存本机钥匙串。</value>
+  </data>
+  <data xml:space="preserve" name="computer.shortcuts">
+    <value>快捷启动项（最多 4 项）</value>
+  </data>
+  <data xml:space="preserve" name="computer.title">
+    <value>电脑控制</value>
+  </data>
+  <data xml:space="preserve" name="computer.unlock">
+    <value>一键解锁设置</value>
+  </data>
+  <data xml:space="preserve" name="computer.unlock_mac">
+    <value>一键解锁设置…</value>
+  </data>
+  <data xml:space="preserve" name="computer.window">
+    <value>TAB5 · 电脑控制</value>
+  </data>
+  <data xml:space="preserve" name="connection.auto">
+    <value>自动（默认）</value>
+  </data>
+  <data xml:space="preserve" name="connection.auto_note">
+    <value>优先 USB，断开后自动切换 Wi-Fi。</value>
+  </data>
+  <data xml:space="preserve" name="connection.connected_port">
+    <value>已连接 · {0}</value>
+  </data>
+  <data xml:space="preserve" name="connection.current">
+    <value>当前通道</value>
+  </data>
+  <data xml:space="preserve" name="connection.disconnected">
+    <value>未连接</value>
+  </data>
+  <data xml:space="preserve" name="connection.esp_title">
+    <value>ESP8266 · 连接设置</value>
+  </data>
+  <data xml:space="preserve" name="connection.method">
+    <value>连接方式</value>
+  </data>
+  <data xml:space="preserve" name="connection.minutes_off">
+    <value>分钟，0 为关闭</value>
+  </data>
+  <data xml:space="preserve" name="connection.none">
+    <value>无</value>
+  </data>
+  <data xml:space="preserve" name="connection.reset">
+    <value>重置网络…</value>
+  </data>
+  <data xml:space="preserve" name="connection.saver">
+    <value>屏保等待</value>
+  </data>
+  <data xml:space="preserve" name="connection.title">
+    <value>连接设置</value>
+  </data>
+  <data xml:space="preserve" name="connection.usb">
+    <value>USB</value>
+  </data>
+  <data xml:space="preserve" name="connection.usb_note">
+    <value>仅通过 USB 同步，断开后不切换 Wi-Fi。</value>
+  </data>
+  <data xml:space="preserve" name="connection.usb_only">
+    <value>仅 USB</value>
+  </data>
+  <data xml:space="preserve" name="connection.wifi">
+    <value>Wi-Fi</value>
+  </data>
+  <data xml:space="preserve" name="connection.wifi_note">
+    <value>通过 Wi-Fi 同步，USB 仍可供电和升级。</value>
+  </data>
+  <data xml:space="preserve" name="connection.wifi_only">
+    <value>仅 Wi-Fi</value>
   </data>
   <data xml:space="preserve" name="data.balance">
     <value>账户余额</value>
@@ -1639,8 +1774,803 @@
   <data xml:space="preserve" name="devices.remove_title">
     <value>移除设备</value>
   </data>
+  <data xml:space="preserve" name="display.activity">
+    <value>综合动态</value>
+  </data>
+  <data xml:space="preserve" name="display.alert">
+    <value>提醒</value>
+  </data>
+  <data xml:space="preserve" name="display.alerts">
+    <value>任务提醒</value>
+  </data>
+  <data xml:space="preserve" name="display.auto">
+    <value>自动</value>
+  </data>
+  <data xml:space="preserve" name="display.auto_cycle">
+    <value>自动轮播</value>
+  </data>
+  <data xml:space="preserve" name="display.auto_note">
+    <value>调整后自动生效</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness">
+    <value>屏幕亮度 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_not_read">
+    <value>尚未读取亮度</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_percent">
+    <value>亮度 %</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_read_failed">
+    <value>未读到当前亮度，请检查 USB 连接。</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_reading">
+    <value>屏幕亮度 · 读取中</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_send_failed">
+    <value>亮度未发送，请检查 USB 连接。</value>
+  </data>
+  <data xml:space="preserve" name="display.brightness_unknown">
+    <value>屏幕亮度 · 未读取</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle">
+    <value>轮播</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_hint">
+    <value>勾选轮播页面，用上移、下移调整顺序。更改自动生效。</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_kept">
+    <value>轮播设置已保留，选择“自动轮播”后启用。</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_list">
+    <value>轮播页面列表</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_page">
+    <value>轮播页</value>
+  </data>
+  <data xml:space="preserve" name="display.cycle_pages">
+    <value>轮播页面</value>
+  </data>
+  <data xml:space="preserve" name="display.domestic">
+    <value>国产模型</value>
+  </data>
+  <data xml:space="preserve" name="display.down">
+    <value>下移</value>
+  </data>
+  <data xml:space="preserve" name="display.esp_note">
+    <value>调整自动生效；轮播页面和顺序会在切换显示方式后保留。</value>
+  </data>
+  <data xml:space="preserve" name="display.esp_window">
+    <value>ESP8266 · 显示设置</value>
+  </data>
+  <data xml:space="preserve" name="display.follow">
+    <value>智能跟随</value>
+  </data>
+  <data xml:space="preserve" name="display.interval">
+    <value>轮播间隔</value>
+  </data>
+  <data xml:space="preserve" name="display.minutes">
+    <value>{0} 分钟</value>
+  </data>
+  <data xml:space="preserve" name="display.mode">
+    <value>显示方式</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.claude">
+    <value>Claude</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.codex">
+    <value>Codex</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_alibaba">
+    <value>阿里云</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_baidu">
+    <value>千帆模型资源包</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_deepseek">
+    <value>DeepSeek</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_kimi">
+    <value>Kimi</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_minimax">
+    <value>MiniMax</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_stepfun">
+    <value>阶跃星辰余额</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_xiaomi">
+    <value>小米 MiMo</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.domestic_zhipu">
+    <value>智谱 GLM</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.dual">
+    <value>Claude + Codex 额度</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.music">
+    <value>音乐播放</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.pet">
+    <value>桌宠</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.stocks">
+    <value>股票行情</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.system">
+    <value>系统监控</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.weather">
+    <value>天气时钟</value>
+  </data>
+  <data xml:space="preserve" name="display.move_down">
+    <value>下移{0}</value>
+  </data>
+  <data xml:space="preserve" name="display.move_up">
+    <value>上移{0}</value>
+  </data>
+  <data xml:space="preserve" name="display.muted">
+    <value>静音</value>
+  </data>
+  <data xml:space="preserve" name="display.off">
+    <value>关闭</value>
+  </data>
+  <data xml:space="preserve" name="display.one_page">
+    <value>至少保留一个轮播页面。</value>
+  </data>
+  <data xml:space="preserve" name="display.pages">
+    <value>页面</value>
+  </data>
+  <data xml:space="preserve" name="display.quotas">
+    <value>双模型额度</value>
+  </data>
+  <data xml:space="preserve" name="display.read">
+    <value>重新读取</value>
+  </data>
+  <data xml:space="preserve" name="display.read_brightness">
+    <value>读取亮度</value>
+  </data>
+  <data xml:space="preserve" name="display.read_done">
+    <value>已读取</value>
+  </data>
+  <data xml:space="preserve" name="display.reading">
+    <value>正在读取…</value>
+  </data>
+  <data xml:space="preserve" name="display.reading_brightness">
+    <value>正在读取亮度…</value>
+  </data>
+  <data xml:space="preserve" name="display.save_device">
+    <value>保存到设备</value>
+  </data>
+  <data xml:space="preserve" name="display.saved_device">
+    <value>设备已保存</value>
+  </data>
+  <data xml:space="preserve" name="display.saved_pages">
+    <value>轮播已选 {0} 页 · 自动保存</value>
+  </data>
+  <data xml:space="preserve" name="display.screen_brightness">
+    <value>屏幕亮度</value>
+  </data>
+  <data xml:space="preserve" name="display.screensaver">
+    <value>屏保</value>
+  </data>
+  <data xml:space="preserve" name="display.seconds">
+    <value>{0} 秒</value>
+  </data>
+  <data xml:space="preserve" name="display.seconds_unit">
+    <value>秒</value>
+  </data>
+  <data xml:space="preserve" name="display.selected">
+    <value>轮播已选 {0} 页</value>
+  </data>
+  <data xml:space="preserve" name="display.sent_brightness">
+    <value>已发送 {0}% · 读取可核对设备值</value>
+  </data>
+  <data xml:space="preserve" name="display.spacing">
+    <value>间隔</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.0">
+    <value>总览</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.1">
+    <value>模型额度</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.2">
+    <value>天气</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.3">
+    <value>行情</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.4">
+    <value>电脑状态</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.5">
+    <value>音乐</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.6">
+    <value>桌宠</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5.7">
+    <value>时钟</value>
+  </data>
+  <data xml:space="preserve" name="display.tab5_window">
+    <value>TAB5 · 显示设置</value>
+  </data>
+  <data xml:space="preserve" name="display.title">
+    <value>显示设置</value>
+  </data>
+  <data xml:space="preserve" name="display.up">
+    <value>上移</value>
+  </data>
+  <data xml:space="preserve" name="display.usb_not_sent">
+    <value>USB 未连接，未发送</value>
+  </data>
+  <data xml:space="preserve" name="display.volume_percent">
+    <value>音量 %</value>
+  </data>
+  <data xml:space="preserve" name="display.wait_close">
+    <value>正在等待设备确认，请完成后再关闭。</value>
+  </data>
+  <data xml:space="preserve" name="display.wait_device">
+    <value>等待设备确认…</value>
+  </data>
   <data xml:space="preserve" name="editor.discard_confirmation">
     <value>有尚未保存的修改。放弃修改并关闭？</value>
+  </data>
+  <data xml:space="preserve" name="gallery.annual">
+    <value>年度版</value>
+  </data>
+  <data xml:space="preserve" name="gallery.annual_index">
+    <value>（按年度索引显示）</value>
+  </data>
+  <data xml:space="preserve" name="gallery.annual_selected">
+    <value>已选择年度版；从全量图库按年度索引选取作品。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.available">
+    <value>可安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.browser">
+    <value>浏览作品</value>
+  </data>
+  <data xml:space="preserve" name="gallery.calligraphy">
+    <value>每日书法</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cancel">
+    <value>取消操作</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cancelled">
+    <value>更新已取消，原图库保持不变；已下载进度保留，下次继续。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cancelling">
+    <value>正在取消，保留原图库…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.canvas_accessibility">
+    <value>作品图片：滚轮或双指缩放，拖动查看，双击切换全屏</value>
+  </data>
+  <data xml:space="preserve" name="gallery.catalog_failed">
+    <value>图库读取失败：{0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.chapter_hint">
+    <value>← → 切换栏目</value>
+  </data>
+  <data xml:space="preserve" name="gallery.check_failed">
+    <value>检查未完成，保留上次结果：{0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.check_package">
+    <value>正在检查图库包，完成后自动启用…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.checked">
+    <value>已检查正式发布的图库。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.checked_time">
+    <value>已检查线上精选集 · {0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.checking">
+    <value>正在检查名画和书法的正式精选集…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.choice_failed">
+    <value>切换未保存：{0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.choose">
+    <value>选择作品</value>
+  </data>
+  <data xml:space="preserve" name="gallery.choose_hint">
+    <value>请选择已安装的作品。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.cleanup">
+    <value>{0} 下载缓存未清理：{1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.count">
+    <value>{0} · {1} 件</value>
+  </data>
+  <data xml:space="preserve" name="gallery.count_version">
+    <value>{0} · {1} 件 · {2}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.current">
+    <value>已是最新</value>
+  </data>
+  <data xml:space="preserve" name="gallery.description">
+    <value>选择喜欢的作品集，在电脑欣赏，也可用于 TAB5 屏保。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.details">
+    <value>作品详情 (I)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.directory">
+    <value>打开图库目录</value>
+  </data>
+  <data xml:space="preserve" name="gallery.download">
+    <value>下载并安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.download_progress">
+    <value>正在下载并校验{0}精选集 {1} · {2}%（支持断点续传）</value>
+  </data>
+  <data xml:space="preserve" name="gallery.download_resumable">
+    <value>正在下载并校验图库（支持断点续传）…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.downloading">
+    <value>正在下载并校验{0}精选集 {1}…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.edition_count">
+    <value>{0} {1} · {2} 件</value>
+  </data>
+  <data xml:space="preserve" name="gallery.edition_version">
+    <value>{0} {1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.exit_fullscreen">
+    <value>退出全屏 (Esc)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.file_changed">
+    <value>下载文件已改变，原图库保持不变。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.filtered_count">
+    <value>{0} · {1} / {2} 件作品</value>
+  </data>
+  <data xml:space="preserve" name="gallery.find_date">
+    <value>按日期查找</value>
+  </data>
+  <data xml:space="preserve" name="gallery.first">
+    <value>第一页</value>
+  </data>
+  <data xml:space="preserve" name="gallery.fit">
+    <value>适合窗口</value>
+  </data>
+  <data xml:space="preserve" name="gallery.fit_screen">
+    <value>适合屏幕</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full">
+    <value>全量版</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full_missing">
+    <value>全量图库尚未安装，现有年度图库已保留</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full_required">
+    <value>请安装包含年度索引的全量图库包</value>
+  </data>
+  <data xml:space="preserve" name="gallery.full_selected">
+    <value>已选择全量版；如尚未安装，请安装全量图库包。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.fullscreen">
+    <value>全屏观看</value>
+  </data>
+  <data xml:space="preserve" name="gallery.guides_updated">
+    <value>图片和导读已一起更新。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd">
+    <value>高清原图 {0}×{1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_description">
+    <value>电脑使用高清图片，可查看更多细节</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_edition">
+    <value>高清版</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_fallback">
+    <value>未安装高清素材的类别暂用普通图。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_installed">
+    <value>最近安装：{0}高清版 {1}。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.hd_ready">
+    <value>已安装高清版</value>
+  </data>
+  <data xml:space="preserve" name="gallery.import">
+    <value>安装图库包…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.incompatible">
+    <value>图库图片尺寸不兼容。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_cancelled">
+    <value>安装已取消，原有图库保持不变。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_failed">
+    <value>图库安装失败：{0} 原有图库保持不变。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_progress">
+    <value>正在校验并安装图库 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.installed">
+    <value>已安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.installed_summary">
+    <value>{0}已安装 · {1} · {2} 件作品。旧版保留为备份。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.installing">
+    <value>正在验证与安装，旧图库保留到新包校验完成…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.instructions">
+    <value>下载与安装说明</value>
+  </data>
+  <data xml:space="preserve" name="gallery.introduction">
+    <value>简介</value>
+  </data>
+  <data xml:space="preserve" name="gallery.invalid_release">
+    <value>暂不可用</value>
+  </data>
+  <data xml:space="preserve" name="gallery.license">
+    <value>{0}
+
+许可：{1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.loading_catalog">
+    <value>正在读取图库…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.loading_installed">
+    <value>正在读取已安装的图库…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.loading_work">
+    <value>正在读取作品…</value>
+  </data>
+  <data xml:space="preserve" name="gallery.local_install">
+    <value>本地安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.local_newer">
+    <value>本机较新</value>
+  </data>
+  <data xml:space="preserve" name="gallery.looking">
+    <value>欣赏提示</value>
+  </data>
+  <data xml:space="preserve" name="gallery.mac_description">
+    <value>浏览作品集，也可用于 TAB5 屏保。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.manager">
+    <value>屏保图库</value>
+  </data>
+  <data xml:space="preserve" name="gallery.metadata">
+    <value>{0} · {1}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.missing">
+    <value>尚未安装这类图库，请到「软件固件 → 屏保图库」安装。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.missing_hd_suffix">
+    <value> · 高清素材未安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.more">
+    <value>更多</value>
+  </data>
+  <data xml:space="preserve" name="gallery.navigation_hint">
+    <value>滚轮 / 双指缩放 · 拖动查看 · ← → 翻页 · I 图文对照 · ⌘0 适合窗口</value>
+  </data>
+  <data xml:space="preserve" name="gallery.next">
+    <value>下一页</value>
+  </data>
+  <data xml:space="preserve" name="gallery.no_hd">
+    <value>高清未安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.no_looking">
+    <value>此作品暂无已核实的欣赏提示。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.no_matches">
+    <value>没有匹配的作品，请更换搜索词。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.not_installed">
+    <value>尚未安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.online_missing">
+    <value>线上标准版：暂无正式发布</value>
+  </data>
+  <data xml:space="preserve" name="gallery.online_unchecked">
+    <value>线上标准版：尚未检查</value>
+  </data>
+  <data xml:space="preserve" name="gallery.online_version">
+    <value>线上标准版：{0} · {1} MiB</value>
+  </data>
+  <data xml:space="preserve" name="gallery.operation_cancelled">
+    <value>操作已取消，原图库保留；下载可继续。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.operation_failed">
+    <value>操作未完成，保留原图库：{0}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.original">
+    <value>原文</value>
+  </data>
+  <data xml:space="preserve" name="gallery.package_filter">
+    <value>AI-bot 图库包 (*.zip)|*.zip</value>
+  </data>
+  <data xml:space="preserve" name="gallery.page_failed">
+    <value>{0} / {1} 页 · 翻页失败，请重试</value>
+  </data>
+  <data xml:space="preserve" name="gallery.page_hint">
+    <value>← → 翻页</value>
+  </data>
+  <data xml:space="preserve" name="gallery.pages">
+    <value>{0} / {1} 页</value>
+  </data>
+  <data xml:space="preserve" name="gallery.painting">
+    <value>每日名画</value>
+  </data>
+  <data xml:space="preserve" name="gallery.pending">
+    <value>待安装</value>
+  </data>
+  <data xml:space="preserve" name="gallery.previous">
+    <value>上一页</value>
+  </data>
+  <data xml:space="preserve" name="gallery.quality">
+    <value>电脑画质</value>
+  </data>
+  <data xml:space="preserve" name="gallery.quality_detail">
+    <value>普通版：电脑使用适配后的展示图。
+高清版：电脑使用高清图片，可放大查看更多细节。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.quality_notes">
+    <value>画质说明</value>
+  </data>
+  <data xml:space="preserve" name="gallery.query">
+    <value>作品名或作者</value>
+  </data>
+  <data xml:space="preserve" name="gallery.reimport">
+    <value>请返回屏保图库重新导入，再点击刷新。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.retain_failed">
+    <value>读取失败，保留上次成功画面。请刷新或重新安装图库。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.return">
+    <value>返回作品 (I)</value>
+  </data>
+  <data xml:space="preserve" name="gallery.same_device_images">
+    <value>同一作品范围下，普通版和高清版的 TAB5 显示相同。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.scope">
+    <value>作品范围</value>
+  </data>
+  <data xml:space="preserve" name="gallery.search">
+    <value>搜索</value>
+  </data>
+  <data xml:space="preserve" name="gallery.select_package">
+    <value>安装标准版或高清完整图库</value>
+  </data>
+  <data xml:space="preserve" name="gallery.shared_images">
+    <value>年度版与全量版共用图片</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard">
+    <value>标准预览</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard_description">
+    <value>电脑使用适配后的展示图</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard_edition">
+    <value>普通版</value>
+  </data>
+  <data xml:space="preserve" name="gallery.standard_installed">
+    <value>{0}普通版已安装 · {1} 件。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.today">
+    <value>今日</value>
+  </data>
+  <data xml:space="preserve" name="gallery.unavailable">
+    <value>本机暂无可用图库，请到「软件固件 → 屏保图库」安装。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.unchecked">
+    <value>待检查</value>
+  </data>
+  <data xml:space="preserve" name="gallery.update_available">
+    <value>有更新</value>
+  </data>
+  <data xml:space="preserve" name="gallery.update_failed">
+    <value>更新未完成：{0} 可重试继续下载，原图库保持不变。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.updated">
+    <value>{0}已更新 · {1} · {2} 件
+旧版保留为备份。{3}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.upgrade">
+    <value>下载并升级</value>
+  </data>
+  <data xml:space="preserve" name="gallery.value_suffix">
+    <value>{0}{1}{2}</value>
+  </data>
+  <data xml:space="preserve" name="gallery.verifying">
+    <value>下载校验通过，正在验证和安装；旧图库保留到新包校验完成。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.wait">
+    <value>请先取消操作或等待安装结束。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.work_failed">
+    <value>作品读取失败：{0}
+请刷新目录；缺少文件时重新导入图库。</value>
+  </data>
+  <data xml:space="preserve" name="gallery.zoom_hint">
+    <value>滚轮缩放</value>
+  </data>
+  <data xml:space="preserve" name="history.average_mac">
+    <value>完整日均 {0}（{1} 天）</value>
+  </data>
+  <data xml:space="preserve" name="history.baseline">
+    <value>等待首次读取额度，首条记录仅作基线。</value>
+  </data>
+  <data xml:space="preserve" name="history.carry">
+    <value>含跨日补记 {0} 个百分点</value>
+  </data>
+  <data xml:space="preserve" name="history.carry_mac">
+    <value>含跨日补记 {0}</value>
+  </data>
+  <data xml:space="preserve" name="history.chart">
+    <value>趋势图</value>
+  </data>
+  <data xml:space="preserve" name="history.codex_title">
+    <value>Codex 额度趋势</value>
+  </data>
+  <data xml:space="preserve" name="history.complete">
+    <value>完整统计日</value>
+  </data>
+  <data xml:space="preserve" name="history.coverage">
+    <value>首末采样：{0} → {1}；前一采样：{2}；后一采样：{3}</value>
+  </data>
+  <data xml:space="preserve" name="history.coverage_unknown">
+    <value>采样范围未知</value>
+  </data>
+  <data xml:space="preserve" name="history.daily_average">
+    <value>
+日均使用 {0}%（{1} 个完整统计日）</value>
+  </data>
+  <data xml:space="preserve" name="history.daily_metric">
+    <value>每日已记录用量（周额度）</value>
+  </data>
+  <data xml:space="preserve" name="history.daily_note">
+    <value>单位：周额度百分点 · 按北京时间统计 · -- 表示无可比较采样
+接续上次有效记录，重置分段累计；跨日补记归入恢复采集日，不计入完整日均。</value>
+  </data>
+  <data xml:space="preserve" name="history.date">
+    <value>日期</value>
+  </data>
+  <data xml:space="preserve" name="history.date_beijing">
+    <value>日期（北京时间）</value>
+  </data>
+  <data xml:space="preserve" name="history.details">
+    <value>数据明细</value>
+  </data>
+  <data xml:space="preserve" name="history.empty_chart">
+    <value>暂无可比较历史 · 开始记录后自动生成</value>
+  </data>
+  <data xml:space="preserve" name="history.five_hour">
+    <value>五小时已用（%）</value>
+  </data>
+  <data xml:space="preserve" name="history.full_sample">
+    <value>完整采样</value>
+  </data>
+  <data xml:space="preserve" name="history.gaps_covered">
+    <value>采样间隔已由累计值补算</value>
+  </data>
+  <data xml:space="preserve" name="history.gaps_partial">
+    <value>存在采样间隔或无效记录</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_mac_note">
+    <value>每小时最后一个已用比例快照，非每日消耗。新版开始记录；旧历史缺少此字段时保持未知。</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_metric">
+    <value>五小时已用比例</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_note">
+    <value>每小时最后一个已用比例快照，非每日消耗。</value>
+  </data>
+  <data xml:space="preserve" name="history.hourly_valid">
+    <value>每小时最后一个有效采样。</value>
+  </data>
+  <data xml:space="preserve" name="history.in_progress">
+    <value>统计中；仅已记录时段</value>
+  </data>
+  <data xml:space="preserve" name="history.integrity">
+    <value>完整性</value>
+  </data>
+  <data xml:space="preserve" name="history.mac_note">
+    <value>Codex 账户额度历史。缺失值不记作零；橙色表示采样不完整。</value>
+  </data>
+  <data xml:space="preserve" name="history.no_average">
+    <value>
+完整日均：暂无完整统计日</value>
+  </data>
+  <data xml:space="preserve" name="history.no_complete">
+    <value>暂无完整统计日</value>
+  </data>
+  <data xml:space="preserve" name="history.no_history">
+    <value>尚无可用历史。</value>
+  </data>
+  <data xml:space="preserve" name="history.not_collected">
+    <value>未采集</value>
+  </data>
+  <data xml:space="preserve" name="history.notes">
+    <value>说明</value>
+  </data>
+  <data xml:space="preserve" name="history.observed">
+    <value>观测额度增量</value>
+  </data>
+  <data xml:space="preserve" name="history.partial">
+    <value>仅已记录时段，非全天总量</value>
+  </data>
+  <data xml:space="preserve" name="history.partial_sample">
+    <value>部分采样</value>
+  </data>
+  <data xml:space="preserve" name="history.range30">
+    <value>近 30 天</value>
+  </data>
+  <data xml:space="preserve" name="history.range7">
+    <value>近 7 天</value>
+  </data>
+  <data xml:space="preserve" name="history.recorded">
+    <value>已记录用量</value>
+  </data>
+  <data xml:space="preserve" name="history.recorded_at">
+    <value>记录始于 {0}    更新于 {1}</value>
+  </data>
+  <data xml:space="preserve" name="history.recorded_axis">
+    <value>已记录用量（周额度百分点）</value>
+  </data>
+  <data xml:space="preserve" name="history.reset_at">
+    <value>重置时间</value>
+  </data>
+  <data xml:space="preserve" name="history.resets">
+    <value>额度重置 {0} 次，分段累计</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_at">
+    <value>采样时间</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_beijing">
+    <value>采样时间（北京时间）</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_detail">
+    <value>采样 {0} 次；重置 {1} 次；未确认变化 {2} 次；间断 {3} 次。
+{4}</value>
+  </data>
+  <data xml:space="preserve" name="history.sample_value">
+    <value>{0}（{1}）</value>
+  </data>
+  <data xml:space="preserve" name="history.samples">
+    <value>采样数</value>
+  </data>
+  <data xml:space="preserve" name="history.select_date">
+    <value>选择日期查看采样范围。</value>
+  </data>
+  <data xml:space="preserve" name="history.select_detail">
+    <value>选择日期查看首末采样、重置和采样间断。跨日补记计入下一次观测日，并标记为部分采样。</value>
+  </data>
+  <data xml:space="preserve" name="history.storage_warning">
+    <value>历史文件读取或保存异常，原文件已保留。</value>
+  </data>
+  <data xml:space="preserve" name="history.title">
+    <value>额度历史</value>
+  </data>
+  <data xml:space="preserve" name="history.uncertain">
+    <value>{0} 处额度变化无法核实，未计入</value>
+  </data>
+  <data xml:space="preserve" name="history.unit_mac">
+    <value>单位：周额度百分点；{0}。本机日志 token 数不参与统计。</value>
+  </data>
+  <data xml:space="preserve" name="history.unit_tip">
+    <value>单位：周额度百分点。例如已用比例从 68% 增至 70%，记录用量为 2。</value>
+  </data>
+  <data xml:space="preserve" name="history.unknown">
+    <value>未知</value>
+  </data>
+  <data xml:space="preserve" name="history.used">
+    <value>已用（%）</value>
+  </data>
+  <data xml:space="preserve" name="history.used_axis">
+    <value>已用比例（%）</value>
+  </data>
+  <data xml:space="preserve" name="history.weekly_percent">
+    <value>周额度（%）</value>
+  </data>
+  <data xml:space="preserve" name="history.windows_changed">
+    <value>{0} 处重置日期变化，已保留观测增量，原因待核实</value>
   </data>
   <data xml:space="preserve" name="install.caption">
     <value>软件更新</value>
@@ -1839,6 +2769,288 @@
   </data>
   <data xml:space="preserve" name="notification.task_complete">
     <value>{0} 任务已完成</value>
+  </data>
+  <data xml:space="preserve" name="permission.accessibility_note">
+    <value>在系统设置的「辅助功能」中开启桥接。若已开启仍未生效，用「−」仅移除列表里的旧条目，再用「＋」添加下方 Finder 按钮显示的 App。返回此页可查看结果。</value>
+  </data>
+  <data xml:space="preserve" name="permission.allow_notification">
+    <value>允许通知…</value>
+  </data>
+  <data xml:space="preserve" name="permission.app_denied">
+    <value>当前 App 未授权</value>
+  </data>
+  <data xml:space="preserve" name="permission.authorize">
+    <value>授权…</value>
+  </data>
+  <data xml:space="preserve" name="permission.authorize_app">
+    <value>授权当前 App…</value>
+  </data>
+  <data xml:space="preserve" name="permission.authorize_events">
+    <value>授权系统事件…</value>
+  </data>
+  <data xml:space="preserve" name="permission.check">
+    <value>检查状态…</value>
+  </data>
+  <data xml:space="preserve" name="permission.confirm_input">
+    <value>确认输入权限…</value>
+  </data>
+  <data xml:space="preserve" name="permission.confirm_prompt">
+    <value>请确认系统提示</value>
+  </data>
+  <data xml:space="preserve" name="permission.conflict_note">
+    <value>「应用程序」中还有另一份桥接。请先安装要用的版本，从那里启动后再授权。</value>
+  </data>
+  <data xml:space="preserve" name="permission.events_unchecked">
+    <value>系统事件尚未检查，可按需检查。</value>
+  </data>
+  <data xml:space="preserve" name="permission.finder">
+    <value>在 Finder 中显示当前 App</value>
+  </data>
+  <data xml:space="preserve" name="permission.initial_note">
+    <value>请依次确认 macOS 提示，并按指引在系统设置中开启辅助功能。也可稍后从「设备中心 → 桥接设置」补办。</value>
+  </data>
+  <data xml:space="preserve" name="permission.input_note">
+    <value>确认输入权限后，设备即可操作 Mac 上的应用。</value>
+  </data>
+  <data xml:space="preserve" name="permission.input_pending">
+    <value>已授权，输入待确认</value>
+  </data>
+  <data xml:space="preserve" name="permission.later">
+    <value>稍后完成</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_note">
+    <value>允许后可接收任务和更新提醒。请在屏幕右上角的系统提示中点「允许」。</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_optional">
+    <value>通知可单独处理，不影响其他权限。</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_pending">
+    <value>尚未收到系统确认</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_prompt">
+    <value>请到右上角确认</value>
+  </data>
+  <data xml:space="preserve" name="permission.notification_settings">
+    <value>打开通知设置…</value>
+  </data>
+  <data xml:space="preserve" name="permission.open_authorize">
+    <value>打开并授权…</value>
+  </data>
+  <data xml:space="preserve" name="permission.open_settings">
+    <value>打开系统设置…</value>
+  </data>
+  <data xml:space="preserve" name="permission.pending">
+    <value>还有 {0} 项可处理。</value>
+  </data>
+  <data xml:space="preserve" name="permission.processing">
+    <value>正在处理：{0}</value>
+  </data>
+  <data xml:space="preserve" name="permission.retry_notification">
+    <value>重试通知授权…</value>
+  </data>
+  <data xml:space="preserve" name="permission.reviewed">
+    <value>已检查当前可用的权限。</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.allowed">
+    <value>已授权</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.checking">
+    <value>正在检查</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.conflictingcopy">
+    <value>请先完成安装</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.lastcheckedallowed">
+    <value>上次检查已授权</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.openapp">
+    <value>打开应用后可授权</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.request">
+    <value>待授权</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.settings">
+    <value>请在系统设置中确认</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.unavailable">
+    <value>当前不可用</value>
+  </data>
+  <data xml:space="preserve" name="permission.state.unused">
+    <value>当前未使用</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.accessibility.detail">
+    <value>允许从设备操作 Mac 上的应用。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.accessibility.title">
+    <value>辅助功能</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.bluetooth.detail">
+    <value>连接已配对的 TAB5。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.bluetooth.title">
+    <value>蓝牙</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.localnetwork.detail">
+    <value>发现设备并支持 Wi-Fi 连接。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.localnetwork.title">
+    <value>本地网络</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.location.detail">
+    <value>使用大致位置更新本地天气。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.location.title">
+    <value>天气定位</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.microphone.detail">
+    <value>仅在你开始使用 Mac 麦克风的录音后收音。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.microphone.title">
+    <value>麦克风</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.music.detail">
+    <value>显示播放状态，并支持从 TAB5 控制播放。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.music.title">
+    <value>音乐自动化</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.notifications.detail">
+    <value>接收任务、额度、运行异常和版本更新提醒。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.notifications.title">
+    <value>系统通知</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.speech.detail">
+    <value>供 Mac 本地识别使用，可与豆包设置并存。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.speech.title">
+    <value>语音识别</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.spotify.detail">
+    <value>显示播放状态，并支持从 TAB5 控制播放。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.spotify.title">
+    <value>Spotify 自动化</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.systemevents.detail">
+    <value>允许从 TAB5 锁定 Mac。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.systemevents.title">
+    <value>系统事件自动化</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.terminal.detail">
+    <value>可提前授权；配对 TAB5 后才能操作 Claude Code 会话。</value>
+  </data>
+  <data xml:space="preserve" name="permission.step.terminal.title">
+    <value>Terminal 自动化</value>
+  </data>
+  <data xml:space="preserve" name="permission.system_managed">
+    <value>由系统管理</value>
+  </data>
+  <data xml:space="preserve" name="permission.title">
+    <value>系统授权</value>
+  </data>
+  <data xml:space="preserve" name="permission.unchecked">
+    <value>尚未检查</value>
+  </data>
+  <data xml:space="preserve" name="permission.unchecked_note">
+    <value>尚未检查不代表未授权。</value>
+  </data>
+  <data xml:space="preserve" name="permission.upgrade_note">
+    <value>这些权限需要在升级后重新确认。也可稍后从「设备中心 → 桥接设置」补办。</value>
+  </data>
+  <data xml:space="preserve" name="permission.voice_note">
+    <value>请在系统设置中补办下列权限，完成后回到 TAB5 重新点击麦克风。不会自动开始录音。</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.animation">
+    <value>桌宠动画</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.apply">
+    <value>应用并同步</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.assets">
+    <value>桌宠素材</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.cached_count">
+    <value>共 {0} 个桌宠（离线列表缓存）</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.count">
+    <value>共 {0} 个桌宠</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.list_failed">
+    <value>列表加载失败：{0}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.loading">
+    <value>正在加载图库…</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.loading_animation">
+    <value>正在读取动画…</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.local">
+    <value>素材仅存本机，不随安装包分发。</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion">
+    <value>动画动作</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.0">
+    <value>待机</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.1">
+    <value>右跑</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.2">
+    <value>左跑</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.3">
+    <value>挥手</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.4">
+    <value>跳跃</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.5">
+    <value>失败</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.6">
+    <value>等待</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.7">
+    <value>原地跑</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.motion.8">
+    <value>思考</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.owner">
+    <value>应用对象</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.preview">
+    <value>动画预览</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.preview_failed">
+    <value>预览失败：{0}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.save_failed">
+    <value>保存失败：{0}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.saved_mac">
+    <value>已保存到 {0}，等待桥接同步；未确认设备显示。</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.saved_windows">
+    <value>{0} 已保存；设备将在 USB 连接后同步（尚未确认设备显示）。</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.search">
+    <value>搜索桌宠名称…</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.selection">
+    <value>{0} · {1} · {2}</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.source">
+    <value>素材来源：petdex.dev</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.subtitle">
+    <value>预览 petdex 动画，应用到 Claude 或 Codex。</value>
+  </data>
+  <data xml:space="preserve" name="petgallery.title">
+    <value>桌宠图库</value>
   </data>
   <data xml:space="preserve" name="pins.count">
     <value>已选 {0} / 32</value>
@@ -2368,6 +3580,307 @@ PAC 路由：{2}</value>
   <data xml:space="preserve" name="transport.bridge_newline">
     <value>
 桥接</value>
+  </data>
+  <data xml:space="preserve" name="unlock.ascii">
+    <value>请输入 1–64 位字母、数字或英文符号。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.auto_configure">
+    <value>待自动配置</value>
+  </data>
+  <data xml:space="preserve" name="unlock.auto_join">
+    <value>自动接入</value>
+  </data>
+  <data xml:space="preserve" name="unlock.auto_join_pending">
+    <value>待自动接入</value>
+  </data>
+  <data xml:space="preserve" name="unlock.busy">
+    <value>正在完成配置，请稍候。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.character_probe">
+    <value>下一次仅测试字符触发…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_config">
+    <value>检查配置</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_connection">
+    <value>检查连接</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_not_saved">
+    <value>未保存，请重新检查组件。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.check_settings">
+    <value>需检查设置</value>
+  </data>
+  <data xml:space="preserve" name="unlock.checking">
+    <value>正在检查…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.checking_keychain">
+    <value>正在检查本机钥匙串配置…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.choose_method">
+    <value>请选择 PIN 或密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.choose_method_sentence">
+    <value>请选择 PIN 或密码。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.cleanup_pending">
+    <value>等待清理</value>
+  </data>
+  <data xml:space="preserve" name="unlock.component_busy">
+    <value>组件正在处理，请完成后关闭。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.component_note">
+    <value>使用当前账户的本机解锁组件。受保护会话未确认结束时暂停解锁，不退出保护或更改系统设置。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.configure">
+    <value>请完成下方设置</value>
+  </data>
+  <data xml:space="preserve" name="unlock.configured_diagnostic">
+    <value>已配置 · {0}</value>
+  </data>
+  <data xml:space="preserve" name="unlock.configuring">
+    <value>正在配置，请处理管理员提示…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.connection_failed">
+    <value>连接失败，请重新接入或检查组件。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.connection_ok">
+    <value>连接正常。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.connection_tests">
+    <value>连接与测试</value>
+  </data>
+  <data xml:space="preserve" name="unlock.credential">
+    <value>Windows PIN 或密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete">
+    <value>删除凭据</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_failed">
+    <value>未能删除，请重试。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_password">
+    <value>删除密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_password_note">
+    <value>同时关闭 Wi-Fi、USB 和蓝牙一键解锁，设备配对保留。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.delete_password_prompt">
+    <value>删除本机保存的解锁密码？</value>
+  </data>
+  <data xml:space="preserve" name="unlock.deleted">
+    <value>已删除。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.edit_unlocked">
+    <value>请先在电脑解锁后设置。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.enable">
+    <value>启用一键解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.enable_wifi">
+    <value>允许 Wi-Fi 解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.existing_config">
+    <value>现有 TightVNC 配置</value>
+  </data>
+  <data xml:space="preserve" name="unlock.existing_joined">
+    <value>已接入已有安装</value>
+  </data>
+  <data xml:space="preserve" name="unlock.eye_note">
+    <value>按住显示 PIN，松开隐藏。键盘可按住空格。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.finish_uninstall">
+    <value>完成卸载</value>
+  </data>
+  <data xml:space="preserve" name="unlock.hello_pin">
+    <value>Windows Hello PIN</value>
+  </data>
+  <data xml:space="preserve" name="unlock.hold_show">
+    <value>按住显示{0}</value>
+  </data>
+  <data xml:space="preserve" name="unlock.install">
+    <value>安装并启用</value>
+  </data>
+  <data xml:space="preserve" name="unlock.install_first">
+    <value>请先安装并启用组件。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.join_first">
+    <value>请先自动接入组件。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.keychain_delete_pending">
+    <value>已停用；钥匙串删除未确认，请重试。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.local_component">
+    <value>本机解锁组件</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_credential_note">
+    <value>留空保留原密码。支持英文、数字、符号，最多 63 字节。系统认证和公开键盘验证通过后存入本机钥匙串，仅供当前账户及配对 TAB5 使用。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_local">
+    <value>允许 TAB5 通过 USB／蓝牙一键解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_note">
+    <value>密码仅留在 Mac，TAB5 只发送解锁请求。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_password">
+    <value>Mac 登录密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mac_wifi">
+    <value>允许 TAB5 通过 Wi-Fi 一键解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.method">
+    <value>登录方式</value>
+  </data>
+  <data xml:space="preserve" name="unlock.method_pending">
+    <value>登录方式尚未就绪</value>
+  </data>
+  <data xml:space="preserve" name="unlock.mismatch">
+    <value>两次输入不一致，请重新输入。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.needs_password">
+    <value>{0}；需当前配对密码及开启开关。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.new_password">
+    <value>新密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.not_installed">
+    <value>未安装</value>
+  </data>
+  <data xml:space="preserve" name="unlock.not_saved_retry">
+    <value>设置未保存，请重试。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.off">
+    <value>已关闭</value>
+  </data>
+  <data xml:space="preserve" name="unlock.operation_failed">
+    <value>操作未完成，请重新检查组件。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pair_first">
+    <value>请先配对 TAB5</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pair_first_sentence">
+    <value>请先配对 TAB5。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.password_mismatch">
+    <value>两次密码需一致且不能为空；请重新填写。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pin_note">
+    <value>1–64 位：英文字母、数字、空格和英文符号。
+已有凭据时，可留空仅修改登录方式。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.pin_window">
+    <value>TAB5 · 一键解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.probe_note">
+    <value>仅下一次 Wi-Fi 请求有效（2 分钟内）：输入公开字符 a，不使用密码、不按回车或删除。请在空密码框测试，完成后自行清空。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.ready">
+    <value>已就绪</value>
+  </data>
+  <data xml:space="preserve" name="unlock.refresh_diagnostics">
+    <value>刷新解锁诊断</value>
+  </data>
+  <data xml:space="preserve" name="unlock.rejoin">
+    <value>重新接入</value>
+  </data>
+  <data xml:space="preserve" name="unlock.remove_note">
+    <value>将卸载由 AI-bot 安装的 TightVNC Server，Wi-Fi 解锁将停用。Windows PIN 和配对保留。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.remove_title">
+    <value>卸载解锁组件</value>
+  </data>
+  <data xml:space="preserve" name="unlock.repeat">
+    <value>再次输入</value>
+  </data>
+  <data xml:space="preserve" name="unlock.repeat_credential">
+    <value>再次输入 PIN 或密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.repeat_same">
+    <value>请输入两次相同的 PIN 或密码。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.requirements">
+    <value>查看配置要求</value>
+  </data>
+  <data xml:space="preserve" name="unlock.requirements_body">
+    <value>TightVNC Server 须作为 LocalSystem 服务运行；只允许本机连接，启用密码认证，关闭 Web 访问、日志和断开后锁屏，允许键盘输入。现有设置将保留，请由管理员在 TightVNC 中调整后重新检查。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.restart_pending">
+    <value>等待重启</value>
+  </data>
+  <data xml:space="preserve" name="unlock.save_changes">
+    <value>保存修改</value>
+  </data>
+  <data xml:space="preserve" name="unlock.save_failed">
+    <value>未能保存，请重试。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.save_first">
+    <value>请先保存设置。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.saved">
+    <value>已保存。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.service_stopped">
+    <value>服务未启动</value>
+  </data>
+  <data xml:space="preserve" name="unlock.session_changed">
+    <value>会话或设备已变化，请重新保存。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.sharing">
+    <value>打开屏幕共享设置</value>
+  </data>
+  <data xml:space="preserve" name="unlock.start_join">
+    <value>启动并接入</value>
+  </data>
+  <data xml:space="preserve" name="unlock.temporary_test">
+    <value>临时解锁测试…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.title">
+    <value>一键解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.transport_note">
+    <value>USB／蓝牙需支持 Mac 解锁的 TAB5 固件，不使用 Windows 数字 PIN。密码不下发；每次只尝试一次，取消、断连、停用或会话变化即停止，不切换通道重试。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.uninstall">
+    <value>卸载组件</value>
+  </data>
+  <data xml:space="preserve" name="unlock.uninstalling">
+    <value>正在卸载，请处理管理员提示…</value>
+  </data>
+  <data xml:space="preserve" name="unlock.unlock_first">
+    <value>请先解锁电脑。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.unmanaged">
+    <value>无法自动管理</value>
+  </data>
+  <data xml:space="preserve" name="unlock.unverified_password">
+    <value>新密码尚未验证，请重新填写并点击“验证并保存密码”。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.verified_saved">
+    <value>密码已验证并保存；选择允许的解锁通道后点保存。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.verify_save">
+    <value>验证并保存密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_disabled">
+    <value>已关闭 Wi-Fi 解锁。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_off">
+    <value>Wi-Fi 解锁已关闭。</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_pending">
+    <value>Wi-Fi 尚未就绪</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_title">
+    <value>Wi-Fi 一键解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.wifi_window">
+    <value>TAB5 · Wi-Fi 一键解锁</value>
+  </data>
+  <data xml:space="preserve" name="unlock.windows_credential">
+    <value>Windows PIN / 密码</value>
+  </data>
+  <data xml:space="preserve" name="unlock.windows_password">
+    <value>Windows 密码</value>
   </data>
   <data xml:space="preserve" name="updates.all_notes">
     <value>查看全部更新说明</value>
@@ -3103,5 +4616,8 @@ PAC 路由：{2}</value>
   </data>
   <data xml:space="preserve" name="weather.window">
     <value>AI-bot · 天气与定位</value>
+  </data>
+  <data xml:space="preserve" name="window.title">
+    <value>AI-bot · {0}</value>
   </data>
 </root>

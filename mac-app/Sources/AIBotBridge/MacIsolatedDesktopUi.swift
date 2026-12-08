@@ -7,9 +7,13 @@ import AppKit
     private let center:MacTab5Window
     private let item:NSStatusItem
     private let menu:NSMenu
+    private let applicationMenu:NSMenu
+    private let interactive:Bool
+    private var lifecycleOperation:String?
     private var windows:[NSWindowController]=[]
     private static func descendants(_ view:NSView) -> [NSView] { [view]+view.subviews.flatMap(descendants) }
     init(id:String, interactive:Bool) throws {
+        self.interactive=interactive
         guard (8...48).contains(id.utf8.count),id.utf8.allSatisfy({ (65...90).contains($0)||(97...122).contains($0)||(48...57).contains($0)||$0==45 }) else { throw MacTab5LocalError.invalid("Invalid isolated UI profile ID") }
         let root=FileManager.default.temporaryDirectory.appendingPathComponent("AI-bot-desktop-ui",isDirectory:true).appendingPathComponent(id,isDirectory:true)
         self.root=root;instance=try MacApplicationInstance(directory:root)
@@ -24,11 +28,15 @@ import AppKit
         center=MacTab5Window(service:service,usb:MacTab5USB(service:service),canBegin:{ false },bridgeAction:{ bridge?($0) },registry:registry,uiDefaults:defaults,readStartup:{ false },writeStartup:{ _ in throw MacTab5Error.unavailable },presentationOnly:true)
         var common:((String)->Void)?
         menu=MacDeviceCenterMenu.build(devices:[],deviceAction:{ _,_ in },common:{ common?($0) })
+        let entries=MacDeviceCenterMenu.build(devices:[],deviceAction:{ _,_ in },common:{ common?($0) })
+        let applicationMenu=NSMenu();let applicationItem=NSMenuItem(title:"AI-bot UI",action:nil,keyEquivalent:"")
+        applicationItem.submenu=entries;applicationMenu.addItem(applicationItem);self.applicationMenu=applicationMenu
         item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         super.init()
         bridge={ [weak self] action in self?.show(action) }
         common={ [weak self] action in if action=="exit" { NSApp.terminate(nil) } else { self?.center.open() } }
         item.button?.title="AI-bot UI";item.menu=menu
+        NSApp.mainMenu=applicationMenu
         if !interactive { item.isVisible=false;center.window?.setFrameOrigin(NSPoint(x:-20000,y:-20000)) }
         UiText.bind(self,slot:"isolated") { host in
             host.center.window?.title=UiText.format("isolated.title",UiText.get("nav.device_center"))
@@ -51,10 +59,38 @@ import AppKit
         }
         windows.append(controller);MacSettingsControls.open(controller)
     }
-    func applicationDidFinishLaunching(_ notification:Notification) { center.open();restrictActions() }
+    func applicationDidFinishLaunching(_ notification:Notification) {
+        if interactive { center.open() };restrictActions()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if let operation=self.lifecycleOperation {
+                do {
+                    try self.verifyProbe(operation)
+                    guard NSApp.mainMenu === self.applicationMenu,
+                          let event=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:.command,timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:self.center.window?.windowNumber ?? 0,context:nil,characters:"q",charactersIgnoringModifiers:"q",isARepeat:false,keyCode:12),
+                          self.applicationMenu.performKeyEquivalent(with:event) else { throw MacTab5LocalError.invalid("Isolated UI Command-Q route missing") }
+                } catch { fputs("Isolated lifecycle probe failed: \(error.localizedDescription)\n",stderr);exit(1) }
+            } else {
+                // Own-widget state only; this is not proof of physical menu-bar visibility.
+                let value:[String:Any] = ["result":"DESKTOP_UI_ISOLATED_RESIDENT_READY","pid":ProcessInfo.processInfo.processIdentifier,"statusItemVisible":self.item.isVisible,"buttonAttached":self.item.button?.window != nil,"buttonWidth":self.item.button?.frame.width ?? 0,"physicalVisibilityVerified":false]
+                if let data=try? JSONSerialization.data(withJSONObject:value,options:[.sortedKeys]),let line=String(data:data,encoding:.utf8) { print(line) }
+            }
+        }
+    }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool { center.open();restrictActions();return false }
-    func applicationWillTerminate(_ notification:Notification) { defaults.synchronize();windows.forEach { $0.close() };center.close();NSStatusBar.system.removeStatusItem(item) }
+    func applicationWillTerminate(_ notification:Notification) {
+        defaults.synchronize();windows.forEach { $0.close() };center.close();NSStatusBar.system.removeStatusItem(item)
+        if lifecycleOperation != nil { print("DESKTOP_UI_ISOLATED_EXIT_OK appkit_command_q application_will_terminate no_signal") }
+    }
+    func prepareLifecycleProbe(_ operation:String) throws {
+        guard operation=="read" || UiText.isSupported(operation) else { throw MacTab5Error.unavailable }
+        lifecycleOperation=operation
+    }
     func probe(_ operation:String) throws {
+        try verifyProbe(operation)
+        center.close();NSStatusBar.system.removeStatusItem(item)
+    }
+    private func verifyProbe(_ operation:String) throws {
         guard let content=center.window?.contentView,let navigation=Self.descendants(content).compactMap({ $0 as? MacBridgeNavigationButton }).first(where:{ $0.tag==2 }) else { throw MacTab5Error.unavailable }
         navigation.performClick(nil);content.layoutSubtreeIfNeeded()
         guard let language=Self.descendants(content).compactMap({ $0 as? MacUiLanguageControl }).first else { throw MacTab5Error.unavailable }
@@ -65,6 +101,5 @@ import AppKit
         }
         guard center.window === window,UiText.normalize(defaults.string(forKey:UiText.settingKey))==UiText.language,menu.items.first?.title==UiText.get("nav.device_center") else { throw MacTab5LocalError.invalid("Isolated UI switch/persistence/menu failed") }
         print("{\"result\":\"DESKTOP_UI_ISOLATED_HOST_OK\",\"language\":\"\(UiText.language)\",\"servicesStarted\":false,\"credentialAccess\":false,\"normalResidentAcceptance\":false}")
-        center.close();NSStatusBar.system.removeStatusItem(item)
     }
 }
