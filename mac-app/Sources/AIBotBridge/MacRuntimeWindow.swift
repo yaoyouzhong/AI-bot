@@ -19,7 +19,7 @@ final class MacRuntimeWindow: NSWindowController {
     private var readingDevice = false
     var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
     init(file: MacProfileFile<MacRuntimeOptions> = MacRuntimePreferences.file, capture: @escaping () -> String, reload: @escaping () -> Void,
-         overviewCapture: @escaping () -> (SystemMetricsSnapshot?,[String:Any]?) = { (nil,nil) }, deviceCapture: @escaping () -> String = { "尚无设备诊断采样。" }, deviceImage: @escaping () -> NSImage? = { nil }, deviceImageCaption: @escaping () -> String = { "Mac 当前采样封面（仅显示内存中的图像）" }, deviceRefresh: @escaping (@escaping () -> Void) -> Void = { $0() }, confirmDiscard: (() -> Bool)? = nil) {
+         overviewCapture: @escaping () -> (SystemMetricsSnapshot?,[String:Any]?) = { (nil,nil) }, deviceCapture: @escaping () -> String = { "尚无设备诊断采样。" }, deviceImage: @escaping () -> NSImage? = { nil }, deviceImageCaption: @escaping () -> String = { UiText.get("runtime.cover_caption") }, deviceRefresh: @escaping (@escaping () -> Void) -> Void = { $0() }, confirmDiscard: (() -> Bool)? = nil) {
         self.capture = capture; super.init(window:MacBridgeSettingsStyle.window(UiText.text("runtime.title"),width:800,height:650))
         let overview = MacBridgeSettingsPage(), settings = MacBridgeSettingsPage()
         overview.heading(UiText.text("runtime.title"),subtitle:UiText.text("runtime.subtitle"))
@@ -56,6 +56,7 @@ final class MacRuntimeWindow: NSWindowController {
         artwork.heightAnchor.constraint(equalToConstant:150).isActive = true
         artwork.image = deviceImage()
         let caption = MacBridgeSettingsStyle.note(deviceImageCaption())
+        UiText.bind(caption) { $0.stringValue=deviceImageCaption() }
         device.add(refresh); device.add(deviceReadout); device.add(caption); device.add(artwork)
         let tabs = MacBridgeSettingsTabs(keys:[("runtime.overview",overview),("runtime.settings",settings),("runtime.device_tab",device)])
         window?.contentView = MacBridgeSettingsShell(body:tabs,status:status,actions:[MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.refresh() },MacSettingsButton(UiText.text("notice.save"), role: .primary) { [weak self] in

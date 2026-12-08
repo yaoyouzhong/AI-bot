@@ -83,10 +83,35 @@ internal sealed class UiLanguageServicesValidation : IDisposable
             for(int index=0;index<pages;index++) {
                 if(tabs is not null)tabs.SelectedIndex=index;
                 Application.DoEvents();form.PerformLayout();
+                CheckLongLabels(form);
                 using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));
                 bitmap.Save(Path.Combine(_directory,prefix+"-services-"+form.GetType().Name+"-"+index+".png"),ImageFormat.Png);
             }
+            if(prefix=="en"&&form is NotificationSettingsForm or RuntimeHealthForm) {
+                var original=form.Size;form.Size=form.MinimumSize;
+                if(tabs is not null)tabs.SelectedIndex=form is RuntimeHealthForm?1:0;
+                Application.DoEvents();form.PerformLayout();CheckLongLabels(form);
+                using(var minimum=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(minimum,new Rectangle(Point.Empty,form.Size));minimum.Save(Path.Combine(_directory,"en-minimum-services-"+form.GetType().Name+".png"),ImageFormat.Png);}
+                foreach(var scroll in Children(form).OfType<ScrollableControl>().Where(c=>c.Visible&&c.AutoScroll))scroll.AutoScrollPosition=new Point(0,int.MaxValue);
+                Application.DoEvents();
+                using(var bottom=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bottom,new Rectangle(Point.Empty,form.Size));bottom.Save(Path.Combine(_directory,"en-minimum-bottom-services-"+form.GetType().Name+".png"),ImageFormat.Png);}
+                foreach(var scroll in Children(form).OfType<ScrollableControl>().Where(c=>c.AutoScroll))scroll.AutoScrollPosition=Point.Empty;
+                form.Size=original;
+            }
             if(tabs is not null)tabs.SelectedIndex=selected;
+        }
+    }
+    private static void CheckLongLabels(Form form)
+    {
+        foreach(var box in Children(form).OfType<CheckBox>().Where(c=>c.Visible&&!c.AutoSize)) {
+            int textWidth=Math.Max(1,box.Width-box.Font.Height-12);
+            int required=TextRenderer.MeasureText(box.Text,box.Font,new Size(textWidth,int.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+            Check(box.Height>=required,"Long checkbox text is vertically clipped: "+box.Text);
+            Check(box.Parent is not null&&box.Right<=box.Parent.ClientSize.Width,"Long checkbox exceeds its layout column: "+box.Text);
+        }
+        foreach(var choice in Children(form).OfType<ComboBox>().Where(c=>c.Visible&&c.Name is "account-product-choice" or "account-source-choice")) {
+            int text=TextRenderer.MeasureText(choice.Text,choice.Font).Width+SystemInformation.VerticalScrollBarWidth+12;
+            Check(choice.Width>=text,"Selected account source title is clipped: "+choice.Text);
         }
     }
     internal void Cancel()
@@ -98,6 +123,7 @@ internal sealed class UiLanguageServicesValidation : IDisposable
         Check(discarded==_draftForms.Length && _forms.All(f=>f.IsDisposed),"Service editor cancel skipped guards or left windows open");
         Check(_files.All(p=>Bytes(p.Key)==p.Value)&&_restores==0&&_installs==0,"Language or cancel wrote service settings or invoked an action");
         Console.WriteLine("DESKTOP_UI_SERVICES_OK accounts notifications backup runtime updates install_confirmation real_windows opaque_credentials stable_selection dirty_cancel_no_save offline_only");
+        Console.WriteLine("DESKTOP_UI_LONG_LABEL_LAYOUT_OK account_source notification_options runtime_options actual_controls minimum_scroll");
     }
     public void Dispose() { if(!_closed)foreach(var form in _forms)form.Dispose();_updates.Dispose(); }
 }

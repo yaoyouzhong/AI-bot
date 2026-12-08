@@ -630,41 +630,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             return media.musicTab5Cover.flatMap(NSImage.init(data:)) ?? media.musicCover.flatMap { MacPetAnimation.image($0,width:112,height:112) }
         },
         deviceImageCaption:{ [weak self] in
-            guard let track = self?.dataStore.snapshot().music, !track.title.isEmpty else { return "Mac 当前采样封面：没有活动曲目" }
-            return "Mac 当前采样（仅内存显示）\n\(track.title)\n\(track.artist) · \(track.album)"
+            guard let track = self?.dataStore.snapshot().music, !track.title.isEmpty else { return UiText.get("runtime.cover_empty") }
+            return UiText.format("runtime.cover_track",track.title,track.artist,track.album)
         },
         deviceRefresh:{ [weak self] done in guard let tab5 = self?.tab5 else { done(); return }; tab5.refreshDeviceDiagnostics(completion:done) }); runtimeWindow = window; window.open()
     }
     private func openAbout() {
-        let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "本地开发版"
-        let window = MacInformationWindow("关于应用",width:540,height:460,actions:[MacSettingsButton("项目主页") { NSWorkspace.shared.open(URL(string:"https://github.com/yaoyouzhong/AI-bot")!) },MacSettingsButton("使用说明") { if let url = Bundle.main.url(forResource:"MAC-TAB5-CANDIDATE",withExtension:"md") { NSWorkspace.shared.open(url) } },MacSettingsButton("许可文件") { if let url = Bundle.main.url(forResource:"LICENSE",withExtension:nil) { NSWorkspace.shared.open(url) } }],capture:{ "AI-bot macOS 桥接程序\n版本：\(version)\n作者：yaoyouzhong & Codex\n系统：\(ProcessInfo.processInfo.operatingSystemVersionString)\n\n独立实现的 AI 状态桌面时钟桥接。支持 ESP8266 和 M5Stack TAB5，桥接与固件独立编号。\n\n此构建包含本机桌面权限与 Keychain 凭据保护。功能随平台能力开放，Windows PIN 解锁及处理器队列计数不适用于 macOS。" }); informationWindows["about"] = window; window.open()
+        let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String
+        let window = MacAboutWindow.make(version:version,system:ProcessInfo.processInfo.operatingSystemVersionString)
+        informationWindows["about"] = window; window.open()
     }
     private func openESPConnection() {
         let window = MacInformationWindow("连接设置",subtitle:"ESP8266 使用 USB 优先、Wi-Fi 回退。仅 USB／仅 Wi-Fi 可在设备管理中设置。",live:true,actions:[MacSettingsButton("连接方式…") { [weak self] in do { _ = try self?.devices.edit("esp8266") } catch { self?.show("连接设置",error.localizedDescription) } },MacSettingsButton("屏保等待…") { [weak self] in self?.configureScreenSaver() },MacSettingsButton("复制 LAN 地址") { [weak self] in self?.copyAddress() },MacSettingsButton("配对令牌…") { [weak self] in self?.setPairingToken() },MacSettingsButton("下发 LAN") { [weak self] in self?.reprovisionLan() },MacSettingsButton("回退测试") { [weak self] in self?.testWiFiFallback() },MacSettingsButton("自动发现测试") { [weak self] in self?.testESPDiscovery() },MacSettingsButton("重置网络…") { [weak self] in self?.resetDeviceWiFi() }],capture:{ [weak self] in guard let self else { return "" }; return "USB：\(self.serial?.portName ?? "未连接")\n\(self.serial?.connectionDetail ?? "等待扫描")\n设备地址：\(self.serial?.deviceHost ?? "未发现")\nLAN 端口：\(self.port)\n\n\(self.networkDiagnostics.summary)" }); informationWindows["esp-connection"] = window; window.open()
     }
     private func openAppearance() {
-        let page = MacBridgeSettingsPage(), status = MacBridgeSettingsStyle.note("")
-        let window = MacBridgeSettingsStyle.window("外观设置",height:650); appearanceWindow = NSWindowController(window:window)
-        page.heading("外观设置",subtitle:"ESP8266 天气动画和桌宠；修改天气动画后随下一次状态发送。")
-        let animation = MacSettingsControls.popup(["机器人","房屋","植物","桌宠","关闭"]), ids = ["robot","house","plant","pet","off"]
-        animation.selectItem(at:ids.firstIndex(of:UserDefaults.standard.string(forKey:"weather_animation") ?? "robot") ?? 0); page.field("天气动画",animation)
-        animation.target = self; animation.action = #selector(changeWeatherAnimation(_:))
-        status.stringValue = "天气动画自动保存，设备连接后更新。"
-        for owner in ["claude","codex"] {
-            page.section(owner == "claude" ? "Claude 动画":"Codex 动画")
-            page.add(MacBridgeSettingsStyle.row([MacSettingsButton("导入动画…") {
-                let panel = NSOpenPanel(); panel.allowedContentTypes = [.png,.jpeg,.bmp,.gif]; guard panel.runModal() == .OK,let url = panel.url else { return }
-                do { let asset = try MacPetAssetImporter.loadAnimation(url); try MacPetCache.shared.select(owner,data:asset.data); status.stringValue = "已保存，连接设备后自动同步。" } catch { status.stringValue = error.localizedDescription }
-            },MacSettingsButton("恢复默认") { do { try MacPetCache.shared.restore(owner); status.stringValue = "已恢复默认动画。" } catch { status.stringValue = error.localizedDescription } }]))
-        }
-        page.section("预览与屏保"); page.add(MacBridgeSettingsStyle.row([MacSettingsButton("桌宠图库…") { [weak self] in self?.openGallery() },MacSettingsButton("预览…") { [weak self] in self?.openMirror() },MacSettingsButton("自动屏保…") { [weak self] in self?.configureScreenSaver() }]))
-        page.section("资源导入"); page.add(MacBridgeSettingsStyle.row([MacSettingsButton("导入外部桌宠…") { [weak self] in self?.importPet() },MacSettingsButton("导入本机旧版桌宠…") { [weak self] in self?.importDefaultPets() },MacSettingsButton("导入本机旧版图标…") { [weak self] in self?.importPageLogos() }]))
-        window.contentView = MacBridgeSettingsShell(body:page,status:status); appearanceWindow.map(MacSettingsControls.open)
-    }
-    @objc private func changeWeatherAnimation(_ sender:NSPopUpButton) {
-        let ids = ["robot","house","plant","pet","off"]
-        guard ids.indices.contains(sender.indexOfSelectedItem) else { return }
-        UserDefaults.standard.set(ids[sender.indexOfSelectedItem],forKey:"weather_animation"); updateTitle()
+        let window=MacAppearanceWindow(animation:UserDefaults.standard.string(forKey:"weather_animation") ?? "robot",selectAnimation:{ [weak self] id in
+            UserDefaults.standard.set(id,forKey:"weather_animation");self?.updateTitle()
+        },importAnimation:{ owner,url in
+            let asset=try MacPetAssetImporter.loadAnimation(url);try MacPetCache.shared.select(owner,data:asset.data)
+        },restore:{ try MacPetCache.shared.restore($0) },action:{ [weak self] id in
+            switch id {
+            case "gallery":self?.openGallery()
+            case "preview":self?.openMirror()
+            case "screensaver":self?.configureScreenSaver()
+            case "external":self?.importPet()
+            case "legacy-pets":self?.importDefaultPets()
+            case "legacy-icons":self?.importPageLogos()
+            default:break
+            }
+        });appearanceWindow=window;window.open()
     }
     @objc private func statusClicked() {
         guard let button = statusItem.button else { return }

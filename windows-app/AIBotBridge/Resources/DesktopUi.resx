@@ -6,6 +6,41 @@
   <resheader name="version">
     <value>2.0</value>
   </resheader>
+  <data xml:space="preserve" name="about.author">
+    <value>作者：yaoyouzhong &amp; Codex</value>
+  </data>
+  <data xml:space="preserve" name="about.browser_failed">
+    <value>无法打开浏览器，请手动访问：
+{0}</value>
+  </data>
+  <data xml:space="preserve" name="about.help">
+    <value>使用说明</value>
+  </data>
+  <data xml:space="preserve" name="about.license">
+    <value>许可文件</value>
+  </data>
+  <data xml:space="preserve" name="about.mac_body">
+    <value>AI-bot macOS 桥接程序
+版本：{0}
+作者：yaoyouzhong &amp; Codex
+系统：{1}
+
+独立实现的 AI 状态桌面时钟桥接。支持 ESP8266 和 M5Stack TAB5，桥接与固件独立编号。
+
+此构建包含本机桌面权限与 Keychain 凭据保护。功能随平台能力开放，Windows PIN 解锁及处理器队列计数不适用于 macOS。</value>
+  </data>
+  <data xml:space="preserve" name="about.product">
+    <value>AI 状态桌面时钟</value>
+  </data>
+  <data xml:space="preserve" name="about.project">
+    <value>GitHub 项目主页</value>
+  </data>
+  <data xml:space="preserve" name="about.title">
+    <value>关于 AI-bot</value>
+  </data>
+  <data xml:space="preserve" name="about.version">
+    <value>版本：{0}</value>
+  </data>
   <data xml:space="preserve" name="account_mode.baidu.balance">
     <value>百度云现金余额（AK/SK）</value>
   </data>
@@ -572,6 +607,93 @@
   </data>
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>工作日安排待更新，提醒暂停</value>
+  </data>
+  <data xml:space="preserve" name="appearance.autosave">
+    <value>自动保存</value>
+  </data>
+  <data xml:space="preserve" name="appearance.choose">
+    <value>选择动画</value>
+  </data>
+  <data xml:space="preserve" name="appearance.esp_title">
+    <value>ESP8266 · 外观设置</value>
+  </data>
+  <data xml:space="preserve" name="appearance.external">
+    <value>导入外部桌宠…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.gallery">
+    <value>素材图库</value>
+  </data>
+  <data xml:space="preserve" name="appearance.general">
+    <value>通用</value>
+  </data>
+  <data xml:space="preserve" name="appearance.house">
+    <value>像素小屋</value>
+  </data>
+  <data xml:space="preserve" name="appearance.import">
+    <value>导入动画…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.legacy_icons">
+    <value>导入本机旧版图标…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.legacy_pets">
+    <value>导入本机旧版桌宠…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.off">
+    <value>关闭动画</value>
+  </data>
+  <data xml:space="preserve" name="appearance.owner">
+    <value>{0} 动画</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pet">
+    <value>天气萌宠</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pet_gallery">
+    <value>桌宠图库…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pets">
+    <value>桌宠动画</value>
+  </data>
+  <data xml:space="preserve" name="appearance.plant">
+    <value>像素盆栽</value>
+  </data>
+  <data xml:space="preserve" name="appearance.preview">
+    <value>预览…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.previews">
+    <value>预览与屏保</value>
+  </data>
+  <data xml:space="preserve" name="appearance.reset">
+    <value>恢复默认</value>
+  </data>
+  <data xml:space="preserve" name="appearance.resources">
+    <value>资源导入</value>
+  </data>
+  <data xml:space="preserve" name="appearance.restored">
+    <value>已恢复默认动画。</value>
+  </data>
+  <data xml:space="preserve" name="appearance.restored_owner">
+    <value>{0} 已恢复默认动画</value>
+  </data>
+  <data xml:space="preserve" name="appearance.robot">
+    <value>天气机器人</value>
+  </data>
+  <data xml:space="preserve" name="appearance.saved">
+    <value>已保存，连接设备后自动同步。</value>
+  </data>
+  <data xml:space="preserve" name="appearance.screensaver">
+    <value>自动屏保…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.title">
+    <value>外观设置</value>
+  </data>
+  <data xml:space="preserve" name="appearance.weather">
+    <value>天气动画</value>
+  </data>
+  <data xml:space="preserve" name="appearance.weather_note">
+    <value>ESP8266 天气动画和桌宠；修改天气动画后随下一次状态发送。</value>
+  </data>
+  <data xml:space="preserve" name="appearance.weather_saved">
+    <value>天气动画自动保存，设备连接后更新。</value>
   </data>
   <data xml:space="preserve" name="backup.back">
     <value>返回</value>
@@ -1565,6 +1687,9 @@
   <data xml:space="preserve" name="install.versions">
     <value>当前版本 {0}，新版本 {1}</value>
   </data>
+  <data xml:space="preserve" name="isolated.title">
+    <value>{0} · 隔离 UI</value>
+  </data>
   <data xml:space="preserve" name="language.description">
     <value>仅切换电脑程序的界面文字，保存后立即生效并保留选择。会话、音乐等内容保持原样。</value>
   </data>
@@ -1762,6 +1887,17 @@
   </data>
   <data xml:space="preserve" name="runtime.connection_details">
     <value>连接与监控</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cover_caption">
+    <value>Mac 当前采样封面（仅显示内存中的图像）</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cover_empty">
+    <value>Mac 当前采样封面：没有活动曲目</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cover_track">
+    <value>Mac 当前采样（仅内存显示）
+{0}
+{1} · {2}</value>
   </data>
   <data xml:space="preserve" name="runtime.cpu">
     <value>CPU / %</value>
@@ -1961,6 +2097,85 @@ PAC 路由：{2}</value>
   </data>
   <data xml:space="preserve" name="runtime.window">
     <value>AI-bot · 运行监控</value>
+  </data>
+  <data xml:space="preserve" name="service_status.communication">
+    <value>最近通信 {0} · 本次恢复 {1} · 重连 {2}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.connection_error">
+    <value>连接异常：{0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data">
+    <value>数据更新</value>
+  </data>
+  <data xml:space="preserve" name="service_status.device">
+    <value>设备</value>
+  </data>
+  <data xml:space="preserve" name="service_status.devices">
+    <value>设备连接</value>
+  </data>
+  <data xml:space="preserve" name="service_status.disconnected">
+    <value>
+中断 {0} · {1}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.export">
+    <value>导出诊断包…</value>
+  </data>
+  <data xml:space="preserve" name="service_status.export_failed">
+    <value>导出失败：{0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.exported">
+    <value>诊断包已保存。</value>
+  </data>
+  <data xml:space="preserve" name="service_status.firmware">
+    <value>固件</value>
+  </data>
+  <data xml:space="preserve" name="service_status.last_update">
+    <value>最近成功更新</value>
+  </data>
+  <data xml:space="preserve" name="service_status.no_devices">
+    <value>尚未添加设备</value>
+  </data>
+  <data xml:space="preserve" name="service_status.read_failed">
+    <value>状态读取失败：{0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.reconnect">
+    <value>重新连接</value>
+  </data>
+  <data xml:space="preserve" name="service_status.restarted">
+    <value>已重启连接服务，等待设备重新确认。</value>
+  </data>
+  <data xml:space="preserve" name="service_status.restarting">
+    <value>正在重新连接…</value>
+  </data>
+  <data xml:space="preserve" name="service_status.retry">
+    <value>当前显示为上次读取结果，将自动重试。</value>
+  </data>
+  <data xml:space="preserve" name="service_status.sent">
+    <value>最近发送 {0} · 本次恢复 {1} · 重连 {2}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.source">
+    <value>数据来源</value>
+  </data>
+  <data xml:space="preserve" name="service_status.state">
+    <value>状态</value>
+  </data>
+  <data xml:space="preserve" name="service_status.summary">
+    <value>已启用 {0} / {1} 台</value>
+  </data>
+  <data xml:space="preserve" name="service_status.title">
+    <value>服务状态</value>
+  </data>
+  <data xml:space="preserve" name="service_status.transport">
+    <value>当前通道</value>
+  </data>
+  <data xml:space="preserve" name="service_status.updated">
+    <value>更新于 {0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.window">
+    <value>AI-bot · 服务状态</value>
+  </data>
+  <data xml:space="preserve" name="service_status.zip_filter">
+    <value>诊断包 (*.zip)|*.zip</value>
   </data>
   <data xml:space="preserve" name="startup.change_failed">
     <value>未能{0}：{1}</value>

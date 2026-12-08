@@ -38,57 +38,65 @@ internal sealed class BridgeStatusForm : Form
     private readonly Label _health=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray};
     private readonly Button _reconnect=new(){Text="重新连接",AutoSize=true};
     private BridgeDeviceStatus[] _rows=[];
+    private BridgeStatusView? _latest;
+    private DateTime _latestRead;
     private bool _busy;
     private readonly bool _canReconnect;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
     internal BridgeStatusForm(Func<BridgeStatusView> capture,Func<string,Task>? reconnect=null,Action<string>? export=null)
     {
-        _capture=capture;_canReconnect=reconnect is not null;Text="AI-bot · 服务状态";Font=SettingsWindow.BodyFont();
+        _capture=capture;_canReconnect=reconnect is not null;UiText.SetText(this,"service_status.window");Font=SettingsWindow.BodyFont();
         AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(760,660);MinimumSize=new(680,580);StartPosition=FormStartPosition.CenterScreen;BackColor=Color.White;
         _devices.Name="status-devices";_data.Name="status-data";
         var root=_layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=9,Padding=new Padding(24)};
         root.ColumnStyles.Add(new(SizeType.Percent,100));
         foreach(var style in new[]{new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Percent,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize)})root.RowStyles.Add(style);
-        var heading=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};heading.ColumnStyles.Add(new(SizeType.Percent,100));heading.Controls.Add(SettingsWindow.Title("服务状态"),0,0);heading.Controls.Add(_summary,0,1);
-        root.Controls.Add(heading,0,0);root.Controls.Add(Title("设备连接"),0,1);root.Controls.Add(_devices,0,2);
-        root.Controls.Add(Title("数据更新"),0,3);root.Controls.Add(_data,0,4);root.Controls.Add(_error,0,5);root.Controls.Add(_updated,0,6);Controls.Add(root);
+        var heading=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};heading.ColumnStyles.Add(new(SizeType.Percent,100));heading.Controls.Add(UiText.Localize(SettingsWindow.Title(""),"service_status.title"),0,0);heading.Controls.Add(_summary,0,1);
+        root.Controls.Add(heading,0,0);root.Controls.Add(Title("service_status.devices"),0,1);root.Controls.Add(_devices,0,2);
+        root.Controls.Add(Title("service_status.data"),0,3);root.Controls.Add(_data,0,4);root.Controls.Add(_error,0,5);root.Controls.Add(_updated,0,6);Controls.Add(root);
         root.RowStyles.Add(new(SizeType.AutoSize));root.RowStyles.Add(new(SizeType.AutoSize));root.Controls.Add(_health,0,7);
         var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=new Padding(0,8,0,0)};
-        var exportButton=new Button{Text="导出诊断包…",AutoSize=true,Enabled=export is not null};
+        var exportButton=UiText.Localize(new Button{AutoSize=true,Enabled=export is not null},"service_status.export");
+        UiText.SetText(_reconnect,"service_status.reconnect");
         actions.Controls.Add(_reconnect);actions.Controls.Add(exportButton);root.Controls.Add(actions,0,8);
         _reconnect.Click+=async(_,_)=>{
             var row=Selected();if(_busy||row is null||reconnect is null)return;
             _busy=true;_reconnect.Enabled=false;
-            try{await reconnect(row.Id);ShowError("已重启服务，等待连接。");}
+            try{await reconnect(row.Id);ShowError(UiText.Message("service_status.restarted"));}
             catch(Exception ex){ShowError(ex.Message);}
             finally{_busy=false;if(!IsDisposed)UpdateHealth(reconnect is not null);}
         };
         exportButton.Click+=(_,_)=>{
-            using var pick=new SaveFileDialog{Filter="诊断包 (*.zip)|*.zip",FileName="AI-bot-diagnostics-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".zip"};
+            using var pick=new SaveFileDialog{Filter=UiText.Get("service_status.zip_filter"),FileName="AI-bot-diagnostics-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".zip"};
             if(pick.ShowDialog(this)!=DialogResult.OK)return;
-            try{export?.Invoke(pick.FileName);ShowError("诊断包已保存。");}
-            catch(Exception ex){ShowError("导出失败："+ex.Message);}
+            try{export?.Invoke(pick.FileName);ShowError(UiText.Message("service_status.exported"));}
+            catch(Exception ex){ShowError(UiText.Message("service_status.export_failed",ex.Message));}
         };
         _devices.SelectionChanged+=(_,_)=>UpdateHealth(reconnect is not null);
-        AddColumns(_devices,["设备","状态","当前通道","固件"],[32,18,18,32]);
-        AddColumns(_data,["数据来源","状态","最近成功更新"],[32,24,44]);
+        AddColumns(_devices,["service_status.device","service_status.state","service_status.transport","service_status.firmware"],[32,18,18,32]);
+        AddColumns(_data,["service_status.source","service_status.state","service_status.last_update"],[32,24,44]);
         root.SizeChanged+=(_,_)=>{foreach(var label in new[]{_summary,_error,_updated,_health})label.MaximumSize=new(Math.Max(100,root.ClientSize.Width-root.Padding.Horizontal),0);FitDeviceRows();};
+        UiText.Bind(this,form=>{if(form._latest is {} value)form.PresentSnapshot(value);},"snapshot");
         _timer.Tick+=(_,_)=>RefreshStatus();Shown+=(_,_)=>{RefreshStatus();SizeForDataRows();_timer.Start();};SettingsWindow.FitScreen(this);
     }
     internal void RefreshStatus()
     {
         try{
-            var snapshot=_capture();_summary.Text=$"已启用 {snapshot.Enabled} / {snapshot.Devices.Length} 台";
-            _rows=snapshot.Devices;
-            SetRows(_devices,snapshot.Devices.Length==0?[["尚未添加设备","—","—","—"]]:snapshot.Devices.Select(d=>new[]{d.Name,d.Status,d.Transport,d.Firmware}).ToArray());
-            FitDeviceRows();
-            SetRows(_data,snapshot.Data.Select(d=>new[]{d.Name,d.Status,d.Updated}).ToArray());
-            ShowError(snapshot.Error is null?"":"连接异常："+snapshot.Error);
-            _updated.Text=$"更新于 {DateTime.Now:HH:mm:ss}";
-            UpdateHealth(_canReconnect);
-        }catch(Exception ex){ShowError("状态读取失败："+ex.Message);_updated.Text="当前显示为上次读取结果，将自动重试。";}
+            _latest=_capture();_latestRead=DateTime.Now;PresentSnapshot(_latest);
+            if(_latest.Error is null)ShowError("");else ShowError(UiText.Message("service_status.connection_error",_latest.Error));
+            UiText.SetText(_updated,"service_status.updated",_latestRead.ToString("HH:mm:ss"));
+        }catch(Exception ex){ShowError(UiText.Message("service_status.read_failed",ex.Message));UiText.SetText(_updated,"service_status.retry");}
     }
-    private void ShowError(string text){_error.Text=text;_error.Visible=text.Length>0;}
+    private void PresentSnapshot(BridgeStatusView snapshot)
+    {
+        UiText.SetText(_summary,"service_status.summary",snapshot.Enabled,snapshot.Devices.Length);
+        _rows=snapshot.Devices;
+        SetRows(_devices,snapshot.Devices.Length==0?[[UiText.Get("service_status.no_devices"),"—","—","—"]]:snapshot.Devices.Select(d=>new[]{d.Name,d.Status,d.Transport,d.Firmware}).ToArray());
+        FitDeviceRows();SetRows(_data,snapshot.Data.Select(d=>new[]{d.Name,d.Status,d.Updated}).ToArray());
+        UpdateHealth(_canReconnect);
+    }
+    private void ShowError(string text){UiText.SetRawText(_error,text);_error.Visible=text.Length>0;}
+    private void ShowError(UiText.Value value){UiText.SetText(_error,value);_error.Visible=true;}
     private BridgeDeviceStatus? Selected(){int index=_devices.CurrentCell?.RowIndex??-1;return index>=0&&index<_rows.Length?_rows[index]:null;}
     private void FitDeviceRows()=>_layout.RowStyles[2].Height=Math.Min(ClientSize.Height/4,_devices.ColumnHeadersHeight+_devices.Rows.Cast<DataGridViewRow>().Sum(r=>r.Height)+8);
     private void SizeForDataRows()
@@ -108,18 +116,20 @@ internal sealed class BridgeStatusForm : Form
     }
     private void UpdateHealth(bool canReconnect) {
         var row=Selected();_reconnect.Enabled=canReconnect&&!_busy&&row?.Enabled==true;
-        _health.Text=row?.Health is {} h?$"{(row.HostWriteOnly?"最近发送":"最近通信")} {h.LastCommunication?.ToString("HH:mm:ss")??"—"} · 本次恢复 {h.Recoveries} · 重连 {h.ManualRestarts}"+
-            (h.LastDisconnected is {} at?$"\n中断 {at:MM-dd HH:mm:ss} · {h.Reason}":""):"";
-        if(!string.IsNullOrWhiteSpace(row?.Advice))_health.Text+=( _health.Text.Length>0?"\n":"")+row.Advice;
+        UiText.Bind(_health,label=>{
+            label.Text=row?.Health is {} h?UiText.Format(row.HostWriteOnly?"service_status.sent":"service_status.communication",h.LastCommunication?.ToString("HH:mm:ss")??"—",h.Recoveries,h.ManualRestarts)+
+                (h.LastDisconnected is {} at?UiText.Format("service_status.disconnected",at.ToString("MM-dd HH:mm:ss"),h.Reason):""):"";
+            if(!string.IsNullOrWhiteSpace(row?.Advice))label.Text+=(label.Text.Length>0?"\n":"")+row.Advice;
+        });
         _health.Visible=_health.Text.Length>0;
     }
-    private static Label Title(string text)=>new(){Text=text,AutoSize=true,Margin=new Padding(0,12,0,6)};
+    private static Label Title(string key)=>UiText.Localize(new Label{AutoSize=true,Margin=new Padding(0,12,0,6)},key);
     private static DataGridView Grid()=>new(){Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,RowHeadersVisible=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells,BackgroundColor=Color.White,BorderStyle=BorderStyle.None,CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.AutoSize};
     private static void AddColumns(DataGridView grid,string[] names,int[] widths)
     {
         grid.DefaultCellStyle.Padding=new Padding(4,5,4,5);grid.DefaultCellStyle.WrapMode=DataGridViewTriState.True;
         grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(244,247,250);grid.DefaultCellStyle.SelectionForeColor=Color.Black;
-        for(int i=0;i<names.Length;i++)grid.Columns.Add(new DataGridViewTextBoxColumn{HeaderText=names[i],FillWeight=widths[i],SortMode=DataGridViewColumnSortMode.NotSortable});
+        for(int i=0;i<names.Length;i++){var column=new DataGridViewTextBoxColumn{FillWeight=widths[i],SortMode=DataGridViewColumnSortMode.NotSortable};grid.Columns.Add(column);UiText.Column(column,names[i]);}
     }
     private static void SetRows(DataGridView grid,string[][] values)
     {

@@ -15,6 +15,15 @@ internal static class AppPaths
         IsPublicSelfTest = true;
     }
 
+    internal static void BeginIsolatedUiProfile(string id)
+    {
+        if (_root is not null || id.Length is < 8 or > 48 || id.Any(c=>!char.IsAsciiLetterOrDigit(c)&&c!='-'))
+            throw new ArgumentException("Expected an isolated UI profile ID (8–48 ASCII letters, digits or hyphens).");
+        _root = Path.Combine(Path.GetTempPath(),"AI-bot-desktop-ui",id);
+        Directory.CreateDirectory(_root);
+        IsPublicSelfTest = true; // No provider environment or desktop profile access.
+    }
+
     internal static string GetFolderPath(Environment.SpecialFolder folder)
     {
         if (!IsPublicSelfTest) {

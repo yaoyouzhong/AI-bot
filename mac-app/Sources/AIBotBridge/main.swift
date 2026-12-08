@@ -10,6 +10,18 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--self-test-ui
     do { try MainActor.assumeIsolated { try MacUiLanguageValidation.run(URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)) }; exit(0) }
     catch { fputs("UI language fixture failed: \(error.localizedDescription)\n", stderr); exit(1) }
 }
+if let flag=CommandLine.arguments.dropFirst().first,["--isolated-desktop-ui","--isolated-desktop-ui-probe"].contains(flag) {
+    let probe=flag=="--isolated-desktop-ui-probe"
+    guard CommandLine.arguments.count==(probe ? 4:3) else { exit(2) }
+    do {
+        try MainActor.assumeIsolated {
+            let app=NSApplication.shared;app.setActivationPolicy(probe ? .prohibited:.accessory)
+            let host=try MacIsolatedDesktopUi(id:CommandLine.arguments[2],interactive:!probe)
+            if probe { try host.probe(CommandLine.arguments[3]) }
+            else { app.delegate=host;withExtendedLifetime(host) { app.run() } }
+        };exit(0)
+    } catch { fputs("Isolated UI failed: \(error.localizedDescription)\n",stderr);exit(1) }
+}
 if CommandLine.arguments.dropFirst().first == "--claude-terminal" {
     do { exit(try MacClaudeTerminalRelay.run(Array(CommandLine.arguments.dropFirst(2)))) }
     catch {

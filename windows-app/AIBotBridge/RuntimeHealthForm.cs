@@ -20,6 +20,7 @@ internal sealed class RuntimeHealthForm : Form
         CheckBox Check(string caption,bool value,int column,int row){var box=UiText.Localize(new CheckBox{Checked=value,AutoSize=true,Anchor=AnchorStyles.Left,Margin=new(0,6,12,6)},caption);toggles.Controls.Add(box,column,row);return box;}
         var enabled=Check("runtime.enabled",options.Enabled,0,0);var network=Check("runtime.network",options.Network,1,0);
         var proxy=Check("runtime.proxy",options.ExpectChatGptProxy,0,1);var speed=Check("runtime.speed",options.Throughput,1,1);settings.Controls.Add(toggles,0,0);
+        AdaptiveCheckLayout.Attach(toggles,enabled,network,proxy,speed);
         UiText.ToolTip(_tips,proxy,"runtime.proxy_note");
         var thresholds=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=2,RowCount=5,Margin=new(0,12,0,12)};
         thresholds.ColumnStyles.Add(new(SizeType.Percent,100));thresholds.ColumnStyles.Add(new(SizeType.AutoSize));int thresholdRow=0;

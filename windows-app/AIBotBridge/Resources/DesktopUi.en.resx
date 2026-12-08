@@ -6,6 +6,41 @@
   <resheader name="version">
     <value>2.0</value>
   </resheader>
+  <data xml:space="preserve" name="about.author">
+    <value>By yaoyouzhong &amp; Codex</value>
+  </data>
+  <data xml:space="preserve" name="about.browser_failed">
+    <value>Could not open the browser. Visit:
+{0}</value>
+  </data>
+  <data xml:space="preserve" name="about.help">
+    <value>User guide</value>
+  </data>
+  <data xml:space="preserve" name="about.license">
+    <value>License</value>
+  </data>
+  <data xml:space="preserve" name="about.mac_body">
+    <value>AI-bot macOS bridge
+Version: {0}
+By yaoyouzhong &amp; Codex
+System: {1}
+
+An independently implemented bridge for the AI status desktop clock. Supports ESP8266 and M5Stack TAB5. Bridge and firmware versions are independent.
+
+This build protects local desktop permissions and Keychain credentials. Features follow platform capabilities. Windows PIN unlock and processor queue counts are unavailable on macOS.</value>
+  </data>
+  <data xml:space="preserve" name="about.product">
+    <value>AI status desktop clock</value>
+  </data>
+  <data xml:space="preserve" name="about.project">
+    <value>GitHub project</value>
+  </data>
+  <data xml:space="preserve" name="about.title">
+    <value>About AI-bot</value>
+  </data>
+  <data xml:space="preserve" name="about.version">
+    <value>Version: {0}</value>
+  </data>
   <data xml:space="preserve" name="account_mode.baidu.balance">
     <value>Baidu Cloud cash balance (AK/SK)</value>
   </data>
@@ -572,6 +607,93 @@
   </data>
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>Workday dates need an update. Reminders are paused.</value>
+  </data>
+  <data xml:space="preserve" name="appearance.autosave">
+    <value>Saved automatically</value>
+  </data>
+  <data xml:space="preserve" name="appearance.choose">
+    <value>Choose animation</value>
+  </data>
+  <data xml:space="preserve" name="appearance.esp_title">
+    <value>ESP8266 · Appearance</value>
+  </data>
+  <data xml:space="preserve" name="appearance.external">
+    <value>Import external companion…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.gallery">
+    <value>Animation gallery</value>
+  </data>
+  <data xml:space="preserve" name="appearance.general">
+    <value>General</value>
+  </data>
+  <data xml:space="preserve" name="appearance.house">
+    <value>Pixel house</value>
+  </data>
+  <data xml:space="preserve" name="appearance.import">
+    <value>Import animation…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.legacy_icons">
+    <value>Import local legacy icons…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.legacy_pets">
+    <value>Import local legacy companions…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.off">
+    <value>Animation off</value>
+  </data>
+  <data xml:space="preserve" name="appearance.owner">
+    <value>{0} animation</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pet">
+    <value>Weather companion</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pet_gallery">
+    <value>Companion gallery…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pets">
+    <value>Companion animations</value>
+  </data>
+  <data xml:space="preserve" name="appearance.plant">
+    <value>Pixel plant</value>
+  </data>
+  <data xml:space="preserve" name="appearance.preview">
+    <value>Preview…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.previews">
+    <value>Previews and screensaver</value>
+  </data>
+  <data xml:space="preserve" name="appearance.reset">
+    <value>Restore default</value>
+  </data>
+  <data xml:space="preserve" name="appearance.resources">
+    <value>Import resources</value>
+  </data>
+  <data xml:space="preserve" name="appearance.restored">
+    <value>Default animation restored.</value>
+  </data>
+  <data xml:space="preserve" name="appearance.restored_owner">
+    <value>Restored the default {0} animation</value>
+  </data>
+  <data xml:space="preserve" name="appearance.robot">
+    <value>Weather robot</value>
+  </data>
+  <data xml:space="preserve" name="appearance.saved">
+    <value>Saved. Syncs when the device connects.</value>
+  </data>
+  <data xml:space="preserve" name="appearance.screensaver">
+    <value>Automatic screensaver…</value>
+  </data>
+  <data xml:space="preserve" name="appearance.title">
+    <value>Appearance</value>
+  </data>
+  <data xml:space="preserve" name="appearance.weather">
+    <value>Weather animation</value>
+  </data>
+  <data xml:space="preserve" name="appearance.weather_note">
+    <value>ESP8266 weather and companion animations. Changes are sent with the next status update.</value>
+  </data>
+  <data xml:space="preserve" name="appearance.weather_saved">
+    <value>Weather animation is saved automatically and updated when the device connects.</value>
   </data>
   <data xml:space="preserve" name="backup.back">
     <value>Back</value>
@@ -1565,6 +1687,9 @@ AI-bot exits during installation and reopens when finished.</value>
   <data xml:space="preserve" name="install.versions">
     <value>Current version {0}, new version {1}</value>
   </data>
+  <data xml:space="preserve" name="isolated.title">
+    <value>{0} · Isolated UI</value>
+  </data>
   <data xml:space="preserve" name="language.description">
     <value>Changes only this app's interface text. Applies immediately and remembers your choice. Conversations, music and other content stay unchanged.</value>
   </data>
@@ -1762,6 +1887,17 @@ AI-bot exits during installation and reopens when finished.</value>
   </data>
   <data xml:space="preserve" name="runtime.connection_details">
     <value>Connections and monitoring</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cover_caption">
+    <value>Current Mac cover sample (in-memory image only)</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cover_empty">
+    <value>Current Mac cover sample: no active track</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cover_track">
+    <value>Current Mac sample (in-memory display only)
+{0}
+{1} · {2}</value>
   </data>
   <data xml:space="preserve" name="runtime.cpu">
     <value>CPU / %</value>
@@ -1961,6 +2097,85 @@ Disk: {4}</value>
   </data>
   <data xml:space="preserve" name="runtime.window">
     <value>AI-bot · Runtime monitoring</value>
+  </data>
+  <data xml:space="preserve" name="service_status.communication">
+    <value>Last communication {0} · Recoveries {1} · Reconnects {2}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.connection_error">
+    <value>Connection issue: {0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data">
+    <value>Data updates</value>
+  </data>
+  <data xml:space="preserve" name="service_status.device">
+    <value>Device</value>
+  </data>
+  <data xml:space="preserve" name="service_status.devices">
+    <value>Device connections</value>
+  </data>
+  <data xml:space="preserve" name="service_status.disconnected">
+    <value>
+Disconnected {0} · {1}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.export">
+    <value>Export diagnostics…</value>
+  </data>
+  <data xml:space="preserve" name="service_status.export_failed">
+    <value>Export failed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.exported">
+    <value>Diagnostics saved.</value>
+  </data>
+  <data xml:space="preserve" name="service_status.firmware">
+    <value>Firmware</value>
+  </data>
+  <data xml:space="preserve" name="service_status.last_update">
+    <value>Last successful update</value>
+  </data>
+  <data xml:space="preserve" name="service_status.no_devices">
+    <value>No devices added</value>
+  </data>
+  <data xml:space="preserve" name="service_status.read_failed">
+    <value>Could not read status: {0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.reconnect">
+    <value>Reconnect</value>
+  </data>
+  <data xml:space="preserve" name="service_status.restarted">
+    <value>Connection service restarted. Waiting for the device to confirm.</value>
+  </data>
+  <data xml:space="preserve" name="service_status.restarting">
+    <value>Reconnecting…</value>
+  </data>
+  <data xml:space="preserve" name="service_status.retry">
+    <value>Showing the last result. Retrying automatically.</value>
+  </data>
+  <data xml:space="preserve" name="service_status.sent">
+    <value>Last sent {0} · Recoveries {1} · Reconnects {2}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.source">
+    <value>Data source</value>
+  </data>
+  <data xml:space="preserve" name="service_status.state">
+    <value>Status</value>
+  </data>
+  <data xml:space="preserve" name="service_status.summary">
+    <value>Enabled {0} / {1} devices</value>
+  </data>
+  <data xml:space="preserve" name="service_status.title">
+    <value>Service status</value>
+  </data>
+  <data xml:space="preserve" name="service_status.transport">
+    <value>Current transport</value>
+  </data>
+  <data xml:space="preserve" name="service_status.updated">
+    <value>Updated at {0}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.window">
+    <value>AI-bot · Service status</value>
+  </data>
+  <data xml:space="preserve" name="service_status.zip_filter">
+    <value>Diagnostics (*.zip)|*.zip</value>
   </data>
   <data xml:space="preserve" name="startup.change_failed">
     <value>Could not {0}: {1}</value>

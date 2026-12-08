@@ -14,6 +14,8 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     private let smallScreenStatus: () -> String
     private let smallScreenOnline: () -> Bool
     private let uiDefaults: UserDefaults
+    private let readStartup: () -> Bool, writeStartup: (Bool) throws -> Void
+    private let presentationOnly:Bool
     private let dataNote = NSTextField(wrappingLabelWithString: "")
     private let deviceState = NSTextField(wrappingLabelWithString: "")
     private let smallScreenState = NSTextField(wrappingLabelWithString: "")
@@ -42,8 +44,8 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     private let startup = NSButton(checkboxWithTitle: UiText.get("desktop.launch_at_login"), target: nil, action: nil)
     private(set) var busy = false
 
-    init(service: MacTab5Service, usb: MacTab5USB, canBegin: @escaping () -> Bool = { true }, changeBluetooth: @escaping (Bool) -> Void = { _ in }, install: @escaping () -> Void = {}, configureWeather: @escaping () -> Void = {}, configureStocks: @escaping () -> Void = {}, configureQuotas: @escaping () -> Void = {}, dataStatus: @escaping () -> String = { "" }, bridgeAction: @escaping (MacBridgeAction) -> Void = { _ in }, smallScreenStatus: @escaping () -> String = { UiText.get("desktop.usb_not_connected") }, registry: MacDeviceRegistry? = nil, smallScreenOnline: @escaping () -> Bool = { false }, uiDefaults: UserDefaults = .standard) {
-        self.uiDefaults = uiDefaults
+    init(service: MacTab5Service, usb: MacTab5USB, canBegin: @escaping () -> Bool = { true }, changeBluetooth: @escaping (Bool) -> Void = { _ in }, install: @escaping () -> Void = {}, configureWeather: @escaping () -> Void = {}, configureStocks: @escaping () -> Void = {}, configureQuotas: @escaping () -> Void = {}, dataStatus: @escaping () -> String = { "" }, bridgeAction: @escaping (MacBridgeAction) -> Void = { _ in }, smallScreenStatus: @escaping () -> String = { UiText.get("desktop.usb_not_connected") }, registry: MacDeviceRegistry? = nil, smallScreenOnline: @escaping () -> Bool = { false }, uiDefaults: UserDefaults = .standard, readStartup:@escaping () -> Bool = { MacLoginItem.enabled }, writeStartup:@escaping (Bool) throws -> Void = { try MacLoginItem.setEnabled($0) }, presentationOnly:Bool=false) {
+        self.uiDefaults = uiDefaults;self.readStartup=readStartup;self.writeStartup=writeStartup;self.presentationOnly=presentationOnly
         self.registry = registry; self.smallScreenOnline = smallScreenOnline
         self.service = service; self.usb = usb; self.canBegin = canBegin; self.changeBluetooth = changeBluetooth; self.install = install
         self.configureWeather = configureWeather; self.configureStocks = configureStocks; self.configureQuotas = configureQuotas; self.dataStatus = dataStatus
@@ -226,7 +228,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         addTabKey("nav.bridge_settings", id: "bridge-settings", view: bridge)
         bridge.add(headingKey("nav.bridge_settings", size: 23))
         bridge.add(noteKey("desktop.view_bridge_status_local_network_connections_and_help"))
-        startup.state = MacLoginItem.enabled ? .on : .off; startup.target = self; startup.action = #selector(toggleStartup); bridge.add(startup)
+        startup.state = readStartup() ? .on : .off; startup.target = self; startup.action = #selector(toggleStartup); bridge.add(startup)
         bridge.add(MacUiLanguageControl(defaults: uiDefaults))
         let status = commonCardKeys("desktop.service_status", "desktop.view_status_data_updates_and_connections", id: "bridge-status", .status)
         let updates = commonCardKeys("desktop.software_and_firmware", "desktop.check_software_firmware_and_gallery_updates", id: "updates", .updates)
@@ -345,6 +347,13 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         result.preferredMaxLayoutWidth = max(1, (window?.contentView?.bounds.width ?? 900) - 48)
         window?.contentView?.layoutSubtreeIfNeeded()
         for page in [overview, smallScreen, accounts, bridge] where !page.isHidden { page.fitDocument() }
+        if presentationOnly,let content=window?.contentView {
+            func restrict(_ view:NSView) {
+                if let control=view as? NSControl { control.isEnabled=control is MacBridgeNavigationButton || control.identifier?.rawValue=="ui-language-choice" || ["about","bridge-status"].contains(control.identifier?.rawValue ?? "") }
+                view.subviews.forEach(restrict)
+            }
+            restrict(content)
+        }
     }
     func windowDidResize(_ notification: Notification) { refreshStatus() }
     @objc private func openGuide() { if let url = Bundle.main.url(forResource: "MAC-TAB5-CANDIDATE", withExtension: "md") { _ = NSWorkspace.shared.open(url) } }
@@ -368,7 +377,11 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         if galleryBrowser == nil { galleryBrowser = MacGalleryBrowser(gallery: service.gallery) }
         galleryBrowser?.open()
     }
-    @objc private func toggleStartup() { do { try MacLoginItem.setEnabled(startup.state == .on); UiText.bind(result) { $0.stringValue = UiText.get(MacLoginItem.enabled ? "desktop.enabled" : "startup.disabled_state") } } catch { let detail = error.localizedDescription; UiText.bind(result) { $0.stringValue = UiText.get("desktop.could_not_update_launch_at_login") + detail } }; startup.state = MacLoginItem.enabled ? .on : .off }
+    @objc private func toggleStartup() {
+        do { try writeStartup(startup.state == .on);UiText.set(result,UiText.text(readStartup() ? "desktop.enabled":"startup.disabled_state")) }
+        catch { let detail=error.localizedDescription;UiText.bind(result) { $0.stringValue=UiText.get("desktop.could_not_update_launch_at_login")+detail } }
+        startup.state=readStartup() ? .on:.off
+    }
     @objc private func addDevice() {
         guard let registry else { return }
         let kinds = ["tab5","esp8266"].filter { registry.device($0) == nil }

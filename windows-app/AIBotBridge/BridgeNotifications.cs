@@ -82,10 +82,9 @@ internal sealed class NotificationSettingsForm : Form
         layout.RowStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.AutoSize));
         settings.Controls.Add(layout);
-        var viewport = new Panel { Dock = DockStyle.Fill };
-        var options = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
-        options.ColumnStyles.Add(new(SizeType.Percent, 50));
-        options.ColumnStyles.Add(new(SizeType.Percent, 50));
+        var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll=true };
+        var options = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
+        options.ColumnStyles.Add(new(SizeType.Percent, 100));
         viewport.Controls.Add(options);
         layout.Controls.Add(viewport, 0, 0);
 
@@ -93,25 +92,29 @@ internal sealed class NotificationSettingsForm : Form
         Label Section(string key) => UiText.Localize(new Label { Text = UiText.Get(key), Font = SettingsWindow.SectionFont(), AutoSize = true, Margin = new(3, 4, 3, 6) },key);
         CheckBox Toggle(string key, bool enabled) => UiText.Localize(new CheckBox { Text = UiText.Get(key), Checked = enabled, AutoSize = true, Margin = new(3, 4, 3, 4) },key);
         var types = Section("notice.types");
-        options.Controls.Add(types, 0, 0); options.SetColumnSpan(types, 2);
+        options.Controls.Add(types, 0, 0); options.SetColumnSpan(types, 1);
         var attention = Toggle("notice.attention", value.Attention);
         var quota = Toggle("notice.quota", value.Quota);
         var health = Toggle("notice.health", value.Health);
         var completion = Toggle("notice.completion", value.Completion);
-        options.Controls.Add(attention, 0, 1); options.Controls.Add(quota, 1, 1);
-        options.Controls.Add(health, 0, 2); options.Controls.Add(completion, 1, 2);
+        var typeChoices=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};
+        typeChoices.Controls.AddRange([attention,quota,health,completion]);options.Controls.Add(typeChoices,0,1);
+        AdaptiveCheckLayout.Attach(typeChoices,attention,quota,health,completion);
         var delivery = Section("notice.delivery");
         delivery.Margin = new(3, 14, 3, 6);
-        options.Controls.Add(delivery, 0, 3); options.SetColumnSpan(delivery, 2);
+        options.Controls.Add(delivery, 0, 2);
         var sound = Toggle("notice.sound", value.Sound);
         var quiet = Toggle("notice.quiet_result", value.Quiet);
-        options.Controls.Add(sound, 0, 4);
+        var soundChoices=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};
+        soundChoices.Controls.Add(sound);options.Controls.Add(soundChoices,0,3);AdaptiveCheckLayout.Attach(soundChoices,sound);
         DateTimePicker Time(int minute) => new() { Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm",
-            ShowUpDown = true, Value = DateTime.Today.AddMinutes(minute), Width = 92 };
+            ShowUpDown = true, Value = DateTime.Today.AddMinutes(minute), Width = Math.Max(92,TextRenderer.MeasureText("00:00",Font).Width+SystemInformation.VerticalScrollBarWidth+16) };
         var start = Time(value.QuietStart); var end = Time(value.QuietEnd);
-        var hours = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Fill };
-        hours.Controls.AddRange([quiet, start, UiText.Localize(new Label { Text = "至", AutoSize = true, Anchor = AnchorStyles.Left },"notice.to"), end]);
-        options.Controls.Add(hours, 0, 5); options.SetColumnSpan(hours, 2);
+        var hours = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill };
+        var quietChoices=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};quietChoices.Controls.Add(quiet);options.Controls.Add(quietChoices,0,4);AdaptiveCheckLayout.Attach(quietChoices,quiet);
+        hours.Controls.AddRange([start, UiText.Localize(new Label { Text = "至", AutoSize = true, Anchor = AnchorStyles.Left },"notice.to"), end]);
+        options.Controls.Add(hours, 0, 5);
+        options.SizeChanged+=(_,_)=>viewport.AutoScrollMinSize=new(0,options.Height);
         start.Enabled = end.Enabled = quiet.Checked;
         quiet.CheckedChanged += (_, _) => start.Enabled = end.Enabled = quiet.Checked;
 

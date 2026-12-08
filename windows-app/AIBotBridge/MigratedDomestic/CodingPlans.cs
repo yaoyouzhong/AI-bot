@@ -140,9 +140,9 @@ sealed partial class DomesticQuotaAuthForm
         public void Dispose() => Value.DisposeBrowser();
     }
 
-    readonly UiTextComboBox _productChoice = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, AccessibleName = UiText.Get("accounts.content") };
+    readonly UiTextComboBox _productChoice = new() { Name="account-product-choice", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, AccessibleName = UiText.Get("accounts.content") };
     readonly Label _xiaomiSourceLabel = UiText.Localize(new Label() { Text = UiText.Get("accounts.source"), AutoSize = true, Margin = new Padding(12, 5, 8, 0), Visible = false },"accounts.source");
-    readonly UiTextComboBox _xiaomiSource = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 128, AccessibleName = "小米额度来源", Visible = false };
+    readonly UiTextComboBox _xiaomiSource = new() { Name="account-source-choice", DropDownStyle = ComboBoxStyle.DropDownList, Width = 128, AccessibleName = "小米额度来源", Visible = false };
     readonly Label _planSummary = new Label() { AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 8, 0, 0) };
     FlowLayoutPanel? _productRow;
     int _planCaptureGeneration = -1;
@@ -154,6 +154,8 @@ sealed partial class DomesticQuotaAuthForm
         _productRow.Controls.Add(UiText.Localize(new Label { Text = UiText.Get("accounts.content"), AutoSize = true, Margin = new Padding(0, 5, 12, 0) },"accounts.content"));
         _productRow.Controls.Add(_productChoice);
         UiText.Options(_xiaomiSource,"accounts.web","accounts.api"); UiText.Bind(_productChoice,target=>target.Relabel(),"options");
+        _productRow.SizeChanged+=(_,_)=>FitProductChoices();
+        UiText.Bind(this,form=>form.FitProductChoices(),"product-layout");
         _productRow.Controls.Add(_xiaomiSourceLabel);
         _productRow.Controls.Add(_xiaomiSource);
         _xiaomiSource.SelectionChangeCommitted += async (_, _) =>
@@ -214,7 +216,17 @@ sealed partial class DomesticQuotaAuthForm
             }
             else if (_service.SelectedIsPlan(provider.Id) && provider.Id is not ("minimax" or "kimi"))
                 UiText.SetText(_providerState,"accounts.state_plan");
-            UpdatePlanSummary();
+            UpdatePlanSummary();FitProductChoices();
+    }
+
+    void FitProductChoices() {
+        if(_productRow is null)return;
+        int available=Math.Max(120,_productRow.ClientSize.Width-_productRow.Padding.Horizontal-8);
+        foreach(var choice in new[]{_productChoice,_xiaomiSource}) {
+            int required=choice.Items.Cast<object>().Select(item=>TextRenderer.MeasureText(item.ToString()??"",choice.Font).Width).DefaultIfEmpty(0).Max()+SystemInformation.VerticalScrollBarWidth+20;
+            choice.Width=Math.Min(available,Math.Max(choice==_productChoice?260:128,required));
+            choice.DropDownWidth=Math.Max(choice.Width,required);
+        }
     }
 
     void UpdatePlanSummary()

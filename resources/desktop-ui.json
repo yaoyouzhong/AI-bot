@@ -3821,6 +3821,278 @@
     "birthday.reminder_column_help": {
       "zh-CN": "生日日期与提前提醒",
       "en": "Birthday date and advance reminder"
+    },
+    "about.title": {
+      "zh-CN": "关于 AI-bot",
+      "en": "About AI-bot"
+    },
+    "about.product": {
+      "zh-CN": "AI 状态桌面时钟",
+      "en": "AI status desktop clock"
+    },
+    "about.version": {
+      "zh-CN": "版本：{0}",
+      "en": "Version: {0}"
+    },
+    "about.author": {
+      "zh-CN": "作者：yaoyouzhong & Codex",
+      "en": "By yaoyouzhong & Codex"
+    },
+    "about.project": {
+      "zh-CN": "GitHub 项目主页",
+      "en": "GitHub project"
+    },
+    "about.help": {
+      "zh-CN": "使用说明",
+      "en": "User guide"
+    },
+    "about.license": {
+      "zh-CN": "许可文件",
+      "en": "License"
+    },
+    "about.browser_failed": {
+      "zh-CN": "无法打开浏览器，请手动访问：\n{0}",
+      "en": "Could not open the browser. Visit:\n{0}"
+    },
+    "about.mac_body": {
+      "zh-CN": "AI-bot macOS 桥接程序\n版本：{0}\n作者：yaoyouzhong & Codex\n系统：{1}\n\n独立实现的 AI 状态桌面时钟桥接。支持 ESP8266 和 M5Stack TAB5，桥接与固件独立编号。\n\n此构建包含本机桌面权限与 Keychain 凭据保护。功能随平台能力开放，Windows PIN 解锁及处理器队列计数不适用于 macOS。",
+      "en": "AI-bot macOS bridge\nVersion: {0}\nBy yaoyouzhong & Codex\nSystem: {1}\n\nAn independently implemented bridge for the AI status desktop clock. Supports ESP8266 and M5Stack TAB5. Bridge and firmware versions are independent.\n\nThis build protects local desktop permissions and Keychain credentials. Features follow platform capabilities. Windows PIN unlock and processor queue counts are unavailable on macOS."
+    },
+    "appearance.title": {
+      "zh-CN": "外观设置",
+      "en": "Appearance"
+    },
+    "appearance.esp_title": {
+      "zh-CN": "ESP8266 · 外观设置",
+      "en": "ESP8266 · Appearance"
+    },
+    "appearance.weather": {
+      "zh-CN": "天气动画",
+      "en": "Weather animation"
+    },
+    "appearance.pets": {
+      "zh-CN": "桌宠动画",
+      "en": "Companion animations"
+    },
+    "appearance.general": {
+      "zh-CN": "通用",
+      "en": "General"
+    },
+    "appearance.choose": {
+      "zh-CN": "选择动画",
+      "en": "Choose animation"
+    },
+    "appearance.import": {
+      "zh-CN": "导入动画…",
+      "en": "Import animation…"
+    },
+    "appearance.reset": {
+      "zh-CN": "恢复默认",
+      "en": "Restore default"
+    },
+    "appearance.restored_owner": {
+      "zh-CN": "{0} 已恢复默认动画",
+      "en": "Restored the default {0} animation"
+    },
+    "appearance.restored": {
+      "zh-CN": "已恢复默认动画。",
+      "en": "Default animation restored."
+    },
+    "appearance.saved": {
+      "zh-CN": "已保存，连接设备后自动同步。",
+      "en": "Saved. Syncs when the device connects."
+    },
+    "appearance.autosave": {
+      "zh-CN": "自动保存",
+      "en": "Saved automatically"
+    },
+    "appearance.weather_note": {
+      "zh-CN": "ESP8266 天气动画和桌宠；修改天气动画后随下一次状态发送。",
+      "en": "ESP8266 weather and companion animations. Changes are sent with the next status update."
+    },
+    "appearance.weather_saved": {
+      "zh-CN": "天气动画自动保存，设备连接后更新。",
+      "en": "Weather animation is saved automatically and updated when the device connects."
+    },
+    "appearance.gallery": {
+      "zh-CN": "素材图库",
+      "en": "Animation gallery"
+    },
+    "appearance.owner": {
+      "zh-CN": "{0} 动画",
+      "en": "{0} animation"
+    },
+    "appearance.previews": {
+      "zh-CN": "预览与屏保",
+      "en": "Previews and screensaver"
+    },
+    "appearance.pet_gallery": {
+      "zh-CN": "桌宠图库…",
+      "en": "Companion gallery…"
+    },
+    "appearance.preview": {
+      "zh-CN": "预览…",
+      "en": "Preview…"
+    },
+    "appearance.screensaver": {
+      "zh-CN": "自动屏保…",
+      "en": "Automatic screensaver…"
+    },
+    "appearance.resources": {
+      "zh-CN": "资源导入",
+      "en": "Import resources"
+    },
+    "appearance.external": {
+      "zh-CN": "导入外部桌宠…",
+      "en": "Import external companion…"
+    },
+    "appearance.legacy_pets": {
+      "zh-CN": "导入本机旧版桌宠…",
+      "en": "Import local legacy companions…"
+    },
+    "appearance.legacy_icons": {
+      "zh-CN": "导入本机旧版图标…",
+      "en": "Import local legacy icons…"
+    },
+    "appearance.robot": {
+      "zh-CN": "天气机器人",
+      "en": "Weather robot"
+    },
+    "appearance.house": {
+      "zh-CN": "像素小屋",
+      "en": "Pixel house"
+    },
+    "appearance.plant": {
+      "zh-CN": "像素盆栽",
+      "en": "Pixel plant"
+    },
+    "appearance.pet": {
+      "zh-CN": "天气萌宠",
+      "en": "Weather companion"
+    },
+    "appearance.off": {
+      "zh-CN": "关闭动画",
+      "en": "Animation off"
+    },
+    "service_status.title": {
+      "zh-CN": "服务状态",
+      "en": "Service status"
+    },
+    "service_status.window": {
+      "zh-CN": "AI-bot · 服务状态",
+      "en": "AI-bot · Service status"
+    },
+    "service_status.devices": {
+      "zh-CN": "设备连接",
+      "en": "Device connections"
+    },
+    "service_status.data": {
+      "zh-CN": "数据更新",
+      "en": "Data updates"
+    },
+    "service_status.reconnect": {
+      "zh-CN": "重新连接",
+      "en": "Reconnect"
+    },
+    "service_status.export": {
+      "zh-CN": "导出诊断包…",
+      "en": "Export diagnostics…"
+    },
+    "service_status.device": {
+      "zh-CN": "设备",
+      "en": "Device"
+    },
+    "service_status.state": {
+      "zh-CN": "状态",
+      "en": "Status"
+    },
+    "service_status.transport": {
+      "zh-CN": "当前通道",
+      "en": "Current transport"
+    },
+    "service_status.firmware": {
+      "zh-CN": "固件",
+      "en": "Firmware"
+    },
+    "service_status.source": {
+      "zh-CN": "数据来源",
+      "en": "Data source"
+    },
+    "service_status.last_update": {
+      "zh-CN": "最近成功更新",
+      "en": "Last successful update"
+    },
+    "service_status.summary": {
+      "zh-CN": "已启用 {0} / {1} 台",
+      "en": "Enabled {0} / {1} devices"
+    },
+    "service_status.updated": {
+      "zh-CN": "更新于 {0}",
+      "en": "Updated at {0}"
+    },
+    "service_status.no_devices": {
+      "zh-CN": "尚未添加设备",
+      "en": "No devices added"
+    },
+    "service_status.restarting": {
+      "zh-CN": "正在重新连接…",
+      "en": "Reconnecting…"
+    },
+    "service_status.restarted": {
+      "zh-CN": "已重启连接服务，等待设备重新确认。",
+      "en": "Connection service restarted. Waiting for the device to confirm."
+    },
+    "service_status.exported": {
+      "zh-CN": "诊断包已保存。",
+      "en": "Diagnostics saved."
+    },
+    "service_status.export_failed": {
+      "zh-CN": "导出失败：{0}",
+      "en": "Export failed: {0}"
+    },
+    "service_status.read_failed": {
+      "zh-CN": "状态读取失败：{0}",
+      "en": "Could not read status: {0}"
+    },
+    "service_status.connection_error": {
+      "zh-CN": "连接异常：{0}",
+      "en": "Connection issue: {0}"
+    },
+    "service_status.retry": {
+      "zh-CN": "当前显示为上次读取结果，将自动重试。",
+      "en": "Showing the last result. Retrying automatically."
+    },
+    "service_status.zip_filter": {
+      "zh-CN": "诊断包 (*.zip)|*.zip",
+      "en": "Diagnostics (*.zip)|*.zip"
+    },
+    "service_status.sent": {
+      "zh-CN": "最近发送 {0} · 本次恢复 {1} · 重连 {2}",
+      "en": "Last sent {0} · Recoveries {1} · Reconnects {2}"
+    },
+    "service_status.communication": {
+      "zh-CN": "最近通信 {0} · 本次恢复 {1} · 重连 {2}",
+      "en": "Last communication {0} · Recoveries {1} · Reconnects {2}"
+    },
+    "service_status.disconnected": {
+      "zh-CN": "\n中断 {0} · {1}",
+      "en": "\nDisconnected {0} · {1}"
+    },
+    "runtime.cover_caption": {
+      "zh-CN": "Mac 当前采样封面（仅显示内存中的图像）",
+      "en": "Current Mac cover sample (in-memory image only)"
+    },
+    "runtime.cover_empty": {
+      "zh-CN": "Mac 当前采样封面：没有活动曲目",
+      "en": "Current Mac cover sample: no active track"
+    },
+    "runtime.cover_track": {
+      "zh-CN": "Mac 当前采样（仅内存显示）\n{0}\n{1} · {2}",
+      "en": "Current Mac sample (in-memory display only)\n{0}\n{1} · {2}"
+    },
+    "isolated.title": {
+      "zh-CN": "{0} · 隔离 UI",
+      "en": "{0} · Isolated UI"
     }
   }
 }

@@ -9,6 +9,20 @@ internal static class Program
     private static void Main(string[] args)
     {
         if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}
+        if(args.Length>=1&&args[0] is "--isolated-desktop-ui" or "--isolated-desktop-ui-probe") {
+            try {
+                bool probe=args[0]=="--isolated-desktop-ui-probe";
+                if(args.Length!=(probe?3:2))throw new ArgumentException("Invalid isolated UI arguments.");
+                AppPaths.BeginIsolatedUiProfile(args[1]);
+                using var instance=new Mutex(false,@"Local\AIBotBridge.IsolatedUi."+args[1]);
+                if(!instance.WaitOne(0))throw new InvalidOperationException("Isolated UI profile already running.");
+                ApplicationConfiguration.Initialize();
+                using var context=new IsolatedDesktopUi(interactive:!probe);
+                try{if(probe)Console.WriteLine(context.Probe(args[2]));else Application.Run(context);}
+                finally{instance.ReleaseMutex();}
+            }catch(Exception ex){Console.Error.WriteLine("ISOLATED_UI_FAILED "+ex.GetType().Name+": "+ex.Message);Environment.ExitCode=1;}
+            return;
+        }
         if(args is ["--self-test-ui-language",var uiLanguageOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();UiLanguageSelfTest.Run(Path.GetFullPath(uiLanguageOutput));return;}
         if(args.Length>=2&&args[0]=="--elevated-tray"){
             if(!BridgeElevation.IsAdministrator||args[1]!=BridgeElevation.Owner){Environment.ExitCode=1;return;}
