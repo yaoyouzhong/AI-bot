@@ -79,6 +79,10 @@ def run(output: Path, compiler=None):
             for prefix,values in [('standard',expected_standard),('custom',expected_custom)]:
                 for key,value in values.items():
                     actual=data[prefix+'.'+key]
+                    # Pinned Setup.MainFunc.InitializeSetupMessages removes these
+                    # legacy arrow markers from the two navigation messages.
+                    if prefix=='standard' and key=='ButtonBack':value=value.replace('< ','')
+                    if prefix=='standard' and key=='ButtonNext':value=value.replace(' >','')
                     # The compiler expands message line breaks; macro arguments stay opaque.
                     assert actual==value.replace('%n','\r\n'),(lang,key,actual,value)
             images=list(output.glob(lang+'-*.png'));assert len(images)==10

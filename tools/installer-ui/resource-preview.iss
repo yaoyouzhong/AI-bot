@@ -72,6 +72,7 @@ begin
         1: ButtonControl := WizardForm.NextButton;
         2: ButtonControl := WizardForm.CancelButton;
       end;
+      if ButtonControl.Caption = '*' then Fail('Uninitialized native button');
       Bitmap.Canvas.Font.Assign(ButtonControl.Font);
       if Bitmap.Canvas.TextWidth(ButtonControl.Caption) + 10 > ButtonControl.Width then
         Fail('Clipped preview button: ' + ButtonControl.Caption);
@@ -104,7 +105,7 @@ begin
   WizardForm.InnerNotebook.ActivePage := Page.Surface;
   WizardForm.MainPanel.Visible := True;
   WizardForm.PageNameLabel.Caption := Title; WizardForm.PageDescriptionLabel.Caption := Subtitle;
-  WizardForm.BackButton.Visible := True;
+  WizardForm.BackButton.Visible := True;WizardForm.NextButton.Visible := True;
   CheckLabel(WizardForm.PageNameLabel, Name + '.title');
   CheckLabel(WizardForm.PageDescriptionLabel, Name + '.subtitle');
   CheckLabel(Page.MsgLabel, Name + '.body');
@@ -126,7 +127,7 @@ procedure ShowStatus(Key: String);
 begin
   WizardForm.OuterNotebook.ActivePage := WizardForm.InnerPage;
   WizardForm.InnerNotebook.ActivePage := WizardForm.InstallingPage;
-  WizardForm.MainPanel.Visible := True;WizardForm.BackButton.Visible := False;
+  WizardForm.MainPanel.Visible := True;WizardForm.BackButton.Visible := False;WizardForm.NextButton.Visible := False;
   WizardForm.PageNameLabel.Caption := SetupMessage(msgWizardInstalling);
   WizardForm.PageDescriptionLabel.Caption := SetupMessage(msgInstallingLabel);
   WizardForm.StatusLabel.Caption := CustomMessage(Key);WizardForm.FilenameLabel.Caption := '';
@@ -150,6 +151,12 @@ begin
     { The Python driver inserts native SetupMessage/CustomMessage table reads here. }
     ;@@DUMP@@
     WizardForm.SizeAndCenterOnShow := False; WizardForm.Left := 24; WizardForm.Top := 24;
+    { InitializeWizard precedes Run's first-page button assignment. Use the
+      same native SetupMessages; never capture design-time '*' captions. }
+    WizardForm.BackButton.Caption := SetupMessage(msgButtonBack);
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+    WizardForm.CancelButton.Caption := SetupMessage(msgButtonCancel);
+    WizardForm.LicenseMemo.Lines.LoadFromFile('{#ProjectRoot}\LICENSE');
     WizardForm.BackButton.Visible := False;
     CheckLabel(WizardForm.WelcomeLabel1, 'welcome.title');CheckLabel(WizardForm.WelcomeLabel2, 'welcome.body');
     Capture('welcome');
