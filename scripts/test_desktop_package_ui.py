@@ -50,6 +50,9 @@ class PackageLanguageTests(unittest.TestCase):
                 self.assertEqual(set(value), {'zh-CN', 'en'}, key)
                 self.assertTrue(all(value.values()), key)
                 self.assertEqual(placeholders(value['zh-CN']), placeholders(value['en']), key)
+        baseline = json.loads((ROOT / 'scripts/fixtures/desktop-package-ui-baseline.json').read_text())
+        for key, value in c['standardChinese'].items():
+            self.assertEqual(placeholders(value), baseline['innoStandardPlaceholders'].get(key, []), key)
 
     def test_installer_behavior_unchanged(self):
         baseline = json.loads((ROOT / 'scripts/fixtures/desktop-package-ui-baseline.json').read_text(encoding='utf-8'))
@@ -79,7 +82,11 @@ class PackageLanguageTests(unittest.TestCase):
         baseline = json.loads((ROOT / 'scripts/fixtures/desktop-package-ui-baseline.json').read_text())
         self.assertEqual(sorted(c['macUsageDescriptions']), baseline['macUsageDescriptionKeys'])
         non_localized = {key: value for key, value in info.items() if not key.endswith('UsageDescription') and key not in ['CFBundleDevelopmentRegion', 'CFBundleLocalizations']}
-        self.assertEqual(non_localized, baseline['macInfoNonLocalized'])
+        protected = dict(baseline['macInfoNonLocalized'])
+        # The existing component-version checks own release version consistency;
+        # a future version-only release must not require changing UI text fixtures.
+        protected['CFBundleShortVersionString'] = (ROOT / 'VERSION').read_text().strip()
+        self.assertEqual(non_localized, protected)
         self.assertEqual(info['CFBundleDevelopmentRegion'], 'zh-Hans')
         self.assertEqual(info['CFBundleLocalizations'], ['zh-Hans', 'en'])
         self.assertEqual({key for key in info if key.endswith('UsageDescription')}, set(c['macUsageDescriptions']))

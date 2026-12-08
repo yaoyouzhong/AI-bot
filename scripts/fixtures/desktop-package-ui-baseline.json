@@ -36,5 +36,362 @@
     "NSMicrophoneUsageDescription",
     "NSSpeechRecognitionUsageDescription"
   ],
-  "macBuildScriptSHA256": "15390171fdad20aeca1c7cbaf2dd43535bf62ca933dfd76db55973d7a0426879"
+  "macBuildScriptSHA256": "15390171fdad20aeca1c7cbaf2dd43535bf62ca933dfd76db55973d7a0426879",
+  "innoStandardPlaceholders": {
+    "SetupWindowTitle": [
+      "%1"
+    ],
+    "UninstallAppFullTitle": [
+      "%1"
+    ],
+    "SetupLdrStartupMessage": [
+      "%1"
+    ],
+    "LastErrorMessage": [
+      "%1",
+      "%2",
+      "%3",
+      "%n",
+      "%n"
+    ],
+    "SetupFileMissing": [
+      "%1"
+    ],
+    "InvalidParameter": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "WindowsServicePackRequired": [
+      "%1",
+      "%2"
+    ],
+    "NotOnThisPlatform": [
+      "%1"
+    ],
+    "OnlyOnThisPlatform": [
+      "%1"
+    ],
+    "OnlyOnTheseArchitectures": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "WinVersionTooLowError": [
+      "%1",
+      "%2"
+    ],
+    "WinVersionTooHighError": [
+      "%1",
+      "%2"
+    ],
+    "SetupAppRunningError": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "UninstallAppRunningError": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "PrivilegesRequiredOverrideText1": [
+      "%1"
+    ],
+    "PrivilegesRequiredOverrideText2": [
+      "%1"
+    ],
+    "ErrorCreatingDir": [
+      "%1"
+    ],
+    "ErrorTooManyFilesInDir": [
+      "%1"
+    ],
+    "ExitSetupMessage": [
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "AboutSetupMessage": [
+      "%1",
+      "%1",
+      "%2",
+      "%3",
+      "%4",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "WelcomeLabel1": [
+      "[name]"
+    ],
+    "WelcomeLabel2": [
+      "%n",
+      "%n",
+      "[name/ver]"
+    ],
+    "SelectDirDesc": [
+      "[name]"
+    ],
+    "SelectDirLabel3": [
+      "[name]"
+    ],
+    "DiskSpaceGBLabel": [
+      "[gb]"
+    ],
+    "DiskSpaceMBLabel": [
+      "[mb]"
+    ],
+    "InvalidPath": [
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "DiskSpaceWarning": [
+      "%1",
+      "%2",
+      "%n",
+      "%n"
+    ],
+    "BadDirName32": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "DirExists": [
+      "%1",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "DirDoesntExist": [
+      "%1",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "NoUninstallWarning": [
+      "%1",
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "ComponentSize1": [
+      "%1"
+    ],
+    "ComponentSize2": [
+      "%1"
+    ],
+    "ComponentsDiskSpaceGBLabel": [
+      "[gb]"
+    ],
+    "ComponentsDiskSpaceMBLabel": [
+      "[mb]"
+    ],
+    "SelectTasksLabel2": [
+      "[name]"
+    ],
+    "BadGroupName": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "ReadyLabel1": [
+      "[name]"
+    ],
+    "ErrorDownloadFailed": [
+      "%1",
+      "%2"
+    ],
+    "ErrorDownloadSizeFailed": [
+      "%1",
+      "%2"
+    ],
+    "ErrorFileHash1": [
+      "%1"
+    ],
+    "ErrorFileHash2": [
+      "%1",
+      "%2"
+    ],
+    "ErrorProgress": [
+      "%1",
+      "%2"
+    ],
+    "ErrorFileSize": [
+      "%1",
+      "%2"
+    ],
+    "ErrorExtractionFailed": [
+      "%1"
+    ],
+    "PreparingDesc": [
+      "[name]"
+    ],
+    "PreviousInstallNotCompleted": [
+      "%n",
+      "%n",
+      "[name]"
+    ],
+    "PrepareToInstallNeedsRestart": [
+      "%n",
+      "%n",
+      "[name]"
+    ],
+    "InstallingLabel": [
+      "[name]"
+    ],
+    "FinishedHeadingLabel": [
+      "[name]"
+    ],
+    "FinishedLabelNoIcons": [
+      "[name]"
+    ],
+    "FinishedLabel": [
+      "[name]"
+    ],
+    "FinishedRestartLabel": [
+      "[name]"
+    ],
+    "FinishedRestartMessage": [
+      "%n",
+      "%n",
+      "[name]"
+    ],
+    "RunEntryExec": [
+      "%1"
+    ],
+    "RunEntryShellExec": [
+      "%1"
+    ],
+    "SelectDiskLabel2": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "FileNotInDir2": [
+      "%1",
+      "%2"
+    ],
+    "SetupAborted": [
+      "%n",
+      "%n"
+    ],
+    "ErrorInternal2": [
+      "%1"
+    ],
+    "ErrorFunctionFailedNoCode": [
+      "%1"
+    ],
+    "ErrorFunctionFailed": [
+      "%1",
+      "%2"
+    ],
+    "ErrorFunctionFailedWithMessage": [
+      "%1",
+      "%2",
+      "%3",
+      "%n"
+    ],
+    "ErrorExecutingProgram": [
+      "%1",
+      "%n"
+    ],
+    "ErrorRegOpenKey": [
+      "%1",
+      "%2",
+      "%n"
+    ],
+    "ErrorRegCreateKey": [
+      "%1",
+      "%2",
+      "%n"
+    ],
+    "ErrorRegWriteKey": [
+      "%1",
+      "%2",
+      "%n"
+    ],
+    "ErrorIniEntry": [
+      "%1"
+    ],
+    "SourceDoesntExist": [
+      "%1"
+    ],
+    "ErrorRegisterServer": [
+      "%1"
+    ],
+    "ErrorRegSvr32Failed": [
+      "%1"
+    ],
+    "ErrorRegisterTypeLib": [
+      "%1"
+    ],
+    "UninstallDisplayNameMark": [
+      "%1",
+      "%2"
+    ],
+    "UninstallDisplayNameMarks": [
+      "%1",
+      "%2",
+      "%3"
+    ],
+    "UninstallNotFound": [
+      "%1"
+    ],
+    "UninstallOpenError": [
+      "%1"
+    ],
+    "UninstallUnsupportedVer": [
+      "%1"
+    ],
+    "UninstallUnknownEntry": [
+      "%1"
+    ],
+    "ConfirmUninstall": [
+      "%1"
+    ],
+    "UninstallStatusLabel": [
+      "%1"
+    ],
+    "UninstalledAll": [
+      "%1"
+    ],
+    "UninstalledMost": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "UninstalledAndNeedsRestart": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "UninstallDataCorrupted": [
+      "%1"
+    ],
+    "ConfirmDeleteSharedFile2": [
+      "%n",
+      "%n"
+    ],
+    "StatusUninstalling": [
+      "%1"
+    ],
+    "ShutdownBlockReasonInstallingApp": [
+      "%1"
+    ],
+    "ShutdownBlockReasonUninstallingApp": [
+      "%1"
+    ]
+  }
 }
