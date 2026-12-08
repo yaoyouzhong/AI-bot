@@ -17,9 +17,9 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
     private readonly string[] _drafts;
     private readonly OfflineComponent _component=new();
     private readonly UpdateService _updates;
-    private readonly GalleryBrowserForm _browser;
+    private readonly GalleryBrowserForm _browser,_emptyBrowser;
     private readonly GalleryImageView _image;
-    private readonly GalleryReaderTabs _reader;
+    private readonly GalleryReaderTabs _reader,_emptyReader;
     private readonly string _work,_original;
     private readonly int _revision,_reads;
     private int _actions,_exchanges,_brightnessReads;
@@ -38,21 +38,23 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
         var connection=new LegacyDeviceSettingsForm(view:()=>new(false,"原状态 Raw {0}","USB","raw-version"),resetNetwork:()=>_actions++);
         var pets=new PetGalleryForm(_=>_actions++,load:false);
         var fixture=GalleryBrowserSelfTest.Fixture(Path.Combine(directory,"remaining-art-fixture"));
-        var guidePath=Path.Combine(directory,"remaining-art-fixture","calligraphy","guides.zh.json");
-        var guide=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(guidePath))!;
-        foreach(var item in guide["works"]!.AsArray()){item!["brief"]="";item["overview"]="";}File.WriteAllText(guidePath,guide.ToJsonString());
         _browser=new GalleryBrowserForm(fixture,new DateOnly(2026,1,1));
+        string legacyRoot=Path.Combine(directory,"remaining-art-legacy"),legacyCategory=Path.Combine(legacyRoot,"calligraphy");Directory.CreateDirectory(legacyCategory);
+        foreach(string source in Directory.EnumerateFiles(Path.Combine(directory,"remaining-art-fixture","calligraphy")))
+            if(Path.GetFileName(source)!="guides.zh.json")File.Copy(source,Path.Combine(legacyCategory,Path.GetFileName(source)),true);
+        _emptyBrowser=new GalleryBrowserForm(new Tab5Gallery(Path.Combine(legacyRoot,"legacy"),legacyRoot),new DateOnly(2026,1,1));
         _updates=new UpdateService(new UpdateSelfTest.Handler{Reply=(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("[]")})});
         var catalog=_updates.CheckAsync(CancellationToken.None);while(!catalog.IsCompleted){Application.DoEvents();Thread.Sleep(10);}catalog.GetAwaiter().GetResult();
         var gallery=new GalleryPackForm(_updates,_=>_actions++,()=>{_actions++;return null;});
-        _forms=[computer,pin,wifi,history,display,cycle,connection,pets,_browser,gallery];
+        _forms=[computer,pin,wifi,history,display,cycle,connection,pets,_browser,gallery,_emptyBrowser];
         foreach(var form in _forms){form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();}
         var limit=DateTime.UtcNow.AddSeconds(15);
-        while((_browser.PendingLoads>0||_browser.SelectedWorkId is null)&&DateTime.UtcNow<limit){Application.DoEvents();Thread.Sleep(10);}
-        Application.DoEvents();Require(_browser.PendingLoads==0&&_browser.SelectedWorkId is not null,"Actual artwork did not load");
+        while((_browser.PendingLoads>0||_browser.SelectedWorkId is null||_emptyBrowser.PendingLoads>0||_emptyBrowser.SelectedWorkId is null)&&DateTime.UtcNow<limit){Application.DoEvents();Thread.Sleep(10);}
+        Application.DoEvents();Require(_browser.PendingLoads==0&&_browser.SelectedWorkId is not null&&_emptyBrowser.PendingLoads==0&&_emptyBrowser.SelectedWorkId is not null,"Actual artwork did not load");
         Children(computer).OfType<TextBox>().First(t=>!t.ReadOnly).Text="草稿 Draft {0}{1}";
         foreach(var text in Children(pin).OfType<TextBox>())text.Text="draft{0}{1}";
-        _reader=Children(_browser).OfType<GalleryReaderTabs>().Single();
+        _reader=Children(_browser).OfType<GalleryReaderTabs>().Single();_emptyReader=Children(_emptyBrowser).OfType<GalleryReaderTabs>().Single();
+        ((Button)_emptyBrowser.Controls.Find("browse-toggle-reading",true).Single()).PerformClick();
         _reader.SelectedIndex=2;_reader.Bodies["原文"].Select(3,7);
         ((Button)_browser.Controls.Find("browse-toggle-reading",true).Single()).PerformClick();
         _image=Children(_browser).OfType<GalleryImageView>().Single();_image.ZoomAt(2,new(_image.Width/2,_image.Height/2));
@@ -66,11 +68,11 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
     internal void Check(){
         Require(_forms.Select((f,i)=>f.Handle==_handles[i]&&Draft(f)==_drafts[i]).All(v=>v),"Locale changed a window/control draft or selection");
         Require(_actions==0&&_component.Actions==0&&_component.Reads==_reads&&_exchanges==_initialExchanges&&_brightnessReads==_initialBrightness,"Locale invoked a component/device/network/installation action or reread");
-        Require(_reader.Bodies["简介"].Text==UiText.Get("gallery.no_introduction"),"Missing-introduction interface hint did not follow the language");
+        Require(_emptyReader.Bodies["简介"].Text==UiText.Get("gallery.no_introduction"),"Missing-introduction interface hint did not follow the language");
         Require(_browser.SelectedWorkId==_work&&_browser.PendingLoads==0&&_image.ImageRevision==_revision&&_image.Zoom==2&&_reader.SelectedIndex==2&&_reader.Bodies["原文"].Text==_original&&_reader.Bodies["原文"].SelectionStart==3&&_reader.Bodies["原文"].SelectionLength==7,"Locale reset an artwork, image, zoom, reading chapter or original-text selection");
         Require(UnsavedChanges.HasChanges(_forms[0])&&!File.Exists(_launchers),"Actual computer draft was saved or lost");
     }
-    internal void Capture(string prefix){foreach(var form in _forms){form.PerformLayout();Application.DoEvents();using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new Rectangle(Point.Empty,form.Size));image.Save(Path.Combine(_directory,prefix+"-remaining-"+form.GetType().Name+".png"),ImageFormat.Png);}}
+    internal void Capture(string prefix){foreach(var form in _forms){form.PerformLayout();Application.DoEvents();using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new Rectangle(Point.Empty,form.Size));image.Save(Path.Combine(_directory,prefix+"-remaining-"+form.GetType().Name+(ReferenceEquals(form,_emptyBrowser)?"-missing-introduction":"")+".png"),ImageFormat.Png);}}
     internal void Complete(){Check();var previous=UnsavedChanges.Confirm;try{UnsavedChanges.Confirm=_=>true;foreach(var form in _forms)form.Close();}finally{UnsavedChanges.Confirm=previous;}Require(!File.Exists(_launchers),"Cancel saved a launcher draft");Console.WriteLine("DESKTOP_UI_REMAINING_OK quota computer unlock display connection gallery pets actual_windows opaque_drafts original_selection zoom stable_options zero_actions_no_reread cancel_no_save");}
     public void Dispose(){foreach(var form in _forms)form.Dispose();_updates.Dispose();}
 }

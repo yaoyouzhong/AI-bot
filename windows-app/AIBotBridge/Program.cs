@@ -23,7 +23,11 @@ internal static class Program
             }catch(Exception ex){Console.Error.WriteLine("ISOLATED_UI_FAILED "+ex.GetType().Name+": "+ex.Message);Environment.ExitCode=1;}
             return;
         }
-        if(args is ["--self-test-ui-language",var uiLanguageOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();UiLanguageSelfTest.Run(Path.GetFullPath(uiLanguageOutput));return;}
+        if(args is ["--self-test-ui-language",var uiLanguageOutput]){
+            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiLanguageSelfTest.Run(Path.GetFullPath(uiLanguageOutput));}
+            catch(Exception ex){Console.Error.WriteLine("DESKTOP_UI_NATIVE_FAILED "+ex);Environment.ExitCode=1;}
+            return;
+        }
         if(args.Length>=2&&args[0]=="--elevated-tray"){
             if(!BridgeElevation.IsAdministrator||args[1]!=BridgeElevation.Owner){Environment.ExitCode=1;return;}
             Main(args.Skip(2).ToArray());return;
