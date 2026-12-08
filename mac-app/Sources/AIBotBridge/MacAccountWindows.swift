@@ -44,11 +44,12 @@ final class MacStocksWindow: NSWindowController, NSTextFieldDelegate {
     private var debounce: Timer?, names: [String:String] = [:]
     private var draftGuard:MacSettingsDraft?
     private let defaults: UserDefaults
+    private let lookup: (String) async throws -> [MacStockSearchResult]
     var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
     private let didSave: () -> Void
-    init(quotes:[StockQuote] = [], defaults: UserDefaults = .standard, confirmDiscard: (() -> Bool)? = nil, didSave: @escaping () -> Void) {
+    init(quotes:[StockQuote] = [], defaults: UserDefaults = .standard, confirmDiscard: (() -> Bool)? = nil, lookup: @escaping (String) async throws -> [MacStockSearchResult] = MacStockSearch.search, didSave: @escaping () -> Void) {
         names = Dictionary(quotes.map { ($0.symbol,$0.name) },uniquingKeysWith:{ first,_ in first })
-        self.defaults = defaults; self.didSave = didSave; symbols = MacDataPreferences.load(defaults).symbols
+        self.defaults = defaults; self.lookup = lookup; self.didSave = didSave; symbols = MacDataPreferences.load(defaults).symbols
         super.init(window: MacBridgeSettingsStyle.window(UiText.text("stocks.title"), width: 720, height: 680))
         window?.contentMinSize = NSSize(width: 620, height: 520)
         let page = MacBridgeSettingsPage(); page.heading(UiText.text("stocks.title"),subtitle:UiText.text("stocks.subtitle_search"))
@@ -85,8 +86,8 @@ final class MacStocksWindow: NSWindowController, NSTextFieldDelegate {
     private func performSearch() {
         debounce?.invalidate(); search?.cancel(); generation += 1; let g = generation, text = query.stringValue
         UiText.set(status, UiText.text("stocks.searching"))
-        search = Task { [weak self] in
-            do { let result = try await MacStockSearch.search(text); guard !Task.isCancelled else { return }; await MainActor.run { guard let self, self.generation == g else { return }; self.matches = result; for item in result { self.names[item.symbol] = item.name }; self.filter(); UiText.set(self.status, UiText.text("stocks.found_mac", result.count)) } }
+        search = Task { [weak self, lookup] in
+            do { let result = try await lookup(text); guard !Task.isCancelled else { return }; await MainActor.run { guard let self, self.generation == g else { return }; self.matches = result; for item in result { self.names[item.symbol] = item.name }; self.filter(); UiText.set(self.status, UiText.text("stocks.found_mac", result.count)) } }
             catch { guard !Task.isCancelled else { return }; await MainActor.run { guard let self, self.generation == g else { return }; UiText.set(self.status, UiText.text("stocks.search_failed_mac")) } }
         }
     }

@@ -53,19 +53,26 @@ enum MacUiLanguageValidation {
         let agendaBefore = try agendaStore.file.read()
         var discarded = 0, unexpectedSaves = 0
         let agenda = MacAgendaWindow(store: agendaStore, confirmDiscard: { discarded += 1; return true })
-        let stocks = MacStocksWindow(defaults: defaults, confirmDiscard: { discarded += 1; return true }) { unexpectedSaves += 1 }
+        let stocks = MacStocksWindow(defaults: defaults, confirmDiscard: { discarded += 1; return true }, lookup: { _ in [] }) { unexpectedSaves += 1 }
         let weather = MacDataSettingsForm(.init(city: "原城市 City {0}", latitude: 1, longitude: 2, symbols: ["usAAPL"]))
         weather.form.prepare(confirmDiscard: { discarded += 1; return true })
         let environment = MacVoiceEnvironment(inputs: [.init(id: 1, uid: "mic", name: "麦克风 mic {0}{1}")], defaultInput: 1,
             doubaoInstalled: true, doubaoEnabled: true, doubaoRunning: true, cable: true, speechPermission: true, microphonePermission: true, localRecognition: true)
         let voiceEditor = MacVoiceSettingsWindow(service: service, defaults: defaults, inspect: { environment }, confirmDiscard: { discarded += 1; return true })
-        let controllers: [NSWindowController] = [agenda, stocks, weather.form, voiceEditor]
+        let pinStore = MacTaskPins(directory: root), pinID = "00112233-4455-6677-8899-aabbccddeeff"
+        try pinStore.save([pinID]); let pinsBefore = try pinStore.read()
+        let pins = MacTaskPinsWindow(codex: codex, store: pinStore, confirmDiscard: { discarded += 1; return true }, permissions: {})
+        let controllers: [NSWindowController] = [agenda, stocks, weather.form, voiceEditor, pins]
         let extraWindows = try controllers.map { try require($0.window, "Advanced editor window missing") }
         defer { extraWindows.forEach { $0.close() } }
         guard let agendaDraft = agenda.window?.contentView.flatMap({ descendants($0).compactMap { $0 as? NSTextField }.first { $0.identifier?.rawValue == "agenda-name" } }),
               let stockDraft = stocks.window?.contentView.flatMap({ descendants($0).compactMap { $0 as? NSTextField }.first { $0.identifier?.rawValue == "stock-query" } }),
               let voiceContent = voiceEditor.window?.contentView,
               let input = descendants(voiceContent).compactMap({ $0 as? NSPopUpButton }).first(where: { $0.identifier?.rawValue == "voice-recording-microphone" }) else { throw MacTab5LocalError.invalid("Advanced editor input missing") }
+        guard let pinContent = pins.window?.contentView,
+              let pinButton = descendants(pinContent).compactMap({ $0 as? NSButton }).first(where: { $0.identifier?.rawValue == "task-pin-" + pinID }),
+              let pinLabel = descendants(pinContent).compactMap({ $0 as? NSTextField }).first(where: { $0.identifier?.rawValue == "task-pin-title" }) else { throw MacTab5LocalError.invalid("Actual task pin input missing") }
+        pinButton.performClick(nil)
         let limit = Date().addingTimeInterval(5)
         while input.numberOfItems < 4 && Date() < limit { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
         guard input.numberOfItems == 4 else { throw MacTab5LocalError.invalid("Synthetic voice environment did not load") }
@@ -76,7 +83,8 @@ enum MacUiLanguageValidation {
         let defaultsBefore = defaults.dictionaryRepresentation().filter { $0.key != UiText.settingKey }
         func checkAdvanced() throws {
             guard agendaDraft.stringValue == original, stockDraft.stringValue == original, weather.city.stringValue == original,
-                  agenda.hasUnsavedChanges, stocks.hasUnsavedChanges, weather.form.hasUnsavedChanges, voiceEditor.hasUnsavedChanges,
+                  agenda.hasUnsavedChanges, stocks.hasUnsavedChanges, weather.form.hasUnsavedChanges, voiceEditor.hasUnsavedChanges, pins.hasUnsavedChanges,
+                  pinLabel.stringValue == UiText.format("pins.not_loaded", pinID),
                   input.indexOfSelectedItem == 3, input.titleOfSelectedItem == "麦克风 mic {0}{1}",
                   controllers.enumerated().allSatisfy({ $0.element.window === extraWindows[$0.offset] && $0.element.window?.contentView === extraContents[$0.offset] }),
                   extraContents.map({ MacSettingsDraft.editableValues(in: $0) }) == rawDrafts else { throw MacTab5LocalError.invalid("Language changed actual advanced editor identity/body/options/dirty state") }
@@ -108,10 +116,10 @@ enum MacUiLanguageValidation {
         try checkAdvanced()
         for window in extraWindows { window.performClose(nil) }
         guard discarded == extraWindows.count, unexpectedSaves == 0, extraWindows.allSatisfy({ !$0.isVisible }),
-              try agendaStore.file.read() == agendaBefore,
+              try agendaStore.file.read() == agendaBefore, try pinStore.read() == pinsBefore,
               NSDictionary(dictionary: defaults.dictionaryRepresentation().filter { $0.key != UiText.settingKey }).isEqual(to: defaultsBefore)
         else { throw MacTab5LocalError.invalid("Cancelling advanced editors changed storage or skipped dirty guards") }
-        print("DESKTOP_UI_ADVANCED_OK birthday agenda stocks weather voice real_windows opaque_drafts stable_options dirty_cancel_no_save")
+        print("DESKTOP_UI_ADVANCED_OK birthday agenda stocks weather voice pins real_windows opaque_drafts stable_options dirty_cancel_no_save")
         cancel.performClick(nil)
         guard cancelled, !editorWindow.isVisible, try birthdayStore.file.read() == birthdaysBefore else { throw MacTab5LocalError.invalid("Cancelling the real editor changed its store") }
         print("DESKTOP_UI_NATIVE_OK immediate_selection persistence real_editor_identity_body_dirty_cancel_unchanged_store menu current_page")

@@ -22,9 +22,9 @@ Windows通用未保存检查对只读下拉框使用索引；股票编辑器使�
 
 资源：`python scripts/generate_desktop_ui_resources.py --check`、`python scripts/test_desktop_ui_resources.py` 和现有跨平台 `.NET` 资源检查，按实际目录动态检查534键/两语言，不硬编码旧219数。
 
-Windows `--self-test-ui-language <独立目录>`：从生产设备中心的实际语言选择器切换/切回；保留原生日真实编辑器验收，并打开实际 `AgendaForm`、`SettingsForm`、`Tab5VoiceSettingsForm`。在生日/日程/股票输入混合原文和字面占位符，语音用含中英名称的合成麦克风，选择不同路由/识别方式但不保存。核对同一窗口/文本控件、正文、所有编辑选项、dirty状态和零额外选择事件；通过原取消按钮或关闭入口取消，确认临时日程存储不变、语音提交回调调用数为0。股票搜索使用本地HttpMessageHandler固定响应，禁止请求真实服务。生成中英文实际设备中心、生日、日程、股票、语音PNG。
+Windows `--self-test-ui-language <独立目录>`：从生产设备中心的实际语言选择器切换/切回；保留原生日真实编辑器验收，并打开实际 `AgendaForm`、`SettingsForm`、`WeatherSettingsForm`、`DeviceDataForm`、`Tab5VoiceSettingsForm`，并渲染真实常用任务窗口。在生日/日程/股票输入混合原文和字面占位符，语音用含中英名称的合成麦克风，选择不同路由/识别方式但不保存。核对同一窗口/文本控件、正文、所有编辑选项、dirty状态和零额外选择事件；通过原取消按钮或关闭入口取消，确认临时日程/设备采集存储不变、语音提交回调调用数为0。股票搜索使用本地HttpMessageHandler固定响应，禁止请求真实服务。生成中英文实际设备中心、生日、日程、股票、天气、设备采集、常用任务、语音PNG。
 
-Mac 同名入口：生产设备中心选择器、实际 `MacBirthdayWindow`、`MacAgendaWindow`、`MacStocksWindow`、`MacDataSettingsForm` 和 `MacVoiceSettingsWindow`；独立UserDefaults、临时生日/日程文件和合成音频环境。逐项核对现有窗口/正文/选择/dirty、实际取消guard触发、日程文件与非语言偏好保持、股票保存回调0次。语音环境仅返回元数据，不收音、不授权、不选输入法、不发送消息。生成各实际窗口的中英文原生PNG。新增定向XCTest覆盖绑定选项保留和原始错误替换绑定后的占位符安全。
+Mac 同名入口：生产设备中心选择器、实际 `MacBirthdayWindow`、`MacAgendaWindow`、`MacStocksWindow`、`MacDataSettingsForm`、`MacTaskPinsWindow` 和 `MacVoiceSettingsWindow`；独立UserDefaults、临时生日/日程文件和合成音频环境。逐项核对现有窗口/正文/选择/dirty、实际取消guard触发、日程/常用任务文件与非语言偏好保持、股票保存回调0次。语音环境仅返回元数据，不收音、不授权、不选输入法、不发送消息。生成各实际窗口的中英文原生PNG。新增定向XCTest覆盖绑定选项保留和原始错误替换绑定后的占位符安全。
 
 新增成功标记：`DESKTOP_UI_ADVANCED_OK`，与原 `DESKTOP_UI_NATIVE_OK` 同时要求。CI的`.build`/`bin`资源加载仍只算构建资源证据，不算最终安装包验收。云端Linux的Windows编译使用 `-t:Compile -p:EnableWindowsTargeting=true`；普通Build在Linux缺少项目要求的Windows登录助手exe，不能把该限制称为原生打包通过。Windows完整Release构建与Mac构建/实际渲染由原生CI核验，需回填最终SHA/命令/结果和视觉检查。
 

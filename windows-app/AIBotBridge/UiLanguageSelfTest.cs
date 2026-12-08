@@ -47,11 +47,19 @@ internal static class UiLanguageSelfTest
         var voiceInitial=new Tab5VoiceSettings(true,"dji");int voiceWrites=0;
         using var voice=new Tab5VoiceSettingsForm(voiceInitial,()=>false,()=>voiceInitial,_=>voiceWrites++,preview:true,
             inspect:()=>Task.FromResult(new Tab5VoiceEnvironment([new("dji","DJI 原名 {0}"),new("builtin","麦克风 mic {0}{1}")],[],true,true,"zh-CN")));
-        var extraEditors=new Form[]{stocks,agenda,voice};
+        using var weather=new MigratedWeather.WeatherSettingsForm(new MigratedWeather.WeatherMonitor(),
+            locatePosition:()=>throw new InvalidOperationException("Location I/O forbidden in language fixture"),openLocationSettings:()=>throw new InvalidOperationException("System settings forbidden in language fixture"));
+        using var data=new DeviceDataForm(store,store.Snapshot.Devices.Single(device=>device.Kind==HardwareKind.Tab5).Id);
+        using var pins=new Tab5TaskPinsForm([]);
+        var extraEditors=new Form[]{stocks,agenda,voice,weather,data};
+        pins.ShowInTaskbar=false;pins.StartPosition=FormStartPosition.Manual;pins.Location=new(-20000,-20000);pins.Show();
         foreach(var form in extraEditors){UnsavedChanges.Track(form);form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();}
         Application.DoEvents();
         var stockDraft=Children(stocks).OfType<TextBox>().Single(field=>field.Name=="stock-code");stockDraft.Text=before;
         var agendaDraft=Children(agenda).OfType<TextBox>().Single(field=>field.MaxLength==32);agendaDraft.Text=before;
+        var weatherDraft=Children(weather).OfType<TextBox>().Single(field=>field.Name=="weather-city");weatherDraft.Text=before;
+        var sourceDraft=Children(data).OfType<CheckBox>().First(field=>field.Name.StartsWith("source-",StringComparison.Ordinal));sourceDraft.Checked=!sourceDraft.Checked;
+        var deviceRegistryBefore=System.Text.Json.JsonSerializer.Serialize(store.Snapshot);
         voice.SelectInput("builtin");voice.SelectProvider("windows");
         var stockMarket=Children(stocks).OfType<ComboBox>().Single(field=>field.Name=="stock-market");stockMarket.SelectedIndex=4;
         var extraHandles=extraEditors.Select(form=>form.Handle).ToArray();
@@ -61,11 +69,11 @@ internal static class UiLanguageSelfTest
         Check(extraEditors.All(UnsavedChanges.HasChanges),"Actual editor draft was not dirty before switching");
         void CheckExtraEditors(){
             for(int i=0;i<extraEditors.Length;i++)Check(extraEditors[i].Handle==extraHandles[i]&&Draft(extraEditors[i])==extraDrafts[i]&&UnsavedChanges.HasChanges(extraEditors[i]),"Locale changed actual editor identity/body/options/dirty state");
-            Check(ReferenceEquals(Children(stocks).OfType<TextBox>().Single(field=>field.Name=="stock-code"),stockDraft)&&stockDraft.Text==before&&agendaDraft.Text==before,"Stock or agenda text control/content replaced");
+            Check(ReferenceEquals(Children(stocks).OfType<TextBox>().Single(field=>field.Name=="stock-code"),stockDraft)&&stockDraft.Text==before&&agendaDraft.Text==before&&weatherDraft.Text==before,"Stock, agenda or weather text control/content replaced");
             Check(Children(voice).OfType<Label>().Single(label=>label.Name=="voice-availability").Text.Contains("麦克风 mic {0}{1}",StringComparison.Ordinal),"Locale restored an obsolete loading status or translated the device name");
             Check(localeSelectionEvents==0,"Relabeling an option fired a user selection event");
         }
-        void CaptureEditors(string prefix){foreach(var form in extraEditors){form.PerformLayout();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,prefix+"-"+form.GetType().Name+".png"),ImageFormat.Png);}using var birthday=new Bitmap(editor.Width,editor.Height);editor.DrawToBitmap(birthday,new Rectangle(Point.Empty,editor.Size));birthday.Save(Path.Combine(directory,prefix+"-BirthdaySettingsForm.png"),ImageFormat.Png);}
+        void CaptureEditors(string prefix){foreach(var form in extraEditors.Concat(new[]{pins})){form.PerformLayout();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,prefix+"-"+form.GetType().Name+".png"),ImageFormat.Png);}using var birthday=new Bitmap(editor.Width,editor.Height);editor.DrawToBitmap(birthday,new Rectangle(Point.Empty,editor.Size));birthday.Save(Path.Combine(directory,prefix+"-BirthdaySettingsForm.png"),ImageFormat.Png);}
         Capture("zh-device-center");CaptureEditors("zh");
         control.Selector.SelectedIndex=1;Application.DoEvents();
         Check(UiText.Language=="en"&&center.Text=="AI-bot · Device Center","Selection did not update the actual device center immediately");
@@ -97,7 +105,7 @@ internal static class UiLanguageSelfTest
         int discarded=0;confirm=UnsavedChanges.Confirm;
         try{UnsavedChanges.Confirm=form=>{if(extraEditors.Contains(form))discarded++;return true;};foreach(var form in extraEditors){if(form.CancelButton is Button cancelButton)cancelButton.PerformClick();else form.Close();}}
         finally{UnsavedChanges.Confirm=confirm;}
-        Check(discarded==extraEditors.Length&&extraEditors.All(form=>form.IsDisposed)&&voiceWrites==0&&System.Text.Json.JsonSerializer.Serialize(agendaStore.Snapshot())==agendaBefore,"Cancelling actual advanced editors changed storage or skipped dirty checks");
-        center.Close();Console.WriteLine("DESKTOP_UI_ADVANCED_OK birthday agenda stocks voice real_windows opaque_drafts stable_options no_selection_events dirty_cancel_no_save");Console.WriteLine("DESKTOP_UI_NATIVE_OK immediate_selection persistence failure_preserved real_editor_identity_body_dirty_cancel_unchanged_store menu current_page");
+        Check(discarded==extraEditors.Length&&extraEditors.All(form=>form.IsDisposed)&&voiceWrites==0&&System.Text.Json.JsonSerializer.Serialize(agendaStore.Snapshot())==agendaBefore&&System.Text.Json.JsonSerializer.Serialize(store.Snapshot)==deviceRegistryBefore,"Cancelling actual advanced editors changed storage or skipped dirty checks");
+        center.Close();Console.WriteLine("DESKTOP_UI_ADVANCED_OK birthday agenda stocks weather data voice pins real_windows opaque_drafts stable_options no_selection_events dirty_cancel_no_save");Console.WriteLine("DESKTOP_UI_NATIVE_OK immediate_selection persistence failure_preserved real_editor_identity_body_dirty_cancel_unchanged_store menu current_page");
     }
 }

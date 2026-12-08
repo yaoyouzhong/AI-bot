@@ -150,16 +150,18 @@ final class MacTaskPinsWindow: NSWindowController {
     private let count = MacBridgeSettingsStyle.label("")
     private var choices: [(String, NSButton)] = [], original: [String] = []
     private var loaded = false, draftGuard: MacSettingsDraft?
-    init(codex: MacTab5Codex, store: MacTaskPins = .shared, permissions: @escaping () -> Void) {
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
+    init(codex: MacTab5Codex, store: MacTaskPins = .shared, confirmDiscard: (() -> Bool)? = nil, permissions: @escaping () -> Void) {
         self.codex = codex; self.store = store
         super.init(window: MacBridgeSettingsStyle.window(UiText.text("pins.title"), width: 600, height: 470))
         page.heading(UiText.text("pins.title"), subtitle: UiText.text("pins.note"))
         count.identifier = .init("task-pin-count"); page.add(count)
-        func add(_ id: String, _ title: String, selected: Bool) {
+        func add(_ id: String, _ title: String, selected: Bool, placeholder: Bool = false) {
             let button = NSButton(checkboxWithTitle: "", target: self, action: #selector(selectionChanged(_:)))
             button.state = selected ? .on : .off; button.identifier = .init("task-pin-" + id)
             button.setAccessibilityLabel(title)
             let label = MacBridgeSettingsStyle.label(title); label.identifier = .init("task-pin-title")
+            if placeholder { UiText.set(label, UiText.text("pins.not_loaded", id)); UiText.bind(button, slot: "accessibility") { $0.setAccessibilityLabel(UiText.format("pins.not_loaded", id)) } }
             label.lineBreakMode = .byWordWrapping; label.maximumNumberOfLines = 0
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             let row = NSView(); button.translatesAutoresizingMaskIntoConstraints = false; label.translatesAutoresizingMaskIntoConstraints = false
@@ -178,12 +180,12 @@ final class MacTaskPinsWindow: NSWindowController {
                 guard let id = task["id"] as? String, seen.insert(id).inserted else { continue }
                 add(id, (task["folder"] as? String ?? "Codex") + " · " + (task["title"] as? String ?? id), selected: original.contains(id))
             }
-            for id in original where !seen.contains(id) { add(id, UiText.format("pins.not_loaded", id), selected: true) }
+            for id in original where !seen.contains(id) { add(id, UiText.format("pins.not_loaded", id), selected: true, placeholder: true) }
             if choices.isEmpty { page.add(MacBridgeSettingsStyle.note(UiText.text("pins.empty"))) }
         } catch { UiText.raw(status, error.localizedDescription) }
         refreshCount()
         window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() }, MacSettingsButton(UiText.text("pins.permissions"), permissions), MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
-        draftGuard = MacSettingsDraft(window) { [weak self] in self?.selectedIDs().joined(separator: "|") ?? "" }
+        draftGuard = MacSettingsDraft(window) { [weak self] in self?.selectedIDs().joined(separator: "|") ?? "" }; draftGuard?.confirmDiscard = confirmDiscard
     }
     required init?(coder: NSCoder) { fatalError() }
     func open() { MacSettingsControls.open(self) }
