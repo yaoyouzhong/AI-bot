@@ -17,7 +17,7 @@ internal static class UiLanguageSelfTest
         var pages=Children(center).OfType<TabControl>().Single();pages.SelectedTab=pages.TabPages.Cast<TabPage>().Single(p=>p.Name=="bridge-settings");
         var selected=pages.SelectedTab;
         var control=Children(center).OfType<UiLanguageControl>().Single();
-        var content=new TextBox{Text="保存 / 会话 {1} / music 🎵",Name="opaque-content",Width=300};selected.Controls.Add(content);
+        using var content=new TextBox{Text="保存 / 会话 {1} / music 🎵",Name="opaque-content",Width=300};
         string before=content.Text;
         void Capture(string name){center.PerformLayout();Application.DoEvents();using var image=new Bitmap(center.Width,center.Height);center.DrawToBitmap(image,new Rectangle(Point.Empty,center.Size));image.Save(Path.Combine(directory,name+".png"),ImageFormat.Png);}
         Capture("zh-device-center");
