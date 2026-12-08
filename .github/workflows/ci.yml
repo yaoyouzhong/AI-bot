@@ -3,7 +3,7 @@ run-name: ${{ github.event_name == 'pull_request' && format('PR {0} {1} {2}', gi
 
 on:
   push:
-    branches: [main, codex/unified-device-language]
+    branches: [main, codex/unified-device-language-final]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
@@ -137,18 +137,13 @@ jobs:
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-language "$env:RUNNER_TEMP/device-language-windows"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish unsigned Windows build products for this candidate
-        if: github.ref == 'refs/heads/codex/unified-device-language'
+        if: github.ref == 'refs/heads/codex/unified-device-language-final'
         shell: pwsh
         run: |
           dotnet publish windows-app/AIBotBridge/AIBotBridge.csproj -c Release -r win-x64 --self-contained false -o artifacts/unified-native/windows-publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/unified-language/retain_native_products.py windows "$env:RUNNER_TEMP/unified-native-windows"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Validate independent device language without device I/O
-        run: mac-app/.build/release/AIBotBridge --self-test-device-language "$RUNNER_TEMP/device-language-macos"
-      - name: Retain unsigned SwiftPM build products for this candidate
-        if: github.ref == 'refs/heads/codex/unified-device-language'
-        run: python3 tools/unified-language/retain_native_products.py macos "$RUNNER_TEMP/unified-native-macos"
       - name: Retain isolated UI language renders
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -183,6 +178,11 @@ jobs:
           mac-app/.build/release/AIBotBridge --self-test-ui-resources
           mac-app/.build/release/AIBotBridge --self-test-ui-language "$RUNNER_TEMP/ui-language-macos"
           python3 scripts/test_isolated_desktop_ui.py mac-app/.build/release/AIBotBridge
+      - name: Validate independent device language without device I/O
+        run: mac-app/.build/release/AIBotBridge --self-test-device-language "$RUNNER_TEMP/device-language-macos"
+      - name: Retain unsigned SwiftPM build products for this candidate
+        if: github.ref == 'refs/heads/codex/unified-device-language-final'
+        run: python3 tools/unified-language/retain_native_products.py macos "$RUNNER_TEMP/unified-native-macos"
       - name: Validate unsigned permission-purpose bundle resources
         run: python3 scripts/test_macos_bundle_localizations.py --output "$RUNNER_TEMP/permission-purpose-resources"
       - name: Retain isolated UI language renders
