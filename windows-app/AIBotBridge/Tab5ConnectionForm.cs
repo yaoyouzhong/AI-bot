@@ -21,9 +21,9 @@ internal sealed class Tab5ConnectionForm : Form
         var tabs=new TabControl{Name="connection-tabs",Dock=DockStyle.Fill,Padding=new Point(12,6),Margin=Padding.Empty};layout.Controls.Add(tabs,0,1);
         Panel Page(string key,bool content=false) {
             var tab=UiText.Localize(new TabPage{BackColor=Color.White,Padding=new Padding(4)},key);tabs.TabPages.Add(tab);
-            Panel panel=content?new ContentPage{Dock=DockStyle.Fill,Padding=new Padding(10)}:
+            Panel panel=key=="tab5.connection.wifi"?new WifiPage{Dock=DockStyle.Fill,Padding=new Padding(10)}:content?new ContentPage{Dock=DockStyle.Fill,Padding=new Padding(10)}:
                 new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(10)};
-            tab.Controls.Add(panel);if(panel is FlowLayoutPanel flow)SettingsWindow.FitFlow(flow);return panel;
+            tab.Controls.Add(panel);if(panel is FlowLayoutPanel flow&&panel is not WifiPage)SettingsWindow.FitFlow(flow);return panel;
         }
         var network=Page("tab5.connection.wifi");var usb=Page("tab5.connection.usb");var upgrade=Page("tab5.connection.upgrade",true);
         if(showUpgrade)tabs.SelectedIndex=2;
@@ -72,7 +72,7 @@ internal sealed class Tab5ConnectionForm : Form
             var input=new TextBox{Name=caption,UseSystemPasswordChar=secret,Dock=DockStyle.Fill,Margin=new Padding(0,4,0,4)};UiText.BindPlaceholder(input,placeholder);UiText.Bind(input,c=>c.AccessibleName=UiText.Get(caption),"accessibility");fields.Controls.Add(input,1,row);return input;
         }
         var ssid=Field("tab5.wifi.ssid","tab5.wifi.network",0);var wifiLabel=Field("tab5.wifi.label","tab5.wifi.optional",1);var password=Field("tab5.wifi.password","tab5.wifi.password_hint",2,true);
-        var wifi=UiText.Localize(new Button{Text=""},"tab5.wifi.save_connect");var saveLabel=UiText.Localize(new Button{Text=""},"tab5.wifi.save_label");network.Controls.Add(Buttons(wifi,saveLabel));StyleCompactButton(wifi,true);
+        var wifi=UiText.Localize(new Button{Name="wifi-save-connect",Text=""},"tab5.wifi.save_connect");var saveLabel=UiText.Localize(new Button{Name="wifi-save-label",Text=""},"tab5.wifi.save_label");network.Controls.Add(Buttons(wifi,saveLabel));StyleCompactButton(wifi,true);
         usb.Controls.Add(Heading("tab5.connection.usb"));
         var ports=new ComboBox{Name="connection-ports",DropDownStyle=ComboBoxStyle.DropDownList,DisplayMember="Name",Margin=new Padding(0,8,0,8)};usb.Controls.Add(ports);
         var refresh=UiText.Localize(new Button{Text=""},"tab5.connection.refresh_ports");var pair=UiText.Localize(new Button{Text=""},"tab5.connection.pair");usb.Controls.Add(Buttons(refresh,pair));
@@ -194,6 +194,34 @@ internal sealed class Tab5ConnectionForm : Form
         };
         if(loadNetworks)Shown+=async(_,_)=>await Run(RefreshNetworks,null);
         if(watch)_timer.Start();RefreshPorts();SettingsWindow.FitScreen(this);ResumeLayout(true);
+    }
+    // FlowLayoutPanel's implicit scroll extent can omit the bottom of a nested
+    // auto-sized action row when both scrollbars appear after DPI scaling.
+    private sealed class WifiPage : FlowLayoutPanel {
+        private bool _arranging,_queued;
+        internal WifiPage(){Name="connection-wifi-viewport";FlowDirection=FlowDirection.TopDown;WrapContents=false;AutoScroll=true;}
+        protected override void OnLayout(LayoutEventArgs e) {
+            if(_arranging){base.OnLayout(e);return;}_arranging=true;
+            try {
+                base.OnLayout(e);
+                int clientWidth=ClientSize.Width;
+                int width=Math.Max(1,clientWidth-Padding.Horizontal);
+                foreach(Control child in Controls) {
+                    int available=Math.Max(1,width-child.Margin.Horizontal);
+                    if(child is Label label)label.MaximumSize=new(available,0);
+                    else if(child is TableLayoutPanel or FlowLayoutPanel) {
+                        child.MinimumSize=new(available,0);child.MaximumSize=new(available,0);child.Width=available;
+                    } else if(child is not Button)child.Width=available;
+                }
+                base.OnLayout(e);
+                int bottom=Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom-AutoScrollPosition.Y+c.Margin.Bottom).DefaultIfEmpty(Padding.Top).Max()+Padding.Bottom;
+                var extent=new Size(0,bottom);
+                if(AutoScrollMinSize!=extent)AutoScrollMinSize=extent;
+                if(ClientSize.Width!=clientWidth&&IsHandleCreated&&!_queued) {
+                    _queued=true;BeginInvoke((Action)(()=>{_queued=false;if(!IsDisposed)PerformLayout();}));
+                }
+            }finally{_arranging=false;}
+        }
     }
     // Keep the actions visible while notes/results scroll inside their own row.
     private sealed class ContentPage : TableLayoutPanel {

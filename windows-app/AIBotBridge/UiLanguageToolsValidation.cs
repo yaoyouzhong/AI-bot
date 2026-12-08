@@ -134,7 +134,48 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         var last=gallery.Controls.Find("gallery-more",true).Single();gallery.ActiveControl=last;Reach(gallery,last);
         Capture(gallery,Path.Combine(directory,"en-minimum-tools-GalleryPackForm-synthetic-1.75.png"));
         computer.Close();gallery.Close();Console.WriteLine("DESKTOP_UI_TOOLS_MINIMUM_OK full_computer_title_shortcut_numbers_four_remove_buttons_reachable gallery_retains_height_scroll_actions synthetic_1.75_not_monitor_dpi");
+        ValidateWifiViewport(directory);
         static void Reach(ScrollableControl viewport,Control control){viewport.ScrollControlIntoView(control);for(int i=0;i<5;i++)Application.DoEvents();var rect=viewport.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));Require(rect.Top>=-1&&rect.Bottom<=viewport.ClientSize.Height+1&&rect.Left>=-1&&rect.Right<=viewport.ClientSize.Width+1,"Unreachable action: "+control.Name+" "+rect+" in "+viewport.ClientSize);}
+    }
+    private static void ValidateWifiViewport(string directory) {
+        int actions=0,discoveryReads=0,networkReads=0;
+        string pairFile=Path.Combine(directory,"wifi-viewport-pairing.dat");
+        using var service=new Tab5Service(new Tab5PairingStore(pairFile),new Tab5CodexTasks((_,_,_)=>{actions++;throw new InvalidOperationException("RPC forbidden");},()=>[]),presentationOnly:true);
+        using var form=new Tab5ConnectionForm(service,discover:()=>{discoveryReads++;return [new("COM7",@"USB\VID_303A&PID_1001\OFFLINE","USB · Mock {0}")];},watch:false,
+            readNetworks:_=>{networkReads++;return Task.FromResult(new[]{new Tab5Service.SavedWifiNetwork("Mock SSID {0}","Mock label {1}",true,true)});});
+        var fonts=new[]{(Control)form}.Concat(Children(form)).Select(c=>(Control:c,Font:c.Font)).ToArray();
+        form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(1.75f,1.75f));
+        foreach(var (control,font) in fonts)control.Font=new Font(font.FontFamily,font.Size*1.75f,font.Style);
+        // Replay the Work receipt's actual 175% client pixels; this runner is
+        // still 96 DPI, so the result is explicitly not physical-DPI evidence.
+        form.MinimumSize=Size.Empty;form.ClientSize=new(942,808);
+        form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();Pump();
+        var viewport=(FlowLayoutPanel)form.Controls.Find("connection-wifi-viewport",true).Single();
+        var buttons=new[]{"wifi-save-connect","wifi-save-label"}.Select(n=>(Button)form.Controls.Find(n,true).Single()).ToArray();
+        var draft=Draft(form);var handle=form.Handle;int initialDiscovery=discoveryReads,initialNetworks=networkReads;
+        var observations=new List<object>();
+        foreach(var button in buttons)for(int step=0;step<4;step++) {
+            viewport.AutoScrollPosition=Point.Empty;Pump();
+            if(step==0)viewport.ScrollControlIntoView(button);
+            if(step==1)viewport.ScrollControlIntoView(button.Parent!);
+            if(step==2)viewport.AutoScrollPosition=new(0,int.MaxValue);
+            if(step==3){form.ActiveControl=button;viewport.AutoScrollPosition=new(0,int.MaxValue);}
+            Pump();
+            var rect=button.RectangleToScreen(button.ClientRectangle);
+            var chain=Parents(button).Select(p=>new{kind=p.GetType().Name,p.Name,clip=p.RectangleToScreen(p.ClientRectangle)}).ToArray();
+            bool full=chain.All(p=>p.clip.Contains(rect));
+            observations.Add(new{button=button.Name,step,full,rect,chain,viewport.ClientSize,viewport.AutoScrollPosition,viewport.AutoScrollMinSize,maximum=viewport.VerticalScroll.Maximum,largeChange=viewport.VerticalScroll.LargeChange,horizontal=viewport.HorizontalScroll.Visible});
+            File.WriteAllText(Path.Combine(directory,"wifi-viewport-replay.json"),JsonSerializer.Serialize(new{reportedClient=new Size(942,808),runnerDpi=form.DeviceDpi,syntheticScale=1.75,observations},new JsonSerializerOptions{WriteIndented=true}));
+            Console.WriteLine("DESKTOP_UI_WIFI_VIEWPORT_MEASURE "+JsonSerializer.Serialize(observations[^1]));
+            Capture(form,Path.Combine(directory,"en-wifi-viewport-"+button.Name+"-step-"+step+"-synthetic-1.75.png"));
+            Require(full,"Wi-Fi save action clipped after safe scroll strategy "+step+": "+button.Name+" "+rect);
+            Require(!viewport.HorizontalScroll.Visible,"Wi-Fi page has an unnecessary horizontal scrollbar");
+        }
+        Require(form.ClientSize==new Size(942,808)&&form.Handle==handle&&Draft(form)==draft,"Wi-Fi viewport replay changed size, identity, draft or selection");
+        Require(actions==0&&discoveryReads==initialDiscovery&&networkReads==initialNetworks&&!File.Exists(pairFile),"Wi-Fi scrolling performed a business action, extra read or pairing write");
+        form.Close();Console.WriteLine("DESKTOP_UI_WIFI_VIEWPORT_OK work_client_942x808 two_save_buttons four_scroll_strategies full_ancestor_bounds no_horizontal_scroll zero_actions_no_extra_reads synthetic_1.75_not_monitor_dpi");
+        static void Pump(){for(int i=0;i<12;i++)Application.DoEvents();}
+        static IEnumerable<Control> Parents(Control control){for(var p=control.Parent;p is not null;p=p.Parent)yield return p;}
     }
     private sealed class OfflineCatalog:HttpMessageHandler {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("[]")});
