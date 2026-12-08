@@ -55,26 +55,26 @@ internal sealed class ConfigurationBackupForm : Form
     private readonly DataGridView _grid = new() { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
         RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
         ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize, AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells };
-    private readonly Button _apply = new() { Text = "恢复所选", Enabled = false };
-    private readonly Label _selection = new() { AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = SettingsWindow.Muted };
-    private ConfigurationArchive? _archive;
+    private readonly Button _apply = UiText.Localize(new Button() { Text = "恢复所选", Enabled = false },"backup.restore");
+    private readonly Label _selection = new Label() { AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = SettingsWindow.Muted };
+    private ConfigurationArchive? _archive, _currentArchive;
     private Size _homeSize, _homeMinimum;
 
     internal ConfigurationBackupForm(Action restored)
     {
         _restored = restored;
-        Text = "AI-bot · 配置迁移";
+        UiText.SetText(this,"backup.window");
         Font = SettingsWindow.BodyFont();
         AutoScaleDimensions = new(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new(600, 290);
         MinimumSize = SizeFromClientSize(new(460, 230));
         _home.ColumnStyles.Add(new(SizeType.Percent, 100));
-        _home.Controls.Add(SettingsWindow.Title("备份与恢复"));
-        _home.Controls.Add(new Label { Text = "可迁移显示设置、自选股票和生日。", AutoSize = true,
-            ForeColor = SettingsWindow.Muted, Margin = new(0, 0, 0, 16) });
-        AddChoice("备份这台电脑", "把当前配置保存为文件。", "导出备份…", Export);
-        AddChoice("从备份恢复", "勾选要恢复的配置。", "打开备份…", ChooseBackup);
+        _home.Controls.Add(UiText.Localize(SettingsWindow.Title(UiText.Get("backup.heading")),"backup.heading"));
+        _home.Controls.Add(UiText.Localize(new Label { Text = "可迁移显示设置、自选股票和生日。", AutoSize = true,
+            ForeColor = SettingsWindow.Muted, Margin = new(0, 0, 0, 16) },"backup.subtitle"));
+        AddChoice("backup.export_title", "backup.export_note", "backup.export", Export);
+        AddChoice("backup.open_title", "backup.open_note_windows", "backup.open", ChooseBackup);
         Controls.Add(_home);
         Controls.Add(_review);
 
@@ -82,20 +82,21 @@ internal sealed class ConfigurationBackupForm : Form
         _review.RowStyles.Add(new(SizeType.AutoSize));
         _review.RowStyles.Add(new(SizeType.Percent, 100));
         _review.RowStyles.Add(new(SizeType.AutoSize));
-        _review.Controls.Add(SettingsWindow.Title("选择要恢复的项目"), 0, 0);
+        _review.Controls.Add(UiText.Localize(SettingsWindow.Title(UiText.Get("backup.review")),"backup.review"), 0, 0);
         _grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-        _grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "选择", AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = UiText.Get("backup.select"), AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
             MinimumWidth = 72, SortMode = DataGridViewColumnSortMode.NotSortable });
-        foreach (string column in new[] { "项目", "当前值", "备份值" })
+        UiText.Column(_grid.Columns[0],"backup.select");
+        foreach (string column in new[] { "backup.item", "backup.current", "backup.saved_value" })
         {
-            var field = _grid.Columns[_grid.Columns.Add(column, column)];
-            field.ReadOnly = true;
+            var field = _grid.Columns[_grid.Columns.Add(column, UiText.Get(column))];
+            UiText.Column(field,column); field.ReadOnly = true;
             field.SortMode = DataGridViewColumnSortMode.NotSortable;
         }
         _review.Controls.Add(_grid, 0, 1);
         var footer = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new(0, 12, 0, 0) };
         footer.ColumnStyles.Add(new(SizeType.AutoSize)); footer.ColumnStyles.Add(new(SizeType.Percent, 100)); footer.ColumnStyles.Add(new(SizeType.AutoSize));
-        var back = new Button { Text = "返回" };
+        var back = UiText.Localize(new Button { Text = "返回" },"backup.back");
         SettingsWindow.StyleButton(back);
         SettingsWindow.StyleButton(_apply, true);
         footer.Controls.Add(back, 0, 0); footer.Controls.Add(_selection, 1, 0); footer.Controls.Add(_apply, 2, 0);
@@ -105,6 +106,7 @@ internal sealed class ConfigurationBackupForm : Form
         back.Click += (_, _) => { ShowHome(); };
         _apply.Click += (_, _) => Restore();
         Shown += (_, _) => { if (_archive is null) ClientSize = new(ClientSize.Width, _home.GetPreferredSize(new(ClientSize.Width, 0)).Height); };
+        UiText.SetText(_apply,"backup.restore"); UiText.Bind(this,target=>target.RelabelPreview(),"preview");
         SettingsWindow.FitScreen(this);
     }
 
@@ -113,9 +115,9 @@ internal sealed class ConfigurationBackupForm : Form
         var row = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 2,
             Padding = new(14, 10, 14, 10), Margin = new(0, 0, 0, 8), BackColor = SettingsWindow.Surface };
         row.ColumnStyles.Add(new(SizeType.Percent, 100)); row.ColumnStyles.Add(new(SizeType.AutoSize));
-        row.Controls.Add(new Label { Text = title, Font = SettingsWindow.SectionFont(), AutoSize = true }, 0, 0);
-        row.Controls.Add(new Label { Text = description, AutoSize = true, ForeColor = SettingsWindow.Muted, Dock = DockStyle.Fill }, 0, 1);
-        var button = new Button { Text = action, Anchor = AnchorStyles.Right };
+        row.Controls.Add(UiText.Localize(new Label { Font = SettingsWindow.SectionFont(), AutoSize = true },title), 0, 0);
+        row.Controls.Add(UiText.Localize(new Label { AutoSize = true, ForeColor = SettingsWindow.Muted, Dock = DockStyle.Fill },description), 0, 1);
+        var button = UiText.Localize(new Button { Anchor = AnchorStyles.Right },action);
         SettingsWindow.StyleButton(button);
         button.Click += handler;
         row.Controls.Add(button, 1, 0); row.SetRowSpan(button, 2);
@@ -124,28 +126,28 @@ internal sealed class ConfigurationBackupForm : Form
 
     private void Export(object? sender, EventArgs e)
     {
-        using var dialog = new SaveFileDialog { Filter = "配置备份 (*.json)|*.json", Title = "导出配置（包含生日姓名）",
+        using var dialog = new SaveFileDialog { Filter = UiText.Get("backup.filter"), Title = UiText.Get("backup.export_dialog"),
             FileName = $"AI-bot-settings-{DateTime.Now:yyyyMMdd-HHmmss}.json", OverwritePrompt = true };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        try { ConfigurationBackup.Export(dialog.FileName, ConfigurationBackup.Capture()); MessageBox.Show(this, "已保存备份文件。", "导出完成"); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "导出失败"); }
+        try { ConfigurationBackup.Export(dialog.FileName, ConfigurationBackup.Capture()); MessageBox.Show(this, "已保存备份文件。", UiText.Get("backup.export_done")); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, UiText.Get("backup.export_failed")); }
     }
 
     private void ChooseBackup(object? sender, EventArgs e)
     {
-        using var dialog = new OpenFileDialog { Filter = "配置备份 (*.json)|*.json" };
+        using var dialog = new OpenFileDialog { Filter = UiText.Get("backup.filter") };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         try { ShowBackup(ConfigurationBackup.Read(dialog.FileName), ConfigurationBackup.Capture()); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "打开备份失败"); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, UiText.Get("backup.open_failed")); }
     }
 
     internal void ShowBackup(ConfigurationArchive backup, ConfigurationArchive current)
     {
-        _archive = backup;
+        _archive = backup; _currentArchive = current;
         _grid.Rows.Clear();
         foreach (var pair in backup.Settings)
-            _grid.Rows[_grid.Rows.Add(false, ConfigurationBackup.Fields[pair.Key], DisplayValue(pair.Key, current.Settings.GetValueOrDefault(pair.Key, "")), DisplayValue(pair.Key, pair.Value))].Tag = pair.Key;
-        _grid.Rows[_grid.Rows.Add(false, "生日列表", Describe(current.Birthdays), Describe(backup.Birthdays))].Tag = "birthdays";
+            _grid.Rows[_grid.Rows.Add(false, FieldTitle(pair.Key), DisplayValue(pair.Key, current.Settings.GetValueOrDefault(pair.Key, "")), DisplayValue(pair.Key, pair.Value))].Tag = pair.Key;
+        _grid.Rows[_grid.Rows.Add(false, UiText.Get("backup.birthdays"), Describe(current.Birthdays), Describe(backup.Birthdays))].Tag = "birthdays";
         _homeSize = Size;
         _homeMinimum = MinimumSize;
         var area = Screen.FromControl(this).WorkingArea;
@@ -169,7 +171,7 @@ internal sealed class ConfigurationBackupForm : Form
     private void RefreshSelection()
     {
         int count = _grid.Rows.Cast<DataGridViewRow>().Count(row => row.Cells[0].Value is true);
-        _selection.Text = $"已选 {count} 项";
+        UiText.SetText(_selection,"backup.selected",count);
         _apply.Enabled = count > 0;
     }
 
@@ -182,13 +184,21 @@ internal sealed class ConfigurationBackupForm : Form
         try {
             string backup = ConfigurationBackup.Restore(_archive, keys.Where(k => k != "birthdays").ToArray(), keys.Contains("birthdays"));
             _restored();
-            MessageBox.Show(this, $"已恢复 {keys.Length} 项。原配置已备份到\n{backup}", "恢复完成");
+            MessageBox.Show(this, UiText.Format("backup.restored",keys.Length,backup), UiText.Get("backup.restore_done"));
             ShowHome();
-        } catch (Exception ex) { MessageBox.Show(this, ex.Message, "恢复失败"); }
+        } catch (Exception ex) { MessageBox.Show(this, ex.Message, UiText.Get("backup.restore_failed")); }
     }
 
     private static string DisplayValue(string key, string value) => key is "display_cycle_pages" or "stock_symbols" ? value.Replace(",", ", ") : value;
 
-    private static string Describe(Birthday[] values) => values.Length == 0 ? "无" : string.Join("；", values.Select(b =>
-        $"{b.Name} {b.Month}/{b.Day}{(b.Lunar ? " 农历" : "")}{(b.Leap ? " 闰月" : "")} 提前{b.RemindDays}天"));
+    private static string FieldTitle(string key) => key=="stock_symbols"?UiText.Get("backup.stock_symbols"):UiText.Format("backup.esp_field",UiText.Get("backup."+key));
+    private static string Describe(Birthday[] values) => values.Length==0?UiText.Get("backup.none"):string.Join("; ",values.Select(b=>UiText.Format("backup.birthday_description",b.Name,b.Month,b.Day,b.Lunar?UiText.Get("backup.lunar_suffix"):"",b.Leap?UiText.Get("backup.leap_suffix"):"",b.RemindDays)));
+    private void RelabelPreview() {
+        if(_archive is null || _currentArchive is null)return;
+        foreach(DataGridViewRow row in _grid.Rows) {
+            string key=(string)row.Tag!;
+            row.Cells[1].Value=key=="birthdays"?UiText.Get("backup.birthdays"):FieldTitle(key);
+            if(key=="birthdays") { row.Cells[2].Value=Describe(_currentArchive.Birthdays);row.Cells[3].Value=Describe(_archive.Birthdays); }
+        }
+    }
 }

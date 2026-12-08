@@ -63,4 +63,45 @@ final class DesktopUiLanguageTests: XCTestCase {
         XCTAssertTrue(guardState.hasChanges)
     }
 
+    func testPersistentDraftCheckIgnoresRuntimeDefaultsButDetectsRealWrites() throws {
+        let suite="AI-bot-persistent-ui-"+UUID().uuidString
+        let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { defaults.removePersistentDomain(forName:suite) }
+        defaults.set("原草稿 Draft {0}",forKey:"editor-setting")
+        let before=MacUiLanguageValidation.persistedEditorPreferences(defaults,suite:suite)
+        defaults.register(defaults:["METAL_UI_TEST_RUNTIME":1])
+        defaults.register(defaults:["METAL_UI_TEST_RUNTIME":2])
+        XCTAssertTrue(NSDictionary(dictionary:MacUiLanguageValidation.persistedEditorPreferences(defaults,suite:suite)).isEqual(to:before))
+        defaults.set("en",forKey:UiText.settingKey)
+        XCTAssertTrue(NSDictionary(dictionary:MacUiLanguageValidation.persistedEditorPreferences(defaults,suite:suite)).isEqual(to:before))
+        defaults.set("changed",forKey:"editor-setting")
+        XCTAssertFalse(NSDictionary(dictionary:MacUiLanguageValidation.persistedEditorPreferences(defaults,suite:suite)).isEqual(to:before))
+    }
+
+    @MainActor func testNotificationOutcomeKeepsLegacyContractInEnglish() {
+        UiText.apply("en"); defer { UiText.apply("zh-CN") }
+        let options=MacNotificationOptions(), now=Date()
+        let code=MacNotifications.outcomeCode(kind:"attention",options:options,at:now,last:nil,onDevice:false)
+        XCTAssertEqual(code,"requested")
+        XCTAssertEqual(MacNotifications.outcome(kind:"attention",options:options,at:now,last:nil,onDevice:false),"已请求通知")
+        XCTAssertEqual(UiText.get("notice."+code),"Notification requested")
+        let table=MacSettingsTable(keys:["birthday.reminder_column"])
+        XCTAssertEqual(table.table.tableColumns.first?.title,"Date / reminder")
+        XCTAssertEqual(table.table.tableColumns.first?.headerToolTip,"Date / reminder")
+    }
+
+    @MainActor func testVoiceDesktopPresentationLeavesRoutingAndRawDeviceNameAlone() throws {
+        UiText.apply("en"); defer { UiText.apply("zh-CN") }
+        let input=MacAudioInput(id:1,uid:"fixture",name:"DJI Original {0}{1}")
+        let environment=MacVoiceEnvironment(inputs:[input],defaultInput:1,doubaoInstalled:true,doubaoEnabled:true,doubaoRunning:true,cable:true,speechPermission:true,microphonePermission:true,localRecognition:true)
+        let value=MacVoiceSettings(provider:"local",source:.mac,input:"fixture",microphone:.device("fixture"))
+        XCTAssertEqual(environment.expectedInput(for:value),"DJI microphone (DJI Original {0}{1})")
+        XCTAssertEqual(try value.route(requested:"mac",inputs:[input],defaultInput:1).input?.uid,"fixture")
+        let invalid=MacVoiceSettings(provider:"local",source:.mac,input:"",microphone:.invalid)
+        XCTAssertEqual(environment.issue(for:invalid),UiText.get("voice.route_invalid"))
+        XCTAssertEqual(MacVoiceRouteFailure.invalid.localizedDescription,UiText.get("voice.route_invalid",language:"zh-CN"))
+        let voice=MacTab5Voice(enabled:{ false },backend:.init(start:{ _,_ in },feed:{ _ in },finish:{},cancel:{}))
+        XCTAssertEqual(voice.microphoneStatus,"尚未启用")
+        XCTAssertEqual(voice.microphoneUiStatus,"Not enabled")
+    }
 }

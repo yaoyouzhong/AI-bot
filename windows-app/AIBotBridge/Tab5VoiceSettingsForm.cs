@@ -16,13 +16,13 @@ internal sealed record Tab5VoiceEnvironment(Tab5AudioDevice[] Inputs,Tab5AudioDe
         WindowsRecognizer is null?UiText.Get("voice.windows_recognizer_missing"):UiText.Get("voice.windows_recognizer_ready"):ServiceStatus;
     internal string ExpectedInput(string selected,string provider){
         var route=Tab5VoiceAudio.Inspect(Inputs,Outputs,selected);
-        return route.SelectedMissing||provider!="windows"&&!route.Ready?route.Message:Tab5VoiceAudio.SelectInput(Inputs,selected)?.Name??UiText.Get("voice.tab5_mic");
+        return route.SelectedMissing||provider!="windows"&&!route.Ready?route.DisplayMessage:Tab5VoiceAudio.SelectInput(Inputs,selected)?.Name??UiText.Get("voice.tab5_mic");
     }
     internal string? Issue(string selected,string provider="doubao") {
         if(provider is not ("doubao" or "windows"))return UiText.Get("voice.invalid_provider");
         var route=Tab5VoiceAudio.Inspect(Inputs,Outputs,selected);
-        if(provider=="windows")return WindowsRecognizer is null?ServiceStatusFor(provider):route.SelectedMissing?route.Message:null;
-        return !route.Ready?route.Message:DoubaoInstalled==false?ServiceStatus:null;
+        if(provider=="windows")return WindowsRecognizer is null?ServiceStatusFor(provider):route.SelectedMissing?route.DisplayMessage:null;
+        return !route.Ready?route.DisplayMessage:DoubaoInstalled==false?ServiceStatus:null;
     }
 }
 

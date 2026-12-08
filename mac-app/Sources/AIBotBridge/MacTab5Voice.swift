@@ -125,6 +125,19 @@ final class MacTab5Voice {
     // Installed before the service accepts requests; the UI owner dispatches to main.
     var onPermissionRepair: (([MacPermissionSetup.Step]) -> Void)?
     var isEnabled: Bool { enabled() }
+    // Desktop presentation only. The protocol and original diagnostics remain unchanged.
+    var microphoneUiStatus: String {
+        lock.lock(); defer { lock.unlock() }
+        guard enabled() else { return UiText.get("voice.capture_disabled") }
+        switch state {
+        case "recording": return backend.ready() ? UiText.format("voice.capturing",source == "tab5" ? UiText.get("voice.tab5_mic") : captureName) : UiText.get("voice.preparing")
+        case "recognizing": return UiText.get("voice.recognizing")
+        case "review": return UiText.format("voice.captured",source == "tab5" ? UiText.get("voice.tab5_mic") : captureName)
+        case "cancelled": return UiText.get("voice.cancelled")
+        case "error": return message
+        default: return UiText.get("voice.waiting")
+        }
+    }
     var microphoneStatus: String {
         lock.lock(); defer { lock.unlock() }
         guard enabled() else { return "尚未启用" }

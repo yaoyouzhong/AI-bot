@@ -140,10 +140,10 @@ sealed partial class DomesticQuotaAuthForm
         public void Dispose() => Value.DisposeBrowser();
     }
 
-    readonly ComboBox _productChoice = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, AccessibleName = "统计内容" };
-    readonly Label _xiaomiSourceLabel = new() { Text = "额度来源", AutoSize = true, Margin = new Padding(12, 5, 8, 0), Visible = false };
-    readonly ComboBox _xiaomiSource = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 128, AccessibleName = "小米额度来源", Visible = false };
-    readonly Label _planSummary = new() { AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 8, 0, 0) };
+    readonly UiTextComboBox _productChoice = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, AccessibleName = UiText.Get("accounts.content") };
+    readonly Label _xiaomiSourceLabel = UiText.Localize(new Label() { Text = UiText.Get("accounts.source"), AutoSize = true, Margin = new Padding(12, 5, 8, 0), Visible = false },"accounts.source");
+    readonly UiTextComboBox _xiaomiSource = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 128, AccessibleName = "小米额度来源", Visible = false };
+    readonly Label _planSummary = new Label() { AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 8, 0, 0) };
     FlowLayoutPanel? _productRow;
     int _planCaptureGeneration = -1;
     bool _configuringProduct;
@@ -151,9 +151,9 @@ sealed partial class DomesticQuotaAuthForm
     void InitializePlanControls(TableLayoutPanel header)
     {
         _productRow = new() { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 8, 0, 0) };
-        _productRow.Controls.Add(new Label { Text = "统计内容", AutoSize = true, Margin = new Padding(0, 5, 12, 0) });
+        _productRow.Controls.Add(UiText.Localize(new Label { Text = UiText.Get("accounts.content"), AutoSize = true, Margin = new Padding(0, 5, 12, 0) },"accounts.content"));
         _productRow.Controls.Add(_productChoice);
-        _xiaomiSource.Items.AddRange(["网页登录", "官方 API"]);
+        UiText.Options(_xiaomiSource,"accounts.web","accounts.api"); UiText.Bind(_productChoice,target=>target.Relabel(),"options");
         _productRow.Controls.Add(_xiaomiSourceLabel);
         _productRow.Controls.Add(_xiaomiSource);
         _xiaomiSource.SelectionChangeCommitted += async (_, _) =>
@@ -163,7 +163,7 @@ sealed partial class DomesticQuotaAuthForm
             catch (IOException)
             {
                 _xiaomiSource.SelectedIndex = _service.XiaomiUsesApi ? 1 : 0;
-                _status.Text = "未能保存额度来源，请重试。";
+                UiText.SetText(_status,"accounts.source_failed");
                 return;
             }
             await SelectProvider(ProviderById("xiaomi"));
@@ -196,21 +196,25 @@ sealed partial class DomesticQuotaAuthForm
             _xiaomiSourceLabel.Visible = _xiaomiSource.Visible = provider.Id == "xiaomi";
             _xiaomiSource.SelectedIndex = _service.XiaomiUsesApi ? 1 : 0;
             _miniMaxKeyPanel.Visible = _service.SupportsSelectedApi(provider.Id);
+            RelabelPlanText(provider);
+        }
+        finally { _configuringProduct = false; }
+    }
+
+    void RelabelPlanText(DomesticProviderDefinition provider) {
             if (provider.Id == "zhipu" && _service.SelectedIsPlan(provider.Id))
             {
-                _miniMaxApiKey.PlaceholderText = "智谱个人版 Coding Plan API Key；留空测试已保存 Key";
-                _providerState.Text = "个人版套餐可保存 Key 查询；团队版请登录对应的用量页。";
+                _miniMaxApiKey.PlaceholderText = UiText.Get("accounts.zhipu_key");
+                UiText.SetText(_providerState,"accounts.state_zhipu_plan");
             }
             else if (provider.Id == "xiaomi" && _service.XiaomiUsesApi)
             {
-                _miniMaxApiKey.PlaceholderText = "个人 Token Plan 的 tp- Key";
-                _providerState.Text = "使用个人版套餐专用 Key 查询 Credits。";
+                _miniMaxApiKey.PlaceholderText = UiText.Get("accounts.mimo_key");
+                UiText.SetText(_providerState,"accounts.state_mimo_api");
             }
             else if (_service.SelectedIsPlan(provider.Id) && provider.Id is not ("minimax" or "kimi"))
-                _providerState.Text = "登录官方套餐用量页读取已用比例；真实订阅账号待验证。";
+                UiText.SetText(_providerState,"accounts.state_plan");
             UpdatePlanSummary();
-        }
-        finally { _configuringProduct = false; }
     }
 
     void UpdatePlanSummary()
@@ -223,16 +227,16 @@ sealed partial class DomesticQuotaAuthForm
         {
             _planSummary.Text = plan switch
             {
-                null => "此 Key 尚无 API 额度记录。",
-                { PlanPercent: null } => "上个 API 周期已结束，请刷新额度。",
-                _ => CodingPlanPage.Summary(plan)
+                null => UiText.Get("accounts.no_api"),
+                { PlanPercent: null } => UiText.Get("accounts.api_ended"),
+                _ => CodingPlanPage.UiSummary(plan)
                     + (_service.RefreshHealth.Failed("xiaomi") || DateTimeOffset.UtcNow - plan.UpdatedAt > TimeSpan.FromMinutes(6)
-                        ? " 缓存数据，等待更新。" : "")
+                        ? UiText.Get("accounts.cached") : "")
             };
             return;
         }
-        _planSummary.Text = CodingPlanPage.Summary(plan)
-            + (plan != null && (_service.RefreshHealth.Failed(_activeProvider.Id) || DateTimeOffset.UtcNow - plan.UpdatedAt > TimeSpan.FromMinutes(6)) ? " 缓存数据，等待更新。" : "");
+        _planSummary.Text = CodingPlanPage.UiSummary(plan)
+            + (plan != null && (_service.RefreshHealth.Failed(_activeProvider.Id) || DateTimeOffset.UtcNow - plan.UpdatedAt > TimeSpan.FromMinutes(6)) ? UiText.Get("accounts.cached") : "");
     }
 
     async Task CapturePlanPage(int generation)
@@ -260,7 +264,7 @@ sealed partial class DomesticQuotaAuthForm
                 _service.SetPlan(provider, product, value);
                 _capturedForNavigation = true;
                 UpdatePlanSummary();
-                _status.Text = "已取得 " + value.Plan + " 套餐用量并缓存。";
+                UiText.SetText(_status,UiText.Message("accounts.plan_cached",value.Plan));
                 await PersistLoginCookies(_activeProvider.Url);
                 if (_backgroundRefresh) Hide();
                 return;
@@ -271,7 +275,7 @@ sealed partial class DomesticQuotaAuthForm
         if (generation == _navigationGeneration && !IsDisposed)
         {
             _service.ReportWebFailure(provider, "尚未识别套餐用量；请登录并打开已订阅套餐的用量页。已保留缓存。", !_backgroundRefresh);
-            _status.Text = "尚未识别套餐用量；请打开套餐用量页，点击刷新额度重试。真实账号适配待验证。";
+            UiText.SetText(_status,"accounts.plan_unrecognized");
             UpdatePlanSummary();
         }
     }

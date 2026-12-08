@@ -48,9 +48,13 @@ extension MacSettingsControls {
 }
 
 extension MacSettingsTable {
-    convenience init(keys: [String], minimumHeight: CGFloat = 180) {
+    convenience init(keys: [String], headerHints: [String]? = nil, minimumHeight: CGFloat = 180) {
         self.init(keys.map { UiText.get($0) }, minimumHeight: minimumHeight)
-        for (column, key) in zip(table.tableColumns, keys) { UiText.bind(column) { $0.title = UiText.get(key) } }
+        for (index, pair) in zip(table.tableColumns, keys).enumerated() {
+            let (column, key) = pair
+            let hint = headerHints.flatMap { $0.indices.contains(index) ? $0[index] : nil } ?? key
+            UiText.bind(column) { $0.title = UiText.get(key); $0.headerToolTip = UiText.get(hint) }
+        }
     }
     // Language refresh must never re-enter an editor's row-selection handler.
     func translatedRows(_ values: [[String]]) {

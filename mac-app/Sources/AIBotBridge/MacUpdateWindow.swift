@@ -111,15 +111,16 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         var firmware: String? = nil
     }
     private let tab5: MacTab5Service?, registry: MacDeviceRegistry
+    private let defaults: UserDefaults
     private let espConnection: () -> ESPConnection
     private let upgradeTools: () throws -> Void
     private let espTools: (URL, String, String?) throws -> Void
     private let installDesktop: (URL, String) throws -> Void
     static let galleryID = "gallery"
-    private let table = MacSettingsTable(["更新项","当前版本 / 安装","最新发布","状态"], minimumHeight: 162), detail = MacUpdateNotesView(), status = MacBridgeSettingsStyle.note("")
+    private let table = MacSettingsTable(keys:["updates.item","updates.current","updates.latest","updates.state"], minimumHeight: 162), detail = MacUpdateNotesView(), status = MacBridgeSettingsStyle.note("")
     private var releases: [String:MacComponentRelease] = [:], operation: Task<Void,Never>?
     private let components = ["bridge","esp8266","tab5", MacUpdateWindow.galleryID]
-    private let componentNames = ["bridge":"Mac 桥接","esp8266":"ESP8266 小屏","tab5":"M5Stack TAB5"]
+    private let componentNames = ["bridge":UiText.get("updates.bridge_mac"),"esp8266":UiText.get("updates.esp"),"tab5":UiText.get("updates.tab5")]
     private var displayedComponents: [String] = []
     private var checked = false, focusAvailableAfterCheck = false
     private var galleryReleases: [String: MacGalleryRelease] = [:]
@@ -186,19 +187,19 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private(set) var busy = false
     private var canCancel = false
     static let automaticKey = "bridge_automatic_updates"
-    private let automatic = NSButton(checkboxWithTitle:"自动检查并提醒",target:nil,action:nil), progress = NSProgressIndicator()
+    private let automatic = UiText.checkbox("updates.automatic"), progress = NSProgressIndicator()
     private let downloadPackage: (MacGalleryRelease, @escaping (Double) -> Void) async throws -> URL
     private var automaticTimer: Timer?, rowTimer: Timer?
     private var downloadButton: MacSettingsButton!, cancelButton: MacSettingsButton!, checkButton: MacSettingsButton!
     private let requirement = MacBridgeSettingsStyle.note("")
-    init(tab5: MacTab5Service?, registry: MacDeviceRegistry = .shared,
+    init(tab5: MacTab5Service?, registry: MacDeviceRegistry = .shared, defaults: UserDefaults = .standard,
          espConnection: @escaping () -> ESPConnection = { .init() },
          upgradeTools: @escaping () throws -> Void, espTools: @escaping (URL, String, String?) throws -> Void,
          installDesktop: @escaping (URL, String) throws -> Void,
          now: @escaping () -> Date = Date.init,
          catalogPage: ((Int) async throws -> Data)? = nil,
          downloadPackage: ((MacGalleryRelease, @escaping (Double) -> Void) async throws -> URL)? = nil) {
-        self.tab5 = tab5; self.registry = registry; self.espConnection = espConnection
+        self.tab5 = tab5; self.registry = registry; self.defaults = defaults; self.espConnection = espConnection
         self.upgradeTools = upgradeTools; self.espTools = espTools; self.installDesktop = installDesktop; self.catalogPage = catalogPage
         self.now = now
         if let downloadPackage { self.downloadPackage = downloadPackage }
@@ -210,22 +211,22 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         }
         let configuration = URLSessionConfiguration.ephemeral; configuration.timeoutIntervalForRequest = 30; configuration.timeoutIntervalForResource = 600
         session = URLSession(configuration:configuration,delegate:MacUpdateRedirects(),delegateQueue:nil)
-        super.init(window:MacBridgeSettingsStyle.window("软件固件",width:800,height:640,minimumHeight:570)); window?.delegate = self
-        let page = MacBridgeSettingsPage(); page.stack.spacing = 10; page.heading("软件固件")
-        automatic.state = UserDefaults.standard.bool(forKey:Self.automaticKey) ? .on:.off; automatic.target = self; automatic.action = #selector(changeAutomatic)
-        checkButton = MacSettingsButton("检查更新") { [weak self] in self?.check(.manual) }
+        super.init(window:MacBridgeSettingsStyle.window(UiText.text("updates.title"),width:800,height:640,minimumHeight:570)); window?.delegate = self
+        let page = MacBridgeSettingsPage(); page.stack.spacing = 10; page.heading(UiText.text("updates.title"))
+        automatic.state = self.defaults.bool(forKey:Self.automaticKey) ? .on:.off; automatic.target = self; automatic.action = #selector(changeAutomatic)
+        checkButton = MacSettingsButton(UiText.text("updates.check")) { [weak self] in self?.check(.manual) }
         page.add(MacBridgeSettingsStyle.row([checkButton,automatic])); page.add(table)
         table.table.rowHeight = 32
         table.table.headerView = MacUpdateTableHeader(frame: NSRect(x: 0, y: 0, width: 0, height: 26))
         table.heightAnchor.constraint(equalToConstant:162).isActive = true
         progress.isIndeterminate = false; progress.maxValue = 100; progress.isHidden = true; page.add(progress)
-        page.section("所选更新说明"); page.add(detail); page.add(requirement)
-        downloadButton = MacSettingsButton("一键升级") { [weak self] in self?.download() }
+        page.section(UiText.text("updates.selected_notes")); page.add(detail); page.add(requirement)
+        downloadButton = MacSettingsButton(UiText.text("updates.upgrade")) { [weak self] in self?.download() }
         downloadButton.bezelColor = .controlAccentColor
-        cancelButton = MacSettingsButton("取消下载") { [weak self] in self?.operation?.cancel() }
-        let downloads = MacSettingsButton("完整下载与安装说明") { NSWorkspace.shared.open(URL(string:"https://github.com/yaoyouzhong/AI-bot/blob/main/DOWNLOADS.md")!) }
+        cancelButton = MacSettingsButton(UiText.text("updates.cancel")) { [weak self] in self?.operation?.cancel() }
+        let downloads = MacSettingsButton(UiText.text("updates.downloads")) { NSWorkspace.shared.open(URL(string:"https://github.com/yaoyouzhong/AI-bot/blob/main/DOWNLOADS.md")!) }
         window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[downloadButton,cancelButton,downloads])
-        table.selected = { [weak self] _ in self?.selection() }; refreshRows()
+        table.selected = { [weak self] _ in self?.selection() }; UiText.bind(self,slot:"rows") { $0.refreshRows() }
         rowTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             guard let self, self.window?.isVisible == true, !self.busy else { return }
             self.refreshRows()
@@ -243,11 +244,11 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     func startAutomaticChecks() {
         guard automaticTimer == nil else { return }
         automaticTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            if UserDefaults.standard.bool(forKey: Self.automaticKey) { self?.check(.background) }
+            if self?.defaults.bool(forKey: Self.automaticKey) == true { self?.check(.background) }
         }
     }
     @objc private func changeAutomatic() {
-        UserDefaults.standard.set(automatic.state == .on,forKey:Self.automaticKey)
+        self.defaults.set(automatic.state == .on,forKey:Self.automaticKey)
         if automatic.state == .on { UNUserNotificationCenter.current().requestAuthorization(options:[.alert]) { _,_ in } }
     }
     private func controls() {
@@ -257,29 +258,29 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         let legacy = key == "esp8266" && esp.port != nil && esp.firmware == nil
         let release = releases[key]
         let available = availableComponents.contains(key)
-        downloadButton?.title = gallery ? "管理图库…" : legacy ? "手动准备小屏升级" : "一键升级"
+        downloadButton?.title = gallery ? UiText.get("updates.manage_gallery") : legacy ? UiText.get("updates.legacy_prepare") : UiText.get("updates.upgrade")
         downloadButton?.isHidden = !gallery && !available && !legacy
         downloadButton?.isEnabled = !busy && (gallery ? tab5 != nil :
             release?.checksum != nil && isEnabled(key) && (key != "esp8266" || esp.port != nil) &&
             (available || legacy) && (key != "tab5" || tab5?.bootTransport != nil || tab5?.usbActive == true))
         cancelButton?.isHidden = !canCancel
-        cancelButton?.title = progress.isHidden ? "取消检查" : "取消下载"
+        cancelButton?.title = progress.isHidden ? UiText.get("updates.cancel_check") : UiText.get("updates.cancel")
         automatic.isEnabled = !busy; checkButton?.isEnabled = !busy
-        requirement.stringValue = gallery ? "" : legacy ? "无法比较旧固件版本。请在刷机窗口确认目标后开始。" :
-            !available ? "" : key == "bridge" ? "下载安装包并校验，确认后才会安装并重新打开 AI-bot。" :
-            key == "tab5" ? "校验后向 TAB5 发送升级请求。请连接 USB 或 Wi-Fi，并保持供电。" :
-            "通过 USB 升级，写入前自动备份。请保持连接和供电。"
+        requirement.stringValue = gallery ? "" : legacy ? UiText.get("updates.legacy_note_mac") :
+            !available ? "" : key == "bridge" ? UiText.get("updates.bridge_note_mac") :
+            key == "tab5" ? UiText.get("updates.tab5_note_mac") :
+            UiText.get("updates.esp_note")
         requirement.isHidden = requirement.stringValue.isEmpty
     }
-    func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { status.stringValue = canCancel ? "操作进行中，请先取消或等待完成。" : "正在准备安装，请等待完成。" }; return !busy }
+    func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text(canCancel ? "updates.busy":"updates.preparing_install")) }; return !busy }
     private func current(_ key: String) -> String {
         switch key {
-        case "bridge": return Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "开发版"
-        case "tab5": return tab5?.connectionStatus.firmware ?? "待连接"
+        case "bridge": return Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? UiText.get("updates.development")
+        case "tab5": return tab5?.connectionStatus.firmware ?? UiText.get("updates.waiting_device")
         default:
             let esp = espConnection()
-            if let version = esp.firmware { return MacReleaseCatalog.version(version) == nil ? "版本上报无效" : version }
-            return esp.port != nil ? "旧固件未上报" : "连接设备后查看"
+            if let version = esp.firmware { return MacReleaseCatalog.version(version) == nil ? UiText.get("updates.invalid_version") : version }
+            return esp.port != nil ? UiText.get("updates.legacy_version") : UiText.get("updates.connect_version")
         }
     }
     func windowDidBecomeKey(_ notification: Notification) { if !busy { refreshRows() } }
@@ -295,17 +296,17 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         let ordered = available + components.filter { !available.contains($0) }
         let rows = ordered.map { key in
             if key == Self.galleryID {
-                return ["屏保图库", gallery.installed > 0 ? "已安装 \(gallery.installed) 套" : "未安装",
-                        gallery.updates.isEmpty ? (checked ? "—" : "待查询") : "\(gallery.updates.count) 套新版",
-                        gallery.updates.isEmpty ? (checked ? "可管理" : "待检查") : "有更新"]
+                return [UiText.get("updates.gallery"), gallery.installed > 0 ? UiText.format("updates.installed",gallery.installed) : UiText.get("updates.not_installed"),
+                        gallery.updates.isEmpty ? (checked ? "—" : UiText.get("updates.query")) : UiText.format("updates.new_packs",gallery.updates.count),
+                        gallery.updates.isEmpty ? (checked ? UiText.get("updates.manageable") : UiText.get("updates.unchecked")) : UiText.get("updates.available_status")]
             }
-            return [componentNames[key] ?? key, current(key), releases[key]?.version ?? "待查询",
-                    available.contains(key) ? "有更新" : releases[key] == nil ? (checked ? "暂无发布" : "待检查") : "—"]
+            return [UiText.get("updates."+(key=="bridge" ? "bridge_mac":key=="esp8266" ? "esp":"tab5")), current(key), releases[key]?.version ?? UiText.get("updates.query"),
+                    available.contains(key) ? UiText.get("updates.available_status") : releases[key] == nil ? (checked ? UiText.get("updates.no_release") : UiText.get("updates.unchecked")) : "—"]
         }
         let index = selected.flatMap { ordered.firstIndex(of: $0) } ?? 0
         if table.rows != rows || table.selectedRow != index {
             displayedComponents = ordered
-            table.rows = rows
+            table.translatedRows(rows)
             table.select(index)
             table.table.scrollRowToVisible(index)
         }
@@ -316,11 +317,11 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         guard let key = selectedComponent else { return }
         if key == Self.galleryID {
             let updates = galleryOverview().updates
-            detail.show(updates.isEmpty ? "查看名画和书法版本，或安装图库包。" : updates.joined(separator: "\n"))
+            detail.show(updates.isEmpty ? UiText.get("updates.gallery_note") : updates.joined(separator: "\n"))
         } else {
             if let release = releases[key] {
                 detail.show(MacUpdateNotes.selected(release.notes, component: key, version: release.version))
-            } else { detail.show(checked ? "暂无更新说明。" : "点击检查更新，读取正式发布的更新说明。") }
+            } else { detail.show(checked ? UiText.get("updates.no_notes") : UiText.get("updates.read_notes")) }
         }
         controls()
     }
@@ -335,7 +336,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     }
     private func check(_ trigger: MacUpdateCheckCadence.Trigger) {
         guard !busy, checkCadence.isDue(trigger, at: now()) else { return }
-        busy = true; canCancel = true; controls(); status.stringValue = "正在读取正式发布记录…"
+        busy = true; canCancel = true; controls(); UiText.set(status,UiText.text("updates.reading"))
         operation = Task { @MainActor [weak self] in
             guard let self else { return }
             defer {
@@ -367,26 +368,25 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                 refreshRows(select: focusAvailableAfterCheck ? firstAvailableItem : nil)
                 focusAvailableAfterCheck = false
                 status.stringValue = "已检查更新。"
-                if catalogPage == nil, UserDefaults.standard.bool(forKey: Self.automaticKey), Bundle.main.bundleIdentifier != nil {
+                if catalogPage == nil, self.defaults.bool(forKey: Self.automaticKey), Bundle.main.bundleIdentifier != nil {
                     for component in availableComponents {
                         guard let release = result[component] else { continue }
                         let key = "update_notified_" + component
-                        guard UserDefaults.standard.string(forKey: key) != release.version else { continue }
+                        guard self.defaults.string(forKey: key) != release.version else { continue }
                         let notice = UNMutableNotificationContent()
                         notice.title = "AI-bot 有可用更新"
                         notice.body = "\(componentNames[component] ?? component)：\(current(component)) → \(release.version)。点击查看更新。"
                         UNUserNotificationCenter.current().add(.init(identifier: key, content: notice, trigger: nil)) { error in
-                            if error == nil { UserDefaults.standard.set(release.version, forKey: key) }
+                            if error == nil { self.defaults.set(release.version, forKey: key) }
                         }
                     }
                 }
             } catch {
                 if Task.isCancelled || error is CancellationError {
-                    status.stringValue = "已取消检查更新。"
+                    UiText.set(status,UiText.text("updates.check_cancelled"))
                 } else {
                     checkCadence.record(at: now(), succeeded: false)
-                    let message = checked ? "检查未完成，保留上次结果：" : "检查未完成："
-                    status.stringValue = message + error.localizedDescription
+                    UiText.set(status,UiText.text(checked ? "updates.check_incomplete":"updates.check_failed",error.localizedDescription))
                 }
             }
         }
@@ -399,11 +399,11 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         let device = registry.device(key), pair = tab5?.currentPairing?.deviceId
         let legacy = key == "esp8266" && esp.firmware == nil && esp.port != nil
         guard availableComponents.contains(key) || legacy else { return }
-        guard release.asset.size <= 256 * 1024 * 1024 else { status.stringValue = "发布包超过下载限制。"; return }
+        guard release.asset.size <= 256 * 1024 * 1024 else { UiText.set(status,UiText.text("updates.too_large")); return }
         if key == "esp8266" && esp.port == nil { return }
         if key == "tab5" && (pair == nil || (tab5?.bootTransport == nil && tab5?.usbActive != true)) { return }
         busy = true; canCancel = true; progress.isHidden = false; progress.doubleValue = 0; controls()
-        status.stringValue = "正在下载并校验 \(componentNames[key] ?? key) 的更新…"
+        UiText.set(status,UiText.text("updates.downloading",UiText.get("updates."+(key=="bridge" ? "bridge_mac":key=="esp8266" ? "esp":"tab5"))))
         operation = Task { @MainActor [weak self] in
             guard let self else { return }
             defer { busy = false; canCancel = false; progress.isHidden = true; refreshRows() }
@@ -414,18 +414,18 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                 }
                 try Task.checkCancellation()
                 canCancel = false; controls()
-                status.stringValue = "下载校验通过，正在检查安装包…"
+                UiText.set(status,UiText.text("updates.package_check"))
                 if key == "bridge" {
                     let prepared = try await Task.detached {
                         try MacDesktopUpdate.prepare(path, replacing: Bundle.main.bundleURL, version: release.version)
                     }.value
                     let app = prepared.app
                     progress.isHidden = true
-                    status.stringValue = "安装包已校验，等待确认安装。"
+                    UiText.set(status,UiText.text("updates.verified"))
                     let confirmed = await confirmDesktopInstall(current: version, target: release.version, signing: prepared.signing)
                     guard confirmed, !Task.isCancelled else {
                         try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
-                        status.stringValue = "已保留安装包，可稍后安装。"
+                        UiText.set(status,UiText.text("updates.retained"))
                         return
                     }
                     busy = false
@@ -457,8 +457,8 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                     try tab5.firmwareControl.select(image)
                     if MacReleaseCatalog.version(version)?.lexicographicallyPrecedes([0, 2, 190]) == false {
                         try tab5.requestUpgrade()
-                        status.stringValue = "已向 TAB5 发送升级请求，等待设备保存草稿并响应。"
-                    } else { status.stringValue = "已提供固件。请在 TAB5 的「设置 → 固件升级」确认。" }
+                        UiText.set(status,UiText.text("updates.tab5_wait"))
+                    } else { UiText.set(status,UiText.text("updates.tab5_provided")) }
                 } else if key == "esp8266", let port = esp.port {
                     try await Task.detached {
                         let archive = try MacTab5Archive(path, maximumSize: 256 * 1024 * 1024, allowNested: true)
@@ -476,19 +476,19 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                     let automatic = !legacy && esp.id != nil
                     if !automatic {
                         let confirm = NSAlert()
-                        confirm.messageText = legacy ? "小屏未上报当前版本" : "小屏未上报 USB 身份"
-                        confirm.informativeText = "请确认这台小屏和目标版本 \(release.version)。升级前会自动备份。"
-                        confirm.addButton(withTitle: "继续"); confirm.addButton(withTitle: "取消")
+                        confirm.messageText = legacy ? UiText.get("install.esp_version") : UiText.get("install.esp_identity")
+                        confirm.informativeText = UiText.format("install.esp_confirm",release.version)
+                        confirm.addButton(withTitle: UiText.get("install.continue")); confirm.addButton(withTitle: "取消")
                         guard confirm.runModal() == .alertFirstButtonReturn else { throw CancellationError() }
                         guard registry.device(key)?.id == device?.id, isEnabled(key), espConnection() == esp else {
                             throw MacTab5LocalError.invalid("USB 小屏已改变，请重新检查更新。")
                         }
                     }
                     try espTools(path, port, automatic ? esp.id : nil)
-                    status.stringValue = automatic ? "小屏升级已开始，正在准备完整备份。" : "固件已校验，请在刷机窗口开始。"
+                    UiText.set(status,UiText.text(automatic ? "updates.esp_started":"updates.esp_ready"))
                 }
             } catch {
-                status.stringValue = Task.isCancelled || error is CancellationError ? "操作已取消。已下载的部分会保留，可重试。" : "升级未继续：" + error.localizedDescription
+                UiText.set(status,UiText.text(Task.isCancelled || error is CancellationError ? "updates.cancelled_mac":"updates.failed_mac",error.localizedDescription))
             }
         }
     }
@@ -496,12 +496,12 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private func confirmDesktopInstall(current: String, target: String, signing: MacDesktopUpdate.SigningTransition) async -> Bool {
         guard let window, !Task.isCancelled else { return false }
         let alert = NSAlert()
-        alert.messageText = "安装新版 AI-bot？"
-        let restart = "当前版本 \(current) → 目标版本 \(target)\n安装时 AI-bot 会退出，完成后自动重新打开。"
-        let migration = "\n\n这次升级会切换到固定签名。重启后，macOS 可能需要你重新确认部分权限。"
+        alert.messageText = UiText.get("install.heading_mac")
+        let restart = UiText.format("install.restart",current,target)
+        let migration = UiText.get("install.migration")
         alert.informativeText = signing == .adoptingCertificate ? restart + migration : restart
-        alert.addButton(withTitle: "安装并重启")
-        alert.addButton(withTitle: "稍后").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: UiText.get("install.restart_button"))
+        alert.addButton(withTitle: UiText.get("install.later")).keyEquivalent = "\u{1b}"
         let response: NSApplication.ModalResponse = await withCheckedContinuation { continuation in
             alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
         }

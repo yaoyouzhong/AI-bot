@@ -74,21 +74,22 @@ internal static class UiLanguageSelfTest
             Check(localeSelectionEvents==0,"Relabeling an option fired a user selection event");
         }
         void CaptureEditors(string prefix){foreach(var form in extraEditors.Concat(new[]{pins})){form.PerformLayout();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,prefix+"-"+form.GetType().Name+".png"),ImageFormat.Png);}using var birthday=new Bitmap(editor.Width,editor.Height);editor.DrawToBitmap(birthday,new Rectangle(Point.Empty,editor.Size));birthday.Save(Path.Combine(directory,prefix+"-BirthdaySettingsForm.png"),ImageFormat.Png);}
-        Capture("zh-device-center");CaptureEditors("zh");
+        using var services=new UiLanguageServicesValidation(directory);
+        Capture("zh-device-center");CaptureEditors("zh");services.Capture("zh");
         control.Selector.SelectedIndex=1;Application.DoEvents();
         Check(UiText.Language=="en"&&center.Text=="AI-bot · Device Center","Selection did not update the actual device center immediately");
         Check(pages.SelectedTab==selected&&content.Text==before&&!content.IsDisposed,"Switch replaced the current page or content");
-        CheckEditor();CheckExtraEditors();
+        CheckEditor();CheckExtraEditors();services.CheckCurrent();
         Check(menu.Items[0].Text=="Device Center"&&menu.Items.Cast<ToolStripItem>().Any(i=>i.Text?.Contains("保存 / current device {1}")==true),"Menu or opaque device name changed incorrectly");
         Check(BridgeSettings.Load().Get(UiText.SettingKey)=="en","Fresh settings load did not retain the selection");
-        Capture("en-device-center");CaptureEditors("en");
+        Capture("en-device-center");CaptureEditors("en");services.Capture("en");
         using var failure=new UiLanguageControl(_=>(false,"simulated I/O"),"en");
         selected.Controls.Add(failure);failure.Selector.SelectedIndex=0;
         Check(UiText.Language=="en"&&failure.Selector.SelectedIndex==1&&failure.Receipt.Visible&&failure.Receipt.Text.StartsWith("Could not save",StringComparison.Ordinal),"Failed save applied a language or claimed success");
         selected.Controls.Remove(failure);
         control.Selector.SelectedIndex=0;
         Check(UiText.Language=="zh-CN"&&center.Text=="AI-bot · 设备中心"&&content.Text==before,"Switch back changed content");
-        CheckEditor();CheckExtraEditors();
+        CheckEditor();CheckExtraEditors();services.CheckCurrent();services.Cancel();
         void CheckEditor(){Check(editor.Handle==editorHandle,"Real editor window identity changed");Check(ReferenceEquals(Children(editor).OfType<TextBox>().Single(field=>field.Name=="birthday-name"),content),"Real editor field identity changed");Check(editor.EditFingerprint==fingerprint,"Real editor draft changed");Check(UnsavedChanges.HasChanges(editor),"Real editor dirty state was reset");}
         var confirm=UnsavedChanges.Confirm;bool cancelled=false;
         try{UnsavedChanges.Confirm=form=>{cancelled=ReferenceEquals(form,editor);return true;};((Button)editor.CancelButton!).PerformClick();}

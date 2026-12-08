@@ -22,8 +22,11 @@ class DesktopUiResources(unittest.TestCase):
             for path in (ROOT / directory).rglob("*"):
                 if path.suffix not in {".cs", ".swift"} or any(v in path.name for v in ["SelfTest", "Validation"]):
                     continue
-                for key in re.findall(r'UiText\.(?:Get|get|Format|format|text)\("([^"\n]+)"', path.read_text(encoding="utf-8-sig")):
-                    self.assertIn(key, entries, f"{path}: {key}")
+                for key in re.findall(r'UiText\.(?:Get|get|Format|format|text|Message)\("([^"\n]+)"', path.read_text(encoding="utf-8-sig")):
+                    # Computed keys use explicit namespaces and stable IDs. Native
+                    # tests exercise their actual enum/field combinations.
+                    known = key in entries or key.endswith(".") and any(value.startswith(key) for value in entries)
+                    self.assertTrue(known, f"{path}: unknown resource key or namespace {key}")
 
     def test_language_policy_has_no_content_lookup(self):
         entries = json.loads((ROOT / "resources/desktop-ui.json").read_text(encoding="utf-8"))["entries"]

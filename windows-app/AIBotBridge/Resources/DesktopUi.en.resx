@@ -6,6 +6,426 @@
   <resheader name="version">
     <value>2.0</value>
   </resheader>
+  <data xml:space="preserve" name="account_mode.baidu.balance">
+    <value>Baidu Cloud cash balance (AK/SK)</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.baidu.package">
+    <value>Model resource pack (AK/SK)</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.deepseek.api">
+    <value>DeepSeek balance API</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.deepseek.console">
+    <value>DeepSeek official console</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.deepseek.separate">
+    <value>Separate API balance / website usage</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.kimi.balance">
+    <value>Moonshot API balance</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.kimi.local">
+    <value>Local quota service</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.minimax.api">
+    <value>Plan API query</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.qwen.balance">
+    <value>Alibaba Cloud cash balance (AK/SK)</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.stepfun.api">
+    <value>Platform API balance</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.xiaomi.api">
+    <value>Official API</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.xiaomi.console">
+    <value>Website sign-in</value>
+  </data>
+  <data xml:space="preserve" name="account_mode.zhipu.console">
+    <value>API account balance</value>
+  </data>
+  <data xml:space="preserve" name="accounts.api">
+    <value>Official API</value>
+  </data>
+  <data xml:space="preserve" name="accounts.api_balance">
+    <value>API total balance: {0} {1} · {2}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.api_ended">
+    <value>The previous API period ended. Refresh quota.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.api_not_configured">
+    <value>API: not configured</value>
+  </data>
+  <data xml:space="preserve" name="accounts.api_only">
+    <value>Enter official API credentials above, then save and test. Automatic website capture is not enabled for this provider.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.api_settings">
+    <value>API settings</value>
+  </data>
+  <data xml:space="preserve" name="accounts.api_source">
+    <value>API source</value>
+  </data>
+  <data xml:space="preserve" name="accounts.auth_wait">
+    <value>Waiting for local authorization</value>
+  </data>
+  <data xml:space="preserve" name="accounts.available">
+    <value>Available</value>
+  </data>
+  <data xml:space="preserve" name="accounts.baidu_key">
+    <value>Access Key ID (AK); leave all three fields blank to test saved settings</value>
+  </data>
+  <data xml:space="preserve" name="accounts.balance">
+    <value>Balance {0} {1}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.cached">
+    <value> Cached data, waiting for an update.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.complete_baidu">
+    <value>Enter AK, SK and the resource pack ID, or leave all blank to test saved settings.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.configure_note">
+    <value>Enter and save API settings to apply. Existing successful data is kept.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.content">
+    <value>Collected data</value>
+  </data>
+  <data xml:space="preserve" name="accounts.credential_placeholder">
+    <value>API Key, Access Key or local service token</value>
+  </data>
+  <data xml:space="preserve" name="accounts.credentials_mac">
+    <value>Credentials (stored in Keychain)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.deepseek_key">
+    <value>DeepSeek API Key; leave blank to test the saved key</value>
+  </data>
+  <data xml:space="preserve" name="accounts.deepseek_no_key">
+    <value>No API Key configured. Using website total balance and usage.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.enter_key">
+    <value>Enter API credentials for the selected provider.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.enter_mimo">
+    <value>Enter the personal Token Plan tp- Key.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.enter_mimo_save">
+    <value>Enter the personal Token Plan tp- Key, then choose Save and test.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.five_hours">
+    <value>5 hours</value>
+  </data>
+  <data xml:space="preserve" name="accounts.glm_cached">
+    <value>Zhipu Coding Plan usage retrieved and cached.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.independent_sources">
+    <value>The device uses website balance and usage. API data is separate.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.key">
+    <value>API credentials</value>
+  </data>
+  <data xml:space="preserve" name="accounts.key_failed">
+    <value>Could not save API credentials. Check Windows Credential Manager.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.key_note">
+    <value>Credentials stay in Windows Credential Manager on this computer. Leave blank to test saved credentials.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.keychain_failed">
+    <value>Credentials not saved. Check Keychain authorization. Previous settings were kept.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.kimi_key">
+    <value>Local Kimi Code access token (not a Moonshot API Key)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.kimi_port">
+    <value>Local Kimi service port</value>
+  </data>
+  <data xml:space="preserve" name="accounts.kimi_port_mac">
+    <value>Local Kimi port</value>
+  </data>
+  <data xml:space="preserve" name="accounts.last_success">
+    <value>Last success: {0}{1}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.local_note">
+    <value>Claude/Codex use this computer’s authorization. Other models use official sources.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.mimo_api_note">
+    <value>The official API reads personal Token Plan quota without website sign-in.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.mimo_configure">
+    <value>Configure the personal Token Plan tp- Key, or refresh the saved key.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.mimo_key">
+    <value>Personal Token Plan tp- Key</value>
+  </data>
+  <data xml:space="preserve" name="accounts.mimo_querying">
+    <value>Querying official MiMo quota…</value>
+  </data>
+  <data xml:space="preserve" name="accounts.minimax_default_key">
+    <value>MiniMax Subscription Key / API Key; leave blank to test the saved key</value>
+  </data>
+  <data xml:space="preserve" name="accounts.minimax_key">
+    <value>MiniMax Token Plan Key; leave blank to test the saved key</value>
+  </data>
+  <data xml:space="preserve" name="accounts.minimax_saved">
+    <value>MiniMax Key saved. Background refresh prefers the official quota API.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.never_refreshed">
+    <value>Not refreshed yet</value>
+  </data>
+  <data xml:space="preserve" name="accounts.no_api">
+    <value>No API quota record for this key yet.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.no_api_mac">
+    <value>No API quota record for this key yet</value>
+  </data>
+  <data xml:space="preserve" name="accounts.no_data">
+    <value>No successful account data yet</value>
+  </data>
+  <data xml:space="preserve" name="accounts.not_connected">
+    <value>Not connected</value>
+  </data>
+  <data xml:space="preserve" name="accounts.official_data">
+    <value>Official account data</value>
+  </data>
+  <data xml:space="preserve" name="accounts.old_values">
+    <value> (refresh failed; previous values kept)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.open_browser">
+    <value>Open in browser</value>
+  </data>
+  <data xml:space="preserve" name="accounts.open_failed">
+    <value>Could not open the default browser.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.opened">
+    <value>Official console opened in the default browser.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.package">
+    <value>Qianfan resource pack ID (packageId)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.package_placeholder">
+    <value>Qianfan resource pack ID</value>
+  </data>
+  <data xml:space="preserve" name="accounts.package_product">
+    <value>Selected model resource pack</value>
+  </data>
+  <data xml:space="preserve" name="accounts.package_short">
+    <value>Resource pack ID</value>
+  </data>
+  <data xml:space="preserve" name="accounts.pending">
+    <value>Pending verification</value>
+  </data>
+  <data xml:space="preserve" name="accounts.plan_cached">
+    <value>{0} plan usage retrieved and cached.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.plan_login">
+    <value>Sign in to the official platform and open your plan usage page. Retrieved quota is cached automatically.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.plan_missing">
+    <value>No plan quota yet. Sign in and open plan usage.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.plan_pending">
+    <value>Website plan progress needs account verification. Sign in and open plan usage.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.plan_unrecognized">
+    <value>Plan usage was not recognized. Open the plan usage page and refresh quota. Account integration needs verification.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.plan_used">
+    <value>Plan used {0}%</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_entry">
+    <value>Sign-in is available for {0}. This version does not read its quota numbers.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_login">
+    <value>Sign in to {0}. Verified usage percentages are cached automatically.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.providers">
+    <value>Model providers</value>
+  </data>
+  <data xml:space="preserve" name="accounts.querying">
+    <value>Querying the official API…</value>
+  </data>
+  <data xml:space="preserve" name="accounts.qwen_cached">
+    <value>Bailian Coding Plan 5-hour, weekly and subscription-month usage retrieved.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.rate_limited">
+    <value>Provider quota requests are rate limited. Wait at least 5 minutes before the next refresh. The last successful values are shown.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.recovery_failed">
+    <value>Authorization browser recovery failed: {0}. Retrying on the next refresh.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.refresh">
+    <value>Refresh quota</value>
+  </data>
+  <data xml:space="preserve" name="accounts.refresh_web">
+    <value>Refresh webpage</value>
+  </data>
+  <data xml:space="preserve" name="accounts.reset">
+    <value>, resets {0}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.save_test">
+    <value>Save and test</value>
+  </data>
+  <data xml:space="preserve" name="accounts.saved_key">
+    <value>Credentials saved in Keychain. Querying…</value>
+  </data>
+  <data xml:space="preserve" name="accounts.secret">
+    <value>Secret Access Key (SK)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.select">
+    <value>Choose a provider and configure an API or sign in on its website.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.select_mac">
+    <value>Choose a provider and configure an API or sign in to the official console.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.separate_note">
+    <value>Sources are independent. The device shows website account balance and usage.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.session_note">
+    <value>Website sessions stay on this computer; sign in again when expired. API credentials stay in Keychain. Refreshing continues after closing.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.short_used">
+    <value>Short period used {0}%</value>
+  </data>
+  <data xml:space="preserve" name="accounts.short_window">
+    <value>Short window</value>
+  </data>
+  <data xml:space="preserve" name="accounts.source">
+    <value>Quota source</value>
+  </data>
+  <data xml:space="preserve" name="accounts.source_failed">
+    <value>Could not save the quota source. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.stale">
+    <value> · Old cache</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_baidu">
+    <value>Enter AK, SK and a resource pack ID to read usage. Account verification is pending.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_deepseek">
+    <value>API total balance and website balance/usage refresh separately.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_kimi">
+    <value>Run and sign in to kimi web, then enter its token and port. Website sign-in is also available.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_mimo_api">
+    <value>Queries Credits using the personal plan key.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_minimax">
+    <value>Save a Subscription Key for automatic queries, or sign in to the console.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_pending">
+    <value>Console sign-in is available. Quota reading is pending integration.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_plan">
+    <value>Sign in to the official plan usage page to read usage percentages. Subscription account verification is pending.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_stepfun">
+    <value>Reads platform balance, excluding Step Plan. Account verification is pending.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_web">
+    <value>Sign in and open subscription or usage to read quota automatically.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_xiaomi">
+    <value>Reads Token Plan Credits from the website. Subscription account verification is pending.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_zhipu">
+    <value>Sign in and open the finance overview to read balance, excluding Coding Plan.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.state_zhipu_plan">
+    <value>Save a key for personal plan queries. For team plans, sign in to the usage page.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.stepfun_key">
+    <value>StepFun API Key (not a Step Plan Key)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.subscription">
+    <value>Subscription</value>
+  </data>
+  <data xml:space="preserve" name="accounts.subscription_days">
+    <value>Subscription ({0} days)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.subscription_hours">
+    <value>Subscription ({0} hours)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.subscription_month">
+    <value>Subscription month</value>
+  </data>
+  <data xml:space="preserve" name="accounts.subscription_pack">
+    <value>Subscription / resource pack</value>
+  </data>
+  <data xml:space="preserve" name="accounts.title">
+    <value>Model accounts</value>
+  </data>
+  <data xml:space="preserve" name="accounts.total_balance">
+    <value>Total balance (including credits) {0} {1}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.unsupported">
+    <value>This provider has an official website entry. Quota reading is not integrated yet.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.updated">
+    <value>; updated {0}.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.usage_wait">
+    <value>Usage amount: waiting for official console data</value>
+  </data>
+  <data xml:space="preserve" name="accounts.used">
+    <value>Used {0} {1}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.waiting_value">
+    <value>Pending</value>
+  </data>
+  <data xml:space="preserve" name="accounts.wallet">
+    <value>API account balance</value>
+  </data>
+  <data xml:space="preserve" name="accounts.web">
+    <value>Website sign-in</value>
+  </data>
+  <data xml:space="preserve" name="accounts.web_balance">
+    <value>Website balance: {0} {1}; website usage: {2} · {3}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.web_invalid">
+    <value>The website quota response was not recognized. Previous results are kept. Refresh later or sign in again.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.web_only">
+    <value>Official website only (quota not integrated)</value>
+  </data>
+  <data xml:space="preserve" name="accounts.web_signin">
+    <value>Sign in on the official page on the right. Quota is read automatically and refreshed in the background.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.web_snapshot">
+    <value>Website balance: {0} · Used: {1} · Last success: {2}{3}</value>
+  </data>
+  <data xml:space="preserve" name="accounts.web_wait">
+    <value>Website account: waiting for official data</value>
+  </data>
+  <data xml:space="preserve" name="accounts.website_time">
+    <value> (website {0})</value>
+  </data>
+  <data xml:space="preserve" name="accounts.week">
+    <value>Week</value>
+  </data>
+  <data xml:space="preserve" name="accounts.weekly_used">
+    <value>Weekly used {0}%</value>
+  </data>
+  <data xml:space="preserve" name="accounts.window_used">
+    <value>{0} used {1}%</value>
+  </data>
+  <data xml:space="preserve" name="accounts.windows_title">
+    <value>Model account quotas</value>
+  </data>
+  <data xml:space="preserve" name="accounts.zhipu_finance">
+    <value>Sign in to Zhipu GLM and open the finance overview. Available balance and total spend are cached; Coding Plan quota is excluded.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.zhipu_key">
+    <value>Personal Zhipu Coding Plan API Key; leave blank to test the saved key</value>
+  </data>
+  <data xml:space="preserve" name="accounts.zoom">
+    <value>Webpage {0}%</value>
+  </data>
+  <data xml:space="preserve" name="accounts.zoom_failed">
+    <value>Could not save webpage zoom. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.zoom_note">
+    <value>Zoom out to reveal hidden popup close buttons.</value>
+  </data>
   <data xml:space="preserve" name="agenda.all">
     <value>All</value>
   </data>
@@ -16,7 +436,7 @@
     <value>At the start</value>
   </data>
   <data xml:space="preserve" name="agenda.before_1">
-    <value>1 minutes before</value>
+    <value>1 minute before</value>
   </data>
   <data xml:space="preserve" name="agenda.before_10">
     <value>10 minutes before</value>
@@ -79,7 +499,7 @@
     <value>Item</value>
   </data>
   <data xml:space="preserve" name="agenda.minutes_before">
-    <value>{0} minutes before</value>
+    <value>{0} min before</value>
   </data>
   <data xml:space="preserve" name="agenda.name">
     <value>Item name</value>
@@ -153,6 +573,159 @@
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>Workday dates need an update. Reminders are paused.</value>
   </data>
+  <data xml:space="preserve" name="backup.back">
+    <value>Back</value>
+  </data>
+  <data xml:space="preserve" name="backup.birthday_description">
+    <value>{0} {1}/{2}{3}{4} · {5} days before</value>
+  </data>
+  <data xml:space="preserve" name="backup.birthdays">
+    <value>Birthday list</value>
+  </data>
+  <data xml:space="preserve" name="backup.choose">
+    <value>Select items to restore.</value>
+  </data>
+  <data xml:space="preserve" name="backup.choose_first">
+    <value>Open a backup first.</value>
+  </data>
+  <data xml:space="preserve" name="backup.current">
+    <value>Current value</value>
+  </data>
+  <data xml:space="preserve" name="backup.current_saved">
+    <value>Current: {0}
+Backup: {1}</value>
+  </data>
+  <data xml:space="preserve" name="backup.display_cycle_enabled">
+    <value>Enable rotation</value>
+  </data>
+  <data xml:space="preserve" name="backup.display_cycle_interval_seconds">
+    <value>Rotation interval</value>
+  </data>
+  <data xml:space="preserve" name="backup.display_cycle_pages">
+    <value>Rotation pages and order</value>
+  </data>
+  <data xml:space="preserve" name="backup.display_mode">
+    <value>Display page</value>
+  </data>
+  <data xml:space="preserve" name="backup.esp_field">
+    <value>ESP8266 {0}</value>
+  </data>
+  <data xml:space="preserve" name="backup.export">
+    <value>Export backup…</value>
+  </data>
+  <data xml:space="preserve" name="backup.export_dialog">
+    <value>Export settings (includes birthday names)</value>
+  </data>
+  <data xml:space="preserve" name="backup.export_done">
+    <value>Export complete</value>
+  </data>
+  <data xml:space="preserve" name="backup.export_failed">
+    <value>Export failed</value>
+  </data>
+  <data xml:space="preserve" name="backup.export_mac">
+    <value>Export backup</value>
+  </data>
+  <data xml:space="preserve" name="backup.export_note">
+    <value>Save current settings to a file.</value>
+  </data>
+  <data xml:space="preserve" name="backup.export_title">
+    <value>Back up this computer</value>
+  </data>
+  <data xml:space="preserve" name="backup.exported">
+    <value>Backup file saved.</value>
+  </data>
+  <data xml:space="preserve" name="backup.exported_mac">
+    <value>Backup exported.</value>
+  </data>
+  <data xml:space="preserve" name="backup.filter">
+    <value>Settings backup (*.json)|*.json</value>
+  </data>
+  <data xml:space="preserve" name="backup.heading">
+    <value>Backup and restore</value>
+  </data>
+  <data xml:space="preserve" name="backup.item">
+    <value>Item</value>
+  </data>
+  <data xml:space="preserve" name="backup.leap_suffix">
+    <value> Leap month</value>
+  </data>
+  <data xml:space="preserve" name="backup.lunar_suffix">
+    <value> Lunar</value>
+  </data>
+  <data xml:space="preserve" name="backup.none">
+    <value>None</value>
+  </data>
+  <data xml:space="preserve" name="backup.open">
+    <value>Open backup…</value>
+  </data>
+  <data xml:space="preserve" name="backup.open_failed">
+    <value>Could not open backup</value>
+  </data>
+  <data xml:space="preserve" name="backup.open_mac">
+    <value>Open backup</value>
+  </data>
+  <data xml:space="preserve" name="backup.open_note">
+    <value>Review changes and select items to restore.</value>
+  </data>
+  <data xml:space="preserve" name="backup.open_note_windows">
+    <value>Select settings to restore.</value>
+  </data>
+  <data xml:space="preserve" name="backup.open_title">
+    <value>Restore a backup</value>
+  </data>
+  <data xml:space="preserve" name="backup.restore">
+    <value>Restore selected</value>
+  </data>
+  <data xml:space="preserve" name="backup.restore_done">
+    <value>Restore complete</value>
+  </data>
+  <data xml:space="preserve" name="backup.restore_failed">
+    <value>Restore failed</value>
+  </data>
+  <data xml:space="preserve" name="backup.restored">
+    <value>Restored {0} items. Previous settings backed up to
+{1}</value>
+  </data>
+  <data xml:space="preserve" name="backup.restored_mac">
+    <value>Restored. Previous settings backup: {0}</value>
+  </data>
+  <data xml:space="preserve" name="backup.review">
+    <value>Select items to restore</value>
+  </data>
+  <data xml:space="preserve" name="backup.saved_value">
+    <value>Backup value</value>
+  </data>
+  <data xml:space="preserve" name="backup.screensaver_timeout_minutes">
+    <value>Screensaver delay</value>
+  </data>
+  <data xml:space="preserve" name="backup.select">
+    <value>Select</value>
+  </data>
+  <data xml:space="preserve" name="backup.selected">
+    <value>Selected {0} items</value>
+  </data>
+  <data xml:space="preserve" name="backup.stock_symbols">
+    <value>Watchlist</value>
+  </data>
+  <data xml:space="preserve" name="backup.subtitle">
+    <value>Transfer display settings, watchlist and birthdays.</value>
+  </data>
+  <data xml:space="preserve" name="backup.subtitle_mac">
+    <value>Back up display settings, stocks and birthdays. Windows compatible. Restore creates a backup first. Credentials and pairing are excluded.</value>
+  </data>
+  <data xml:space="preserve" name="backup.timestamp">
+    <value>Backup created: {0}
+</value>
+  </data>
+  <data xml:space="preserve" name="backup.title">
+    <value>Configuration transfer</value>
+  </data>
+  <data xml:space="preserve" name="backup.weather_animation">
+    <value>Weather animation</value>
+  </data>
+  <data xml:space="preserve" name="backup.window">
+    <value>AI-bot · Configuration transfer</value>
+  </data>
   <data xml:space="preserve" name="birthday.add">
     <value>Add to list</value>
   </data>
@@ -220,7 +793,10 @@
     <value>On the day</value>
   </data>
   <data xml:space="preserve" name="birthday.reminder_column">
-    <value>Birthday and reminder</value>
+    <value>Date / reminder</value>
+  </data>
+  <data xml:space="preserve" name="birthday.reminder_column_help">
+    <value>Birthday date and advance reminder</value>
   </data>
   <data xml:space="preserve" name="birthday.removed_pending">
     <value>Removed from the list. Save to apply.</value>
@@ -944,6 +1520,51 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="editor.discard_confirmation">
     <value>Discard unsaved changes and close?</value>
   </data>
+  <data xml:space="preserve" name="install.caption">
+    <value>Software update</value>
+  </data>
+  <data xml:space="preserve" name="install.continue">
+    <value>Continue</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_confirm">
+    <value>Confirm this display and target version {0}. A backup is created before upgrading.</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_identity">
+    <value>The display did not report its USB identity</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_version">
+    <value>The display did not report its current version</value>
+  </data>
+  <data xml:space="preserve" name="install.heading">
+    <value>Install the AI-bot update?</value>
+  </data>
+  <data xml:space="preserve" name="install.heading_mac">
+    <value>Install the new AI-bot version?</value>
+  </data>
+  <data xml:space="preserve" name="install.later">
+    <value>Later</value>
+  </data>
+  <data xml:space="preserve" name="install.message">
+    <value>AI-bot will exit briefly and reopen after updating.</value>
+  </data>
+  <data xml:space="preserve" name="install.migration">
+    <value>
+
+This upgrade adopts a fixed signing identity. macOS may ask you to confirm some permissions again after restarting.</value>
+  </data>
+  <data xml:space="preserve" name="install.now">
+    <value>Install now</value>
+  </data>
+  <data xml:space="preserve" name="install.restart">
+    <value>Current version {0} → target version {1}
+AI-bot exits during installation and reopens when finished.</value>
+  </data>
+  <data xml:space="preserve" name="install.restart_button">
+    <value>Install and restart</value>
+  </data>
+  <data xml:space="preserve" name="install.versions">
+    <value>Current version {0}, new version {1}</value>
+  </data>
   <data xml:space="preserve" name="language.description">
     <value>Changes only this app's interface text. Applies immediately and remembers your choice. Conversations, music and other content stay unchanged.</value>
   </data>
@@ -979,6 +1600,105 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   </data>
   <data xml:space="preserve" name="nav.permissions_more">
     <value>System permissions…</value>
+  </data>
+  <data xml:space="preserve" name="notice.attention">
+    <value>Waiting for input</value>
+  </data>
+  <data xml:space="preserve" name="notice.authorized">
+    <value>Saved. System notifications are enabled.</value>
+  </data>
+  <data xml:space="preserve" name="notice.backup_sound">
+    <value>Backup sound requested</value>
+  </data>
+  <data xml:space="preserve" name="notice.coalesced">
+    <value>Frequent notifications combined</value>
+  </data>
+  <data xml:space="preserve" name="notice.completion">
+    <value>Completion backup sound</value>
+  </data>
+  <data xml:space="preserve" name="notice.delivery">
+    <value>Sound and quiet hours</value>
+  </data>
+  <data xml:space="preserve" name="notice.disabled">
+    <value>Disabled</value>
+  </data>
+  <data xml:space="preserve" name="notice.empty">
+    <value>No notifications yet</value>
+  </data>
+  <data xml:space="preserve" name="notice.from">
+    <value>From</value>
+  </data>
+  <data xml:space="preserve" name="notice.health">
+    <value>Runtime issues</value>
+  </data>
+  <data xml:space="preserve" name="notice.history">
+    <value>Notification history</value>
+  </data>
+  <data xml:space="preserve" name="notice.invalid_time">
+    <value>Enter a valid time in HH:mm format.</value>
+  </data>
+  <data xml:space="preserve" name="notice.not_authorized">
+    <value>Saved. System notification permission is missing; history is still available.</value>
+  </data>
+  <data xml:space="preserve" name="notice.notification">
+    <value>Notification</value>
+  </data>
+  <data xml:space="preserve" name="notice.on_device">
+    <value>Handled by TAB5</value>
+  </data>
+  <data xml:space="preserve" name="notice.outcome">
+    <value>Outcome</value>
+  </data>
+  <data xml:space="preserve" name="notice.quiet">
+    <value>Quiet hours</value>
+  </data>
+  <data xml:space="preserve" name="notice.quiet_result">
+    <value>Quiet hours</value>
+  </data>
+  <data xml:space="preserve" name="notice.quota">
+    <value>Quota issues</value>
+  </data>
+  <data xml:space="preserve" name="notice.rejected">
+    <value>Not accepted by the system. Check notification permission.</value>
+  </data>
+  <data xml:space="preserve" name="notice.requested">
+    <value>Notification requested</value>
+  </data>
+  <data xml:space="preserve" name="notice.save">
+    <value>Save settings</value>
+  </data>
+  <data xml:space="preserve" name="notice.saved">
+    <value>Saved</value>
+  </data>
+  <data xml:space="preserve" name="notice.settings">
+    <value>Notification settings</value>
+  </data>
+  <data xml:space="preserve" name="notice.shown">
+    <value>Shown by the system</value>
+  </data>
+  <data xml:space="preserve" name="notice.sound">
+    <value>Notification sound</value>
+  </data>
+  <data xml:space="preserve" name="notice.sound_off">
+    <value>Notification sound disabled</value>
+  </data>
+  <data xml:space="preserve" name="notice.subtitle">
+    <value>Notify on this computer when tasks finish while the device is offline. Quiet hours keep a record only.</value>
+  </data>
+  <data xml:space="preserve" name="notice.time">
+    <value>Time</value>
+  </data>
+  <data xml:space="preserve" name="notice.title">
+    <value>Notifications</value>
+  </data>
+  <data xml:space="preserve" name="notice.to">
+    <value>to</value>
+  </data>
+  <data xml:space="preserve" name="notice.types">
+    <value>Notify me about</value>
+  </data>
+  <data xml:space="preserve" name="notice.window">
+    <value>AI-bot · Computer notifications</value>
   </data>
   <data xml:space="preserve" name="notification.attention">
     <value>{0} needs attention</value>
@@ -1030,6 +1750,217 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   </data>
   <data xml:space="preserve" name="preview.title">
     <value>Display preview</value>
+  </data>
+  <data xml:space="preserve" name="runtime.busy">
+    <value>Busy</value>
+  </data>
+  <data xml:space="preserve" name="runtime.check_bridge">
+    <value>Check the bridge app.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.connection_button">
+    <value>Connection and monitoring details</value>
+  </data>
+  <data xml:space="preserve" name="runtime.connection_details">
+    <value>Connections and monitoring</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cpu">
+    <value>CPU / %</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cpu_label">
+    <value>CPU</value>
+  </data>
+  <data xml:space="preserve" name="runtime.cpu_mac">
+    <value>CPU threshold (50–100%)</value>
+  </data>
+  <data xml:space="preserve" name="runtime.device">
+    <value>TAB5 runtime diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="runtime.device_note">
+    <value>Current device: USB updates automatically; Wi-Fi/Bluetooth can be read manually. Timeouts keep the last sample.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.device_tab">
+    <value>Device diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="runtime.disabled">
+    <value>Disabled</value>
+  </data>
+  <data xml:space="preserve" name="runtime.enable_note">
+    <value>Enable system data to start monitoring.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.enabled">
+    <value>Enable monitoring</value>
+  </data>
+  <data xml:space="preserve" name="runtime.error">
+    <value>Issue detected</value>
+  </data>
+  <data xml:space="preserve" name="runtime.integers">
+    <value>Enter whole numbers.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.interrupted">
+    <value>Monitoring interrupted</value>
+  </data>
+  <data xml:space="preserve" name="runtime.interval">
+    <value>Probe interval / seconds</value>
+  </data>
+  <data xml:space="preserve" name="runtime.interval_mac">
+    <value>Probe interval (15–300 seconds)</value>
+  </data>
+  <data xml:space="preserve" name="runtime.memory">
+    <value>Memory / %</value>
+  </data>
+  <data xml:space="preserve" name="runtime.memory_label">
+    <value>Memory</value>
+  </data>
+  <data xml:space="preserve" name="runtime.memory_mac">
+    <value>Memory threshold (50–100%)</value>
+  </data>
+  <data xml:space="preserve" name="runtime.network">
+    <value>Check VPN / PAC</value>
+  </data>
+  <data xml:space="preserve" name="runtime.network_details">
+    <value>Network details</value>
+  </data>
+  <data xml:space="preserve" name="runtime.network_readout">
+    <value>VPN response: {0}
+{1}
+
+PAC route: {2}</value>
+  </data>
+  <data xml:space="preserve" name="runtime.network_status">
+    <value>Network status</value>
+  </data>
+  <data xml:space="preserve" name="runtime.observing">
+    <value>Observing</value>
+  </data>
+  <data xml:space="preserve" name="runtime.ok">
+    <value>Normal</value>
+  </data>
+  <data xml:space="preserve" name="runtime.overview">
+    <value>Monitoring status</value>
+  </data>
+  <data xml:space="preserve" name="runtime.pac">
+    <value>PAC route</value>
+  </data>
+  <data xml:space="preserve" name="runtime.pressure">
+    <value>Queue {0} · Disk {1}</value>
+  </data>
+  <data xml:space="preserve" name="runtime.proxy">
+    <value>Expect key domains to use a proxy</value>
+  </data>
+  <data xml:space="preserve" name="runtime.proxy_mac">
+    <value>Expect key domains to use a proxy</value>
+  </data>
+  <data xml:space="preserve" name="runtime.proxy_note">
+    <value>Checks whether ChatGPT and resource services use the expected proxy. Disable for direct or TUN routes.
+This check does not change the system proxy.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.read_device">
+    <value>Read device diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="runtime.read_done">
+    <value>Finished reading diagnostics.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.read_failed">
+    <value>Could not read settings. The original file is kept.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.reading">
+    <value>Reading device diagnostics…</value>
+  </data>
+  <data xml:space="preserve" name="runtime.running">
+    <value>Running normally</value>
+  </data>
+  <data xml:space="preserve" name="runtime.sample_wait">
+    <value>CPU —
+Memory —
+
+Waiting for computer samples</value>
+  </data>
+  <data xml:space="preserve" name="runtime.sampling">
+    <value>Waiting for samples</value>
+  </data>
+  <data xml:space="preserve" name="runtime.saved">
+    <value>Saved. Checking again.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.settings">
+    <value>Probe settings</value>
+  </data>
+  <data xml:space="preserve" name="runtime.settings_subtitle">
+    <value>Checks actual network routes without changing the proxy. Enable the speed test manually.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.slow">
+    <value>Slow response / ms</value>
+  </data>
+  <data xml:space="preserve" name="runtime.slow_mac">
+    <value>Slow response threshold (500–15000 ms)</value>
+  </data>
+  <data xml:space="preserve" name="runtime.speed">
+    <value>Small transfer speed test</value>
+  </data>
+  <data xml:space="preserve" name="runtime.speed_mac">
+    <value>Small speed test (up to 128 KiB every 5 minutes)</value>
+  </data>
+  <data xml:space="preserve" name="runtime.speed_note">
+    <value>Speed test: reads 128 KiB every 5 minutes.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.speed_note_mac">
+    <value>The test does not measure maximum bandwidth. macOS does not provide the Windows processor queue metric; it remains unknown.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.stale">
+    <value>Monitoring samples expired. Waiting to recover.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.status_unknown">
+    <value>Status unknown</value>
+  </data>
+  <data xml:space="preserve" name="runtime.subtitle">
+    <value>Based on measurements from this computer. Unavailable values remain unknown.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.sustained">
+    <value>Sustained / seconds</value>
+  </data>
+  <data xml:space="preserve" name="runtime.sustained_mac">
+    <value>Sustained duration (10–300 seconds)</value>
+  </data>
+  <data xml:space="preserve" name="runtime.system_details">
+    <value>Computer details</value>
+  </data>
+  <data xml:space="preserve" name="runtime.system_load">
+    <value>Computer load</value>
+  </data>
+  <data xml:space="preserve" name="runtime.system_readout">
+    <value>CPU {0} · {1}
+Memory {2} · {3}
+
+Disk: {4}</value>
+  </data>
+  <data xml:space="preserve" name="runtime.title">
+    <value>Runtime monitoring</value>
+  </data>
+  <data xml:space="preserve" name="runtime.unconfirmed">
+    <value>Monitoring settings were not confirmed. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.unknown">
+    <value>Unknown</value>
+  </data>
+  <data xml:space="preserve" name="runtime.updated">
+    <value>Updated {0}</value>
+  </data>
+  <data xml:space="preserve" name="runtime.updated_notice">
+    <value>Monitoring data updated</value>
+  </data>
+  <data xml:space="preserve" name="runtime.vpn">
+    <value>VPN response</value>
+  </data>
+  <data xml:space="preserve" name="runtime.wait_data">
+    <value>Waiting for monitoring data.</value>
+  </data>
+  <data xml:space="preserve" name="runtime.waiting">
+    <value>Waiting for checks</value>
+  </data>
+  <data xml:space="preserve" name="runtime.warning">
+    <value>Slow</value>
+  </data>
+  <data xml:space="preserve" name="runtime.window">
+    <value>AI-bot · Runtime monitoring</value>
   </data>
   <data xml:space="preserve" name="startup.change_failed">
     <value>Could not {0}: {1}</value>
@@ -1223,8 +2154,296 @@ Examples: 000001, 平安, payh / pinganyinhang.</value>
     <value>
 Bridge</value>
   </data>
+  <data xml:space="preserve" name="updates.all_notes">
+    <value>View all release notes</value>
+  </data>
+  <data xml:space="preserve" name="updates.automatic">
+    <value>Check automatically and notify</value>
+  </data>
   <data xml:space="preserve" name="updates.available">
     <value>{0} updates available</value>
+  </data>
+  <data xml:space="preserve" name="updates.available_status">
+    <value>Update available</value>
+  </data>
+  <data xml:space="preserve" name="updates.bridge_mac">
+    <value>Mac bridge</value>
+  </data>
+  <data xml:space="preserve" name="updates.bridge_note">
+    <value>Verifies, installs and reopens AI-bot. Windows may request permission.</value>
+  </data>
+  <data xml:space="preserve" name="updates.bridge_note_mac">
+    <value>Downloads and verifies the installer. Installs and reopens AI-bot after confirmation.</value>
+  </data>
+  <data xml:space="preserve" name="updates.busy">
+    <value>An operation is running. Cancel it or wait for completion.</value>
+  </data>
+  <data xml:space="preserve" name="updates.cancel">
+    <value>Cancel download</value>
+  </data>
+  <data xml:space="preserve" name="updates.cancel_check">
+    <value>Cancel check</value>
+  </data>
+  <data xml:space="preserve" name="updates.cancelled_mac">
+    <value>Operation cancelled. Partial downloads are kept for retrying.</value>
+  </data>
+  <data xml:space="preserve" name="updates.changed">
+    <value>The device or version changed. Check for updates again.</value>
+  </data>
+  <data xml:space="preserve" name="updates.check">
+    <value>Check for updates</value>
+  </data>
+  <data xml:space="preserve" name="updates.check_cancelled">
+    <value>Update check cancelled.</value>
+  </data>
+  <data xml:space="preserve" name="updates.check_failed">
+    <value>Check incomplete: {0}</value>
+  </data>
+  <data xml:space="preserve" name="updates.check_incomplete">
+    <value>Check incomplete. Previous results kept: {0}</value>
+  </data>
+  <data xml:space="preserve" name="updates.checked">
+    <value>Checked · {0}</value>
+  </data>
+  <data xml:space="preserve" name="updates.checking">
+    <value>Checking published app, firmware and gallery updates…</value>
+  </data>
+  <data xml:space="preserve" name="updates.connect_version">
+    <value>Connect the device to view</value>
+  </data>
+  <data xml:space="preserve" name="updates.current">
+    <value>Current version / installation</value>
+  </data>
+  <data xml:space="preserve" name="updates.current_block">
+    <value>Already up to date</value>
+  </data>
+  <data xml:space="preserve" name="updates.current_status">
+    <value>Up to date</value>
+  </data>
+  <data xml:space="preserve" name="updates.development">
+    <value>Development build</value>
+  </data>
+  <data xml:space="preserve" name="updates.disabled">
+    <value>Device disabled</value>
+  </data>
+  <data xml:space="preserve" name="updates.disabled_status">
+    <value>Disabled</value>
+  </data>
+  <data xml:space="preserve" name="updates.download">
+    <value>Download and upgrade</value>
+  </data>
+  <data xml:space="preserve" name="updates.download_cancelled">
+    <value>Download cancelled. Partial files are kept for resuming. Nothing was installed or flashed.</value>
+  </data>
+  <data xml:space="preserve" name="updates.downloaded">
+    <value>Installer downloaded. Not installed yet.</value>
+  </data>
+  <data xml:space="preserve" name="updates.downloading">
+    <value>Downloading and verifying the update for {0}…</value>
+  </data>
+  <data xml:space="preserve" name="updates.downloads">
+    <value>Downloads and installation guide</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp">
+    <value>ESP8266 display</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp_note">
+    <value>Upgrades over USB and backs up before writing. Keep it connected and powered.</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp_preparing">
+    <value>Verified. Opening installation tools…</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp_ready">
+    <value>Firmware verified. Start from the flashing window.</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp_started">
+    <value>Display upgrade started. Preparing a full backup.</value>
+  </data>
+  <data xml:space="preserve" name="updates.failed">
+    <value>Update could not continue: {0}</value>
+  </data>
+  <data xml:space="preserve" name="updates.failed_mac">
+    <value>Upgrade could not continue: {0}</value>
+  </data>
+  <data xml:space="preserve" name="updates.gallery">
+    <value>Screensaver galleries</value>
+  </data>
+  <data xml:space="preserve" name="updates.gallery_note">
+    <value>View painting and calligraphy versions, or install gallery packs.</value>
+  </data>
+  <data xml:space="preserve" name="updates.handed_off">
+    <value>Passed to installation tools. Check the running version when finished.</value>
+  </data>
+  <data xml:space="preserve" name="updates.installed">
+    <value>{0} packs installed</value>
+  </data>
+  <data xml:space="preserve" name="updates.installing">
+    <value>Installing in the background. AI-bot will reopen when finished.</value>
+  </data>
+  <data xml:space="preserve" name="updates.invalid_report">
+    <value>Invalid version report</value>
+  </data>
+  <data xml:space="preserve" name="updates.invalid_version">
+    <value>Invalid reported version</value>
+  </data>
+  <data xml:space="preserve" name="updates.item">
+    <value>Component</value>
+  </data>
+  <data xml:space="preserve" name="updates.latest">
+    <value>Latest release</value>
+  </data>
+  <data xml:space="preserve" name="updates.legacy_note">
+    <value>The old firmware reports no version, so versions cannot be compared. Connect USB, create a full backup, then confirm flashing manually.</value>
+  </data>
+  <data xml:space="preserve" name="updates.legacy_note_mac">
+    <value>The old firmware version cannot be compared. Confirm the target in the flashing window before starting.</value>
+  </data>
+  <data xml:space="preserve" name="updates.legacy_prepare">
+    <value>Prepare small display upgrade</value>
+  </data>
+  <data xml:space="preserve" name="updates.legacy_version">
+    <value>Old firmware reports no version</value>
+  </data>
+  <data xml:space="preserve" name="updates.manage_gallery">
+    <value>Manage galleries…</value>
+  </data>
+  <data xml:space="preserve" name="updates.manageable">
+    <value>Ready to manage</value>
+  </data>
+  <data xml:space="preserve" name="updates.manual_app">
+    <value>Verified app kept. Quit AI-bot to replace it manually.</value>
+  </data>
+  <data xml:space="preserve" name="updates.manual_available">
+    <value>Manual upgrade available</value>
+  </data>
+  <data xml:space="preserve" name="updates.missing_release">
+    <value>No verified release available</value>
+  </data>
+  <data xml:space="preserve" name="updates.missing_trust">
+    <value>The release lacks a trusted download or checksum</value>
+  </data>
+  <data xml:space="preserve" name="updates.never_checked">
+    <value>Updates have not been checked</value>
+  </data>
+  <data xml:space="preserve" name="updates.new_packs">
+    <value>{0} pack updates</value>
+  </data>
+  <data xml:space="preserve" name="updates.newer_block">
+    <value>Current version is newer. Keeping it.</value>
+  </data>
+  <data xml:space="preserve" name="updates.newer_status">
+    <value>Newer version installed</value>
+  </data>
+  <data xml:space="preserve" name="updates.no_info">
+    <value>No update information</value>
+  </data>
+  <data xml:space="preserve" name="updates.no_notes">
+    <value>No release notes available.</value>
+  </data>
+  <data xml:space="preserve" name="updates.no_release">
+    <value>No release available</value>
+  </data>
+  <data xml:space="preserve" name="updates.not_installed">
+    <value>Not installed</value>
+  </data>
+  <data xml:space="preserve" name="updates.not_reported">
+    <value>Not reported</value>
+  </data>
+  <data xml:space="preserve" name="updates.notes">
+    <value>View release notes</value>
+  </data>
+  <data xml:space="preserve" name="updates.offline_legacy">
+    <value>Connect the small display first</value>
+  </data>
+  <data xml:space="preserve" name="updates.offline_status">
+    <value>Waiting for connection</value>
+  </data>
+  <data xml:space="preserve" name="updates.operation_cancelled">
+    <value>Operation cancelled. Verified downloads are kept.</value>
+  </data>
+  <data xml:space="preserve" name="updates.package_check">
+    <value>Download verified. Checking the installer…</value>
+  </data>
+  <data xml:space="preserve" name="updates.preparing_install">
+    <value>Preparing installation. Please wait.</value>
+  </data>
+  <data xml:space="preserve" name="updates.query">
+    <value>Not queried yet</value>
+  </data>
+  <data xml:space="preserve" name="updates.read_notes">
+    <value>Choose Check for updates to read published release notes.</value>
+  </data>
+  <data xml:space="preserve" name="updates.reading">
+    <value>Reading published releases…</value>
+  </data>
+  <data xml:space="preserve" name="updates.reminder_failed">
+    <value>Notification preference not saved: {0}</value>
+  </data>
+  <data xml:space="preserve" name="updates.retained">
+    <value>Installer kept for later installation.</value>
+  </data>
+  <data xml:space="preserve" name="updates.select">
+    <value>Select a component</value>
+  </data>
+  <data xml:space="preserve" name="updates.selected_notes">
+    <value>Selected release notes</value>
+  </data>
+  <data xml:space="preserve" name="updates.state">
+    <value>Status</value>
+  </data>
+  <data xml:space="preserve" name="updates.subtitle">
+    <value>Updates for the desktop app, device firmware and screensaver galleries.</value>
+  </data>
+  <data xml:space="preserve" name="updates.tab5">
+    <value>M5Stack TAB5</value>
+  </data>
+  <data xml:space="preserve" name="updates.tab5_note">
+    <value>Requests a TAB5 upgrade after verification. Keep it connected and powered.</value>
+  </data>
+  <data xml:space="preserve" name="updates.tab5_note_mac">
+    <value>Requests a TAB5 upgrade after verification. Connect USB or Wi-Fi and keep power on.</value>
+  </data>
+  <data xml:space="preserve" name="updates.tab5_preparing">
+    <value>Verified. Preparing the TAB5 upgrade…</value>
+  </data>
+  <data xml:space="preserve" name="updates.tab5_provided">
+    <value>Firmware provided. Confirm on TAB5 in Settings → Firmware upgrade.</value>
+  </data>
+  <data xml:space="preserve" name="updates.tab5_requested">
+    <value>TAB5 upgrade requested. Check the device response and boot verification.</value>
+  </data>
+  <data xml:space="preserve" name="updates.tab5_wait">
+    <value>TAB5 upgrade requested. Waiting for the device to save drafts and respond.</value>
+  </data>
+  <data xml:space="preserve" name="updates.title">
+    <value>Software and firmware</value>
+  </data>
+  <data xml:space="preserve" name="updates.too_large">
+    <value>The release package exceeds the download limit.</value>
+  </data>
+  <data xml:space="preserve" name="updates.unavailable">
+    <value>Upgrade unavailable</value>
+  </data>
+  <data xml:space="preserve" name="updates.unchecked">
+    <value>Not checked yet</value>
+  </data>
+  <data xml:space="preserve" name="updates.unknown_status">
+    <value>Version unconfirmed</value>
+  </data>
+  <data xml:space="preserve" name="updates.unknown_version">
+    <value>Connect the device to confirm its running version</value>
+  </data>
+  <data xml:space="preserve" name="updates.upgrade">
+    <value>Upgrade</value>
+  </data>
+  <data xml:space="preserve" name="updates.verified">
+    <value>Installer verified. Waiting for confirmation.</value>
+  </data>
+  <data xml:space="preserve" name="updates.waiting_device">
+    <value>Waiting for device</value>
+  </data>
+  <data xml:space="preserve" name="updates.window">
+    <value>AI-bot · Software and firmware</value>
   </data>
   <data xml:space="preserve" name="voice.after_save">
     <value>After saving: </value>
@@ -1238,8 +2457,23 @@ Bridge</value>
   <data xml:space="preserve" name="voice.cable_missing">
     <value>The TAB5 Doubao capture route is not ready. Install and enable VB-CABLE Mac, then try again.</value>
   </data>
+  <data xml:space="preserve" name="voice.cancelled">
+    <value>Recording cancelled</value>
+  </data>
+  <data xml:space="preserve" name="voice.capture_device">
+    <value>Recording input: {0}</value>
+  </data>
+  <data xml:space="preserve" name="voice.capture_disabled">
+    <value>Not enabled</value>
+  </data>
   <data xml:space="preserve" name="voice.capture_status">
     <value>Capture status</value>
+  </data>
+  <data xml:space="preserve" name="voice.captured">
+    <value>Captured with: {0}</value>
+  </data>
+  <data xml:space="preserve" name="voice.capturing">
+    <value>Capturing: {0}</value>
   </data>
   <data xml:space="preserve" name="voice.changed">
     <value>Recording or settings changed. Nothing was saved. Check and try again.</value>
@@ -1352,11 +2586,17 @@ Bridge</value>
   <data xml:space="preserve" name="voice.no_fallback">
     <value>Does not switch automatically if this device disconnects.</value>
   </data>
+  <data xml:space="preserve" name="voice.preparing">
+    <value>Preparing capture…</value>
+  </data>
   <data xml:space="preserve" name="voice.provider">
     <value>Recognition method</value>
   </data>
   <data xml:space="preserve" name="voice.provider_legacy">
     <value>Previous method (unavailable)</value>
+  </data>
+  <data xml:space="preserve" name="voice.recognizing">
+    <value>Recognizing…</value>
   </data>
   <data xml:space="preserve" name="voice.refresh">
     <value>Refresh devices</value>
@@ -1367,17 +2607,50 @@ Bridge</value>
   <data xml:space="preserve" name="voice.restored">
     <value>Doubao microphone restoration check completed.</value>
   </data>
+  <data xml:space="preserve" name="voice.route_ambiguous">
+    <value>Multiple DJI microphones are connected. Select one explicitly.</value>
+  </data>
+  <data xml:space="preserve" name="voice.route_dji">
+    <value>DJI microphone ({0})</value>
+  </data>
+  <data xml:space="preserve" name="voice.route_invalid">
+    <value>The previous microphone setting is invalid. Select it again and save.</value>
+  </data>
+  <data xml:space="preserve" name="voice.route_mac">
+    <value>Mac microphone ({0})</value>
+  </data>
+  <data xml:space="preserve" name="voice.route_missing">
+    <value>The selected microphone is disconnected or unsuitable. Select it again. No other microphone was used.</value>
+  </data>
+  <data xml:space="preserve" name="voice.route_missing_win">
+    <value>The selected microphone is unavailable. Reconnect it or select another input. No other microphone was used.</value>
+  </data>
+  <data xml:space="preserve" name="voice.route_system_mac">
+    <value>The Mac default microphone is unavailable. Connect it or select another input.</value>
+  </data>
+  <data xml:space="preserve" name="voice.route_system_win">
+    <value>The Windows default microphone is unavailable. Connect it or select another input.</value>
+  </data>
   <data xml:space="preserve" name="voice.save_failed">
     <value>Settings were not saved. Previous settings are kept. Check audio devices and try again.</value>
   </data>
   <data xml:space="preserve" name="voice.saved">
     <value>Saved</value>
   </data>
+  <data xml:space="preserve" name="voice.shared_doubao">
+    <value>Shared with desktop Doubao: {0}</value>
+  </data>
   <data xml:space="preserve" name="voice.speech_permission_mac">
     <value>Allow Mac offline recognition before saving.</value>
   </data>
   <data xml:space="preserve" name="voice.tab5_mic">
     <value>TAB5 built-in microphone</value>
+  </data>
+  <data xml:space="preserve" name="voice.tab5_route_missing">
+    <value>The TAB5 built-in microphone audio route is not ready.</value>
+  </data>
+  <data xml:space="preserve" name="voice.tab5_route_ready">
+    <value>Uses the TAB5 built-in microphone, then restores the previous computer audio source.</value>
   </data>
   <data xml:space="preserve" name="voice.title">
     <value>Voice settings</value>
@@ -1390,6 +2663,9 @@ Bridge</value>
   </data>
   <data xml:space="preserve" name="voice.wait_recording">
     <value>Wait for the current recording to finish before saving.</value>
+  </data>
+  <data xml:space="preserve" name="voice.waiting">
+    <value>Waiting to record</value>
   </data>
   <data xml:space="preserve" name="voice.window">
     <value>TAB5 · Voice settings</value>

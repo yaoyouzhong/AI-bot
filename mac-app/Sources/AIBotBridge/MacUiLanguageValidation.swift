@@ -1,6 +1,9 @@
 import AppKit
 
 enum MacUiLanguageValidation {
+    static func persistedEditorPreferences(_ defaults: UserDefaults, suite: String) -> [String:Any] {
+        (defaults.persistentDomain(forName: suite) ?? [:]).filter { $0.key != UiText.settingKey }
+    }
     // Same production device center and controls; no AppDelegate, listeners, device I/O or credentials.
     @MainActor static func run(_ output: URL) throws {
         _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited)
@@ -80,7 +83,7 @@ enum MacUiLanguageValidation {
         input.selectItem(at: 3); input.sendAction(input.action, to: input.target)
         let extraContents = try extraWindows.map { try require($0.contentView, "Advanced editor body missing") }
         let rawDrafts = extraContents.map { MacSettingsDraft.editableValues(in: $0) }
-        let defaultsBefore = defaults.dictionaryRepresentation().filter { $0.key != UiText.settingKey }
+        let defaultsBefore = persistedEditorPreferences(defaults,suite:suite)
         func checkAdvanced() throws {
             guard agendaDraft.stringValue == original, stockDraft.stringValue == original, weather.city.stringValue == original,
                   agenda.hasUnsavedChanges, stocks.hasUnsavedChanges, weather.form.hasUnsavedChanges, voiceEditor.hasUnsavedChanges, pins.hasUnsavedChanges,
@@ -96,7 +99,9 @@ enum MacUiLanguageValidation {
             }
             try MacTab5UIValidation.render(editorContent, to: output.appendingPathComponent(prefix + "-birthday.png"))
         }
-        try checkAdvanced(); try captureAdvanced("zh")
+        let services = try MacUiServicesValidation(root:root,output:output,service:service,registry:registry)
+        defer { services.dispose() }
+        try checkAdvanced(); try captureAdvanced("zh"); try services.capture("zh")
 
         try capture("zh-device-center")
         language.selector.selectItem(at: 1); language.selector.sendAction(language.selector.action, to: language.selector.target)
@@ -106,18 +111,18 @@ enum MacUiLanguageValidation {
               descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               defaults.string(forKey: UiText.settingKey) == "en", menu.items.first?.title == "Device Center"
         else { throw MacTab5LocalError.invalid("Immediate UI language switch or content preservation failed") }
-        try checkAdvanced(); try captureAdvanced("en")
+        try checkAdvanced(); try services.check(); try captureAdvanced("en"); try services.capture("en")
         try capture("en-device-center")
         language.selector.selectItem(at: 0); language.selector.sendAction(language.selector.action, to: language.selector.target)
         guard window.title == "AI-bot · 设备中心", draft.stringValue == original else { throw MacTab5LocalError.invalid("Switching back changed editor content or missed window title") }
         guard editor.window === editorWindow, editorWindow.contentView === editorContent, editorWindow.windowNumber == editorNumber, editor.hasUnsavedChanges,
               descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               let cancel = descendants(editorContent).compactMap({ $0 as? NSButton }).first(where: { $0.keyEquivalent == "\u{1b}" }) else { throw MacTab5LocalError.invalid("Switching back changed real editor identity/dirty state or cancel action") }
-        try checkAdvanced()
+        try checkAdvanced(); try services.check(); try services.cancel()
         for window in extraWindows { window.performClose(nil) }
         guard discarded == extraWindows.count, unexpectedSaves == 0, extraWindows.allSatisfy({ !$0.isVisible }),
               try agendaStore.file.read() == agendaBefore, try pinStore.read() == pinsBefore,
-              NSDictionary(dictionary: defaults.dictionaryRepresentation().filter { $0.key != UiText.settingKey }).isEqual(to: defaultsBefore)
+              NSDictionary(dictionary: persistedEditorPreferences(defaults,suite:suite)).isEqual(to: defaultsBefore)
         else { throw MacTab5LocalError.invalid("Cancelling advanced editors changed storage or skipped dirty guards") }
         print("DESKTOP_UI_ADVANCED_OK birthday agenda stocks weather voice pins real_windows opaque_drafts stable_options dirty_cancel_no_save")
         cancel.performClick(nil)

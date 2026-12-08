@@ -645,8 +645,8 @@ sealed partial class DomesticQuotaAuthForm : Form
     private readonly System.Windows.Forms.Timer _idleBrowser = new() { Interval = 15000 };
     private int _visibilityRevision;
     readonly ComboBox _zoom = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=92, FormattingEnabled=true, AccessibleName="网页缩放" };
-    readonly Button _refreshWeb = new() {Text="刷新网页",AutoSize=true,FlatStyle=FlatStyle.Flat,Margin=new Padding(8,0,0,0),Visible=false};
-    readonly Label _deepSeekSources = new() { AutoSize=true, Dock=DockStyle.Fill, Margin=new Padding(0,8,0,0), Visible=false };
+    readonly Button _refreshWeb = UiText.Localize(new Button() {Text=UiText.Get("accounts.refresh_web"),AutoSize=true,FlatStyle=FlatStyle.Flat,Margin=new Padding(8,0,0,0),Visible=false},"accounts.refresh_web");
+    readonly Label _deepSeekSources = new Label() { AutoSize=true, Dock=DockStyle.Fill, Margin=new Padding(0,8,0,0), Visible=false };
     static readonly int[] ZoomLevels = [60,75,90,100,125];
     static string ZoomKey(string provider)=>"model_web_zoom_"+provider;
     void ApplyZoom(bool save=false) {
@@ -655,34 +655,34 @@ sealed partial class DomesticQuotaAuthForm : Form
         _web.ZoomFactor=percent/100.0;
         if(save)Settings.Set(ZoomKey(_activeProvider.Id),percent.ToString(CultureInfo.InvariantCulture));
     }
-    void UpdateDeepSeekSources() {
+    void UpdateDeepSeekSources(bool relabelOnly=false) {
         _deepSeekSources.Visible=_activeProvider?.Id=="deepseek";
-        _refreshWeb.Visible=_deepSeekSources.Visible&&_service.HasOfficialApi("deepseek");
+        if(!relabelOnly)_refreshWeb.Visible=_deepSeekSources.Visible&&_service.HasOfficialApi("deepseek");
         if(_activeProvider?.Id!="deepseek")return;
         var s=_service.Snapshot;
-        string Value(double? n)=>n.HasValue?n.Value.ToString("0.00",CultureInfo.InvariantCulture):"待获取";
-        string Time(DateTime? time)=>time?.ToLocalTime().ToString("MM-dd HH:mm:ss")??"尚未刷新";
-        string api=s.DeepSeekApiFetchedAt.HasValue||_service.HasOfficialApi("deepseek")?$"API 总余额：{s.DeepSeekApiCurrency} {Value(s.DeepSeekApiBalance)} · {Time(s.DeepSeekApiFetchedAt)}" : "API：未配置";
-        _deepSeekSources.Text=api+(_service.RefreshHealth.Failed("deepseek")?"（刷新失败，保留旧值）":"")+"\n"+
-            $"网页余额：{s.DeepSeekWebCurrency} {Value(s.DeepSeekWebBalance)}；网页消费：{Value(s.DeepSeekWebUsedCost)} · {Time(s.DeepSeekWebFetchedAt)}"+
-            (_service.RefreshHealth.Failed("deepseek-web")?"（刷新失败，保留旧值）":"")+"\n设备使用网页余额和消费；API 数据独立。";
+        string Value(double? n)=>n.HasValue?n.Value.ToString("0.00",CultureInfo.InvariantCulture):UiText.Get("accounts.waiting_value");
+        string Time(DateTime? time)=>time?.ToLocalTime().ToString("MM-dd HH:mm:ss")??UiText.Get("accounts.never_refreshed");
+        string api=s.DeepSeekApiFetchedAt.HasValue?UiText.Format("accounts.api_balance",s.DeepSeekApiCurrency,Value(s.DeepSeekApiBalance),Time(s.DeepSeekApiFetchedAt)):UiText.Get("accounts.api_not_configured");
+        _deepSeekSources.Text=api+(_service.RefreshHealth.Failed("deepseek")?UiText.Get("accounts.old_values"):"")+"\n"+
+            UiText.Format("accounts.web_balance",s.DeepSeekWebCurrency,Value(s.DeepSeekWebBalance),Value(s.DeepSeekWebUsedCost),Time(s.DeepSeekWebFetchedAt))+
+            (_service.RefreshHealth.Failed("deepseek-web")?UiText.Get("accounts.old_values"):"")+"\n"+UiText.Get("accounts.independent_sources");
     }
-    readonly Label _providerTitle = new()
+    readonly Label _providerTitle = new Label()
     {
         AutoSize = true, Font = new Font("Microsoft YaHei UI", 14, FontStyle.Bold),
         ForeColor = Color.FromArgb(31, 41, 55), Location = new Point(20, 14),
     };
-    readonly Label _providerState = new()
+    readonly Label _providerState = new Label()
     {
         AutoSize = true, Font = new Font("Microsoft YaHei UI", 9), Location = new Point(21, 45),
     };
-    readonly Label _status = new()
+    readonly Label _status = UiText.Localize(new Label()
     {
         Dock = DockStyle.Bottom, Height = 60, TextAlign = ContentAlignment.MiddleLeft,
         Padding = new Padding(14, 0, 0, 0), BackColor = Color.FromArgb(248, 250, 252),
         ForeColor = Color.FromArgb(71, 85, 105),
-        Text = "选择厂商，配置接口或网页登录。",
-    };
+        Text = UiText.Get("accounts.select"),
+    },"accounts.select");
     readonly TableLayoutPanel _miniMaxKeyPanel = new()
     {
         Dock = DockStyle.Top, Height = 52, Padding = new Padding(20, 8, 20, 8),
@@ -691,20 +691,20 @@ sealed partial class DomesticQuotaAuthForm : Form
     readonly TextBox _miniMaxApiKey = new()
     {
         UseSystemPasswordChar = true,
-        PlaceholderText = "MiniMax Subscription Key / API Key，留空则只测试已保存 Key",
+        PlaceholderText = UiText.Get("accounts.minimax_default_key"),
     };
-    readonly Label _baiduSecretLabel = new() { Text="Secret Access Key（SK）", AutoSize=true };
-    readonly Label _baiduPackageLabel = new() { Text="千帆模型资源包 ID（packageId）", AutoSize=true };
-    readonly TextBox _baiduSecret = new() { UseSystemPasswordChar = true, PlaceholderText = "Secret Access Key（SK）", Dock = DockStyle.Fill };
-    readonly TextBox _baiduPackage = new() { PlaceholderText = "千帆模型资源包 ID（packageId）", Dock = DockStyle.Fill };
-    readonly NumericUpDown _kimiPort = new() { Minimum=1024, Maximum=65535, Value=DomesticQuotaService.KimiPort, Width=90, Location=new Point(160,45), AccessibleName="Kimi 本地服务端口" };
-    readonly Label _kimiPortLabel = new() { Text="Kimi 本地服务端口", AutoSize=true, Location=new Point(20,48) };
-    readonly Button _miniMaxSaveKey = new()
+    readonly Label _baiduSecretLabel = UiText.Localize(new Label() { Text=UiText.Get("accounts.secret"), AutoSize=true },"accounts.secret");
+    readonly Label _baiduPackageLabel = UiText.Localize(new Label() { Text=UiText.Get("accounts.package"), AutoSize=true },"accounts.package");
+    readonly TextBox _baiduSecret = new() { UseSystemPasswordChar = true, PlaceholderText = UiText.Get("accounts.secret"), Dock = DockStyle.Fill };
+    readonly TextBox _baiduPackage = new() { PlaceholderText = UiText.Get("accounts.package"), Dock = DockStyle.Fill };
+    readonly NumericUpDown _kimiPort = new() { Minimum=1024, Maximum=65535, Value=DomesticQuotaService.KimiPort, Width=90, Location=new Point(160,45), AccessibleName=UiText.Get("accounts.kimi_port") };
+    readonly Label _kimiPortLabel = UiText.Localize(new Label() { Text=UiText.Get("accounts.kimi_port"), AutoSize=true, Location=new Point(20,48) },"accounts.kimi_port");
+    readonly Button _miniMaxSaveKey = UiText.Localize(new Button()
     {
-        Text = "保存并测试", Width = 108, Height = 32,
+        Text = UiText.Get("accounts.save_test"), Width = 108, Height = 32,
         FlatStyle = FlatStyle.Flat, BackColor = Color.White,
         ForeColor = Color.FromArgb(51, 65, 85),
-    };
+    },"accounts.save_test");
 
     public DomesticQuotaAuthForm(DomesticQuotaService service, bool hideOnUserClose = true,
                                  string initialProviderId = "qwen", bool initializeBrowser = true)
@@ -722,7 +722,7 @@ sealed partial class DomesticQuotaAuthForm : Form
             else SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel.Normal);
         };
         Disposed += (_, _) => _idleBrowser.Dispose();
-        Text = "国产模型额度设置";
+        UiText.SetText(this,"accounts.windows_title");
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Normal;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -738,12 +738,12 @@ sealed partial class DomesticQuotaAuthForm : Form
             Dock = DockStyle.Left, Width = 270, Padding = new Padding(14, 16, 10, 12),
             BackColor = Color.FromArgb(245, 247, 250),
         };
-        var navigationTitle = new Label
+        var navigationTitle = UiText.Localize(new Label
         {
-            Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 14), Text = "模型厂商",
+            Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 14), Text = UiText.Get("accounts.providers"),
             Font = new Font("Microsoft YaHei UI", 11, FontStyle.Bold),
             ForeColor = Color.FromArgb(30, 41, 59),
-        };
+        },"accounts.providers");
         var providerList = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown,
@@ -792,18 +792,18 @@ sealed partial class DomesticQuotaAuthForm : Form
         _providerState.AutoSize = true;
         _providerState.MinimumSize = new Size(0, 36);
         _providerState.Margin = new Padding(0, 6, 0, 0);
-        var refresh = new Button
+        var refresh = UiText.Localize(new Button
         {
-            Text = "刷新额度", AutoSize = true, MinimumSize = new Size(108, 36),
+            Text = UiText.Get("accounts.refresh"), AutoSize = true, MinimumSize = new Size(108, 36),
             FlatStyle = FlatStyle.Flat, BackColor = Color.White,
             ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(16, 0, 0, 0),
-        };
+        },"accounts.refresh");
         refresh.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
         refresh.Click += async (_, _) => {
             if(_activeProvider is null)return;
             if (_activeProvider.Id == "xiaomi" && _service.XiaomiUsesApi) { await Navigate(_activeProvider); return; }
             if(_service.HasOfficialApi(_activeProvider.Id)) {
-                var result=await _service.RefreshOfficialApi(_activeProvider.Id);_status.Text=result.Message;UpdateDeepSeekSources();
+                var result=await _service.RefreshOfficialApi(_activeProvider.Id);UiText.SetRawText(_status,result.Message);UpdateDeepSeekSources();
             } else await ReloadWebView();
         };
         header.Controls.Add(_providerTitle, 0, 0);
@@ -813,7 +813,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         var actions=new FlowLayoutPanel { AutoSize=true, FlowDirection=FlowDirection.LeftToRight, WrapContents=false, Margin=Padding.Empty };
         _zoom.Items.AddRange(ZoomLevels.Cast<object>().ToArray());_zoom.SelectedItem=100;
         _zoom.Format+=(_,e)=>e.Value=e.Value+"%";
-        _zoom.SelectionChangeCommitted+=(_,_)=>{try{ApplyZoom(true);}catch(IOException){_status.Text="网页缩放未能保存，请重试。";}};
+        _zoom.SelectionChangeCommitted+=(_,_)=>{try{ApplyZoom(true);}catch(IOException){UiText.SetText(_status,"accounts.zoom_failed");}};
         AIBotBridge.SettingsWindow.StyleButton(_refreshWeb);
         _refreshWeb.Click+=async (_,_)=>await ReloadWebView();
         actions.Controls.Add(_zoom);actions.Controls.Add(_refreshWeb);actions.Controls.Add(refresh);
@@ -828,8 +828,8 @@ sealed partial class DomesticQuotaAuthForm : Form
         var keyLayout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 8 };
         keyLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         keyLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var keyTitle = new Label { Text = "接口凭据", AutoSize = true, Margin = new Padding(0, 4, 0, 8), Font = new Font(Font, FontStyle.Bold) };
-        var keyHint = new Label { Text = "凭据仅保存在本机 Windows 凭据管理器；留空可测试已保存的凭据。", AutoSize = true, Margin = new Padding(0, 8, 0, 8), ForeColor = Color.FromArgb(100, 116, 139) };
+        var keyTitle = UiText.Localize(new Label { Text = UiText.Get("accounts.key"), AutoSize = true, Margin = new Padding(0, 4, 0, 8), Font = new Font(Font, FontStyle.Bold) },"accounts.key");
+        var keyHint = UiText.Localize(new Label { Text = UiText.Get("accounts.key_note"), AutoSize = true, Margin = new Padding(0, 8, 0, 8), ForeColor = Color.FromArgb(100, 116, 139) },"accounts.key_note");
         _miniMaxApiKey.Dock = DockStyle.Fill;
         _miniMaxApiKey.Margin = new Padding(0, 4, 12, 0);
         _miniMaxSaveKey.AutoSize = true;
@@ -868,6 +868,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         Controls.Add(content);
         Controls.Add(navigation);
 
+        UiText.Bind(this,target=>target.RelabelProvider(),"provider");
         Shown += async (_, _) =>
         {
             if (!initializeBrowser) { ConfigureProviderDisplay(ProviderById(_initialProviderId)); return; } // No profile or navigation.
@@ -951,7 +952,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         using var form=new DomesticQuotaAuthForm(service,hideOnUserClose:false,initialProviderId:"deepseek",initializeBrowser:false);
         form.Size=new Size(1000,700);form.CreateControl();form.ConfigureProviderDisplay(ProviderById("deepseek"));
         form.PerformLayout();form._deepSeekSources.PerformLayout();
-        if(!form._deepSeekSources.Text.Contains("设备使用网页余额和消费；API 数据独立。",StringComparison.Ordinal))
+        if(!form._deepSeekSources.Text.Contains(UiText.Get("accounts.independent_sources"),StringComparison.Ordinal))
             throw new InvalidOperationException("DeepSeek device source description missing");
         using var image=new Bitmap(form.Width,form.Height);
         form.DrawToBitmap(image,new Rectangle(Point.Empty,form.Size));
@@ -1108,12 +1109,13 @@ sealed partial class DomesticQuotaAuthForm : Form
         };
         var badge = new Label
         {
-            Text = provider.Id is "stepfun" or "baidu" or "xiaomi" or "volcengine" or "tencent" or "huawei" ? "待验证" : provider.CaptureSupported ? "可用" : "待接", AutoSize = true,
+            Text = provider.Id is "stepfun" or "baidu" or "xiaomi" or "volcengine" or "tencent" or "huawei" ? UiText.Get("accounts.pending") : provider.CaptureSupported ? UiText.Get("accounts.available") : UiText.Get("accounts.not_connected"), AutoSize = true,
             Padding = new Padding(8, 2, 8, 2), Margin = new Padding(0), Anchor = AnchorStyles.Top | AnchorStyles.Right,
             Font = new Font("Microsoft YaHei UI", 7.5f, FontStyle.Bold), Cursor = Cursors.Hand,
             ForeColor = provider.CaptureSupported ? Color.FromArgb(22, 101, 52) : Color.FromArgb(100, 116, 139),
             BackColor = provider.CaptureSupported ? Color.FromArgb(220, 252, 231) : Color.FromArgb(241, 245, 249),
         };
+        UiText.Bind(badge,target=>target.Text=UiText.Get(provider.Id is "stepfun" or "baidu" or "xiaomi" or "volcengine" or "tencent" or "huawei"?"accounts.pending":provider.CaptureSupported?"accounts.available":"accounts.not_connected"));
         async void Click(object sender, EventArgs e) => await SelectProvider(provider);
         card.Click += Click;
         name.Click += Click;
@@ -1141,23 +1143,29 @@ sealed partial class DomesticQuotaAuthForm : Form
         _miniMaxKeyPanel.Visible = DomesticQuotaService.SupportsOfficialApi(provider.Id);
 
         _kimiPort.Visible = _kimiPortLabel.Visible = provider.Id == "kimi";
-        _miniMaxApiKey.PlaceholderText = provider.Id == "baidu" ? "Access Key ID（AK）；三项均留空可测试已保存的配置" : provider.Id == "stepfun" ? "阶跃星辰 API Key（不是 Step Plan Key）" : provider.Id == "kimi" ? "Kimi Code 本地服务访问令牌（不是 Moonshot API Key）" : provider.Id == "deepseek" ? "DeepSeek API Key；留空测试已保存 Key" : "MiniMax Token Plan Key；留空测试已保存 Key";
-        _providerState.Text = provider.Id == "xiaomi" ? "网页登录读取 Token Plan Credits 用量；真实套餐待验证。" : provider.Id == "baidu" ? "填写 AK、SK 和资源包 ID，读取资源包用量；真实账号待验证。"
-            : provider.Id == "stepfun" ? "读取开放平台余额，不含 Step Plan；真实账号待验证。"
-            : provider.Id == "minimax"
-            ? "保存 Subscription Key 自动查询，或登录控制台。"
-            : provider.Id == "deepseek"
-            ? "API 总余额和网页余额、消费分别刷新。"
-            : provider.Id == "kimi"
-            ? "运行并登录 kimi web，填写令牌和端口；也可网页登录。"
-            : provider.Id == "zhipu"
-            ? "登录后打开财务总览，读取余额，不含 Coding Plan。"
-            : provider.CaptureSupported
-            ? "登录后打开订阅或用量页，自动读取额度。"
-            : "可登录控制台，额度读取尚待适配。";
+        RelabelProvider();
         _providerState.ForeColor = provider.CaptureSupported
             ? Color.FromArgb(22, 101, 52) : Color.FromArgb(180, 83, 9);
         ConfigurePlanControls(provider);
+    }
+
+    void RelabelProvider() {
+        if(_activeProvider is not {} provider)return;
+        _miniMaxApiKey.PlaceholderText = provider.Id == "baidu" ? UiText.Get("accounts.baidu_key") : provider.Id == "stepfun" ? UiText.Get("accounts.stepfun_key") : provider.Id == "kimi" ? UiText.Get("accounts.kimi_key") : provider.Id == "deepseek" ? UiText.Get("accounts.deepseek_key") : UiText.Get("accounts.minimax_key");
+        _providerState.Text = provider.Id == "xiaomi" ? UiText.Get("accounts.state_xiaomi") : provider.Id == "baidu" ? UiText.Get("accounts.state_baidu")
+            : provider.Id == "stepfun" ? UiText.Get("accounts.state_stepfun")
+            : provider.Id == "minimax"
+            ? UiText.Get("accounts.state_minimax")
+            : provider.Id == "deepseek"
+            ? UiText.Get("accounts.state_deepseek")
+            : provider.Id == "kimi"
+            ? UiText.Get("accounts.state_kimi")
+            : provider.Id == "zhipu"
+            ? UiText.Get("accounts.state_zhipu")
+            : provider.CaptureSupported
+            ? UiText.Get("accounts.state_web")
+            : UiText.Get("accounts.state_pending");
+        RelabelPlanText(provider); UpdateDeepSeekSources(relabelOnly:true);
     }
 
     async Task SelectProvider(DomesticProviderDefinition provider)
@@ -1184,7 +1192,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         {
             if(provider=="kimi") Settings.Set("kimi_usage_port",((int)_kimiPort.Value).ToString());
             if (provider == "baidu" && new[]{_miniMaxApiKey.Text,_baiduSecret.Text,_baiduPackage.Text}.Any(x=>!string.IsNullOrWhiteSpace(x))) {
-                if (new[]{_miniMaxApiKey.Text,_baiduSecret.Text,_baiduPackage.Text}.Any(string.IsNullOrWhiteSpace)) { _status.Text="请完整填写 AK、SK 和模型资源包 ID，或全部留空测试已保存的配置。"; return; }
+                if (new[]{_miniMaxApiKey.Text,_baiduSecret.Text,_baiduPackage.Text}.Any(string.IsNullOrWhiteSpace)) { UiText.SetText(_status,"accounts.complete_baidu"); return; }
                 _service.SaveOfficialApiKey(provider,JsonSerializer.Serialize(new AdditionalQuotaApi.BaiduCredentials(_miniMaxApiKey.Text.Trim(),_baiduSecret.Text.Trim(),_baiduPackage.Text.Trim())));
                 _miniMaxApiKey.Clear(); _baiduSecret.Clear(); _baiduPackage.Clear();
             }
@@ -1192,15 +1200,15 @@ sealed partial class DomesticQuotaAuthForm : Form
                 _service.SaveOfficialApiKey(provider,_miniMaxApiKey.Text);
                 _miniMaxApiKey.Clear();
             }
-            if (!_service.HasOfficialApi(provider)) { _status.Text="请填写当前厂商的接口凭据。"; return; }
+            if (!_service.HasOfficialApi(provider)) { UiText.SetText(_status,"accounts.enter_key"); return; }
             var generation = ++_navigationGeneration; // Cancel stale DOM capture before querying the API.
-            _status.Text="正在通过官方接口查询…";
+            UiText.SetText(_status,"accounts.querying");
             var result=await _service.RefreshOfficialApi(provider);
-            if (generation == _navigationGeneration && _activeProvider?.Id==provider && !IsDisposed) { _capturedForNavigation=result.Success; _status.Text=result.Message; UpdatePlanSummary(); }
+            if (generation == _navigationGeneration && _activeProvider?.Id==provider && !IsDisposed) { _capturedForNavigation=result.Success; UiText.SetRawText(_status,result.Message); UpdatePlanSummary(); }
         }
         catch (FormatException) when (provider == "xiaomi")
-        { if (!IsDisposed) _status.Text = "请输入个人 Token Plan 的 tp- Key。"; }
-        catch { if(!IsDisposed) _status.Text="接口凭据保存失败，请检查 Windows 凭据管理器。"; }
+        { if (!IsDisposed) UiText.SetText(_status,"accounts.enter_mimo"); }
+        catch { if(!IsDisposed) UiText.SetText(_status,"accounts.key_failed"); }
         finally { if(!IsDisposed) { _miniMaxSaveKey.Enabled=true;UpdateDeepSeekSources(); } }
     }
 
@@ -1219,31 +1227,31 @@ sealed partial class DomesticQuotaAuthForm : Form
             _web.Visible=false;
             if (provider.Id == "xiaomi" && !_service.HasOfficialApi(provider.Id))
             {
-                _status.Text = "请输入个人 Token Plan 的 tp- Key，再点「保存并测试」。";
+                UiText.SetText(_status,"accounts.enter_mimo_save");
                 return;
             }
-            _status.Text="正在通过官方接口查询…";
+            UiText.SetText(_status,"accounts.querying");
             var result=await _service.RefreshOfficialApi(provider.Id);
-            if(generation==_navigationGeneration && !IsDisposed) { _capturedForNavigation=result.Success; _status.Text=result.Message; UpdateDeepSeekSources(); UpdatePlanSummary(); }
+            if(generation==_navigationGeneration && !IsDisposed) { _capturedForNavigation=result.Success; UiText.SetRawText(_status,result.Message); UpdateDeepSeekSources(); UpdatePlanSummary(); }
             return;
         }
         if (provider.Id is "stepfun" or "baidu" && !_service.SelectedIsPlan(provider.Id)) {
             _web.Visible=false;
-            _status.Text="请在上方填写官方接口凭据并保存测试。此厂商尚未启用网页自动采集。";
+            UiText.SetText(_status,"accounts.api_only");
             return;
         }
         _web.Visible=true;
         await EnsureWebView();
         if (generation != _navigationGeneration || IsDisposed) return;
-        _status.Text = _service.SelectedIsPlan(provider.Id)
-            ? "请登录官方平台并打开已订阅套餐的用量页；取得额度后会自动缓存。"
+        UiText.SetText(_status,_service.SelectedIsPlan(provider.Id)
+            ? UiText.Message("accounts.plan_login")
             : provider.Id == "minimax" && _service.HasMiniMaxApiKey
-            ? "MiniMax Key 已保存；后台刷新优先通过官方 API 查询额度。"
+            ? UiText.Message("accounts.minimax_saved")
             : provider.Id == "zhipu"
-            ? "请登录智谱 GLM 并进入财务总览；自动缓存可用余额和累计消费金额，不读取 Coding Plan 额度。"
+            ? UiText.Message("accounts.zhipu_finance")
             : provider.CaptureSupported
-            ? $"请登录{provider.Name}；捕获到准确用量后会自动缓存百分比。"
-            : $"{provider.Name}已提供统一登录入口；当前版本暂不读取其额度数字。";
+            ? UiText.Message("accounts.provider_login",provider.Name)
+            : UiText.Message("accounts.provider_entry",provider.Name));
         ApplyZoom();
         _firstWebNavigation ??= generation;
         _web.CoreWebView2.Navigate(provider.Url);
@@ -1355,7 +1363,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         catch (Exception ex)
         {
             QuotaDiagnostics.Log($"quota WebView2 recovery failed: {ex}");
-            if (!IsDisposed) _status.Text = $"授权浏览器恢复失败：{ex.Message}；下次刷新将重试。";
+            if (!IsDisposed) UiText.SetText(_status,UiText.Message("accounts.recovery_failed",ex.Message));
         }
         finally
         {
@@ -1566,9 +1574,8 @@ sealed partial class DomesticQuotaAuthForm : Form
                         QuotaDiagnostics.Log(
                             $"[quota] Kimi DOM updated: Weekly {weeklyPct.Value:0.##}%, "
                             + $"5H {fiveHourPct.Value:0.##}%");
-                        BeginInvoke(() => _status.Text =
-                            $"已取得 Kimi 准确用量：Weekly {weeklyPct.Value:0.##}%，"
-                            + $"5h {fiveHourPct.Value:0.##}%（已缓存）");
+                        BeginInvoke(() => UiText.SetRawText(_status,$"已取得 Kimi 准确用量：Weekly {weeklyPct.Value:0.##}%，"
+                            + $"5h {fiveHourPct.Value:0.##}%（已缓存）"));
                         if (_backgroundRefresh) BeginInvoke(Hide);
                         return;
                     }
@@ -1686,7 +1693,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         var last = fetchedAt.HasValue
             ? $"最近成功：{fetchedAt.Value.ToLocalTime():M月d日 HH:mm}"
             : "尚无成功记录";
-        BeginInvoke(() => _status.Text = $"尚未捕获到{provider.Product}额度响应；{last}。可刷新页面重试。 ");
+        BeginInvoke(() => UiText.SetRawText(_status,$"尚未捕获到{provider.Product}额度响应；{last}。可刷新页面重试。 "));
         if (_backgroundRefresh) BeginInvoke(Hide);
     }
 
@@ -1759,8 +1766,8 @@ sealed partial class DomesticQuotaAuthForm : Form
                 var providerId = isAlibaba ? "qwen" : isXiaomi ? "xiaomi"
                     : isKimi ? "kimi" : isMiniMax ? "minimax" : isZhipu ? "zhipu" : "deepseek";
                 _service.BackOff(providerId=="deepseek"?"deepseek-web":providerId);
-                _service.ReportWebFailure(providerId,"供应商额度接口限流，至少等待 5 分钟再按刷新周期重试。当前显示最近成功值。",!_backgroundRefresh);
-                BeginInvoke(() => _status.Text = "供应商额度接口限流，至少等待 5 分钟再按刷新周期重试。当前显示最近成功值。");
+                _service.ReportWebFailure(providerId,UiText.Get("accounts.rate_limited"),!_backgroundRefresh);
+                BeginInvoke(() => UiText.SetText(_status,UiText.Message("accounts.rate_limited")));
                 BeginInvoke(UpdateDeepSeekSources);
                 if (_backgroundRefresh) BeginInvoke(Hide);
                 return;
@@ -1866,7 +1873,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                     if (!_service.ApplyPlanResponse("zhipu", "coding", body)) return;
                     _capturedForNavigation = true;
                     UpdatePlanSummary();
-                    _status.Text = "已取得智谱 Coding Plan 用量并缓存。";
+                    UiText.SetText(_status,"accounts.glm_cached");
                     await PersistLoginCookies(_activeProvider.Url);
                     if (_backgroundRefresh) Hide();
                     return;
@@ -1923,7 +1930,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                     if (!_service.ApplyPlanResponse("qwen", "coding", body)) return;
                     _capturedForNavigation = true;
                     UpdatePlanSummary();
-                    _status.Text = "已取得百炼 Coding Plan 的 5 小时、周及订阅月用量。";
+                    UiText.SetText(_status,"accounts.qwen_cached");
                     await PersistLoginCookies(_activeProvider.Url);
                     if (_backgroundRefresh) Hide();
                     return;
@@ -1945,8 +1952,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                 && await PersistLoginCookies(responseProvider.Url);
             if (IsDisposed || responseInfo.Generation != _navigationGeneration) return;
             _capturedForNavigation = true;
-            BeginInvoke(() => _status.Text =
-                responseInfo.ProviderId == "kimi"
+            BeginInvoke(() => UiText.SetRawText(_status,responseInfo.ProviderId == "kimi"
                     ? $"已取得 Kimi 准确用量：Weekly {weeklyPct:0.##}%"
                         + (fiveHourPct.HasValue ? $"，5h {fiveHourPct.Value:0.##}%" : "")
                         + "（已缓存）" + (loginSaved ? "；登录状态已持久保存" : "")
@@ -1963,7 +1969,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                     : $"已取得{(responseInfo.ProviderId == "qwen" ? "阿里云" : "小米")}准确用量：{weeklyPct:F1}%（已缓存）"
                     + (responseInfo.ProviderId == "qwen" && !string.IsNullOrWhiteSpace(membership)
                         ? $"；订阅：{membership}" : "")
-                    + (loginSaved ? "；登录状态已持久保存" : ""));
+                    + (loginSaved ? "；登录状态已持久保存" : "")));
             BeginInvoke(() => { UpdateDeepSeekSources(); UpdatePlanSummary(); });
             if (_backgroundRefresh) BeginInvoke(Hide);
         }
@@ -1979,8 +1985,8 @@ sealed partial class DomesticQuotaAuthForm : Form
             AIBotBridge.WebQuotaDiagnostics.Record(responseInfo.ProviderId, "response-parse-failed");
             QuotaDiagnostics.Log(
                 $"[quota] {responseInfo.ProviderId} response parse failed at {responseInfo.Endpoint}: {ex.Message}");
-            _service.ReportWebFailure(responseInfo.ProviderId,"网页额度响应无法识别，已保留上次结果；请稍后刷新或重新登录。",!_backgroundRefresh);
-            BeginInvoke(() => _status.Text = "网页额度响应无法识别，已保留上次结果；请稍后刷新或重新登录。");
+            _service.ReportWebFailure(responseInfo.ProviderId,UiText.Get("accounts.web_invalid"),!_backgroundRefresh);
+            BeginInvoke(() => UiText.SetText(_status,UiText.Message("accounts.web_invalid")));
         }
     }
 

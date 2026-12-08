@@ -2,6 +2,9 @@ namespace AIBotBridge;
 
 internal static partial class UiText
 {
+    internal sealed record Value(string Key, object?[] Arguments);
+    internal static Value Message(string key, params object?[] arguments) => new(key, arguments);
+    internal static void SetText(Control control, Value value) => SetText(control, value.Key, value.Arguments);
     // Explicit app-owned text only. No discovery by control text or content lookup.
     internal static T Localize<T>(T control, string key, params object?[] arguments) where T : Control
     {
@@ -25,6 +28,12 @@ internal static partial class UiText
     }
     private sealed record Option(string Key) { public override string ToString() => Get(Key); }
     internal static void Column(ColumnHeader column, string key) => Bind(column, target => target.Text = Get(key));
+    internal static void Column(DataGridViewColumn column, string key) => Bind(column, target => target.HeaderText = Get(key));
+    internal static void ToolTip(ToolTip tip, Control control, string key)
+    {
+        var weak = new WeakReference<ToolTip>(tip);
+        Bind(control, target => { if (weak.TryGetTarget(out var value)) value.SetToolTip(target, Get(key)); }, "tooltip");
+    }
     private static void Unbind(object owner, string slot = "text") =>
         Bindings.RemoveAll(binding => !binding.Owner.TryGetTarget(out var existing) || ReferenceEquals(existing, owner) && binding.Slot == slot);
 }

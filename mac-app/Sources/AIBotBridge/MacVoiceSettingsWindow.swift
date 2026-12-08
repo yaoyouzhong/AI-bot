@@ -61,12 +61,16 @@ struct MacVoiceEnvironment {
                 return value.provider == "doubao" && !cable ? UiText.get("voice.cable_missing") : nil
             }
             return value.provider == "local" && !microphonePermission ? UiText.get("voice.mic_permission_mac") : nil
-        } catch { return error.localizedDescription }
+        } catch let failure as MacVoiceRouteFailure { return UiText.get(failure.uiKey) }
+        catch { return error.localizedDescription }
     }
     func expectedInput(for value: MacVoiceSettings) -> String {
         if value.microphone == nil, value.source == nil { return UiText.get("voice.legacy_route") }
         do {
-            return try value.route(requested: value.source?.rawValue ?? "tab5", inputs: inputs, defaultInput: defaultInput).name
+            let route = try value.route(requested: value.source?.rawValue ?? "tab5", inputs: inputs, defaultInput: defaultInput)
+            guard route.source != .tab5 else { return UiText.get("voice.tab5_mic") }
+            guard let input = route.input else { return UiText.get("voice.mac_mic") }
+            return UiText.format(MacVoiceMicrophone.isDJI(input) ? "voice.route_dji" : "voice.route_mac", String(input.name.prefix(48)))
         } catch {
             return UiText.get("voice.input_unavailable")
         }
@@ -179,7 +183,7 @@ final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
         install.isHidden = environment.doubaoInstalled
         authorize.isHidden = value.provider != "local" || (environment.speechPermission && environment.microphonePermission)
         let expected = value == baseline ? UiText.get("voice.next") : UiText.get("voice.after_save")
-        var lines = [expected + environment.expectedInput(for: value), service.voice.microphoneStatus]
+        var lines = [expected + environment.expectedInput(for: value), service.voice.microphoneUiStatus]
         if let issue = environment.issue(for: value) { lines.append(issue) }
         else if value.provider == "doubao", !environment.doubaoRunning { lines.append(UiText.get("voice.doubao_prepare")) }
         availability.stringValue = lines.joined(separator: "\n")

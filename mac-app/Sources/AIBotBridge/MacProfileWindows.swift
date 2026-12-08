@@ -2,7 +2,7 @@ import AppKit
 
 final class MacBirthdayWindow: NSWindowController {
     private let store: MacBirthdays
-    private let list = MacSettingsTable(keys: ["common.name", "birthday.reminder_column"])
+    private let list = MacSettingsTable(keys: ["common.name", "birthday.reminder_column"], headerHints: ["common.name", "birthday.reminder_column_help"])
     private let apply = MacSettingsButton(UiText.text("birthday.add")) {}
     private let name = NSTextField(), month = MacSettingsControls.popup(values: (1...12).map { UiText.text("birthday.month_option", $0) })
     private let day = MacSettingsControls.popup(values: (1...31).map { UiText.text("birthday.day_option", $0) }), calendar = MacSettingsControls.popup(keys: ["birthday.solar", "birthday.lunar"])

@@ -1,9 +1,9 @@
 namespace AIBotBridge;
 
 internal sealed class DesktopUpgradeConfirmation(string currentVersion, string newVersion) : BridgeConfirmationDialog(
-    "软件更新", "安装 AI-bot 更新？", $"{currentVersion}  ➜  {newVersion}",
-    "AI-bot 将短暂退出，更新后自动打开。", "立即安装", "稍后",
-    $"当前版本 {currentVersion}，新版本 {newVersion}") { }
+    UiText.Get("install.caption"), UiText.Get("install.heading"), $"{currentVersion}  ➜  {newVersion}",
+    UiText.Get("install.message"), UiText.Get("install.now"), UiText.Get("install.later"),
+    UiText.Format("install.versions",currentVersion,newVersion)) { }
 
 internal class BridgeConfirmationDialog : Form
 {
