@@ -149,7 +149,7 @@ internal sealed class Tab5VoiceSettingsForm : Form
         _guidance.Text=_selected.Length>0&&_selected!=Tab5VoiceAudio.Tab5Selection&&_selected!=Tab5VoiceAudio.SystemSelection?UiText.Get("voice.no_fallback"):"";
         if(_environment is not {} env)return;
         string expected=env.ExpectedInput(_selected,_speechProvider);
-        _availability.Text=(Unchanged?UiText.Get("voice.next"):UiText.Get("voice.after_save"))+expected+Environment.NewLine+env.ServiceStatusFor(_speechProvider);
+        UiText.SetRawText(_availability,(Unchanged?UiText.Get("voice.next"):UiText.Get("voice.after_save"))+expected+Environment.NewLine+env.ServiceStatusFor(_speechProvider));
         _install.Visible=_speechProvider=="doubao"&&env.DoubaoInstalled==false;
         _provider.Enabled=_inputs.Enabled=!_loading&&!_saving;_save.Enabled=!_loading&&!_saving;
     }

@@ -287,7 +287,7 @@ sealed class WeatherSettingsForm : Form
     internal void UsePreviewData()
     {
         _host.Text="example.qweatherapi.com"; _city.Text="南京市秦淮区"; _apiKey.Clear();
-        _apiKey.PlaceholderText="已保存密钥"; _autoLocation.Checked=true;_qweather.Checked=true;
+        UiText.BindPlaceholder(_apiKey,"weather.saved_key"); _autoLocation.Checked=true;_qweather.Checked=true;
         _latitude=32; _longitude=119; UpdateLocationState();
         UiText.SetText(_location,"weather.location_unavailable");
     }

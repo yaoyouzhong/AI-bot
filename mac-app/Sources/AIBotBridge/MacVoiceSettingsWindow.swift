@@ -122,7 +122,9 @@ final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
         restore = MacSettingsButton(UiText.text("voice.restore_doubao")) { [weak self] in
             guard let self, !self.service.voice.busy, !self.saving else { return }
             MacDoubaoMicrophone().release { [weak self] result in
-                self?.status.stringValue = (try? result.get()) != nil ? UiText.get("voice.restored") : MacDoubaoMicrophone.restorationStatus
+                guard let self else { return }
+                if (try? result.get()) != nil { UiText.set(self.status, UiText.text("voice.restored")) }
+                else { UiText.raw(self.status, MacDoubaoMicrophone.restorationStatus) }
             }
         }
         restore.isHidden = MacDoubaoMicrophone.restorationStatus.isEmpty; page.add(restore)

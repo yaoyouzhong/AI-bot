@@ -62,6 +62,7 @@ internal static class UiLanguageSelfTest
         void CheckExtraEditors(){
             for(int i=0;i<extraEditors.Length;i++)Check(extraEditors[i].Handle==extraHandles[i]&&Draft(extraEditors[i])==extraDrafts[i]&&UnsavedChanges.HasChanges(extraEditors[i]),"Locale changed actual editor identity/body/options/dirty state");
             Check(ReferenceEquals(Children(stocks).OfType<TextBox>().Single(field=>field.Name=="stock-code"),stockDraft)&&stockDraft.Text==before&&agendaDraft.Text==before,"Stock or agenda text control/content replaced");
+            Check(Children(voice).OfType<Label>().Single(label=>label.Name=="voice-availability").Text.Contains("麦克风 mic {0}{1}",StringComparison.Ordinal),"Locale restored an obsolete loading status or translated the device name");
             Check(localeSelectionEvents==0,"Relabeling an option fired a user selection event");
         }
         void CaptureEditors(string prefix){foreach(var form in extraEditors){form.PerformLayout();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,prefix+"-"+form.GetType().Name+".png"),ImageFormat.Png);}using var birthday=new Bitmap(editor.Width,editor.Height);editor.DrawToBitmap(birthday,new Rectangle(Point.Empty,editor.Size));birthday.Save(Path.Combine(directory,prefix+"-BirthdaySettingsForm.png"),ImageFormat.Png);}
