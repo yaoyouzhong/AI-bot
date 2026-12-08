@@ -13,6 +13,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     private let bridgeAction: (MacBridgeAction) -> Void
     private let smallScreenStatus: () -> String
     private let smallScreenOnline: () -> Bool
+    private let uiDefaults: UserDefaults
     private let dataNote = NSTextField(wrappingLabelWithString: "")
     private let deviceState = NSTextField(wrappingLabelWithString: "")
     private let smallScreenState = NSTextField(wrappingLabelWithString: "")
@@ -23,7 +24,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     private let smallScreen = MacBridgeSettingsPage()
     private let emptyDevices = MacBridgeSettingsPage()
     private let tab5Title = MacBridgeSettingsStyle.label("M5Stack TAB5",size:23,weight:.semibold)
-    private let espTitle = MacBridgeSettingsStyle.label("ESP8266 小屏",size:23,weight:.semibold)
+    private let espTitle = MacBridgeSettingsStyle.label(UiText.get("desktop.esp8266_display"),size:23,weight:.semibold)
     private let accounts = MacBridgeSettingsPage()
     private let bridge = MacBridgeSettingsPage()
     private var deviceButtons: [NSButton] = []
@@ -38,10 +39,11 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     private var birthdayWindow: MacBirthdayWindow?, agendaWindow: MacAgendaWindow?, pinsWindow: MacTaskPinsWindow?
     private var galleryBrowser: MacGalleryBrowser?, computerWindow: MacComputerWindow?
     private let registry: MacDeviceRegistry?
-    private let startup = NSButton(checkboxWithTitle: "开机启动", target: nil, action: nil)
+    private let startup = NSButton(checkboxWithTitle: UiText.get("desktop.launch_at_login"), target: nil, action: nil)
     private(set) var busy = false
 
-    init(service: MacTab5Service, usb: MacTab5USB, canBegin: @escaping () -> Bool = { true }, changeBluetooth: @escaping (Bool) -> Void = { _ in }, install: @escaping () -> Void = {}, configureWeather: @escaping () -> Void = {}, configureStocks: @escaping () -> Void = {}, configureQuotas: @escaping () -> Void = {}, dataStatus: @escaping () -> String = { "" }, bridgeAction: @escaping (MacBridgeAction) -> Void = { _ in }, smallScreenStatus: @escaping () -> String = { "USB：未连接" }, registry: MacDeviceRegistry? = nil, smallScreenOnline: @escaping () -> Bool = { false }) {
+    init(service: MacTab5Service, usb: MacTab5USB, canBegin: @escaping () -> Bool = { true }, changeBluetooth: @escaping (Bool) -> Void = { _ in }, install: @escaping () -> Void = {}, configureWeather: @escaping () -> Void = {}, configureStocks: @escaping () -> Void = {}, configureQuotas: @escaping () -> Void = {}, dataStatus: @escaping () -> String = { "" }, bridgeAction: @escaping (MacBridgeAction) -> Void = { _ in }, smallScreenStatus: @escaping () -> String = { UiText.get("desktop.usb_not_connected") }, registry: MacDeviceRegistry? = nil, smallScreenOnline: @escaping () -> Bool = { false }, uiDefaults: UserDefaults = .standard) {
+        self.uiDefaults = uiDefaults
         self.registry = registry; self.smallScreenOnline = smallScreenOnline
         self.service = service; self.usb = usb; self.canBegin = canBegin; self.changeBluetooth = changeBluetooth; self.install = install
         self.configureWeather = configureWeather; self.configureStocks = configureStocks; self.configureQuotas = configureQuotas; self.dataStatus = dataStatus
@@ -49,16 +51,16 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 620),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         super.init(window: window)
-        window.title = "AI-bot · 设备中心"; window.delegate = self
+        window.title = UiText.get("desktop.ai_bot_device_center"); window.delegate = self
         window.contentMinSize = NSSize(width: 820, height: 500); window.center()
         let content = window.contentView!
         let navigation = NSStackView(); navigation.spacing = 8
         navigation.translatesAutoresizingMaskIntoConstraints = false; content.addSubview(navigation)
-        for (index, title) in ["我的设备", "账号数据", "桥接设置"].enumerated() {
+        for (index, title) in [UiText.get("nav.my_devices"), UiText.get("nav.accounts"), UiText.get("nav.bridge_settings")].enumerated() {
             let button = MacBridgeNavigationButton(title: title, target: self, action: #selector(selectTab(_:)))
             button.tag = index; button.setButtonType(.pushOnPushOff); button.isBordered = false
             button.state = index == 0 ? .on : .off
-            button.widthAnchor.constraint(equalToConstant: 110).isActive = true
+            button.widthAnchor.constraint(equalToConstant: 170).isActive = true
             button.heightAnchor.constraint(equalToConstant: 36).isActive = true
             navigation.addArrangedSubview(button); tabButtons.append(button)
         }
@@ -83,6 +85,15 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         buildDevicesPage()
         buildOverview(); buildSmallScreenPage()
         buildSharedPages()
+        UiText.bind(self) { controller in
+            controller.window?.title = UiText.get("desktop.ai_bot_device_center")
+            let keys = ["nav.my_devices", "nav.accounts", "nav.bridge_settings"]
+            for (index, button) in controller.tabButtons.enumerated() { button.title = UiText.get(keys[index]); button.needsDisplay = true }
+            controller.startup.title = UiText.get("desktop.launch_at_login")
+            if controller.deviceButtons.count > 1 { controller.deviceButtons[1].title = UiText.get("desktop.esp8266_display"); controller.deviceButtons[1].needsDisplay = true }
+            controller.setAvailableUpdates(controller.availableUpdateCount)
+            controller.refreshStatus()
+        }
         if let registry, registry.device("tab5") == nil, registry.device("esp8266") != nil { selectedDevice = 1 }
         showDevicePage(selectedDevice == 0 ? overview:smallScreen)
         refreshStatus()
@@ -92,16 +103,34 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     private func addTab(_ title: String, id: String, view: NSView) {
         let tab = NSTabViewItem(identifier: id); tab.label = title; tab.view = view; pages.addTabViewItem(tab)
     }
+    private func addTabKey(_ key: String, id: String, view: NSView) {
+        addTab(UiText.get(key), id: id, view: view)
+        if let tab = pages.tabViewItems.last { UiText.bind(tab) { $0.label = UiText.get(key) } }
+    }
+    private func headingKey(_ key: String, size: CGFloat = 15) -> NSTextField {
+        let label = heading(UiText.get(key), size: size); UiText.bind(label) { $0.stringValue = UiText.get(key) }; return label
+    }
+    private func noteKey(_ key: String) -> NSTextField {
+        let label = note(UiText.get(key)); UiText.bind(label) { $0.stringValue = UiText.get(key) }; return label
+    }
+    private func cardKeys(_ title: String, _ detail: String, id: String, _ selector: Selector) -> MacBridgeActionCard {
+        let button = card(UiText.get(title), UiText.get(detail), id: id, selector)
+        UiText.bind(button) { $0.setCaption(UiText.get(title)); $0.setDetail(UiText.get(detail)) }; return button
+    }
+    private func commonCardKeys(_ title: String, _ detail: String, id: String, _ action: MacBridgeAction) -> MacBridgeActionCard {
+        let button = commonCard(UiText.get(title), UiText.get(detail), id: id, action)
+        UiText.bind(button) { $0.setCaption(UiText.get(title)); $0.setDetail(UiText.get(detail)) }; return button
+    }
 
     private func buildDevicesPage() {
-        let body = NSView(); addTab("我的设备", id: "devices", view: body)
+        let body = NSView(); addTabKey("nav.my_devices", id: "devices", view: body)
         let sidebar = NSVisualEffectView(); sidebar.material = .sidebar; sidebar.blendingMode = .withinWindow
         sidebar.translatesAutoresizingMaskIntoConstraints = false; body.addSubview(sidebar)
         deviceContent.translatesAutoresizingMaskIntoConstraints = false; body.addSubview(deviceContent)
         let list = NSStackView(); list.orientation = .vertical; list.alignment = .leading; list.spacing = 8
         list.translatesAutoresizingMaskIntoConstraints = false; sidebar.addSubview(list)
-        let title = note("设备"); list.addArrangedSubview(title)
-        for (index, title) in ["M5Stack TAB5", "ESP8266 小屏"].enumerated() {
+        let title = noteKey("desktop.devices"); list.addArrangedSubview(title)
+        for (index, title) in ["M5Stack TAB5", UiText.get("desktop.esp8266_display")].enumerated() {
             let button = MacBridgeNavigationButton(title: title, target: self, action: #selector(selectDevice(_:)))
             button.tag = index; button.identifier = NSUserInterfaceItemIdentifier(index == 0 ? "device-tab5" : "device-esp8266")
             button.setButtonType(.pushOnPushOff); button.isBordered = false
@@ -110,7 +139,8 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
             list.addArrangedSubview(button); button.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
             button.heightAnchor.constraint(equalToConstant: 40).isActive = true; deviceButtons.append(button)
         }
-        let connect = NSButton(title: "＋ 添加设备", target: self, action: #selector(addDevice))
+        let connect = NSButton(title: UiText.get("desktop.add_device"), target: self, action: #selector(addDevice))
+        UiText.bind(connect) { $0.title = UiText.get("desktop.add_device") }
         connect.identifier = NSUserInterfaceItemIdentifier("connect-device")
         connect.translatesAutoresizingMaskIntoConstraints = false; sidebar.addSubview(connect)
         NSLayoutConstraint.activate([
@@ -123,8 +153,9 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
             connect.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 12), connect.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -12),
             connect.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor, constant: -16)
         ])
-        emptyDevices.heading("连接你的第一台设备",subtitle:"用 USB 数据线连接 TAB5 或 ESP8266 小屏。")
-        emptyDevices.add(NSButton(title:"＋ 添加设备",target:self,action:#selector(addDevice)))
+        emptyDevices.headingKey("desktop.connect_your_first_device",subtitle:UiText.get("desktop.connect_a_tab5_or_esp8266_display_with_a_usb_data_cable"))
+        let emptyAdd = NSButton(title:UiText.get("desktop.add_device"),target:self,action:#selector(addDevice))
+        UiText.bind(emptyAdd) { $0.title = UiText.get("desktop.add_device") }; emptyDevices.add(emptyAdd)
         for (id, page) in [("tab5-overview", overview), ("esp8266-overview", smallScreen), ("empty-devices",emptyDevices)] {
             page.identifier = NSUserInterfaceItemIdentifier(id); page.translatesAutoresizingMaskIntoConstraints = false
             deviceContent.addSubview(page)
@@ -136,7 +167,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         overview.add(deviceHeading(tab5Title))
         deviceState.font = .systemFont(ofSize: 12); deviceState.textColor = .secondaryLabelColor; overview.add(deviceState)
         let row = NSStackView(); row.distribution = .fillEqually; row.spacing = 12
-        for (index, title) in ["USB", "Wi-Fi", "蓝牙"].enumerated() {
+        for (index, title) in ["USB", "Wi-Fi", UiText.get("desktop.bluetooth")].enumerated() {
             let column = NSStackView(); column.orientation = .vertical; column.alignment = .leading; column.spacing = 6
             column.addArrangedSubview(note(title)); column.addArrangedSubview(transports[index])
             transports[index].font = .systemFont(ofSize: 12)
@@ -148,63 +179,66 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         }
         overview.add(row)
         overview.addCards([
-            card("显示设置", "调节亮度与声音", id: "tab5-display", #selector(editDisplay)),
-            card("语音设置", "设置语音与麦克风", id: "tab5-voice", #selector(openVoice)),
-            card("日历生日", "设置日历与提醒", id: "birthday-settings", #selector(openBirthdays)),
-            card("日程待办", "管理事项与提醒", id: "agenda", #selector(openAgenda)),
-            card("电脑控制", "常用软件与文件夹", id: "computer-control", #selector(openFeatures)),
-            card("屏保图库", "浏览名画与书法", id: "gallery-browser", #selector(openGalleryBrowser)),
-            card("常用任务", "优先显示常用任务", id: "task-pins", #selector(openPins)),
-            commonCard("数据设置", "选择需要的数据", id: "tab5-data", .tab5Data),
-            card("连接设置", "Wi-Fi 与 USB", id: "tab5-connect", #selector(showConnection))
+            cardKeys("desktop.display_settings", "desktop.adjust_brightness_and_sound", id: "tab5-display", #selector(editDisplay)),
+            cardKeys("desktop.voice_settings", "desktop.configure_voice_and_microphone", id: "tab5-voice", #selector(openVoice)),
+            cardKeys("desktop.calendar_and_birthdays", "desktop.configure_calendar_and_reminders", id: "birthday-settings", #selector(openBirthdays)),
+            cardKeys("desktop.events_and_reminders", "desktop.manage_events_and_reminders", id: "agenda", #selector(openAgenda)),
+            cardKeys("desktop.computer_control", "desktop.favorite_apps_and_folders", id: "computer-control", #selector(openFeatures)),
+            cardKeys("desktop.screensaver_gallery", "desktop.browse_paintings_and_calligraphy", id: "gallery-browser", #selector(openGalleryBrowser)),
+            cardKeys("desktop.pinned_tasks", "desktop.prioritize_pinned_tasks", id: "task-pins", #selector(openPins)),
+            commonCardKeys("desktop.data_settings", "desktop.choose_data_sources", id: "tab5-data", .tab5Data),
+            cardKeys("desktop.connection_settings", "desktop.wi_fi_and_usb", id: "tab5-connect", #selector(showConnection))
         ])
-        overview.add(note("亮度、声音、页面和轮播以设备实际值为准，保存后显示设备确认结果。"))
+        overview.add(noteKey("devices.display_confirmation_hint"))
     }
 
     private func buildSmallScreenPage() {
         smallScreen.add(deviceHeading(espTitle))
         smallScreenState.font = .systemFont(ofSize: 12); smallScreenState.textColor = .secondaryLabelColor; smallScreen.add(smallScreenState)
         smallScreen.addCards([
-            commonCard("显示设置", "选择循环页面、顺序与间隔", id: "esp8266-cycle", .cycle),
-            commonCard("外观设置", "天气动画、桌宠与角色动画", id: "esp8266-appearance", .appearance),
-            commonCard("数据设置", "选择需要的数据", id: "esp8266-data", .espData),
-            commonCard("连接设置", "USB、Wi-Fi 回退和配对令牌", id: "esp8266-connect", .espConnection)
+            commonCardKeys("desktop.display_settings", "desktop.choose_rotation_pages_order_and_interval", id: "esp8266-cycle", .cycle),
+            commonCardKeys("desktop.appearance", "desktop.weather_companion_and_character_animations", id: "esp8266-appearance", .appearance),
+            commonCardKeys("desktop.data_settings", "desktop.choose_data_sources", id: "esp8266-data", .espData),
+            commonCardKeys("desktop.connection_settings", "desktop.usb_wi_fi_fallback_and_pairing_token", id: "esp8266-connect", .espConnection)
         ])
     }
 
     private var updateCard: MacBridgeActionCard?
+    private var availableUpdateCount = 0
 
     func setAvailableUpdates(_ count: Int) {
+        availableUpdateCount = count
         updateCard?.setUpgradeAvailable(count > 0)
-        updateCard?.setDetail(count > 0 ? "\(count) 项更新可用" : "查看软件、固件和图库更新")
+        updateCard?.setDetail(count > 0 ? UiText.format("updates.available", count) : UiText.get("desktop.check_software_firmware_and_gallery_updates"))
     }
 
     private func buildSharedPages() {
-        addTab("账号数据", id: "accounts", view: accounts)
-        accounts.add(heading("账号数据", size: 23))
-        accounts.add(note("管理这台 Mac 提供的天气、股票与模型额度。"))
+        addTabKey("nav.accounts", id: "accounts", view: accounts)
+        accounts.add(headingKey("nav.accounts", size: 23))
+        accounts.add(noteKey("desktop.manage_weather_stocks_and_model_quotas_provided_by_this_mac"))
         accounts.addCards([
-            card("模型账号", "Claude、Codex 与国产模型授权", id: "account-quotas", #selector(openQuotas)),
-            card("天气定位", "城市、定位与天气来源", id: "account-weather-stocks", #selector(openWeather)),
-            card("自选股票", "管理关注的股票与指数", id: "account-stocks", #selector(openStocks)),
-            commonCard("额度历史", "7／30 天额度图表与明细", id: "quota-trend", .quotaHistory)
+            cardKeys("desktop.model_accounts", "desktop.authorization_for_claude_codex_and_other_model_providers", id: "account-quotas", #selector(openQuotas)),
+            cardKeys("desktop.weather_location", "desktop.city_location_and_weather_source", id: "account-weather-stocks", #selector(openWeather)),
+            cardKeys("desktop.watchlist", "desktop.manage_stocks_and_indices_you_follow", id: "account-stocks", #selector(openStocks)),
+            commonCardKeys("desktop.quota_history", "desktop.7_30_day_quota_charts_and_details", id: "quota-trend", .quotaHistory)
         ])
-        accounts.add(heading("数据更新")); dataNote.font = .systemFont(ofSize: 12); dataNote.textColor = .secondaryLabelColor; accounts.add(dataNote)
-        addTab("桥接设置", id: "bridge-settings", view: bridge)
-        bridge.add(heading("桥接设置", size: 23))
-        bridge.add(note("查看本机运行状态，管理局域网连接与使用说明。"))
+        accounts.add(headingKey("desktop.data_updates")); dataNote.font = .systemFont(ofSize: 12); dataNote.textColor = .secondaryLabelColor; accounts.add(dataNote)
+        addTabKey("nav.bridge_settings", id: "bridge-settings", view: bridge)
+        bridge.add(headingKey("nav.bridge_settings", size: 23))
+        bridge.add(noteKey("desktop.view_bridge_status_local_network_connections_and_help"))
         startup.state = MacLoginItem.enabled ? .on : .off; startup.target = self; startup.action = #selector(toggleStartup); bridge.add(startup)
-        let status = commonCard("服务状态", "查看状态、数据更新与连接", id: "bridge-status", .status)
-        let updates = commonCard("软件固件", "查看软件、固件和图库更新", id: "updates", .updates)
+        bridge.add(MacUiLanguageControl(defaults: uiDefaults))
+        let status = commonCardKeys("desktop.service_status", "desktop.view_status_data_updates_and_connections", id: "bridge-status", .status)
+        let updates = commonCardKeys("desktop.software_and_firmware", "desktop.check_software_firmware_and_gallery_updates", id: "updates", .updates)
         updateCard = updates
         bridge.addCards([
             status,
             updates,
-            commonCard("配置迁移", "备份、预览与选择恢复", id: "configuration-backup", .configuration),
-            commonCard("提醒管理", "任务、额度、运行提醒与勿扰", id: "notifications", .notifications),
-            commonCard("系统授权", "定位、语音、通知与自动化", id: "system-permissions", .permissions),
-            commonCard("运行监控", "系统采样、连接与网络诊断", id: "runtime-health", .runtime),
-            commonCard("关于应用", "版本、许可与使用说明", id: "about", .about)
+            commonCardKeys("desktop.configuration_backup", "desktop.back_up_preview_and_restore_selected_settings", id: "configuration-backup", .configuration),
+            commonCardKeys("desktop.notifications", "desktop.task_quota_and_runtime_notifications_and_quiet_hours", id: "notifications", .notifications),
+            commonCardKeys("desktop.system_permissions", "desktop.location_voice_notifications_and_automation", id: "system-permissions", .permissions),
+            commonCardKeys("desktop.runtime_monitoring", "desktop.system_sampling_connections_and_network_diagnostics", id: "runtime-health", .runtime),
+            commonCardKeys("desktop.about", "desktop.version_licenses_and_help", id: "about", .about)
         ])
     }
 
@@ -270,7 +304,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         }
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        if busy { result.stringValue = "正在等待设备确认，请完成后再关闭。" }
+        if busy { UiText.bind(result) { $0.stringValue = UiText.get("desktop.waiting_for_device_confirmation_complete_the_operation_before_closing") } }
         return !busy
     }
     private func heading(_ text: String, size: CGFloat = 15) -> NSTextField {
@@ -286,11 +320,11 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     }
     private func refreshStatus() {
         if let registry {
-            tab5Title.stringValue = registry.device("tab5")?.name ?? "M5Stack TAB5"; espTitle.stringValue = registry.device("esp8266")?.name ?? "ESP8266 小屏"
+            tab5Title.stringValue = registry.device("tab5")?.name ?? "M5Stack TAB5"; espTitle.stringValue = registry.device("esp8266")?.name ?? UiText.get("desktop.esp8266_display")
             for button in deviceButtons {
                 let kind = button.tag == 0 ? "tab5" : "esp8266", device = registry.device(button.tag == 0 ? "tab5" : "esp8266")
                 button.isHidden = device == nil
-                button.title = device.map { $0.name + ($0.enabled ? "" : " · 已停用") } ?? kind
+                button.title = device.map { $0.name + ($0.enabled ? "" : UiText.get("devices.disabled_suffix")) } ?? kind
             }
         }
         for button in actions {
@@ -299,14 +333,14 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
             button.isEnabled = !busy && (kind.map { registry?.enabled($0) ?? true } ?? true)
         }
         let status = service.connectionStatus
-        deviceState.stringValue = (registry?.device("tab5")?.enabled == false ? "已停用" : status.device) + " · 固件 " + status.firmware + status.confirmation
+        deviceState.stringValue = (registry?.device("tab5")?.enabled == false ? UiText.get("devices.disabled_state") : status.device) + UiText.get("devices.firmware_suffix") + status.firmware + status.confirmation
         let usbSummary = status.usb.hasPrefix("USB 未确认") || status.usb.hasPrefix("USB 操作未确认")
-            ? "未连接，等待重连" : status.usb.replacingOccurrences(of: "USB ", with: "")
+            ? UiText.get("desktop.disconnected_waiting_to_reconnect") : status.usb.replacingOccurrences(of: "USB ", with: "")
         for (index, text) in [usbSummary, status.wifi, status.bluetooth].enumerated() {
             transports[index].stringValue = text
             transports[index].toolTip = [status.usb, status.wifi, status.bluetooth][index]
         }
-        smallScreenState.stringValue = registry?.device("esp8266")?.enabled == false ? "已停用" : smallScreenStatus()
+        smallScreenState.stringValue = registry?.device("esp8266")?.enabled == false ? UiText.get("devices.disabled_state") : smallScreenStatus()
         dataNote.stringValue = dataStatus()
         result.preferredMaxLayoutWidth = max(1, (window?.contentView?.bounds.width ?? 900) - 48)
         window?.contentView?.layoutSubtreeIfNeeded()
@@ -334,14 +368,14 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         if galleryBrowser == nil { galleryBrowser = MacGalleryBrowser(gallery: service.gallery) }
         galleryBrowser?.open()
     }
-    @objc private func toggleStartup() { do { try MacLoginItem.setEnabled(startup.state == .on); result.stringValue = MacLoginItem.description } catch { result.stringValue = "登录项设置失败：" + error.localizedDescription }; startup.state = MacLoginItem.enabled ? .on : .off }
+    @objc private func toggleStartup() { do { try MacLoginItem.setEnabled(startup.state == .on); result.stringValue = MacLoginItem.description } catch { UiText.bind(result) { $0.stringValue = UiText.get("desktop.could_not_update_launch_at_login") } + error.localizedDescription }; startup.state = MacLoginItem.enabled ? .on : .off }
     @objc private func addDevice() {
         guard let registry else { return }
         let kinds = ["tab5","esp8266"].filter { registry.device($0) == nil }
-        guard !kinds.isEmpty else { result.stringValue = "每种设备型号最多添加一台，当前列表已齐全。"; return }
-        let form = MacBridgeSettingsForm("添加设备", subtitle: "每种型号一台，添加后设置 USB 连接。", height: 380)
-        let kind = MacSettingsControls.popup(kinds.map { $0 == "tab5" ? "M5Stack TAB5" : "ESP8266 小屏" }); form.page.field("设备型号", kind)
-        form.page.add(note("已有 AI-bot：添加后连接。\n出厂设备：添加后先安装固件。"))
+        guard !kinds.isEmpty else { UiText.bind(result) { $0.stringValue = UiText.get("desktop.one_device_of_each_model_is_supported_both_models_have_already_been_added") }; return }
+        let form = MacBridgeSettingsForm(UiText.get("devices.add_title"), subtitle: UiText.get("desktop.add_one_device_of_each_model_then_configure_its_usb_connection"), height: 380)
+        let kind = MacSettingsControls.popup(kinds.map { $0 == "tab5" ? "M5Stack TAB5" : UiText.get("desktop.esp8266_display") }); form.page.field(UiText.get("desktop.device_model"), kind)
+        form.page.add(noteKey("devices.install_hint"))
         guard form.run(validating: { do { let value = kinds[kind.indexOfSelectedItem]; try registry.add(value, hardwareID: value == "tab5" ? self.service.currentPairing?.deviceId : nil); return nil } catch { return error.localizedDescription } }) else { return }
         selectedDevice = kinds[kind.indexOfSelectedItem] == "tab5" ? 0 : 1; showDevicePage(selectedDevice == 0 ? overview : smallScreen); if selectedDevice == 0 { openTools(page:.usbPairing) }
     }
@@ -355,19 +389,19 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         func add(_ title:String,_ action:Selector,allowed:Bool = true) {
             let item = NSMenuItem(title:title,action:action,keyEquivalent:""); item.target = self; item.isEnabled = allowed && !busy && canBegin(); menu.addItem(item)
         }
-        add("修改名称",#selector(renameDevice)); add(enabled ? "停用设备":"启用设备",#selector(toggleDevice))
+        add(UiText.get("desktop.rename"),#selector(renameDevice)); add(enabled ? UiText.get("desktop.disable_device"):UiText.get("desktop.enable_device"),#selector(toggleDevice))
         if kind == "esp8266" {
             menu.addItem(.separator())
-            add("手动刷机…",#selector(deviceUpgrade),allowed:enabled)
-            for (title,action) in [("设备信息",#selector(deviceInformation)),("连接诊断",#selector(deviceDiagnostics))] { add(title,action,allowed:enabled && smallScreenOnline()) }
+            add(UiText.get("desktop.install_firmware_manually"),#selector(deviceUpgrade),allowed:enabled)
+            for (title,action) in [(UiText.get("desktop.device_information"),#selector(deviceInformation)),(UiText.get("desktop.connection_diagnostics"),#selector(deviceDiagnostics))] { add(title,action,allowed:enabled && smallScreenOnline()) }
         }
-        menu.addItem(.separator()); add("移除设备…",#selector(removeDevice)); return menu
+        menu.addItem(.separator()); add(UiText.get("desktop.remove_device"),#selector(removeDevice)); return menu
     }
     @objc private func renameDevice() {
         guard let registry,var device = registry.device(selectedDevice == 0 ? "tab5":"esp8266") else { return }
-        let form = MacBridgeSettingsForm("修改设备名称",subtitle:"",width:420,height:240)
+        let form = MacBridgeSettingsForm(UiText.get("desktop.rename_device"),subtitle:"",width:420,height:240)
         form.window?.contentMinSize = NSSize(width:420,height:240)
-        let name = NSTextField(string:device.name); form.page.field("设备名称",name)
+        let name = NSTextField(string:device.name); form.page.field(UiText.get("desktop.device_name"),name)
         if form.run(validating:{
             device.name = name.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
             do { try registry.update(device); return nil } catch { return error.localizedDescription }
@@ -376,20 +410,21 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     @objc private func toggleDevice() {
         guard !busy,canBegin(),let registry,var device = registry.device(selectedDevice == 0 ? "tab5":"esp8266") else { return }
         device.enabled.toggle()
-        do { try registry.update(device); refreshStatus(); result.stringValue = device.enabled ? "设备已启用。":"设备已停用，配置与配对保留。" } catch { result.stringValue = error.localizedDescription }
+        do { try registry.update(device); refreshStatus(); result.stringValue = device.enabled ? UiText.get("desktop.device_enabled"):UiText.get("desktop.device_disabled_settings_and_pairing_are_retained") } catch { result.stringValue = error.localizedDescription }
     }
     @objc private func deviceInformation() { bridgeAction(.deviceInfo) }
     @objc private func deviceDiagnostics() { bridgeAction(.espFallback) }
     @objc private func deviceUpgrade() { bridgeAction(.flash) }
     @objc private func removeDevice() {
         guard let registry else { return }; let kind = selectedDevice == 0 ? "tab5":"esp8266"
-        let alert = NSAlert(); alert.messageText = "从列表移除此设备？"; alert.informativeText = "停止此设备的数据服务；配对和本机资料保留，可重新添加。"; alert.addButton(withTitle:"移除"); alert.addButton(withTitle:"取消")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }; do { try registry.remove(kind); selectedDevice = registry.device("tab5") != nil ? 0:1; showDevicePage(selectedDevice == 0 ? overview:smallScreen); result.stringValue = "设备已移除。" } catch { result.stringValue = error.localizedDescription }
+        let alert = NSAlert(); alert.messageText = UiText.get("desktop.remove_this_device_from_the_list"); alert.informativeText = UiText.get("devices.remove_hint"); alert.addButton(withTitle:UiText.get("desktop.remove")); alert.addButton(withTitle:UiText.get("common.cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }; do { try registry.remove(kind); selectedDevice = registry.device("tab5") != nil ? 0:1; showDevicePage(selectedDevice == 0 ? overview:smallScreen); UiText.bind(result) { $0.stringValue = UiText.get("desktop.device_removed") } } catch { result.stringValue = error.localizedDescription }
     }
     func showUpgradeTools() { openTools(page:.firmware) }
     private func deviceHeading(_ title: NSTextField) -> NSView {
         let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow,for:.horizontal)
-        let manage = NSButton(title:"管理 ▾",target:self,action:#selector(manageDevice(_:)))
+        let manage = NSButton(title:UiText.get("desktop.manage"),target:self,action:#selector(manageDevice(_:)))
+        UiText.bind(manage) { $0.title = UiText.get("desktop.manage") }
         return MacBridgeSettingsStyle.row([title,spacer,manage])
     }
     private func openTools(page:MacTab5ToolsWindow.Page? = nil) {
@@ -398,25 +433,25 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     }
     private func allowOperation() -> Bool {
         guard !busy else { return false }
-        guard canBegin() else { result.stringValue = "请先完成小屏刷机操作，再操作 TAB5。"; return false }
+        guard canBegin() else { UiText.bind(result) { $0.stringValue = UiText.get("desktop.finish_installing_the_small_display_firmware_before_using_tab5_controls") }; return false }
         return true
     }
     @objc private func editDisplay() {
         guard allowOperation() else { return }
-        setBusy(true, message: "正在读取 TAB5 显示设置…")
+        setBusy(true, message: UiText.get("desktop.reading_tab5_display_settings"))
         service.displaySettings(nil) { [weak self] outcome in
             DispatchQueue.main.async {
                 guard let self else { return }
                 switch outcome {
                 case .failure(let error): self.setBusy(false, message: error.localizedDescription)
                 case .success(let current):
-                    guard let desired = MacTab5SettingsForm.edit(current) else { self.setBusy(false, message: "已读取设备设置，未保存修改。"); return }
-                    self.setBusy(true, message: "正在等待设备确认保存…")
+                    guard let desired = MacTab5SettingsForm.edit(current) else { self.setBusy(false, message: UiText.get("desktop.device_settings_loaded_changes_have_not_been_saved")); return }
+                    self.setBusy(true, message: UiText.get("desktop.waiting_for_the_device_to_confirm_saving"))
                     self.service.displaySettings(desired) { [weak self] saved in
                         DispatchQueue.main.async {
                             guard let self else { return }
                             switch saved {
-                            case .success: self.setBusy(false, message: "TAB5 已确认保存显示设置。")
+                            case .success: self.setBusy(false, message: UiText.get("desktop.tab5_confirmed_that_display_settings_were_saved"))
                             case .failure(let error): self.setBusy(false, message: error.localizedDescription)
                             }
                         }
@@ -430,9 +465,9 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
 final class MacTab5SettingsForm: NSObject {
     private let brightness = NSTextField()
     private let volume = NSTextField()
-    private let muted = NSButton(checkboxWithTitle: "静音", target: nil, action: nil)
-    private let cycle = NSButton(checkboxWithTitle: "启用轮播", target: nil, action: nil)
-    private let alerts = NSButton(checkboxWithTitle: "显示提醒", target: nil, action: nil)
+    private let muted = NSButton(checkboxWithTitle: UiText.get("desktop.mute"), target: nil, action: nil)
+    private let cycle = NSButton(checkboxWithTitle: UiText.get("desktop.enable_page_rotation"), target: nil, action: nil)
+    private let alerts = NSButton(checkboxWithTitle: UiText.get("desktop.show_notifications"), target: nil, action: nil)
     private let selected = NSPopUpButton()
     private let interval = NSPopUpButton()
     private let saver = NSPopUpButton()
@@ -447,9 +482,9 @@ final class MacTab5SettingsForm: NSObject {
         super.init()
         brightness.stringValue = String(current.brightness); volume.stringValue = String(current.volume)
         muted.state = current.muted ? .on : .off; cycle.state = current.cycle ? .on : .off; alerts.state = current.alerts ? .on : .off
-        selected.addItems(withTitles: ["自动"] + MacTab5DisplaySettings.pages); selected.selectItem(at: current.selected + 1)
-        interval.addItems(withTitles: ["10 秒", "15 秒", "30 秒", "60 秒"]); interval.selectItem(at: [10, 15, 30, 60].firstIndex(of: current.interval) ?? 1)
-        saver.addItems(withTitles: ["关闭", "1 分钟", "5 分钟", "10 分钟", "30 分钟", "60 分钟"])
+        selected.addItems(withTitles: [UiText.get("desktop.automatic")] + MacTab5DisplaySettings.pages); selected.selectItem(at: current.selected + 1)
+        interval.addItems(withTitles: [UiText.get("desktop.10_seconds"), UiText.get("desktop.15_seconds"), UiText.get("desktop.30_seconds"), UiText.get("desktop.60_seconds")]); interval.selectItem(at: [10, 15, 30, 60].firstIndex(of: current.interval) ?? 1)
+        saver.addItems(withTitles: [UiText.get("common.close"), UiText.get("desktop.1_minute"), UiText.get("desktop.5_minutes"), UiText.get("desktop.10_minutes"), UiText.get("desktop.30_minutes"), UiText.get("desktop.60_minutes")])
         saver.selectItem(at: [0, 1, 5, 10, 30, 60].firstIndex(of: current.saverMinutes) ?? 0)
         cycle.target = self; cycle.action = #selector(cycleChanged)
         selected.target = self; selected.action = #selector(modeChanged)
@@ -476,18 +511,18 @@ final class MacTab5SettingsForm: NSObject {
     }
     private func makeEditor() -> MacBridgeSettingsForm {
         if let editor { return editor }
-        let editor = MacBridgeSettingsForm("TAB5 显示设置", subtitle: "以下为设备实际设置；保存后等待设备确认。", height: 700, confirm: "保存到 TAB5")
+        let editor = MacBridgeSettingsForm(UiText.get("desktop.tab5_display_settings"), subtitle: UiText.get("desktop.these_are_the_device_settings_saving_waits_for_device_confirmation"), height: 700, confirm: UiText.get("desktop.save_to_tab5"))
         self.editor = editor
         let page = editor.page
-        page.section("画面与声音")
-        let media = NSGridView(views: [[MacBridgeSettingsStyle.label("亮度（10–100）"), brightness], [MacBridgeSettingsStyle.label("音量（0–100）"), volume]])
+        page.section(UiText.get("desktop.display_and_sound"))
+        let media = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.brightness_10_100")), brightness], [MacBridgeSettingsStyle.label(UiText.get("desktop.volume_0_100")), volume]])
         media.rowSpacing = 12; media.columnSpacing = 16; page.add(media)
         page.add(MacBridgeSettingsStyle.row([muted, alerts]))
-        page.section("页面与轮播")
+        page.section(UiText.get("desktop.page_and_rotation"))
         page.add(cycle)
-        let display = NSGridView(views: [[MacBridgeSettingsStyle.label("固定页面"), selected], [MacBridgeSettingsStyle.label("轮播间隔"), interval], [MacBridgeSettingsStyle.label("屏保等待"), saver]])
+        let display = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.fixed_page")), selected], [MacBridgeSettingsStyle.label(UiText.get("desktop.rotation_interval")), interval], [MacBridgeSettingsStyle.label(UiText.get("desktop.screensaver_delay")), saver]])
         display.rowSpacing = 12; display.columnSpacing = 16; page.add(display)
-        page.add(MacBridgeSettingsStyle.note("勾选参与轮播的页面，使用上下按钮调整顺序。"))
+        page.add(MacBridgeSettingsStyle.noteKey("desktop.select_pages_for_rotation_use_the_up_and_down_buttons_to_change_their_order"))
         page.add(pageRows)
         return editor
     }
@@ -501,7 +536,7 @@ final class MacTab5SettingsForm: NSObject {
             let check = pageChecks[id]; check.removeFromSuperview()
             let up = NSButton(title: "↑", target: self, action: #selector(movePage)); up.tag = id * 2; up.isEnabled = position > 0
             let down = NSButton(title: "↓", target: self, action: #selector(movePage)); down.tag = id * 2 + 1; down.isEnabled = position < 7
-            up.setAccessibilityLabel("上移" + check.title); down.setAccessibilityLabel("下移" + check.title)
+            up.setAccessibilityLabel(UiText.get("desktop.move_up") + check.title); down.setAccessibilityLabel(UiText.get("desktop.move_down") + check.title)
             let row = NSStackView(views: [check, up, down]); row.spacing = 12; row.distribution = .fill
             pageRows.addArrangedSubview(row); row.widthAnchor.constraint(equalTo: pageRows.widthAnchor).isActive = true
         }

@@ -53,16 +53,16 @@ final class MacNotifications {
         guard let options = try? file.read() else { return }
         defer { initialized = true }
         for (id, state) in [("Codex", snapshot.codex), ("Claude", snapshot.claude)] {
-            if initialized, state.completionAt > (completions[id] ?? 0), state.completionActive { record("completion", "\(id) 任务已完成", options: options, onDevice: deviceOnline) }
+            if initialized, state.completionAt > (completions[id] ?? 0), state.completionActive { record("completion", UiText.format("notification.task_complete", id), options: options, onDevice: deviceOnline) }
             completions[id] = max(state.completionAt, completions[id] ?? 0)
-            if state.needsInput { if attention.insert(id).inserted, initialized { record("attention", "\(id) 等待操作", options: options) } } else { attention.remove(id) }
+            if state.needsInput { if attention.insert(id).inserted, initialized { record("attention", UiText.format("notification.attention", id), options: options) } } else { attention.remove(id) }
         }
         for value in [snapshot.quotas?.codex, snapshot.quotas?.claude].compactMap({ $0 }) {
             let abnormal = value.stale || max(value.primaryPercent ?? 0, value.weeklyPercent ?? 0) >= 90
-            if abnormal { if quota.insert(value.provider).inserted, initialized { record("quota", "\(value.provider) 额度需要关注", options: options) } } else { quota.remove(value.provider) }
+            if abnormal { if quota.insert(value.provider).inserted, initialized { record("quota", UiText.format("notification.quota", value.provider), options: options) } } else { quota.remove(value.provider) }
         }
         let current = Set(healthKeys)
-        if initialized, !current.subtracting(health).isEmpty { record("health", "运行监控发现持续异常", options: options) }; health = current
+        if initialized, !current.subtracting(health).isEmpty { record("health", UiText.get("notification.health"), options: options) }; health = current
     }
     static func outcome(kind:String, options:MacNotificationOptions, at:Date, last:Date?, onDevice:Bool) -> String {
         let enabled = kind == "completion" ? options.completion : kind == "attention" ? options.attention : kind == "health" ? options.health : options.quota
@@ -110,7 +110,7 @@ final class MacNotificationWindow: NSWindowController {
             page.add(quietRow); quietChanged()
         } catch { status.stringValue = error.localizedDescription }
         page.section("提醒记录"); page.add(table); table.heightAnchor.constraint(equalToConstant: 220).isActive = true; table.rows = service.history
-        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton("保存") { [weak self] in self?.save() }, MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() }, MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; return MacSettingsDraft.values(self.boxes + [self.start,self.end]) }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in guard let self else { return }; self.table.rows = self.service.history }
     }

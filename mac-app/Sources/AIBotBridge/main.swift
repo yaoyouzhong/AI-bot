@@ -1,5 +1,9 @@
 import AppKit
 import MacKeychainSupport
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--self-test-ui-language" {
+    do { try MainActor.assumeIsolated { try MacUiLanguageValidation.run(URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)) }; exit(0) }
+    catch { fputs("UI language fixture failed: \(error.localizedDescription)\n", stderr); exit(1) }
+}
 if CommandLine.arguments.dropFirst().first == "--claude-terminal" {
     do { exit(try MacClaudeTerminalRelay.run(Array(CommandLine.arguments.dropFirst(2)))) }
     catch {
@@ -255,6 +259,7 @@ if Array(CommandLine.arguments.dropFirst()) == ["--restore-cycle-default"] {
     exit(0)
 }
 
+UiText.initialize(UserDefaults.standard.string(forKey: UiText.settingKey))
 MacFeaturePreferences.register()
 let application = NSApplication.shared
 MacScreenLockObservation.shared.start()

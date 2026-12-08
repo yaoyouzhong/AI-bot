@@ -125,10 +125,10 @@ final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
             }
         }
         restore.isHidden = MacDoubaoMicrophone.restorationStatus.isEmpty; page.add(restore)
-        saveButton = MacSettingsButton("保存") { [weak self] in self?.save() }; saveButton.isEnabled = false
+        saveButton = MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() }; saveButton.isEnabled = false
         window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [
             MacSettingsButton("刷新设备") { [weak self] in self?.reload() },
-            MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }, saveButton])
+            MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }, saveButton])
         draftGuard = MacSettingsDraft(window) { [weak self] in self?.fingerprint ?? "" }; draftGuard?.confirmDiscard = confirmDiscard; window?.delegate = self
         reload()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in

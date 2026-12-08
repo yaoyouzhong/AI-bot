@@ -1,0 +1,669 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data xml:space="preserve" name="common.cancel">
+    <value>取消</value>
+  </data>
+  <data xml:space="preserve" name="common.close">
+    <value>关闭</value>
+  </data>
+  <data xml:space="preserve" name="common.close_window">
+    <value>关闭窗口</value>
+  </data>
+  <data xml:space="preserve" name="common.quit">
+    <value>退出</value>
+  </data>
+  <data xml:space="preserve" name="common.refresh">
+    <value>刷新</value>
+  </data>
+  <data xml:space="preserve" name="common.save">
+    <value>保存</value>
+  </data>
+  <data xml:space="preserve" name="common.save_and_sync">
+    <value>保存并同步</value>
+  </data>
+  <data xml:space="preserve" name="desktop.10_minutes">
+    <value>10 分钟</value>
+  </data>
+  <data xml:space="preserve" name="desktop.10_seconds">
+    <value>10 秒</value>
+  </data>
+  <data xml:space="preserve" name="desktop.15_seconds">
+    <value>15 秒</value>
+  </data>
+  <data xml:space="preserve" name="desktop.1_minute">
+    <value>1 分钟</value>
+  </data>
+  <data xml:space="preserve" name="desktop.30_minutes">
+    <value>30 分钟</value>
+  </data>
+  <data xml:space="preserve" name="desktop.30_seconds">
+    <value>30 秒</value>
+  </data>
+  <data xml:space="preserve" name="desktop.5_minutes">
+    <value>5 分钟</value>
+  </data>
+  <data xml:space="preserve" name="desktop.60_minutes">
+    <value>60 分钟</value>
+  </data>
+  <data xml:space="preserve" name="desktop.60_seconds">
+    <value>60 秒</value>
+  </data>
+  <data xml:space="preserve" name="desktop.7_30_day_quota_charts_and_details">
+    <value>7／30 天额度图表与明细</value>
+  </data>
+  <data xml:space="preserve" name="desktop.about">
+    <value>关于应用</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add">
+    <value>＋ 添加</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add_device">
+    <value>＋ 添加设备</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add_one_device_of_each_model_then_configure_its_usb_connection">
+    <value>每种型号一台，添加后设置 USB 连接。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add_your_first_device">
+    <value>添加第一台设备</value>
+  </data>
+  <data xml:space="preserve" name="desktop.adjust_brightness_and_sound">
+    <value>调节亮度与声音</value>
+  </data>
+  <data xml:space="preserve" name="desktop.ai_bot_device_center">
+    <value>AI-bot · 设备中心</value>
+  </data>
+  <data xml:space="preserve" name="desktop.appearance">
+    <value>外观设置</value>
+  </data>
+  <data xml:space="preserve" name="desktop.authorization_for_claude_codex_and_other_model_providers">
+    <value>Claude、Codex 与国产模型授权</value>
+  </data>
+  <data xml:space="preserve" name="desktop.automatic">
+    <value>自动</value>
+  </data>
+  <data xml:space="preserve" name="desktop.back_up_preview_and_restore_selected_settings">
+    <value>备份、预览与选择恢复</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bluetooth">
+    <value>蓝牙</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bridge">
+    <value> · 桥接</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bridge_unavailable">
+    <value>桥接未通</value>
+  </data>
+  <data xml:space="preserve" name="desktop.brightness_10_100">
+    <value>亮度（10–100）</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bring_all_to_front">
+    <value>全部置于前面</value>
+  </data>
+  <data xml:space="preserve" name="desktop.browse_companion_assets">
+    <value>浏览桌宠素材</value>
+  </data>
+  <data xml:space="preserve" name="desktop.browse_paintings_and_calligraphy">
+    <value>浏览名画与书法</value>
+  </data>
+  <data xml:space="preserve" name="desktop.calendar_and_birthdays">
+    <value>日历生日</value>
+  </data>
+  <data xml:space="preserve" name="desktop.check_and_repair_voice_permissions">
+    <value>检查和补办语音授权</value>
+  </data>
+  <data xml:space="preserve" name="desktop.check_software_firmware_and_gallery_updates">
+    <value>查看软件、固件和图库更新</value>
+  </data>
+  <data xml:space="preserve" name="desktop.check_your_computer_for_an_action_that_needs_confirmation">
+    <value>请在电脑上检查需要确认的操作。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.choose_animations_and_companions">
+    <value>选择动画与桌宠</value>
+  </data>
+  <data xml:space="preserve" name="desktop.choose_data_sources">
+    <value>选择需要的数据</value>
+  </data>
+  <data xml:space="preserve" name="desktop.choose_rotation_pages_order_and_interval">
+    <value>选择循环页面、顺序与间隔</value>
+  </data>
+  <data xml:space="preserve" name="desktop.city_location_and_weather_source">
+    <value>城市、定位与天气来源</value>
+  </data>
+  <data xml:space="preserve" name="desktop.computer_control">
+    <value>电脑控制</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configuration_backup">
+    <value>配置迁移</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_brightness_and_rotation">
+    <value>设置亮度与轮播</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_calendar_and_reminders">
+    <value>设置日历与提醒</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_connection_and_screensaver">
+    <value>设置连接与屏保</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_voice_and_microphone">
+    <value>设置语音与麦克风</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connect_a_tab5_or_esp8266_display_with_a_usb_data_cable">
+    <value>用 USB 数据线连接 TAB5 或 ESP8266 小屏。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connect_the_device_to_your_computer_with_a_usb_data_cable">
+    <value>用 USB 数据线把设备接到电脑。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connect_your_first_device">
+    <value>连接你的第一台设备</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connected">
+    <value>已连接</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connecting_to_the_device_waiting_for_the_first_frame">
+    <value>正在连接设备，等待首帧…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connection_diagnostics">
+    <value>连接诊断</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connection_settings">
+    <value>连接设置</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connections_and_data_updates">
+    <value>连接状态与数据更新</value>
+  </data>
+  <data xml:space="preserve" name="desktop.copy">
+    <value>复制</value>
+  </data>
+  <data xml:space="preserve" name="desktop.could_not_read">
+    <value>读取失败：</value>
+  </data>
+  <data xml:space="preserve" name="desktop.could_not_update_launch_at_login">
+    <value>登录项设置失败：</value>
+  </data>
+  <data xml:space="preserve" name="desktop.could_not_update_model_quotas">
+    <value>模型额度更新失败</value>
+  </data>
+  <data xml:space="preserve" name="desktop.cut">
+    <value>剪切</value>
+  </data>
+  <data xml:space="preserve" name="desktop.data_settings">
+    <value>数据设置</value>
+  </data>
+  <data xml:space="preserve" name="desktop.data_updates">
+    <value>数据更新</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_disabled_settings_and_pairing_are_retained">
+    <value>设备已停用，配置与配对保留。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_enabled">
+    <value>设备已启用。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_information">
+    <value>设备信息</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_model">
+    <value>设备型号</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_name">
+    <value>设备名称</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_operation_incomplete">
+    <value>设备操作未完成</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_removed">
+    <value>设备已移除。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_settings_loaded_changes_have_not_been_saved">
+    <value>已读取设备设置，未保存修改。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.devices">
+    <value>设备</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disable_device">
+    <value>停用设备</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disabled">
+    <value>（已停用）</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disabling">
+    <value>正在关闭…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.discard_changes">
+    <value>放弃修改</value>
+  </data>
+  <data xml:space="preserve" name="desktop.discard_unsaved_changes">
+    <value>放弃未保存的修改？</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disconnected_waiting_to_reconnect">
+    <value>未连接，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="desktop.display_and_sound">
+    <value>画面与声音</value>
+  </data>
+  <data xml:space="preserve" name="desktop.display_preview">
+    <value>设备预览 · </value>
+  </data>
+  <data xml:space="preserve" name="desktop.display_settings">
+    <value>显示设置</value>
+  </data>
+  <data xml:space="preserve" name="desktop.do_not_show_again">
+    <value>不再提示</value>
+  </data>
+  <data xml:space="preserve" name="desktop.edit">
+    <value>编辑</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enable">
+    <value>开启</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enable_device">
+    <value>启用设备</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enable_page_rotation">
+    <value>启用轮播</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enabled">
+    <value>已开启</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enabling">
+    <value>正在开启…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.esp8266_display">
+    <value>ESP8266 小屏</value>
+  </data>
+  <data xml:space="preserve" name="desktop.events_and_reminders">
+    <value>日程待办</value>
+  </data>
+  <data xml:space="preserve" name="desktop.favorite_apps_and_folders">
+    <value>常用软件与文件夹</value>
+  </data>
+  <data xml:space="preserve" name="desktop.finish_installing_the_small_display_firmware_before_using_tab5_controls">
+    <value>请先完成小屏刷机操作，再操作 TAB5。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.firmware">
+    <value>固件 </value>
+  </data>
+  <data xml:space="preserve" name="desktop.fixed_page">
+    <value>固定页面</value>
+  </data>
+  <data xml:space="preserve" name="desktop.import_esp8266">
+    <value>导入 ESP8266</value>
+  </data>
+  <data xml:space="preserve" name="desktop.install_firmware_manually">
+    <value>手动刷机…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.keep_editing">
+    <value>继续编辑</value>
+  </data>
+  <data xml:space="preserve" name="desktop.launch_at_login">
+    <value>开机启动</value>
+  </data>
+  <data xml:space="preserve" name="desktop.location_voice_notifications_and_automation">
+    <value>定位、语音、通知与自动化</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage">
+    <value>管理 ▾</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_events_and_reminders">
+    <value>管理事项与提醒</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_stocks_and_indices_you_follow">
+    <value>管理关注的股票与指数</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_stocks_you_follow">
+    <value>管理关注的股票</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_weather_stocks_and_model_quotas_provided_by_this_mac">
+    <value>管理这台 Mac 提供的天气、股票与模型额度。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.microphone_permission">
+    <value>麦克风权限</value>
+  </data>
+  <data xml:space="preserve" name="desktop.minimize">
+    <value>最小化</value>
+  </data>
+  <data xml:space="preserve" name="desktop.model_accounts">
+    <value>模型账号</value>
+  </data>
+  <data xml:space="preserve" name="desktop.move_down">
+    <value>下移</value>
+  </data>
+  <data xml:space="preserve" name="desktop.move_up">
+    <value>上移</value>
+  </data>
+  <data xml:space="preserve" name="desktop.mute">
+    <value>静音</value>
+  </data>
+  <data xml:space="preserve" name="desktop.not_supported">
+    <value>不支持</value>
+  </data>
+  <data xml:space="preserve" name="desktop.notifications">
+    <value>提醒管理</value>
+  </data>
+  <data xml:space="preserve" name="desktop.one_device_of_each_model_is_supported_both_models_have_already_been_added">
+    <value>每种设备型号最多添加一台，当前列表已齐全。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.online_bridge_connected">
+    <value>已联网 · 桥接正常</value>
+  </data>
+  <data xml:space="preserve" name="desktop.online_bridge_unavailable">
+    <value>已联网 · 桥接未通</value>
+  </data>
+  <data xml:space="preserve" name="desktop.page_and_rotation">
+    <value>页面与轮播</value>
+  </data>
+  <data xml:space="preserve" name="desktop.paste">
+    <value>粘贴</value>
+  </data>
+  <data xml:space="preserve" name="desktop.pinned_tasks">
+    <value>常用任务</value>
+  </data>
+  <data xml:space="preserve" name="desktop.preview_closed">
+    <value>预览已关闭。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.preview_the_device_display">
+    <value>查看显示内容预览</value>
+  </data>
+  <data xml:space="preserve" name="desktop.previous_esp8266_settings_found">
+    <value>发现 ESP8266 旧配置</value>
+  </data>
+  <data xml:space="preserve" name="desktop.prioritize_pinned_tasks">
+    <value>优先显示常用任务</value>
+  </data>
+  <data xml:space="preserve" name="desktop.quiet_hours_and_notification_history">
+    <value>勿扰时段与提醒记录</value>
+  </data>
+  <data xml:space="preserve" name="desktop.quit_ai_bot_bridge">
+    <value>退出 AI-bot Bridge</value>
+  </data>
+  <data xml:space="preserve" name="desktop.quota_history">
+    <value>额度历史</value>
+  </data>
+  <data xml:space="preserve" name="desktop.reading_tab5_display_settings">
+    <value>正在读取 TAB5 显示设置…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.remove">
+    <value>移除</value>
+  </data>
+  <data xml:space="preserve" name="desktop.remove_device">
+    <value>移除设备…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.remove_this_device_from_the_list">
+    <value>从列表移除此设备？</value>
+  </data>
+  <data xml:space="preserve" name="desktop.rename">
+    <value>修改名称</value>
+  </data>
+  <data xml:space="preserve" name="desktop.rename_device">
+    <value>修改设备名称</value>
+  </data>
+  <data xml:space="preserve" name="desktop.rotation_interval">
+    <value>轮播间隔</value>
+  </data>
+  <data xml:space="preserve" name="desktop.run_ai_bot_when_you_sign_in_to_windows">
+    <value>登录 Windows 后自动运行 AI-bot</value>
+  </data>
+  <data xml:space="preserve" name="desktop.runtime_monitoring">
+    <value>运行监控</value>
+  </data>
+  <data xml:space="preserve" name="desktop.save_to_tab5">
+    <value>保存到 TAB5</value>
+  </data>
+  <data xml:space="preserve" name="desktop.screensaver_delay">
+    <value>屏保等待</value>
+  </data>
+  <data xml:space="preserve" name="desktop.screensaver_gallery">
+    <value>屏保图库</value>
+  </data>
+  <data xml:space="preserve" name="desktop.select_all">
+    <value>全选</value>
+  </data>
+  <data xml:space="preserve" name="desktop.select_firmware_and_install">
+    <value>选择固件并升级</value>
+  </data>
+  <data xml:space="preserve" name="desktop.select_pages_for_rotation_use_the_up_and_down_buttons_to_change_their_order">
+    <value>勾选参与轮播的页面，使用上下按钮调整顺序。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.service_status">
+    <value>服务状态</value>
+  </data>
+  <data xml:space="preserve" name="desktop.show_notifications">
+    <value>显示提醒</value>
+  </data>
+  <data xml:space="preserve" name="desktop.sign_in_and_authorize_model_accounts">
+    <value>登录与授权模型账号</value>
+  </data>
+  <data xml:space="preserve" name="desktop.software_and_firmware">
+    <value>软件固件</value>
+  </data>
+  <data xml:space="preserve" name="desktop.status_unknown">
+    <value>状态未知</value>
+  </data>
+  <data xml:space="preserve" name="desktop.system_permissions">
+    <value>系统授权</value>
+  </data>
+  <data xml:space="preserve" name="desktop.system_sampling_connections_and_network_diagnostics">
+    <value>系统采样、连接与网络诊断</value>
+  </data>
+  <data xml:space="preserve" name="desktop.tab5_confirmed_that_display_settings_were_saved">
+    <value>TAB5 已确认保存显示设置。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.tab5_display_mirror_read_only">
+    <value>TAB5 画面镜像 · 仅查看</value>
+  </data>
+  <data xml:space="preserve" name="desktop.tab5_display_settings">
+    <value>TAB5 显示设置</value>
+  </data>
+  <data xml:space="preserve" name="desktop.task_completed">
+    <value>任务完成</value>
+  </data>
+  <data xml:space="preserve" name="desktop.task_needs_attention">
+    <value>任务等待操作</value>
+  </data>
+  <data xml:space="preserve" name="desktop.task_quota_and_runtime_notifications_and_quiet_hours">
+    <value>任务、额度、运行提醒与勿扰</value>
+  </data>
+  <data xml:space="preserve" name="desktop.the_codex_task_has_completed_view_the_reply_on_your_computer_or_tab5">
+    <value>Codex 任务已完成，可在电脑或 TAB5 查看回复。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.the_device_has_been_removed_or_disabled">
+    <value>设备已移除或停用。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.the_setting_did_not_take_effect_try_again">
+    <value>设置未生效，请重试。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.these_are_the_device_settings_saving_waits_for_device_confirmation">
+    <value>以下为设备实际设置；保存后等待设备确认。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.these_changes_will_not_be_saved_if_you_close_this_window">
+    <value>关闭后，本次修改不会保存。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.this_firmware_does_not_support_display_preview">
+    <value>当前固件暂不支持设备预览。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_not_confirmed">
+    <value>USB 未确认</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_not_connected">
+    <value>USB：未连接</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_operation_not_confirmed">
+    <value>USB 操作未确认</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_wi_fi_fallback_and_pairing_token">
+    <value>USB、Wi-Fi 回退和配对令牌</value>
+  </data>
+  <data xml:space="preserve" name="desktop.version_licenses_and_help">
+    <value>版本、许可与使用说明</value>
+  </data>
+  <data xml:space="preserve" name="desktop.version_licenses_and_project_information">
+    <value>版本、许可与项目信息</value>
+  </data>
+  <data xml:space="preserve" name="desktop.view_bridge_status_local_network_connections_and_help">
+    <value>查看本机运行状态，管理局域网连接与使用说明。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.view_codex_quota_history">
+    <value>查看 Codex 额度记录</value>
+  </data>
+  <data xml:space="preserve" name="desktop.view_status_data_updates_and_connections">
+    <value>查看状态、数据更新与连接</value>
+  </data>
+  <data xml:space="preserve" name="desktop.voice_settings">
+    <value>语音设置</value>
+  </data>
+  <data xml:space="preserve" name="desktop.volume_0_100">
+    <value>音量（0–100）</value>
+  </data>
+  <data xml:space="preserve" name="desktop.vpn_pac_and_computer_performance">
+    <value>VPN / PAC 与电脑流畅度</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_device_confirmation_complete_the_operation_before_closing">
+    <value>正在等待设备确认，请完成后再关闭。</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_device_status">
+    <value>等待设备回报</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_status">
+    <value>等待回报</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_the_device_to_confirm_saving">
+    <value>正在等待设备确认保存…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.watchlist">
+    <value>自选股票</value>
+  </data>
+  <data xml:space="preserve" name="desktop.weather_companion_and_character_animations">
+    <value>天气动画、桌宠与角色动画</value>
+  </data>
+  <data xml:space="preserve" name="desktop.weather_location">
+    <value>天气定位</value>
+  </data>
+  <data xml:space="preserve" name="desktop.weather_location_not_updated">
+    <value>天气位置未更新</value>
+  </data>
+  <data xml:space="preserve" name="desktop.wi_fi_and_usb">
+    <value>Wi-Fi 与 USB</value>
+  </data>
+  <data xml:space="preserve" name="desktop.window">
+    <value>窗口</value>
+  </data>
+  <data xml:space="preserve" name="desktop.zoom">
+    <value>缩放</value>
+  </data>
+  <data xml:space="preserve" name="devices.add_title">
+    <value>添加设备</value>
+  </data>
+  <data xml:space="preserve" name="devices.disabled_state">
+    <value>已停用</value>
+  </data>
+  <data xml:space="preserve" name="devices.disabled_suffix">
+    <value> · 已停用</value>
+  </data>
+  <data xml:space="preserve" name="devices.display_confirmation_hint">
+    <value>亮度、声音、页面和轮播以设备实际值为准，保存后显示设备确认结果。</value>
+  </data>
+  <data xml:space="preserve" name="devices.firmware_suffix">
+    <value> · 固件 </value>
+  </data>
+  <data xml:space="preserve" name="devices.install_hint">
+    <value>已有 AI-bot：添加后连接。
+出厂设备：添加后先安装固件。</value>
+  </data>
+  <data xml:space="preserve" name="devices.remove_confirm">
+    <value>移除“{0}”？
+保留配置、配对恢复资料、生日和备份，不清空硬件。</value>
+  </data>
+  <data xml:space="preserve" name="devices.remove_hint">
+    <value>停止此设备的数据服务；配对和本机资料保留，可重新添加。</value>
+  </data>
+  <data xml:space="preserve" name="devices.remove_title">
+    <value>移除设备</value>
+  </data>
+  <data xml:space="preserve" name="language.description">
+    <value>仅切换电脑程序的界面文字，保存后立即生效并保留选择。会话、音乐等内容保持原样。</value>
+  </data>
+  <data xml:space="preserve" name="language.invalid">
+    <value>请选择简体中文或 English。</value>
+  </data>
+  <data xml:space="preserve" name="language.save">
+    <value>保存语言</value>
+  </data>
+  <data xml:space="preserve" name="language.save_failed">
+    <value>未能保存界面语言，请重试。</value>
+  </data>
+  <data xml:space="preserve" name="language.saved">
+    <value>已保存，界面语言已更新。</value>
+  </data>
+  <data xml:space="preserve" name="language.title">
+    <value>界面语言</value>
+  </data>
+  <data xml:space="preserve" name="nav.accounts">
+    <value>账号数据</value>
+  </data>
+  <data xml:space="preserve" name="nav.bridge_settings">
+    <value>桥接设置</value>
+  </data>
+  <data xml:space="preserve" name="nav.device_center">
+    <value>设备中心</value>
+  </data>
+  <data xml:space="preserve" name="nav.device_center_more">
+    <value>设备中心…</value>
+  </data>
+  <data xml:space="preserve" name="nav.my_devices">
+    <value>我的设备</value>
+  </data>
+  <data xml:space="preserve" name="nav.permissions_more">
+    <value>系统授权…</value>
+  </data>
+  <data xml:space="preserve" name="notification.attention">
+    <value>{0} 等待操作</value>
+  </data>
+  <data xml:space="preserve" name="notification.health">
+    <value>运行监控发现持续异常</value>
+  </data>
+  <data xml:space="preserve" name="notification.location_permission_hint">
+    <value>定位授权不可用，正在使用上次位置。点击重新授权定位。</value>
+  </data>
+  <data xml:space="preserve" name="notification.quota">
+    <value>{0} 额度需要关注</value>
+  </data>
+  <data xml:space="preserve" name="notification.task_complete">
+    <value>{0} 任务已完成</value>
+  </data>
+  <data xml:space="preserve" name="preview.title">
+    <value>设备预览</value>
+  </data>
+  <data xml:space="preserve" name="startup.change_failed">
+    <value>未能{0}：{1}</value>
+  </data>
+  <data xml:space="preserve" name="startup.disable">
+    <value>关闭</value>
+  </data>
+  <data xml:space="preserve" name="startup.disable_failed">
+    <value>未能关闭：{0}</value>
+  </data>
+  <data xml:space="preserve" name="startup.disabled_hint">
+    <value>已关闭，下次登录 Windows 时不再自动运行。</value>
+  </data>
+  <data xml:space="preserve" name="startup.disabled_state">
+    <value>已关闭</value>
+  </data>
+  <data xml:space="preserve" name="startup.enable_failed">
+    <value>未能开启：{0}</value>
+  </data>
+  <data xml:space="preserve" name="startup.enabled_hint">
+    <value>已开启，下次登录 Windows 时自动运行。</value>
+  </data>
+  <data xml:space="preserve" name="transport.bridge_newline">
+    <value>
+桥接</value>
+  </data>
+  <data xml:space="preserve" name="updates.available">
+    <value>{0} 项更新可用</value>
+  </data>
+</root>

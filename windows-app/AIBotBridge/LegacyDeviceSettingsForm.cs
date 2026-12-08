@@ -54,10 +54,10 @@ internal sealed class LegacyDeviceSettingsForm : Form
         var saver=new NumericUpDown{Name="esp-screensaver-minutes",Dock=DockStyle.Fill,Margin=Padding.Empty,Minimum=0,Maximum=1440,Value=int.TryParse(settings.Get("screensaver_timeout_minutes"),out int minutes)?Math.Clamp(minutes,0,1440):0};saverRow.Controls.Add(saver,1,0);
         saverRow.Controls.Add(new Label{Text="分钟，0 为关闭",AutoSize=true,Anchor=AnchorStyles.Left,ForeColor=SettingsWindow.Muted,Margin=new(10,0,0,0)},2,0);root.Controls.Add(saverRow,0,3);
         var row=DeviceCenterForm.Row();row.Dock=DockStyle.Fill;row.Margin=Padding.Empty;row.Padding=new(0,16,0,0);row.FlowDirection=FlowDirection.RightToLeft;row.WrapContents=false;
-        var save=DeviceCenterForm.Button("保存",()=> {
+        var save=DeviceCenterForm.ButtonKey("common.save",()=> {
             if(!settings.SaveEditable(new Dictionary<string,string>{["screensaver_timeout_minutes"]=((int)saver.Value).ToString()},out string error)){MessageBox.Show(this,error);return;}
             DialogResult=DialogResult.OK;Close();
-        },true);var cancel=DeviceCenterForm.Button("取消",Close);cancel.DialogResult=DialogResult.Cancel;cancel.CausesValidation=false;
+        },true);var cancel=DeviceCenterForm.ButtonKey("common.cancel",Close);cancel.DialogResult=DialogResult.Cancel;cancel.CausesValidation=false;
         row.Controls.Add(cancel);row.Controls.Add(save);CancelButton=cancel;AcceptButton=save;root.Controls.Add(row,0,6);Controls.Add(root);SettingsWindow.FitScreen(this);ResumeLayout(false);
     }
 }

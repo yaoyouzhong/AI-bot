@@ -6,8 +6,10 @@ final class MacTab5ScreenPreviewContent: NSView {
     init(name: String, close: @escaping () -> Void) {
         super.init(frame: .zero)
         self.name.stringValue = name; self.name.font = .systemFont(ofSize: 20, weight: .semibold)
-        let subtitle = MacBridgeSettingsStyle.note("TAB5 画面镜像 · 仅查看")
-        let button = MacSettingsButton("关闭", close)
+        let subtitle = MacBridgeSettingsStyle.note(UiText.get("desktop.tab5_display_mirror_read_only"))
+        let button = MacSettingsButton(UiText.get("common.close"), close)
+        UiText.bind(subtitle) { $0.stringValue = UiText.get("desktop.tab5_display_mirror_read_only") }
+        UiText.bind(button) { $0.title = UiText.get("common.close") }
         image.imageScaling = .scaleProportionallyUpOrDown
         image.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
         image.setContentCompressionResistancePriority(.defaultLow,for:.vertical)
@@ -47,15 +49,16 @@ final class MacTab5ScreenPreviewWindow: NSWindowController, NSWindowDelegate {
     private var shownWidth = 0, shownHeight = 0
     init(service: MacTab5Service, name: String, valid: @escaping () -> Bool) {
         self.service = service; self.valid = valid
-        let window = MacBridgeSettingsStyle.window("设备预览 · " + name,width:840,height:580,minimumHeight:420)
+        let window = MacBridgeSettingsStyle.window(UiText.get("desktop.display_preview") + name,width:840,height:580,minimumHeight:420)
         window.contentMinSize = NSSize(width:640,height:420); window.styleMask.insert(.miniaturizable)
         super.init(window:window); window.delegate = self
         content = MacTab5ScreenPreviewContent(name:name) { [weak self] in self?.close() }
         window.contentView = content
+        UiText.bind(self) { controller in controller.window?.title = UiText.get("desktop.display_preview") + controller.content.name.stringValue }
     }
     required init?(coder:NSCoder) { fatalError("init(coder:) has not been implemented") }
     deinit { timer?.invalidate(); service.screenPreview.stop(token) }
-    func updateName(_ name: String) { window?.title = "设备预览 · " + name; content.name.stringValue = name }
+    func updateName(_ name: String) { window?.title = UiText.get("desktop.display_preview") + name; content.name.stringValue = name }
     func open() {
         if window?.isVisible == true, window?.isMiniaturized != true, !token.isEmpty {
             MacSettingsControls.open(self); refresh(); return
@@ -73,7 +76,7 @@ final class MacTab5ScreenPreviewWindow: NSWindowController, NSWindowDelegate {
             service.screenPreview.stop(token); token = ""; image.image = nil; shown = nil; shownPixels = nil; return
         }
         guard valid() else {
-            service.screenPreview.stop(token); token = ""; image.image = nil; status.stringValue = "设备已移除或停用。"; return
+            service.screenPreview.stop(token); token = ""; image.image = nil; status.stringValue = UiText.get("desktop.the_device_has_been_removed_or_disabled"); return
         }
         if token.isEmpty { token = service.screenPreview.start(service.screenPreviewContext) }
         service.screenPreview.renew(token,context:service.screenPreviewContext)

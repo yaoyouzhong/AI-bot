@@ -1,0 +1,48 @@
+import AppKit
+
+enum MacUiLanguageValidation {
+    // Same production device center and controls; no AppDelegate, listeners, device I/O or credentials.
+    @MainActor static func run(_ output: URL) throws {
+        _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let suite = "AI-bot-language-ui-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite); UiText.apply("zh-CN") }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        UiText.initialize("zh-CN")
+        let codex = MacTab5Codex(store: .init(root: root, key: { Data(repeating: 1, count: 32) }), enabled: { false }, call: { _, _ in [:] })
+        let computer = MacTab5Computer(defaults: defaults, backend: .init(read: { [:] }, perform: { _, _, _ in false }))
+        let voice = MacTab5Voice(enabled: { false }, backend: .init(start: { _, _ in }, feed: { _ in }, finish: {}, cancel: {}))
+        let service = MacTab5Service(port: 8765, host: { "192.168.1.10" }, gallery: .init(directory: root), computer: computer, codex: codex, voice: voice, birthdays: MacBirthdays(directory: root), agenda: MacAgenda(directory: root), load: { nil }, save: { _ in })
+        let usb = MacTab5USB(service: service)
+        let registry = MacDeviceRegistry(directory: root); try registry.add("tab5")
+        let center = MacTab5Window(service: service, usb: usb, registry: registry, uiDefaults: defaults)
+        guard let window = center.window, let content = window.contentView else { throw MacTab5Error.invalidPacket }
+        defer { window.close() }
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        guard let pages = descendants(content).compactMap({ $0 as? NSTabView }).first,
+              let language = descendants(content).compactMap({ $0 as? MacUiLanguageControl }).first else { throw MacTab5Error.invalidPacket }
+        pages.selectTabViewItem(withIdentifier: "bridge-settings")
+        let selected = pages.selectedTabViewItem
+        let draft = NSTextField(string: "保存 / current conversation {1} / 曲目 🎵"); let original = draft.stringValue
+        let menu = MacDeviceCenterMenu.build(devices: [], deviceAction: { _, _ in }, common: { _ in })
+        func capture(_ name: String) throws {
+            content.layoutSubtreeIfNeeded(); content.displayIfNeeded()
+            guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { throw MacTab5Error.invalidPacket }
+            content.cacheDisplay(in: content.bounds, to: bitmap)
+            guard let data = bitmap.representation(using: .png, properties: [:]) else { throw MacTab5Error.invalidPacket }
+            try data.write(to: output.appendingPathComponent(name + ".png"))
+        }
+        try capture("zh-device-center")
+        language.selector.selectItem(at: 1); language.saveLanguage()
+        guard UiText.language == "en", window.title == "AI-bot · Device Center",
+              pages.selectedTabViewItem === selected, draft.stringValue == original,
+              defaults.string(forKey: UiText.settingKey) == "en", menu.items.first?.title == "Device Center"
+        else { throw MacTab5LocalError.invalid("Immediate UI language switch or content preservation failed") }
+        try capture("en-device-center")
+        language.selector.selectItem(at: 0); language.saveLanguage()
+        guard window.title == "AI-bot · 设备中心", draft.stringValue == original else { throw MacTab5Error.invalidPacket }
+        print("DESKTOP_UI_NATIVE_OK immediate_save persistence opaque_content menu current_page")
+    }
+}

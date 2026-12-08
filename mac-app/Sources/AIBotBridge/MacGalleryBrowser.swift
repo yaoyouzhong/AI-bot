@@ -63,7 +63,7 @@ final class MacGalleryBrowser: NSWindowController, NSTextFieldDelegate, NSTableV
         query.placeholderString = "作品名或作者"; query.delegate = self; query.setAccessibilityLabel("作品名或作者")
         date.datePickerElements = .yearMonthDay; date.dateValue = Date(); date.datePickerStyle = .textFieldAndStepper
         filters.addArrangedSubview(MacBridgeSettingsStyle.row([category,date,MacSettingsButton("按日期查找") { [weak self] in self?.locate() },MacSettingsButton("今日") { [weak self] in self?.date.dateValue = Date(); self?.locate() },query]))
-        filters.addArrangedSubview(MacBridgeSettingsStyle.row([summary,NSView(),MacSettingsButton("刷新") { [weak self] in self?.reload() }]))
+        filters.addArrangedSubview(MacBridgeSettingsStyle.row([summary,NSView(),MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.reload() }]))
         for row in filters.arrangedSubviews { row.widthAnchor.constraint(equalTo:filters.widthAnchor).isActive = true }
         query.widthAnchor.constraint(greaterThanOrEqualToConstant:140).isActive = true
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.borderType = .bezelBorder

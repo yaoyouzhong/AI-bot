@@ -35,7 +35,7 @@ internal sealed class DeviceAppearanceForm : Form
         }
         body.Controls.Add(rows);
         if(browse is not null)body.Controls.Add(DeviceCenterForm.Button("素材图库",()=>browse(this)));
-        body.Controls.Add(feedback);var close=DeviceCenterForm.Button("关闭",Close);close.Anchor=AnchorStyles.Right;close.Margin=new(0,12,0,0);root.Controls.Add(close,0,1);CancelButton=close;
+        body.Controls.Add(feedback);var close=DeviceCenterForm.ButtonKey("common.close",Close);close.Anchor=AnchorStyles.Right;close.Margin=new(0,12,0,0);root.Controls.Add(close,0,1);CancelButton=close;
         SettingsWindow.AddTitle(root,"外观设置");SettingsWindow.FitFlow(body);SettingsWindow.FitScreen(this);ResumeLayout(true);
     }
 }

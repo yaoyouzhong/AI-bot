@@ -26,7 +26,7 @@ internal sealed class AddDeviceForm : Form
             foreach(var device in registry.Devices)content.Controls.Add(new Label{Text=DeviceRegistryStore.Model(device.Kind)+" · 已添加"+(device.Enabled?"":"（已停用）"),AutoSize=true,Margin=new Padding(0,0,0,8)});
             content.Controls.Add(new Label{Text="每种型号一台；更换设备请先移除已有设备。",AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,8,0,0)});
             var footer=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,Margin=new Padding(0,12,0,0),Name="add-device-actions"};
-            var close=DeviceCenterForm.Button("关闭",()=>DialogResult=DialogResult.Cancel);close.Margin=Padding.Empty;footer.Controls.Add(close);root.Controls.Add(footer,0,1);Controls.Add(root);
+            var close=DeviceCenterForm.ButtonKey("common.close",()=>DialogResult=DialogResult.Cancel);close.Margin=Padding.Empty;footer.Controls.Add(close);root.Controls.Add(footer,0,1);Controls.Add(root);
             AcceptButton=close;CancelButton=close;SettingsWindow.FitScreen(this);ResumeLayout(true);return;
         }
         Controls.Remove(panel);panel.Padding=panel.Margin=Padding.Empty;
@@ -92,7 +92,7 @@ internal sealed class AddDeviceForm : Form
         actionsFooter.Margin=new(0,12,0,0);
         actionsFooter.ColumnStyles.Add(new(SizeType.Percent,100));actionsFooter.ColumnStyles.Add(new(SizeType.AutoSize));actionsFooter.RowStyles.Add(new(SizeType.AutoSize));
         guide.Anchor=AnchorStyles.Left;guide.Margin=Padding.Empty;actionsFooter.Controls.Add(guide,0,0);
-        var closeButton=DeviceCenterForm.Button("关闭",()=>Close());closeButton.Anchor=AnchorStyles.Right;actionsFooter.Controls.Add(closeButton,1,0);layout.Controls.Add(actionsFooter,0,1);CancelButton=closeButton;
+        var closeButton=DeviceCenterForm.ButtonKey("common.close",()=>Close());closeButton.Anchor=AnchorStyles.Right;actionsFooter.Controls.Add(closeButton,1,0);layout.Controls.Add(actionsFooter,0,1);CancelButton=closeButton;
         ports.SelectedIndexChanged+=(_,_)=>{add.Enabled=!_busy&&ports.SelectedItem is FlashUsbDevice;if(add.Enabled)status.Text="";};
         ports.SelectionChangeCommitted+=(_,_)=>verifiedBootIdentity=null;
         kind.SelectedIndexChanged+=(_,_)=>{verifiedBootIdentity=null;Refresh();};

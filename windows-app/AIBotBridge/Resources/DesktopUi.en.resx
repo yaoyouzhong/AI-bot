@@ -1,0 +1,669 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data xml:space="preserve" name="common.cancel">
+    <value>Cancel</value>
+  </data>
+  <data xml:space="preserve" name="common.close">
+    <value>Close</value>
+  </data>
+  <data xml:space="preserve" name="common.close_window">
+    <value>Close window</value>
+  </data>
+  <data xml:space="preserve" name="common.quit">
+    <value>Quit</value>
+  </data>
+  <data xml:space="preserve" name="common.refresh">
+    <value>Refresh</value>
+  </data>
+  <data xml:space="preserve" name="common.save">
+    <value>Save</value>
+  </data>
+  <data xml:space="preserve" name="common.save_and_sync">
+    <value>Save and sync</value>
+  </data>
+  <data xml:space="preserve" name="desktop.10_minutes">
+    <value>10 minutes</value>
+  </data>
+  <data xml:space="preserve" name="desktop.10_seconds">
+    <value>10 seconds</value>
+  </data>
+  <data xml:space="preserve" name="desktop.15_seconds">
+    <value>15 seconds</value>
+  </data>
+  <data xml:space="preserve" name="desktop.1_minute">
+    <value>1 minute</value>
+  </data>
+  <data xml:space="preserve" name="desktop.30_minutes">
+    <value>30 minutes</value>
+  </data>
+  <data xml:space="preserve" name="desktop.30_seconds">
+    <value>30 seconds</value>
+  </data>
+  <data xml:space="preserve" name="desktop.5_minutes">
+    <value>5 minutes</value>
+  </data>
+  <data xml:space="preserve" name="desktop.60_minutes">
+    <value>60 minutes</value>
+  </data>
+  <data xml:space="preserve" name="desktop.60_seconds">
+    <value>60 seconds</value>
+  </data>
+  <data xml:space="preserve" name="desktop.7_30_day_quota_charts_and_details">
+    <value>7/30-day quota charts and details</value>
+  </data>
+  <data xml:space="preserve" name="desktop.about">
+    <value>About</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add">
+    <value>＋ Add</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add_device">
+    <value>＋ Add device</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add_one_device_of_each_model_then_configure_its_usb_connection">
+    <value>Add one device of each model, then configure its USB connection.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.add_your_first_device">
+    <value>Add your first device</value>
+  </data>
+  <data xml:space="preserve" name="desktop.adjust_brightness_and_sound">
+    <value>Adjust brightness and sound</value>
+  </data>
+  <data xml:space="preserve" name="desktop.ai_bot_device_center">
+    <value>AI-bot · Device Center</value>
+  </data>
+  <data xml:space="preserve" name="desktop.appearance">
+    <value>Appearance</value>
+  </data>
+  <data xml:space="preserve" name="desktop.authorization_for_claude_codex_and_other_model_providers">
+    <value>Authorize model accounts</value>
+  </data>
+  <data xml:space="preserve" name="desktop.automatic">
+    <value>Automatic</value>
+  </data>
+  <data xml:space="preserve" name="desktop.back_up_preview_and_restore_selected_settings">
+    <value>Back up and restore settings</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bluetooth">
+    <value>Bluetooth</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bridge">
+    <value> · Bridge</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bridge_unavailable">
+    <value>Bridge unavailable</value>
+  </data>
+  <data xml:space="preserve" name="desktop.brightness_10_100">
+    <value>Brightness (10–100)</value>
+  </data>
+  <data xml:space="preserve" name="desktop.bring_all_to_front">
+    <value>Bring all to front</value>
+  </data>
+  <data xml:space="preserve" name="desktop.browse_companion_assets">
+    <value>Browse companion assets</value>
+  </data>
+  <data xml:space="preserve" name="desktop.browse_paintings_and_calligraphy">
+    <value>Browse paintings and calligraphy</value>
+  </data>
+  <data xml:space="preserve" name="desktop.calendar_and_birthdays">
+    <value>Calendar and birthdays</value>
+  </data>
+  <data xml:space="preserve" name="desktop.check_and_repair_voice_permissions">
+    <value>Check and repair voice permissions</value>
+  </data>
+  <data xml:space="preserve" name="desktop.check_software_firmware_and_gallery_updates">
+    <value>App, firmware and gallery updates</value>
+  </data>
+  <data xml:space="preserve" name="desktop.check_your_computer_for_an_action_that_needs_confirmation">
+    <value>Check your computer for an action that needs confirmation.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.choose_animations_and_companions">
+    <value>Choose animations and companions</value>
+  </data>
+  <data xml:space="preserve" name="desktop.choose_data_sources">
+    <value>Choose data sources</value>
+  </data>
+  <data xml:space="preserve" name="desktop.choose_rotation_pages_order_and_interval">
+    <value>Pages, order and timing</value>
+  </data>
+  <data xml:space="preserve" name="desktop.city_location_and_weather_source">
+    <value>City, location and source</value>
+  </data>
+  <data xml:space="preserve" name="desktop.computer_control">
+    <value>Computer control</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configuration_backup">
+    <value>Configuration backup</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_brightness_and_rotation">
+    <value>Configure brightness and rotation</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_calendar_and_reminders">
+    <value>Configure calendar and reminders</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_connection_and_screensaver">
+    <value>Configure connection and screensaver</value>
+  </data>
+  <data xml:space="preserve" name="desktop.configure_voice_and_microphone">
+    <value>Configure voice and microphone</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connect_a_tab5_or_esp8266_display_with_a_usb_data_cable">
+    <value>Connect a TAB5 or ESP8266 display with a USB data cable.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connect_the_device_to_your_computer_with_a_usb_data_cable">
+    <value>Connect the device to your computer with a USB data cable.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connect_your_first_device">
+    <value>Connect your first device</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connected">
+    <value>Connected</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connecting_to_the_device_waiting_for_the_first_frame">
+    <value>Connecting to the device; waiting for the first frame…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connection_diagnostics">
+    <value>Connection diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connection_settings">
+    <value>Connection settings</value>
+  </data>
+  <data xml:space="preserve" name="desktop.connections_and_data_updates">
+    <value>Connections and data updates</value>
+  </data>
+  <data xml:space="preserve" name="desktop.copy">
+    <value>Copy</value>
+  </data>
+  <data xml:space="preserve" name="desktop.could_not_read">
+    <value>Could not read: </value>
+  </data>
+  <data xml:space="preserve" name="desktop.could_not_update_launch_at_login">
+    <value>Could not update launch at login: </value>
+  </data>
+  <data xml:space="preserve" name="desktop.could_not_update_model_quotas">
+    <value>Could not update model quotas</value>
+  </data>
+  <data xml:space="preserve" name="desktop.cut">
+    <value>Cut</value>
+  </data>
+  <data xml:space="preserve" name="desktop.data_settings">
+    <value>Data settings</value>
+  </data>
+  <data xml:space="preserve" name="desktop.data_updates">
+    <value>Data updates</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_disabled_settings_and_pairing_are_retained">
+    <value>Device disabled. Settings and pairing are retained.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_enabled">
+    <value>Device enabled.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_information">
+    <value>Device information</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_model">
+    <value>Device model</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_name">
+    <value>Device name</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_operation_incomplete">
+    <value>Device operation incomplete</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_removed">
+    <value>Device removed.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.device_settings_loaded_changes_have_not_been_saved">
+    <value>Device settings loaded. Changes have not been saved.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.devices">
+    <value>Devices</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disable_device">
+    <value>Disable device</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disabled">
+    <value> (disabled)</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disabling">
+    <value>Disabling…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.discard_changes">
+    <value>Discard changes</value>
+  </data>
+  <data xml:space="preserve" name="desktop.discard_unsaved_changes">
+    <value>Discard unsaved changes?</value>
+  </data>
+  <data xml:space="preserve" name="desktop.disconnected_waiting_to_reconnect">
+    <value>Disconnected; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="desktop.display_and_sound">
+    <value>Display and sound</value>
+  </data>
+  <data xml:space="preserve" name="desktop.display_preview">
+    <value>Display preview · </value>
+  </data>
+  <data xml:space="preserve" name="desktop.display_settings">
+    <value>Display settings</value>
+  </data>
+  <data xml:space="preserve" name="desktop.do_not_show_again">
+    <value>Do not show again</value>
+  </data>
+  <data xml:space="preserve" name="desktop.edit">
+    <value>Edit</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enable">
+    <value>enable</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enable_device">
+    <value>Enable device</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enable_page_rotation">
+    <value>Enable page rotation</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enabled">
+    <value>Enabled</value>
+  </data>
+  <data xml:space="preserve" name="desktop.enabling">
+    <value>Enabling…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.esp8266_display">
+    <value>ESP8266 display</value>
+  </data>
+  <data xml:space="preserve" name="desktop.events_and_reminders">
+    <value>Events and reminders</value>
+  </data>
+  <data xml:space="preserve" name="desktop.favorite_apps_and_folders">
+    <value>Favorite apps and folders</value>
+  </data>
+  <data xml:space="preserve" name="desktop.finish_installing_the_small_display_firmware_before_using_tab5_controls">
+    <value>Finish installing the small display firmware before using TAB5 controls.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.firmware">
+    <value>Firmware </value>
+  </data>
+  <data xml:space="preserve" name="desktop.fixed_page">
+    <value>Fixed page</value>
+  </data>
+  <data xml:space="preserve" name="desktop.import_esp8266">
+    <value>Import ESP8266</value>
+  </data>
+  <data xml:space="preserve" name="desktop.install_firmware_manually">
+    <value>Install firmware manually…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.keep_editing">
+    <value>Keep editing</value>
+  </data>
+  <data xml:space="preserve" name="desktop.launch_at_login">
+    <value>Launch at login</value>
+  </data>
+  <data xml:space="preserve" name="desktop.location_voice_notifications_and_automation">
+    <value>Review system permissions</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage">
+    <value>Manage ▾</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_events_and_reminders">
+    <value>Manage events and reminders</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_stocks_and_indices_you_follow">
+    <value>Stocks and indices</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_stocks_you_follow">
+    <value>Manage stocks you follow</value>
+  </data>
+  <data xml:space="preserve" name="desktop.manage_weather_stocks_and_model_quotas_provided_by_this_mac">
+    <value>Manage weather, stocks and model quotas provided by this Mac.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.microphone_permission">
+    <value>Microphone permission</value>
+  </data>
+  <data xml:space="preserve" name="desktop.minimize">
+    <value>Minimize</value>
+  </data>
+  <data xml:space="preserve" name="desktop.model_accounts">
+    <value>Model accounts</value>
+  </data>
+  <data xml:space="preserve" name="desktop.move_down">
+    <value>Move down</value>
+  </data>
+  <data xml:space="preserve" name="desktop.move_up">
+    <value>Move up</value>
+  </data>
+  <data xml:space="preserve" name="desktop.mute">
+    <value>Mute</value>
+  </data>
+  <data xml:space="preserve" name="desktop.not_supported">
+    <value>Not supported</value>
+  </data>
+  <data xml:space="preserve" name="desktop.notifications">
+    <value>Notifications</value>
+  </data>
+  <data xml:space="preserve" name="desktop.one_device_of_each_model_is_supported_both_models_have_already_been_added">
+    <value>One device of each model is supported. Both models have already been added.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.online_bridge_connected">
+    <value>Online · Bridge connected</value>
+  </data>
+  <data xml:space="preserve" name="desktop.online_bridge_unavailable">
+    <value>Online · Bridge unavailable</value>
+  </data>
+  <data xml:space="preserve" name="desktop.page_and_rotation">
+    <value>Page and rotation</value>
+  </data>
+  <data xml:space="preserve" name="desktop.paste">
+    <value>Paste</value>
+  </data>
+  <data xml:space="preserve" name="desktop.pinned_tasks">
+    <value>Pinned tasks</value>
+  </data>
+  <data xml:space="preserve" name="desktop.preview_closed">
+    <value>Preview closed.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.preview_the_device_display">
+    <value>Preview the device display</value>
+  </data>
+  <data xml:space="preserve" name="desktop.previous_esp8266_settings_found">
+    <value>Previous ESP8266 settings found</value>
+  </data>
+  <data xml:space="preserve" name="desktop.prioritize_pinned_tasks">
+    <value>Prioritize pinned tasks</value>
+  </data>
+  <data xml:space="preserve" name="desktop.quiet_hours_and_notification_history">
+    <value>Quiet hours and notification history</value>
+  </data>
+  <data xml:space="preserve" name="desktop.quit_ai_bot_bridge">
+    <value>Quit AI-bot Bridge</value>
+  </data>
+  <data xml:space="preserve" name="desktop.quota_history">
+    <value>Quota history</value>
+  </data>
+  <data xml:space="preserve" name="desktop.reading_tab5_display_settings">
+    <value>Reading TAB5 display settings…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.remove">
+    <value>Remove</value>
+  </data>
+  <data xml:space="preserve" name="desktop.remove_device">
+    <value>Remove device…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.remove_this_device_from_the_list">
+    <value>Remove this device from the list?</value>
+  </data>
+  <data xml:space="preserve" name="desktop.rename">
+    <value>Rename</value>
+  </data>
+  <data xml:space="preserve" name="desktop.rename_device">
+    <value>Rename device</value>
+  </data>
+  <data xml:space="preserve" name="desktop.rotation_interval">
+    <value>Rotation interval</value>
+  </data>
+  <data xml:space="preserve" name="desktop.run_ai_bot_when_you_sign_in_to_windows">
+    <value>Run AI-bot when you sign in to Windows</value>
+  </data>
+  <data xml:space="preserve" name="desktop.runtime_monitoring">
+    <value>Runtime monitoring</value>
+  </data>
+  <data xml:space="preserve" name="desktop.save_to_tab5">
+    <value>Save to TAB5</value>
+  </data>
+  <data xml:space="preserve" name="desktop.screensaver_delay">
+    <value>Screensaver delay</value>
+  </data>
+  <data xml:space="preserve" name="desktop.screensaver_gallery">
+    <value>Screensaver gallery</value>
+  </data>
+  <data xml:space="preserve" name="desktop.select_all">
+    <value>Select all</value>
+  </data>
+  <data xml:space="preserve" name="desktop.select_firmware_and_install">
+    <value>Select firmware and install</value>
+  </data>
+  <data xml:space="preserve" name="desktop.select_pages_for_rotation_use_the_up_and_down_buttons_to_change_their_order">
+    <value>Select pages for rotation. Use the up and down buttons to change their order.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.service_status">
+    <value>Service status</value>
+  </data>
+  <data xml:space="preserve" name="desktop.show_notifications">
+    <value>Show notifications</value>
+  </data>
+  <data xml:space="preserve" name="desktop.sign_in_and_authorize_model_accounts">
+    <value>Sign in and authorize model accounts</value>
+  </data>
+  <data xml:space="preserve" name="desktop.software_and_firmware">
+    <value>Software and firmware</value>
+  </data>
+  <data xml:space="preserve" name="desktop.status_unknown">
+    <value>Status unknown</value>
+  </data>
+  <data xml:space="preserve" name="desktop.system_permissions">
+    <value>System permissions</value>
+  </data>
+  <data xml:space="preserve" name="desktop.system_sampling_connections_and_network_diagnostics">
+    <value>System and network diagnostics</value>
+  </data>
+  <data xml:space="preserve" name="desktop.tab5_confirmed_that_display_settings_were_saved">
+    <value>TAB5 confirmed that display settings were saved.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.tab5_display_mirror_read_only">
+    <value>TAB5 display mirror · Read only</value>
+  </data>
+  <data xml:space="preserve" name="desktop.tab5_display_settings">
+    <value>TAB5 display settings</value>
+  </data>
+  <data xml:space="preserve" name="desktop.task_completed">
+    <value>Task completed</value>
+  </data>
+  <data xml:space="preserve" name="desktop.task_needs_attention">
+    <value>Task needs attention</value>
+  </data>
+  <data xml:space="preserve" name="desktop.task_quota_and_runtime_notifications_and_quiet_hours">
+    <value>Alerts and quiet hours</value>
+  </data>
+  <data xml:space="preserve" name="desktop.the_codex_task_has_completed_view_the_reply_on_your_computer_or_tab5">
+    <value>The Codex task has completed. View the reply on your computer or TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.the_device_has_been_removed_or_disabled">
+    <value>The device has been removed or disabled.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.the_setting_did_not_take_effect_try_again">
+    <value>The setting did not take effect. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.these_are_the_device_settings_saving_waits_for_device_confirmation">
+    <value>These are the device settings. Saving waits for device confirmation.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.these_changes_will_not_be_saved_if_you_close_this_window">
+    <value>These changes will not be saved if you close this window.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.this_firmware_does_not_support_display_preview">
+    <value>This firmware does not support display preview.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_not_confirmed">
+    <value>USB not confirmed</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_not_connected">
+    <value>USB: not connected</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_operation_not_confirmed">
+    <value>USB operation not confirmed</value>
+  </data>
+  <data xml:space="preserve" name="desktop.usb_wi_fi_fallback_and_pairing_token">
+    <value>USB, Wi-Fi and pairing</value>
+  </data>
+  <data xml:space="preserve" name="desktop.version_licenses_and_help">
+    <value>Version, licenses and help</value>
+  </data>
+  <data xml:space="preserve" name="desktop.version_licenses_and_project_information">
+    <value>Version, licenses and project information</value>
+  </data>
+  <data xml:space="preserve" name="desktop.view_bridge_status_local_network_connections_and_help">
+    <value>View bridge status, local network connections and help.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.view_codex_quota_history">
+    <value>View Codex quota history</value>
+  </data>
+  <data xml:space="preserve" name="desktop.view_status_data_updates_and_connections">
+    <value>Status, updates and connections</value>
+  </data>
+  <data xml:space="preserve" name="desktop.voice_settings">
+    <value>Voice settings</value>
+  </data>
+  <data xml:space="preserve" name="desktop.volume_0_100">
+    <value>Volume (0–100)</value>
+  </data>
+  <data xml:space="preserve" name="desktop.vpn_pac_and_computer_performance">
+    <value>VPN / PAC and performance</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_device_confirmation_complete_the_operation_before_closing">
+    <value>Waiting for device confirmation. Complete the operation before closing.</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_device_status">
+    <value>Waiting for device status</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_status">
+    <value>Waiting for status</value>
+  </data>
+  <data xml:space="preserve" name="desktop.waiting_for_the_device_to_confirm_saving">
+    <value>Waiting for the device to confirm saving…</value>
+  </data>
+  <data xml:space="preserve" name="desktop.watchlist">
+    <value>Watchlist</value>
+  </data>
+  <data xml:space="preserve" name="desktop.weather_companion_and_character_animations">
+    <value>Weather and companions</value>
+  </data>
+  <data xml:space="preserve" name="desktop.weather_location">
+    <value>Weather location</value>
+  </data>
+  <data xml:space="preserve" name="desktop.weather_location_not_updated">
+    <value>Weather location not updated</value>
+  </data>
+  <data xml:space="preserve" name="desktop.wi_fi_and_usb">
+    <value>Wi-Fi and USB</value>
+  </data>
+  <data xml:space="preserve" name="desktop.window">
+    <value>Window</value>
+  </data>
+  <data xml:space="preserve" name="desktop.zoom">
+    <value>Zoom</value>
+  </data>
+  <data xml:space="preserve" name="devices.add_title">
+    <value>Add device</value>
+  </data>
+  <data xml:space="preserve" name="devices.disabled_state">
+    <value>Disabled</value>
+  </data>
+  <data xml:space="preserve" name="devices.disabled_suffix">
+    <value> · Disabled</value>
+  </data>
+  <data xml:space="preserve" name="devices.display_confirmation_hint">
+    <value>Brightness, sound, page and rotation show the device settings. Saving waits for device confirmation.</value>
+  </data>
+  <data xml:space="preserve" name="devices.firmware_suffix">
+    <value> · Firmware </value>
+  </data>
+  <data xml:space="preserve" name="devices.install_hint">
+    <value>AI-bot already installed: connect after adding.
+Factory device: install firmware after adding.</value>
+  </data>
+  <data xml:space="preserve" name="devices.remove_confirm">
+    <value>Remove “{0}”?
+Settings, pairing recovery data, birthdays and backups are retained. The device is not erased.</value>
+  </data>
+  <data xml:space="preserve" name="devices.remove_hint">
+    <value>Stop data services for this device. Pairing and local data are retained, and you can add it again.</value>
+  </data>
+  <data xml:space="preserve" name="devices.remove_title">
+    <value>Remove device</value>
+  </data>
+  <data xml:space="preserve" name="language.description">
+    <value>Changes only this app's interface text. Applies immediately and remembers your choice. Conversations, music and other content stay unchanged.</value>
+  </data>
+  <data xml:space="preserve" name="language.invalid">
+    <value>Choose Simplified Chinese or English.</value>
+  </data>
+  <data xml:space="preserve" name="language.save">
+    <value>Save language</value>
+  </data>
+  <data xml:space="preserve" name="language.save_failed">
+    <value>Could not save the interface language. Try again.</value>
+  </data>
+  <data xml:space="preserve" name="language.saved">
+    <value>Saved. Interface language updated.</value>
+  </data>
+  <data xml:space="preserve" name="language.title">
+    <value>Interface language</value>
+  </data>
+  <data xml:space="preserve" name="nav.accounts">
+    <value>Accounts and data</value>
+  </data>
+  <data xml:space="preserve" name="nav.bridge_settings">
+    <value>Bridge settings</value>
+  </data>
+  <data xml:space="preserve" name="nav.device_center">
+    <value>Device Center</value>
+  </data>
+  <data xml:space="preserve" name="nav.device_center_more">
+    <value>Device Center…</value>
+  </data>
+  <data xml:space="preserve" name="nav.my_devices">
+    <value>My devices</value>
+  </data>
+  <data xml:space="preserve" name="nav.permissions_more">
+    <value>System permissions…</value>
+  </data>
+  <data xml:space="preserve" name="notification.attention">
+    <value>{0} needs attention</value>
+  </data>
+  <data xml:space="preserve" name="notification.health">
+    <value>Runtime monitoring detected a persistent issue</value>
+  </data>
+  <data xml:space="preserve" name="notification.location_permission_hint">
+    <value>Location permission is unavailable. Using the previous location. Click to review permission.</value>
+  </data>
+  <data xml:space="preserve" name="notification.quota">
+    <value>{0} quota needs attention</value>
+  </data>
+  <data xml:space="preserve" name="notification.task_complete">
+    <value>{0} task completed</value>
+  </data>
+  <data xml:space="preserve" name="preview.title">
+    <value>Display preview</value>
+  </data>
+  <data xml:space="preserve" name="startup.change_failed">
+    <value>Could not {0}: {1}</value>
+  </data>
+  <data xml:space="preserve" name="startup.disable">
+    <value>disable</value>
+  </data>
+  <data xml:space="preserve" name="startup.disable_failed">
+    <value>Could not disable: {0}</value>
+  </data>
+  <data xml:space="preserve" name="startup.disabled_hint">
+    <value>Disabled. AI-bot will not run automatically the next time you sign in to Windows.</value>
+  </data>
+  <data xml:space="preserve" name="startup.disabled_state">
+    <value>Disabled</value>
+  </data>
+  <data xml:space="preserve" name="startup.enable_failed">
+    <value>Could not enable: {0}</value>
+  </data>
+  <data xml:space="preserve" name="startup.enabled_hint">
+    <value>Enabled. AI-bot will run the next time you sign in to Windows.</value>
+  </data>
+  <data xml:space="preserve" name="transport.bridge_newline">
+    <value>
+Bridge</value>
+  </data>
+  <data xml:space="preserve" name="updates.available">
+    <value>{0} updates available</value>
+  </data>
+</root>

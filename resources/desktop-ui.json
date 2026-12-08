@@ -1,0 +1,886 @@
+{
+  "schemaVersion": 1,
+  "defaultLanguage": "zh-CN",
+  "supportedLanguages": [
+    "zh-CN",
+    "en"
+  ],
+  "entries": {
+    "nav.device_center": {
+      "zh-CN": "设备中心",
+      "en": "Device Center"
+    },
+    "preview.title": {
+      "zh-CN": "设备预览",
+      "en": "Display preview"
+    },
+    "desktop.disabled": {
+      "zh-CN": "（已停用）",
+      "en": " (disabled)"
+    },
+    "desktop.display_settings": {
+      "zh-CN": "显示设置",
+      "en": "Display settings"
+    },
+    "desktop.appearance": {
+      "zh-CN": "外观设置",
+      "en": "Appearance"
+    },
+    "desktop.data_settings": {
+      "zh-CN": "数据设置",
+      "en": "Data settings"
+    },
+    "desktop.connection_settings": {
+      "zh-CN": "连接设置",
+      "en": "Connection settings"
+    },
+    "desktop.screensaver_gallery": {
+      "zh-CN": "屏保图库",
+      "en": "Screensaver gallery"
+    },
+    "desktop.voice_settings": {
+      "zh-CN": "语音设置",
+      "en": "Voice settings"
+    },
+    "desktop.calendar_and_birthdays": {
+      "zh-CN": "日历生日",
+      "en": "Calendar and birthdays"
+    },
+    "desktop.computer_control": {
+      "zh-CN": "电脑控制",
+      "en": "Computer control"
+    },
+    "common.quit": {
+      "zh-CN": "退出",
+      "en": "Quit"
+    },
+    "desktop.bluetooth": {
+      "zh-CN": "蓝牙",
+      "en": "Bluetooth"
+    },
+    "desktop.ai_bot_device_center": {
+      "zh-CN": "AI-bot · 设备中心",
+      "en": "AI-bot · Device Center"
+    },
+    "nav.my_devices": {
+      "zh-CN": "我的设备",
+      "en": "My devices"
+    },
+    "nav.accounts": {
+      "zh-CN": "账号数据",
+      "en": "Accounts and data"
+    },
+    "nav.bridge_settings": {
+      "zh-CN": "桥接设置",
+      "en": "Bridge settings"
+    },
+    "desktop.add": {
+      "zh-CN": "＋ 添加",
+      "en": "＋ Add"
+    },
+    "desktop.connect_the_device_to_your_computer_with_a_usb_data_cable": {
+      "zh-CN": "用 USB 数据线把设备接到电脑。",
+      "en": "Connect the device to your computer with a USB data cable."
+    },
+    "desktop.add_your_first_device": {
+      "zh-CN": "添加第一台设备",
+      "en": "Add your first device"
+    },
+    "desktop.manage": {
+      "zh-CN": "管理 ▾",
+      "en": "Manage ▾"
+    },
+    "desktop.rename": {
+      "zh-CN": "修改名称",
+      "en": "Rename"
+    },
+    "desktop.disable_device": {
+      "zh-CN": "停用设备",
+      "en": "Disable device"
+    },
+    "desktop.enable_device": {
+      "zh-CN": "启用设备",
+      "en": "Enable device"
+    },
+    "desktop.install_firmware_manually": {
+      "zh-CN": "手动刷机…",
+      "en": "Install firmware manually…"
+    },
+    "desktop.device_information": {
+      "zh-CN": "设备信息",
+      "en": "Device information"
+    },
+    "desktop.connection_diagnostics": {
+      "zh-CN": "连接诊断",
+      "en": "Connection diagnostics"
+    },
+    "desktop.remove_device": {
+      "zh-CN": "移除设备…",
+      "en": "Remove device…"
+    },
+    "desktop.previous_esp8266_settings_found": {
+      "zh-CN": "发现 ESP8266 旧配置",
+      "en": "Previous ESP8266 settings found"
+    },
+    "desktop.import_esp8266": {
+      "zh-CN": "导入 ESP8266",
+      "en": "Import ESP8266"
+    },
+    "desktop.do_not_show_again": {
+      "zh-CN": "不再提示",
+      "en": "Do not show again"
+    },
+    "desktop.check_software_firmware_and_gallery_updates": {
+      "zh-CN": "查看软件、固件和图库更新",
+      "en": "App, firmware and gallery updates"
+    },
+    "desktop.model_accounts": {
+      "zh-CN": "模型账号",
+      "en": "Model accounts"
+    },
+    "desktop.sign_in_and_authorize_model_accounts": {
+      "zh-CN": "登录与授权模型账号",
+      "en": "Sign in and authorize model accounts"
+    },
+    "desktop.weather_location": {
+      "zh-CN": "天气定位",
+      "en": "Weather location"
+    },
+    "desktop.city_location_and_weather_source": {
+      "zh-CN": "城市、定位与天气来源",
+      "en": "City, location and source"
+    },
+    "desktop.watchlist": {
+      "zh-CN": "自选股票",
+      "en": "Watchlist"
+    },
+    "desktop.manage_stocks_you_follow": {
+      "zh-CN": "管理关注的股票",
+      "en": "Manage stocks you follow"
+    },
+    "desktop.quota_history": {
+      "zh-CN": "额度历史",
+      "en": "Quota history"
+    },
+    "desktop.view_codex_quota_history": {
+      "zh-CN": "查看 Codex 额度记录",
+      "en": "View Codex quota history"
+    },
+    "desktop.microphone_permission": {
+      "zh-CN": "麦克风权限",
+      "en": "Microphone permission"
+    },
+    "desktop.check_and_repair_voice_permissions": {
+      "zh-CN": "检查和补办语音授权",
+      "en": "Check and repair voice permissions"
+    },
+    "desktop.software_and_firmware": {
+      "zh-CN": "软件固件",
+      "en": "Software and firmware"
+    },
+    "desktop.service_status": {
+      "zh-CN": "服务状态",
+      "en": "Service status"
+    },
+    "desktop.connections_and_data_updates": {
+      "zh-CN": "连接状态与数据更新",
+      "en": "Connections and data updates"
+    },
+    "desktop.configuration_backup": {
+      "zh-CN": "配置迁移",
+      "en": "Configuration backup"
+    },
+    "desktop.back_up_preview_and_restore_selected_settings": {
+      "zh-CN": "备份、预览与选择恢复",
+      "en": "Back up and restore settings"
+    },
+    "desktop.notifications": {
+      "zh-CN": "提醒管理",
+      "en": "Notifications"
+    },
+    "desktop.quiet_hours_and_notification_history": {
+      "zh-CN": "勿扰时段与提醒记录",
+      "en": "Quiet hours and notification history"
+    },
+    "desktop.runtime_monitoring": {
+      "zh-CN": "运行监控",
+      "en": "Runtime monitoring"
+    },
+    "desktop.vpn_pac_and_computer_performance": {
+      "zh-CN": "VPN / PAC 与电脑流畅度",
+      "en": "VPN / PAC and performance"
+    },
+    "desktop.about": {
+      "zh-CN": "关于应用",
+      "en": "About"
+    },
+    "desktop.version_licenses_and_project_information": {
+      "zh-CN": "版本、许可与项目信息",
+      "en": "Version, licenses and project information"
+    },
+    "devices.remove_title": {
+      "zh-CN": "移除设备",
+      "en": "Remove device"
+    },
+    "desktop.device_operation_incomplete": {
+      "zh-CN": "设备操作未完成",
+      "en": "Device operation incomplete"
+    },
+    "desktop.rename_device": {
+      "zh-CN": "修改设备名称",
+      "en": "Rename device"
+    },
+    "common.save": {
+      "zh-CN": "保存",
+      "en": "Save"
+    },
+    "common.cancel": {
+      "zh-CN": "取消",
+      "en": "Cancel"
+    },
+    "devices.disabled_state": {
+      "zh-CN": "已停用",
+      "en": "Disabled"
+    },
+    "desktop.firmware": {
+      "zh-CN": "固件 ",
+      "en": "Firmware "
+    },
+    "desktop.not_supported": {
+      "zh-CN": "不支持",
+      "en": "Not supported"
+    },
+    "desktop.online_bridge_connected": {
+      "zh-CN": "已联网 · 桥接正常",
+      "en": "Online · Bridge connected"
+    },
+    "desktop.connected": {
+      "zh-CN": "已连接",
+      "en": "Connected"
+    },
+    "desktop.online_bridge_unavailable": {
+      "zh-CN": "已联网 · 桥接未通",
+      "en": "Online · Bridge unavailable"
+    },
+    "desktop.bridge_unavailable": {
+      "zh-CN": "桥接未通",
+      "en": "Bridge unavailable"
+    },
+    "desktop.waiting_for_device_status": {
+      "zh-CN": "等待设备回报",
+      "en": "Waiting for device status"
+    },
+    "desktop.waiting_for_status": {
+      "zh-CN": "等待回报",
+      "en": "Waiting for status"
+    },
+    "desktop.bridge": {
+      "zh-CN": " · 桥接",
+      "en": " · Bridge"
+    },
+    "desktop.manage_events_and_reminders": {
+      "zh-CN": "管理事项与提醒",
+      "en": "Manage events and reminders"
+    },
+    "desktop.browse_paintings_and_calligraphy": {
+      "zh-CN": "浏览名画与书法",
+      "en": "Browse paintings and calligraphy"
+    },
+    "desktop.wi_fi_and_usb": {
+      "zh-CN": "Wi-Fi 与 USB",
+      "en": "Wi-Fi and USB"
+    },
+    "desktop.adjust_brightness_and_sound": {
+      "zh-CN": "调节亮度与声音",
+      "en": "Adjust brightness and sound"
+    },
+    "desktop.configure_voice_and_microphone": {
+      "zh-CN": "设置语音与麦克风",
+      "en": "Configure voice and microphone"
+    },
+    "desktop.configure_calendar_and_reminders": {
+      "zh-CN": "设置日历与提醒",
+      "en": "Configure calendar and reminders"
+    },
+    "desktop.prioritize_pinned_tasks": {
+      "zh-CN": "优先显示常用任务",
+      "en": "Prioritize pinned tasks"
+    },
+    "desktop.favorite_apps_and_folders": {
+      "zh-CN": "常用软件与文件夹",
+      "en": "Favorite apps and folders"
+    },
+    "desktop.choose_data_sources": {
+      "zh-CN": "选择需要的数据",
+      "en": "Choose data sources"
+    },
+    "desktop.configure_connection_and_screensaver": {
+      "zh-CN": "设置连接与屏保",
+      "en": "Configure connection and screensaver"
+    },
+    "desktop.configure_brightness_and_rotation": {
+      "zh-CN": "设置亮度与轮播",
+      "en": "Configure brightness and rotation"
+    },
+    "desktop.preview_the_device_display": {
+      "zh-CN": "查看显示内容预览",
+      "en": "Preview the device display"
+    },
+    "desktop.select_firmware_and_install": {
+      "zh-CN": "选择固件并升级",
+      "en": "Select firmware and install"
+    },
+    "desktop.browse_companion_assets": {
+      "zh-CN": "浏览桌宠素材",
+      "en": "Browse companion assets"
+    },
+    "desktop.choose_animations_and_companions": {
+      "zh-CN": "选择动画与桌宠",
+      "en": "Choose animations and companions"
+    },
+    "desktop.run_ai_bot_when_you_sign_in_to_windows": {
+      "zh-CN": "登录 Windows 后自动运行 AI-bot",
+      "en": "Run AI-bot when you sign in to Windows"
+    },
+    "desktop.launch_at_login": {
+      "zh-CN": "开机启动",
+      "en": "Launch at login"
+    },
+    "desktop.status_unknown": {
+      "zh-CN": "状态未知",
+      "en": "Status unknown"
+    },
+    "desktop.could_not_read": {
+      "zh-CN": "读取失败：",
+      "en": "Could not read: "
+    },
+    "desktop.enabled": {
+      "zh-CN": "已开启",
+      "en": "Enabled"
+    },
+    "startup.disabled_state": {
+      "zh-CN": "已关闭",
+      "en": "Disabled"
+    },
+    "desktop.enabling": {
+      "zh-CN": "正在开启…",
+      "en": "Enabling…"
+    },
+    "desktop.disabling": {
+      "zh-CN": "正在关闭…",
+      "en": "Disabling…"
+    },
+    "desktop.the_setting_did_not_take_effect_try_again": {
+      "zh-CN": "设置未生效，请重试。",
+      "en": "The setting did not take effect. Try again."
+    },
+    "startup.enabled_hint": {
+      "zh-CN": "已开启，下次登录 Windows 时自动运行。",
+      "en": "Enabled. AI-bot will run the next time you sign in to Windows."
+    },
+    "startup.disabled_hint": {
+      "zh-CN": "已关闭，下次登录 Windows 时不再自动运行。",
+      "en": "Disabled. AI-bot will not run automatically the next time you sign in to Windows."
+    },
+    "desktop.enable": {
+      "zh-CN": "开启",
+      "en": "enable"
+    },
+    "common.close": {
+      "zh-CN": "关闭",
+      "en": "Close"
+    },
+    "desktop.the_device_has_been_removed_or_disabled": {
+      "zh-CN": "设备已移除或停用。",
+      "en": "The device has been removed or disabled."
+    },
+    "desktop.esp8266_display": {
+      "zh-CN": "ESP8266 小屏",
+      "en": "ESP8266 display"
+    },
+    "desktop.usb_not_connected": {
+      "zh-CN": "USB：未连接",
+      "en": "USB: not connected"
+    },
+    "desktop.devices": {
+      "zh-CN": "设备",
+      "en": "Devices"
+    },
+    "desktop.add_device": {
+      "zh-CN": "＋ 添加设备",
+      "en": "＋ Add device"
+    },
+    "desktop.connect_your_first_device": {
+      "zh-CN": "连接你的第一台设备",
+      "en": "Connect your first device"
+    },
+    "desktop.connect_a_tab5_or_esp8266_display_with_a_usb_data_cable": {
+      "zh-CN": "用 USB 数据线连接 TAB5 或 ESP8266 小屏。",
+      "en": "Connect a TAB5 or ESP8266 display with a USB data cable."
+    },
+    "desktop.events_and_reminders": {
+      "zh-CN": "日程待办",
+      "en": "Events and reminders"
+    },
+    "desktop.pinned_tasks": {
+      "zh-CN": "常用任务",
+      "en": "Pinned tasks"
+    },
+    "devices.display_confirmation_hint": {
+      "zh-CN": "亮度、声音、页面和轮播以设备实际值为准，保存后显示设备确认结果。",
+      "en": "Brightness, sound, page and rotation show the device settings. Saving waits for device confirmation."
+    },
+    "desktop.choose_rotation_pages_order_and_interval": {
+      "zh-CN": "选择循环页面、顺序与间隔",
+      "en": "Pages, order and timing"
+    },
+    "desktop.weather_companion_and_character_animations": {
+      "zh-CN": "天气动画、桌宠与角色动画",
+      "en": "Weather and companions"
+    },
+    "desktop.usb_wi_fi_fallback_and_pairing_token": {
+      "zh-CN": "USB、Wi-Fi 回退和配对令牌",
+      "en": "USB, Wi-Fi and pairing"
+    },
+    "desktop.manage_weather_stocks_and_model_quotas_provided_by_this_mac": {
+      "zh-CN": "管理这台 Mac 提供的天气、股票与模型额度。",
+      "en": "Manage weather, stocks and model quotas provided by this Mac."
+    },
+    "desktop.authorization_for_claude_codex_and_other_model_providers": {
+      "zh-CN": "Claude、Codex 与国产模型授权",
+      "en": "Authorize model accounts"
+    },
+    "desktop.manage_stocks_and_indices_you_follow": {
+      "zh-CN": "管理关注的股票与指数",
+      "en": "Stocks and indices"
+    },
+    "desktop.7_30_day_quota_charts_and_details": {
+      "zh-CN": "7／30 天额度图表与明细",
+      "en": "7/30-day quota charts and details"
+    },
+    "desktop.data_updates": {
+      "zh-CN": "数据更新",
+      "en": "Data updates"
+    },
+    "desktop.view_bridge_status_local_network_connections_and_help": {
+      "zh-CN": "查看本机运行状态，管理局域网连接与使用说明。",
+      "en": "View bridge status, local network connections and help."
+    },
+    "desktop.view_status_data_updates_and_connections": {
+      "zh-CN": "查看状态、数据更新与连接",
+      "en": "Status, updates and connections"
+    },
+    "desktop.task_quota_and_runtime_notifications_and_quiet_hours": {
+      "zh-CN": "任务、额度、运行提醒与勿扰",
+      "en": "Alerts and quiet hours"
+    },
+    "desktop.system_permissions": {
+      "zh-CN": "系统授权",
+      "en": "System permissions"
+    },
+    "desktop.location_voice_notifications_and_automation": {
+      "zh-CN": "定位、语音、通知与自动化",
+      "en": "Review system permissions"
+    },
+    "desktop.system_sampling_connections_and_network_diagnostics": {
+      "zh-CN": "系统采样、连接与网络诊断",
+      "en": "System and network diagnostics"
+    },
+    "desktop.version_licenses_and_help": {
+      "zh-CN": "版本、许可与使用说明",
+      "en": "Version, licenses and help"
+    },
+    "desktop.waiting_for_device_confirmation_complete_the_operation_before_closing": {
+      "zh-CN": "正在等待设备确认，请完成后再关闭。",
+      "en": "Waiting for device confirmation. Complete the operation before closing."
+    },
+    "devices.disabled_suffix": {
+      "zh-CN": " · 已停用",
+      "en": " · Disabled"
+    },
+    "devices.firmware_suffix": {
+      "zh-CN": " · 固件 ",
+      "en": " · Firmware "
+    },
+    "desktop.usb_not_confirmed": {
+      "zh-CN": "USB 未确认",
+      "en": "USB not confirmed"
+    },
+    "desktop.usb_operation_not_confirmed": {
+      "zh-CN": "USB 操作未确认",
+      "en": "USB operation not confirmed"
+    },
+    "desktop.disconnected_waiting_to_reconnect": {
+      "zh-CN": "未连接，等待重连",
+      "en": "Disconnected; waiting to reconnect"
+    },
+    "desktop.could_not_update_launch_at_login": {
+      "zh-CN": "登录项设置失败：",
+      "en": "Could not update launch at login: "
+    },
+    "desktop.one_device_of_each_model_is_supported_both_models_have_already_been_added": {
+      "zh-CN": "每种设备型号最多添加一台，当前列表已齐全。",
+      "en": "One device of each model is supported. Both models have already been added."
+    },
+    "devices.add_title": {
+      "zh-CN": "添加设备",
+      "en": "Add device"
+    },
+    "desktop.add_one_device_of_each_model_then_configure_its_usb_connection": {
+      "zh-CN": "每种型号一台，添加后设置 USB 连接。",
+      "en": "Add one device of each model, then configure its USB connection."
+    },
+    "desktop.device_model": {
+      "zh-CN": "设备型号",
+      "en": "Device model"
+    },
+    "devices.install_hint": {
+      "zh-CN": "已有 AI-bot：添加后连接。\n出厂设备：添加后先安装固件。",
+      "en": "AI-bot already installed: connect after adding.\nFactory device: install firmware after adding."
+    },
+    "desktop.device_name": {
+      "zh-CN": "设备名称",
+      "en": "Device name"
+    },
+    "desktop.device_enabled": {
+      "zh-CN": "设备已启用。",
+      "en": "Device enabled."
+    },
+    "desktop.device_disabled_settings_and_pairing_are_retained": {
+      "zh-CN": "设备已停用，配置与配对保留。",
+      "en": "Device disabled. Settings and pairing are retained."
+    },
+    "desktop.remove_this_device_from_the_list": {
+      "zh-CN": "从列表移除此设备？",
+      "en": "Remove this device from the list?"
+    },
+    "devices.remove_hint": {
+      "zh-CN": "停止此设备的数据服务；配对和本机资料保留，可重新添加。",
+      "en": "Stop data services for this device. Pairing and local data are retained, and you can add it again."
+    },
+    "desktop.remove": {
+      "zh-CN": "移除",
+      "en": "Remove"
+    },
+    "desktop.device_removed": {
+      "zh-CN": "设备已移除。",
+      "en": "Device removed."
+    },
+    "desktop.finish_installing_the_small_display_firmware_before_using_tab5_controls": {
+      "zh-CN": "请先完成小屏刷机操作，再操作 TAB5。",
+      "en": "Finish installing the small display firmware before using TAB5 controls."
+    },
+    "desktop.reading_tab5_display_settings": {
+      "zh-CN": "正在读取 TAB5 显示设置…",
+      "en": "Reading TAB5 display settings…"
+    },
+    "desktop.device_settings_loaded_changes_have_not_been_saved": {
+      "zh-CN": "已读取设备设置，未保存修改。",
+      "en": "Device settings loaded. Changes have not been saved."
+    },
+    "desktop.waiting_for_the_device_to_confirm_saving": {
+      "zh-CN": "正在等待设备确认保存…",
+      "en": "Waiting for the device to confirm saving…"
+    },
+    "desktop.tab5_confirmed_that_display_settings_were_saved": {
+      "zh-CN": "TAB5 已确认保存显示设置。",
+      "en": "TAB5 confirmed that display settings were saved."
+    },
+    "desktop.mute": {
+      "zh-CN": "静音",
+      "en": "Mute"
+    },
+    "desktop.enable_page_rotation": {
+      "zh-CN": "启用轮播",
+      "en": "Enable page rotation"
+    },
+    "desktop.show_notifications": {
+      "zh-CN": "显示提醒",
+      "en": "Show notifications"
+    },
+    "desktop.automatic": {
+      "zh-CN": "自动",
+      "en": "Automatic"
+    },
+    "desktop.10_seconds": {
+      "zh-CN": "10 秒",
+      "en": "10 seconds"
+    },
+    "desktop.15_seconds": {
+      "zh-CN": "15 秒",
+      "en": "15 seconds"
+    },
+    "desktop.30_seconds": {
+      "zh-CN": "30 秒",
+      "en": "30 seconds"
+    },
+    "desktop.60_seconds": {
+      "zh-CN": "60 秒",
+      "en": "60 seconds"
+    },
+    "desktop.1_minute": {
+      "zh-CN": "1 分钟",
+      "en": "1 minute"
+    },
+    "desktop.5_minutes": {
+      "zh-CN": "5 分钟",
+      "en": "5 minutes"
+    },
+    "desktop.10_minutes": {
+      "zh-CN": "10 分钟",
+      "en": "10 minutes"
+    },
+    "desktop.30_minutes": {
+      "zh-CN": "30 分钟",
+      "en": "30 minutes"
+    },
+    "desktop.60_minutes": {
+      "zh-CN": "60 分钟",
+      "en": "60 minutes"
+    },
+    "desktop.tab5_display_settings": {
+      "zh-CN": "TAB5 显示设置",
+      "en": "TAB5 display settings"
+    },
+    "desktop.these_are_the_device_settings_saving_waits_for_device_confirmation": {
+      "zh-CN": "以下为设备实际设置；保存后等待设备确认。",
+      "en": "These are the device settings. Saving waits for device confirmation."
+    },
+    "desktop.save_to_tab5": {
+      "zh-CN": "保存到 TAB5",
+      "en": "Save to TAB5"
+    },
+    "desktop.display_and_sound": {
+      "zh-CN": "画面与声音",
+      "en": "Display and sound"
+    },
+    "desktop.brightness_10_100": {
+      "zh-CN": "亮度（10–100）",
+      "en": "Brightness (10–100)"
+    },
+    "desktop.volume_0_100": {
+      "zh-CN": "音量（0–100）",
+      "en": "Volume (0–100)"
+    },
+    "desktop.page_and_rotation": {
+      "zh-CN": "页面与轮播",
+      "en": "Page and rotation"
+    },
+    "desktop.fixed_page": {
+      "zh-CN": "固定页面",
+      "en": "Fixed page"
+    },
+    "desktop.rotation_interval": {
+      "zh-CN": "轮播间隔",
+      "en": "Rotation interval"
+    },
+    "desktop.screensaver_delay": {
+      "zh-CN": "屏保等待",
+      "en": "Screensaver delay"
+    },
+    "desktop.select_pages_for_rotation_use_the_up_and_down_buttons_to_change_their_order": {
+      "zh-CN": "勾选参与轮播的页面，使用上下按钮调整顺序。",
+      "en": "Select pages for rotation. Use the up and down buttons to change their order."
+    },
+    "desktop.move_up": {
+      "zh-CN": "上移",
+      "en": "Move up"
+    },
+    "desktop.move_down": {
+      "zh-CN": "下移",
+      "en": "Move down"
+    },
+    "desktop.tab5_display_mirror_read_only": {
+      "zh-CN": "TAB5 画面镜像 · 仅查看",
+      "en": "TAB5 display mirror · Read only"
+    },
+    "desktop.display_preview": {
+      "zh-CN": "设备预览 · ",
+      "en": "Display preview · "
+    },
+    "desktop.discard_unsaved_changes": {
+      "zh-CN": "放弃未保存的修改？",
+      "en": "Discard unsaved changes?"
+    },
+    "desktop.these_changes_will_not_be_saved_if_you_close_this_window": {
+      "zh-CN": "关闭后，本次修改不会保存。",
+      "en": "These changes will not be saved if you close this window."
+    },
+    "desktop.keep_editing": {
+      "zh-CN": "继续编辑",
+      "en": "Keep editing"
+    },
+    "desktop.discard_changes": {
+      "zh-CN": "放弃修改",
+      "en": "Discard changes"
+    },
+    "desktop.quit_ai_bot_bridge": {
+      "zh-CN": "退出 AI-bot Bridge",
+      "en": "Quit AI-bot Bridge"
+    },
+    "desktop.edit": {
+      "zh-CN": "编辑",
+      "en": "Edit"
+    },
+    "desktop.cut": {
+      "zh-CN": "剪切",
+      "en": "Cut"
+    },
+    "desktop.copy": {
+      "zh-CN": "复制",
+      "en": "Copy"
+    },
+    "desktop.paste": {
+      "zh-CN": "粘贴",
+      "en": "Paste"
+    },
+    "desktop.select_all": {
+      "zh-CN": "全选",
+      "en": "Select all"
+    },
+    "desktop.window": {
+      "zh-CN": "窗口",
+      "en": "Window"
+    },
+    "desktop.minimize": {
+      "zh-CN": "最小化",
+      "en": "Minimize"
+    },
+    "desktop.zoom": {
+      "zh-CN": "缩放",
+      "en": "Zoom"
+    },
+    "desktop.bring_all_to_front": {
+      "zh-CN": "全部置于前面",
+      "en": "Bring all to front"
+    },
+    "desktop.task_completed": {
+      "zh-CN": "任务完成",
+      "en": "Task completed"
+    },
+    "desktop.the_codex_task_has_completed_view_the_reply_on_your_computer_or_tab5": {
+      "zh-CN": "Codex 任务已完成，可在电脑或 TAB5 查看回复。",
+      "en": "The Codex task has completed. View the reply on your computer or TAB5."
+    },
+    "desktop.task_needs_attention": {
+      "zh-CN": "任务等待操作",
+      "en": "Task needs attention"
+    },
+    "desktop.check_your_computer_for_an_action_that_needs_confirmation": {
+      "zh-CN": "请在电脑上检查需要确认的操作。",
+      "en": "Check your computer for an action that needs confirmation."
+    },
+    "desktop.weather_location_not_updated": {
+      "zh-CN": "天气位置未更新",
+      "en": "Weather location not updated"
+    },
+    "notification.location_permission_hint": {
+      "zh-CN": "定位授权不可用，正在使用上次位置。点击重新授权定位。",
+      "en": "Location permission is unavailable. Using the previous location. Click to review permission."
+    },
+    "desktop.could_not_update_model_quotas": {
+      "zh-CN": "模型额度更新失败",
+      "en": "Could not update model quotas"
+    },
+    "language.title": {
+      "zh-CN": "界面语言",
+      "en": "Interface language"
+    },
+    "language.description": {
+      "zh-CN": "仅切换电脑程序的界面文字，保存后立即生效并保留选择。会话、音乐等内容保持原样。",
+      "en": "Changes only this app's interface text. Applies immediately and remembers your choice. Conversations, music and other content stay unchanged."
+    },
+    "language.save": {
+      "zh-CN": "保存语言",
+      "en": "Save language"
+    },
+    "language.saved": {
+      "zh-CN": "已保存，界面语言已更新。",
+      "en": "Saved. Interface language updated."
+    },
+    "language.save_failed": {
+      "zh-CN": "未能保存界面语言，请重试。",
+      "en": "Could not save the interface language. Try again."
+    },
+    "language.invalid": {
+      "zh-CN": "请选择简体中文或 English。",
+      "en": "Choose Simplified Chinese or English."
+    },
+    "desktop.connecting_to_the_device_waiting_for_the_first_frame": {
+      "zh-CN": "正在连接设备，等待首帧…",
+      "en": "Connecting to the device; waiting for the first frame…"
+    },
+    "desktop.this_firmware_does_not_support_display_preview": {
+      "zh-CN": "当前固件暂不支持设备预览。",
+      "en": "This firmware does not support display preview."
+    },
+    "desktop.preview_closed": {
+      "zh-CN": "预览已关闭。",
+      "en": "Preview closed."
+    },
+    "updates.available": {
+      "zh-CN": "{0} 项更新可用",
+      "en": "{0} updates available"
+    },
+    "devices.remove_confirm": {
+      "zh-CN": "移除“{0}”？\n保留配置、配对恢复资料、生日和备份，不清空硬件。",
+      "en": "Remove “{0}”?\nSettings, pairing recovery data, birthdays and backups are retained. The device is not erased."
+    },
+    "startup.change_failed": {
+      "zh-CN": "未能{0}：{1}",
+      "en": "Could not {0}: {1}"
+    },
+    "startup.disable": {
+      "zh-CN": "关闭",
+      "en": "disable"
+    },
+    "transport.bridge_newline": {
+      "zh-CN": "\n桥接",
+      "en": "\nBridge"
+    },
+    "common.refresh": {
+      "zh-CN": "刷新",
+      "en": "Refresh"
+    },
+    "common.save_and_sync": {
+      "zh-CN": "保存并同步",
+      "en": "Save and sync"
+    },
+    "common.close_window": {
+      "zh-CN": "关闭窗口",
+      "en": "Close window"
+    },
+    "nav.device_center_more": {
+      "zh-CN": "设备中心…",
+      "en": "Device Center…"
+    },
+    "nav.permissions_more": {
+      "zh-CN": "系统授权…",
+      "en": "System permissions…"
+    },
+    "notification.task_complete": {
+      "zh-CN": "{0} 任务已完成",
+      "en": "{0} task completed"
+    },
+    "notification.attention": {
+      "zh-CN": "{0} 等待操作",
+      "en": "{0} needs attention"
+    },
+    "notification.quota": {
+      "zh-CN": "{0} 额度需要关注",
+      "en": "{0} quota needs attention"
+    },
+    "notification.health": {
+      "zh-CN": "运行监控发现持续异常",
+      "en": "Runtime monitoring detected a persistent issue"
+    },
+    "startup.enable_failed": {
+      "zh-CN": "未能开启：{0}",
+      "en": "Could not enable: {0}"
+    },
+    "startup.disable_failed": {
+      "zh-CN": "未能关闭：{0}",
+      "en": "Could not disable: {0}"
+    }
+  }
+}

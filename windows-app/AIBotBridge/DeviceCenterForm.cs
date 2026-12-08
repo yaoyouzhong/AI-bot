@@ -37,6 +37,15 @@ internal sealed class DeviceCenterForm : Form
     private readonly Button _addButton;
     private bool _reloading;
     private RegisteredDevice? Selected=>_list.SelectedItem as RegisteredDevice;
+    private TabPage PageKey(string key,string name) => UiTextBind(Page(UiText.Get(key),name),key);
+    private static T UiTextBind<T>(T control,string key) where T:Control { UiText.Bind(control,c=>c.Text=UiText.Get(key));return control; }
+    private void HeadingKey(Control parent,string key,float size=14) { var label=new Label{AutoSize=true,Font=new Font(Font.FontFamily,size,FontStyle.Bold),Margin=new Padding(0,4,0,10)};parent.Controls.Add(UiTextBind(label,key)); }
+    private static void NoteKey(Control parent,string key) { parent.Controls.Add(UiTextBind(new Label{AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,12)},key)); }
+    internal static Button ButtonKey(string key,Action click,bool primary=false) => UiTextBind(Button(UiText.Get(key),click,primary),key);
+    private static DeviceActionButton CardKeys(TableLayoutPanel grid,string title,string detail,Action action) {
+        var card=Card(grid,UiText.Get(title),UiText.Get(detail),action);
+        UiText.Bind(card,c=>{c.Text=UiText.Get(title);c.AccessibleName=c.Text;c.SetDescription(UiText.Get(detail));c.Parent?.PerformLayout();});return card;
+    }
 
     internal DeviceCenterForm(DeviceRegistryStore store,Func<RegisteredDevice,DeviceView> view,Action<string,string> action,
         Func<RegisteredDevice,bool,Task> change,Action add,Action<string> common,Func<string,bool>? setting=null,Func<bool,Task>? changeStartup=null)
@@ -44,11 +53,11 @@ internal sealed class DeviceCenterForm : Form
         _store=store;_view=view;_action=action;_change=change;_add=add;_common=common;_setting=setting??(_=>false);
         _startup=new StartupSettingControl(()=>_setting("startup"),changeStartup??(_=>{_common("startup");return Task.CompletedTask;}));
         _health.ColumnStyles.Add(new(SizeType.AutoSize));_health.ColumnStyles.Add(new(SizeType.Percent,100));_health.RowStyles.Add(new(SizeType.AutoSize));_state.Margin=new Padding(0,0,18,0);_firmware.Margin=Padding.Empty;_health.Controls.Add(_state,0,0);_health.Controls.Add(_firmware,1,0);
-        for(int i=0;i<3;i++){_transport.ColumnStyles.Add(new(SizeType.Absolute));var label=_transportLabels[i];label.Name="transport-"+i;label.AutoSize=false;label.AutoEllipsis=true;label.UseMnemonic=false;label.TextAlign=ContentAlignment.MiddleLeft;label.Dock=DockStyle.Fill;label.Margin=new Padding(0,0,12,0);label.FontChanged+=(_,_)=>FitTransports();_transport.Controls.Add(label,i,1);var title=_transportTitles[i];title.Text=new[]{"USB","Wi-Fi","蓝牙"}[i];title.AutoSize=false;title.Dock=DockStyle.Fill;title.ForeColor=SettingsWindow.Muted;title.Margin=new Padding(0,0,12,4);_transport.Controls.Add(title,i,0);}
+        for(int i=0;i<3;i++){_transport.ColumnStyles.Add(new(SizeType.Absolute));var label=_transportLabels[i];label.Name="transport-"+i;label.AutoSize=false;label.AutoEllipsis=true;label.UseMnemonic=false;label.TextAlign=ContentAlignment.MiddleLeft;label.Dock=DockStyle.Fill;label.Margin=new Padding(0,0,12,0);label.FontChanged+=(_,_)=>FitTransports();_transport.Controls.Add(label,i,1);var title=_transportTitles[i];title.Text=new[]{"USB","Wi-Fi",UiText.Get("desktop.bluetooth")}[i];title.AutoSize=false;title.Dock=DockStyle.Fill;title.ForeColor=SettingsWindow.Muted;title.Margin=new Padding(0,0,12,4);_transport.Controls.Add(title,i,0);}
         _transport.RowStyles.Add(new(SizeType.Absolute,0));_transport.RowStyles.Add(new(SizeType.Percent,100));_transport.SizeChanged+=(_,_)=>FitTransports();
-        Text="AI-bot · 设备中心";Font=SettingsWindow.BodyFont();AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
+        Text=UiText.Get("desktop.ai_bot_device_center");Font=SettingsWindow.BodyFont();AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new(1180,660);MinimumSize=new(820,500);StartPosition=FormStartPosition.CenterScreen;BackColor=Color.White;Padding=new Padding(12);
-        var devicesPage=Page("我的设备","devices");Page("账号数据","accounts").Controls.Add(_accounts);Page("桥接设置","bridge-settings").Controls.Add(_bridge);
+        var devicesPage=PageKey("nav.my_devices","devices");PageKey("nav.accounts","accounts").Controls.Add(_accounts);PageKey("nav.bridge_settings","bridge-settings").Controls.Add(_bridge);
         var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};
         body.ColumnStyles.Add(new(SizeType.Percent,100));body.RowStyles.Add(new(SizeType.Percent,100));body.RowStyles.Add(new(SizeType.AutoSize));
         var split=_deviceLayout;
@@ -56,12 +65,19 @@ internal sealed class DeviceCenterForm : Form
         var sidebar=_deviceSidebar;
         sidebar.ColumnStyles.Add(new(SizeType.Percent,100));sidebar.RowStyles.Add(new(SizeType.Percent,100));sidebar.RowStyles.Add(new(SizeType.AutoSize));
         _list.BackColor=sidebar.BackColor;sidebar.Controls.Add(_list,0,0);
-        _addButton=Button("＋ 添加",_add,true);_addButton.Name="add-device";_addButton.Dock=DockStyle.Fill;sidebar.Controls.Add(_addButton,0,1);
+        _addButton=ButtonKey("desktop.add",_add,true);_addButton.Name="add-device";_addButton.Dock=DockStyle.Fill;sidebar.Controls.Add(_addButton,0,1);
         split.Controls.Add(sidebar,0,0);split.Controls.Add(_detail,1,0);body.Controls.Add(split,0,0);
         _legacy.Dock=DockStyle.Top;_legacy.AutoSize=true;_legacy.AutoScroll=false;_legacy.Padding=new Padding(12,8,12,8);_legacy.Margin=new Padding(0,4,0,0);_legacy.BackColor=Color.FromArgb(242,246,252);body.Controls.Add(_legacy,0,1);
         devicesPage.Controls.Add(body);Controls.Add(_pages);
         _list.DrawItem+=DrawDevice;_list.SizeChanged+=(_,_)=>FitDeviceNames();_list.FontChanged+=(_,_)=>FitDeviceNames();_list.SelectedIndexChanged+=(_,_)=>{if(!_reloading)Render();};
         _timer.Tick+=(_,_)=>RefreshStatus();_timer.Start();Reload();SettingsWindow.FitScreen(this);
+        UiText.Bind(this,form=>{
+            form.Text=UiText.Get("desktop.ai_bot_device_center");
+            form._transportTitles[2].Text=UiText.Get("desktop.bluetooth");
+            form.Render();form.RenderLegacy();
+            if(form._updateCard is { } updates){updates.Text=UiText.Get("desktop.software_and_firmware");updates.AccessibleName=updates.Text;updates.SetDescription(form.UpdateDescription);}
+            form.RefreshStatus();form.PerformLayout();
+        });
     }
     private TabPage Page(string title,string name){var page=new TabPage(title){Name=name,Padding=new Padding(10),BackColor=Color.White};_pages.TabPages.Add(page);return page;}
     internal void ShowPage(string name){if(_pages.TabPages.ContainsKey(name))_pages.SelectedTab=_pages.TabPages[name];}
@@ -96,30 +112,30 @@ internal sealed class DeviceCenterForm : Form
         else if(_deviceLayout.ColumnStyles[0].Width==0)_deviceLayout.ColumnStyles[0].Width=184;
         _detail.SuspendLayout();_detail.Controls.Remove(_health);_detail.Controls.Remove(_connection);_detail.Controls.Remove(_transport);Clear(_detail);_actions.Clear();_manage.Items.Clear();
         if(Selected is not { } d) {
-            Heading(_detail,"用 USB 数据线把设备接到电脑。");
-            _detail.Controls.Add(Button("添加第一台设备",_add,true));
+            HeadingKey(_detail,"desktop.connect_the_device_to_your_computer_with_a_usb_data_cable");
+            _detail.Controls.Add(ButtonKey("desktop.add_your_first_device",_add,true));
         } else {
             var heading=new TableLayoutPanel{AutoSize=true,ColumnCount=2,RowCount=1,Margin=new Padding(0,0,0,6)};
             heading.ColumnStyles.Add(new(SizeType.Percent,100));heading.ColumnStyles.Add(new(SizeType.AutoSize));heading.RowStyles.Add(new(SizeType.AutoSize));
             heading.Controls.Add(new Label{Text=d.Name,AutoSize=true,MaximumSize=new(400,0),Font=new Font(Font.FontFamily,12,FontStyle.Bold),Anchor=AnchorStyles.Left,Margin=new Padding(0,3,8,3)},0,0);
-            var manage=Button("管理 ▾",()=>{});manage.Click+=(_,_)=>_manage.Show(manage,new Point(0,manage.Height));heading.Controls.Add(manage,1,0);_detail.Controls.Add(heading);
-            _manage.Items.Add("修改名称",null,(_,_)=>Rename(d));
-            _manage.Items.Add(d.Enabled?"停用设备":"启用设备",null,async(_,_)=>await Change(d,false));
+            var manage=ButtonKey("desktop.manage",()=>{});manage.Click+=(_,_)=>_manage.Show(manage,new Point(0,manage.Height));heading.Controls.Add(manage,1,0);_detail.Controls.Add(heading);
+            _manage.Items.Add(UiText.Get("desktop.rename"),null,(_,_)=>Rename(d));
+            _manage.Items.Add(d.Enabled?UiText.Get("desktop.disable_device"):UiText.Get("desktop.enable_device"),null,async(_,_)=>await Change(d,false));
             if(d.Kind==HardwareKind.Esp8266){
                 _manage.Items.Add(new ToolStripSeparator());
-                foreach(var (label,key) in new[]{("手动刷机…","flash"),("设备信息","info"),("连接诊断","fallback")}){
+                foreach(var (label,key) in new[]{(UiText.Get("desktop.install_firmware_manually"),"flash"),(UiText.Get("desktop.device_information"),"info"),(UiText.Get("desktop.connection_diagnostics"),"fallback")}){
                     var item=new ToolStripMenuItem(label){Tag=key};item.Click+=(_,_)=>_action(d.Id,key);_manage.Items.Add(item);
                 }
             }
-            _manage.Items.Add(new ToolStripSeparator());_manage.Items.Add("移除设备…",null,async(_,_)=>await Change(d,true));
+            _manage.Items.Add(new ToolStripSeparator());_manage.Items.Add(UiText.Get("desktop.remove_device"),null,async(_,_)=>await Change(d,true));
             _connection.Margin=new Padding(0,0,0,12);_detail.Controls.Add(_health);_detail.Controls.Add(_transport);_detail.Controls.Add(_connection);
             var grid=ActionGrid(_detail);
             string[] actions=d.Kind==HardwareKind.Esp8266?["cycle","appearance","data","legacy-settings"]:["tab5-display","voice","birthday-settings","agenda","computer-control","gallery-browser","task-pins","data","tab5"];
             foreach(string action in actions) {
                 if(action=="data"){
-                    Card(grid,"数据设置",Description(action),()=>{using var dialog=new DeviceDataForm(_store,d.Id);if(dialog.ShowDialog(this)==DialogResult.OK){_action(d.Id,"data-changed");Reload();}});continue;
+                    Card(grid,UiText.Get("desktop.data_settings"),Description(action),()=>{using var dialog=new DeviceDataForm(_store,d.Id);if(dialog.ShowDialog(this)==DialogResult.OK){_action(d.Id,"data-changed");Reload();}});continue;
                 }
-                string title=action switch {"birthday-settings"=>"日历生日","legacy-settings"=>"连接设置","cycle"=>"显示设置","appearance"=>"外观设置",_=>DeviceCapabilities.Actions(d.Kind).Single(c=>c.Action==action).Label};
+                string title=UiText.Get(action switch {"birthday-settings"=>"desktop.calendar_and_birthdays","legacy-settings" or "tab5"=>"desktop.connection_settings","cycle" or "tab5-display"=>"desktop.display_settings","appearance"=>"desktop.appearance","voice"=>"desktop.voice_settings","agenda"=>"desktop.events_and_reminders","computer-control"=>"desktop.computer_control","gallery-browser"=>"desktop.screensaver_gallery","task-pins"=>"desktop.pinned_tasks",_=>"desktop.data_settings"});
                 var button=Card(grid,title,Description(action),()=>_action(d.Id,action));_actions.Add((button,action));
             }
             RefreshStatus();
@@ -130,8 +146,8 @@ internal sealed class DeviceCenterForm : Form
         Clear(_legacy);_legacy.Visible=_store.Snapshot.LegacyDecisionPending;
         if(!_store.Snapshot.LegacyDecisionPending)return;
         var row=Row();row.Margin=Padding.Empty;
-        row.Controls.Add(new Label{Text="发现 ESP8266 旧配置",AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,7,12,7)});
-        row.Controls.Add(Button("导入 ESP8266",()=>_action("","migrate-legacy")));row.Controls.Add(Button("不再提示",()=>_action("","dismiss-legacy")));_legacy.Controls.Add(row);
+        row.Controls.Add(new Label{Text=UiText.Get("desktop.previous_esp8266_settings_found"),AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,7,12,7)});
+        row.Controls.Add(ButtonKey("desktop.import_esp8266",()=>_action("","migrate-legacy")));row.Controls.Add(ButtonKey("desktop.do_not_show_again",()=>_action("","dismiss-legacy")));_legacy.Controls.Add(row);
     }
     internal void SetAvailableUpdates(int count) {
         _availableUpdates=count;
@@ -139,44 +155,45 @@ internal sealed class DeviceCenterForm : Form
         _updateCard?.SetUpgradeAvailable(count>0);
     }
 
-    private string UpdateDescription => _availableUpdates>0?$"{_availableUpdates} 项更新可用":"查看软件、固件和图库更新";
+    private string UpdateDescription => _availableUpdates>0?UiText.Format("updates.available",_availableUpdates):UiText.Get("desktop.check_software_firmware_and_gallery_updates");
 
     private void RenderShared() {
-        Clear(_accounts);Heading(_accounts,"账号数据",17);
+        Clear(_accounts);HeadingKey(_accounts,"nav.accounts",17);
         var accounts=ActionGrid(_accounts,compact:true);
-        Card(accounts,"模型账号","登录与授权模型账号",()=>_common("authorize"));
-        Card(accounts,"天气定位","城市、定位与天气来源",()=>_common("weather-settings"));
-        Card(accounts,"自选股票","管理关注的股票",()=>_common("stocks-settings"));
-        Card(accounts,"额度历史","查看 Codex 额度记录",()=>_common("quota-trend"));
-        _bridge.Controls.Remove(_startup);Clear(_bridge);Heading(_bridge,"桥接设置",17);
+        CardKeys(accounts,"desktop.model_accounts","desktop.sign_in_and_authorize_model_accounts",()=>_common("authorize"));
+        CardKeys(accounts,"desktop.weather_location","desktop.city_location_and_weather_source",()=>_common("weather-settings"));
+        CardKeys(accounts,"desktop.watchlist","desktop.manage_stocks_you_follow",()=>_common("stocks-settings"));
+        CardKeys(accounts,"desktop.quota_history","desktop.view_codex_quota_history",()=>_common("quota-trend"));
+        _bridge.Controls.Remove(_startup);Clear(_bridge);HeadingKey(_bridge,"nav.bridge_settings",17);
         _startup.RefreshState();_bridge.Controls.Add(_startup);
+        _bridge.Controls.Add(new UiLanguageControl());
         var bridge=ActionGrid(_bridge);
-        Card(bridge,"麦克风权限","检查和补办语音授权",()=>_common("microphone-permission"));
-        _updateCard=Card(bridge,"软件固件",UpdateDescription,()=>_common("updates"));
+        CardKeys(bridge,"desktop.microphone_permission","desktop.check_and_repair_voice_permissions",()=>_common("microphone-permission"));
+        _updateCard=Card(bridge,UiText.Get("desktop.software_and_firmware"),UpdateDescription,()=>_common("updates"));
         _updateCard.SetUpgradeAvailable(_availableUpdates>0);
-        Card(bridge,"服务状态","连接状态与数据更新",()=>_common("status"));
-        Card(bridge,"配置迁移","备份、预览与选择恢复",()=>_common("configuration-backup"));
-        Card(bridge,"提醒管理","勿扰时段与提醒记录",()=>_common("notifications"));
-        Card(bridge,"运行监控","VPN / PAC 与电脑流畅度",()=>_common("runtime-health"));
-        Card(bridge,"关于应用","版本、许可与项目信息",()=>_common("about"));
+        CardKeys(bridge,"desktop.service_status","desktop.connections_and_data_updates",()=>_common("status"));
+        CardKeys(bridge,"desktop.configuration_backup","desktop.back_up_preview_and_restore_selected_settings",()=>_common("configuration-backup"));
+        CardKeys(bridge,"desktop.notifications","desktop.quiet_hours_and_notification_history",()=>_common("notifications"));
+        CardKeys(bridge,"desktop.runtime_monitoring","desktop.vpn_pac_and_computer_performance",()=>_common("runtime-health"));
+        CardKeys(bridge,"desktop.about","desktop.version_licenses_and_project_information",()=>_common("about"));
     }
     private async Task Change(RegisteredDevice d,bool remove) {
-        if(remove&&MessageBox.Show(this,$"移除“{d.Name}”？\n保留配置、配对恢复资料、生日和备份，不清空硬件。","移除设备",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
-        Enabled=false;try{await _change(d,remove);Reload();}catch(Exception ex){MessageBox.Show(this,ex.Message,"设备操作未完成");}finally{if(!IsDisposed)Enabled=true;}
+        if(remove&&MessageBox.Show(this,UiText.Format("devices.remove_confirm",d.Name),UiText.Get("devices.remove_title"),MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
+        Enabled=false;try{await _change(d,remove);Reload();}catch(Exception ex){MessageBox.Show(this,ex.Message,UiText.Get("desktop.device_operation_incomplete"));}finally{if(!IsDisposed)Enabled=true;}
     }
     private void Rename(RegisteredDevice d) {
-        using var form=new Form{Text="修改设备名称",ClientSize=new(360,125),StartPosition=FormStartPosition.CenterParent,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false};
-        var name=new TextBox{Text=d.Name,MaxLength=40,Dock=DockStyle.Top};var save=Button("保存",()=>{try{_store.Update(d with{Name=name.Text.Trim()});form.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(form,ex.Message);}},true);
+        using var form=new Form{Text=UiText.Get("desktop.rename_device"),ClientSize=new(360,125),StartPosition=FormStartPosition.CenterParent,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false};
+        var name=new TextBox{Text=d.Name,MaxLength=40,Dock=DockStyle.Top};var save=ButtonKey("common.save",()=>{try{_store.Update(d with{Name=name.Text.Trim()});form.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(form,ex.Message);}},true);
         var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,Padding=new Padding(16)};name.Width=310;panel.Controls.Add(name);panel.Controls.Add(save);form.Controls.Add(panel);form.AcceptButton=save;SettingsWindow.FitScreen(form);
         if(form.ShowDialog(this)==DialogResult.OK){_action(d.Id,"renamed");Reload();}
     }
     private void RefreshStatus() {
         if(Selected is not { } d)return;var v=_view(d);
-        string state=d.Enabled?v.Status:"已停用";if(_state.Text!=state)_state.Text=state;_state.ForeColor=d.Enabled&&v.Online?Color.FromArgb(24,123,72):Color.DimGray;
-        string firmware="固件 "+v.Firmware;if(_firmware.Text!=firmware)_firmware.Text=firmware;
+        string state=d.Enabled?v.Status:UiText.Get("devices.disabled_state");if(_state.Text!=state)_state.Text=state;_state.ForeColor=d.Enabled&&v.Online?Color.FromArgb(24,123,72):Color.DimGray;
+        string firmware=UiText.Get("desktop.firmware")+v.Firmware;if(_firmware.Text!=firmware)_firmware.Text=firmware;
         bool structured=v.Usb is not null;_transport.Visible=structured;
-        string?[] values=[v.Usb,v.Wifi,v.Bluetooth];string[] names=["USB","Wi-Fi","蓝牙"];
-        for(int i=0;i<3;i++){var label=_transportLabels[i];string text=names[i]+" · "+(values[i]??"不支持");string shown=d.Kind==HardwareKind.Tab5?(values[i]??"不支持"):text;if(d.Kind==HardwareKind.Tab5&&i==1)shown=values[i] switch{"已联网 · 桥接正常"=>"已连接","已联网 · 桥接未通"=>"桥接未通","等待设备回报"=>"等待回报",_=>shown};if(label.Text!=shown){label.Text=shown;}_transportTips.SetToolTip(label,text);label.AccessibleName=text;label.ForeColor=!d.Enabled?Color.DimGray:values[i] is "已连接" or "已联网 · 桥接正常"?Color.FromArgb(24,123,72):values[i]=="已联网 · 桥接未通"?Color.FromArgb(162,112,25):Color.DimGray;}
+        string?[] values=[v.Usb,v.Wifi,v.Bluetooth];string[] names=["USB","Wi-Fi",UiText.Get("desktop.bluetooth")];
+        for(int i=0;i<3;i++){var label=_transportLabels[i];string text=names[i]+" · "+(values[i]??UiText.Get("desktop.not_supported"));string shown=d.Kind==HardwareKind.Tab5?(values[i]??UiText.Get("desktop.not_supported")):text;if(d.Kind==HardwareKind.Tab5&&i==1)shown=values[i] switch{"已联网 · 桥接正常"=>UiText.Get("desktop.connected"),"已联网 · 桥接未通"=>UiText.Get("desktop.bridge_unavailable"),"等待设备回报"=>UiText.Get("desktop.waiting_for_status"),_=>shown};if(label.Text!=shown){label.Text=shown;}_transportTips.SetToolTip(label,text);label.AccessibleName=text;label.ForeColor=!d.Enabled?Color.DimGray:values[i] is "已连接" or "已联网 · 桥接正常"?Color.FromArgb(24,123,72):values[i]=="已联网 · 桥接未通"?Color.FromArgb(162,112,25):Color.DimGray;}
         _transportLabels[2].Visible=d.Kind==HardwareKind.Tab5;FitTransports();
         _connection.Visible=!structured;string connection=v.Connection;if(_connection.Text!=connection)_connection.Text=connection;
         foreach(var (button,action) in _actions)button.Enabled=DeviceCapabilities.Allows(d,action)&&(!DeviceCapabilities.RequiresOnline(action)||v.Online);
@@ -213,7 +230,7 @@ internal sealed class DeviceCenterForm : Form
             _transportLabels[i].AutoEllipsis=!wrap;
             if(wrap){
                 var label=_transportLabels[i];int contentWidth=Math.Max(1,width-label.Margin.Horizontal);
-                string text=(_transportTips.GetToolTip(label)??label.Text).Replace(" · 桥接","\n桥接",StringComparison.Ordinal);
+                string text=(_transportTips.GetToolTip(label)??label.Text).Replace(UiText.Get("desktop.bridge"),UiText.Get("transport.bridge_newline"),StringComparison.Ordinal);
                 if(TextRenderer.MeasureText(text.Split('\n')[0],label.Font).Width>contentWidth)text=text.Replace("Wi-Fi · ","Wi-Fi\n",StringComparison.Ordinal);
                 if(label.Text!=text)label.Text=text;
                 height=Math.Max(height,TextRenderer.MeasureText(text,label.Font,new Size(contentWidth,int.MaxValue),TextFormatFlags.WordBreak).Height);
@@ -222,11 +239,11 @@ internal sealed class DeviceCenterForm : Form
         if(_transport.Height!=height)_transport.Height=height;
     }
     private static string Description(string action)=>action switch {
-        "agenda"=>"管理事项与提醒",
-        "gallery-browser"=>"浏览名画与书法",
-        "tab5"=>"Wi-Fi 与 USB", "tab5-display"=>"调节亮度与声音", "voice"=>"设置语音与麦克风", "birthday-settings"=>"设置日历与提醒", "task-pins"=>"优先显示常用任务", "computer-control"=>"常用软件与文件夹", "data"=>"选择需要的数据",
-        "legacy-settings"=>"设置连接与屏保", "cycle"=>"设置亮度与轮播", "mirror"=>"查看显示内容预览",
-        "flash"=>"选择固件并升级", "pet-gallery"=>"浏览桌宠素材", "appearance"=>"选择动画与桌宠", _=>""
+        "agenda"=>UiText.Get("desktop.manage_events_and_reminders"),
+        "gallery-browser"=>UiText.Get("desktop.browse_paintings_and_calligraphy"),
+        "tab5"=>UiText.Get("desktop.wi_fi_and_usb"), "tab5-display"=>UiText.Get("desktop.adjust_brightness_and_sound"), "voice"=>UiText.Get("desktop.configure_voice_and_microphone"), "birthday-settings"=>UiText.Get("desktop.configure_calendar_and_reminders"), "task-pins"=>UiText.Get("desktop.prioritize_pinned_tasks"), "computer-control"=>UiText.Get("desktop.favorite_apps_and_folders"), "data"=>UiText.Get("desktop.choose_data_sources"),
+        "legacy-settings"=>UiText.Get("desktop.configure_connection_and_screensaver"), "cycle"=>UiText.Get("desktop.configure_brightness_and_rotation"), "mirror"=>UiText.Get("desktop.preview_the_device_display"),
+        "flash"=>UiText.Get("desktop.select_firmware_and_install"), "pet-gallery"=>UiText.Get("desktop.browse_companion_assets"), "appearance"=>UiText.Get("desktop.choose_animations_and_companions"), _=>""
     };
     private static void Clear(Control panel){foreach(Control c in panel.Controls.Cast<Control>().ToArray())c.Dispose();panel.Controls.Clear();}
     private static FlowLayoutPanel Column(){
@@ -264,7 +281,7 @@ internal sealed class DeviceCenterForm : Form
                 }
             }finally{grid.ResumeLayout(true);arranging=false;}
         }
-        grid.SizeChanged+=(_,_)=>Arrange();grid.FontChanged+=(_,_)=>Arrange();grid.ControlAdded+=(_,_)=>Arrange();
+        grid.SizeChanged+=(_,_)=>Arrange();grid.FontChanged+=(_,_)=>Arrange();grid.ControlAdded+=(_,e)=>{if(e.Control is {} control)control.TextChanged+=(_,_)=>Arrange();Arrange();};
         parent.Controls.Add(grid);return grid;
     }
     private static DeviceActionButton Card(TableLayoutPanel grid,string title,string description,Action action) {

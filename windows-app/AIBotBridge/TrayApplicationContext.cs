@@ -75,6 +75,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     internal TrayApplicationContext()
     {
         _settings = BridgeSettings.Load();
+        UiText.Initialize(_settings.Get(UiText.SettingKey));
         _devices = new DeviceRegistryStore();
         if(!_devices.Snapshot.MigrationComplete){var pair=new Tab5PairingStore().Current;var appData=AppPaths.GetFolderPath(Environment.SpecialFolder.ApplicationData);_devices.Migrate(pair?.DeviceId,!string.IsNullOrWhiteSpace(_settings.Get("serial_port"))||!string.IsNullOrWhiteSpace(_settings.Get("device_host")),File.Exists(Path.Combine(appData,"AI-bot","codex-quota-history.json"))||File.Exists(Path.Combine(appData,"AI-bot","usage-cache.json"))||!string.IsNullOrWhiteSpace(_settings.Get("domestic_provider")));}
         _runtime = new BridgeRuntime(startRefresh:false);
@@ -137,7 +138,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var status = _runtime.Capture();
             if(_runtime.Weather.LocationNeedsPermission&&!_weatherLocationNoticeShown&&!_requestingWeatherLocation) {
                 _weatherLocationNoticeShown=true;
-                Notify("attention","weather-location","天气位置未更新","定位授权不可用，正在使用上次位置。点击重新授权定位。",ToolTipIcon.Warning);
+                Notify("attention","weather-location",UiText.Get("desktop.weather_location_not_updated"),UiText.Get("notification.location_permission_hint"),ToolTipIcon.Warning);
             }
             timing.Step("capture");
             if(status.RuntimeHealth is {} health&&(health.Session!=_healthSession||health.Sequence>_healthSequence)) {
@@ -161,10 +162,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
             {
                 _lastCompletionSequence = status.Codex.CompletionSequence;
                 if (status.EpochUtc - status.Codex.CompletionAt < DisplayModes.CompletionNoticeSeconds)
-                    Notify("completion",_lastCompletionSequence.ToString(),"任务完成","Codex 任务已完成，可在电脑或 TAB5 查看回复。",ToolTipIcon.Info);
+                    Notify("completion",_lastCompletionSequence.ToString(),UiText.Get("desktop.task_completed"),UiText.Get("desktop.the_codex_task_has_completed_view_the_reply_on_your_computer_or_tab5"),ToolTipIcon.Info);
             }
             bool needsInput=status.Codex.NeedsInput||status.Claude.NeedsInput||status.DomesticActivity?.NeedsInput==true;
-            if(needsInput&&!_notificationAttention)Notify("attention",(++_attentionSequence).ToString(),"任务等待操作","请在电脑上检查需要确认的操作。",ToolTipIcon.Info);
+            if(needsInput&&!_notificationAttention)Notify("attention",(++_attentionSequence).ToString(),UiText.Get("desktop.task_needs_attention"),UiText.Get("desktop.check_your_computer_for_an_action_that_needs_confirmation"),ToolTipIcon.Info);
             _notificationAttention=needsInput;
             if(_services.EspEnabled)UpdateAutomaticScreenSaver(status);
             timing.Step("notifications");
@@ -176,7 +177,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             timing.Step("quota");
             if (DateTimeOffset.UtcNow >= _nextQuotaWarning && _runtime.Domestic.TakeRefreshWarning(status.DomesticQuotas) is string warning) {
                 _nextQuotaWarning=DateTimeOffset.UtcNow.AddSeconds(30);
-                Notify("quota",warning,"模型额度更新失败",warning,ToolTipIcon.Warning);
+                Notify("quota",warning,UiText.Get("desktop.could_not_update_model_quotas"),warning,ToolTipIcon.Warning);
             }
             timing.Step("warning");
         };
@@ -281,8 +282,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         _deviceWindows.Remove(id);
     }
-    private T DeviceWindow<T>(RegisteredDevice d,T form,string title) where T:Form {
+    private T DeviceWindow<T>(RegisteredDevice d,T form,string title,string? titleKey=null) where T:Form {
         form.Text=$"{d.Name} · {title}";
+        if(titleKey is not null){var store=_devices;UiText.Bind(form,window=>window.Text=(store.Snapshot.Devices.FirstOrDefault(item=>item.Id==d.Id)?.Name??d.Name)+" · "+UiText.Get(titleKey));}
         if(!_deviceWindows.TryGetValue(d.Id,out var forms))_deviceWindows[d.Id]=forms=[];forms.Add(form);form.FormClosed+=(_,_)=>forms.Remove(form);return form;
     }
     private async void HandleDeviceAction(string id,string action) {
@@ -357,7 +359,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "mirror":
                     if(d.Kind==HardwareKind.Tab5) {
                         if(_tab5 is null)throw new InvalidOperationException("设备未连接到桥接服务。");
-                        if(_tab5Preview is null||_tab5Preview.IsDisposed)_tab5Preview=DeviceWindow(d,new Tab5ScreenPreviewForm(_tab5,()=>_devices.Snapshot.Devices.Any(current=>current.Id==d.Id&&current.Enabled)),"设备预览");
+                        if(_tab5Preview is null||_tab5Preview.IsDisposed)_tab5Preview=DeviceWindow(d,new Tab5ScreenPreviewForm(_tab5,()=>_devices.Snapshot.Devices.Any(current=>current.Id==d.Id&&current.Enabled)),UiText.Get("preview.title"),"preview.title");
                         _tab5Preview.Restart();SettingsWindow.Present(_tab5Preview);break;
                     }
                     if(_mirror is null||_mirror.IsDisposed)_mirror=DeviceWindow(d,new MirrorForm(_runtime.Capture,()=>_selectedMode,Mode,_serial.SendBrightness,()=>Task.Run(_serial.ReadDeviceInfo)),"设备镜像");_mirror.ShowAtTray();break;

@@ -65,8 +65,8 @@ internal sealed class DeviceDataForm : Form
         }
         sources["quotas"].CheckedChanged+=(_,_)=>UpdateQuotaOptions();UpdateQuotaOptions();
         var footer=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,Margin=new Padding(0,12,0,0),Name="data-actions"};
-        var cancel=DeviceCenterForm.Button("取消",()=>{DialogResult=DialogResult.Cancel;Close();});cancel.Name="cancel-data";
-        var save=DeviceCenterForm.Button("保存",()=>{
+        var cancel=DeviceCenterForm.ButtonKey("common.cancel",()=>{DialogResult=DialogResult.Cancel;Close();});cancel.Name="cancel-data";
+        var save=DeviceCenterForm.ButtonKey("common.save",()=>{
             try {
                 var current=store.Snapshot.Devices.Single(d=>d.Id==id);
                 store.Update(current with {Sources=DeviceRegistryStore.SourceIds.Where(key=>sources[key].Checked).ToArray(),

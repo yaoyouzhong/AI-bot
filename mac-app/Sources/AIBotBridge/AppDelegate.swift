@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureApplicationMenu()
+        UiText.bind(self) { $0.configureApplicationMenu() }
         statusItem.button?.title = "AI-bot"
         if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
            let image = NSImage(contentsOf: url) {
@@ -349,24 +350,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let menu = NSMenu()
         let applicationItem = NSMenuItem()
         let applicationMenu = NSMenu()
-        applicationMenu.addItem(item("退出 AI-bot Bridge", #selector(quit), key: "q"))
+        applicationMenu.addItem(item(UiText.get("desktop.quit_ai_bot_bridge"), #selector(quit), key: "q"))
         applicationItem.submenu = applicationMenu
         menu.addItem(applicationItem)
 
         let editItem = NSMenuItem()
-        let editMenu = NSMenu(title: "编辑")
-        for (title, action, key) in [("剪切", #selector(NSText.cut(_:)), "x"), ("复制", #selector(NSText.copy(_:)), "c"), ("粘贴", #selector(NSText.paste(_:)), "v"), ("全选", #selector(NSText.selectAll(_:)), "a")] {
+        let editMenu = NSMenu(title: UiText.get("desktop.edit"))
+        for (title, action, key) in [(UiText.get("desktop.cut"), #selector(NSText.cut(_:)), "x"), (UiText.get("desktop.copy"), #selector(NSText.copy(_:)), "c"), (UiText.get("desktop.paste"), #selector(NSText.paste(_:)), "v"), (UiText.get("desktop.select_all"), #selector(NSText.selectAll(_:)), "a")] {
             editMenu.addItem(NSMenuItem(title: title, action: action, keyEquivalent: key))
         }
         editItem.submenu = editMenu; menu.addItem(editItem)
 
         let windowItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "窗口")
+        let windowMenu = NSMenu(title: UiText.get("desktop.window"))
         windowMenu.identifier = .init("bridge-window-menu")
         windowMenu.delegate = self
-        windowMenu.addItem(NSMenuItem(title: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
-        windowMenu.addItem(item("设备中心…", #selector(openTab5)))
-        windowMenu.addItem(item("系统授权…", #selector(openPermissionSetup)))
+        windowMenu.addItem(NSMenuItem(title: UiText.get("common.close_window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenu.addItem(item(UiText.get("nav.device_center_more"), #selector(openTab5)))
+        windowMenu.addItem(item(UiText.get("nav.permissions_more"), #selector(openPermissionSetup)))
         windowItem.submenu = windowMenu
         menu.addItem(windowItem)
         NSApp.mainMenu = menu

@@ -57,13 +57,13 @@ final class MacRuntimeWindow: NSWindowController {
         let caption = MacBridgeSettingsStyle.note(deviceImageCaption())
         device.add(refresh); device.add(deviceReadout); device.add(caption); device.add(artwork)
         let tabs = MacBridgeSettingsTabs([("监控状态",overview),("检测设置",settings),("设备诊断",device)])
-        window?.contentView = MacBridgeSettingsShell(body:tabs,status:status,actions:[MacSettingsButton("刷新") { [weak self] in self?.refresh() },MacSettingsButton("保存设置") { [weak self] in
+        window?.contentView = MacBridgeSettingsShell(body:tabs,status:status,actions:[MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.refresh() },MacSettingsButton("保存设置", role: .primary) { [weak self] in
             guard let self else { return }; self.window?.makeFirstResponder(nil)
             let values = fields.compactMap { Int($0.stringValue) }
             guard values.count == fields.count else { self.status.stringValue = "请填写整数。"; return }
             let value = MacRuntimeOptions(enabled:enabled.state == .on,network:network.state == .on,expectProxy:proxy.state == .on,throughput:speed.state == .on,interval:values[0],slow:values[1],cpu:values[2],memory:values[3],sustained:values[4])
             do { try file.write(value); self.draftGuard?.markSaved(); reload(); self.status.stringValue = "已保存，重新检测中。"; self.refresh() } catch { self.status.stringValue = error.localizedDescription }
-        }, MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+        }, MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         draftGuard = MacSettingsDraft(window) { MacSettingsDraft.values([enabled,network,proxy,speed] + fields) }
         self.refresh(); timer = Timer.scheduledTimer(withTimeInterval:2,repeats:true) { [weak self] _ in if self?.window?.isVisible == true { self?.refresh(); deviceReadout.stringValue = deviceCapture(); artwork.image = deviceImage(); caption.stringValue = deviceImageCaption() } }
     }

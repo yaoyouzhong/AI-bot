@@ -179,7 +179,7 @@ final class MacDoubaoSpeech:NSObject,NSTextViewDelegate,NSWindowDelegate {
         scroll.documentView = editor; scroll.heightAnchor.constraint(equalToConstant:180).isActive = true; page.add(scroll); self.editor = editor
         page.add(MacBridgeSettingsStyle.note("停止后等待完整识别并返回 TAB5，不自动发送；测试时保持此窗口在前台。"))
         let status = MacBridgeSettingsStyle.note("正在准备豆包收音…"); self.status = status
-        window.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton("停止收音") { [weak self] in self?.finish() },MacSettingsButton("取消") { [weak self] in self?.abort("已取消豆包语音。") }])
+        window.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton("停止收音") { [weak self] in self?.finish() },MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.abort("已取消豆包语音。") }])
         previousSource = Self.current()
         guard TISSelectInputSource(source) == noErr else { throw MacTab5Error.unavailable }
         window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true)

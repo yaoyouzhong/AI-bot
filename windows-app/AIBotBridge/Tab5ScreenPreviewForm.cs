@@ -15,17 +15,18 @@ internal sealed class Tab5ScreenPreviewForm: Form
     private byte[]? _shownPixels;
     private int _shownWidth,_shownHeight;
     internal Tab5ScreenPreviewForm(Tab5Service service,Func<bool> valid) {
-        _service=service;_valid=valid;Text="设备预览";ClientSize=new(840,540);MinimumSize=new(640,420);
+        _service=service;_valid=valid;Text=UiText.Get("preview.title");ClientSize=new(840,540);MinimumSize=new(640,420);
         Controls.Add(_image);Controls.Add(_status);_timer.Tick+=(_,_)=>RefreshFrame();
         Shown+=(_,_)=>{_timer.Start();RefreshFrame();};
         SettingsWindow.FitScreen(this);
+        UiText.Bind(this,form=>form.Text=UiText.Get("preview.title"));
     }
     internal void Restart(){if(!Visible||WindowState==FormWindowState.Minimized)StopPreview();}
     private void ClearImage(){var old=_image.Image;_image.Image=null;old?.Dispose();_shown=long.MinValue;_shownPixels=null;}
     private void StopPreview(){_service.ScreenPreview.Stop(_token);_token="";ClearImage();}
     private void RefreshFrame() {
         if(!Visible||WindowState==FormWindowState.Minimized){if(_token.Length>0)StopPreview();return;}
-        if(!_valid()){StopPreview();_status.Text="设备已移除或停用。";return;}
+        if(!_valid()){StopPreview();_status.Text=UiText.Get("desktop.the_device_has_been_removed_or_disabled");return;}
         var context=_service.ScreenPreviewContext;
         _timer.Interval=context?.Responsive==true&&(context.Transports.Contains("USB")||context.Transports.Contains("Wi-Fi"))?100:1000;
         if(_token.Length==0)_token=_service.ScreenPreview.Start(_service.ScreenPreviewContext);

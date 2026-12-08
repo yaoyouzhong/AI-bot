@@ -25,7 +25,7 @@ final class MacBirthdayWindow: NSWindowController {
         apply.target = self; apply.action = #selector(applyDraft); right.add(apply)
         calendar.target = self; calendar.action = #selector(calendarChanged)
         right.add(MacBridgeSettingsStyle.note("本机保存并加密同步。公历闰日、农历小月末日按当月最后一天显示。"))
-        window?.contentView = MacBridgeSettingsShell(body: MacSettingsControls.columns(left, right), status: status, actions: [MacSettingsButton("保存并同步") { [weak self] in self?.save() }, MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body: MacSettingsControls.columns(left, right), status: status, actions: [MacSettingsButton(key: "common.save_and_sync", role: .primary) { [weak self] in self?.save() }, MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         list.selected = { [weak self] index in self?.select(index) }
         reload()
         name.identifier = .init("birthday-name"); calendar.identifier = .init("birthday-calendar"); remind.identifier = .init("birthday-remind")
@@ -78,9 +78,9 @@ final class MacAgendaWindow: NSWindowController {
         right.heading("事项信息"); right.add(MacSettingsButton("新建事项") { [weak self] in self?.beginNew() })
         right.field("事项名称", name); right.add(timed); timed.target = self; timed.action = #selector(updateTimed)
         right.field("开始", start); right.field("结束", end); right.field("重复", repeats); right.field("提醒", lead)
-        right.add(MacSettingsButton("保存事项") { [weak self] in self?.save() })
+        right.add(MacSettingsButton("保存事项", role: .primary) { [weak self] in self?.save() })
         start.target = self; start.action = #selector(startChanged)
-        window?.contentView = MacBridgeSettingsShell(body: MacSettingsControls.columns(left, right, leftWidth: 310), status: status, actions: [MacSettingsButton("刷新") { [weak self] in self?.refresh() }, MacSettingsButton("关闭") { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body: MacSettingsControls.columns(left, right, leftWidth: 310), status: status, actions: [MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.refresh() }, MacSettingsButton(key: "common.close", role: .utility) { [weak self] in self?.window?.performClose(nil) }])
         list.selected = { [weak self] index in self?.select(index) }
         refresh(); beginNew()
         draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; return MacSettingsDraft.values([self.name,self.timed,self.start,self.end,self.repeats,self.lead]) }
@@ -172,7 +172,7 @@ final class MacTaskPinsWindow: NSWindowController {
             if choices.isEmpty { page.add(MacBridgeSettingsStyle.note("暂无任务，请启用 Codex 会话读取并等待加载。")) }
         } catch { status.stringValue = error.localizedDescription }
         refreshCount()
-        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton("保存") { [weak self] in self?.save() }, MacSettingsButton("会话与权限…", permissions), MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() }, MacSettingsButton("会话与权限…", permissions), MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         draftGuard = MacSettingsDraft(window) { [weak self] in self?.selectedIDs().joined(separator: "|") ?? "" }
     }
     required init?(coder: NSCoder) { fatalError() }

@@ -94,6 +94,7 @@ jobs:
           python scripts/test_extract_release_notes.py
           python scripts/test_component_versions.py
           python scripts/test_artifact_names.py
+          python scripts/test_desktop_ui_resources.py
 
   windows:
     needs: changes
@@ -116,6 +117,18 @@ jobs:
         run: |
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-public
           python scripts/test_tab5_cloud_cli_capture.py
+      - name: Validate desktop UI language and native switch
+        shell: pwsh
+        run: |
+          dotnet run --project tools/desktop-ui-language/UiLanguage.Tests.csproj -- resources/desktop-ui.json
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-language "$env:RUNNER_TEMP/ui-language-windows"
+      - name: Retain isolated UI language renders
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-language-windows
+          path: ${{ runner.temp }}/ui-language-windows/*.png
+          retention-days: 7
 
   macos:
     needs: changes
@@ -132,6 +145,15 @@ jobs:
       - name: Build macOS bridge
         working-directory: mac-app
         run: swift build -c release
+      - name: Validate native macOS UI language switch
+        run: mac-app/.build/release/AIBotBridge --self-test-ui-language "$RUNNER_TEMP/ui-language-macos"
+      - name: Retain isolated UI language renders
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-language-macos
+          path: ${{ runner.temp }}/ui-language-macos/*.png
+          retention-days: 7
 
   firmware:
     needs: changes

@@ -39,7 +39,7 @@ final class MacUnlockSettingsWindow:NSWindowController,NSWindowDelegate {
         page.add(MacSettingsButton("刷新解锁诊断") { [weak self] in self?.refreshDiagnostic() })
         page.add(observations)
         refreshDiagnostic()
-        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton("检查配置") { [weak self] in self?.check() },MacSettingsButton("保存") { [weak self] in self?.save() },MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton("检查配置") { [weak self] in self?.check() },MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() },MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         draftGuard = MacSettingsDraft(window) { [weak self] in
             guard let self else { return "" }; return MacSettingsDraft.values([self.enabled, self.localEnabled, self.password, self.repeated])
         }; window?.delegate = self

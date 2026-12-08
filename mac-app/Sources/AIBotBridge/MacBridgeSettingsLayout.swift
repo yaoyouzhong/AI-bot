@@ -105,7 +105,7 @@ private final class MacBridgeSettingsDocument: NSView { override var isFlipped: 
 /// Keep NSButton's keyboard and accessibility behavior while drawing a compact
 /// title/detail card like the Windows device center, using macOS semantic colors.
 final class MacBridgeActionCard: NSButton {
-    private let caption: String
+    private var caption: String
     private var detail: String
     private(set) var showsUpgradeArrow = false { didSet { if oldValue != showsUpgradeArrow { needsDisplay = true } } }
     func setUpgradeAvailable(_ value: Bool) { showsUpgradeArrow = value }
@@ -127,6 +127,10 @@ final class MacBridgeActionCard: NSButton {
         detail = value
         setAccessibilityHelp(value); toolTip = value
         needsDisplay = true
+    }
+    func setCaption(_ value: String) {
+        caption = value; title = value; setAccessibilityLabel(value)
+        needsDisplay = true; superview?.needsLayout = true
     }
 
     @objc private func invoke() { handler() }
@@ -225,8 +229,8 @@ final class MacBridgeSettingsShell: NSView {
             footer.addArrangedSubview(status); status.widthAnchor.constraint(equalTo: footer.widthAnchor).isActive = true
             status.heightAnchor.constraint(greaterThanOrEqualToConstant: 16).isActive = true
         }
-        let primary = actions.filter { $0.title.hasPrefix("保存") }
-        let cancel = actions.filter { $0.title == "取消" }
+        let primary = actions.filter { $0.keyEquivalent == "\r" }
+        let cancel = actions.filter { $0.keyEquivalent == "\u{1b}" }
         let utilities = actions.filter { !primary.contains($0) && !cancel.contains($0) }
         let ordered = utilities + cancel + primary
         for button in ordered {
@@ -292,12 +296,14 @@ final class MacBridgeSettingsForm: NSWindowController, NSWindowDelegate {
     private var validate: (() -> String?)?
     private var draftGuard: MacSettingsDraft?
 
-    init(_ title: String, subtitle: String, width: CGFloat = 640, height: CGFloat = 600, confirm: String = "保存", body: NSView? = nil) {
+    init(_ title: String, subtitle: String, width: CGFloat = 640, height: CGFloat = 600, confirm: String? = nil, body: NSView? = nil) {
         let window = MacBridgeSettingsStyle.window(title, width: width, height: height, minimumHeight: min(height, 380))
         super.init(window: window); window.delegate = self
         page.heading(title, subtitle: subtitle)
-        let save = NSButton(title: confirm, target: self, action: #selector(accept)); save.keyEquivalent = "\r"
-        let cancel = NSButton(title: "取消", target: self, action: #selector(cancel)); cancel.keyEquivalent = "\u{1b}"
+        let save = NSButton(title: confirm ?? UiText.get("common.save"), target: self, action: #selector(accept)); save.keyEquivalent = "\r"
+        if confirm == nil { UiText.bind(save) { $0.title = UiText.get("common.save") } }
+        let cancel = NSButton(title: UiText.get("common.cancel"), target: self, action: #selector(cancel)); cancel.keyEquivalent = "\u{1b}"
+        UiText.bind(cancel) { $0.title = UiText.get("common.cancel") }
         window.contentView = MacBridgeSettingsShell(body: body ?? page, status: status, actions: [save, cancel])
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }

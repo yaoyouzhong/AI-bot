@@ -72,7 +72,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
         credentialPage.field("凭据（保存在钥匙串）",key); credentialPage.field("Secret Key",secret)
         credentialPage.field("资源包 ID",package); credentialPage.field("Kimi 本地端口",port)
         credentialRows = Array(credentialPage.stack.arrangedSubviews)
-        credentialPage.add(MacSettingsButton("保存并测试") { [weak self] in Task { await self?.saveCredential() } })
+        credentialPage.add(MacSettingsButton("保存并测试", role: .primary) { [weak self] in Task { await self?.saveCredential() } })
         credentialPage.heightAnchor.constraint(equalToConstant:210).isActive = true; row(credentialPage)
         row(webHost); webHost.heightAnchor.constraint(greaterThanOrEqualToConstant:160).isActive = true
         status.identifier = .init("settings-footer"); row(status)

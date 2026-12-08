@@ -23,7 +23,7 @@ final class MacESPDisplayWindow: NSWindowController {
         page.field("显示方式",mode); page.field("轮播间隔",interval)
         for id in order { let b = NSButton(checkboxWithTitle:MacDisplayPolicy.pageLabels.first { $0.0 == id }?.1 ?? id,target:self,action:#selector(change)); b.state = policy.pages.contains(id) ? .on:.off; checks[id] = b }
         rows.orientation = .vertical; rows.alignment = .leading; rows.spacing = 6; page.add(rows)
-        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton("关闭") { [weak self] in self?.close() }]); rebuild()
+        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton(key: "common.close", role: .utility) { [weak self] in self?.close() }]); rebuild()
         readBrightness(read)
     }
     required init?(coder:NSCoder) { fatalError() }

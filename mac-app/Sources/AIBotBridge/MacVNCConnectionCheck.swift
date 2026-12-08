@@ -223,7 +223,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
         page.add(MacSettingsButton("15 秒后仅检查锁屏连接") { [weak self] in self?.test(delay:15) })
         status.stringValue = Self.lastResult
         continueKeyboard.isEnabled = false
-        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[continueKeyboard,MacSettingsButton("取消测试") { [weak self] in self?.cancel() },MacSettingsButton("关闭") { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[continueKeyboard,MacSettingsButton("取消测试") { [weak self] in self?.cancel() },MacSettingsButton(key: "common.close", role: .utility) { [weak self] in self?.window?.performClose(nil) }])
     }
     required init?(coder:NSCoder) { fatalError() }
     func open() {

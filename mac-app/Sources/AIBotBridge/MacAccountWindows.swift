@@ -57,7 +57,7 @@ final class MacStocksWindow: NSWindowController, NSTextFieldDelegate {
         page.add(MacSettingsButton("加入自选") { [weak self] in self?.addSelected() })
         page.section("自选列表"); page.add(selected); selected.heightAnchor.constraint(equalToConstant:220).isActive = true
         page.add(MacBridgeSettingsStyle.row([MacSettingsButton("移除所选") { [weak self] in self?.remove() },MacSettingsButton("上移") { [weak self] in self?.move(-1) },MacSettingsButton("下移") { [weak self] in self?.move(1) },MacSettingsButton("批量添加代码…") { [weak self] in self?.showBatch() }]))
-        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton("保存") { [weak self] in self?.save() },MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() },MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         refreshSelection()
         draftGuard = MacSettingsDraft(window) { [weak self] in self?.symbols.joined(separator:",") ?? "" }
     }
@@ -200,7 +200,7 @@ final class MacQuotaHistoryWindow: NSWindowController {
         page.add(chart); chart.heightAnchor.constraint(equalToConstant: 200).isActive = true
         page.add(table); table.heightAnchor.constraint(equalToConstant: 300).isActive = true
         page.add(detail); table.selected = { [weak self] index in self?.showDetail(index) }
-        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton("刷新") { [weak self] in self?.refresh() }]); refresh()
+        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.refresh() }]); refresh()
         timer = Timer.scheduledTimer(withTimeInterval:30,repeats:true) { [weak self] _ in if self?.window?.isVisible == true { self?.refresh() } }
     }
     deinit { timer?.invalidate() }
