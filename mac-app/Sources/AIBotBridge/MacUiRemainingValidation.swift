@@ -31,7 +31,7 @@ import AppKit
         let raw="原文 Original {0}{1} 🎵"
         let work=MacTab5Artwork(id:"fixture",category:"painting",title:raw,author:raw,source:"fixture",license:"原许可 Raw {0}",frames:["first.jpg","second.jpg"],workId:nil,portraitFrames:[])
         gallery.update(.init(work:work,frame:1,image:galleryImage,hd:true,guide:["title":raw,"author":raw,"transcription":["status":"source_verified","text":raw]]))
-        gallery.toggleReading();gallery.comparison.canvas.zoom(to:2)
+        gallery.toggleReading()
         let viewer=NSWindowController(window:MacBridgeSettingsStyle.window(UiText.text("gallery.browser"),width:1020,height:720));viewer.window?.contentView=gallery
         controllers=[computer,unlock,permissions,history,display,manager,browser,pets,viewer]
         let windows=try controllers.map { guard let window=$0.window else { throw MacTab5Error.unavailable };return window };self.windows=windows
@@ -39,7 +39,7 @@ import AppKit
         for window in windows { window.appearance=NSAppearance(named:.aqua);window.setFrameOrigin(NSPoint(x:-20000,y:-20000));window.orderFront(nil) }
         for field in Self.descendants(contents[0]).compactMap({ $0 as? NSTextField }).filter({ $0.isEditable }) { field.stringValue=raw }
         for field in Self.descendants(contents[1]).compactMap({ $0 as? NSSecureTextField }) { field.stringValue="draft{0}{1}" }
-        contents.forEach { $0.layoutSubtreeIfNeeded() }
+        contents.forEach { $0.layoutSubtreeIfNeeded() };gallery.comparison.layoutSubtreeIfNeeded();gallery.comparison.canvas.zoom(to:2)
         let original=Self.descendants(gallery.comparison.reader).compactMap { $0 as? NSTextView }.last
         original?.setSelectedRange(NSRange(location:2,length:3))
         values=contents.map { MacSettingsDraft.editableValues(in:$0) }
