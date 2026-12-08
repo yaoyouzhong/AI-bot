@@ -1719,3 +1719,35 @@ In 325-R9 automatic connection mode, TAB5 can switch to one other active, authen
 可选数字 `data.weather.pressureChange3hHpa` 是当前气压减去约 3 小时前的气压，正值上升、负值下降、零值持平。桥接只比较同数据源、同预报站点或网格、同 `pressureKind` 的有效观测。用于匹配的地点标识和历史样本留在本机内存。时间差允许偏离 3 小时最多 15 分钟。有足够历史后显示趋势，过期、断线及缺样时保留可用当前读数。现有 `weather.daily`、温湿度和时区字段支持首页定位点与天气七列布局。协议版本仍为 1。
 
 Paired optional `data.weather.pm25Index` and `pm25Standard` carry the provider's particulate-specific sub-index and scale. They are separate from overall AQI. The signed optional `pressureChange3hHpa` compares compatible observations roughly three hours apart, with a 15-minute tolerance. Location identity and history stay in process memory. Unsupported or absent fields leave the numeric readings available, including with older bridges.
+
+## ESP8266 independent display language (development stage one, 2026-12-08)
+
+ESP8266 可选 `display_language` 为 `zh-CN`（默认，保留既有中英混合显示）或 `en`。
+它是设备 LittleFS 偏好，不跟随电脑 `ui_language`，心跳不写入它。
+新固件的 hello/pong 与 `/api/info`、USB device_info data 附加
+`display_language` 和 `display_language_supported:true`；缺少能力表示旧设备未知/不支持，
+不能推断它会接受语言命令。旧桥接忽略这些可选字段，原协议版本、身份、模式ID及资源kind不变。
+
+USB 沿用既有物理串口信任边界（460800、`@AIBOT ` 单行 JSON）。请求必须含非零 uint32 request_id：
+
+```json
+{"version":1,"type":"display_language","request_id":8,"language":"en"}
+{"version":1,"type":"display_language_ack","request_id":8,"ok":true,"display_language":"en"}
+```
+
+接收端必须匹配 version/type/request_id/ok，再核对回读语言。未知值或写入失败返回 ok:false
+及当前语言，缺失/非法request_id不执行。相同选择幂等，不写闪存。此命令不延长USB/桥接心跳。
+LAN 使用现有 X-AIBot-Token 授权的 POST `/api/display-language`，form参数 `language=en`
+或 `language=zh-CN`；401未授权、400非法语言、500保存失败、200 `{"ok":true}`。
+调用方超时后先回读 `/api/info`，不把未知回执当成功，不自动重试设备命令。
+
+英文天气从原weatherCode生成条件文字，原AQI数值不重新分类；城市使用原header位图。
+英文天气日期/星期、屏保星期与农历数字由设备时钟/原农历算法绘制；未知时间不虚构日期。
+原中文天气资源继续兼容并缓存；没有新增kind或双语位图副本。此批没有桌面设置入口或TAB5语言协议。
+
+The optional ESP8266 fields describe a device-owned preference, independent of desktop UI language.
+Old hosts ignore them; old firmware does not support the new command. USB requires a correlated,
+nonzero uint32 request ID, and LAN preserves the existing token authorization. Only successful
+persistence changes the preference. Callers must read back after an uncertain outcome. Language never
+changes transport freshness, display policy, resource IDs or control authorization. This development
+stage provides the firmware API and ASCII rendering; desktop selectors and TAB5 are not implemented.
