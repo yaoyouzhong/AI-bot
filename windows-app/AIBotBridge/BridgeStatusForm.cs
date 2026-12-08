@@ -110,10 +110,14 @@ internal sealed class BridgeStatusForm : Form
                 int content=grid.ColumnHeadersHeight+grid.Rows.Cast<DataGridViewRow>().Take(capacity).Sum(r=>r.Height)+SystemInformation.HorizontalScrollBarHeight+8;
                 _layout.RowStyles[row].Height=Math.Max(grid.ColumnHeadersHeight+first+SystemInformation.HorizontalScrollBarHeight+8,Math.Min((int)(maximum*scale),content));
             }
-            Fit(_devices,2,4,220);Fit(_data,4,8,320);
+            Fit(_devices,2,4,220);Fit(_data,4,8,640);
         } finally {_fitting=false;}
     }
-    private void SizeForDataRows()=>FitDeviceRows();
+    private void SizeForDataRows() {
+        FitDeviceRows();_layout.PerformLayout();
+        int frame=Height-ClientSize.Height,available=Screen.FromControl(this).WorkingArea.Height-frame-32;
+        ClientSize=new(ClientSize.Width,Math.Min(available,Math.Max(ClientSize.Height,_layout.PreferredSize.Height)));
+    }
     private void UpdateHealth(bool canReconnect) {
         var row=Selected();_reconnect.Enabled=canReconnect&&!_busy&&row?.Enabled==true;
         UiText.Bind(_health,label=>{

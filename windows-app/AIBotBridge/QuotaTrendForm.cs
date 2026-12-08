@@ -14,7 +14,7 @@ internal sealed class QuotaTrendForm : Form
     private readonly DataGridView _table = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = Color.White, BorderStyle = BorderStyle.None };
     private readonly TrendCanvas _chart = new() { Dock = DockStyle.Fill };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 30000 };
-    internal QuotaTrendForm(QuotaHistory? history = null)
+    internal QuotaTrendForm(QuotaHistory? history = null,bool presentationOnly=false)
     {
         _history = history ?? QuotaHistory.Shared;
         SuspendLayout();
@@ -59,9 +59,11 @@ internal sealed class QuotaTrendForm : Form
         _range.SelectedIndexChanged += (_, _) => RefreshHistory(); _metric.SelectedIndexChanged += (_, _) => RefreshHistory();
         VisibleChanged += (_, _) => {
             if (!Visible) { _timer.Stop(); return; }
-            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
-            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            if(!presentationOnly) {
+                var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+                Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+                Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            }
             RefreshHistory(); _timer.Start();
         };
         _timer.Tick += (_, _) => RefreshHistory();
@@ -119,7 +121,7 @@ internal sealed class QuotaTrendForm : Form
             var widths = new[] { 80, 115, 75 };
             for (int i = 0; i < widths.Length; i++) {
                 _table.Columns[i].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-                _table.Columns[i].Width = (int)Math.Round(widths[i] * DeviceDpi / 96f);
+                _table.Columns[i].Width = Math.Max((int)Math.Round(widths[i] * DeviceDpi / 96f),TextRenderer.MeasureText(_table.Columns[i].HeaderText,_table.ColumnHeadersDefaultCellStyle.Font??_table.Font).Width+24);
                 _table.Columns[i].DefaultCellStyle.Alignment = i == 0 ? DataGridViewContentAlignment.MiddleLeft : DataGridViewContentAlignment.MiddleRight;
                 _table.Columns[i].HeaderCell.Style.Alignment = _table.Columns[i].DefaultCellStyle.Alignment;
             }

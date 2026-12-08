@@ -180,8 +180,10 @@ final class MacGalleryStage: NSView {
         details = MacSettingsButton(UiText.text("gallery.details")) { [weak self] in self?.toggleReading() }
         self.fullscreen = MacSettingsButton(UiText.text(fullscreen ? "gallery.exit_fullscreen":"gallery.fullscreen")) { [weak self] in self?.toggleFullscreen?() }
         let first = MacSettingsButton("|‹") { [weak self] in guard let self, let page = self.page else { return }; self.navigate?(-page.frame) }; UiText.bind(first,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("gallery.first")) }
-        let tools = MacBridgeSettingsStyle.row([first,previous,next,pageLabel,MacSettingsButton(UiText.text("gallery.fit")) { [weak self] in self?.comparison.canvas.resetView() },zoomLabel,NSView(),details,self.fullscreen])
-        tools.spacing = 8
+        let navigation = MacBridgeSettingsStyle.row([first,previous,next,pageLabel,MacSettingsButton(UiText.text("gallery.fit")) { [weak self] in self?.comparison.canvas.resetView() },zoomLabel,NSView()])
+        let actions = MacBridgeSettingsStyle.row([NSView(),details,self.fullscreen])
+        let tools = NSStackView(views:[navigation,actions]);tools.orientation = .vertical;tools.alignment = .leading;tools.spacing = 8
+        for row in [navigation,actions] { row.spacing=8;row.widthAnchor.constraint(equalTo:tools.widthAnchor).isActive=true }
         let heading = NSStackView(views:[title,metadata]); heading.orientation = .vertical; heading.alignment = .leading; heading.spacing = 6
         for label in [title,metadata] { label.widthAnchor.constraint(equalTo:heading.widthAnchor).isActive = true }
         for view in [heading,comparison,tools,message] { view.translatesAutoresizingMaskIntoConstraints = false; addSubview(view) }

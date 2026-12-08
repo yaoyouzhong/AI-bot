@@ -64,6 +64,13 @@ internal static class BridgeUiSelfTest
             // Other Device Center cards deliberately scroll; the complete startup row must remain visible.
             Control scope=form.Controls.Find("startup-setting",true).SingleOrDefault()??form;
             foreach(var control in Descendants(scope).Append(scope).Where(c=>c.Visible&&c is Button or CheckBox or Label or StartupSettingControl)){
+                // Status now has an explicit scrolling viewport. Validate each footer/label
+                // through that actual route rather than requiring an unbounded minimum window.
+                if(form is BridgeStatusForm) {
+                    for(Control? parent=control.Parent;parent is not null;parent=parent.Parent)
+                        if(parent is ScrollableControl {AutoScroll:true} scroll)scroll.ScrollControlIntoView(control);
+                    Application.DoEvents();
+                }
                 var bounds=control.RectangleToScreen(control.ClientRectangle);
                 for(Control? parent=control.Parent;parent is not null;parent=parent.Parent){var clip=parent.RectangleToScreen(parent.ClientRectangle);clip.Inflate(2,2);Check(clip.Contains(bounds),$"Clipped {control.Text} {bounds} by {clip} in {name}");}
             }

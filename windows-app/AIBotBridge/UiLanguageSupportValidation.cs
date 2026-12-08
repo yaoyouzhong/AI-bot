@@ -56,6 +56,13 @@ internal sealed class UiLanguageSupportValidation : IDisposable
             foreach(DataGridViewColumn column in grid.Columns)if(column.Width<TextRenderer.MeasureText(column.HeaderText,grid.ColumnHeadersDefaultCellStyle.Font??grid.Font).Width+8)throw new InvalidOperationException("Minimum status clips header "+column.HeaderText);
         }
         var viewport=Children(status).OfType<Panel>().First(panel=>panel is not TableLayoutPanel&&panel.AutoScroll);
+        foreach(var grid in grids) {
+            viewport.ScrollControlIntoView(grid);for(int i=0;i<4;i++)Application.DoEvents();
+            if(grid.Rows.Count>0) {
+                var first=grid.RectangleToScreen(grid.GetRowDisplayRectangle(0,false));var clip=viewport.RectangleToScreen(viewport.ClientRectangle);
+                if(first.Top<clip.Top-1||first.Bottom>clip.Bottom+1)throw new InvalidOperationException("Minimum status first complete row cannot be reached by scrolling");
+            }
+        }
         var last=Children(status).OfType<Button>().Last();viewport.ScrollControlIntoView(last);for(int i=0;i<6;i++)Application.DoEvents();
         var position=viewport.RectangleToClient(last.RectangleToScreen(last.ClientRectangle));
         if(position.Bottom>viewport.ClientSize.Height+1)throw new InvalidOperationException("Minimum status actions cannot be reached by scrolling");

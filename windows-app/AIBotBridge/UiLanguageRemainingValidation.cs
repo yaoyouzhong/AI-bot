@@ -16,6 +16,7 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
     private readonly IntPtr[] _handles;
     private readonly string[] _drafts;
     private readonly OfflineComponent _component=new();
+    private readonly UpdateService _updates;
     private readonly GalleryBrowserForm _browser;
     private readonly GalleryImageView _image;
     private readonly GalleryReaderTabs _reader;
@@ -30,7 +31,7 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
         var setup=new ComputerUnlockSetup(access,_component,helper:()=>false,installHelper:()=>{_actions++;throw new InvalidOperationException("Installer forbidden");},check:_=>{_actions++;throw new InvalidOperationException("Connection forbidden");});
         var pin=new Tab5PinForm(new(Path.Combine(directory,"remaining-pin.dat")),()=>null,()=>{_actions++;return false;},setup);
         var wifi=new WifiUnlockForm(access,()=>{_actions++;return false;},_=>{_actions++;throw new InvalidOperationException("Connection forbidden");},_component);
-        var history=new QuotaTrendForm(new(Path.Combine(directory,"remaining-history")));
+        var history=new QuotaTrendForm(new(Path.Combine(directory,"remaining-history")),presentationOnly:true);history.SetTestView(0,1,true);
         var displayValue=new Tab5DisplaySettings("00112233",50,40,false,-1,true,15,5,true,[1,1,1,1,1,1,1,1],[0,1,2,3,4,5,6,7]);
         var display=new Tab5DisplaySettingsForm((value,_)=>{_exchanges++;if(value is not null){_actions++;throw new InvalidOperationException("Device write forbidden");}return Task.FromResult(displayValue);});
         var cycle=new CycleSettingsForm(()=>{_brightnessReads++;return Task.FromResult(new UsbDeviceInfo("esp8266",1,"127.0.0.1","auto",50,false,false,0,0,0));},_=>{_actions++;return false;},_=>_actions++);
@@ -38,9 +39,9 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
         var pets=new PetGalleryForm(_=>_actions++,load:false);
         var fixture=GalleryBrowserSelfTest.Fixture(Path.Combine(directory,"remaining-art-fixture"));
         _browser=new GalleryBrowserForm(fixture,new DateOnly(2026,1,1));
-        using var service=new UpdateService(new UpdateSelfTest.Handler{Reply=(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("[]")})});
-        service.CheckAsync(CancellationToken.None).GetAwaiter().GetResult();
-        var gallery=new GalleryPackForm(service,_=>_actions++,()=>{_actions++;return null;});
+        _updates=new UpdateService(new UpdateSelfTest.Handler{Reply=(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("[]")})});
+        var catalog=_updates.CheckAsync(CancellationToken.None);while(!catalog.IsCompleted){Application.DoEvents();Thread.Sleep(10);}catalog.GetAwaiter().GetResult();
+        var gallery=new GalleryPackForm(_updates,_=>_actions++,()=>{_actions++;return null;});
         _forms=[computer,pin,wifi,history,display,cycle,connection,pets,_browser,gallery];
         foreach(var form in _forms){form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();}
         var limit=DateTime.UtcNow.AddSeconds(15);
@@ -67,5 +68,5 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
     }
     internal void Capture(string prefix){foreach(var form in _forms){form.PerformLayout();Application.DoEvents();using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new Rectangle(Point.Empty,form.Size));image.Save(Path.Combine(_directory,prefix+"-remaining-"+form.GetType().Name+".png"),ImageFormat.Png);}}
     internal void Complete(){Check();var previous=UnsavedChanges.Confirm;try{UnsavedChanges.Confirm=_=>true;foreach(var form in _forms)form.Close();}finally{UnsavedChanges.Confirm=previous;}Require(!File.Exists(_launchers),"Cancel saved a launcher draft");Console.WriteLine("DESKTOP_UI_REMAINING_OK quota computer unlock display connection gallery pets actual_windows opaque_drafts original_selection zoom stable_options zero_actions_no_reread cancel_no_save");}
-    public void Dispose(){foreach(var form in _forms)form.Dispose();}
+    public void Dispose(){foreach(var form in _forms)form.Dispose();_updates.Dispose();}
 }
