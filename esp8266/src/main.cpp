@@ -2213,6 +2213,8 @@ void pollBridge() {
   http.setTimeout(1200);
   http.addHeader("X-AIBot-Token", bridge.token);
   http.addHeader("X-AIBot-Firmware", AIBOT_FIRMWARE_VERSION);
+  http.addHeader("X-AIBot-Device-Id",usbDeviceId());
+  http.addHeader("X-AIBot-Display-Language",DisplayLanguage::name(displayLanguage));
   int status = http.GET(); bool updated = false;
   if (status == HTTP_CODE_OK) {
     JsonDocument document;

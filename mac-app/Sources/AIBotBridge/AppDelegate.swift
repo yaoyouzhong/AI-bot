@@ -466,10 +466,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         return value
     }
 
+    private var espDisplayLanguage: String? {
+        if serial?.portName != nil { return serial?.languageState.language }
+        if let state=serial?.languageState.observedAt {
+            if let report=server?.lastESPRequest { if state>report { return serial?.languageState.language } }
+            else { return serial?.languageState.language }
+        }
+        return server?.reportedESPLanguage
+    }
     private func resourceSnapshot() -> [MacResourcePayload] {
         let extras = dataStore.snapshot()
-        return localizedTextResources.capture(weather: devices.source("weather",kind:"esp8266") ? extras.weather:nil, stocks: devices.source("stocks",kind:"esp8266") ? extras.stocks:nil,
+        let all = localizedTextResources.capture(weather: devices.source("weather",kind:"esp8266") ? extras.weather:nil, stocks: devices.source("stocks",kind:"esp8266") ? extras.stocks:nil,
             music: devices.source("music",kind:"esp8266") ? extras.music:nil, musicCover: devices.source("music",kind:"esp8266") ? extras.musicCover:nil) + MacPetCache.shared.resources()
+        let language=espDisplayLanguage
+        return all.filter { MacDeviceDisplayLanguage.includeResource(Int($0.kind.rawValue),language:language) }
     }
 
     private func updateTitle() {
@@ -672,7 +682,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
     @objc private func openMirror() {
         guard let button=statusItem.button else{return}
-        if mirror == nil { mirror=MacMirrorWindow(anchor:button,capture:{[weak self] in self?.reader.capture(extras:self?.dataStore.snapshot() ?? .empty) ?? SessionActivityReader().capture()},resources:{[weak self] in self?.resourceSnapshot() ?? []},select:{[weak self] mode in self?.selectMode(mode)},brightness:{[weak self] level in self?.serial?.sendBrightness(level) ?? false}) }
+        if mirror == nil { mirror=MacMirrorWindow(anchor:button,capture:{[weak self] in self?.reader.capture(extras:self?.dataStore.snapshot() ?? .empty) ?? SessionActivityReader().capture()},resources:{[weak self] in self?.resourceSnapshot() ?? []},select:{[weak self] mode in self?.selectMode(mode)},brightness:{[weak self] level in self?.serial?.sendBrightness(level) ?? false},deviceLanguage:{[weak self] in self?.espDisplayLanguage}) }
         mirror?.open()
     }
     @objc private func openGallery() {
@@ -703,9 +713,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             MacDisplayPolicy.cycleAnchor = Int64(Date().timeIntervalSince1970)
             self?.screenSaverState.select(policy.selectedMode); self?.reader.select(policy.selectedMode); _ = self?.serial?.sendDisplayMode(policy.selectedMode)
         },brightness:{ [weak self] in self?.serial?.sendBrightness($0) ?? false },read:{ [weak self] done in
-            guard let self, !self.deviceOperationBusy, self.serial?.portName != nil else { done(.failure(MacTab5LocalError.invalid(UiText.get("app.brightness_missing")))); return }
+            guard let self, !self.deviceOperationBusy else { done(.failure(MacTab5LocalError.invalid(UiText.get("app.brightness_missing")))); return }
             self.deviceOperationBusy = true
-            Task { @MainActor in defer { self.deviceOperationBusy = false }; do { done(.success(try await self.deviceAdminService().fetchInfo().brightness)) } catch { done(.failure(error)) } }
+            Task { @MainActor in defer { self.deviceOperationBusy = false }; do { done(.success(try await self.deviceLanguageService().fetchInfo())) } catch { done(.failure(error)) } }
+        },languageWrite:{ [weak self] value,done in
+            guard let self,!self.deviceOperationBusy else { done(.failure(DeviceAdminError.unavailable));return }
+            self.deviceOperationBusy=true
+            Task { @MainActor in defer { self.deviceOperationBusy=false };do { done(.success(try await self.deviceLanguageService().setDisplayLanguage(value))) } catch { done(.failure(error)) } }
         }); espDisplayWindow?.open()
     }
 
@@ -792,6 +806,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }
     }
 
+    private func deviceLanguageService() -> DeviceAdminService {
+        DeviceAdminService(host:{ [weak self] in self?.serial?.deviceHost ?? UserDefaults.standard.string(forKey:"device_host") },token:PairingTokenStore.read,serial:serial)
+    }
     private func deviceAdminService() -> DeviceAdminService {
         DeviceAdminService(host: { [weak self] in self?.serial?.deviceHost },
                            token: PairingTokenStore.read, serial: serial)

@@ -2239,6 +2239,30 @@ Claude：{1}</value>
   <data xml:space="preserve" name="desktop.zoom">
     <value>缩放</value>
   </data>
+  <data xml:space="preserve" name="device_language.independent">
+    <value>独立于电脑界面语言。</value>
+  </data>
+  <data xml:space="preserve" name="device_language.read">
+    <value>读取</value>
+  </data>
+  <data xml:space="preserve" name="device_language.read_failed">
+    <value>未能读取设备语言，请重新读取。</value>
+  </data>
+  <data xml:space="preserve" name="device_language.saved">
+    <value>设备语言已保存。</value>
+  </data>
+  <data xml:space="preserve" name="device_language.title">
+    <value>设备显示语言</value>
+  </data>
+  <data xml:space="preserve" name="device_language.unconfirmed">
+    <value>未确认保存，已尝试回读设备状态；请核对后再选择。</value>
+  </data>
+  <data xml:space="preserve" name="device_language.unknown">
+    <value>读取设备语言后可选择。</value>
+  </data>
+  <data xml:space="preserve" name="device_language.unsupported">
+    <value>此设备尚未上报语言支持。</value>
+  </data>
   <data xml:space="preserve" name="devices.add_title">
     <value>添加设备</value>
   </data>

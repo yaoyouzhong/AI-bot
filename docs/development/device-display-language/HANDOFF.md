@@ -1,5 +1,7 @@
 # 设备独立显示语言第一批交接 / Device display language stage-one handoff
 
+更新：第二批已继续实现两端入口、镜像和缓存过滤。以下保留第一批历史证据，当前状态请读 [第二批交接](STAGE2-HANDOFF.md)。
+
 来源：Codex Cloud，设备别名 `codex-cloud-aibot`。冻结基线 `af9534f212b25f5824efa248cae1725a72b70575`，独立工作树 `.worktrees/device-display-language`，分支 `codex/device-display-language`；无推送、合并、签名或发布。原 `work` 分支仍为冻结 SHA 且无改动。此记录不重复桌面第六批夜间验收。
 
 ## 结论及边界

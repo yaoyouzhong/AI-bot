@@ -3,6 +3,7 @@ namespace AIBotBridge;
 internal sealed class MirrorForm : Form
 {
     private readonly Func<StatusSnapshot> _capture;
+    private readonly Func<string?>? _deviceLanguage;
     private readonly Func<string> _mode;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 70 };
     private readonly Label _status = new() {TextAlign=ContentAlignment.MiddleCenter,ForeColor=SystemColors.GrayText};
@@ -38,9 +39,9 @@ internal sealed class MirrorForm : Form
     private bool _openingQuotaTrend;
     private bool _openingPageMenu;
 
-    internal MirrorForm(Func<StatusSnapshot> capture, Func<string> mode,Func<string,bool>? select=null,Func<int,bool>? brightness=null,Func<Task<UsbDeviceInfo>>? readDevice=null,bool watch=true)
+    internal MirrorForm(Func<StatusSnapshot> capture, Func<string> mode,Func<string,bool>? select=null,Func<int,bool>? brightness=null,Func<Task<UsbDeviceInfo>>? readDevice=null,bool watch=true,Func<string?>? deviceLanguage=null)
     {
-        _capture = capture;
+        _capture = capture;_deviceLanguage=deviceLanguage;
         _mode = mode;
         _select=select;_sendBrightness=brightness;_readDevice=readDevice;
         UiText.SetText(this,"mirror.window");
@@ -181,7 +182,7 @@ internal sealed class MirrorForm : Form
     {
         base.OnPaint(e);
         if(_frame is null)return;
-        using var logical = RenderSnapshot(_frame, _frameMode);
+        using var logical = RenderSnapshot(_frame, _frameMode,_deviceLanguage?.Invoke());
         e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
         e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
         float scale=DeviceDpi/96f;
@@ -194,31 +195,31 @@ internal sealed class MirrorForm : Form
         if(_progress>0){using var progress=new Pen(Color.FromArgb(109,146,209),2*scale);e.Graphics.DrawLine(progress,18*scale,410*scale,(18+324*(float)_progress)*scale,410*scale);}
     }
 
-    internal static Bitmap RenderSnapshot(StatusSnapshot status, string mode)
+    internal static Bitmap RenderSnapshot(StatusSnapshot status, string mode,string? deviceLanguage=null)
     {
         var bitmap = new Bitmap(240, 240);
         using var graphics = Graphics.FromImage(bitmap);
-        Draw(graphics, status, mode);
+        Draw(graphics, status, mode,deviceLanguage);
         return bitmap;
     }
 
 
 
-    private static void Draw(Graphics graphics, StatusSnapshot status, string mode)
+    private static void Draw(Graphics graphics, StatusSnapshot status, string mode,string? deviceLanguage=null)
     {
         graphics.Clear(Color.Black);
         graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         switch (mode)
         {
-            case "weather": WeatherSceneRenderer.Draw(graphics, status); break;
+            case "weather": WeatherSceneRenderer.Draw(graphics, status);if(deviceLanguage=="en")DeviceLanguageMirror.Weather(graphics,status); break;
             case "stocks": DrawStocks(graphics, status); break;
             case "claude": case "codex": case "dual": case "quotas": UsagePageRenderer.Draw(graphics, status, mode); break;
             case "domestic": case "domestic_alibaba": case "domestic_kimi": case "domestic_minimax": case "domestic_deepseek": case "domestic_zhipu": case "domestic_stepfun": case "domestic_baidu": case "domestic_xiaomi": DomesticPageRenderer.Draw(graphics, status, mode); break;
             case "system": SystemPageRenderer.Draw(graphics, status); break;
             case "music": DrawMusic(graphics, status); break;
             case "pet": DrawPet(graphics, status); break;
-            case "screensaver": DrawScreenSaver(graphics, status); break;
+            case "screensaver": DrawScreenSaver(graphics, status);if(deviceLanguage=="en")DeviceLanguageMirror.Saver(graphics,status);break;
             default: DrawDashboard(graphics, status); break;
         }
         if (mode is "claude" or "codex" or "pet")

@@ -28,6 +28,10 @@ internal static class Program
             catch(Exception ex){Console.Error.WriteLine("DESKTOP_UI_NATIVE_FAILED "+ex);Environment.ExitCode=1;}
             return;
         }
+        if(args is ["--self-test-device-language",var deviceLanguageOutput]) {
+            try{AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();DeviceLanguageUiValidation.Run(Path.GetFullPath(deviceLanguageOutput));}
+            catch(Exception ex){Console.Error.WriteLine("DEVICE_LANGUAGE_UI_FAILED "+ex);Environment.ExitCode=1;}return;
+        }
         if(args.Length>=2&&args[0]=="--elevated-tray"){
             if(!BridgeElevation.IsAdministrator||args[1]!=BridgeElevation.Owner){Environment.ExitCode=1;return;}
             Main(args.Skip(2).ToArray());return;

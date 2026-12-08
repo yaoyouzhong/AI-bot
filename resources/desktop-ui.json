@@ -9317,6 +9317,38 @@
     "tab5.connection.wait_firmware": {
       "zh-CN": "待连接读取",
       "en": "Waiting for device"
+    },
+    "device_language.title": {
+      "zh-CN": "设备显示语言",
+      "en": "Device language"
+    },
+    "device_language.read": {
+      "zh-CN": "读取",
+      "en": "Read"
+    },
+    "device_language.unknown": {
+      "zh-CN": "读取设备语言后可选择。",
+      "en": "Read the device language to choose."
+    },
+    "device_language.unsupported": {
+      "zh-CN": "此设备尚未上报语言支持。",
+      "en": "This device has not reported language support."
+    },
+    "device_language.independent": {
+      "zh-CN": "独立于电脑界面语言。",
+      "en": "Independent of the app interface language."
+    },
+    "device_language.saved": {
+      "zh-CN": "设备语言已保存。",
+      "en": "Device language saved."
+    },
+    "device_language.read_failed": {
+      "zh-CN": "未能读取设备语言，请重新读取。",
+      "en": "Could not read the device language. Read again."
+    },
+    "device_language.unconfirmed": {
+      "zh-CN": "未确认保存，已尝试回读设备状态；请核对后再选择。",
+      "en": "Save was not confirmed. Device state was read back where possible; check before choosing again."
     }
   }
 }

@@ -6,6 +6,7 @@ final class SerialBridge {
     private static let maximumLineBytes = 6_144
     private let queue = DispatchQueue(label: "AI-bot.serial-bridge")
     private let lock = NSLock()
+    let languageState = MacDeviceLanguageState()
     private let connectionState = MacSerialConnectionState()
     private let status: () -> MacStatusSnapshot
     private let lanConfiguration: () -> (host: String, port: UInt16, token: String)?
@@ -48,14 +49,43 @@ final class SerialBridge {
         }
     }
 
+    func setDisplayLanguage(_ language: String) async throws -> DeviceInfo {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos:.userInitiated).async { [self] in
+                lock.lock();defer { lock.unlock() }
+                do {
+                    guard MacDeviceDisplayLanguage.supported(language) else { throw DeviceAdminError.invalidTarget }
+                    let beforeReply=try requestDeviceLocked(type:"device_info_request",replyType:"device_info")
+                    guard beforeReply.ok,let before=beforeReply.data,let identity=MacDeviceDisplayLanguage.observation(before) else { languageState.observe(nil);throw DeviceAdminError.invalidResponse }
+                    if identity.language==language { languageState.observe(before);continuation.resume(returning:before);return }
+                    var failure: Error?
+                    do {
+                        let ack=try requestDeviceLocked(type:"display_language",replyType:"display_language_ack",language:language)
+                        if !ack.ok || ack.displayLanguage != language { throw DeviceAdminError.unconfirmed }
+                    } catch { failure=error }
+                    let afterReply=try requestDeviceLocked(type:"device_info_request",replyType:"device_info")
+                    guard afterReply.ok,let after=afterReply.data,let result=MacDeviceDisplayLanguage.observation(after),result.id==identity.id else { languageState.observe(nil);throw DeviceAdminError.invalidResponse }
+                    languageState.observe(after)
+                    if let failure { throw failure }
+                    guard result.language==language else { throw DeviceAdminError.unconfirmed }
+                    continuation.resume(returning:after)
+                } catch { continuation.resume(throwing:error) }
+            }
+        }
+    }
+
     private func requestDeviceSync(type: String, replyType: String, confirm: Bool) throws -> USBDeviceReply {
-        lock.lock()
-        defer { lock.unlock() }
+        lock.lock();defer { lock.unlock() }
+        return try requestDeviceLocked(type:type,replyType:replyType,confirm:confirm)
+    }
+    private func requestDeviceLocked(type: String,replyType: String,confirm: Bool=false,language: String?=nil) throws -> USBDeviceReply {
         guard activeDescriptor >= 0, !paused || type == "device_info_request" else {
             throw DeviceAdminError.unavailable
         }
         let id = UInt32.random(in: 1...UInt32.max)
-        let frame = Self.jsonLine(["version": 1, "type": type, "request_id": id, "confirm": confirm])
+        var fields: [String:Any] = ["version":1,"type":type,"request_id":id,"confirm":confirm]
+        if let language { fields["language"]=language }
+        let frame = Self.jsonLine(fields)
         guard Self.write(frame, to: activeDescriptor) else { throw DeviceAdminError.connectionFailed }
         let deadline = DispatchTime.now().uptimeNanoseconds + 3_000_000_000
         var buffer = Data()
@@ -255,6 +285,7 @@ final class SerialBridge {
     private func setActive(_ descriptor: Int32, path: String, handshake: SerialHandshake) {
         lock.lock()
         acknowledgedResources.reset()
+        languageState.handshake(id:handshake.deviceId,language:handshake.displayLanguage,supported:handshake.displayLanguageSupported)
         activeDescriptor = descriptor
         connectionState.setConnection(port: path, host: handshake.deviceHost, handshake: handshake)
         lock.unlock()
@@ -265,6 +296,7 @@ final class SerialBridge {
         if activeDescriptor == descriptor {
             acknowledgedResources.reset()
             activeDescriptor = -1
+            languageState.observe(nil)
             connectionState.setConnection(port: nil, host: nil)
         }
         lock.unlock()
@@ -284,7 +316,8 @@ final class SerialBridge {
         guard activeDescriptor == descriptor, !paused,
               Self.write(Self.controlFrame(type: "ping"), to: descriptor),
               let handshake = Self.waitForPong(from: descriptor, stopped: { false }) else { return }
-        connectionState.setConnection(port: portName, host: handshake.deviceHost, handshake: handshake)
+        connectionState.setConnection(port:portName,host:handshake.deviceHost,handshake:handshake)
+        languageState.handshake(id:handshake.deviceId,language:handshake.displayLanguage,supported:handshake.displayLanguageSupported)
     }
 
     private func wait(milliseconds: UInt32) {
@@ -371,7 +404,7 @@ final class SerialBridge {
               response.device == "esp8266" else { return nil }
         let host = response.ip.flatMap { PrivateIPv4Address.isValid($0) ? $0 : nil }
         let id = response.device_id.flatMap { $0.range(of: "^esp8266-[0-9a-f]{12}$", options: .regularExpression) != nil && $0 != "esp8266-000000000000" && $0 != "esp8266-ffffffffffff" ? $0 : nil }
-        return SerialHandshake(deviceHost: host, deviceId: id, firmware: response.firmware)
+        return SerialHandshake(deviceHost:host,deviceId:id,firmware:response.firmware,displayLanguage:response.display_language,displayLanguageSupported:response.display_language_supported)
     }
 
     private static func write(_ data: Data, to descriptor: Int32) -> Bool {
@@ -463,6 +496,8 @@ final class SerialBridge {
         let ip: String?
         let device_id: String?
         let firmware: String?
+        let display_language: String?
+        let display_language_supported: Bool?
     }
 }
 
@@ -470,6 +505,8 @@ struct SerialHandshake {
     let deviceHost: String?
     let deviceId: String?
     let firmware: String?
+    var displayLanguage: String? = nil
+    var displayLanguageSupported: Bool? = nil
 }
 
 struct USBDeviceReply: Decodable {
@@ -478,6 +515,11 @@ struct USBDeviceReply: Decodable {
     let request_id: UInt32
     let ok: Bool
     let data: DeviceInfo?
+    var displayLanguage: String? = nil
+    enum CodingKeys: String,CodingKey {
+        case version,type,request_id,ok,data
+        case displayLanguage = "display_language"
+    }
 }
 
 // Caller serializes access with the bridge lock. A failed transfer is invalidated

@@ -10,6 +10,10 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--self-test-ui
     do { try MainActor.assumeIsolated { try MacUiLanguageValidation.run(URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)) }; exit(0) }
     catch { fputs("UI language fixture failed: \(error.localizedDescription)\n", stderr); exit(1) }
 }
+if CommandLine.arguments.count==3,CommandLine.arguments[1]=="--self-test-device-language" {
+    do { try MainActor.assumeIsolated { try MacDeviceLanguageUiValidation.run(URL(fileURLWithPath:CommandLine.arguments[2],isDirectory:true)) };exit(0) }
+    catch { fputs("Device language fixture failed: \(error.localizedDescription)\n",stderr);exit(1) }
+}
 if let flag=CommandLine.arguments.dropFirst().first,["--isolated-desktop-ui","--isolated-desktop-ui-probe","--isolated-desktop-ui-lifecycle-probe"].contains(flag) {
     let probe=flag != "--isolated-desktop-ui", lifecycle=flag=="--isolated-desktop-ui-lifecycle-probe"
     guard CommandLine.arguments.count==(probe ? 4:3) else { exit(2) }

@@ -5,15 +5,24 @@ final class MacESPDisplayWindow: NSWindowController {
     private let brightness = NSSlider(value: 50, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let lightLabel = MacBridgeSettingsStyle.note(UiText.text("display.brightness_not_read")), status = MacBridgeSettingsStyle.note("")
     private let rows = NSStackView()
+    private let language=NSPopUpButton(),languageReceipt=MacBridgeSettingsStyle.note("")
+    private var languageBusy=false
+    private let languageWrite: ((String,@escaping (Result<DeviceInfo,Error>)->Void)->Void)?
+    private var readInfo: ((@escaping (Result<DeviceInfo,Error>)->Void)->Void)?
     private var order: [String], checks: [String:NSButton] = [:]
     private let apply: (MacDisplayPolicy) -> Void, sendBrightness: (Int) -> Bool
     private var policy: MacDisplayPolicy
     private static let selections: [(String,String,Bool)] = [(UiText.get("display.auto_cycle"),"auto",true),(UiText.get("display.follow"),"auto",false)] + MacDisplayPolicy.pageLabels.map { ($0.1,$0.0,false) } + [(UiText.get("display.activity"),"activity",false),(UiText.get("display.quotas"),"quotas",false),(UiText.get("display.domestic"),"domestic",false),(UiText.get("display.screensaver"),"screensaver",false)]
-    init(policy: MacDisplayPolicy, apply: @escaping (MacDisplayPolicy) -> Void, brightness: @escaping (Int) -> Bool, read: @escaping (@escaping (Result<Int,Error>) -> Void) -> Void) {
-        self.policy = policy; self.apply = apply; sendBrightness = brightness; order = policy.pages + MacDisplayPolicy.modes.filter { !policy.pages.contains($0) }
+    init(policy: MacDisplayPolicy, apply: @escaping (MacDisplayPolicy) -> Void, brightness: @escaping (Int) -> Bool, read: @escaping (@escaping (Result<DeviceInfo,Error>) -> Void) -> Void, languageWrite: ((String,@escaping (Result<DeviceInfo,Error>)->Void)->Void)? = nil) {
+        self.languageWrite=languageWrite; self.readInfo=read; self.policy = policy; self.apply = apply; sendBrightness = brightness; order = policy.pages + MacDisplayPolicy.modes.filter { !policy.pages.contains($0) }
         super.init(window: MacBridgeSettingsStyle.window(UiText.text("display.esp_window"),width:580,height:640))
         window?.contentMinSize = NSSize(width:520,height:480)
         let page = MacBridgeSettingsPage(); page.heading(UiText.text("display.title"),subtitle:UiText.text("display.esp_note"))
+        language.addItems(withTitles:["简体中文","English"]);language.select(nil);language.isEnabled=false
+        language.target=self;language.action=#selector(changeLanguage)
+        page.field(UiText.text("device_language.title"),language);page.add(languageReceipt)
+        UiText.set(languageReceipt,UiText.text("device_language.unknown"))
+        page.add(MacSettingsButton(UiText.text("device_language.read")) { [weak self] in self?.readBrightness(read) })
         self.brightness.isEnabled = false; self.brightness.isContinuous = false; self.brightness.target = self; self.brightness.action = #selector(changeBrightness)
         page.field(UiText.text("display.screen_brightness"),self.brightness); page.add(lightLabel)
         page.add(MacSettingsButton(UiText.text("display.read_brightness")) { [weak self] in self?.readBrightness(read) })
@@ -26,6 +35,7 @@ final class MacESPDisplayWindow: NSWindowController {
         window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton(key: "common.close", role: .utility) { [weak self] in self?.close() }]); rebuild()
         readBrightness(read)
     }
+    var validationLanguageSelector: NSPopUpButton { language }
     private static func title(_ value:(String,String,Bool))->String {
         if value.1=="auto" { return UiText.get(value.2 ? "display.auto_cycle":"display.follow") }
         let key="display.mode."+value.1
@@ -34,12 +44,36 @@ final class MacESPDisplayWindow: NSWindowController {
     }
     required init?(coder:NSCoder) { fatalError() }
     func open() { MacSettingsControls.open(self) }
-    private func readBrightness(_ read: (@escaping (Result<Int,Error>) -> Void) -> Void) {
+    private func readBrightness(_ read: (@escaping (Result<DeviceInfo,Error>) -> Void) -> Void) {
         UiText.set(lightLabel,UiText.text("display.reading_brightness"))
         read { [weak self] result in DispatchQueue.main.async {
             guard let self else { return }; switch result {
-            case .success(let level): self.brightness.doubleValue = Double(level); self.brightness.isEnabled = true; UiText.raw(self.lightLabel,"\(level)%")
-            case .failure(let error): self.brightness.isEnabled = false; UiText.raw(self.lightLabel,error.localizedDescription)
+            case .success(let info): self.brightness.doubleValue = Double(info.brightness); self.brightness.isEnabled = true; UiText.raw(self.lightLabel,"\(info.brightness)%");self.observeLanguage(info)
+            case .failure(let error): self.observeLanguage(nil);self.brightness.isEnabled = false; UiText.raw(self.lightLabel,error.localizedDescription)
+            }
+        } }
+    }
+    private func observeLanguage(_ info: DeviceInfo?) {
+        let state=info.flatMap { MacDeviceDisplayLanguage.observation($0) }
+        if let state { language.selectItem(at:state.language=="en" ? 1:0) } else { language.select(nil) }
+        language.isEnabled = !languageBusy && languageWrite != nil && state != nil
+        UiText.set(languageReceipt,UiText.text(state == nil ? "device_language.unsupported":"device_language.independent"))
+    }
+    @objc private func changeLanguage() {
+        guard !languageBusy,let languageWrite,language.indexOfSelectedItem>=0 else { return }
+        let selected=language.indexOfSelectedItem==1 ? "en":"zh-CN"
+        languageBusy=true;language.isEnabled=false
+        languageWrite(selected) { [weak self] result in DispatchQueue.main.async {
+            guard let self else { return }
+            switch result {
+            case .success(let info):self.languageBusy=false;self.observeLanguage(info);UiText.set(self.languageReceipt,UiText.text("device_language.saved"))
+            case .failure:
+                guard let read=self.readInfo else { self.languageBusy=false;self.observeLanguage(nil);return }
+                read { [weak self] state in DispatchQueue.main.async {
+                    guard let self else { return };self.languageBusy=false
+                    if case .success(let info)=state { self.observeLanguage(info) } else { self.observeLanguage(nil) }
+                    UiText.set(self.languageReceipt,UiText.text("device_language.unconfirmed"))
+                } }
             }
         } }
     }

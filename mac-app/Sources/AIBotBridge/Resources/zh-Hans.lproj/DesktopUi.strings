@@ -734,6 +734,14 @@
 "desktop.wi_fi_and_usb" = "Wi-Fi 与 USB";
 "desktop.window" = "窗口";
 "desktop.zoom" = "缩放";
+"device_language.independent" = "独立于电脑界面语言。";
+"device_language.read" = "读取";
+"device_language.read_failed" = "未能读取设备语言，请重新读取。";
+"device_language.saved" = "设备语言已保存。";
+"device_language.title" = "设备显示语言";
+"device_language.unconfirmed" = "未确认保存，已尝试回读设备状态；请核对后再选择。";
+"device_language.unknown" = "读取设备语言后可选择。";
+"device_language.unsupported" = "此设备尚未上报语言支持。";
 "devices.add_title" = "添加设备";
 "devices.disabled_state" = "已停用";
 "devices.disabled_suffix" = " · 已停用";

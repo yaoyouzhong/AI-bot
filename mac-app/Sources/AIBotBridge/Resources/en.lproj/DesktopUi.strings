@@ -734,6 +734,14 @@
 "desktop.wi_fi_and_usb" = "Wi-Fi and USB";
 "desktop.window" = "Window";
 "desktop.zoom" = "Zoom";
+"device_language.independent" = "Independent of the app interface language.";
+"device_language.read" = "Read";
+"device_language.read_failed" = "Could not read the device language. Read again.";
+"device_language.saved" = "Device language saved.";
+"device_language.title" = "Device language";
+"device_language.unconfirmed" = "Save was not confirmed. Device state was read back where possible; check before choosing again.";
+"device_language.unknown" = "Read the device language to choose.";
+"device_language.unsupported" = "This device has not reported language support.";
 "devices.add_title" = "Add device";
 "devices.disabled_state" = "Disabled";
 "devices.disabled_suffix" = " · Disabled";

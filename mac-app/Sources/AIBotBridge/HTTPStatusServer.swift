@@ -20,7 +20,7 @@ final class HTTPStatusServer {
     private var wanted = false, listenerGeneration: UInt64 = 0
     private var listenerRecovery = MacHTTPListenerRecovery()
     private let observationLock = NSLock()
-    private var lastESP: Date?, reportedESPVersion: String?
+    private var lastESP: Date?, reportedESPVersion: String?,reportedLanguage: String?
     private let statusDiagnosticLock = NSLock()
     private var statusRequests = 0, statusResponses = 0, statusSends = 0, statusSendErrors = 0
     private var statusCode = 0, statusBytes = 0, statusResponseMS = 0, statusMaximumMS = 0, statusSendMS = 0, statusSendError: Int32 = 0
@@ -33,6 +33,10 @@ final class HTTPStatusServer {
         observationLock.lock(); defer { observationLock.unlock() }
         guard let lastESP, Date().timeIntervalSince(lastESP) < 8 else { return nil }
         return reportedESPVersion
+    }
+    var reportedESPLanguage: String? {
+        observationLock.lock();defer{observationLock.unlock()}
+        guard let lastESP,Date().timeIntervalSince(lastESP)<8 else { return nil };return reportedLanguage
     }
     var lastESPRequest: Date? { observationLock.lock(); defer { observationLock.unlock() }; return lastESP }
 
@@ -296,7 +300,10 @@ final class HTTPStatusServer {
             if !loopback {
                 let firmware = lines.dropFirst().first { $0.lowercased().hasPrefix("x-aibot-firmware:") }
                     .map { $0.dropFirst("x-aibot-firmware:".count).trimmingCharacters(in: .whitespaces) }
-                observationLock.lock(); lastESP = Date(); reportedESPVersion = firmware; observationLock.unlock()
+                func header(_ key: String) -> String? { lines.dropFirst().first { $0.lowercased().hasPrefix(key.lowercased()+":") }.map { $0.dropFirst(key.count+1).trimmingCharacters(in:.whitespaces) } }
+                let id=header("X-AIBot-Device-Id"),language=header("X-AIBot-Display-Language")
+                let valid=id.map { $0.range(of:"^esp8266-[0-9a-f]{12}$",options:.regularExpression) != nil && $0 != "esp8266-000000000000" && $0 != "esp8266-ffffffffffff" } ?? false
+                observationLock.lock();lastESP=Date();reportedESPVersion=firmware;reportedLanguage=valid && MacDeviceDisplayLanguage.supported(language) ? language:nil;observationLock.unlock()
             }
             return http(status: "200 OK", body: snapshot())
         }

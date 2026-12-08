@@ -13,8 +13,8 @@ internal static class LanServerSelfTest
         var port = ReservePort();
         const string token = "self-test-token-that-is-never-used-in-production";
         using var shutdown = new CancellationTokenSource();
-        string? firmware="not-observed";var observed=0;
-        var server = new LanStatusServer(new LanPairing(IPAddress.Loopback, port, token),legacyFirmware:value=>{firmware=EspFirmwareVersion.Read(value);Interlocked.Increment(ref observed);});
+        string? firmware="not-observed",language=null,languageId=null;var observed=0;
+        var server = new LanStatusServer(new LanPairing(IPAddress.Loopback, port, token),legacyFirmware:value=>{firmware=EspFirmwareVersion.Read(value);Interlocked.Increment(ref observed);},legacyLanguage:(id,value)=>{languageId=id;language=value;});
         var now=DateTimeOffset.UtcNow;
         var fixture=new StatusSnapshot(1,"12:00",now.ToUnixTimeSeconds(),28800,now,new("idle",null),new("idle",null),
             Weather:new("测试城市","晴",20,25,15,50,100,null,null,"fixture",now,false) {
@@ -50,15 +50,15 @@ internal static class LanServerSelfTest
             for(int i=0;i<50&&observed<1;i++)await Task.Delay(10);
             if(firmware!=EspFirmwareVersion.Legacy)throw new Exception("Legacy firmware header not handled");
             using(var request=new HttpRequestMessage(HttpMethod.Get,"/status")) {
-                request.Headers.Add("X-AIBot-Token",token);request.Headers.Add("X-AIBot-Firmware","0.5.1");
+                request.Headers.Add("X-AIBot-Token",token);request.Headers.Add("X-AIBot-Firmware","0.5.1");request.Headers.Add("X-AIBot-Device-Id","esp8266-aabbccddeeff");request.Headers.Add("X-AIBot-Display-Language","en");
                 using var response=await client.SendAsync(request);response.EnsureSuccessStatusCode();
                 for(int i=0;i<50&&observed<3;i++)await Task.Delay(10);
-                if(firmware!="0.5.1")throw new Exception("Authenticated firmware not observed");
+                if(firmware!="0.5.1"||language!="en"||languageId!="esp8266-aabbccddeeff")throw new Exception("Authenticated firmware not observed");
             }
             using(var request=new HttpRequestMessage(HttpMethod.Get,"/status")) {
-                request.Headers.Add("X-AIBot-Token","wrong-token");request.Headers.Add("X-AIBot-Firmware","9.0.0");
+                request.Headers.Add("X-AIBot-Token","wrong-token");request.Headers.Add("X-AIBot-Firmware","9.0.0");request.Headers.Add("X-AIBot-Display-Language","zh-CN");
                 using var response=await client.SendAsync(request);
-                if(response.StatusCode!=HttpStatusCode.Unauthorized||firmware!="0.5.1")throw new Exception("Unauthorized version replaced firmware");
+                if(response.StatusCode!=HttpStatusCode.Unauthorized||firmware!="0.5.1"||language!="en")throw new Exception("Unauthorized version replaced firmware");
             }
             Console.WriteLine("LAN_SELF_TEST_OK");
         }

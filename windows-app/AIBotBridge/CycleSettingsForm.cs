@@ -10,26 +10,28 @@ internal sealed class CycleSettingsForm : Form
     private readonly Label _hint=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray};
     private readonly Label _count=new(){AutoSize=true,Anchor=AnchorStyles.Left,ForeColor=Color.DimGray};
     private readonly BrightnessControl _brightness;
+    private readonly DeviceLanguageControl _language;
     private readonly Action<DisplayPolicy>? _apply;
     private DisplayPolicy _saved;
     private bool _loading,_ready;
 
     internal CycleSettingsForm(SerialPublisher? serial=null,Action<DisplayPolicy>? apply=null)
-        :this(()=>serial is null?Task.FromException<UsbDeviceInfo>(new IOException("USB 未连接")):Task.Run(serial.ReadDeviceInfo),level=>serial?.SendBrightness(level)==true,apply) { }
+        :this(()=>serial is null?Task.FromException<UsbDeviceInfo>(new IOException("USB 未连接")):serial.ReadDisplayInfoAsync(),level=>serial?.SendBrightness(level)==true,apply,serial is null?null:serial.SetDisplayLanguageAsync) { }
 
-    internal CycleSettingsForm(Func<Task<UsbDeviceInfo>> read,Func<int,bool> send,Action<DisplayPolicy>? apply=null)
+    internal CycleSettingsForm(Func<Task<UsbDeviceInfo>> read,Func<int,bool> send,Action<DisplayPolicy>? apply=null,Func<string,Task<UsbDeviceInfo>>? language=null)
     {
         SuspendLayout();UiText.SetText(this,"display.esp_window");AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-        Font=SettingsWindow.BodyFont();ClientSize=new(500,520);MinimumSize=new(460,480);StartPosition=FormStartPosition.CenterScreen;MinimizeBox=false;
+        Font=SettingsWindow.BodyFont();ClientSize=new(500,600);MinimumSize=new(460,560);StartPosition=FormStartPosition.CenterScreen;MinimizeBox=false;
         _apply=apply;_saved=DisplayModes.Load(BridgeSettings.Load());
-        _brightness=new BrightnessControl(read,send){Dock=DockStyle.Fill,Margin=new Padding(0,0,0,14)};
+        _language=new DeviceLanguageControl(read,language);
+        _brightness=new BrightnessControl(async()=>{var info=await read();if(!IsDisposed)_language.Observe(info);return info;},send){Dock=DockStyle.Fill,Margin=new Padding(0,0,0,14)};
         _mode.Items.AddRange([new ModeChoice("display.auto_cycle","auto",true),new ModeChoice("display.follow","auto")]);
         foreach(var page in DisplayModes.Pages)_mode.Items.Add(new ModeChoice("display.mode."+page.Mode,page.Mode));
         foreach(var (label,mode) in new[]{("display.activity","activity"),("display.quotas","quotas"),("display.domestic","domestic"),("display.screensaver","screensaver")})_mode.Items.Add(new ModeChoice(label,mode));
         _interval.Items.AddRange([10,15,30,60]);_pages.Columns.Add(UiText.Get("display.pages"),300);LoadPolicy(_saved);
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(24),ColumnCount=1,RowCount=6};root.ColumnStyles.Add(new(SizeType.Percent,100));
         for(int i=0;i<6;i++)root.RowStyles.Add(new(i==4?SizeType.Percent:SizeType.AutoSize,i==4?100:0));
-        root.Controls.Add(_brightness,0,0);
+        var display=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Top,ColumnCount=1,RowCount=2,Margin=Padding.Empty};display.ColumnStyles.Add(new(SizeType.Percent,100));display.RowStyles.Add(new(SizeType.AutoSize));display.RowStyles.Add(new(SizeType.AutoSize));display.Controls.Add(_language,0,0);display.Controls.Add(_brightness,0,1);root.Controls.Add(display,0,0);
         var modeRow=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=2,RowCount=1,Margin=new Padding(0,0,0,12)};
         modeRow.ColumnStyles.Add(new(SizeType.AutoSize));modeRow.ColumnStyles.Add(new(SizeType.Percent,100));modeRow.RowStyles.Add(new(SizeType.AutoSize));
         modeRow.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,Anchor=AnchorStyles.Left,Margin=new Padding(0,0,12,0)},"display.mode"),0,0);modeRow.Controls.Add(_mode,1,0);root.Controls.Add(modeRow,0,1);

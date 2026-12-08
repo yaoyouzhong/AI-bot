@@ -2239,6 +2239,30 @@ Backup: {1}</value>
   <data xml:space="preserve" name="desktop.zoom">
     <value>Zoom</value>
   </data>
+  <data xml:space="preserve" name="device_language.independent">
+    <value>Independent of the app interface language.</value>
+  </data>
+  <data xml:space="preserve" name="device_language.read">
+    <value>Read</value>
+  </data>
+  <data xml:space="preserve" name="device_language.read_failed">
+    <value>Could not read the device language. Read again.</value>
+  </data>
+  <data xml:space="preserve" name="device_language.saved">
+    <value>Device language saved.</value>
+  </data>
+  <data xml:space="preserve" name="device_language.title">
+    <value>Device language</value>
+  </data>
+  <data xml:space="preserve" name="device_language.unconfirmed">
+    <value>Save was not confirmed. Device state was read back where possible; check before choosing again.</value>
+  </data>
+  <data xml:space="preserve" name="device_language.unknown">
+    <value>Read the device language to choose.</value>
+  </data>
+  <data xml:space="preserve" name="device_language.unsupported">
+    <value>This device has not reported language support.</value>
+  </data>
   <data xml:space="preserve" name="devices.add_title">
     <value>Add device</value>
   </data>

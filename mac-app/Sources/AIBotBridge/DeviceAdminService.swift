@@ -36,6 +36,8 @@ struct DeviceInfo: Decodable {
     let usbStatusCount: UInt32?
     let lanStatusCount: UInt32?
     let deviceId: String?
+    var displayLanguage: String? = nil
+    var displayLanguageSupported: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case device, version, ip, mode, brightness
@@ -45,6 +47,8 @@ struct DeviceInfo: Decodable {
         case usbStatusCount = "usb_status_count"
         case lanStatusCount = "lan_status_count"
         case deviceId = "device_id"
+        case displayLanguage = "display_language"
+        case displayLanguageSupported = "display_language_supported"
     }
 }
 
@@ -63,12 +67,13 @@ final class DeviceAdminService {
     }
 
     func fetchInfo() async throws -> DeviceInfo {
-        if let serial {
+        if let serial,serial.portName != nil {
             let reply = try await serial.requestDevice(type: "device_info_request", replyType: "device_info")
             guard reply.ok, let info = reply.data, info.device == "AI-bot", info.version == 1,
                   (0...100).contains(info.brightness), SerialBridge.displayModes.contains(info.mode) else {
                 throw DeviceAdminError.invalidResponse
             }
+            serial.languageState.observe(info)
             return info
         }
         let response = try await perform(path: "/api/info", method: "GET")
@@ -78,6 +83,7 @@ final class DeviceAdminService {
               SerialBridge.displayModes.contains(info.mode) else {
             throw DeviceAdminError.invalidResponse
         }
+        serial?.languageState.observe(info)
         return info
     }
 
@@ -92,10 +98,34 @@ final class DeviceAdminService {
               response.ok, response.restarting else { throw DeviceAdminError.invalidResponse }
     }
 
+    func setDisplayLanguage(_ language: String) async throws -> DeviceInfo {
+        guard MacDeviceDisplayLanguage.supported(language) else { throw DeviceAdminError.invalidTarget }
+        if let serial, serial.portName != nil { return try await serial.setDisplayLanguage(language) }
+        let before=try await fetchInfo()
+        guard let identity=MacDeviceDisplayLanguage.observation(before) else { throw DeviceAdminError.invalidResponse }
+        if identity.language==language { return before }
+        var failure: Error?
+        do {
+            guard let host=host(),let token=token() else { throw DeviceAdminError.unavailable }
+            var request=try Self.makeRequest(host:host,token:token,path:"/api/display-language",method:"POST")
+            request.httpBody="language=\(language)".data(using:.utf8)
+            request.setValue("application/x-www-form-urlencoded",forHTTPHeaderField:"Content-Type")
+            let (data,response)=try await session.data(for:request)
+            guard data.count<=32768,(response as? HTTPURLResponse)?.statusCode==200,
+                  let body=try JSONSerialization.jsonObject(with:data) as? [String:Any],body["ok"] as? Bool == true else { throw DeviceAdminError.invalidResponse }
+        } catch { failure=error }
+        let after=try await fetchInfo()
+        guard let result=MacDeviceDisplayLanguage.observation(after), result.id==identity.id else { serial?.languageState.observe(nil);throw DeviceAdminError.invalidResponse }
+        if let failure { throw failure }
+        guard result.language==language else { throw DeviceAdminError.unconfirmed }
+        return after
+    }
+
     static func makeRequest(host: String, token: String, path: String,
                             method: String) throws -> URLRequest {
         let allowedEndpoint = path == "/api/info" && method == "GET" ||
-            path == "/reset-wifi" && method == "POST"
+            path == "/reset-wifi" && method == "POST" ||
+            path == "/api/display-language" && method == "POST"
         guard PrivateIPv4Address.isValid(host), token.utf8.count >= 32,
               allowedEndpoint else {
             throw DeviceAdminError.invalidTarget

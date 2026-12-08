@@ -1751,3 +1751,25 @@ nonzero uint32 request ID, and LAN preserves the existing token authorization. O
 persistence changes the preference. Callers must read back after an uncertain outcome. Language never
 changes transport freshness, display policy, resource IDs or control authorization. This development
 stage provides the firmware API and ASCII rendering; desktop selectors and TAB5 are not implemented.
+
+### 第二批桥接入口、观察及资源增量 / Stage-two bridge integration
+
+两端ESP8266显示设置新增独立设备语言选择，不写电脑`ui_language`或轮播设置。
+USB沿用原关联请求，同一串口锁内读取支持能力、设置一次、核对ack并回读同一device_id；
+LAN仅使用明确配置的私有IPv4设备地址与现有配对token，禁止HTTP重定向，POST后回读。
+旧固件/未知值禁用选择；未知回执只回读，不自动重发语言设置。
+
+ESP8266向桥接轮询`/status`时附带可选 `X-AIBot-Device-Id` 与 `X-AIBot-Display-Language`。
+桥接仅在原token授权成功后观察字段。缺失、非法或身份不符时恢复未知/旧设备资源路径，
+不据此改变配对、授权或业务状态。USB重连从本次pong观察语言，未知字段不影响旧设备握手。
+
+明确观察到`en`时，桥接USB/LAN资源目录过滤kind4、7、8（共28536B），保留kind6城市header；
+恢复`zh-CN`或未知时恢复完整原目录。缓存字节、原revision/CRC及协议ID不重写，不删除设备缓存，
+股票名称、作品、音乐、用户文本继续共用原资源；没有新增双语位图或资源kind。镜像自有英文文字
+使用同源TFT ASCII字体，原文字内容不翻译。独立语言状态只来自设备观察，不从电脑界面语言推断。
+
+ESP8266 display settings on both hosts now expose a device-owned language selector. Hosts check
+capability and identity, send once, and read back after success or uncertainty. Authenticated optional
+status headers support Wi-Fi observation. English resource catalogs omit only legacy weather kinds
+4, 7 and 8 (28536 bytes); Chinese/unknown restores the full catalog with existing CRC deduplication.
+No control, pairing, authorization, content, resource ID or desktop language preference changes.

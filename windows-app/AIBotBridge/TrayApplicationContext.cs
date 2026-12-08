@@ -97,6 +97,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         _runtime.MusicArtworkChanged+=()=>_tab5?.Publish(_runtime.Capture());
         _serial=_services.Serial;
+        _runtime.EspDisplayLanguage=()=>_serial.DisplayLanguage;
         _serial.AcceptUsbIdentity=(oldIdentity,device,deviceId)=>{
             var registered=_devices.Snapshot.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Esp8266&&d.Enabled&&d.UsbIdentity==oldIdentity);
             if(registered is null||_shutdown.IsCancellationRequested)return false;
@@ -363,7 +364,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                         if(_tab5Preview is null||_tab5Preview.IsDisposed)_tab5Preview=DeviceWindow(d,new Tab5ScreenPreviewForm(_tab5,()=>_devices.Snapshot.Devices.Any(current=>current.Id==d.Id&&current.Enabled)),UiText.Get("preview.title"),"preview.title");
                         _tab5Preview.Restart();SettingsWindow.Present(_tab5Preview);break;
                     }
-                    if(_mirror is null||_mirror.IsDisposed)_mirror=DeviceWindow(d,new MirrorForm(_runtime.Capture,()=>_selectedMode,Mode,_serial.SendBrightness,()=>Task.Run(_serial.ReadDeviceInfo)),UiText.Get("tray.mirror"),"tray.mirror");_mirror.ShowAtTray();break;
+                    if(_mirror is null||_mirror.IsDisposed)_mirror=DeviceWindow(d,new MirrorForm(_runtime.Capture,()=>_selectedMode,Mode,_serial.SendBrightness,()=>_serial.ReadDisplayInfoAsync(),deviceLanguage:()=>_serial.DisplayLanguage),UiText.Get("tray.mirror"),"tray.mirror");_mirror.ShowAtTray();break;
                 case "appearance": await ShowAppearanceAsync(d);break;
                 case "pet-gallery":
                     if(_petGallery is null||_petGallery.IsDisposed)_petGallery=DeviceWindow(d,new PetGalleryForm(mode=>Mode(mode)),UiText.Get("petgallery.assets"),"petgallery.assets");PresentPanel(panelKey,_petGallery);break;

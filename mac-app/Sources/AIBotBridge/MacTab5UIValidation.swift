@@ -153,7 +153,7 @@ enum MacTab5UIValidation {
             })
         let windows: [(String, NSWindowController)] = [
             ("device-data",deviceForm),
-            ("esp-display",MacESPDisplayWindow(policy:.init(selectedMode:"auto",cycleEnabled:true,intervalSeconds:15,pages:["codex","domestic_kimi","weather"]),apply:{ _ in },brightness:{ _ in true },read:{ $0(.success(70)) })),
+            ("esp-display",MacESPDisplayWindow(policy:.init(selectedMode:"auto",cycleEnabled:true,intervalSeconds:15,pages:["codex","domestic_kimi","weather"]),apply:{ _ in },brightness:{ _ in true },read:{ $0(.success(DeviceInfo(device:"AI-bot",version:1,ip:"",usbActive:true,bridgeOnline:true,mode:"auto",brightness:70,uptimeMs:nil,usbStatusCount:nil,lanStatusCount:nil,deviceId:nil))) })),
             ("service-status",MacBridgeStatusWindow(capture:{ .init(devices:[.init(kind:"tab5",name:"测试 TAB5",enabled:true,state:"未连接",transport:"—",firmware:"未知",detail:"等待测试设备")],data:[["天气","旧缓存","10-22 12:30"],["Codex 额度","数据可用","10-22 12:31"]],listener:"LAN 测试") },reconnect:{ _,done in done(.success(())) })),
             ("connection", MacTab5ToolsWindow(service:service,usb:usb)), ("birthdays", MacBirthdayWindow(store: service.birthdays)), ("agenda", MacAgendaWindow(store: service.agenda)),
             ("task-pins", MacTaskPinsWindow(codex: codex, store: MacTaskPins(directory: root), permissions: {})),

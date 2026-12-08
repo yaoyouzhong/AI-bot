@@ -1,0 +1,34 @@
+import AppKit
+
+@MainActor enum MacDeviceLanguageUiValidation {
+    static func run(_ output: URL) throws {
+        _=NSApplication.shared;NSApp.setActivationPolicy(.prohibited)
+        try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)
+        UiText.initialize("zh-CN");defer { UiText.apply("zh-CN") }
+        var writes=0,controls=0
+        var info=DeviceInfo(device:"AI-bot",version:1,ip:"",usbActive:true,bridgeOnline:true,mode:"auto",brightness:70,uptimeMs:1,usbStatusCount:1,lanStatusCount:0,deviceId:"esp8266-aabbccddeeff",displayLanguage:"zh-CN",displayLanguageSupported:true)
+        let controller=MacESPDisplayWindow(policy:.init(selectedMode:"auto",cycleEnabled:true,intervalSeconds:15,pages:["codex","claude","weather","stocks","music","system"]),apply:{ _ in controls+=1 },brightness:{ _ in controls+=1;return false },read:{ $0(.success(info)) },languageWrite:{ value,done in writes+=1;info.displayLanguage=value;done(.success(info)) })
+        defer { controller.close() }
+        func pump(){for _ in 0..<5 { RunLoop.current.run(until:Date().addingTimeInterval(0.01)) }}
+        pump();let selector=controller.validationLanguageSelector
+        guard selector.isEnabled,selector.indexOfSelectedItem==0 else { throw DeviceAdminError.invalidResponse }
+        UiText.apply("en");pump()
+        guard writes==0,selector.indexOfSelectedItem==0 else { throw DeviceAdminError.invalidResponse }
+        selector.selectItem(at:1);selector.sendAction(selector.action,to:selector.target);pump()
+        guard writes==1,controls==0,selector.indexOfSelectedItem==1,info.displayLanguage=="en" else { throw DeviceAdminError.invalidResponse }
+        for language in ["en","zh-CN"] {
+            UiText.apply(language);pump()
+            guard writes==1,controls==0,selector.indexOfSelectedItem==1,let body=controller.window?.contentView else { throw DeviceAdminError.invalidResponse }
+            try MacTab5UIValidation.render(body,to:output.appendingPathComponent(language+"-esp-display.png"))
+        }
+        let now=Date(timeIntervalSince1970:1796774400)
+        let weather=WeatherSnapshot(city:"原城市 Raw {0}",condition:"冻毛毛雨",temperature:20,high:25,low:15,humidity:60,weatherCode:57,pm25:nil,airQualityIndex:142,source:"fixture",updatedAt:now,stale:true)
+        for mode in ["weather","screensaver"] {
+            let view=MacMirrorView(frame:NSRect(x:0,y:0,width:240,height:240))
+            var snapshot=MacStatusSnapshot(version:1,time:"00:00:00",epochUtc:1796774400,utcOffsetSeconds:0,capturedAt:now,codex:.init(state:"idle",ageSeconds:nil),claude:.init(state:"idle",ageSeconds:nil),musicPlaying:nil,weather:weather,stocks:nil,systemMetrics:nil,quotas:nil,music:nil)
+            snapshot.displayPolicy = .init(selectedMode:mode,cycleEnabled:false,intervalSeconds:15,pages:[mode]);view.capture={ snapshot };view.deviceLanguage={ "en" }
+            try MacTab5UIValidation.render(view,to:output.appendingPathComponent("en-mirror-"+mode+".png"))
+        }
+        print("DEVICE_LANGUAGE_NATIVE_UI_OK isolated; outer language preserves device selection; one write; zero controls; native mirror renders")
+    }
+}

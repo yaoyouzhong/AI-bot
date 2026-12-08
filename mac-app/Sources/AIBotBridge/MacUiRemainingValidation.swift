@@ -22,7 +22,7 @@ import AppKit
         permissions.configurePresentation(mode:.upgrade)
         permissions.display(Dictionary(uniqueKeysWithValues:MacPermissionSetup.Step.allCases.enumerated().map { ($0.element,$0.offset % 2 == 0 ? MacPermissionSetup.State.allowed:.request) }),active:.microphone)
         let history=MacQuotaHistoryWindow(store:MacDataStore(defaults:defaults))
-        let display=MacESPDisplayWindow(policy:.init(selectedMode:"auto",cycleEnabled:true,intervalSeconds:15,pages:["codex","weather"]),apply:{ _ in counters.actions += 1 },brightness:{ _ in counters.actions += 1;return false },read:{ done in counters.reads += 1;done(.success(50)) })
+        let display=MacESPDisplayWindow(policy:.init(selectedMode:"auto",cycleEnabled:true,intervalSeconds:15,pages:["codex","weather"]),apply:{ _ in counters.actions += 1 },brightness:{ _ in counters.actions += 1;return false },read:{ done in counters.reads += 1;done(.success(DeviceInfo(device:"AI-bot",version:1,ip:"",usbActive:true,bridgeOnline:true,mode:"auto",brightness:50,uptimeMs:nil,usbStatusCount:nil,lanStatusCount:nil,deviceId:nil))) })
         let galleryStore=MacTab5Gallery(directory:root.appendingPathComponent("remaining-gallery"))
         let manager=MacGalleryManager(gallery:galleryStore,browse:{ counters.actions += 1 },catalogChanged:{ _ in counters.actions += 1 })
         let browser=MacGalleryBrowser(gallery:galleryStore)
