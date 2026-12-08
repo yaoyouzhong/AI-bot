@@ -1,0 +1,73 @@
+{
+  "version": "0.2.327-ui",
+  "sourceCommit": "1d143d372e5f9eff54e93000fa1469350aafbbc1",
+  "archiveSha256": "e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3",
+  "unchangedArchiveFiles": 1135,
+  "fixtureOnlyChange": "Before home-full-layout capture, tick production companion and assert visible WORKING. Then capture its six native frames at animation offsets 0,120,240,360,480,600 ms and exit; no production UI/font/asset changes.",
+  "fixtureEnvironment": {
+    "TAB5_FONT_PAGES_PREVIEW": "1",
+    "TAB5_MONTHLY_TERM_COLOR_PREVIEW": "1",
+    "TAB5_VECTOR_FONT_RAW": "zlib-decompressed published tab5_ui_outline.zlib"
+  },
+  "outputDimensions": [
+    1280,
+    720
+  ],
+  "pngSha256": "3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d",
+  "ppmSha256": "4ff80e003808750f1864eb6fb5f412d2aa4bf6afc1445ad8e56da8c74dc97d68",
+  "ppmPngPixelsEqual": true,
+  "nativeResult": "HOMEPAGE_327_WORKING_COMPANION_OK frames=6 cycle_ms=820",
+  "hardwareTested": false,
+  "changes": "Documentation, screenshot and provenance only; no product source, firmware, version or release changes.",
+  "animation": {
+    "path": "docs/assets/screens/tab5-overview-0327-working.gif",
+    "sha256": "ac97297ae8a87f9d64b2e6a4ac8a1e4fa2653e497280d83400ee359e0c43c520",
+    "bytes": 74766,
+    "frameDurationsMs": [
+      120,
+      120,
+      120,
+      120,
+      120,
+      220
+    ],
+    "changedPixelBoundsFromFrame0": [
+      null,
+      [
+        601,
+        185,
+        716,
+        305
+      ],
+      [
+        601,
+        185,
+        717,
+        305
+      ],
+      [
+        600,
+        185,
+        717,
+        305
+      ],
+      null,
+      [
+        601,
+        185,
+        716,
+        305
+      ]
+    ],
+    "nativeFrameSha256": [
+      "4ff80e003808750f1864eb6fb5f412d2aa4bf6afc1445ad8e56da8c74dc97d68",
+      "d386a1f3c0f32b0766ad056dc254341b2cea21b082e9892cb34e0489e1eaf9c4",
+      "5abee4b3e38a02001c01b86f759d0cdbad670948db17fb9dc228cece936a3d55",
+      "7d6ef522cec6ac7859b5ff92fae7a5f9d90b17b38d42db05e829a7e78a3e492f",
+      "4ff80e003808750f1864eb6fb5f412d2aa4bf6afc1445ad8e56da8c74dc97d68",
+      "d386a1f3c0f32b0766ad056dc254341b2cea21b082e9892cb34e0489e1eaf9c4"
+    ],
+    "encoding": "256-color fixed palette; no resizing, compositing or interpolated frames; timing matches production 820 ms cycle",
+    "decodedGifMatchesEncodedPaletteFrames": true
+  }
+}

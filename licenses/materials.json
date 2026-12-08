@@ -52,7 +52,7 @@
     "docs/assets/screens/tab5-quota-0324.png": "ccf20bc210a63fb148666b6e45b540d19feac61be0ab83f7f08e4f18d6f3a9a4",
     "docs/assets/screens/tab5-seven-days-0324.png": "761de7e40694844c0451e3de7b818cef1974ea1994d8c107c568f283059412c0",
     "docs/assets/screens/tab5-weather-0324.png": "a8803922365da62e79181b88cba654be39186f8f493fb9684949ac49d02b8780",
-    "docs/assets/screens/tab5-overview-0324.png": "25166e9a2c3fd229b604c3d433db9c1e4bf6fad727d2d7f10e384cf3811c367c",
+    "docs/assets/screens/tab5-overview-0324.png": "3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d",
     "docs/development/tab5-327-source/AI-bot-tab5-0.2.327-ui-source.zip": "e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3",
     "docs/development/tab5-325-source/AI-bot-tab5-0.2.325-ui-source.zip": "2c062e1aeb0736604e515380f44db2f734d9ff849282a64c4827c3b10260a589",
     "docs/development/tab5-324-source/AI-bot-tab5-0.2.324-ui-source.zip": "b67dec4956fa35b9431d7295f8a9ee54d7d4cd314f130180ce5fe05c3df05407",
@@ -281,7 +281,8 @@
     "docs/assets/screens/tab5-dialogue-0313-preview.png": "32510ec1adfada77f2e83ac55b990518ea3ed054ffb6c46757d25d2a78f17db3",
     "docs/assets/screens/tab5-dialogue-0318-preview.png": "5f90022a697f7840a6cea772a8552f5a69d7d5973b9333a51fe25d175ba11c9c",
     "docs/development/tab5-318-source/AI-bot-tab5-0.2.318-ui-source.zip": "ddecd2141043e615f904a128ce75a16b2568b3000a7bb3624058b4e75b770895",
-    "docs/development/tab5-318-r4-source/source-overlay.zip": "6d2e51c089358b52c256eea9548406d56ce8a7ec3d33ed2fa48497c06b9b1aeb"
+    "docs/development/tab5-318-r4-source/source-overlay.zip": "6d2e51c089358b52c256eea9548406d56ce8a7ec3d33ed2fa48497c06b9b1aeb",
+    "docs/assets/screens/tab5-overview-0327-working.gif": "ac97297ae8a87f9d64b2e6a4ac8a1e4fa2653e497280d83400ee359e0c43c520"
   },
   "windowsPackageNotices": {
     "NAudio.Core/2.2.1": "naudio/license.txt",
@@ -382,5 +383,33 @@
     "dimensions": "1280x720",
     "license": "MIT for original UI; system fonts not redistributed; companion art retains its existing separate terms",
     "pixelEdits": false
+  },
+  "tab5Overview327Preview20261208": {
+    "path": "docs/assets/screens/tab5-overview-0324.png",
+    "sha256": "3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d",
+    "version": "0.2.327-ui",
+    "sourceCommit": "1d143d372e5f9eff54e93000fa1469350aafbbc1",
+    "sourceArchiveSha256": "e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3",
+    "renderer": "Published 327-R2 native LVGL offscreen preview; fixed demonstration data; working Codex companion",
+    "provenance": "docs/SCREENSHOTS.md#2026-12-08--tab5-02327-ui-首页总览--homepage-overview",
+    "license": "Project screenshot; existing UI and companion asset notices apply",
+    "pixelChanges": "None; lossless PPM to PNG conversion",
+    "hardwareAcceptance": false,
+    "animation": {
+      "path": "docs/assets/screens/tab5-overview-0327-working.gif",
+      "sha256": "ac97297ae8a87f9d64b2e6a4ac8a1e4fa2653e497280d83400ee359e0c43c520",
+      "frames": 6,
+      "frameDurationsMs": [
+        120,
+        120,
+        120,
+        120,
+        120,
+        220
+      ],
+      "cycleMs": 820,
+      "loop": "infinite",
+      "conversion": "Native RGB565 PPM frames encoded as GIF with a fixed 256-color palette; no compositing, interpolation or resizing"
+    }
   }
 }

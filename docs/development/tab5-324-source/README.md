@@ -8,6 +8,6 @@ This snapshot corresponds to the verified TAB5 0.2.324-ui firmware, internal rev
 
 ## 首页图 / Overview image
 
-[首页图](../../assets/screens/tab5-overview-0324.png)由 R16 固件界面离屏渲染，使用演示数据。文件摘要见 [资源清单](../../../licenses/materials.json)。现有宣传片继续展示通用操作和功能。
+[首页图](https://github.com/yaoyouzhong/AI-bot/blob/e8bbdd179e335d3a6394ec359b60b6aece1b0270/docs/assets/screens/tab5-overview-0324.png)由 R16 固件界面离屏渲染，使用演示数据。历史图摘要为 `25166e9a2c3fd229b604c3d433db9c1e4bf6fad727d2d7f10e384cf3811c367c`；当前首页已使用 327 截图。现有宣传片继续展示通用操作和功能。
 
-The overview image is rendered from the R16 firmware interface with demonstration data. Its digest is recorded in the asset inventory. The existing product video continues to cover general features and workflows.
+The overview image is rendered from the R16 firmware interface with demonstration data. The historic digest is `25166e9a2c3fd229b604c3d433db9c1e4bf6fad727d2d7f10e384cf3811c367c`; the current homepage uses the 327 capture. The existing product video continues to cover general features and workflows.

@@ -42,6 +42,7 @@ REVIEWED_DOC_NAMES = frozenset({
     'windows-bridge-update-badge-0632.png',
     'tab5-overview-0323.png',
     'tab5-overview-0324.png',
+    'tab5-overview-0327-working.gif',
     'tab5-calendar-0324.png',
     'tab5-dialogue-claude-0324.png',
     'tab5-dialogue-codex-0324.png',
