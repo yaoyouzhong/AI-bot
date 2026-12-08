@@ -2099,7 +2099,7 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
     <value>Open gallery folder</value>
   </data>
   <data xml:space="preserve" name="gallery.download">
-    <value>Download &amp; install</value>
+    <value>Download and install</value>
   </data>
   <data xml:space="preserve" name="gallery.download_progress">
     <value>Downloading and verifying {0} collection {1} · {2}% (resumable)</value>
@@ -2198,7 +2198,7 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
     <value>Verifying and installing. The existing gallery is retained until validation completes…</value>
   </data>
   <data xml:space="preserve" name="gallery.instructions">
-    <value>Download &amp; installation guide</value>
+    <value>Download and installation guide</value>
   </data>
   <data xml:space="preserve" name="gallery.introduction">
     <value>Introduction</value>
@@ -2239,7 +2239,7 @@ License: {1}</value>
     <value>{0} · {1}</value>
   </data>
   <data xml:space="preserve" name="gallery.missing">
-    <value>Install this collection in Software &amp; firmware → Screensaver galleries.</value>
+    <value>Install this collection in Software and firmware → Screensaver galleries.</value>
   </data>
   <data xml:space="preserve" name="gallery.missing_hd_suffix">
     <value> · HD assets not installed</value>
@@ -2360,7 +2360,7 @@ HD: high-resolution images for zooming in on details.</value>
     <value>Today</value>
   </data>
   <data xml:space="preserve" name="gallery.unavailable">
-    <value>No local gallery is available. Install one in Software &amp; firmware → Screensaver galleries.</value>
+    <value>No local gallery is available. Install one in Software and firmware → Screensaver galleries.</value>
   </data>
   <data xml:space="preserve" name="gallery.unchecked">
     <value>Not checked</value>
@@ -2376,7 +2376,7 @@ HD: high-resolution images for zooming in on details.</value>
 Previous version retained as a backup. {3}</value>
   </data>
   <data xml:space="preserve" name="gallery.upgrade">
-    <value>Download &amp; upgrade</value>
+    <value>Download and upgrade</value>
   </data>
   <data xml:space="preserve" name="gallery.value_suffix">
     <value>{0}{1}{2}</value>
@@ -2969,7 +2969,7 @@ AI-bot exits during installation and reopens when finished.</value>
     <value>Companion animations</value>
   </data>
   <data xml:space="preserve" name="petgallery.apply">
-    <value>Apply &amp; sync</value>
+    <value>Apply and sync</value>
   </data>
   <data xml:space="preserve" name="petgallery.assets">
     <value>Companion assets</value>

@@ -5580,11 +5580,11 @@
     },
     "gallery.missing": {
       "zh-CN": "尚未安装这类图库，请到「软件固件 → 屏保图库」安装。",
-      "en": "Install this collection in Software & firmware → Screensaver galleries."
+      "en": "Install this collection in Software and firmware → Screensaver galleries."
     },
     "gallery.unavailable": {
       "zh-CN": "本机暂无可用图库，请到「软件固件 → 屏保图库」安装。",
-      "en": "No local gallery is available. Install one in Software & firmware → Screensaver galleries."
+      "en": "No local gallery is available. Install one in Software and firmware → Screensaver galleries."
     },
     "gallery.no_matches": {
       "zh-CN": "没有匹配的作品，请更换搜索词。",
@@ -5712,11 +5712,11 @@
     },
     "gallery.download": {
       "zh-CN": "下载并安装",
-      "en": "Download & install"
+      "en": "Download and install"
     },
     "gallery.upgrade": {
       "zh-CN": "下载并升级",
-      "en": "Download & upgrade"
+      "en": "Download and upgrade"
     },
     "gallery.standard_description": {
       "zh-CN": "电脑使用适配后的展示图",
@@ -5740,7 +5740,7 @@
     },
     "gallery.instructions": {
       "zh-CN": "下载与安装说明",
-      "en": "Download & installation guide"
+      "en": "Download and installation guide"
     },
     "gallery.cancel": {
       "zh-CN": "取消操作",
@@ -6000,7 +6000,7 @@
     },
     "petgallery.apply": {
       "zh-CN": "应用并同步",
-      "en": "Apply & sync"
+      "en": "Apply and sync"
     },
     "petgallery.source": {
       "zh-CN": "素材来源：petdex.dev",

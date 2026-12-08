@@ -692,7 +692,7 @@
 "gallery.description" = "Choose a collection to enjoy on your computer or use as a TAB5 screensaver.";
 "gallery.details" = "Artwork details (I)";
 "gallery.directory" = "Open gallery folder";
-"gallery.download" = "Download & install";
+"gallery.download" = "Download and install";
 "gallery.download_progress" = "Downloading and verifying {0} collection {1} · {2}% (resumable)";
 "gallery.download_resumable" = "Downloading and verifying gallery (resumable)…";
 "gallery.downloading" = "Downloading and verifying {0} collection {1}…";
@@ -725,7 +725,7 @@
 "gallery.installed" = "Installed";
 "gallery.installed_summary" = "{0} installed · {1} · {2} artworks. Previous version retained as a backup.";
 "gallery.installing" = "Verifying and installing. The existing gallery is retained until validation completes…";
-"gallery.instructions" = "Download & installation guide";
+"gallery.instructions" = "Download and installation guide";
 "gallery.introduction" = "Introduction";
 "gallery.invalid_release" = "Unavailable";
 "gallery.license" = "{0}\n\nLicense: {1}";
@@ -738,7 +738,7 @@
 "gallery.mac_description" = "Browse collections or use them as a TAB5 screensaver.";
 "gallery.manager" = "Screensaver galleries";
 "gallery.metadata" = "{0} · {1}";
-"gallery.missing" = "Install this collection in Software & firmware → Screensaver galleries.";
+"gallery.missing" = "Install this collection in Software and firmware → Screensaver galleries.";
 "gallery.missing_hd_suffix" = " · HD assets not installed";
 "gallery.more" = "More";
 "gallery.navigation_hint" = "Scroll / pinch to zoom · Drag to pan · ← → Pages · I Details · ⌘0 Fit";
@@ -778,12 +778,12 @@
 "gallery.standard_edition" = "Standard";
 "gallery.standard_installed" = "{0} standard collection installed · {1} artworks.";
 "gallery.today" = "Today";
-"gallery.unavailable" = "No local gallery is available. Install one in Software & firmware → Screensaver galleries.";
+"gallery.unavailable" = "No local gallery is available. Install one in Software and firmware → Screensaver galleries.";
 "gallery.unchecked" = "Not checked";
 "gallery.update_available" = "Update available";
 "gallery.update_failed" = "Update incomplete: {0} Retry to resume downloading. The existing gallery is retained.";
 "gallery.updated" = "{0} updated · {1} · {2} artworks\nPrevious version retained as a backup. {3}";
-"gallery.upgrade" = "Download & upgrade";
+"gallery.upgrade" = "Download and upgrade";
 "gallery.value_suffix" = "{0}{1}{2}";
 "gallery.verifying" = "Download verified. Validating and installing; the previous gallery is retained until validation completes.";
 "gallery.wait" = "Cancel the operation or wait for installation to finish.";
@@ -978,7 +978,7 @@
 "permission.upgrade_note" = "Confirm these permissions again after upgrading. You can also return through Device Center → Bridge Settings.";
 "permission.voice_note" = "Complete these permissions in System Settings, then tap the TAB5 microphone again. Recording will not start automatically.";
 "petgallery.animation" = "Companion animations";
-"petgallery.apply" = "Apply & sync";
+"petgallery.apply" = "Apply and sync";
 "petgallery.assets" = "Companion assets";
 "petgallery.cached_count" = "{0} companions (offline list cache)";
 "petgallery.count" = "{0} companions";
