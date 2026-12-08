@@ -150,6 +150,9 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         // still 96 DPI, so the result is explicitly not physical-DPI evidence.
         form.MinimumSize=Size.Empty;form.ClientSize=new(942,808);
         form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();Pump();
+        // The production Shown handler fits the hosted runner's smaller screen.
+        // Restore the reported client pixels after it runs, for offscreen replay.
+        form.ClientSize=new(942,808);form.PerformLayout();Pump();
         var viewport=(FlowLayoutPanel)form.Controls.Find("connection-wifi-viewport",true).Single();
         var buttons=new[]{"wifi-save-connect","wifi-save-label"}.Select(n=>(Button)form.Controls.Find(n,true).Single()).ToArray();
         var draft=Draft(form);var handle=form.Handle;int initialDiscovery=discoveryReads,initialNetworks=networkReads;

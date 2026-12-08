@@ -31,11 +31,16 @@ import AppKit
         var pixels=Data();for i in 0..<32*16 { let value:UInt16=i % 2 == 0 ? 0xf800:0x07e0;pixels.append(UInt8(value&255));pixels.append(UInt8(value>>8)) }
         preview.presentSnapshot(.init(frame:.init(width:32,height:16,pixels:pixels,received:1234),notice:.init(code:"live",arguments:[32,16,"USB",0]),stale:false))
         guard let previewContent=preview.window?.contentView,let image=Self.descendants(previewContent).compactMap({ $0 as? NSImageView }).first?.image else { throw MacTab5Error.unavailable };self.image=image
-        let snap=MacStatusSnapshot(version:1,time:"12:34:56",epochUtc:2000,utcOffsetSeconds:0,capturedAt:Date(timeIntervalSince1970:2000),codex:.init(state:"working",ageSeconds:2),claude:.init(state:"idle",ageSeconds:4),musicPlaying:true,weather:nil,stocks:nil,systemMetrics:nil,quotas:nil,music:nil)
+        var snap=MacStatusSnapshot(version:1,time:"12:34:56",epochUtc:2000,utcOffsetSeconds:0,capturedAt:Date(timeIntervalSince1970:2000),codex:.init(state:"working",ageSeconds:2),claude:.init(state:"idle",ageSeconds:4),musicPlaying:false,weather:nil,stocks:nil,systemMetrics:nil,quotas:nil,music:nil)
+        // This fixture tests the outer controls, not the device renderer. An
+        // explicit inert page avoids both ambient display preferences and the
+        // pet branch's daily asset cache; resources are explicitly empty below.
+        snap.displayPolicy = .init(selectedMode:"system",cycleEnabled:false,intervalSeconds:15,pages:["system"],cycleStartedAt:2000)
+        let fixed=snap
         snapshot=snap;snapshotBytes=try Self.snapshotData(snap)
         let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength);item.isVisible=false;statusItem=item
         guard let anchor=item.button else { throw MacTab5Error.unavailable }
-        mirror=MacMirrorWindow(anchor:anchor,capture:{ snap },resources:{ [] },select:{ _ in c.actions += 1 },brightness:{ _ in c.actions += 1;return false })
+        mirror=MacMirrorWindow(anchor:anchor,capture:{ fixed },resources:{ [] },select:{ _ in c.actions += 1 },brightness:{ _ in c.actions += 1;return false })
         let mirrorWindow=NSWindowController(window:MacBridgeSettingsStyle.window(UiText.text("mirror.window"),width:mirror.validationContent.frame.width,height:424,minimumHeight:424));mirrorWindow.window?.contentView=mirror.validationContent
         let readout=MacInformationWindow(UiText.text("runtime.connection_details"),presentationCapture:{ c.reads += 1;return UiText.text("app.esp_snapshot",Self.raw,Self.raw,8765,Self.raw,Self.raw) },capture:{ c.actions += 1;return "unexpected raw capture" })
         controllers=[tools,features,install,flash,unlock,preview,mirrorWindow,readout]
@@ -68,6 +73,14 @@ import AppKit
         try Self.require(controllers.enumerated().allSatisfy({ $0.element.window === windows[$0.offset] && $0.element.window?.contentView === contents[$0.offset] }) && contents.map({ MacSettingsDraft.editableValues(in:$0) })==drafts,"Language replaced a real window, draft, option or selection")
         let encoded=try Self.snapshotData(snapshot)
         try Self.require(currentImage === image && encoded==snapshotBytes,"Language changed preview pixels or encoded snapshot content")
+        try Self.require(snapshot.displayPolicy?.selectedMode=="system" && snapshot.systemMetrics==nil,"Mirror fixture must supply an explicit inert display policy")
+        guard let canvas=Self.descendants(contents[6]).compactMap({ $0 as? MacMirrorView }).first,
+              let bitmap=canvas.bitmapImageRepForCachingDisplay(in:canvas.bounds) else { throw MacTab5Error.unavailable }
+        canvas.cacheDisplay(in:canvas.bounds,to:bitmap)
+        for y in stride(from:0,to:bitmap.pixelsHigh,by:16) { for x in stride(from:0,to:bitmap.pixelsWide,by:16) {
+            guard let color=bitmap.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB) else { throw MacTab5Error.unavailable }
+            try Self.require(color.redComponent+color.greenComponent+color.blueComponent<0.001 && color.alphaComponent>0.99,"Mirror fixture drew ambient content instead of its explicit blank canvas")
+        } }
         guard let segments=Self.descendants(contents[6]).compactMap({ $0 as? NSSegmentedControl }).first else { throw MacTab5Error.unavailable }
         var segmentWidth:CGFloat=0
         for index in 0..<segments.segmentCount {
@@ -115,6 +128,6 @@ import AppKit
         for button in recovery.alert.buttons { try Self.require(button.bounds.width+2>=button.intrinsicContentSize.width,"Recovery alert clips a button: "+button.title) }
         if let view=recovery.alert.window.contentView { view.layoutSubtreeIfNeeded();try MacTab5UIValidation.render(view,to:output.appendingPathComponent("\(prefix)-tools-delivery-confirmation.png")) }
     }
-    func complete() throws { try check();windows.forEach { $0.performClose(nil) };try Self.require(counters.actions==0,"Closing a fixture performed an external action");print("DESKTOP_UI_TOOLS_OK connection features install flash unlock_test mirror preview readout recovery actual_windows opaque_drafts_choices_content_pixels zero_actions_no_reread raw_stage_benchmark_compatibility") }
+    func complete() throws { try check();windows.forEach { $0.performClose(nil) };try Self.require(counters.actions==0,"Closing a fixture performed an external action");print("DESKTOP_UI_TOOLS_OK connection features install flash unlock_test mirror preview readout recovery actual_windows opaque_drafts_choices_content_pixels zero_actions_no_reread explicit_policy_blank_mirror raw_stage_benchmark_compatibility") }
     func dispose(){windows.forEach { $0.close() };NSStatusBar.system.removeStatusItem(statusItem);defaults.removePersistentDomain(forName:suite)}
 }
