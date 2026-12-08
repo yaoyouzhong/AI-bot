@@ -126,8 +126,15 @@ internal static class UiLanguageSelfTest
             }
             for(int i=0;i<6;i++)Application.DoEvents();
             var list=Children(stocks).OfType<ListView>().Single(view=>view.Items.Count>0);
+            Children(stocks).OfType<Panel>().Single(panel=>panel.Name=="stock-editor-viewport").ScrollControlIntoView(list);
+            for(int i=0;i<6;i++)Application.DoEvents();
             foreach(ListViewItem item in list.Items)Check(list.Columns[1].Width>=TextRenderer.MeasureText(item.SubItems[1].Text,list.Font).Width,"Minimum stock market column clips its actual label");
-            Check(list.Items[0].Bounds.Bottom<=list.ClientSize.Height,"Minimum watchlist clips the first complete row");
+            var first=list.RectangleToScreen(list.Items[0].Bounds);bool rowVisible=list.Items[0].Bounds.Bottom<=list.ClientSize.Height;
+            for(Control? parent=list.Parent;parent is not null;parent=parent.Parent) {
+                var clip=parent.RectangleToScreen(parent.ClientRectangle);rowVisible&=first.Top>=clip.Top-1&&first.Bottom<=clip.Bottom+1;
+            }
+            if(!rowVisible) { using var failed=new Bitmap(stocks.Width,stocks.Height);stocks.DrawToBitmap(failed,new Rectangle(Point.Empty,stocks.Size));failed.Save(Path.Combine(directory,"failed-minimum-watchlist.png"),ImageFormat.Png); }
+            Check(rowVisible,$"Minimum watchlist clips the first complete row; item={list.Items[0].Bounds};client={list.ClientSize};size={list.Size};minimum={list.MinimumSize};parent={list.Parent?.ClientSize}");
             var music=Children(data).OfType<CheckBox>().Single(box=>box.Name=="source-music");
             Check(music.Width>=music.GetPreferredSize(Size.Empty).Width,"Minimum data checkbox clips Music information");
             var viewport=Children(weather).OfType<FlowLayoutPanel>().Single(panel=>panel.Name=="weather-body");

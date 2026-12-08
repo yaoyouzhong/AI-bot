@@ -4,6 +4,8 @@ namespace AIBotBridge;
 
 internal sealed class SettingsForm : Form
 {
+    private TableLayoutPanel? _selectedStocksPane;
+    private bool _fittingStockColumns;
     private readonly BridgeSettings _settings;
     private readonly bool _includeDeviceSettings;
     private readonly TextBox _stockInput = new() { Name="stock-code", Dock=DockStyle.Fill, PlaceholderText="代码、中文名称或拼音" };
@@ -66,9 +68,9 @@ internal sealed class SettingsForm : Form
         _suggestions.SelectedIndexChanged+=(_,_)=>pick.Enabled=_suggestions.SelectedItems.Count>0;
         void Pick(){if(_suggestions.SelectedItems.Count==0)return;var result=(StockSearchResult)_suggestions.SelectedItems[0].Tag!;if(!TryAddStocks(result.Symbol,0,out var error)){UiText.SetRawText(_stockStatus,error);return;}_names[result.Symbol]=result.Name;foreach(ListViewItem item in _stocks.Items)if((string)item.Tag! ==result.Symbol)item.Text=result.Name;_stockInput.Clear();UiText.SetText(_stockStatus,"stocks.added_pending");}
         pick.Click+=(_,_)=>Pick();_suggestions.DoubleClick+=(_,_)=>Pick();_suggestions.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Pick();}};
-        var selectedStocks=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};selectedStocks.ColumnStyles.Add(new(SizeType.Percent,100));selectedStocks.RowStyles.Add(new(SizeType.AutoSize));selectedStocks.RowStyles.Add(new(SizeType.Percent,100));
+        var selectedStocks=_selectedStocksPane=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};selectedStocks.ColumnStyles.Add(new(SizeType.Percent,100));selectedStocks.RowStyles.Add(new(SizeType.AutoSize));selectedStocks.RowStyles.Add(new(SizeType.Percent,100));
         _stockCount.Margin=new(0,0,0,8);_stockCount.Font=new(Font,FontStyle.Bold);selectedStocks.Controls.Add(_stockCount,0,0);_stocks.Margin=Padding.Empty;selectedStocks.Controls.Add(_stocks,0,1);layout.Controls.Add(selectedStocks,0,5);
-        var listActions=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,WrapContents=false,Margin=new(0,10,0,12)};
+        var listActions=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,Margin=new(0,10,0,12)};
         var remove=UiText.Localize(new Button{Text=UiText.Get("common.remove_selected"),Name="remove-stock",Enabled=false,Margin=Padding.Empty},"common.remove_selected");SettingsWindow.StyleButton(remove);
         var up=UiText.Localize(new Button{Text=UiText.Get("stocks.up"),Name="up-stock",Enabled=false,Margin=new(10,0,0,0)},"stocks.up");var down=UiText.Localize(new Button{Text=UiText.Get("stocks.down"),Name="down-stock",Enabled=false,Margin=new(10,0,0,0)},"stocks.down");SettingsWindow.StyleButton(up);SettingsWindow.StyleButton(down);
         var batch=UiText.Localize(new LinkLabel{Text=UiText.Get("stocks.batch"),AutoSize=true,Margin=new(16,7,0,0)},"stocks.batch");batch.LinkClicked+=(_,_)=>ShowBatch();
@@ -101,7 +103,22 @@ internal sealed class SettingsForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         buttons.Dock=DockStyle.Fill;buttons.Padding=SettingsWindow.DialogActionPadding;buttons.Margin=Padding.Empty;
         SettingsWindow.StyleButton(save,true);SettingsWindow.StyleButton(cancel);
-        root.Controls.Add(layout,0,0);root.Controls.Add(buttons,0,1);Controls.Add(root);
+        var viewport=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Name="stock-editor-viewport",Margin=Padding.Empty};
+        layout.Dock=DockStyle.Top;layout.AutoSize=true;layout.AutoSizeMode=AutoSizeMode.GrowAndShrink;viewport.Controls.Add(layout);
+        bool fittingViewport=false;
+        void FitViewport() {
+            if(fittingViewport||viewport.IsDisposed)return;fittingViewport=true;
+            try {
+                int width=Math.Max(100,viewport.Width-SystemInformation.VerticalScrollBarWidth);
+                var minimum=new Size(width,Math.Max(0,viewport.ClientSize.Height));
+                if(layout.MinimumSize!=minimum)layout.MinimumSize=minimum;
+                if(layout.MaximumSize.Width!=width)layout.MaximumSize=new(width,0);
+                if(layout.Width!=width)layout.Width=width;
+                if(viewport.AutoScrollMinSize.Height!=layout.Height)viewport.AutoScrollMinSize=new(0,layout.Height);
+            }finally{fittingViewport=false;}
+        }
+        viewport.SizeChanged+=(_,_)=>FitViewport();layout.SizeChanged+=(_,_)=>FitViewport();viewport.HandleCreated+=(_,_)=>FitViewport();
+        root.Controls.Add(viewport,0,0);root.Controls.Add(buttons,0,1);Controls.Add(root);
         AcceptButton = save;
         CancelButton = cancel;
         cancel.CausesValidation=false;
@@ -173,9 +190,16 @@ internal sealed class SettingsForm : Form
     }
     private void FitStockColumns()
     {
+        if(_fittingStockColumns)return;_fittingStockColumns=true;
+        try {
         foreach(var list in new[]{_stocks,_suggestions}) {
             if(list.Columns.Count<3)continue;
-            var minimum=new Size(0,list.Font.Height*2+SystemInformation.HorizontalScrollBarHeight+8);
+            int height=list.Font.Height*2+SystemInformation.HorizontalScrollBarHeight+16;
+            if(list.IsHandleCreated&&list.Items.Count>0) {
+                var first=list.Items[0].Bounds;
+                if(first.Top>=0)height=Math.Max(height,first.Bottom+Math.Max(SystemInformation.HorizontalScrollBarHeight+2,list.Height-list.ClientSize.Height)+4);
+            }
+            var minimum=new Size(0,height);
             if(list.MinimumSize!=minimum)list.MinimumSize=minimum;
             string[] keys=["stocks.market","stocks.market_sh","stocks.market_sz","stocks.market_bj","stocks.market_hk","stocks.market_us","stocks.pending"];
             int market=keys.Max(key=>TextRenderer.MeasureText(UiText.Get(key),list.Font).Width)+Math.Max(12,list.Font.Height);
@@ -183,6 +207,11 @@ internal sealed class SettingsForm : Form
             int width=Math.Max(200,list.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4);
             list.Columns[0].Width=Math.Max(100,width-market-list.Columns[2].Width);
         }
+        if(_selectedStocksPane is {} pane) {
+            var minimum=new Size(0,_stockCount.GetPreferredSize(Size.Empty).Height+_stockCount.Margin.Vertical+_stocks.MinimumSize.Height);
+            if(pane.MinimumSize!=minimum)pane.MinimumSize=minimum;
+        }
+        }finally{_fittingStockColumns=false;}
     }
     private static string MarketTitle(string symbol)=>UiText.Get(symbol.Length>2?symbol[..2] switch {"sh"=>"stocks.market_sh","sz"=>"stocks.market_sz","bj"=>"stocks.market_bj","hk"=>"stocks.market_hk","us"=>"stocks.market_us",_=>"stocks.pending"}:"stocks.pending");
     internal string EditFingerprint=>System.Text.Json.JsonSerializer.Serialize(new {Symbols=StockSymbols,Query=_stockInput.Text,Market=_market.SelectedIndex,ScreenSaver=_screenSaver.Value,Port=_serialPort.Text});
