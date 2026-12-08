@@ -8,6 +8,13 @@
     <string>AIBotBridge</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.yaoyouzhong.aibot.bridge</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh-Hans</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>zh-Hans</string>
+        <string>en</string>
+    </array>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
@@ -30,15 +37,15 @@
         <true/>
     </dict>
     <key>NSAppleEventsUsageDescription</key>
-    <string>AI-bot locates existing Claude Code sessions in Terminal for messages, photos, queued input and interruption requested on your TAB5. It also reads and controls Music or Spotify playback. Explicit lock requests use System Events.</string>
+    <string>AI-bot 按你在 TAB5 上的请求查找 Terminal 中已有的 Claude Code 会话，用于消息、照片、排队输入和中断；也会读取并控制 Music 或 Spotify 播放。明确的锁屏请求使用 System Events。</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>AI-bot connects to your paired clock and provides authenticated Wi-Fi fallback on your local network.</string>
+    <string>AI-bot 连接已配对的时钟，并在本地网络提供经过认证的 Wi-Fi 回退连接。</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>AI-bot connects to your USB-paired TAB5 to exchange authenticated display data and device requests over Bluetooth.</string>
+    <string>AI-bot 通过蓝牙连接经 USB 配对的 TAB5，交换经过认证的显示数据和设备请求。</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>AI-bot transcribes audio locally after you start a TAB5 voice session. You can review the transcript before sending or inserting it.</string>
+    <string>仅在你启动 TAB5 语音会话后，AI-bot 才会在本机转写音频。发送或插入前，你可以先检查转写内容。</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>AI-bot uses the selected Mac microphone only when you start a TAB5 voice session that uses it.</string>
+    <string>只有启动使用 Mac 麦克风的 TAB5 语音会话时，AI-bot 才使用所选麦克风。</string>
     <key>NSLocationUsageDescription</key>
     <string>启用自动定位天气后，AI-bot 使用电脑的大致位置查询所选的 Open-Meteo 或和风天气，并显示到已配对的 TAB5；不保存精确位置。</string>
     <key>NSLocationWhenInUseUsageDescription</key>

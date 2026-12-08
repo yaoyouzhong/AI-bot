@@ -96,7 +96,7 @@ begin
         if WizardForm.Visible and (BridgeTickCount - Started >= 1500) then begin
           if not ShowingWait then begin
             if BridgeWaitingPage = nil then
-              BridgeWaitingPage := CreateOutputMarqueeProgressPage('正在等待 AI-bot 退出', '');
+              BridgeWaitingPage := CreateOutputMarqueeProgressPage(CustomMessage('WaitingForBridge'), '');
             BridgeWaitingPage.Show;
             ShowingWait := True;
           end;

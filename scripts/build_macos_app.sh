@@ -33,6 +33,8 @@ mkdir -p "$contents/Resources"
 resource_bundle="$bin_path/AIBotBridge_AIBotBridge.bundle"
 test -d "$resource_bundle" || { echo "Missing desktop UI resource bundle" >&2; exit 1; }
 cp -R "$resource_bundle" "$contents/Resources/"
+# System permission purposes belong to Bundle.main, outside the SwiftPM UI bundle.
+python3 "$repo_root/scripts/stage_macos_bundle_localizations.py" "$app_root"
 python3 "$repo_root/scripts/build_macos_app_icon.py" "$contents/Resources/AppIcon.icns"
 install -m 644 "$repo_root/LICENSE" "$repo_root/THIRD_PARTY_NOTICES.md" "$repo_root/docs/MAC-TAB5-CANDIDATE.md" "$contents/Resources/"
 mkdir -p "$contents/Resources/licenses/MMKV" "$contents/Resources/licenses/SwiftTerm"
