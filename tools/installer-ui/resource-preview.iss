@@ -21,7 +21,7 @@ UsePreviousAppDir=no
 UsePreviousLanguage=no
 LanguageDetectionMethod=none
 ShowLanguageDialog=yes
-#include "{#ProjectRoot}\windows-app\installer\language_selection.iss"
+#include ProjectRoot + "\windows-app\installer\language_selection.iss"
 
 [Code]
 var Report: TStringList; OutputDirectory: String; Failed: Boolean;
@@ -104,6 +104,28 @@ begin
   CheckLabel(Page.MsgLabel, Name + '.body');
   Capture(Name);
 end;
+procedure ShowFinished(Name, Title, Body: String);
+begin
+  WizardForm.OuterNotebook.ActivePage := WizardForm.FinishedPage;
+  WizardForm.MainPanel.Visible := False; WizardForm.BackButton.Visible := False;
+  WizardForm.CancelButton.Visible := False;
+  WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish);
+  WizardForm.YesRadio.Visible := False; WizardForm.NoRadio.Visible := False;
+  WizardForm.FinishedHeadingLabel.Caption := Title; WizardForm.FinishedLabel.Caption := Body;
+  CheckLabel(WizardForm.FinishedHeadingLabel,Name + '.title');CheckLabel(WizardForm.FinishedLabel,Name + '.body');
+  Capture(Name);
+  WizardForm.CancelButton.Visible := True;WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+end;
+procedure ShowStatus(Key: String);
+begin
+  WizardForm.OuterNotebook.ActivePage := WizardForm.InnerPage;
+  WizardForm.InnerNotebook.ActivePage := WizardForm.InstallingPage;
+  WizardForm.MainPanel.Visible := True;WizardForm.BackButton.Visible := False;
+  WizardForm.PageNameLabel.Caption := SetupMessage(msgWizardInstalling);
+  WizardForm.PageDescriptionLabel.Caption := SetupMessage(msgInstallingLabel);
+  WizardForm.StatusLabel.Caption := CustomMessage(Key);WizardForm.FilenameLabel.Caption := '';
+  CheckLabel(WizardForm.StatusLabel,'status.' + Key);Capture('status-' + Key);
+end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin Result := False; end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -133,8 +155,10 @@ begin
     CheckLabel(WizardForm.LicenseLabel1, 'license.body');Capture('license');
     ShowMessagePage('dependencies',CustomMessage('DependencyTitle'),CustomMessage('DependencySubtitle'),
       CustomMessage('DesktopMissing') + #13#10#13#10 + CustomMessage('WebViewMissing') + #13#10#13#10 + CustomMessage('DependencyConsent'));
-    ShowMessagePage('unlock-incomplete',CustomMessage('UnlockIncompleteTitle'),SetupMessage(msgInformationTitle),CustomMessage('UnlockIncompleteBody'));
-    ShowMessagePage('failure',CustomMessage('DownloadTitle'),SetupMessage(msgErrorTitle),CustomMessage('DesktopHashFailed') + #13#10#13#10 + CustomMessage('DirectoryCheckFailed'));
+    ShowFinished('finished',SetupMessage(msgFinishedHeadingLabel),SetupMessage(msgFinishedLabel));
+    ShowFinished('unlock-incomplete',CustomMessage('UnlockIncompleteTitle'),CustomMessage('UnlockIncompleteBody'));
+    ShowStatus('ConfiguringUnlock');ShowStatus('InstallingDesktop');ShowStatus('InstallingWebView');
+    ShowMessagePage('failure',CustomMessage('DownloadTitle'),CustomMessage('DownloadSubtitle'),CustomMessage('DesktopHashFailed') + #13#10#13#10 + CustomMessage('DirectoryCheckFailed'));
     ShowMessagePage('uninstall-resources',SetupMessage(msgUninstallAppTitle),SetupMessage(msgConfirmTitle),
       FmtMessage(SetupMessage(msgConfirmUninstall),['AI-bot']) + #13#10#13#10 + SetupMessage(msgUninstallStatusLabel) + #13#10#13#10 + FmtMessage(SetupMessage(msgUninstalledAll),['AI-bot']));
     except Fail(GetExceptionMessage); end;

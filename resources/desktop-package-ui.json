@@ -577,7 +577,7 @@
     },
     "ConfiguringUnlock": {
       "zh-CN": "正在默认配置电脑解锁，请完成 Windows 管理员确认…",
-      "en": "Configuring computer unlock. Complete the Windows administrator prompt…"
+      "en": "Setting up unlock; respond to the Windows admin prompt…"
     },
     "RestartBridgeFailed": {
       "zh-CN": "AI-bot 已安装。请从开始菜单重新启动 AI-bot。",
@@ -609,7 +609,7 @@
     },
     "InstallingDesktop": {
       "zh-CN": "正在安装 .NET 8 桌面运行时，请处理 Windows 权限提示…",
-      "en": "Installing .NET 8 Desktop Runtime. Respond to the Windows permission prompt…"
+      "en": "Installing .NET 8 Desktop Runtime; check the Windows prompt…"
     },
     "DesktopStartFailed": {
       "zh-CN": ".NET 安装未能启动或管理员许可已取消。请允许安装，或联系管理员后重试。",
@@ -621,7 +621,7 @@
     },
     "InstallingWebView": {
       "zh-CN": "正在从微软下载并安装 WebView2，请保持联网…",
-      "en": "Downloading and installing WebView2 from Microsoft. Stay connected…"
+      "en": "Installing WebView2 from Microsoft; keep internet connected…"
     },
     "WebViewStartFailed": {
       "zh-CN": "无法启动 WebView2 安装，请检查系统权限后重试。",
