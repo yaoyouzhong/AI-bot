@@ -38,6 +38,14 @@ static async Task Main(string[] args) {
   Check(english.Length==10&&!english.Any(r=>(int)r.Kind is 4 or 7 or 8)&&english.All(r=>ReferenceEquals(all[(int)r.Kind-1],r)),"Resource filtering changed content");
   Check(all.All(r=>DeviceDisplayLanguage.IncludeResource((int)r.Kind,null))&&all.All(r=>DeviceDisplayLanguage.IncludeResource((int)r.Kind,"zh-CN")),"Old/Chinese resource compatibility");
   Check(232*24*2+190*30*2+100*30*2==28536,"Incremental resource budget");
+  using(var stream=typeof(Program).Assembly.GetManifestResourceStream("AIBotBridge.DeviceDisplayAscii")!){using var memory=new MemoryStream();stream.CopyTo(memory);var canonical=PinnedAsciiResource.CanonicalBytes(memory.ToArray());
+    Check(PinnedAsciiResource.IsPinned(canonical),"Canonical font identity changed");
+    var crlf=System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(canonical).Replace("\n","\r\n",StringComparison.Ordinal));
+    Check(crlf.Length==canonical.Length+1&&PinnedAsciiResource.IsPinned(crlf),"Windows CRLF checkout rejected");
+    var changed=(byte[])canonical.Clone();changed[changed.Length/2]^=1;Check(!PinnedAsciiResource.IsPinned(changed),"Changed font data accepted");
+    var extra=canonical.Concat(new byte[]{32}).ToArray();Check(!PinnedAsciiResource.IsPinned(extra),"Unexpected resource bytes accepted");
+    Console.WriteLine("DEVICE_FONT_IDENTITY_OK canonical_LF_and_Windows_CRLF pinned_sha256_and_285_glyphs; changes_rejected");
+  }
   var glyphLines=File.ReadAllLines(args[0]);int glyphs=0;
   foreach(var line in glyphLines){var p=line.Split(' ');int font=int.Parse(p[0]),code=int.Parse(p[1]),width=int.Parse(p[2]),height=int.Parse(p[3]);var bits=Convert.FromHexString(p[4]);var raster=DeviceAscii.Raster(((char)code).ToString(),font,0xC618);Check(DeviceAscii.Width(((char)code).ToString(),font)==width&&raster.Length==width*height,"Glyph dimensions");for(int i=0;i<raster.Length;i++)Check(raster[i]==((bits[i/8]&(1<<(i%8)))!=0?0xC618:0),"Firmware glyph pixels differ");glyphs++;}
   Check(glyphs==285,"Missing glyphs");
