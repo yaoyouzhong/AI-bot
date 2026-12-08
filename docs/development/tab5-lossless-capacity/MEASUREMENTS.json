@@ -1,0 +1,38 @@
+{
+  "baselineAppBytes": 7205168,
+  "optimizedAppBytes": 7114112,
+  "savedAppBytes": 91056,
+  "otaSlotBytes": 7208960,
+  "freeBytes": 94848,
+  "minimumFreeBytes": 65536,
+  "gatePassed": true,
+  "extraFreeAboveGate": 29312,
+  "applicationSha256": "3cc8616f2f3045e4f7f072556045166cfe61551dd46c33fdc9a4a71d59e3a3cd",
+  "onlyChangedMainInputs": [
+    "tab5_pinyin_dict.inc",
+    "tab5_ui_outline.zlib"
+  ],
+  "unchangedCodeAndPartitionChecks": true,
+  "uiRawSha256": "e8490e7da8dad53702d70b26dd693bd44766648c9c119aad0cad90778008a3a4",
+  "pinyinTrial": {
+    "oldBytes": 701111,
+    "newBytes": 637183,
+    "savedBytes": 63928,
+    "rawBytes": 1293559,
+    "rawSha256": "f857f7ccdf1aa5da59d69859b37d25bb26b9b1763e46bb7f5f82cf5e2d99d93d",
+    "oldSha256": "6b2544fa47b7b061463f5fb3aa352e10c3f85d23adc747c9e2b9641a13444146",
+    "newSha256": "5359024284068926474b148410a4202c4a081e2bebf6ef079f9b8b3238264539",
+    "seconds": 1.7211120128631592
+  },
+  "pinyinNative": {
+    "baselineLog": "PINYIN_NATIVE_EQUIVALENCE_OK rows=55365 raw=1293559 queries=204754 immutable_allocations=12",
+    "optimizedLog": "PINYIN_NATIVE_EQUIVALENCE_OK rows=55365 raw=1293559 queries=204754 immutable_allocations=12",
+    "queryResultBytes": 64489328,
+    "queryResultsSha256": "7f8f6fa57344fb0aa89e399131ea5b67ba6e59c0918deb0c74ca3b9b8f943c5a",
+    "allResultsByteEqual": true,
+    "actualRomDecoderExecuted": false,
+    "hostDecoder": "Original project native zlib uncompress2 shim, existing tinfl contract"
+  },
+  "actualDeviceStartupVerified": false,
+  "fullBilingualImplemented": false
+}
