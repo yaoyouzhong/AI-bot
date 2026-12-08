@@ -284,7 +284,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
     private T DeviceWindow<T>(RegisteredDevice d,T form,string title,string? titleKey=null) where T:Form {
         form.Text=$"{d.Name} · {title}";
-        if(titleKey is not null){var store=_devices;UiText.Bind(form,window=>window.Text=(store.Snapshot.Devices.FirstOrDefault(item=>item.Id==d.Id)?.Name??d.Name)+" · "+UiText.Get(titleKey));}
+        if(titleKey is not null){var store=_devices;UiText.DeviceTitle(form,()=>store.Snapshot.Devices.FirstOrDefault(item=>item.Id==d.Id)?.Name??d.Name,titleKey);}
         if(!_deviceWindows.TryGetValue(d.Id,out var forms))_deviceWindows[d.Id]=forms=[];forms.Add(form);form.FormClosed+=(_,_)=>forms.Remove(form);return form;
     }
     private async void HandleDeviceAction(string id,string action) {
@@ -316,15 +316,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if(_panels.Activate(panelKey)){if(action=="upgrade-tab5")_tab5Form?.ShowUpgrade();return;}
             switch(action) {
                 case "gallery-browser":
-                    using(var form=DeviceWindow(d,new GalleryBrowserForm(),"屏保图库"))await ShowPanelAsync(panelKey,form);
+                    using(var form=DeviceWindow(d,new GalleryBrowserForm(),UiText.Get("gallery.browser"),"gallery.browser"))await ShowPanelAsync(panelKey,form);
                     RefreshUpdateEntry();break;
                 case "tab5-display":
                     if(_tab5 is null)throw new InvalidOperationException("TAB5 连接服务未启动。");
-                    using(var form=DeviceWindow(d,new Tab5DisplaySettingsForm(_tab5.DisplaySettingsAsync),"显示设置"))await ShowPanelAsync(panelKey,form);break;
+                    using(var form=DeviceWindow(d,new Tab5DisplaySettingsForm(_tab5.DisplaySettingsAsync),UiText.Get("display.title"),"display.title"))await ShowPanelAsync(panelKey,form);break;
                 case "task-pins":
                     using(var form=DeviceWindow(d,new Tab5TaskPinsForm(),UiText.Get("pins.title"),"pins.title"))await ShowPanelAsync(panelKey,form);break;
                 case "computer-control":
-                    using(var form=DeviceWindow(d,new ComputerControlForm(),"电脑控制"))await ShowPanelAsync(panelKey,form);break;
+                    using(var form=DeviceWindow(d,new ComputerControlForm(),UiText.Get("computer.title"),"computer.title"))await ShowPanelAsync(panelKey,form);break;
                 case "agenda":
                     using(var form=DeviceWindow(d,new AgendaForm(),UiText.Get("agenda.title"),"agenda.title"))await ShowPanelAsync(panelKey,form);break;
                 case "data":
@@ -341,7 +341,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "legacy-settings":
                     using(var form=DeviceWindow(d,new LegacyDeviceSettingsForm(_serial,d.ConnectionMode,
                          ()=>_services.View(_devices.Snapshot.Devices.Single(x=>x.Id==d.Id)),
-                         ()=>HandleDeviceAction(d.Id,"reset")),"连接设置"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){
+                         ()=>HandleDeviceAction(d.Id,"reset")),UiText.Get("connection.title"),"connection.title"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){
                         var previous=_devices.Snapshot;
                         var updated=previous.Devices.Single(x=>x.Id==d.Id) with {ConnectionMode=form.SelectedMode};
                         var candidate=previous with {Devices=previous.Devices.Select(x=>x.Id==d.Id?updated:x).ToArray()};
@@ -355,7 +355,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     using(var form=DeviceWindow(d,new CycleSettingsForm(_serial,policy=>{
                         _selectedMode=policy.SelectedMode;_automaticScreenSaver=false;_temporaryWakeUntil=null;
                         _cycleStartedAt=DateTimeOffset.UtcNow.ToUnixTimeSeconds();PublishDisplayPolicy();_serial.SendDisplayMode(policy.SelectedMode);_=UpdateDemandAsync();
-                    }),"显示设置"))await ShowPanelAsync(panelKey,form);break;
+                     }),UiText.Get("display.title"),"display.title"))await ShowPanelAsync(panelKey,form);break;
                 case "mirror":
                     if(d.Kind==HardwareKind.Tab5) {
                         if(_tab5 is null)throw new InvalidOperationException("设备未连接到桥接服务。");
@@ -365,7 +365,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     if(_mirror is null||_mirror.IsDisposed)_mirror=DeviceWindow(d,new MirrorForm(_runtime.Capture,()=>_selectedMode,Mode,_serial.SendBrightness,()=>Task.Run(_serial.ReadDeviceInfo)),"设备镜像");_mirror.ShowAtTray();break;
                 case "appearance": await ShowAppearanceAsync(d);break;
                 case "pet-gallery":
-                    if(_petGallery is null||_petGallery.IsDisposed)_petGallery=DeviceWindow(d,new PetGalleryForm(mode=>Mode(mode)),"桌宠素材");PresentPanel(panelKey,_petGallery);break;
+                    if(_petGallery is null||_petGallery.IsDisposed)_petGallery=DeviceWindow(d,new PetGalleryForm(mode=>Mode(mode)),UiText.Get("petgallery.assets"),"petgallery.assets");PresentPanel(panelKey,_petGallery);break;
                 case "flash": using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity),"手动刷机"))await ShowPanelAsync(panelKey,form);break;
                 case "info": await ManageDeviceAsync(false);break;
                 case "reset": await ManageDeviceAsync(true);break;
@@ -379,7 +379,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             value=>MigratedWeather.WeatherMonitor.Animation=value,owner=>ImportPet(owner),
             owner=>PetAnimationStore.Shared.RestoreDefault(owner),owner=>{
                 HandleDeviceAction(device.Id,"pet-gallery");
-            }),"外观设置");await ShowPanelAsync("device:"+device.Id+":appearance",form);
+            }),UiText.Get("appearance.title"),"appearance.title");await ShowPanelAsync("device:"+device.Id+":appearance",form);
     }
 
     private async void HandleMenuAction(string action)

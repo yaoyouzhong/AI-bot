@@ -15,6 +15,8 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
     private readonly Form[] _forms;
     private readonly IntPtr[] _handles;
     private readonly string[] _drafts;
+    private readonly (Form Form,string Key)[] _captions;
+    private const string DeviceName="设备 Device {0}{1}";
     private readonly OfflineComponent _component=new();
     private readonly UpdateService _updates;
     private readonly GalleryBrowserForm _browser,_emptyBrowser;
@@ -47,6 +49,8 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
         var catalog=_updates.CheckAsync(CancellationToken.None);while(!catalog.IsCompleted){Application.DoEvents();Thread.Sleep(10);}catalog.GetAwaiter().GetResult();
         var gallery=new GalleryPackForm(_updates,_=>_actions++,()=>{_actions++;return null;});
         _forms=[computer,pin,wifi,history,display,cycle,connection,pets,_browser,gallery,_emptyBrowser];
+        _captions=[(computer,"computer.title"),(display,"display.title"),(cycle,"display.title"),(connection,"connection.title"),(pets,"petgallery.assets"),(_browser,"gallery.browser"),(_emptyBrowser,"gallery.browser")];
+        foreach(var (form,key) in _captions)UiText.DeviceTitle(form,()=>DeviceName,key);
         foreach(var form in _forms){form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();}
         var limit=DateTime.UtcNow.AddSeconds(15);
         while((_browser.PendingLoads>0||_browser.SelectedWorkId is null||_emptyBrowser.PendingLoads>0||_emptyBrowser.SelectedWorkId is null)&&DateTime.UtcNow<limit){Application.DoEvents();Thread.Sleep(10);}
@@ -66,6 +70,7 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
     private static string Draft(Form form)=>System.Text.Json.JsonSerializer.Serialize(Children(form).Select(c=>c switch{TextBox t when !t.ReadOnly=>"text:"+t.Text,ComboBox p=>"option:"+p.SelectedIndex,CheckBox b=>"check:"+b.Checked,NumericUpDown n=>"number:"+n.Value,ListView list=>"list:"+string.Join(",",list.Items.Cast<ListViewItem>().Select(i=>i.Tag+":"+i.Checked)),_=>null}).Where(x=>x is not null));
     private static void Require(bool value,string message){if(!value)throw new InvalidOperationException("Remaining UI: "+message);}
     internal void Check(){
+        Require(_captions.All(item=>item.Form.Text==DeviceName+" · "+UiText.Get(item.Key)),"Actual device-window caption changed the device name or missed its language");
         Require(_forms.Select((f,i)=>f.Handle==_handles[i]&&Draft(f)==_drafts[i]).All(v=>v),"Locale changed a window/control draft or selection");
         Require(_actions==0&&_component.Actions==0&&_component.Reads==_reads&&_exchanges==_initialExchanges&&_brightnessReads==_initialBrightness,"Locale invoked a component/device/network/installation action or reread");
         Require(_emptyReader.Bodies["简介"].Text==UiText.Get("gallery.no_introduction"),"Missing-introduction interface hint did not follow the language");

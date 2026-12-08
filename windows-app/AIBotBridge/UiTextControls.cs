@@ -2,6 +2,7 @@ namespace AIBotBridge;
 
 internal static partial class UiText
 {
+    internal static void DeviceTitle(Form window,Func<string> deviceName,string key)=>Bind(window,target=>target.Text=deviceName()+" · "+Get(key));
     internal static void SetText(Control control, Value value) => SetText(control, value.Key, value.Arguments);
     // Explicit app-owned text only. No discovery by control text or content lookup.
     internal static T Localize<T>(T control, string key, params object?[] arguments) where T : Control
