@@ -153,7 +153,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
             connect.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 12), connect.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -12),
             connect.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor, constant: -16)
         ])
-        emptyDevices.headingKey("desktop.connect_your_first_device",subtitle:UiText.get("desktop.connect_a_tab5_or_esp8266_display_with_a_usb_data_cable"))
+        emptyDevices.headingKey("desktop.connect_your_first_device",subtitleKey:"desktop.connect_a_tab5_or_esp8266_display_with_a_usb_data_cable")
         let emptyAdd = NSButton(title:UiText.get("desktop.add_device"),target:self,action:#selector(addDevice))
         UiText.bind(emptyAdd) { $0.title = UiText.get("desktop.add_device") }; emptyDevices.add(emptyAdd)
         for (id, page) in [("tab5-overview", overview), ("esp8266-overview", smallScreen), ("empty-devices",emptyDevices)] {

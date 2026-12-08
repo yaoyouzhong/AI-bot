@@ -32,9 +32,10 @@ final class MacBridgeSettingsPage: NSScrollView {
         add(MacBridgeSettingsStyle.label(title, size: 23, weight: .semibold))
         if !subtitle.isEmpty { add(MacBridgeSettingsStyle.note(subtitle)) }
     }
-    func headingKey(_ key: String) {
+    func headingKey(_ key: String, subtitleKey: String? = nil) {
         let label = MacBridgeSettingsStyle.label(UiText.get(key), size: 23, weight: .semibold)
         UiText.bind(label) { $0.stringValue = UiText.get(key) }; add(label)
+        if let subtitleKey { add(MacBridgeSettingsStyle.noteKey(subtitleKey)) }
     }
 
     func section(_ title: String) {
