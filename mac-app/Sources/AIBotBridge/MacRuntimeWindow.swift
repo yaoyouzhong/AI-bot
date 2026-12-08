@@ -41,7 +41,7 @@ final class MacRuntimeWindow: NSWindowController {
         let specs = [("runtime.interval_mac",options.interval),("runtime.slow_mac",options.slow),("runtime.cpu_mac",options.cpu),("runtime.memory_mac",options.memory),("runtime.sustained_mac",options.sustained)]
         let fields = specs.map { NSTextField(string:String($0.1)) }
         let grid = NSGridView(views:zip(specs,fields).map { [MacBridgeSettingsStyle.label(UiText.text($0.0.0)),$0.1] }); grid.rowSpacing = 12; grid.columnSpacing = 20; settings.add(grid)
-        for field in fields { field.widthAnchor.constraint(equalToConstant:110).isActive = true }
+        for (index,field) in fields.enumerated() { field.identifier = .init("runtime-setting-"+String(index));field.widthAnchor.constraint(equalToConstant:110).isActive = true }
         settings.add(MacBridgeSettingsStyle.note(UiText.text("runtime.speed_note_mac")))
         let device = MacBridgeSettingsPage(), deviceReadout = MacBridgeSettingsStyle.label(deviceCapture())
         device.heading(UiText.text("runtime.device"),subtitle:UiText.text("runtime.device_note"))

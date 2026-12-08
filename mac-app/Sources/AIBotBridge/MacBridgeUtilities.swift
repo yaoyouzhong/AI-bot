@@ -109,7 +109,7 @@ final class MacNotificationWindow: NSWindowController {
         do {
             let value = try service.file.read()
             for (name, selected) in zip(["notice.completion", "notice.attention", "notice.quota", "notice.health", "notice.sound", "notice.quiet"], [value.completion,value.attention,value.quota,value.health,value.sound,value.quiet]) {
-                let box = UiText.checkbox(name); box.state = selected ? .on : .off; boxes.append(box)
+                let box = UiText.checkbox(name); box.identifier = .init(name); box.state = selected ? .on : .off; boxes.append(box)
             }
             let toggles = NSGridView(views:[Array(boxes.prefix(3)),Array(boxes[3..<5]) + [NSView()]])
             toggles.columnSpacing = 24; toggles.rowSpacing = 12; page.add(toggles)

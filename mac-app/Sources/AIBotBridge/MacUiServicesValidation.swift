@@ -10,7 +10,7 @@ import AppKit
     private let notifications: MacNotificationWindow, runtime: MacRuntimeWindow
     private let updates: MacUpdateWindow
     private let fingerprints: [String], preferences: NSDictionary, files: [String:Data]
-    private let backupChoice: NSButton, updateTable: MacSettingsTable, updateRow: Int
+    private let backupChoice: NSButton, notificationChoice: NSButton, notificationState: NSControl.StateValue, updateTable: MacSettingsTable, updateRow: Int
     private static func descendants(_ view:NSView) -> [NSView] { [view]+view.subviews.flatMap(descendants) }
     private static func files(_ root:URL) throws -> [String:Data] {
         var result: [String:Data] = [:]
@@ -24,6 +24,8 @@ import AppKit
         try FileManager.default.createDirectory(at:profileRoot,withIntermediateDirectories:true)
         let suiteName="AI-bot-service-ui-"+UUID().uuidString; suite=suiteName
         let defaults=UserDefaults(suiteName:suiteName)!;self.defaults=defaults
+        var ready=false
+        defer { if !ready { defaults.removePersistentDomain(forName:suiteName) } }
         let counters=Counters();self.counters=counters
         let store=MacDataStore(defaults:defaults)
         let accountService=MacDomesticQuotaService(store:store,defaults:defaults,
@@ -42,27 +44,41 @@ import AppKit
         let controllers: [NSWindowController]=[account,notifications,runtime,backup,updates];self.controllers=controllers
         let windows=try controllers.map { guard let window=$0.window else { throw MacTab5Error.unavailable };return window }
         self.windows=windows
+        defer { if !ready { windows.forEach { $0.close() } } }
         let contents=try windows.map { guard let content=$0.contentView else { throw MacTab5Error.unavailable };return content }
         self.contents=contents
         for window in windows { window.appearance=NSAppearance(named:.aqua);window.setFrameOrigin(NSPoint(x:-20000,y:-20000));window.orderFront(nil) }
+        if let tabs=Self.descendants(contents[2]).compactMap({ $0 as? MacBridgeSettingsTabs }).first { tabs.select(1) }
+        contents.forEach { $0.layoutSubtreeIfNeeded() }
         for field in Self.descendants(contents[0]).compactMap({ $0 as? NSTextField }).filter({ ["account-api-key","account-secret","account-package"].contains($0.identifier?.rawValue ?? "") }) { field.stringValue="草稿 Draft {0}{1}" }
-        guard let option=Self.descendants(contents[1]).compactMap({ $0 as? NSButton }).first(where:{ $0.accessibilityRole() == .checkBox }),
-              let number=Self.descendants(contents[2]).compactMap({ $0 as? NSTextField }).first(where:{ $0.isEditable }),
-              let choice=Self.descendants(contents[3]).compactMap({ $0 as? NSButton }).first(where:{ $0.identifier?.rawValue == "backup-field-display_mode" }),
-              let table=Self.descendants(contents[4]).compactMap({ $0 as? MacSettingsTable }).first else { throw MacTab5LocalError.invalid("Actual service editor control missing") }
+        func missing(_ name:String) -> Error {
+            // Retain a synthetic-only render and identifiers if an AppKit subtree changes.
+            for (index,content) in contents.enumerated() { try? MacTab5UIValidation.render(content,to:output.appendingPathComponent("missing-service-\(index).png")) }
+            let inventory=contents.enumerated().map { index,view in "\(index):"+Self.descendants(view).compactMap { $0.identifier?.rawValue }.joined(separator:",") }.joined(separator:";")
+            return MacTab5LocalError.invalid("Actual service editor control missing: "+name+"; "+inventory)
+        }
+        guard let option=Self.descendants(contents[1]).compactMap({ $0 as? NSButton }).first(where:{ $0.identifier?.rawValue == "notice.completion" }) else { throw missing("notification completion") }
+        guard let number=Self.descendants(contents[2]).compactMap({ $0 as? NSTextField }).first(where:{ $0.identifier?.rawValue == "runtime-setting-0" }) else { throw missing("runtime interval") }
+        guard let choice=Self.descendants(contents[3]).compactMap({ $0 as? NSButton }).first(where:{ $0.identifier?.rawValue == "backup-field-display_mode" }) else { throw missing("backup display mode") }
+        guard let table=Self.descendants(contents[4]).compactMap({ $0 as? MacSettingsTable }).first else { throw missing("update table") }
         option.state=option.state == .on ? .off:.on;number.stringValue="45";choice.state = .on
+        notificationChoice=option;notificationState=option.state
         backupChoice=choice;updateTable=table;table.select(1);updateRow=table.selectedRow
         fingerprints=contents.map(MacSettingsDraft.editableValues)
         preferences=NSDictionary(dictionary:defaults.persistentDomain(forName:suiteName) ?? [:]);files=try Self.files(profileRoot)
         try check()
+        ready=true
     }
     func check() throws {
         guard controllers.enumerated().allSatisfy({ $0.element.window === windows[$0.offset] && windows[$0.offset].contentView === contents[$0.offset] }),
               contents.map(MacSettingsDraft.editableValues)==fingerprints,
               notifications.hasUnsavedChanges,runtime.hasUnsavedChanges,
-              backupChoice.state == .on,updateTable.selectedRow == updateRow,
+              backupChoice.state == .on,notificationChoice.state == notificationState,updateTable.selectedRow == updateRow,
               NSDictionary(dictionary:defaults.persistentDomain(forName:suite) ?? [:]).isEqual(preferences),try Self.files(root)==files,counters.actions==0
-        else { throw MacTab5LocalError.invalid("Locale changed actual service identity/draft/options/selection/storage or invoked an action") }
+        else {
+            try? capture("failed-services")
+            throw MacTab5LocalError.invalid("Locale changed actual service identity/draft/options/selection/storage or invoked an action; notificationDirty=\(notifications.hasUnsavedChanges),runtimeDirty=\(runtime.hasUnsavedChanges),updateRow=\(updateTable.selectedRow)/\(updateRow),actions=\(counters.actions)")
+        }
     }
     func capture(_ prefix:String) throws {
         for (index,content) in contents.enumerated() {
