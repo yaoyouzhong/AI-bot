@@ -12,7 +12,7 @@ final class DesktopUiLanguageTests: XCTestCase {
         XCTAssertTrue(UiText.formatted("devices.remove_confirm", language: "en", arguments: [content]).contains(content))
     }
 
-    @MainActor func testSaveAppliesImmediatelyWithoutReplacingDraftAndPersists() throws {
+    @MainActor func testSelectionAppliesImmediatelyWithoutReplacingDraftAndPersists() throws {
         _ = NSApplication.shared
         let suite = "AI-bot-ui-language-test-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -22,9 +22,9 @@ final class DesktopUiLanguageTests: XCTestCase {
         let control = MacUiLanguageControl(defaults: defaults)
         let draft = NSTextField(string: "保存 / current conversation {1}")
         let original = draft.stringValue
-        control.selector.selectItem(at: 1); control.saveLanguage()
+        control.selector.selectItem(at: 1); control.selector.sendAction(control.selector.action, to: control.selector.target)
         XCTAssertEqual(UiText.language, "en")
-        XCTAssertEqual(control.receipt.stringValue, "Saved. Interface language updated.")
+        XCTAssertTrue(control.receipt.isHidden)
         XCTAssertEqual(UserDefaults(suiteName: suite)?.string(forKey: UiText.settingKey), "en")
         XCTAssertEqual(defaults.string(forKey: "untouched"), "原曲目 / music")
         XCTAssertEqual(draft.stringValue, original)

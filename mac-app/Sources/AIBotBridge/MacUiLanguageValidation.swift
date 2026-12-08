@@ -45,7 +45,7 @@ enum MacUiLanguageValidation {
             try data.write(to: output.appendingPathComponent(name + ".png"))
         }
         try capture("zh-device-center")
-        language.selector.selectItem(at: 1); language.saveLanguage()
+        language.selector.selectItem(at: 1); language.selector.sendAction(language.selector.action, to: language.selector.target)
         guard UiText.language == "en", window.title == "AI-bot · Device Center",
               pages.selectedTabViewItem === selected, draft.stringValue == original,
               editor.window === editorWindow, editorWindow.contentView === editorContent, editorWindow.windowNumber == editorNumber, editor.hasUnsavedChanges,
@@ -53,13 +53,13 @@ enum MacUiLanguageValidation {
               defaults.string(forKey: UiText.settingKey) == "en", menu.items.first?.title == "Device Center"
         else { throw MacTab5LocalError.invalid("Immediate UI language switch or content preservation failed") }
         try capture("en-device-center")
-        language.selector.selectItem(at: 0); language.saveLanguage()
+        language.selector.selectItem(at: 0); language.selector.sendAction(language.selector.action, to: language.selector.target)
         guard window.title == "AI-bot · 设备中心", draft.stringValue == original else { throw MacTab5Error.invalidPacket }
         guard editor.window === editorWindow, editorWindow.contentView === editorContent, editorWindow.windowNumber == editorNumber, editor.hasUnsavedChanges,
               descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               let cancel = descendants(editorContent).compactMap({ $0 as? NSButton }).first(where: { $0.keyEquivalent == "\u{1b}" }) else { throw MacTab5Error.invalidPacket }
         cancel.performClick(nil)
         guard cancelled, !editorWindow.isVisible, try birthdayStore.file.read() == birthdaysBefore else { throw MacTab5LocalError.invalid("Cancelling the real editor changed its store") }
-        print("DESKTOP_UI_NATIVE_OK immediate_save persistence real_editor_identity_body_dirty_cancel_unchanged_store menu current_page")
+        print("DESKTOP_UI_NATIVE_OK immediate_selection persistence real_editor_identity_body_dirty_cancel_unchanged_store menu current_page")
     }
 }

@@ -9,25 +9,28 @@ final class MacUiLanguageControl: NSStackView {
         super.init(frame: .zero)
         identifier = .init("ui-language"); orientation = .vertical; alignment = .leading; spacing = 8
         let title = MacBridgeSettingsStyle.note(UiText.get("language.title"))
-        addArrangedSubview(title)
         UiText.bind(title) { $0.stringValue = UiText.get("language.title") }
         selector.identifier = .init("ui-language-choice")
         selector.addItems(withTitles: ["简体中文", "English"])
         selector.selectItem(at: UiText.normalize(defaults.string(forKey: UiText.settingKey)) == "en" ? 1 : 0)
-        addArrangedSubview(selector)
-        let save = NSButton(title: UiText.get("language.save"), target: self, action: #selector(saveLanguage))
-        save.identifier = .init("ui-language-save"); save.bezelStyle = .rounded
-        UiText.bind(save) { $0.title = UiText.get("language.save") }
-        addArrangedSubview(save); addArrangedSubview(receipt)
+        selector.target = self; selector.action = #selector(changeLanguage)
+        selector.widthAnchor.constraint(equalToConstant: 220).isActive = true
+        let row = MacBridgeSettingsStyle.row([title, selector])
+        addArrangedSubview(row); addArrangedSubview(receipt); receipt.isHidden = true
+        UiText.bind(selector) { $0.setAccessibilityLabel(UiText.get("language.title")); $0.selectItem(at: UiText.language == "en" ? 1 : 0) }
         for view in arrangedSubviews { view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor).isActive = true }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    @objc func saveLanguage() {
+    @objc func changeLanguage() {
         let selected = selector.indexOfSelectedItem == 1 ? "en" : "zh-CN"
-        let saved = Self.persist(selected, defaults: defaults)
-        if saved { UiText.apply(selected) }
-        UiText.bind(receipt) { $0.stringValue = UiText.get(saved ? "language.saved" : "language.save_failed") }
-        receipt.textColor = saved ? .systemGreen : .systemRed
+        guard selected != UiText.language else { receipt.isHidden = true; return }
+        if Self.persist(selected, defaults: defaults) {
+            receipt.isHidden = true; UiText.apply(selected)
+        } else {
+            selector.selectItem(at: UiText.language == "en" ? 1 : 0)
+            UiText.bind(receipt) { $0.stringValue = UiText.get("language.save_failed") }
+            receipt.textColor = .systemRed; receipt.isHidden = false
+        }
     }
     static func persist(_ language: String, defaults: UserDefaults) -> Bool {
         guard UiText.isSupported(language) else { return false }
