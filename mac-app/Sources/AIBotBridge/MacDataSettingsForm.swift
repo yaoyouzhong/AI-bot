@@ -2,7 +2,7 @@ import AppKit
 
 /// The two tabs edit the same draft; changing tabs never saves or discards it.
 final class MacDataSettingsForm {
-    let automatic = NSButton(checkboxWithTitle: "根据电脑位置自动查询天气", target: nil, action: nil)
+    let automatic = UiText.checkbox("weather.automatic_mac")
     let provider = NSPopUpButton()
     let weatherHost: NSTextField
     let weatherKey = NSSecureTextField()
@@ -16,65 +16,65 @@ final class MacDataSettingsForm {
 
     init(_ preferences: MacDataPreferences, selectedTab: Int = 0, standalone: Bool = false, preview: ((MacDataPreferences,String?) async throws -> WeatherSnapshot)? = nil) {
         automatic.state = preferences.automaticLocation ? .on : .off
-        provider.addItems(withTitles: ["Open-Meteo", "和风天气"])
+        provider.addItems(withTitles: ["Open-Meteo", UiText.get("weather.qweather")]); UiText.bind(provider, slot: "options") { $0.item(at: 1)?.title = UiText.get("weather.qweather") }
         provider.selectItem(at: preferences.weatherProvider == "qweather" ? 1 : 0)
         weatherHost = NSTextField(string: preferences.qweatherHost)
-        weatherHost.placeholderString = "控制台分配的 xxx.qweatherapi.com"
-        weatherKey.placeholderString = "留空保留该 Host 已保存的密钥"
+        UiText.placeholder(weatherHost,"weather.host_placeholder")
+        UiText.placeholder(weatherKey,"weather.key_keep")
         city = NSTextField(string: preferences.city)
         latitude = NSTextField(string: preferences.latitude.map { String($0) } ?? "")
         longitude = NSTextField(string: preferences.longitude.map { String($0) } ?? "")
         stocks = NSTextField(string: preferences.symbols.joined(separator: ","))
         let weather = MacBridgeSettingsPage(), stockPage = MacBridgeSettingsPage()
-        weather.heading("天气定位", subtitle: "选择天气来源及定位方式。")
-        weather.field("天气来源", provider)
+        weather.heading(UiText.text("weather.location_title"), subtitle: UiText.text("weather.select_source"))
+        weather.field(UiText.text("weather.provider"), provider)
         var credentials: [NSView] = []
-        for (title, control) in [("和风 API Host", weatherHost), ("和风 API Key（仅保存到钥匙串）", weatherKey)] {
+        for (title, control) in [(UiText.text("weather.host"), weatherHost), (UiText.text("weather.key_mac"), weatherKey)] {
             let group = NSStackView(); group.orientation = .vertical; group.alignment = .leading; group.spacing = 8
             group.addArrangedSubview(MacBridgeSettingsStyle.label(title)); group.addArrangedSubview(control)
             control.widthAnchor.constraint(equalTo: group.widthAnchor).isActive = true
             weather.add(group); credentials.append(group)
         }
         sourceFields = MacWeatherSourceFields(provider: provider, fields: credentials)
-        weather.section("位置")
-        weather.add(automatic); weather.field("天气城市", city)
-        let coordinates = NSGridView(views: [[MacBridgeSettingsStyle.label("纬度（可空）"), latitude], [MacBridgeSettingsStyle.label("经度（可空）"), longitude]])
+        weather.section(UiText.text("weather.location"))
+        weather.add(automatic); weather.field(UiText.text("weather.city"), city)
+        let coordinates = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.text("weather.latitude")), latitude], [MacBridgeSettingsStyle.label(UiText.text("weather.longitude")), longitude]])
         coordinates.rowSpacing = 12; coordinates.columnSpacing = 12; weather.add(coordinates)
-        weather.add(MacBridgeSettingsStyle.note("自动定位会向地名和天气服务提供大致位置，不保存精确位置。和风请求可能计入账户用量；Open-Meteo 无需密钥。"))
-        stockPage.heading("自选股票", subtitle: "管理股票与指数，保存后同步刷新。")
-        stockPage.field("股票代码（逗号分隔，最多 20 个）", stocks)
-        stockPage.add(MacBridgeSettingsStyle.note("支持 sh/sz/bj/hk/us，如 sh000001、usAAPL；按输入顺序去重。"))
-        stockPage.section("保存与刷新")
-        stockPage.add(MacBridgeSettingsStyle.note("切换标签保留修改；保存后刷新，网络失败保留缓存。"))
-        let tabs = MacBridgeSettingsTabs([("天气定位", weather), ("自选股票", stockPage)]); tabs.select(selectedTab)
-        form = MacBridgeSettingsForm(standalone ? "天气定位" : "天气与股票", subtitle: "", height: 680, confirm:"保存并刷新", body: standalone ? weather : tabs)
-        let locate = MacSettingsButton("获取当前位置") { [weak self] in
-            guard let self,!self.checking else { return }; self.checking = true; self.form.status.stringValue = "正在获取大致位置…"
+        weather.add(MacBridgeSettingsStyle.note(UiText.text("weather.privacy_note")))
+        stockPage.heading(UiText.text("stocks.title"), subtitle: UiText.text("stocks.subtitle_mac"))
+        stockPage.field(UiText.text("stocks.codes_limit"), stocks)
+        stockPage.add(MacBridgeSettingsStyle.note(UiText.text("stocks.prefix_note")))
+        stockPage.section(UiText.text("data.save_refresh"))
+        stockPage.add(MacBridgeSettingsStyle.note(UiText.text("data.tabs_note")))
+        let tabs = MacBridgeSettingsTabs(keys: [("weather.location_title", weather), ("stocks.title", stockPage)]); tabs.select(selectedTab)
+        form = MacBridgeSettingsForm(UiText.text(standalone ? "weather.location_title" : "data.weather_stocks"), height: 680, confirm: UiText.text("common.save_refresh"), body: standalone ? weather : tabs)
+        let locate = MacSettingsButton(UiText.text("weather.locate")) { [weak self] in
+            guard let self,!self.checking else { return }; self.checking = true; UiText.set(self.form.status, UiText.text("weather.locating"))
             Task { @MainActor [weak self] in
                 guard let self else { return }; defer { self.checking = false }
-                do { let value = try await MacWeatherLocation.shared.namedLocation(); self.latitude.stringValue = String(value.0); self.longitude.stringValue = String(value.1); self.city.stringValue = value.2; self.automatic.state = .on; self.form.status.stringValue = "定位成功，测试连接后保存。" }
-                catch { self.form.status.stringValue = error.localizedDescription }
+                do { let value = try await MacWeatherLocation.shared.namedLocation(); self.latitude.stringValue = String(value.0); self.longitude.stringValue = String(value.1); self.city.stringValue = value.2; self.automatic.state = .on; UiText.set(self.form.status, UiText.text("weather.located_mac")) }
+                catch { UiText.raw(self.form.status, error.localizedDescription) }
             }
         }
-        let test = MacSettingsButton("测试连接") { [weak self] in
+        let test = MacSettingsButton(UiText.text("weather.test")) { [weak self] in
             guard let self,!self.checking,let preview else { return }
             do {
                 let draft = try self.preferences(), key = self.weatherKey.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
-                self.checking = true; self.form.status.stringValue = "正在测试，尚未保存设置…"
+                self.checking = true; UiText.set(self.form.status, UiText.text("weather.testing_unsaved"))
                 Task { @MainActor [weak self] in guard let self else { return }; defer { self.checking = false }
-                    do { let value = try await preview(draft,key.isEmpty ? nil:key); self.form.status.stringValue = "连接成功（\(value.source)）：\(value.city) · \(value.condition) · \(Int(value.temperature.rounded()))℃；尚未保存。" }
-                    catch { self.form.status.stringValue = "测试未通过，原设置保留。" + error.localizedDescription }
+                    do { let value = try await preview(draft,key.isEmpty ? nil:key); UiText.set(self.form.status, UiText.text("weather.test_result_unsaved", value.source, value.city, value.condition, Int(value.temperature.rounded()))) }
+                    catch { UiText.set(self.form.status, UiText.text("weather.test_failed", error.localizedDescription)) }
                 }
-            } catch { self.form.status.stringValue = error.localizedDescription }
+            } catch { UiText.raw(self.form.status, error.localizedDescription) }
         }
         weather.add(MacBridgeSettingsStyle.row([locate,test]))
     }
     func preferences() throws -> MacDataPreferences {
         let a = latitude.stringValue.trimmingCharacters(in:.whitespacesAndNewlines), b = longitude.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
         let lat = Double(a), lon = Double(b)
-        guard (a.isEmpty && b.isEmpty) || (lat.map { $0.isFinite && (-90...90).contains($0) } == true && lon.map { $0.isFinite && (-180...180).contains($0) } == true) else { throw MacTab5LocalError.invalid("经纬度必须同时留空，或填写有效数字。") }
+        guard (a.isEmpty && b.isEmpty) || (lat.map { $0.isFinite && (-90...90).contains($0) } == true && lon.map { $0.isFinite && (-180...180).contains($0) } == true) else { throw MacTab5LocalError.invalid(UiText.get("weather.invalid_coordinates")) }
         let city = city.stringValue.trimmingCharacters(in:.whitespacesAndNewlines), host = weatherHost.stringValue.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
-        guard automatic.state == .on || !city.isEmpty || lat != nil else { throw MacTab5LocalError.invalid("请选择自动定位，或填写城市／经纬度。") }
+        guard automatic.state == .on || !city.isEmpty || lat != nil else { throw MacTab5LocalError.invalid(UiText.get("weather.select_location")) }
         guard provider.indexOfSelectedItem == 0 || MacQWeatherService.validHost(host) else { throw MacQWeatherService.Failure.configuration }
         return .init(city:city,latitude:lat,longitude:lon,symbols:MacDataPreferences.load().symbols,automaticLocation:automatic.state == .on,weatherProvider:provider.indexOfSelectedItem == 0 ? "open-meteo":"qweather",qweatherHost:host)
     }

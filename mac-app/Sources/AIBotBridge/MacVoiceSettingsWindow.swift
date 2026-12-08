@@ -41,34 +41,34 @@ struct MacVoiceEnvironment {
                      localRecognition: recognizer?.isAvailable == true && recognizer?.supportsOnDeviceRecognition == true)
     }
     var doubaoStatus: String {
-        if !doubaoInstalled { return "未安装官方豆包输入法，暂不可选。" }
-        if !doubaoEnabled { return "豆包已安装，尚未在系统键盘设置中启用。" }
-        if !doubaoRunning { return "豆包已启用，输入服务尚未运行；录音时会准备，失败时保留预览。" }
-        return "豆包输入服务正在运行；实际收音在开始录音时确认。"
+        if !doubaoInstalled { return UiText.get("voice.doubao_not_installed_mac") }
+        if !doubaoEnabled { return UiText.get("voice.doubao_not_enabled") }
+        if !doubaoRunning { return UiText.get("voice.doubao_not_running_mac") }
+        return UiText.get("voice.doubao_running_mac")
     }
     func issue(for value: MacVoiceSettings) -> String? {
         guard ["local", "doubao"].contains(value.provider), value.input.utf8.count <= 512,
-              !value.input.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return "设置内容无效，请重新选择。" }
+              !value.input.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return UiText.get("voice.invalid_settings") }
         if value.provider == "doubao" {
             guard doubaoInstalled, doubaoEnabled else { return doubaoStatus }
         } else {
-            guard speechPermission else { return "Mac 本地识别尚未授权，请先授权后保存。" }
-            guard localRecognition else { return "中文本地识别暂不可用，请检查系统听写与语音资源后重试。" }
+            guard speechPermission else { return UiText.get("voice.speech_permission_mac") }
+            guard localRecognition else { return UiText.get("voice.chinese_unavailable") }
         }
         do {
             let route = try value.route(requested: value.source?.rawValue ?? "tab5", inputs: inputs, defaultInput: defaultInput)
             if route.source == .tab5 {
-                return value.provider == "doubao" && !cable ? "TAB5 豆包收音通道未就绪，请安装并启用 VB-CABLE Mac 后重试。" : nil
+                return value.provider == "doubao" && !cable ? UiText.get("voice.cable_missing") : nil
             }
-            return value.provider == "local" && !microphonePermission ? "麦克风尚未授权，请先授权后保存。" : nil
+            return value.provider == "local" && !microphonePermission ? UiText.get("voice.mic_permission_mac") : nil
         } catch { return error.localizedDescription }
     }
     func expectedInput(for value: MacVoiceSettings) -> String {
-        if value.microphone == nil, value.source == nil { return "沿用原设置，由 TAB5 的录音入口决定" }
+        if value.microphone == nil, value.source == nil { return UiText.get("voice.legacy_route") }
         do {
             return try value.route(requested: value.source?.rawValue ?? "tab5", inputs: inputs, defaultInput: defaultInput).name
         } catch {
-            return "所选设备暂不可用"
+            return UiText.get("voice.input_unavailable")
         }
     }
 }
@@ -78,30 +78,31 @@ struct MacVoiceEnvironment {
 final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
     private let service: MacTab5Service, defaults: UserDefaults
     private let inspect: () throws -> MacVoiceEnvironment
-    private let page = MacBridgeSettingsPage(), status = MacBridgeSettingsStyle.note("正在读取麦克风…")
+    private let page = MacBridgeSettingsPage(), status = MacBridgeSettingsStyle.note(UiText.text("voice.loading"))
     private let availability = MacBridgeSettingsStyle.note("")
     private let guidance = MacBridgeSettingsStyle.note("")
-    private let provider = MacSettingsControls.popup(["Mac 本地识别", "豆包输入法"])
+    private let provider = MacSettingsControls.popup(keys: ["voice.mac_local", "voice.doubao"])
     private let input = NSPopUpButton()
     private var install: NSButton!, authorize: NSButton!, restore: NSButton!, saveButton: NSButton!
     private var choices: [(MacVoiceMicrophone, String)] = [], environment: MacVoiceEnvironment?
     private var baseline: MacVoiceSettings, selectedMicrophone: MacVoiceMicrophone
     private var generation = UUID(), saving = false, closed = false
     private var draftGuard: MacSettingsDraft?, timer: Timer?
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
     init(service: MacTab5Service, defaults: UserDefaults = .standard,
          inspect: @escaping () throws -> MacVoiceEnvironment = MacVoiceEnvironment.capture, confirmDiscard: (() -> Bool)? = nil) {
         self.service = service; self.defaults = defaults; self.inspect = inspect
         baseline = .read(defaults); selectedMicrophone = baseline.displayedMicrophone
-        super.init(window: MacBridgeSettingsStyle.window("语音设置", width: 560, height: 480, minimumHeight: 420))
+        super.init(window: MacBridgeSettingsStyle.window(UiText.text("voice.title"), width: 560, height: 480, minimumHeight: 420))
         window?.contentMinSize = NSSize(width: 520, height: 420)
-        page.heading("语音输入", subtitle: "保存后用于下一段录音。")
+        page.heading(UiText.text("voice.input"), subtitle: UiText.text("voice.next_recording"))
         provider.identifier = .init("voice-speech-provider"); provider.menu?.autoenablesItems = false
         provider.selectItem(at: baseline.provider == "doubao" ? 1 : 0)
-        input.identifier = .init("voice-recording-microphone"); input.addItem(withTitle: "正在读取麦克风…"); input.isEnabled = false
+        input.identifier = .init("voice-recording-microphone"); input.addItem(withTitle: UiText.get("voice.loading")); input.isEnabled = false
         input.cell?.lineBreakMode = .byTruncatingTail
         input.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         for control in [provider, input] { control.target = self; control.action = #selector(changed(_:)) }
-        for (title, control) in [("识别方式", provider), ("录音麦克风", input)] {
+        for (title, control) in [(UiText.text("voice.provider"), provider), (UiText.text("voice.microphone"), input)] {
             let label = MacBridgeSettingsStyle.label(title), spacer = NSView()
             label.widthAnchor.constraint(equalToConstant: 90).isActive = true
             control.widthAnchor.constraint(equalToConstant: 340).isActive = true
@@ -109,27 +110,28 @@ final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
             page.add(MacBridgeSettingsStyle.row([label, control, spacer]))
         }
         guidance.isHidden = true; page.add(guidance)
-        page.section("收音状态")
+        page.section(UiText.text("voice.capture_status"))
         availability.identifier = .init("voice-speech-availability"); page.add(availability)
-        install = MacSettingsButton("安装豆包输入法…") { _ = NSWorkspace.shared.open(URL(string: "https://srf.doubao.com/pc")!) }
+        install = MacSettingsButton(UiText.text("voice.install_doubao")) { _ = NSWorkspace.shared.open(URL(string: "https://srf.doubao.com/pc")!) }
         install.identifier = .init("voice-install-doubao"); install.isHidden = true; page.add(install)
-        authorize = MacSettingsButton("授权本地语音与麦克风…") { [weak self] in
+        authorize = MacSettingsButton(UiText.text("voice.authorize_mac")) { [weak self] in
             guard let self, !self.saving else { return }
             MacTab5Speech.authorize { [weak self] _ in self?.reload() }
         }
         authorize.isHidden = true; page.add(authorize)
-        restore = MacSettingsButton("恢复豆包麦克风") { [weak self] in
+        restore = MacSettingsButton(UiText.text("voice.restore_doubao")) { [weak self] in
             guard let self, !self.service.voice.busy, !self.saving else { return }
             MacDoubaoMicrophone().release { [weak self] result in
-                self?.status.stringValue = (try? result.get()) != nil ? "豆包麦克风恢复检查完成。" : MacDoubaoMicrophone.restorationStatus
+                self?.status.stringValue = (try? result.get()) != nil ? UiText.get("voice.restored") : MacDoubaoMicrophone.restorationStatus
             }
         }
         restore.isHidden = MacDoubaoMicrophone.restorationStatus.isEmpty; page.add(restore)
         saveButton = MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() }; saveButton.isEnabled = false
         window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [
-            MacSettingsButton("刷新设备") { [weak self] in self?.reload() },
+            MacSettingsButton(UiText.text("voice.refresh")) { [weak self] in self?.reload() },
             MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }, saveButton])
         draftGuard = MacSettingsDraft(window) { [weak self] in self?.fingerprint ?? "" }; draftGuard?.confirmDiscard = confirmDiscard; window?.delegate = self
+        UiText.bind(self, slot: "voice-readouts") { $0.relabelInputs(); $0.updateAvailability() }
         reload()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self, self.window?.isVisible == true else { return }; self.updateAvailability()
@@ -151,23 +153,36 @@ final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
             let index = input.indexOfSelectedItem
             if choices.indices.contains(index) { selectedMicrophone = choices[index].0 }
         }
-        updateAvailability(); status.stringValue = draft == baseline ? "" : "尚未保存"
+        updateAvailability(); if draft == baseline { UiText.raw(status, "") } else { UiText.set(status, UiText.text("voice.unsaved")) }
+    }
+    private func relabelInputs() {
+        for (index, choice) in choices.enumerated() {
+            let key: String?
+            switch choice.0 {
+            case .automatic: key = "voice.automatic"
+            case .tab5: key = "voice.tab5_mic"
+            case .systemDefault: key = "voice.mac_mic"
+            case .legacy: key = baseline.source == nil ? "voice.legacy_tab5" : "voice.legacy_dji"
+            case .device, .invalid: key = nil
+            }
+            if let key { input.item(at: index)?.title = UiText.get(key) }
+        }
     }
     private func updateAvailability() {
         guard let environment else { return }
         let value = draft
         input.isEnabled = !saving
         provider.item(at: 1)?.isEnabled = environment.doubaoInstalled
-        provider.item(at: 1)?.title = environment.doubaoInstalled ? "豆包输入法" : "豆包输入法（未安装）"
+        provider.item(at: 1)?.title = environment.doubaoInstalled ? UiText.get("voice.doubao") : UiText.get("voice.doubao_missing_option")
         install.isHidden = environment.doubaoInstalled
         authorize.isHidden = value.provider != "local" || (environment.speechPermission && environment.microphonePermission)
-        let expected = value == baseline ? "下次使用：" : "保存后使用："
+        let expected = value == baseline ? UiText.get("voice.next") : UiText.get("voice.after_save")
         var lines = [expected + environment.expectedInput(for: value), service.voice.microphoneStatus]
         if let issue = environment.issue(for: value) { lines.append(issue) }
-        else if value.provider == "doubao", !environment.doubaoRunning { lines.append("豆包将在录音时准备。") }
+        else if value.provider == "doubao", !environment.doubaoRunning { lines.append(UiText.get("voice.doubao_prepare")) }
         availability.stringValue = lines.joined(separator: "\n")
-        guidance.stringValue = selectedMicrophone == .legacy ? "保留原设置；重新选择并保存后更换。" : {
-            if case .device = selectedMicrophone { return "设备断开时不自动切换。" }; return ""
+        guidance.stringValue = selectedMicrophone == .legacy ? UiText.get("voice.keep_legacy") : {
+            if case .device = selectedMicrophone { return UiText.get("voice.no_fallback") }; return ""
         }()
         guidance.isHidden = guidance.stringValue.isEmpty
         input.toolTip = input.titleOfSelectedItem
@@ -175,33 +190,33 @@ final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
     private func reload() {
         guard !closed, !saving else { return }
         let owner = UUID(); generation = owner; environment = nil
-        input.isEnabled = false; saveButton.isEnabled = false; status.stringValue = "读取麦克风…"
+        input.isEnabled = false; saveButton.isEnabled = false; UiText.set(status, UiText.text("voice.loading_mac"))
         DispatchQueue.global(qos: .userInitiated).async { [weak self, inspect] in
             let result = Result { try inspect() }
             DispatchQueue.main.async {
                 guard let self, !self.closed, self.generation == owner else { return }
                 switch result {
-                case .failure: self.status.stringValue = "无法读取音频设备，原设置保留，请刷新重试。"
+                case .failure: UiText.set(self.status, UiText.text("voice.load_failed"))
                 case .success(let env):
                     self.environment = env
-                    self.choices = [(.automatic, "自动（优先 DJI，否则 TAB5）"), (.tab5, "TAB5 内置麦克风"), (.systemDefault, "Mac 系统默认麦克风")]
+                    self.choices = [(.automatic, UiText.get("voice.automatic")), (.tab5, UiText.get("voice.tab5_mic")), (.systemDefault, UiText.get("voice.mac_mic"))]
                     self.choices += env.inputs.filter(MacVoiceMicrophone.isPhysical).map { (.device($0.uid), $0.name) }
                     if !self.choices.contains(where: { $0.0 == self.selectedMicrophone }) {
-                        let label = self.selectedMicrophone == .legacy ? (self.baseline.source == nil ? "原设置（随 TAB5 录音入口）" : "原设置（DJI／Mac 默认麦克风）") : "原选择（未连接或不可用）"
+                        let label = self.selectedMicrophone == .legacy ? (self.baseline.source == nil ? UiText.get("voice.legacy_tab5") : UiText.get("voice.legacy_dji")) : UiText.get("voice.input_missing")
                         self.choices.append((self.selectedMicrophone, label))
                     }
                     self.input.removeAllItems(); self.input.addItems(withTitles: self.choices.map { $0.1 })
                     self.input.selectItem(at: self.choices.firstIndex(where: { $0.0 == self.selectedMicrophone }) ?? 0)
-                    self.saveButton.isEnabled = true; self.status.stringValue = ""; self.updateAvailability()
+                    self.saveButton.isEnabled = true; UiText.raw(self.status, ""); self.updateAvailability()
                 }
             }
         }
     }
     private func save() {
-        guard !saving, environment != nil, !service.voice.busy else { status.stringValue = "请等待设备加载或当前录音结束后保存。"; return }
+        guard !saving, environment != nil, !service.voice.busy else { UiText.set(status, UiText.text("voice.wait_devices")); return }
         let value = draft, owner = UUID(); generation = owner; saving = true
         provider.isEnabled = false; input.isEnabled = false; saveButton.isEnabled = false
-        status.stringValue = "检查设备…"
+        UiText.set(status, UiText.text("voice.checking_mac"))
         DispatchQueue.global(qos: .userInitiated).async { [weak self, inspect] in
             let result = Result { try inspect() }
             DispatchQueue.main.async {
@@ -209,13 +224,13 @@ final class MacVoiceSettingsWindow: NSWindowController, NSWindowDelegate {
                 self.saving = false; self.provider.isEnabled = true; self.saveButton.isEnabled = true
                 defer { self.updateAvailability() }
                 guard !self.service.voice.busy, self.draft == value, MacVoiceSettings.read(self.defaults) == self.baseline else {
-                    self.status.stringValue = "录音或设置已发生变化，本次未保存，请检查后重试。"; return
+                    UiText.set(self.status, UiText.text("voice.changed")); return
                 }
                 switch result {
-                case .failure: self.status.stringValue = "设备检查失败，原设置保留。"
+                case .failure: UiText.set(self.status, UiText.text("voice.check_failed"))
                 case .success(let env):
                     self.environment = env
-                    if let issue = env.issue(for: value) { self.status.stringValue = issue; return }
+                    if let issue = env.issue(for: value) { UiText.raw(self.status, issue); return }
                     value.save(self.defaults); self.baseline = value; self.draftGuard?.markSaved(); self.close()
                 }
             }

@@ -6,6 +6,252 @@
   <resheader name="version">
     <value>2.0</value>
   </resheader>
+  <data xml:space="preserve" name="agenda.all">
+    <value>All</value>
+  </data>
+  <data xml:space="preserve" name="agenda.all_items">
+    <value>All items</value>
+  </data>
+  <data xml:space="preserve" name="agenda.at_time">
+    <value>At the start</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_1">
+    <value>1 minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_10">
+    <value>10 minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_15">
+    <value>15 minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_3">
+    <value>3 minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_30">
+    <value>30 minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_5">
+    <value>5 minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_60">
+    <value>60 minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.capacity_note">
+    <value>When adding to a full list of 16, the oldest ended item is removed.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.changed">
+    <value>The item changed. Refresh and try again.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.daily">
+    <value>Daily</value>
+  </data>
+  <data xml:space="preserve" name="agenda.delete">
+    <value>Delete item</value>
+  </data>
+  <data xml:space="preserve" name="agenda.delete_confirmation">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data xml:space="preserve" name="agenda.deleted">
+    <value>Deleted. Syncs when TAB5 connects.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.deleted_mac">
+    <value>Deleted. Syncs on reconnection.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.details">
+    <value>Item details</value>
+  </data>
+  <data xml:space="preserve" name="agenda.empty">
+    <value>No items in this list. Choose New item to begin.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.end_after_start">
+    <value>The end must be after the start.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.end_range">
+    <value>The end must be after the start, within 24 hours.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.ended_prefix">
+    <value>Ended · </value>
+  </data>
+  <data xml:space="preserve" name="agenda.holidays_pending">
+    <value>Waiting for holiday dates</value>
+  </data>
+  <data xml:space="preserve" name="agenda.item">
+    <value>Item</value>
+  </data>
+  <data xml:space="preserve" name="agenda.minutes_before">
+    <value>{0} minutes before</value>
+  </data>
+  <data xml:space="preserve" name="agenda.name">
+    <value>Item name</value>
+  </data>
+  <data xml:space="preserve" name="agenda.never">
+    <value>Never</value>
+  </data>
+  <data xml:space="preserve" name="agenda.new">
+    <value>New item</value>
+  </data>
+  <data xml:space="preserve" name="agenda.no_time">
+    <value>No time set</value>
+  </data>
+  <data xml:space="preserve" name="agenda.save">
+    <value>Save item</value>
+  </data>
+  <data xml:space="preserve" name="agenda.saved">
+    <value>Saved. Syncs automatically when TAB5 connects.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.saved_mac">
+    <value>Saved. Syncs when TAB5 connects. When the list of 16 is full, the oldest ended item is removed.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snooze">
+    <value>Remind in 10 minutes</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snooze_mac">
+    <value>Snooze 10 minutes</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snooze_unavailable">
+    <value>This item is not due for a reminder, has ended, or has less than 10 minutes left.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snoozed">
+    <value>Reminder set for 10 minutes from now.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.state">
+    <value>Status</value>
+  </data>
+  <data xml:space="preserve" name="agenda.sync_note">
+    <value>Syncs both ways with TAB5. Offline edits merge on reconnection.</value>
+  </data>
+  <data xml:space="preserve" name="agenda.timed">
+    <value>Set a date and time</value>
+  </data>
+  <data xml:space="preserve" name="agenda.timed_mac">
+    <value>Set a date and time</value>
+  </data>
+  <data xml:space="preserve" name="agenda.title">
+    <value>Agenda</value>
+  </data>
+  <data xml:space="preserve" name="agenda.today">
+    <value>Today</value>
+  </data>
+  <data xml:space="preserve" name="agenda.today_pending">
+    <value>Today’s agenda</value>
+  </data>
+  <data xml:space="preserve" name="agenda.untimed">
+    <value>To-do · No time set</value>
+  </data>
+  <data xml:space="preserve" name="agenda.weekdays">
+    <value>Monday to Friday</value>
+  </data>
+  <data xml:space="preserve" name="agenda.weekly">
+    <value>Weekly</value>
+  </data>
+  <data xml:space="preserve" name="agenda.workdays">
+    <value>Workdays</value>
+  </data>
+  <data xml:space="preserve" name="agenda.workdays_detail">
+    <value>Workdays (including adjusted days)</value>
+  </data>
+  <data xml:space="preserve" name="agenda.workdays_paused">
+    <value>Workday dates need an update. Reminders are paused.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.add">
+    <value>Add to list</value>
+  </data>
+  <data xml:space="preserve" name="birthday.advance">
+    <value>Remind in advance</value>
+  </data>
+  <data xml:space="preserve" name="birthday.calendar">
+    <value>Calendar</value>
+  </data>
+  <data xml:space="preserve" name="birthday.calendar_short">
+    <value>Calendar</value>
+  </data>
+  <data xml:space="preserve" name="birthday.changed">
+    <value>The birthdays list changed. Reopen it to edit.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.count">
+    <value>Birthdays ({0})</value>
+  </data>
+  <data xml:space="preserve" name="birthday.date">
+    <value>Birthday date</value>
+  </data>
+  <data xml:space="preserve" name="birthday.day">
+    <value>Day</value>
+  </data>
+  <data xml:space="preserve" name="birthday.day_option">
+    <value>Day {0}</value>
+  </data>
+  <data xml:space="preserve" name="birthday.days_before">
+    <value>days before</value>
+  </data>
+  <data xml:space="preserve" name="birthday.details">
+    <value>Birthday details</value>
+  </data>
+  <data xml:space="preserve" name="birthday.fallback_note">
+    <value>Use the last day of the month if the date is absent, or the regular month if the leap month is absent.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.leap">
+    <value>Leap month</value>
+  </data>
+  <data xml:space="preserve" name="birthday.leap_detail">
+    <value>Leap month (use the regular month if absent)</value>
+  </data>
+  <data xml:space="preserve" name="birthday.leap_prefix">
+    <value>Leap</value>
+  </data>
+  <data xml:space="preserve" name="birthday.limit_note">
+    <value>Up to 32 people. Save to sync with TAB5.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.lunar">
+    <value>Lunar calendar</value>
+  </data>
+  <data xml:space="preserve" name="birthday.month">
+    <value>Month</value>
+  </data>
+  <data xml:space="preserve" name="birthday.month_option">
+    <value>Month {0}</value>
+  </data>
+  <data xml:space="preserve" name="birthday.new">
+    <value>New birthday</value>
+  </data>
+  <data xml:space="preserve" name="birthday.remind_days">
+    <value>{0} days before</value>
+  </data>
+  <data xml:space="preserve" name="birthday.remind_today">
+    <value>On the day</value>
+  </data>
+  <data xml:space="preserve" name="birthday.reminder_column">
+    <value>Birthday and reminder</value>
+  </data>
+  <data xml:space="preserve" name="birthday.removed_pending">
+    <value>Removed from the list. Save to apply.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.solar">
+    <value>Gregorian calendar</value>
+  </data>
+  <data xml:space="preserve" name="birthday.storage_note">
+    <value>Saved locally and synced with encryption. Missing leap dates and lunar month days use the last day of the month.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.summary">
+    <value>{0}{1} {2}/{3} · {4} days before</value>
+  </data>
+  <data xml:space="preserve" name="birthday.title">
+    <value>Calendar and birthdays</value>
+  </data>
+  <data xml:space="preserve" name="birthday.unreadable">
+    <value>Cannot read the birthdays file. Keep the original file and check it.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.update">
+    <value>Update selected</value>
+  </data>
+  <data xml:space="preserve" name="birthday.updated_pending">
+    <value>List updated. Save to sync.</value>
+  </data>
+  <data xml:space="preserve" name="birthday.updated_pending_mac">
+    <value>List updated. Choose Save and sync to apply.</value>
+  </data>
+  <data xml:space="preserve" name="common.add">
+    <value>Add</value>
+  </data>
   <data xml:space="preserve" name="common.cancel">
     <value>Cancel</value>
   </data>
@@ -15,17 +261,128 @@
   <data xml:space="preserve" name="common.close_window">
     <value>Close window</value>
   </data>
+  <data xml:space="preserve" name="common.delete">
+    <value>Delete</value>
+  </data>
+  <data xml:space="preserve" name="common.end">
+    <value>End</value>
+  </data>
+  <data xml:space="preserve" name="common.name">
+    <value>Name</value>
+  </data>
+  <data xml:space="preserve" name="common.new">
+    <value>New</value>
+  </data>
+  <data xml:space="preserve" name="common.project">
+    <value>Project</value>
+  </data>
   <data xml:space="preserve" name="common.quit">
     <value>Quit</value>
   </data>
   <data xml:space="preserve" name="common.refresh">
     <value>Refresh</value>
   </data>
+  <data xml:space="preserve" name="common.reminder">
+    <value>Reminder</value>
+  </data>
+  <data xml:space="preserve" name="common.remove">
+    <value>Remove</value>
+  </data>
+  <data xml:space="preserve" name="common.remove_selected">
+    <value>Remove selected</value>
+  </data>
+  <data xml:space="preserve" name="common.repeat">
+    <value>Repeat</value>
+  </data>
   <data xml:space="preserve" name="common.save">
     <value>Save</value>
   </data>
   <data xml:space="preserve" name="common.save_and_sync">
     <value>Save and sync</value>
+  </data>
+  <data xml:space="preserve" name="common.save_failed">
+    <value>Could not save</value>
+  </data>
+  <data xml:space="preserve" name="common.save_refresh">
+    <value>Save and refresh</value>
+  </data>
+  <data xml:space="preserve" name="common.save_sync">
+    <value>Save and sync</value>
+  </data>
+  <data xml:space="preserve" name="common.start">
+    <value>Start</value>
+  </data>
+  <data xml:space="preserve" name="common.task">
+    <value>Task</value>
+  </data>
+  <data xml:space="preserve" name="common.unavailable">
+    <value>Unavailable</value>
+  </data>
+  <data xml:space="preserve" name="data.balance">
+    <value>Account balance</value>
+  </data>
+  <data xml:space="preserve" name="data.codex_auto">
+    <value>Codex quota is collected automatically.</value>
+  </data>
+  <data xml:space="preserve" name="data.collection">
+    <value>Collected data</value>
+  </data>
+  <data xml:space="preserve" name="data.cycle_note">
+    <value>Models selected in the small-screen rotation are also collected.</value>
+  </data>
+  <data xml:space="preserve" name="data.enable_quota">
+    <value>Enable Model quota to choose providers. Existing selections are kept.</value>
+  </data>
+  <data xml:space="preserve" name="data.english_name">
+    <value>English name</value>
+  </data>
+  <data xml:space="preserve" name="data.model_platform">
+    <value>Model / platform</value>
+  </data>
+  <data xml:space="preserve" name="data.music">
+    <value>Music information</value>
+  </data>
+  <data xml:space="preserve" name="data.package_quota">
+    <value>Plan quota</value>
+  </data>
+  <data xml:space="preserve" name="data.package_remaining">
+    <value>Resource pack remaining</value>
+  </data>
+  <data xml:space="preserve" name="data.providers">
+    <value>Model providers</value>
+  </data>
+  <data xml:space="preserve" name="data.quotas">
+    <value>Model quota</value>
+  </data>
+  <data xml:space="preserve" name="data.save_refresh">
+    <value>Save and refresh</value>
+  </data>
+  <data xml:space="preserve" name="data.sessions">
+    <value>Session activity</value>
+  </data>
+  <data xml:space="preserve" name="data.stocks">
+    <value>Stock quotes</value>
+  </data>
+  <data xml:space="preserve" name="data.system">
+    <value>System status</value>
+  </data>
+  <data xml:space="preserve" name="data.tabs_note">
+    <value>Switching tabs keeps edits. Saving refreshes data. Network errors keep the cache.</value>
+  </data>
+  <data xml:space="preserve" name="data.title">
+    <value>Data settings</value>
+  </data>
+  <data xml:space="preserve" name="data.unsaved">
+    <value>Data settings not saved</value>
+  </data>
+  <data xml:space="preserve" name="data.weather">
+    <value>Weather forecast</value>
+  </data>
+  <data xml:space="preserve" name="data.weather_stocks">
+    <value>Weather and stocks</value>
+  </data>
+  <data xml:space="preserve" name="data.window">
+    <value>{0} · Data settings</value>
   </data>
   <data xml:space="preserve" name="desktop.10_minutes">
     <value>10 minutes</value>
@@ -584,6 +941,9 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="devices.remove_title">
     <value>Remove device</value>
   </data>
+  <data xml:space="preserve" name="editor.discard_confirmation">
+    <value>Discard unsaved changes and close?</value>
+  </data>
   <data xml:space="preserve" name="language.description">
     <value>Changes only this app's interface text. Applies immediately and remembers your choice. Conversations, music and other content stay unchanged.</value>
   </data>
@@ -635,6 +995,39 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="notification.task_complete">
     <value>{0} task completed</value>
   </data>
+  <data xml:space="preserve" name="pins.count">
+    <value>Selected {0} / 32</value>
+  </data>
+  <data xml:space="preserve" name="pins.empty">
+    <value>No tasks yet. Enable Codex session access and wait for them to load.</value>
+  </data>
+  <data xml:space="preserve" name="pins.limit">
+    <value>Pin up to 32 tasks. Unpin one first.</value>
+  </data>
+  <data xml:space="preserve" name="pins.none_available">
+    <value>No tasks available</value>
+  </data>
+  <data xml:space="preserve" name="pins.not_loaded">
+    <value>Not loaded yet · {0}</value>
+  </data>
+  <data xml:space="preserve" name="pins.note">
+    <value>Pinned tasks appear first. Pin up to 32.</value>
+  </data>
+  <data xml:space="preserve" name="pins.permissions">
+    <value>Sessions and permissions…</value>
+  </data>
+  <data xml:space="preserve" name="pins.selection_note">
+    <value>Selected tasks appear first on TAB5. Select up to 32.</value>
+  </data>
+  <data xml:space="preserve" name="pins.title">
+    <value>Pinned tasks</value>
+  </data>
+  <data xml:space="preserve" name="pins.unsaved">
+    <value>Changes have not been saved.</value>
+  </data>
+  <data xml:space="preserve" name="pins.window">
+    <value>TAB5 · Pinned tasks</value>
+  </data>
   <data xml:space="preserve" name="preview.title">
     <value>Display preview</value>
   </data>
@@ -659,11 +1052,565 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="startup.enabled_hint">
     <value>Enabled. AI-bot will run the next time you sign in to Windows.</value>
   </data>
+  <data xml:space="preserve" name="stocks.add_watchlist">
+    <value>Add to watchlist</value>
+  </data>
+  <data xml:space="preserve" name="stocks.added_pending">
+    <value>Added to the watchlist. Save to apply.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.all_markets">
+    <value>All markets</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch">
+    <value>Add symbols in bulk</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_limit_note">
+    <value>Separate up to 20 symbols with commas, semicolons or spaces.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_more">
+    <value>Add symbols in bulk…</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_note">
+    <value>Separate symbols with market prefixes by commas or new lines.
+Examples: sh000001, hk00700, usAAPL.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_window">
+    <value>Add stock symbols in bulk</value>
+  </data>
+  <data xml:space="preserve" name="stocks.codes">
+    <value>Stock symbols</value>
+  </data>
+  <data xml:space="preserve" name="stocks.codes_limit">
+    <value>Stock symbols (comma-separated, up to 20)</value>
+  </data>
+  <data xml:space="preserve" name="stocks.count">
+    <value>My watchlist · {0} / 20</value>
+  </data>
+  <data xml:space="preserve" name="stocks.count_mac">
+    <value>Selected {0} / 20.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.device_note">
+    <value>Set screensaver delay to 0 to disable it. Disable and re-enable the device to apply a port change.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.down">
+    <value>Move down</value>
+  </data>
+  <data xml:space="preserve" name="stocks.enter_symbol">
+    <value>Enter a stock or index symbol to add.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.found">
+    <value>Found {0} results. Select Add to watchlist or double-click a result.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.found_mac">
+    <value>Found {0} results. Select one to add.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.input_placeholder">
+    <value>Symbol, Chinese name or pinyin</value>
+  </data>
+  <data xml:space="preserve" name="stocks.input_placeholder_mac">
+    <value>Symbol / Chinese / pinyin</value>
+  </data>
+  <data xml:space="preserve" name="stocks.invalid_port">
+    <value>Leave the port blank or enter COM followed by a number, such as COM7.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.invalid_symbols">
+    <value>Use up to 20 stock symbols with sh, sz, bj, hk or us prefixes. A-shares also accept a 6-digit code.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.limit">
+    <value>Add up to 20 symbols. Remove an item first.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.limit_mac">
+    <value>Select up to 20 symbols.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market">
+    <value>Market</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_bj">
+    <value>Beijing</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_hk">
+    <value>Hong Kong</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_sh">
+    <value>Shanghai</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_sz">
+    <value>Shenzhen</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_us">
+    <value>US</value>
+  </data>
+  <data xml:space="preserve" name="stocks.name">
+    <value>Name</value>
+  </data>
+  <data xml:space="preserve" name="stocks.name_pending">
+    <value>Name pending</value>
+  </data>
+  <data xml:space="preserve" name="stocks.no_results">
+    <value>No matches found. Try another query or choose All markets.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.pending">
+    <value>Unconfirmed</value>
+  </data>
+  <data xml:space="preserve" name="stocks.pick_first">
+    <value>Choose a search result to add first, or clear the search box to save the current list.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.prefix_note">
+    <value>Supports sh/sz/bj/hk/us, such as sh000001 and usAAPL. Removes duplicates in input order.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.prefix_required">
+    <value>Symbols need a sh, sz, bj, hk or us market prefix.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.saved">
+    <value>Settings saved.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.screensaver">
+    <value>Screensaver delay (minutes)</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search">
+    <value>Search</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search_failed">
+    <value>Search is unavailable. Your watchlist is kept.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search_failed_mac">
+    <value>Search failed. Your watchlist is kept.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search_hint">
+    <value>Enter a query, then select a result to add to your watchlist.
+Examples: 000001, 平安, payh / pinganyinhang.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.searching">
+    <value>Searching…</value>
+  </data>
+  <data xml:space="preserve" name="stocks.serial_port">
+    <value>Serial port (blank for automatic)</value>
+  </data>
+  <data xml:space="preserve" name="stocks.settings">
+    <value>AI-bot settings</value>
+  </data>
+  <data xml:space="preserve" name="stocks.subtitle">
+    <value>Add stocks and indices to follow. All added devices share this list.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.subtitle_mac">
+    <value>Manage stocks and indices. Save to refresh and sync.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.subtitle_search">
+    <value>Search symbols, names, pinyin, indices and ETFs. All devices share this list.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.symbol">
+    <value>Symbol</value>
+  </data>
+  <data xml:space="preserve" name="stocks.title">
+    <value>Watchlist</value>
+  </data>
+  <data xml:space="preserve" name="stocks.unrecognized">
+    <value>Cannot recognize “{0}”. Choose a market and enter a stock or index symbol, such as Shanghai 600519, Hong Kong 00700 or US AAPL.</value>
+  </data>
+  <data xml:space="preserve" name="stocks.up">
+    <value>Move up</value>
+  </data>
+  <data xml:space="preserve" name="stocks.watchlist">
+    <value>Watchlist</value>
+  </data>
+  <data xml:space="preserve" name="stocks.window">
+    <value>AI-bot · Watchlist</value>
+  </data>
+  <data xml:space="preserve" name="stocks.window_device">
+    <value>AI-bot · Stocks and device settings</value>
+  </data>
   <data xml:space="preserve" name="transport.bridge_newline">
     <value>
 Bridge</value>
   </data>
   <data xml:space="preserve" name="updates.available">
     <value>{0} updates available</value>
+  </data>
+  <data xml:space="preserve" name="voice.after_save">
+    <value>After saving: </value>
+  </data>
+  <data xml:space="preserve" name="voice.authorize_mac">
+    <value>Allow offline speech and microphone…</value>
+  </data>
+  <data xml:space="preserve" name="voice.automatic">
+    <value>Automatic (prefer DJI, otherwise TAB5)</value>
+  </data>
+  <data xml:space="preserve" name="voice.cable_missing">
+    <value>The TAB5 Doubao capture route is not ready. Install and enable VB-CABLE Mac, then try again.</value>
+  </data>
+  <data xml:space="preserve" name="voice.capture_status">
+    <value>Capture status</value>
+  </data>
+  <data xml:space="preserve" name="voice.changed">
+    <value>Recording or settings changed. Nothing was saved. Check and try again.</value>
+  </data>
+  <data xml:space="preserve" name="voice.check_failed">
+    <value>Device check failed. Previous settings are kept.</value>
+  </data>
+  <data xml:space="preserve" name="voice.checking">
+    <value>Checking devices…</value>
+  </data>
+  <data xml:space="preserve" name="voice.checking_mac">
+    <value>Checking devices…</value>
+  </data>
+  <data xml:space="preserve" name="voice.chinese_unavailable">
+    <value>Chinese offline recognition is unavailable. Check system dictation and speech resources, then try again.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao">
+    <value>Doubao input method</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_missing_option">
+    <value>Doubao input method (not installed)</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_enabled">
+    <value>Doubao is installed but not enabled in system keyboard settings.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_installed_mac">
+    <value>The official Doubao input method is not installed and cannot be selected.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_installed_win">
+    <value>Install the official Doubao input method before use.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_running_mac">
+    <value>Doubao is enabled but its input service is not running. It prepares when recording starts and keeps the preview on failure.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_running_win">
+    <value>Doubao is installed but its input service is not running. Checked again when recording starts.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_prepare">
+    <value>Doubao prepares when recording starts.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_running_mac">
+    <value>Doubao input service is running. Capture is checked when recording starts.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_running_win">
+    <value>Doubao input method is running. Capture is checked when recording starts.</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_unknown">
+    <value>Cannot confirm Doubao status. Check its installation and running state on this computer.</value>
+  </data>
+  <data xml:space="preserve" name="voice.input">
+    <value>Voice input</value>
+  </data>
+  <data xml:space="preserve" name="voice.input_missing">
+    <value>Previous selection (disconnected or unavailable)</value>
+  </data>
+  <data xml:space="preserve" name="voice.input_unavailable">
+    <value>Selected device unavailable</value>
+  </data>
+  <data xml:space="preserve" name="voice.install_doubao">
+    <value>Install Doubao input method…</value>
+  </data>
+  <data xml:space="preserve" name="voice.invalid_provider">
+    <value>Invalid recognition method. Select it again.</value>
+  </data>
+  <data xml:space="preserve" name="voice.invalid_settings">
+    <value>Invalid settings. Select them again.</value>
+  </data>
+  <data xml:space="preserve" name="voice.keep_legacy">
+    <value>Previous settings are kept. Select and save to change them.</value>
+  </data>
+  <data xml:space="preserve" name="voice.legacy_dji">
+    <value>Previous settings (DJI / Mac default microphone)</value>
+  </data>
+  <data xml:space="preserve" name="voice.legacy_route">
+    <value>Keep previous settings; the TAB5 recording entry chooses the route</value>
+  </data>
+  <data xml:space="preserve" name="voice.legacy_tab5">
+    <value>Previous settings (follow the TAB5 recording entry)</value>
+  </data>
+  <data xml:space="preserve" name="voice.load_failed">
+    <value>Cannot load audio devices. Previous settings are kept. Refresh to try again.</value>
+  </data>
+  <data xml:space="preserve" name="voice.loading">
+    <value>Loading microphones…</value>
+  </data>
+  <data xml:space="preserve" name="voice.loading_mac">
+    <value>Loading microphones…</value>
+  </data>
+  <data xml:space="preserve" name="voice.mac_local">
+    <value>Mac offline recognition</value>
+  </data>
+  <data xml:space="preserve" name="voice.mac_mic">
+    <value>Mac default microphone</value>
+  </data>
+  <data xml:space="preserve" name="voice.mic_permission_mac">
+    <value>Allow microphone access before saving.</value>
+  </data>
+  <data xml:space="preserve" name="voice.microphone">
+    <value>Recording microphone</value>
+  </data>
+  <data xml:space="preserve" name="voice.microphone_permission">
+    <value>Microphone permission…</value>
+  </data>
+  <data xml:space="preserve" name="voice.next">
+    <value>Next recording: </value>
+  </data>
+  <data xml:space="preserve" name="voice.next_recording">
+    <value>Applies to the next recording after saving.</value>
+  </data>
+  <data xml:space="preserve" name="voice.no_fallback">
+    <value>Does not switch automatically if this device disconnects.</value>
+  </data>
+  <data xml:space="preserve" name="voice.provider">
+    <value>Recognition method</value>
+  </data>
+  <data xml:space="preserve" name="voice.provider_legacy">
+    <value>Previous method (unavailable)</value>
+  </data>
+  <data xml:space="preserve" name="voice.refresh">
+    <value>Refresh devices</value>
+  </data>
+  <data xml:space="preserve" name="voice.restore_doubao">
+    <value>Restore Doubao microphone</value>
+  </data>
+  <data xml:space="preserve" name="voice.restored">
+    <value>Doubao microphone restoration check completed.</value>
+  </data>
+  <data xml:space="preserve" name="voice.save_failed">
+    <value>Settings were not saved. Previous settings are kept. Check audio devices and try again.</value>
+  </data>
+  <data xml:space="preserve" name="voice.saved">
+    <value>Saved</value>
+  </data>
+  <data xml:space="preserve" name="voice.speech_permission_mac">
+    <value>Allow Mac offline recognition before saving.</value>
+  </data>
+  <data xml:space="preserve" name="voice.tab5_mic">
+    <value>TAB5 built-in microphone</value>
+  </data>
+  <data xml:space="preserve" name="voice.title">
+    <value>Voice settings</value>
+  </data>
+  <data xml:space="preserve" name="voice.unsaved">
+    <value>Not saved</value>
+  </data>
+  <data xml:space="preserve" name="voice.wait_devices">
+    <value>Wait for devices to load or the current recording to finish before saving.</value>
+  </data>
+  <data xml:space="preserve" name="voice.wait_recording">
+    <value>Wait for the current recording to finish before saving.</value>
+  </data>
+  <data xml:space="preserve" name="voice.window">
+    <value>TAB5 · Voice settings</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_local">
+    <value>Windows offline recognition</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_mic">
+    <value>Windows default microphone</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_recognizer_missing">
+    <value>No Microsoft Simplified Chinese recognizer found. Check speech components in Windows language settings.</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_recognizer_ready">
+    <value>Microsoft Simplified Chinese recognizer found. Recognition is offline and does not need Doubao.</value>
+  </data>
+  <data xml:space="preserve" name="weather.allow_then_locate">
+    <value>Allow location in Windows, then choose Get location again.</value>
+  </data>
+  <data xml:space="preserve" name="weather.auto">
+    <value>Use this computer’s location</value>
+  </data>
+  <data xml:space="preserve" name="weather.automatic_mac">
+    <value>Use this computer’s location for weather</value>
+  </data>
+  <data xml:space="preserve" name="weather.check_on_save">
+    <value>A location is available. Saving checks the current location.</value>
+  </data>
+  <data xml:space="preserve" name="weather.city">
+    <value>Weather city</value>
+  </data>
+  <data xml:space="preserve" name="weather.city_placeholder">
+    <value>For example: Yuhuatai District, Nanjing</value>
+  </data>
+  <data xml:space="preserve" name="weather.credentials_note">
+    <value>Find the Host in QWeather Console → Settings. Leave Key blank to keep it. Keys are stored in Windows Credential Manager.</value>
+  </data>
+  <data xml:space="preserve" name="weather.denied">
+    <value>Windows has not allowed AI-bot to access location.</value>
+  </data>
+  <data xml:space="preserve" name="weather.enter_region">
+    <value>Enter a location.</value>
+  </data>
+  <data xml:space="preserve" name="weather.expired">
+    <value>Location access expired. Weather uses the last location.</value>
+  </data>
+  <data xml:space="preserve" name="weather.fallback">
+    <value>Uses free weather if QWeather fails. Keeps the last data if both fail.</value>
+  </data>
+  <data xml:space="preserve" name="weather.fixed_note">
+    <value>A fixed location that does not follow this computer.</value>
+  </data>
+  <data xml:space="preserve" name="weather.forecast_note">
+    <value>Both offer hourly and 7-day forecasts. Weather values and AQI standards may differ.</value>
+  </data>
+  <data xml:space="preserve" name="weather.free">
+    <value>Free weather · Open-Meteo</value>
+  </data>
+  <data xml:space="preserve" name="weather.free_note">
+    <value>Free for personal non-commercial use. No key required. Provides forecasts and US AQI.</value>
+  </data>
+  <data xml:space="preserve" name="weather.host">
+    <value>QWeather API Host</value>
+  </data>
+  <data xml:space="preserve" name="weather.host_placeholder">
+    <value>xxx.qweatherapi.com assigned by the console</value>
+  </data>
+  <data xml:space="preserve" name="weather.invalid_coordinates">
+    <value>Leave both coordinates blank, or enter valid latitude and longitude.</value>
+  </data>
+  <data xml:space="preserve" name="weather.key_keep">
+    <value>Leave blank to keep the saved key for this Host</value>
+  </data>
+  <data xml:space="preserve" name="weather.key_mac">
+    <value>QWeather API Key (stored only in Keychain)</value>
+  </data>
+  <data xml:space="preserve" name="weather.key_placeholder">
+    <value>Enter your QWeather API Key</value>
+  </data>
+  <data xml:space="preserve" name="weather.latitude">
+    <value>Latitude (optional)</value>
+  </data>
+  <data xml:space="preserve" name="weather.locate">
+    <value>Get current location</value>
+  </data>
+  <data xml:space="preserve" name="weather.located_mac">
+    <value>Location acquired. Test the connection, then save.</value>
+  </data>
+  <data xml:space="preserve" name="weather.located_ready">
+    <value>Current location acquired. Save to refresh weather.</value>
+  </data>
+  <data xml:space="preserve" name="weather.located_test">
+    <value>Location acquired. Test the connection to check the district, then save.</value>
+  </data>
+  <data xml:space="preserve" name="weather.locating">
+    <value>Getting approximate location…</value>
+  </data>
+  <data xml:space="preserve" name="weather.locating_windows">
+    <value>Getting location from Windows. Watch for its permission prompt…</value>
+  </data>
+  <data xml:space="preserve" name="weather.location">
+    <value>Location</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_needed">
+    <value>Get your location and allow location access in Windows.</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_settings">
+    <value>Location settings</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_title">
+    <value>Weather location</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_unavailable">
+    <value>Location unavailable. Using the last location. You can try again.</value>
+  </data>
+  <data xml:space="preserve" name="weather.longitude">
+    <value>Longitude (optional)</value>
+  </data>
+  <data xml:space="preserve" name="weather.manual">
+    <value>Choose a city or district</value>
+  </data>
+  <data xml:space="preserve" name="weather.opening_settings">
+    <value>Opening Windows Location settings…</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_body">
+    <value>AI-bot will ask Windows for this computer’s location.</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_denied_note">
+    <value>If Windows remembers a denial, change access in Location settings.</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_missing">
+    <value>Location access is not granted. Authorize location again or open Location settings from the permission window.</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_question">
+    <value>Get your location for local weather?</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_title">
+    <value>AI-bot · Location permission</value>
+  </data>
+  <data xml:space="preserve" name="weather.position">
+    <value>Weather location</value>
+  </data>
+  <data xml:space="preserve" name="weather.privacy_note">
+    <value>Automatic location provides an approximate location to place-name and weather services. Exact coordinates are not saved. QWeather requests may count toward your usage. Open-Meteo requires no key.</value>
+  </data>
+  <data xml:space="preserve" name="weather.provider">
+    <value>Weather source</value>
+  </data>
+  <data xml:space="preserve" name="weather.qweather">
+    <value>QWeather</value>
+  </data>
+  <data xml:space="preserve" name="weather.qweather_note">
+    <value>Requires a Host and Key. Supports Chinese districts and local AQI. Account usage charges apply.</value>
+  </data>
+  <data xml:space="preserve" name="weather.reauthorize">
+    <value>Authorize location again</value>
+  </data>
+  <data xml:space="preserve" name="weather.relocate">
+    <value>Get location again</value>
+  </data>
+  <data xml:space="preserve" name="weather.request_permission">
+    <value>Request access</value>
+  </data>
+  <data xml:space="preserve" name="weather.saved_key">
+    <value>Saved key</value>
+  </data>
+  <data xml:space="preserve" name="weather.saving">
+    <value>Saving weather settings…</value>
+  </data>
+  <data xml:space="preserve" name="weather.select_location">
+    <value>Choose automatic location, or enter a city or coordinates.</value>
+  </data>
+  <data xml:space="preserve" name="weather.select_source">
+    <value>Choose a weather source and location method.</value>
+  </data>
+  <data xml:space="preserve" name="weather.settings_error">
+    <value>Could not open Location settings. {0}</value>
+  </data>
+  <data xml:space="preserve" name="weather.settings_failed">
+    <value>Could not open system settings. Search Windows Settings for Location privacy settings.</value>
+  </data>
+  <data xml:space="preserve" name="weather.settings_opened">
+    <value>Windows Location settings opened. Allow access, then return and get your location again.</value>
+  </data>
+  <data xml:space="preserve" name="weather.shared">
+    <value>All devices share these weather settings.</value>
+  </data>
+  <data xml:space="preserve" name="weather.source">
+    <value>Weather source</value>
+  </data>
+  <data xml:space="preserve" name="weather.test">
+    <value>Test connection</value>
+  </data>
+  <data xml:space="preserve" name="weather.test_failed">
+    <value>The test failed. Previous settings are kept. {0}</value>
+  </data>
+  <data xml:space="preserve" name="weather.test_result">
+    <value>Connected ({0}): {1} · {2} · {3}℃ · Air {4}</value>
+  </data>
+  <data xml:space="preserve" name="weather.test_result_unsaved">
+    <value>Connected ({0}): {1} · {2} · {3}℃. Not saved yet.</value>
+  </data>
+  <data xml:space="preserve" name="weather.testing">
+    <value>Testing the weather connection…</value>
+  </data>
+  <data xml:space="preserve" name="weather.testing_unsaved">
+    <value>Testing. Settings have not been saved…</value>
+  </data>
+  <data xml:space="preserve" name="weather.title">
+    <value>Weather and location</value>
+  </data>
+  <data xml:space="preserve" name="weather.unsaved_error">
+    <value>Not saved. {0}</value>
+  </data>
+  <data xml:space="preserve" name="weather.unsaved_permission">
+    <value>Not saved. Authorize location again and allow desktop apps to access location.</value>
+  </data>
+  <data xml:space="preserve" name="weather.verifying_location">
+    <value>Checking your current location. Watch for the Windows permission prompt…</value>
+  </data>
+  <data xml:space="preserve" name="weather.window">
+    <value>AI-bot · Weather and location</value>
   </data>
 </root>

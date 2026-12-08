@@ -3,6 +3,7 @@ import CoreFoundation
 
 struct MacStockSearchResult: Equatable {
     let symbol: String, name: String, pinyin: String
+    var marketTitle: String { UiText.get(["sh":"stocks.market_sh", "sz":"stocks.market_sz", "bj":"stocks.market_bj", "hk":"stocks.market_hk", "us":"stocks.market_us"][String(symbol.prefix(2))] ?? "stocks.pending") }
     var market: String { ["sh":"沪市", "sz":"深市", "bj":"北交所", "hk":"港股", "us":"美股"][String(symbol.prefix(2))] ?? "" }
 }
 enum MacStockSearch {
@@ -35,31 +36,36 @@ enum MacStockSearch {
 
 final class MacStocksWindow: NSWindowController, NSTextFieldDelegate {
     private let query = NSTextField(), batch = NSTextField()
-    private let market = MacSettingsControls.popup(["全部市场", "沪市", "深市", "北交所", "港股", "美股"])
-    private let results = MacSettingsTable(["名称", "市场", "代码"]), selected = MacSettingsTable(["名称", "市场", "代码"])
+    private let market = MacSettingsControls.popup(keys: ["stocks.all_markets", "stocks.market_sh", "stocks.market_sz", "stocks.market_bj", "stocks.market_hk", "stocks.market_us"])
+    private let results = MacSettingsTable(keys: ["stocks.name", "stocks.market", "stocks.symbol"]), selected = MacSettingsTable(keys: ["stocks.name", "stocks.market", "stocks.symbol"])
     private let status = MacBridgeSettingsStyle.note("")
     private var matches: [MacStockSearchResult] = [], shown: [MacStockSearchResult] = [], symbols: [String] = []
     private var search: Task<Void, Never>?, generation = 0
     private var debounce: Timer?, names: [String:String] = [:]
     private var draftGuard:MacSettingsDraft?
+    private let defaults: UserDefaults
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
     private let didSave: () -> Void
-    init(quotes:[StockQuote] = [], didSave: @escaping () -> Void) {
+    init(quotes:[StockQuote] = [], defaults: UserDefaults = .standard, confirmDiscard: (() -> Bool)? = nil, didSave: @escaping () -> Void) {
         names = Dictionary(quotes.map { ($0.symbol,$0.name) },uniquingKeysWith:{ first,_ in first })
-        self.didSave = didSave; symbols = MacDataPreferences.load().symbols
-        super.init(window: MacBridgeSettingsStyle.window("自选股票", width: 720, height: 680))
+        self.defaults = defaults; self.didSave = didSave; symbols = MacDataPreferences.load(defaults).symbols
+        super.init(window: MacBridgeSettingsStyle.window(UiText.text("stocks.title"), width: 720, height: 680))
         window?.contentMinSize = NSSize(width: 620, height: 520)
-        let page = MacBridgeSettingsPage(); page.heading("自选股票",subtitle:"搜索代码、名称、拼音及指数、ETF；所有设备共用此列表。")
-        query.placeholderString = "代码 / 中文 / 拼音"; query.delegate = self; query.target = self; query.action = #selector(searchNow)
+        let page = MacBridgeSettingsPage(); page.heading(UiText.text("stocks.title"),subtitle:UiText.text("stocks.subtitle_search"))
+        query.identifier = .init("stock-query")
+        UiText.placeholder(query,"stocks.input_placeholder_mac"); query.delegate = self; query.target = self; query.action = #selector(searchNow)
         market.target = self; market.action = #selector(filter)
-        let entry = MacBridgeSettingsStyle.row([market,query,MacSettingsButton("搜索") { [weak self] in self?.performSearch() }]); query.setContentHuggingPriority(.defaultLow,for:.horizontal); page.add(entry)
+        let entry = MacBridgeSettingsStyle.row([market,query,MacSettingsButton(UiText.text("stocks.search")) { [weak self] in self?.performSearch() }]); query.setContentHuggingPriority(.defaultLow,for:.horizontal); page.add(entry)
         page.add(results); results.heightAnchor.constraint(equalToConstant:180).isActive = true
         results.table.target = self; results.table.doubleAction = #selector(pick)
-        page.add(MacSettingsButton("加入自选") { [weak self] in self?.addSelected() })
-        page.section("自选列表"); page.add(selected); selected.heightAnchor.constraint(equalToConstant:220).isActive = true
-        page.add(MacBridgeSettingsStyle.row([MacSettingsButton("移除所选") { [weak self] in self?.remove() },MacSettingsButton("上移") { [weak self] in self?.move(-1) },MacSettingsButton("下移") { [weak self] in self?.move(1) },MacSettingsButton("批量添加代码…") { [weak self] in self?.showBatch() }]))
+        page.add(MacSettingsButton(UiText.text("stocks.add_watchlist")) { [weak self] in self?.addSelected() })
+        page.section(UiText.text("stocks.watchlist")); page.add(selected); selected.heightAnchor.constraint(equalToConstant:220).isActive = true
+        page.add(MacBridgeSettingsStyle.row([MacSettingsButton(UiText.text("common.remove_selected")) { [weak self] in self?.remove() },MacSettingsButton(UiText.text("stocks.up")) { [weak self] in self?.move(-1) },MacSettingsButton(UiText.text("stocks.down")) { [weak self] in self?.move(1) },MacSettingsButton(UiText.text("stocks.batch_more")) { [weak self] in self?.showBatch() }]))
         window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() },MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
+        UiText.bind(self, slot: "rows") { $0.renderSearchRows(); $0.renderSelectionRows() }
         refreshSelection()
-        draftGuard = MacSettingsDraft(window) { [weak self] in self?.symbols.joined(separator:",") ?? "" }
+        draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; return self.symbols.joined(separator:",") + "|" + self.query.stringValue + "|" + String(self.market.indexOfSelectedItem) }
+        draftGuard?.confirmDiscard = confirmDiscard
     }
     required init?(coder: NSCoder) { fatalError() }
     deinit { search?.cancel(); debounce?.invalidate() }
@@ -72,26 +78,28 @@ final class MacStocksWindow: NSWindowController, NSTextFieldDelegate {
     @objc private func searchNow() { performSearch() }
     @objc private func pick() { addSelected() }
     private func showBatch() {
-        let form = MacBridgeSettingsForm("批量添加代码",subtitle:"用逗号、分号或空格分隔，最多 20 个。",height:380)
-        batch.stringValue = ""; batch.placeholderString = "sh000001, hk00700, usAAPL"; form.page.field("股票代码",batch)
+        let form = MacBridgeSettingsForm(UiText.text("stocks.batch"),subtitle:UiText.text("stocks.batch_limit_note"),height:380)
+        batch.stringValue = ""; batch.placeholderString = "sh000001, hk00700, usAAPL"; form.page.field(UiText.text("stocks.codes"),batch)
         if form.run() { addBatch() }
     }
     private func performSearch() {
         debounce?.invalidate(); search?.cancel(); generation += 1; let g = generation, text = query.stringValue
-        status.stringValue = "正在搜索…"
+        UiText.set(status, UiText.text("stocks.searching"))
         search = Task { [weak self] in
-            do { let result = try await MacStockSearch.search(text); guard !Task.isCancelled else { return }; await MainActor.run { guard let self, self.generation == g else { return }; self.matches = result; for item in result { self.names[item.symbol] = item.name }; self.filter(); self.status.stringValue = "找到 \(result.count) 项，可选择添加。" } }
-            catch { guard !Task.isCancelled else { return }; await MainActor.run { guard let self, self.generation == g else { return }; self.status.stringValue = "搜索失败，已有自选列表保留。" } }
+            do { let result = try await MacStockSearch.search(text); guard !Task.isCancelled else { return }; await MainActor.run { guard let self, self.generation == g else { return }; self.matches = result; for item in result { self.names[item.symbol] = item.name }; self.filter(); UiText.set(self.status, UiText.text("stocks.found_mac", result.count)) } }
+            catch { guard !Task.isCancelled else { return }; await MainActor.run { guard let self, self.generation == g else { return }; UiText.set(self.status, UiText.text("stocks.search_failed_mac")) } }
         }
     }
-    @objc private func filter() { shown = matches.filter { market.indexOfSelectedItem == 0 || $0.market == market.titleOfSelectedItem }; results.rows = shown.map { [$0.name, $0.market, $0.symbol] } }
-    private func refreshSelection() { selected.rows = symbols.map { symbol in [names[symbol] ?? symbol,MacStockSearchResult(symbol:symbol,name:"",pinyin:"").market,symbol] }; status.stringValue = "已选 \(symbols.count) / 20 项。" }
-    private func add(_ values: [String]) { var draft = symbols; for value in values where !draft.contains(value) { draft.append(value) }; guard draft.count <= 20 else { status.stringValue = "最多选择 20 项。"; return }; symbols = draft; refreshSelection() }
+    @objc private func filter() { shown = matches.filter { market.indexOfSelectedItem == 0 || String($0.symbol.prefix(2)) == ["", "sh", "sz", "bj", "hk", "us"][market.indexOfSelectedItem] }; renderSearchRows() }
+    private func refreshSelection() { renderSelectionRows(); UiText.set(status, UiText.text("stocks.count_mac", symbols.count)) }
+    private func renderSearchRows() { results.translatedRows(shown.map { [$0.name, $0.marketTitle, $0.symbol] }) }
+    private func renderSelectionRows() { selected.translatedRows(symbols.map { symbol in [names[symbol] ?? symbol, MacStockSearchResult(symbol:symbol,name:"",pinyin:"").marketTitle, symbol] }) }
+    private func add(_ values: [String]) { var draft = symbols; for value in values where !draft.contains(value) { draft.append(value) }; guard draft.count <= 20 else { UiText.set(status, UiText.text("stocks.limit_mac")); return }; symbols = draft; refreshSelection() }
     private func addSelected() { guard shown.indices.contains(results.selectedRow) else { return }; add([shown[results.selectedRow].symbol]); query.stringValue = "" }
-    private func addBatch() { let parts = batch.stringValue.components(separatedBy: CharacterSet(charactersIn: ",，;； \n\t")).filter { !$0.isEmpty }; let values = parts.compactMap(MacDataService.normalizeStock); guard values.count == parts.count else { status.stringValue = "代码需要 sh、sz、bj、hk 或 us 市场前缀。"; return }; add(values) }
+    private func addBatch() { let parts = batch.stringValue.components(separatedBy: CharacterSet(charactersIn: ",，;； \n\t")).filter { !$0.isEmpty }; let values = parts.compactMap(MacDataService.normalizeStock); guard values.count == parts.count else { UiText.set(status, UiText.text("stocks.prefix_required")); return }; add(values) }
     private func remove() { guard symbols.indices.contains(selected.selectedRow) else { return }; symbols.remove(at: selected.selectedRow); refreshSelection() }
     private func move(_ direction: Int) { let from = selected.selectedRow, to = from + direction; guard symbols.indices.contains(from), symbols.indices.contains(to) else { return }; symbols.swapAt(from, to); refreshSelection(); selected.select(to) }
-    private func save() { UserDefaults.standard.set(symbols, forKey: "stock_symbols"); didSave(); close() }
+    private func save() { defaults.set(symbols, forKey: "stock_symbols"); didSave(); close() }
 }
 
 private final class MacQuotaChart: NSView {
@@ -194,8 +202,8 @@ final class MacQuotaHistoryWindow: NSWindowController {
     private let detail = MacBridgeSettingsStyle.note("选择日期查看采样范围。")
     private let table = MacSettingsTable(["日期（北京时间）", "观测额度增量", "完整性"]), status = MacBridgeSettingsStyle.note("")
     init(store: MacDataStore) {
-        self.store = store; super.init(window: MacBridgeSettingsStyle.window("额度历史", width: 820, height: 700))
-        let page = MacBridgeSettingsPage(); page.heading("额度历史", subtitle: "Codex 账户额度历史。缺失值不记作零；橙色表示采样不完整。")
+        self.store = store; super.init(window: MacBridgeSettingsStyle.window(UiText.text("desktop.quota_history"), width: 820, height: 700))
+        let page = MacBridgeSettingsPage(); page.heading(UiText.text("desktop.quota_history"), subtitle: "Codex 账户额度历史。缺失值不记作零；橙色表示采样不完整。")
         page.add(MacBridgeSettingsStyle.row([metric,days])); days.target = self; days.action = #selector(refresh); metric.target = self; metric.action = #selector(refresh)
         page.add(chart); chart.heightAnchor.constraint(equalToConstant: 200).isActive = true
         page.add(table); table.heightAnchor.constraint(equalToConstant: 300).isActive = true

@@ -6,6 +6,19 @@ internal static class UiLanguageSelfTest
 {
     private static void Check(bool value,string reason){if(!value)throw new InvalidOperationException("UI_LANGUAGE: "+reason);}
     private static IEnumerable<Control> Children(Control root)=>root.Controls.Cast<Control>().SelectMany(c=>new[]{c}.Concat(Children(c)));
+    private sealed class OfflineSearch : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancellationToken)=>Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("v_hint=\"\";")});
+    }
+    private static string Draft(Form form)=>System.Text.Json.JsonSerializer.Serialize(Children(form).Select(control=>control switch {
+        TextBox text when !text.ReadOnly=>"text:"+text.Text,
+        ComboBox combo=>"option:"+combo.SelectedIndex,
+        CheckBox checkbox=>"check:"+checkbox.Checked,
+        RadioButton radio=>"radio:"+radio.Checked,
+        NumericUpDown number=>"number:"+number.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        DateTimePicker date=>"date:"+date.Value.Ticks,
+        _=>null
+    }).Where(value=>value is not null));
     internal static void Run(string directory)
     {
         Directory.CreateDirectory(directory);UiText.Initialize("zh-CN");
@@ -26,21 +39,47 @@ internal static class UiLanguageSelfTest
         Check(UnsavedChanges.HasChanges(editor),"Real birthday editor did not track its unsaved draft");
         string before=content.Text;
         void Capture(string name){center.PerformLayout();Application.DoEvents();using var image=new Bitmap(center.Width,center.Height);center.DrawToBitmap(image,new Rectangle(Point.Empty,center.Size));image.Save(Path.Combine(directory,name+".png"),ImageFormat.Png);}
-        Capture("zh-device-center");
+        using var offlineHttp=new HttpClient(new OfflineSearch());
+        var stockSettings=BridgeSettings.CreatePublicSelfTestSettings();
+        using var stocks=new SettingsForm(stockSettings,includeDeviceSettings:false,search:new StockSearchService(offlineHttp));
+        var agendaStore=new AgendaStore();var agendaBefore=System.Text.Json.JsonSerializer.Serialize(agendaStore.Snapshot());
+        using var agenda=new AgendaForm(agendaStore);
+        var voiceInitial=new Tab5VoiceSettings(true,"dji");int voiceWrites=0;
+        using var voice=new Tab5VoiceSettingsForm(voiceInitial,()=>false,()=>voiceInitial,_=>voiceWrites++,preview:true,
+            inspect:()=>Task.FromResult(new Tab5VoiceEnvironment([new("dji","DJI 原名 {0}"),new("builtin","麦克风 mic {0}{1}")],[],true,true,"zh-CN")));
+        var extraEditors=new Form[]{stocks,agenda,voice};
+        foreach(var form in extraEditors){UnsavedChanges.Track(form);form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();}
+        Application.DoEvents();
+        var stockDraft=Children(stocks).OfType<TextBox>().Single(field=>field.Name=="stock-code");stockDraft.Text=before;
+        var agendaDraft=Children(agenda).OfType<TextBox>().Single(field=>field.MaxLength==32);agendaDraft.Text=before;
+        voice.SelectInput("builtin");voice.SelectProvider("windows");
+        var stockMarket=Children(stocks).OfType<ComboBox>().Single(field=>field.Name=="stock-market");stockMarket.SelectedIndex=4;
+        var extraHandles=extraEditors.Select(form=>form.Handle).ToArray();
+        var extraDrafts=extraEditors.Select(Draft).ToArray();
+        int localeSelectionEvents=0;
+        foreach(var combo in extraEditors.SelectMany(Children).OfType<UiTextComboBox>())combo.SelectedIndexChanged+=(_,_)=>localeSelectionEvents++;
+        Check(extraEditors.All(UnsavedChanges.HasChanges),"Actual editor draft was not dirty before switching");
+        void CheckExtraEditors(){
+            for(int i=0;i<extraEditors.Length;i++)Check(extraEditors[i].Handle==extraHandles[i]&&Draft(extraEditors[i])==extraDrafts[i]&&UnsavedChanges.HasChanges(extraEditors[i]),"Locale changed actual editor identity/body/options/dirty state");
+            Check(ReferenceEquals(Children(stocks).OfType<TextBox>().Single(field=>field.Name=="stock-code"),stockDraft)&&stockDraft.Text==before&&agendaDraft.Text==before,"Stock or agenda text control/content replaced");
+            Check(localeSelectionEvents==0,"Relabeling an option fired a user selection event");
+        }
+        void CaptureEditors(string prefix){foreach(var form in extraEditors){form.PerformLayout();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,prefix+"-"+form.GetType().Name+".png"),ImageFormat.Png);}using var birthday=new Bitmap(editor.Width,editor.Height);editor.DrawToBitmap(birthday,new Rectangle(Point.Empty,editor.Size));birthday.Save(Path.Combine(directory,prefix+"-BirthdaySettingsForm.png"),ImageFormat.Png);}
+        Capture("zh-device-center");CaptureEditors("zh");
         control.Selector.SelectedIndex=1;Application.DoEvents();
         Check(UiText.Language=="en"&&center.Text=="AI-bot · Device Center","Selection did not update the actual device center immediately");
         Check(pages.SelectedTab==selected&&content.Text==before&&!content.IsDisposed,"Switch replaced the current page or content");
-        CheckEditor();
+        CheckEditor();CheckExtraEditors();
         Check(menu.Items[0].Text=="Device Center"&&menu.Items.Cast<ToolStripItem>().Any(i=>i.Text?.Contains("保存 / current device {1}")==true),"Menu or opaque device name changed incorrectly");
         Check(BridgeSettings.Load().Get(UiText.SettingKey)=="en","Fresh settings load did not retain the selection");
-        Capture("en-device-center");
+        Capture("en-device-center");CaptureEditors("en");
         using var failure=new UiLanguageControl(_=>(false,"simulated I/O"),"en");
         selected.Controls.Add(failure);failure.Selector.SelectedIndex=0;
         Check(UiText.Language=="en"&&failure.Selector.SelectedIndex==1&&failure.Receipt.Visible&&failure.Receipt.Text.StartsWith("Could not save",StringComparison.Ordinal),"Failed save applied a language or claimed success");
         selected.Controls.Remove(failure);
         control.Selector.SelectedIndex=0;
         Check(UiText.Language=="zh-CN"&&center.Text=="AI-bot · 设备中心"&&content.Text==before,"Switch back changed content");
-        CheckEditor();
+        CheckEditor();CheckExtraEditors();
         void CheckEditor(){Check(editor.Handle==editorHandle,"Real editor window identity changed");Check(ReferenceEquals(Children(editor).OfType<TextBox>().Single(field=>field.Name=="birthday-name"),content),"Real editor field identity changed");Check(editor.EditFingerprint==fingerprint,"Real editor draft changed");Check(UnsavedChanges.HasChanges(editor),"Real editor dirty state was reset");}
         var confirm=UnsavedChanges.Confirm;bool cancelled=false;
         try{UnsavedChanges.Confirm=form=>{cancelled=ReferenceEquals(form,editor);return true;};((Button)editor.CancelButton!).PerformClick();}
@@ -54,6 +93,10 @@ internal static class UiLanguageSelfTest
         Check(oldWindow.SaveEditable(new Dictionary<string,string>{{"stock_symbols","sz399001"}},out _,folder)&&BridgeSettings.LoadCurrentFromDirectory(folder).Get(UiText.SettingKey)=="en","An older settings editor overwrote the language preference");
         var bytes=File.ReadAllBytes(Path.Combine(folder,"settings.json"));
         Check(!settings.SaveEditable(new Dictionary<string,string>{{UiText.SettingKey,"fr"}},out _,folder)&&File.ReadAllBytes(Path.Combine(folder,"settings.json")).SequenceEqual(bytes),"Invalid locale damaged stored settings");
-        center.Close();Console.WriteLine("DESKTOP_UI_NATIVE_OK immediate_selection persistence failure_preserved real_editor_identity_body_dirty_cancel_unchanged_store menu current_page");
+        int discarded=0;confirm=UnsavedChanges.Confirm;
+        try{UnsavedChanges.Confirm=form=>{if(extraEditors.Contains(form))discarded++;return true;};foreach(var form in extraEditors){if(form.CancelButton is Button cancelButton)cancelButton.PerformClick();else form.Close();}}
+        finally{UnsavedChanges.Confirm=confirm;}
+        Check(discarded==extraEditors.Length&&extraEditors.All(form=>form.IsDisposed)&&voiceWrites==0&&System.Text.Json.JsonSerializer.Serialize(agendaStore.Snapshot())==agendaBefore,"Cancelling actual advanced editors changed storage or skipped dirty checks");
+        center.Close();Console.WriteLine("DESKTOP_UI_ADVANCED_OK birthday agenda stocks voice real_windows opaque_drafts stable_options no_selection_events dirty_cancel_no_save");Console.WriteLine("DESKTOP_UI_NATIVE_OK immediate_selection persistence failure_preserved real_editor_identity_body_dirty_cancel_unchanged_store menu current_page");
     }
 }

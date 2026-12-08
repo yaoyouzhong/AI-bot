@@ -37,4 +37,30 @@ final class DesktopUiLanguageTests: XCTestCase {
         XCTAssertEqual(save.title, "保存"); XCTAssertEqual(cancel.title, "取消")
         XCTAssertEqual(draft.stringValue, original)
     }
+    @MainActor func testBoundAdvancedOptionsAndOpaqueReceiptsKeepDraftState() throws {
+        _ = NSApplication.shared
+        UiText.initialize("zh-CN"); defer { UiText.apply("zh-CN") }
+        let popup = MacSettingsControls.popup(keys: ["agenda.never", "agenda.workdays"])
+        popup.selectItem(at: 1)
+        let draft = NSTextField(string: "原文 Draft {0}{1}")
+        let window = MacBridgeSettingsStyle.window(UiText.text("agenda.title"))
+        defer { window.close() }
+        let guardState = MacSettingsDraft(window) { MacSettingsDraft.values([popup,draft]) }
+        draft.stringValue += " edited"
+        let fingerprint = MacSettingsDraft.values([popup,draft])
+        let receipt = MacBridgeSettingsStyle.note(UiText.text("weather.test_failed", "原错 Error {0}{1}"))
+        UiText.apply("en")
+        XCTAssertEqual(popup.titleOfSelectedItem, "Workdays")
+        XCTAssertEqual(popup.indexOfSelectedItem, 1)
+        XCTAssertEqual(MacSettingsDraft.values([popup,draft]), fingerprint)
+        XCTAssertTrue(guardState.hasChanges)
+        XCTAssertEqual(receipt.stringValue, "The test failed. Previous settings are kept. 原错 Error {0}{1}")
+        UiText.raw(receipt, "实际原错 Raw {0}")
+        UiText.apply("zh-CN")
+        XCTAssertEqual(popup.titleOfSelectedItem, "工作日")
+        XCTAssertEqual(receipt.stringValue, "实际原错 Raw {0}")
+        XCTAssertEqual(MacSettingsDraft.values([popup,draft]), fingerprint)
+        XCTAssertTrue(guardState.hasChanges)
+    }
+
 }

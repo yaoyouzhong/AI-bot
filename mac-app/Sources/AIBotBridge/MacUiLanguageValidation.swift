@@ -21,6 +21,7 @@ enum MacUiLanguageValidation {
         guard let window = center.window, let content = window.contentView else { throw MacTab5LocalError.invalid("Device center window missing") }
         window.appearance = NSAppearance(named: .aqua)
         defer { window.close() }
+        func require<T>(_ value: T?, _ message: String) throws -> T { guard let value else { throw MacTab5LocalError.invalid(message) }; return value }
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
         guard let pages = descendants(content).compactMap({ $0 as? NSTabView }).first,
               let navigation = descendants(content).compactMap({ $0 as? MacBridgeNavigationButton }).first(where: { $0.tag == 2 })
@@ -45,6 +46,49 @@ enum MacUiLanguageValidation {
         func capture(_ name: String) throws {
             try MacTab5UIValidation.render(content, to: output.appendingPathComponent(name + ".png"))
         }
+        // Actual advanced editors, isolated defaults/stores and synthetic microphone metadata.
+        // No service refresh, credentials, account access, microphone capture or message send.
+        let agendaStore = MacAgenda(directory: root)
+        let agendaBefore = try agendaStore.file.read()
+        var discarded = 0, unexpectedSaves = 0
+        let agenda = MacAgendaWindow(store: agendaStore, confirmDiscard: { discarded += 1; return true })
+        let stocks = MacStocksWindow(defaults: defaults, confirmDiscard: { discarded += 1; return true }) { unexpectedSaves += 1 }
+        let weather = MacDataSettingsForm(.init(city: "原城市 City {0}", latitude: 1, longitude: 2, symbols: ["usAAPL"]))
+        weather.form.prepare(confirmDiscard: { discarded += 1; return true })
+        let environment = MacVoiceEnvironment(inputs: [.init(id: 1, uid: "mic", name: "麦克风 mic {0}{1}")], defaultInput: 1,
+            doubaoInstalled: true, doubaoEnabled: true, doubaoRunning: true, cable: true, speechPermission: true, microphonePermission: true, localRecognition: true)
+        let voiceEditor = MacVoiceSettingsWindow(service: service, defaults: defaults, inspect: { environment }, confirmDiscard: { discarded += 1; return true })
+        let controllers: [NSWindowController] = [agenda, stocks, weather.form, voiceEditor]
+        let extraWindows = try controllers.map { try require($0.window, "Advanced editor window missing") }
+        defer { extraWindows.forEach { $0.close() } }
+        guard let agendaDraft = agenda.window?.contentView.flatMap({ descendants($0).compactMap { $0 as? NSTextField }.first { $0.identifier?.rawValue == "agenda-name" } }),
+              let stockDraft = stocks.window?.contentView.flatMap({ descendants($0).compactMap { $0 as? NSTextField }.first { $0.identifier?.rawValue == "stock-query" } }),
+              let voiceContent = voiceEditor.window?.contentView,
+              let input = descendants(voiceContent).compactMap({ $0 as? NSPopUpButton }).first(where: { $0.identifier?.rawValue == "voice-recording-microphone" }) else { throw MacTab5LocalError.invalid("Advanced editor input missing") }
+        let limit = Date().addingTimeInterval(5)
+        while input.numberOfItems < 4 && Date() < limit { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        guard input.numberOfItems == 4 else { throw MacTab5LocalError.invalid("Synthetic voice environment did not load") }
+        agendaDraft.stringValue = original; stockDraft.stringValue = original; weather.city.stringValue = original
+        input.selectItem(at: 3); input.sendAction(input.action, to: input.target)
+        let extraContents = try extraWindows.map { try require($0.contentView, "Advanced editor body missing") }
+        let rawDrafts = extraContents.map { MacSettingsDraft.editableValues(in: $0) }
+        let defaultsBefore = defaults.dictionaryRepresentation().filter { $0.key != UiText.settingKey }
+        func checkAdvanced() throws {
+            guard agendaDraft.stringValue == original, stockDraft.stringValue == original, weather.city.stringValue == original,
+                  agenda.hasUnsavedChanges, stocks.hasUnsavedChanges, weather.form.hasUnsavedChanges, voiceEditor.hasUnsavedChanges,
+                  input.indexOfSelectedItem == 3, input.titleOfSelectedItem == "麦克风 mic {0}{1}",
+                  controllers.enumerated().allSatisfy({ $0.element.window === extraWindows[$0.offset] && $0.element.window?.contentView === extraContents[$0.offset] }),
+                  extraContents.map({ MacSettingsDraft.editableValues(in: $0) }) == rawDrafts else { throw MacTab5LocalError.invalid("Language changed actual advanced editor identity/body/options/dirty state") }
+        }
+        func captureAdvanced(_ prefix: String) throws {
+            for (index, body) in extraContents.enumerated() {
+                extraWindows[index].appearance = NSAppearance(named: .aqua)
+                try MacTab5UIValidation.render(body, to: output.appendingPathComponent(prefix + "-advanced-" + String(index) + ".png"))
+            }
+            try MacTab5UIValidation.render(editorContent, to: output.appendingPathComponent(prefix + "-birthday.png"))
+        }
+        try checkAdvanced(); try captureAdvanced("zh")
+
         try capture("zh-device-center")
         language.selector.selectItem(at: 1); language.selector.sendAction(language.selector.action, to: language.selector.target)
         guard UiText.language == "en", window.title == "AI-bot · Device Center",
@@ -53,12 +97,20 @@ enum MacUiLanguageValidation {
               descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               defaults.string(forKey: UiText.settingKey) == "en", menu.items.first?.title == "Device Center"
         else { throw MacTab5LocalError.invalid("Immediate UI language switch or content preservation failed") }
+        try checkAdvanced(); try captureAdvanced("en")
         try capture("en-device-center")
         language.selector.selectItem(at: 0); language.selector.sendAction(language.selector.action, to: language.selector.target)
         guard window.title == "AI-bot · 设备中心", draft.stringValue == original else { throw MacTab5LocalError.invalid("Switching back changed editor content or missed window title") }
         guard editor.window === editorWindow, editorWindow.contentView === editorContent, editorWindow.windowNumber == editorNumber, editor.hasUnsavedChanges,
               descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               let cancel = descendants(editorContent).compactMap({ $0 as? NSButton }).first(where: { $0.keyEquivalent == "\u{1b}" }) else { throw MacTab5LocalError.invalid("Switching back changed real editor identity/dirty state or cancel action") }
+        try checkAdvanced()
+        for window in extraWindows { window.performClose(nil) }
+        guard discarded == extraWindows.count, unexpectedSaves == 0, extraWindows.allSatisfy({ !$0.isVisible }),
+              try agendaStore.file.read() == agendaBefore,
+              NSDictionary(dictionary: defaults.dictionaryRepresentation().filter { $0.key != UiText.settingKey }).isEqual(to: defaultsBefore)
+        else { throw MacTab5LocalError.invalid("Cancelling advanced editors changed storage or skipped dirty guards") }
+        print("DESKTOP_UI_ADVANCED_OK birthday agenda stocks weather voice real_windows opaque_drafts stable_options dirty_cancel_no_save")
         cancel.performClick(nil)
         guard cancelled, !editorWindow.isVisible, try birthdayStore.file.read() == birthdaysBefore else { throw MacTab5LocalError.invalid("Cancelling the real editor changed its store") }
         print("DESKTOP_UI_NATIVE_OK immediate_selection persistence real_editor_identity_body_dirty_cancel_unchanged_store menu current_page")

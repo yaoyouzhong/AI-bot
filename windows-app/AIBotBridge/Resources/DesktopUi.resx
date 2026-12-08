@@ -6,6 +6,252 @@
   <resheader name="version">
     <value>2.0</value>
   </resheader>
+  <data xml:space="preserve" name="agenda.all">
+    <value>全部</value>
+  </data>
+  <data xml:space="preserve" name="agenda.all_items">
+    <value>全部事项</value>
+  </data>
+  <data xml:space="preserve" name="agenda.at_time">
+    <value>准时提醒</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_1">
+    <value>提前 1 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_10">
+    <value>提前 10 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_15">
+    <value>提前 15 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_3">
+    <value>提前 3 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_30">
+    <value>提前 30 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_5">
+    <value>提前 5 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.before_60">
+    <value>提前 60 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.capacity_note">
+    <value>满 16 条新增时，清理最早结束的过期事项。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.changed">
+    <value>事项已变化，请刷新后重试。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.daily">
+    <value>每天</value>
+  </data>
+  <data xml:space="preserve" name="agenda.delete">
+    <value>删除事项</value>
+  </data>
+  <data xml:space="preserve" name="agenda.delete_confirmation">
+    <value>删除“{0}”？</value>
+  </data>
+  <data xml:space="preserve" name="agenda.deleted">
+    <value>已删除，连接后同步至 TAB5。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.deleted_mac">
+    <value>已删除，重连后同步。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.details">
+    <value>事项信息</value>
+  </data>
+  <data xml:space="preserve" name="agenda.empty">
+    <value>此列表没有事项。点击新建事项开始。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.end_after_start">
+    <value>结束时间须晚于开始时间。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.end_range">
+    <value>结束时间须晚于开始时间，最长 24 小时。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.ended_prefix">
+    <value>已结束 · </value>
+  </data>
+  <data xml:space="preserve" name="agenda.holidays_pending">
+    <value>等待节假日安排</value>
+  </data>
+  <data xml:space="preserve" name="agenda.item">
+    <value>事项</value>
+  </data>
+  <data xml:space="preserve" name="agenda.minutes_before">
+    <value>提前 {0} 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.name">
+    <value>事项名称</value>
+  </data>
+  <data xml:space="preserve" name="agenda.never">
+    <value>不重复</value>
+  </data>
+  <data xml:space="preserve" name="agenda.new">
+    <value>新建事项</value>
+  </data>
+  <data xml:space="preserve" name="agenda.no_time">
+    <value>无时间</value>
+  </data>
+  <data xml:space="preserve" name="agenda.save">
+    <value>保存事项</value>
+  </data>
+  <data xml:space="preserve" name="agenda.saved">
+    <value>已保存。TAB5 连接后自动同步。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.saved_mac">
+    <value>已保存；TAB5 连接后自动同步。满 16 条新增时清理最早结束的过期事项。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snooze">
+    <value>10 分钟后再提醒</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snooze_mac">
+    <value>稍后 10 分钟</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snooze_unavailable">
+    <value>当前事项尚未提醒、已结束，或剩余时间不足 10 分钟。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.snoozed">
+    <value>已设为 10 分钟后再提醒。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.state">
+    <value>状态</value>
+  </data>
+  <data xml:space="preserve" name="agenda.sync_note">
+    <value>电脑与 TAB5 双向同步，离线修改会在重连后合并。</value>
+  </data>
+  <data xml:space="preserve" name="agenda.timed">
+    <value>设置日程时间</value>
+  </data>
+  <data xml:space="preserve" name="agenda.timed_mac">
+    <value>设置时间</value>
+  </data>
+  <data xml:space="preserve" name="agenda.title">
+    <value>日程待办</value>
+  </data>
+  <data xml:space="preserve" name="agenda.today">
+    <value>今日</value>
+  </data>
+  <data xml:space="preserve" name="agenda.today_pending">
+    <value>今日待办</value>
+  </data>
+  <data xml:space="preserve" name="agenda.untimed">
+    <value>待办 · 无时间</value>
+  </data>
+  <data xml:space="preserve" name="agenda.weekdays">
+    <value>周一至周五</value>
+  </data>
+  <data xml:space="preserve" name="agenda.weekly">
+    <value>每周</value>
+  </data>
+  <data xml:space="preserve" name="agenda.workdays">
+    <value>工作日</value>
+  </data>
+  <data xml:space="preserve" name="agenda.workdays_detail">
+    <value>工作日（含调休）</value>
+  </data>
+  <data xml:space="preserve" name="agenda.workdays_paused">
+    <value>工作日安排待更新，提醒暂停</value>
+  </data>
+  <data xml:space="preserve" name="birthday.add">
+    <value>添加到列表</value>
+  </data>
+  <data xml:space="preserve" name="birthday.advance">
+    <value>提前提醒</value>
+  </data>
+  <data xml:space="preserve" name="birthday.calendar">
+    <value>生日历法</value>
+  </data>
+  <data xml:space="preserve" name="birthday.calendar_short">
+    <value>历法</value>
+  </data>
+  <data xml:space="preserve" name="birthday.changed">
+    <value>生日列表已变化，请重新打开后编辑。</value>
+  </data>
+  <data xml:space="preserve" name="birthday.count">
+    <value>生日（{0}）</value>
+  </data>
+  <data xml:space="preserve" name="birthday.date">
+    <value>生日日期</value>
+  </data>
+  <data xml:space="preserve" name="birthday.day">
+    <value>日</value>
+  </data>
+  <data xml:space="preserve" name="birthday.day_option">
+    <value>{0} 日</value>
+  </data>
+  <data xml:space="preserve" name="birthday.days_before">
+    <value>天前提醒</value>
+  </data>
+  <data xml:space="preserve" name="birthday.details">
+    <value>生日信息</value>
+  </data>
+  <data xml:space="preserve" name="birthday.fallback_note">
+    <value>缺少对应日期时，使用当月末日；闰月缺失按普通月。</value>
+  </data>
+  <data xml:space="preserve" name="birthday.leap">
+    <value>闰月</value>
+  </data>
+  <data xml:space="preserve" name="birthday.leap_detail">
+    <value>闰月（当年无闰月时按普通月）</value>
+  </data>
+  <data xml:space="preserve" name="birthday.leap_prefix">
+    <value>闰</value>
+  </data>
+  <data xml:space="preserve" name="birthday.limit_note">
+    <value>最多 32 位；保存后同步至 TAB5。</value>
+  </data>
+  <data xml:space="preserve" name="birthday.lunar">
+    <value>农历</value>
+  </data>
+  <data xml:space="preserve" name="birthday.month">
+    <value>月</value>
+  </data>
+  <data xml:space="preserve" name="birthday.month_option">
+    <value>{0} 月</value>
+  </data>
+  <data xml:space="preserve" name="birthday.new">
+    <value>新建生日</value>
+  </data>
+  <data xml:space="preserve" name="birthday.remind_days">
+    <value>提前 {0} 天</value>
+  </data>
+  <data xml:space="preserve" name="birthday.remind_today">
+    <value>当天提醒</value>
+  </data>
+  <data xml:space="preserve" name="birthday.reminder_column">
+    <value>生日与提醒</value>
+  </data>
+  <data xml:space="preserve" name="birthday.removed_pending">
+    <value>已从列表移除，点击保存后生效。</value>
+  </data>
+  <data xml:space="preserve" name="birthday.solar">
+    <value>公历</value>
+  </data>
+  <data xml:space="preserve" name="birthday.storage_note">
+    <value>本机保存并加密同步。公历闰日、农历小月末日按当月最后一天显示。</value>
+  </data>
+  <data xml:space="preserve" name="birthday.summary">
+    <value>{0}{1}{2}月{3}日 · 提前{4}天</value>
+  </data>
+  <data xml:space="preserve" name="birthday.title">
+    <value>日历与生日</value>
+  </data>
+  <data xml:space="preserve" name="birthday.unreadable">
+    <value>生日文件无法读取，请保留原文件并检查。</value>
+  </data>
+  <data xml:space="preserve" name="birthday.update">
+    <value>更新所选</value>
+  </data>
+  <data xml:space="preserve" name="birthday.updated_pending">
+    <value>列表已更新，保存后同步。</value>
+  </data>
+  <data xml:space="preserve" name="birthday.updated_pending_mac">
+    <value>列表已更新，点击保存并同步后生效。</value>
+  </data>
+  <data xml:space="preserve" name="common.add">
+    <value>新增</value>
+  </data>
   <data xml:space="preserve" name="common.cancel">
     <value>取消</value>
   </data>
@@ -15,17 +261,128 @@
   <data xml:space="preserve" name="common.close_window">
     <value>关闭窗口</value>
   </data>
+  <data xml:space="preserve" name="common.delete">
+    <value>删除</value>
+  </data>
+  <data xml:space="preserve" name="common.end">
+    <value>结束</value>
+  </data>
+  <data xml:space="preserve" name="common.name">
+    <value>姓名</value>
+  </data>
+  <data xml:space="preserve" name="common.new">
+    <value>新建</value>
+  </data>
+  <data xml:space="preserve" name="common.project">
+    <value>项目</value>
+  </data>
   <data xml:space="preserve" name="common.quit">
     <value>退出</value>
   </data>
   <data xml:space="preserve" name="common.refresh">
     <value>刷新</value>
   </data>
+  <data xml:space="preserve" name="common.reminder">
+    <value>提醒</value>
+  </data>
+  <data xml:space="preserve" name="common.remove">
+    <value>移除</value>
+  </data>
+  <data xml:space="preserve" name="common.remove_selected">
+    <value>移除所选</value>
+  </data>
+  <data xml:space="preserve" name="common.repeat">
+    <value>重复</value>
+  </data>
   <data xml:space="preserve" name="common.save">
     <value>保存</value>
   </data>
   <data xml:space="preserve" name="common.save_and_sync">
     <value>保存并同步</value>
+  </data>
+  <data xml:space="preserve" name="common.save_failed">
+    <value>未能保存</value>
+  </data>
+  <data xml:space="preserve" name="common.save_refresh">
+    <value>保存并刷新</value>
+  </data>
+  <data xml:space="preserve" name="common.save_sync">
+    <value>保存并同步</value>
+  </data>
+  <data xml:space="preserve" name="common.start">
+    <value>开始</value>
+  </data>
+  <data xml:space="preserve" name="common.task">
+    <value>任务</value>
+  </data>
+  <data xml:space="preserve" name="common.unavailable">
+    <value>不可用</value>
+  </data>
+  <data xml:space="preserve" name="data.balance">
+    <value>账户余额</value>
+  </data>
+  <data xml:space="preserve" name="data.codex_auto">
+    <value>Codex 额度自动采集。</value>
+  </data>
+  <data xml:space="preserve" name="data.collection">
+    <value>采集内容</value>
+  </data>
+  <data xml:space="preserve" name="data.cycle_note">
+    <value>小屏轮播中已选的模型也会采集。</value>
+  </data>
+  <data xml:space="preserve" name="data.enable_quota">
+    <value>勾选“模型额度”后可选择；已选模型保留。</value>
+  </data>
+  <data xml:space="preserve" name="data.english_name">
+    <value>英文名称</value>
+  </data>
+  <data xml:space="preserve" name="data.model_platform">
+    <value>模型 / 平台</value>
+  </data>
+  <data xml:space="preserve" name="data.music">
+    <value>音乐信息</value>
+  </data>
+  <data xml:space="preserve" name="data.package_quota">
+    <value>套餐额度</value>
+  </data>
+  <data xml:space="preserve" name="data.package_remaining">
+    <value>资源包余量</value>
+  </data>
+  <data xml:space="preserve" name="data.providers">
+    <value>国产模型</value>
+  </data>
+  <data xml:space="preserve" name="data.quotas">
+    <value>模型额度</value>
+  </data>
+  <data xml:space="preserve" name="data.save_refresh">
+    <value>保存与刷新</value>
+  </data>
+  <data xml:space="preserve" name="data.sessions">
+    <value>会话动态</value>
+  </data>
+  <data xml:space="preserve" name="data.stocks">
+    <value>股票行情</value>
+  </data>
+  <data xml:space="preserve" name="data.system">
+    <value>系统状态</value>
+  </data>
+  <data xml:space="preserve" name="data.tabs_note">
+    <value>切换标签保留修改；保存后刷新，网络失败保留缓存。</value>
+  </data>
+  <data xml:space="preserve" name="data.title">
+    <value>数据设置</value>
+  </data>
+  <data xml:space="preserve" name="data.unsaved">
+    <value>数据设置未保存</value>
+  </data>
+  <data xml:space="preserve" name="data.weather">
+    <value>天气预报</value>
+  </data>
+  <data xml:space="preserve" name="data.weather_stocks">
+    <value>天气与股票</value>
+  </data>
+  <data xml:space="preserve" name="data.window">
+    <value>{0} · 数据设置</value>
   </data>
   <data xml:space="preserve" name="desktop.10_minutes">
     <value>10 分钟</value>
@@ -584,6 +941,9 @@
   <data xml:space="preserve" name="devices.remove_title">
     <value>移除设备</value>
   </data>
+  <data xml:space="preserve" name="editor.discard_confirmation">
+    <value>有尚未保存的修改。放弃修改并关闭？</value>
+  </data>
   <data xml:space="preserve" name="language.description">
     <value>仅切换电脑程序的界面文字，保存后立即生效并保留选择。会话、音乐等内容保持原样。</value>
   </data>
@@ -635,6 +995,39 @@
   <data xml:space="preserve" name="notification.task_complete">
     <value>{0} 任务已完成</value>
   </data>
+  <data xml:space="preserve" name="pins.count">
+    <value>已选 {0} / 32</value>
+  </data>
+  <data xml:space="preserve" name="pins.empty">
+    <value>暂无任务，请启用 Codex 会话读取并等待加载。</value>
+  </data>
+  <data xml:space="preserve" name="pins.limit">
+    <value>最多固定 32 个任务，请先取消一项。</value>
+  </data>
+  <data xml:space="preserve" name="pins.none_available">
+    <value>暂无可选任务</value>
+  </data>
+  <data xml:space="preserve" name="pins.not_loaded">
+    <value>暂未载入 · {0}</value>
+  </data>
+  <data xml:space="preserve" name="pins.note">
+    <value>固定任务优先显示，最多 32 个。</value>
+  </data>
+  <data xml:space="preserve" name="pins.permissions">
+    <value>会话与权限…</value>
+  </data>
+  <data xml:space="preserve" name="pins.selection_note">
+    <value>勾选后在 TAB5 优先显示，最多 32 项。</value>
+  </data>
+  <data xml:space="preserve" name="pins.title">
+    <value>常用任务</value>
+  </data>
+  <data xml:space="preserve" name="pins.unsaved">
+    <value>修改尚未保存。</value>
+  </data>
+  <data xml:space="preserve" name="pins.window">
+    <value>TAB5 · 常用任务</value>
+  </data>
   <data xml:space="preserve" name="preview.title">
     <value>设备预览</value>
   </data>
@@ -659,11 +1052,565 @@
   <data xml:space="preserve" name="startup.enabled_hint">
     <value>已开启，下次登录 Windows 时自动运行。</value>
   </data>
+  <data xml:space="preserve" name="stocks.add_watchlist">
+    <value>加入自选</value>
+  </data>
+  <data xml:space="preserve" name="stocks.added_pending">
+    <value>已加入自选，点击“保存”后生效。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.all_markets">
+    <value>全部市场</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch">
+    <value>批量添加代码</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_limit_note">
+    <value>用逗号、分号或空格分隔，最多 20 个。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_more">
+    <value>批量添加代码…</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_note">
+    <value>使用带市场前缀的代码，用逗号或换行分隔。
+例如：sh000001、hk00700、usAAPL。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.batch_window">
+    <value>批量添加股票代码</value>
+  </data>
+  <data xml:space="preserve" name="stocks.codes">
+    <value>股票代码</value>
+  </data>
+  <data xml:space="preserve" name="stocks.codes_limit">
+    <value>股票代码（逗号分隔，最多 20 个）</value>
+  </data>
+  <data xml:space="preserve" name="stocks.count">
+    <value>我的自选 · {0} / 20</value>
+  </data>
+  <data xml:space="preserve" name="stocks.count_mac">
+    <value>已选 {0} / 20 项。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.device_note">
+    <value>屏保 0 为关闭；串口更改后停用并启用设备生效。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.down">
+    <value>下移</value>
+  </data>
+  <data xml:space="preserve" name="stocks.enter_symbol">
+    <value>请先输入要添加的股票或指数代码。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.found">
+    <value>找到 {0} 项，请选中后点击“加入自选”，也可双击结果。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.found_mac">
+    <value>找到 {0} 项，可选择添加。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.input_placeholder">
+    <value>代码、中文名称或拼音</value>
+  </data>
+  <data xml:space="preserve" name="stocks.input_placeholder_mac">
+    <value>代码 / 中文 / 拼音</value>
+  </data>
+  <data xml:space="preserve" name="stocks.invalid_port">
+    <value>串口必须留空或填写 COM 后跟数字，例如 COM7。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.invalid_symbols">
+    <value>股票代码最多 20 个，只支持 sh、sz、bj、hk、us 市场前缀；A 股可直接填写 6 位代码。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.limit">
+    <value>最多添加 20 个，请先移除不再关注的项目。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.limit_mac">
+    <value>最多选择 20 项。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market">
+    <value>市场</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_bj">
+    <value>北交所</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_hk">
+    <value>港股</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_sh">
+    <value>沪市</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_sz">
+    <value>深市</value>
+  </data>
+  <data xml:space="preserve" name="stocks.market_us">
+    <value>美股</value>
+  </data>
+  <data xml:space="preserve" name="stocks.name">
+    <value>名称</value>
+  </data>
+  <data xml:space="preserve" name="stocks.name_pending">
+    <value>待获取名称</value>
+  </data>
+  <data xml:space="preserve" name="stocks.no_results">
+    <value>没有找到匹配项，请换个关键词或选择“全部市场”。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.pending">
+    <value>待确认</value>
+  </data>
+  <data xml:space="preserve" name="stocks.pick_first">
+    <value>请先从搜索结果选择并加入自选，或清空搜索框后保存现有列表。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.prefix_note">
+    <value>支持 sh/sz/bj/hk/us，如 sh000001、usAAPL；按输入顺序去重。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.prefix_required">
+    <value>代码需要 sh、sz、bj、hk 或 us 市场前缀。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.saved">
+    <value>设置已保存。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.screensaver">
+    <value>屏保等待（分钟）</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search">
+    <value>搜索</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search_failed">
+    <value>搜索暂不可用，原自选列表保留。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search_failed_mac">
+    <value>搜索失败，已有自选列表保留。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.search_hint">
+    <value>输入后从搜索结果选择，再加入自选。
+例如：000001、平安、payh / pinganyinhang。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.searching">
+    <value>正在搜索…</value>
+  </data>
+  <data xml:space="preserve" name="stocks.serial_port">
+    <value>串口（空白为自动）</value>
+  </data>
+  <data xml:space="preserve" name="stocks.settings">
+    <value>AI-bot 设置</value>
+  </data>
+  <data xml:space="preserve" name="stocks.subtitle">
+    <value>添加关注的股票与指数，所有已添加设备共用此列表。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.subtitle_mac">
+    <value>管理股票与指数，保存后同步刷新。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.subtitle_search">
+    <value>搜索代码、名称、拼音及指数、ETF；所有设备共用此列表。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.symbol">
+    <value>代码</value>
+  </data>
+  <data xml:space="preserve" name="stocks.title">
+    <value>自选股票</value>
+  </data>
+  <data xml:space="preserve" name="stocks.unrecognized">
+    <value>无法识别“{0}”。请选择市场并填写股票或指数代码，例如沪市 600519、港股 00700、美股 AAPL。</value>
+  </data>
+  <data xml:space="preserve" name="stocks.up">
+    <value>上移</value>
+  </data>
+  <data xml:space="preserve" name="stocks.watchlist">
+    <value>自选列表</value>
+  </data>
+  <data xml:space="preserve" name="stocks.window">
+    <value>AI-bot · 自选股票</value>
+  </data>
+  <data xml:space="preserve" name="stocks.window_device">
+    <value>AI-bot · 股票与设备设置</value>
+  </data>
   <data xml:space="preserve" name="transport.bridge_newline">
     <value>
 桥接</value>
   </data>
   <data xml:space="preserve" name="updates.available">
     <value>{0} 项更新可用</value>
+  </data>
+  <data xml:space="preserve" name="voice.after_save">
+    <value>保存后使用：</value>
+  </data>
+  <data xml:space="preserve" name="voice.authorize_mac">
+    <value>授权本地语音与麦克风…</value>
+  </data>
+  <data xml:space="preserve" name="voice.automatic">
+    <value>自动（优先 DJI，否则 TAB5）</value>
+  </data>
+  <data xml:space="preserve" name="voice.cable_missing">
+    <value>TAB5 豆包收音通道未就绪，请安装并启用 VB-CABLE Mac 后重试。</value>
+  </data>
+  <data xml:space="preserve" name="voice.capture_status">
+    <value>收音状态</value>
+  </data>
+  <data xml:space="preserve" name="voice.changed">
+    <value>录音或设置已发生变化，本次未保存，请检查后重试。</value>
+  </data>
+  <data xml:space="preserve" name="voice.check_failed">
+    <value>设备检查失败，原设置保留。</value>
+  </data>
+  <data xml:space="preserve" name="voice.checking">
+    <value>正在检查设备…</value>
+  </data>
+  <data xml:space="preserve" name="voice.checking_mac">
+    <value>检查设备…</value>
+  </data>
+  <data xml:space="preserve" name="voice.chinese_unavailable">
+    <value>中文本地识别暂不可用，请检查系统听写与语音资源后重试。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao">
+    <value>豆包输入法</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_missing_option">
+    <value>豆包输入法（未安装）</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_enabled">
+    <value>豆包已安装，尚未在系统键盘设置中启用。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_installed_mac">
+    <value>未安装官方豆包输入法，暂不可选。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_installed_win">
+    <value>未安装官方豆包输入法，请先安装后使用。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_running_mac">
+    <value>豆包已启用，输入服务尚未运行；录音时会准备，失败时保留预览。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_not_running_win">
+    <value>豆包已安装，输入服务尚未运行；开始录音时会再次检查。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_prepare">
+    <value>豆包将在录音时准备。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_running_mac">
+    <value>豆包输入服务正在运行；实际收音在开始录音时确认。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_running_win">
+    <value>豆包输入法正在运行；实际收音在开始录音时确认。</value>
+  </data>
+  <data xml:space="preserve" name="voice.doubao_unknown">
+    <value>无法确认豆包输入法状态，请在电脑检查安装与运行。</value>
+  </data>
+  <data xml:space="preserve" name="voice.input">
+    <value>语音输入</value>
+  </data>
+  <data xml:space="preserve" name="voice.input_missing">
+    <value>原选择（未连接或不可用）</value>
+  </data>
+  <data xml:space="preserve" name="voice.input_unavailable">
+    <value>所选设备暂不可用</value>
+  </data>
+  <data xml:space="preserve" name="voice.install_doubao">
+    <value>安装豆包输入法…</value>
+  </data>
+  <data xml:space="preserve" name="voice.invalid_provider">
+    <value>识别方式无效，请重新选择。</value>
+  </data>
+  <data xml:space="preserve" name="voice.invalid_settings">
+    <value>设置内容无效，请重新选择。</value>
+  </data>
+  <data xml:space="preserve" name="voice.keep_legacy">
+    <value>保留原设置；重新选择并保存后更换。</value>
+  </data>
+  <data xml:space="preserve" name="voice.legacy_dji">
+    <value>原设置（DJI／Mac 默认麦克风）</value>
+  </data>
+  <data xml:space="preserve" name="voice.legacy_route">
+    <value>沿用原设置，由 TAB5 的录音入口决定</value>
+  </data>
+  <data xml:space="preserve" name="voice.legacy_tab5">
+    <value>原设置（随 TAB5 录音入口）</value>
+  </data>
+  <data xml:space="preserve" name="voice.load_failed">
+    <value>无法读取音频设备，原设置保留，请刷新重试。</value>
+  </data>
+  <data xml:space="preserve" name="voice.loading">
+    <value>正在读取麦克风…</value>
+  </data>
+  <data xml:space="preserve" name="voice.loading_mac">
+    <value>读取麦克风…</value>
+  </data>
+  <data xml:space="preserve" name="voice.mac_local">
+    <value>Mac 本地识别</value>
+  </data>
+  <data xml:space="preserve" name="voice.mac_mic">
+    <value>Mac 系统默认麦克风</value>
+  </data>
+  <data xml:space="preserve" name="voice.mic_permission_mac">
+    <value>麦克风尚未授权，请先授权后保存。</value>
+  </data>
+  <data xml:space="preserve" name="voice.microphone">
+    <value>录音麦克风</value>
+  </data>
+  <data xml:space="preserve" name="voice.microphone_permission">
+    <value>麦克风权限…</value>
+  </data>
+  <data xml:space="preserve" name="voice.next">
+    <value>下次使用：</value>
+  </data>
+  <data xml:space="preserve" name="voice.next_recording">
+    <value>保存后用于下一段录音。</value>
+  </data>
+  <data xml:space="preserve" name="voice.no_fallback">
+    <value>设备断开时不自动切换。</value>
+  </data>
+  <data xml:space="preserve" name="voice.provider">
+    <value>识别方式</value>
+  </data>
+  <data xml:space="preserve" name="voice.provider_legacy">
+    <value>原识别方式（不可用）</value>
+  </data>
+  <data xml:space="preserve" name="voice.refresh">
+    <value>刷新设备</value>
+  </data>
+  <data xml:space="preserve" name="voice.restore_doubao">
+    <value>恢复豆包麦克风</value>
+  </data>
+  <data xml:space="preserve" name="voice.restored">
+    <value>豆包麦克风恢复检查完成。</value>
+  </data>
+  <data xml:space="preserve" name="voice.save_failed">
+    <value>设置未保存，原设置保留，请检查音频设备后重试。</value>
+  </data>
+  <data xml:space="preserve" name="voice.saved">
+    <value>已保存</value>
+  </data>
+  <data xml:space="preserve" name="voice.speech_permission_mac">
+    <value>Mac 本地识别尚未授权，请先授权后保存。</value>
+  </data>
+  <data xml:space="preserve" name="voice.tab5_mic">
+    <value>TAB5 内置麦克风</value>
+  </data>
+  <data xml:space="preserve" name="voice.title">
+    <value>语音设置</value>
+  </data>
+  <data xml:space="preserve" name="voice.unsaved">
+    <value>尚未保存</value>
+  </data>
+  <data xml:space="preserve" name="voice.wait_devices">
+    <value>请等待设备加载或当前录音结束后保存。</value>
+  </data>
+  <data xml:space="preserve" name="voice.wait_recording">
+    <value>请等待当前录音结束后保存。</value>
+  </data>
+  <data xml:space="preserve" name="voice.window">
+    <value>TAB5 · 语音设置</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_local">
+    <value>Windows 本地识别</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_mic">
+    <value>Windows 系统默认麦克风</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_recognizer_missing">
+    <value>未检测到微软简体中文识别器，请检查 Windows 语言设置中的语音组件。</value>
+  </data>
+  <data xml:space="preserve" name="voice.windows_recognizer_ready">
+    <value>已检测到微软简体中文识别器；本机识别，无需豆包或联网。</value>
+  </data>
+  <data xml:space="preserve" name="weather.allow_then_locate">
+    <value>在 Windows 中允许定位后，点击“重新获取位置”。</value>
+  </data>
+  <data xml:space="preserve" name="weather.auto">
+    <value>使用电脑当前位置</value>
+  </data>
+  <data xml:space="preserve" name="weather.automatic_mac">
+    <value>根据电脑位置自动查询天气</value>
+  </data>
+  <data xml:space="preserve" name="weather.check_on_save">
+    <value>已有定位，保存时将核对当前位置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.city">
+    <value>天气城市</value>
+  </data>
+  <data xml:space="preserve" name="weather.city_placeholder">
+    <value>例如：南京市雨花台区</value>
+  </data>
+  <data xml:space="preserve" name="weather.credentials_note">
+    <value>Host：和风控制台 → 设置；密钥留空保留，存于 Windows 凭据管理器。</value>
+  </data>
+  <data xml:space="preserve" name="weather.denied">
+    <value>Windows 尚未允许 AI-bot 使用位置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.enter_region">
+    <value>请输入地区。</value>
+  </data>
+  <data xml:space="preserve" name="weather.expired">
+    <value>位置授权已失效，当前天气沿用上次位置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.fallback">
+    <value>和风请求失败时暂用免费天气；两者均失败则保留上次数据。</value>
+  </data>
+  <data xml:space="preserve" name="weather.fixed_note">
+    <value>固定地区，不随电脑移动。</value>
+  </data>
+  <data xml:space="preserve" name="weather.forecast_note">
+    <value>均支持逐小时和 7 天预报，天气数值与 AQI 口径可能不同。</value>
+  </data>
+  <data xml:space="preserve" name="weather.free">
+    <value>免费天气 · Open-Meteo</value>
+  </data>
+  <data xml:space="preserve" name="weather.free_note">
+    <value>个人非商业使用免费，免密钥，提供数值预报和美标 AQI。</value>
+  </data>
+  <data xml:space="preserve" name="weather.host">
+    <value>和风 API Host</value>
+  </data>
+  <data xml:space="preserve" name="weather.host_placeholder">
+    <value>控制台分配的 xxx.qweatherapi.com</value>
+  </data>
+  <data xml:space="preserve" name="weather.invalid_coordinates">
+    <value>经纬度必须同时留空，或填写有效数字。</value>
+  </data>
+  <data xml:space="preserve" name="weather.key_keep">
+    <value>留空保留该 Host 已保存的密钥</value>
+  </data>
+  <data xml:space="preserve" name="weather.key_mac">
+    <value>和风 API Key（仅保存到钥匙串）</value>
+  </data>
+  <data xml:space="preserve" name="weather.key_placeholder">
+    <value>填写和风 API Key</value>
+  </data>
+  <data xml:space="preserve" name="weather.latitude">
+    <value>纬度（可空）</value>
+  </data>
+  <data xml:space="preserve" name="weather.locate">
+    <value>获取当前位置</value>
+  </data>
+  <data xml:space="preserve" name="weather.located_mac">
+    <value>定位成功，测试连接后保存。</value>
+  </data>
+  <data xml:space="preserve" name="weather.located_ready">
+    <value>已取得当前位置，保存后立即刷新天气。</value>
+  </data>
+  <data xml:space="preserve" name="weather.located_test">
+    <value>定位成功。点击“测试连接”核对区县，再保存。</value>
+  </data>
+  <data xml:space="preserve" name="weather.locating">
+    <value>正在获取大致位置…</value>
+  </data>
+  <data xml:space="preserve" name="weather.locating_windows">
+    <value>正在获取 Windows 位置，请留意系统授权提示…</value>
+  </data>
+  <data xml:space="preserve" name="weather.location">
+    <value>位置</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_needed">
+    <value>未定位，请获取位置并允许 Windows 定位。</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_settings">
+    <value>位置设置</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_title">
+    <value>天气定位</value>
+  </data>
+  <data xml:space="preserve" name="weather.location_unavailable">
+    <value>定位不可用，暂用上次位置。可重新获取。</value>
+  </data>
+  <data xml:space="preserve" name="weather.longitude">
+    <value>经度（可空）</value>
+  </data>
+  <data xml:space="preserve" name="weather.manual">
+    <value>指定城市或区县</value>
+  </data>
+  <data xml:space="preserve" name="weather.opening_settings">
+    <value>正在打开 Windows 位置设置…</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_body">
+    <value>AI-bot 会向 Windows 请求这台电脑的位置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_denied_note">
+    <value>如果 Windows 已记住拒绝选择，可在“位置设置”中更改权限。</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_missing">
+    <value>尚未获得位置权限。可点击“重新授权定位”再次申请，或从授权窗口进入位置设置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_question">
+    <value>为本地天气获取位置？</value>
+  </data>
+  <data xml:space="preserve" name="weather.permission_title">
+    <value>AI-bot · 定位授权</value>
+  </data>
+  <data xml:space="preserve" name="weather.position">
+    <value>天气位置</value>
+  </data>
+  <data xml:space="preserve" name="weather.privacy_note">
+    <value>自动定位会向地名和天气服务提供大致位置，不保存精确位置。和风请求可能计入账户用量；Open-Meteo 无需密钥。</value>
+  </data>
+  <data xml:space="preserve" name="weather.provider">
+    <value>天气来源</value>
+  </data>
+  <data xml:space="preserve" name="weather.qweather">
+    <value>和风天气</value>
+  </data>
+  <data xml:space="preserve" name="weather.qweather_note">
+    <value>需填写 Host 和 Key，支持中文区县及当地 AQI，按账户额度计费。</value>
+  </data>
+  <data xml:space="preserve" name="weather.reauthorize">
+    <value>重新授权定位</value>
+  </data>
+  <data xml:space="preserve" name="weather.relocate">
+    <value>重新获取位置</value>
+  </data>
+  <data xml:space="preserve" name="weather.request_permission">
+    <value>请求授权</value>
+  </data>
+  <data xml:space="preserve" name="weather.saved_key">
+    <value>已保存密钥</value>
+  </data>
+  <data xml:space="preserve" name="weather.saving">
+    <value>正在保存天气设置…</value>
+  </data>
+  <data xml:space="preserve" name="weather.select_location">
+    <value>请选择自动定位，或填写城市／经纬度。</value>
+  </data>
+  <data xml:space="preserve" name="weather.select_source">
+    <value>选择天气来源及定位方式。</value>
+  </data>
+  <data xml:space="preserve" name="weather.settings_error">
+    <value>未能打开位置设置。{0}</value>
+  </data>
+  <data xml:space="preserve" name="weather.settings_failed">
+    <value>未能打开系统设置。请在 Windows 设置中搜索“位置隐私设置”。</value>
+  </data>
+  <data xml:space="preserve" name="weather.settings_opened">
+    <value>已打开 Windows 位置设置。允许定位后，请返回重新获取位置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.shared">
+    <value>所有设备共用天气设置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.source">
+    <value>天气数据源</value>
+  </data>
+  <data xml:space="preserve" name="weather.test">
+    <value>测试连接</value>
+  </data>
+  <data xml:space="preserve" name="weather.test_failed">
+    <value>测试未通过，原设置保留。{0}</value>
+  </data>
+  <data xml:space="preserve" name="weather.test_result">
+    <value>连接成功（{0}）：{1} · {2} · {3}℃ · 空气{4}</value>
+  </data>
+  <data xml:space="preserve" name="weather.test_result_unsaved">
+    <value>连接成功（{0}）：{1} · {2} · {3}℃；尚未保存。</value>
+  </data>
+  <data xml:space="preserve" name="weather.testing">
+    <value>正在测试天气连接…</value>
+  </data>
+  <data xml:space="preserve" name="weather.testing_unsaved">
+    <value>正在测试，尚未保存设置…</value>
+  </data>
+  <data xml:space="preserve" name="weather.title">
+    <value>天气与定位</value>
+  </data>
+  <data xml:space="preserve" name="weather.unsaved_error">
+    <value>尚未保存。{0}</value>
+  </data>
+  <data xml:space="preserve" name="weather.unsaved_permission">
+    <value>尚未保存。请点击“重新授权定位”，允许桌面应用访问位置。</value>
+  </data>
+  <data xml:space="preserve" name="weather.verifying_location">
+    <value>正在核对当前位置，请留意 Windows 定位授权…</value>
+  </data>
+  <data xml:space="preserve" name="weather.window">
+    <value>AI-bot · 天气与定位</value>
   </data>
 </root>

@@ -295,6 +295,10 @@ final class MacBridgeSettingsTabs: NSView {
         for i in pages.indices { pages[i].isHidden = i != index; buttons[i].state = i == index ? .on : .off }
         needsLayout = true
     }
+    convenience init(keys: [(String, MacBridgeSettingsPage)]) {
+        self.init(keys.map { (UiText.get($0.0), $0.1) })
+        for (button, section) in zip(buttons, keys) { let key = section.0; UiText.bind(button) { $0.title = UiText.get(key) } }
+    }
     @objc private func selectPage(_ sender: NSButton) { select(sender.tag) }
 }
 
@@ -303,16 +307,25 @@ final class MacBridgeSettingsForm: NSWindowController, NSWindowDelegate {
     let status = MacBridgeSettingsStyle.note("")
     private var validate: (() -> String?)?
     private var draftGuard: MacSettingsDraft?
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
 
-    init(_ title: String, subtitle: String, width: CGFloat = 640, height: CGFloat = 600, confirm: String? = nil, body: NSView? = nil) {
+    init(_ title: String, subtitle: String, width: CGFloat = 640, height: CGFloat = 600, confirm: String? = nil, body: NSView? = nil, titleKey: String? = nil, subtitleKey: String? = nil, confirmKey: String? = nil) {
         let window = MacBridgeSettingsStyle.window(title, width: width, height: height, minimumHeight: min(height, 380))
         super.init(window: window); window.delegate = self
-        page.heading(title, subtitle: subtitle)
+        if let titleKey {
+            UiText.bind(window) { $0.title = "AI-bot · " + UiText.get(titleKey) }
+            page.headingKey(titleKey, subtitleKey: subtitleKey)
+        } else { page.heading(title, subtitle: subtitle) }
         let save = NSButton(title: confirm ?? UiText.get("common.save"), target: self, action: #selector(accept)); save.keyEquivalent = "\r"
-        if confirm == nil { UiText.bind(save) { $0.title = UiText.get("common.save") } }
+        if let confirmKey { UiText.bind(save) { $0.title = UiText.get(confirmKey) } }
+        else if confirm == nil { UiText.bind(save) { $0.title = UiText.get("common.save") } }
         let cancel = NSButton(title: UiText.get("common.cancel"), target: self, action: #selector(cancel)); cancel.keyEquivalent = "\u{1b}"
         UiText.bind(cancel) { $0.title = UiText.get("common.cancel") }
         window.contentView = MacBridgeSettingsShell(body: body ?? page, status: status, actions: [save, cancel])
+    }
+    convenience init(_ title: UiText.Value, subtitle: UiText.Value? = nil, width: CGFloat = 640, height: CGFloat = 600, confirm: UiText.Value? = nil, body: NSView? = nil) {
+        precondition(title.arguments.isEmpty && (subtitle?.arguments.isEmpty ?? true) && (confirm?.arguments.isEmpty ?? true))
+        self.init(title.text, subtitle: subtitle?.text ?? "", width: width, height: height, confirm: confirm?.text, body: body, titleKey: title.key, subtitleKey: subtitle?.key, confirmKey: confirm?.key)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     func run(validating: (() -> String?)? = nil) -> Bool {
@@ -322,9 +335,10 @@ final class MacBridgeSettingsForm: NSWindowController, NSWindowDelegate {
         return result == .OK
     }
     // Also supports offscreen action validation without running a modal loop.
-    func prepare(validating: (() -> String?)? = nil) {
+    func prepare(validating: (() -> String?)? = nil, confirmDiscard: (() -> Bool)? = nil) {
         validate = validating; status.stringValue = ""
         draftGuard = MacSettingsDraft(window) { [weak window] in window?.contentView.map { MacSettingsDraft.editableValues(in: $0) } ?? "" }
+        draftGuard?.confirmDiscard = confirmDiscard
         window?.delegate = self
     }
     @objc private func accept() {

@@ -22,6 +22,10 @@ enum UiText {
         bindings.removeAll { $0.owner == nil || ($0.owner === owner && $0.slot == slot) }
         bindings.append(Binding(owner, slot: slot) { update($0 as! T) }); update(owner)
     }
+    static func unbind(_ owner: AnyObject, slot: String = "text") {
+        precondition(Thread.isMainThread)
+        bindings.removeAll { $0.owner == nil || ($0.owner === owner && $0.slot == slot) }
+    }
     static func apply(_ value: String) {
         precondition(Thread.isMainThread && isSupported(value))
         initialize(value)

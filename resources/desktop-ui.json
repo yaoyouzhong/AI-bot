@@ -881,6 +881,1266 @@
     "startup.disable_failed": {
       "zh-CN": "未能关闭：{0}",
       "en": "Could not disable: {0}"
+    },
+    "editor.discard_confirmation": {
+      "zh-CN": "有尚未保存的修改。放弃修改并关闭？",
+      "en": "Discard unsaved changes and close?"
+    },
+    "common.name": {
+      "zh-CN": "姓名",
+      "en": "Name"
+    },
+    "common.remove_selected": {
+      "zh-CN": "移除所选",
+      "en": "Remove selected"
+    },
+    "common.new": {
+      "zh-CN": "新建",
+      "en": "New"
+    },
+    "common.save_sync": {
+      "zh-CN": "保存并同步",
+      "en": "Save and sync"
+    },
+    "common.start": {
+      "zh-CN": "开始",
+      "en": "Start"
+    },
+    "common.end": {
+      "zh-CN": "结束",
+      "en": "End"
+    },
+    "common.repeat": {
+      "zh-CN": "重复",
+      "en": "Repeat"
+    },
+    "common.reminder": {
+      "zh-CN": "提醒",
+      "en": "Reminder"
+    },
+    "common.delete": {
+      "zh-CN": "删除",
+      "en": "Delete"
+    },
+    "birthday.title": {
+      "zh-CN": "日历与生日",
+      "en": "Calendar and birthdays"
+    },
+    "birthday.solar": {
+      "zh-CN": "公历",
+      "en": "Gregorian calendar"
+    },
+    "birthday.lunar": {
+      "zh-CN": "农历",
+      "en": "Lunar calendar"
+    },
+    "birthday.leap": {
+      "zh-CN": "闰月",
+      "en": "Leap month"
+    },
+    "birthday.leap_detail": {
+      "zh-CN": "闰月（当年无闰月时按普通月）",
+      "en": "Leap month (use the regular month if absent)"
+    },
+    "birthday.add": {
+      "zh-CN": "添加到列表",
+      "en": "Add to list"
+    },
+    "birthday.update": {
+      "zh-CN": "更新所选",
+      "en": "Update selected"
+    },
+    "birthday.calendar": {
+      "zh-CN": "生日历法",
+      "en": "Calendar"
+    },
+    "birthday.date": {
+      "zh-CN": "生日日期",
+      "en": "Birthday date"
+    },
+    "birthday.advance": {
+      "zh-CN": "提前提醒",
+      "en": "Remind in advance"
+    },
+    "birthday.month": {
+      "zh-CN": "月",
+      "en": "Month"
+    },
+    "birthday.day": {
+      "zh-CN": "日",
+      "en": "Day"
+    },
+    "birthday.days_before": {
+      "zh-CN": "天前提醒",
+      "en": "days before"
+    },
+    "birthday.fallback_note": {
+      "zh-CN": "缺少对应日期时，使用当月末日；闰月缺失按普通月。",
+      "en": "Use the last day of the month if the date is absent, or the regular month if the leap month is absent."
+    },
+    "birthday.removed_pending": {
+      "zh-CN": "已从列表移除，点击保存后生效。",
+      "en": "Removed from the list. Save to apply."
+    },
+    "birthday.unreadable": {
+      "zh-CN": "生日文件无法读取，请保留原文件并检查。",
+      "en": "Cannot read the birthdays file. Keep the original file and check it."
+    },
+    "birthday.new": {
+      "zh-CN": "新建生日",
+      "en": "New birthday"
+    },
+    "birthday.updated_pending": {
+      "zh-CN": "列表已更新，保存后同步。",
+      "en": "List updated. Save to sync."
+    },
+    "birthday.updated_pending_mac": {
+      "zh-CN": "列表已更新，点击保存并同步后生效。",
+      "en": "List updated. Choose Save and sync to apply."
+    },
+    "birthday.count": {
+      "zh-CN": "生日（{0}）",
+      "en": "Birthdays ({0})"
+    },
+    "birthday.summary": {
+      "zh-CN": "{0}{1}{2}月{3}日 · 提前{4}天",
+      "en": "{0}{1} {2}/{3} · {4} days before"
+    },
+    "birthday.leap_prefix": {
+      "zh-CN": "闰",
+      "en": "Leap"
+    },
+    "birthday.month_option": {
+      "zh-CN": "{0} 月",
+      "en": "Month {0}"
+    },
+    "birthday.day_option": {
+      "zh-CN": "{0} 日",
+      "en": "Day {0}"
+    },
+    "birthday.remind_today": {
+      "zh-CN": "当天提醒",
+      "en": "On the day"
+    },
+    "birthday.remind_days": {
+      "zh-CN": "提前 {0} 天",
+      "en": "{0} days before"
+    },
+    "birthday.changed": {
+      "zh-CN": "生日列表已变化，请重新打开后编辑。",
+      "en": "The birthdays list changed. Reopen it to edit."
+    },
+    "agenda.title": {
+      "zh-CN": "日程待办",
+      "en": "Agenda"
+    },
+    "agenda.name": {
+      "zh-CN": "事项名称",
+      "en": "Item name"
+    },
+    "agenda.item": {
+      "zh-CN": "事项",
+      "en": "Item"
+    },
+    "agenda.state": {
+      "zh-CN": "状态",
+      "en": "Status"
+    },
+    "agenda.timed": {
+      "zh-CN": "设置日程时间",
+      "en": "Set a date and time"
+    },
+    "agenda.timed_mac": {
+      "zh-CN": "设置时间",
+      "en": "Set a date and time"
+    },
+    "agenda.today": {
+      "zh-CN": "今日",
+      "en": "Today"
+    },
+    "agenda.all": {
+      "zh-CN": "全部",
+      "en": "All"
+    },
+    "agenda.today_pending": {
+      "zh-CN": "今日待办",
+      "en": "Today’s agenda"
+    },
+    "agenda.all_items": {
+      "zh-CN": "全部事项",
+      "en": "All items"
+    },
+    "agenda.never": {
+      "zh-CN": "不重复",
+      "en": "Never"
+    },
+    "agenda.daily": {
+      "zh-CN": "每天",
+      "en": "Daily"
+    },
+    "agenda.weekdays": {
+      "zh-CN": "周一至周五",
+      "en": "Monday to Friday"
+    },
+    "agenda.weekly": {
+      "zh-CN": "每周",
+      "en": "Weekly"
+    },
+    "agenda.workdays": {
+      "zh-CN": "工作日",
+      "en": "Workdays"
+    },
+    "agenda.workdays_detail": {
+      "zh-CN": "工作日（含调休）",
+      "en": "Workdays (including adjusted days)"
+    },
+    "agenda.at_time": {
+      "zh-CN": "准时提醒",
+      "en": "At the start"
+    },
+    "agenda.minutes_before": {
+      "zh-CN": "提前 {0} 分钟",
+      "en": "{0} minutes before"
+    },
+    "agenda.new": {
+      "zh-CN": "新建事项",
+      "en": "New item"
+    },
+    "agenda.save": {
+      "zh-CN": "保存事项",
+      "en": "Save item"
+    },
+    "agenda.snooze": {
+      "zh-CN": "10 分钟后再提醒",
+      "en": "Remind in 10 minutes"
+    },
+    "agenda.snooze_mac": {
+      "zh-CN": "稍后 10 分钟",
+      "en": "Snooze 10 minutes"
+    },
+    "agenda.delete": {
+      "zh-CN": "删除事项",
+      "en": "Delete item"
+    },
+    "agenda.delete_confirmation": {
+      "zh-CN": "删除“{0}”？",
+      "en": "Delete “{0}”?"
+    },
+    "agenda.deleted": {
+      "zh-CN": "已删除，连接后同步至 TAB5。",
+      "en": "Deleted. Syncs when TAB5 connects."
+    },
+    "agenda.deleted_mac": {
+      "zh-CN": "已删除，重连后同步。",
+      "en": "Deleted. Syncs on reconnection."
+    },
+    "agenda.empty": {
+      "zh-CN": "此列表没有事项。点击新建事项开始。",
+      "en": "No items in this list. Choose New item to begin."
+    },
+    "agenda.capacity_note": {
+      "zh-CN": "满 16 条新增时，清理最早结束的过期事项。",
+      "en": "When adding to a full list of 16, the oldest ended item is removed."
+    },
+    "agenda.saved": {
+      "zh-CN": "已保存。TAB5 连接后自动同步。",
+      "en": "Saved. Syncs automatically when TAB5 connects."
+    },
+    "agenda.saved_mac": {
+      "zh-CN": "已保存；TAB5 连接后自动同步。满 16 条新增时清理最早结束的过期事项。",
+      "en": "Saved. Syncs when TAB5 connects. When the list of 16 is full, the oldest ended item is removed."
+    },
+    "agenda.snoozed": {
+      "zh-CN": "已设为 10 分钟后再提醒。",
+      "en": "Reminder set for 10 minutes from now."
+    },
+    "agenda.end_after_start": {
+      "zh-CN": "结束时间须晚于开始时间。",
+      "en": "The end must be after the start."
+    },
+    "agenda.end_range": {
+      "zh-CN": "结束时间须晚于开始时间，最长 24 小时。",
+      "en": "The end must be after the start, within 24 hours."
+    },
+    "agenda.ended_prefix": {
+      "zh-CN": "已结束 · ",
+      "en": "Ended · "
+    },
+    "agenda.no_time": {
+      "zh-CN": "无时间",
+      "en": "No time set"
+    },
+    "agenda.holidays_pending": {
+      "zh-CN": "等待节假日安排",
+      "en": "Waiting for holiday dates"
+    },
+    "agenda.sync_note": {
+      "zh-CN": "电脑与 TAB5 双向同步，离线修改会在重连后合并。",
+      "en": "Syncs both ways with TAB5. Offline edits merge on reconnection."
+    },
+    "agenda.details": {
+      "zh-CN": "事项信息",
+      "en": "Item details"
+    },
+    "agenda.snooze_unavailable": {
+      "zh-CN": "当前事项尚未提醒、已结束，或剩余时间不足 10 分钟。",
+      "en": "This item is not due for a reminder, has ended, or has less than 10 minutes left."
+    },
+    "agenda.changed": {
+      "zh-CN": "事项已变化，请刷新后重试。",
+      "en": "The item changed. Refresh and try again."
+    },
+    "pins.title": {
+      "zh-CN": "常用任务",
+      "en": "Pinned tasks"
+    },
+    "pins.note": {
+      "zh-CN": "固定任务优先显示，最多 32 个。",
+      "en": "Pinned tasks appear first. Pin up to 32."
+    },
+    "pins.not_loaded": {
+      "zh-CN": "暂未载入 · {0}",
+      "en": "Not loaded yet · {0}"
+    },
+    "pins.empty": {
+      "zh-CN": "暂无任务，请启用 Codex 会话读取并等待加载。",
+      "en": "No tasks yet. Enable Codex session access and wait for them to load."
+    },
+    "pins.permissions": {
+      "zh-CN": "会话与权限…",
+      "en": "Sessions and permissions…"
+    },
+    "pins.count": {
+      "zh-CN": "已选 {0} / 32",
+      "en": "Selected {0} / 32"
+    },
+    "pins.limit": {
+      "zh-CN": "最多固定 32 个任务，请先取消一项。",
+      "en": "Pin up to 32 tasks. Unpin one first."
+    },
+    "pins.unsaved": {
+      "zh-CN": "修改尚未保存。",
+      "en": "Changes have not been saved."
+    },
+    "agenda.before_1": {
+      "zh-CN": "提前 1 分钟",
+      "en": "1 minutes before"
+    },
+    "agenda.before_3": {
+      "zh-CN": "提前 3 分钟",
+      "en": "3 minutes before"
+    },
+    "agenda.before_5": {
+      "zh-CN": "提前 5 分钟",
+      "en": "5 minutes before"
+    },
+    "agenda.before_10": {
+      "zh-CN": "提前 10 分钟",
+      "en": "10 minutes before"
+    },
+    "agenda.before_15": {
+      "zh-CN": "提前 15 分钟",
+      "en": "15 minutes before"
+    },
+    "agenda.before_30": {
+      "zh-CN": "提前 30 分钟",
+      "en": "30 minutes before"
+    },
+    "agenda.before_60": {
+      "zh-CN": "提前 60 分钟",
+      "en": "60 minutes before"
+    },
+    "birthday.details": {
+      "zh-CN": "生日信息",
+      "en": "Birthday details"
+    },
+    "birthday.calendar_short": {
+      "zh-CN": "历法",
+      "en": "Calendar"
+    },
+    "birthday.reminder_column": {
+      "zh-CN": "生日与提醒",
+      "en": "Birthday and reminder"
+    },
+    "birthday.limit_note": {
+      "zh-CN": "最多 32 位；保存后同步至 TAB5。",
+      "en": "Up to 32 people. Save to sync with TAB5."
+    },
+    "birthday.storage_note": {
+      "zh-CN": "本机保存并加密同步。公历闰日、农历小月末日按当月最后一天显示。",
+      "en": "Saved locally and synced with encryption. Missing leap dates and lunar month days use the last day of the month."
+    },
+    "common.add": {
+      "zh-CN": "新增",
+      "en": "Add"
+    },
+    "common.remove": {
+      "zh-CN": "移除",
+      "en": "Remove"
+    },
+    "common.project": {
+      "zh-CN": "项目",
+      "en": "Project"
+    },
+    "common.task": {
+      "zh-CN": "任务",
+      "en": "Task"
+    },
+    "pins.none_available": {
+      "zh-CN": "暂无可选任务",
+      "en": "No tasks available"
+    },
+    "pins.selection_note": {
+      "zh-CN": "勾选后在 TAB5 优先显示，最多 32 项。",
+      "en": "Selected tasks appear first on TAB5. Select up to 32."
+    },
+    "pins.window": {
+      "zh-CN": "TAB5 · 常用任务",
+      "en": "TAB5 · Pinned tasks"
+    },
+    "weather.city_placeholder": {
+      "zh-CN": "例如：南京市雨花台区",
+      "en": "For example: Yuhuatai District, Nanjing"
+    },
+    "weather.auto": {
+      "zh-CN": "使用电脑当前位置",
+      "en": "Use this computer’s location"
+    },
+    "weather.manual": {
+      "zh-CN": "指定城市或区县",
+      "en": "Choose a city or district"
+    },
+    "weather.free": {
+      "zh-CN": "免费天气 · Open-Meteo",
+      "en": "Free weather · Open-Meteo"
+    },
+    "weather.qweather": {
+      "zh-CN": "和风天气",
+      "en": "QWeather"
+    },
+    "weather.locate": {
+      "zh-CN": "获取当前位置",
+      "en": "Get current location"
+    },
+    "weather.test": {
+      "zh-CN": "测试连接",
+      "en": "Test connection"
+    },
+    "common.save_refresh": {
+      "zh-CN": "保存并刷新",
+      "en": "Save and refresh"
+    },
+    "weather.window": {
+      "zh-CN": "AI-bot · 天气与定位",
+      "en": "AI-bot · Weather and location"
+    },
+    "weather.title": {
+      "zh-CN": "天气与定位",
+      "en": "Weather and location"
+    },
+    "weather.shared": {
+      "zh-CN": "所有设备共用天气设置。",
+      "en": "All devices share these weather settings."
+    },
+    "weather.position": {
+      "zh-CN": "天气位置",
+      "en": "Weather location"
+    },
+    "weather.fixed_note": {
+      "zh-CN": "固定地区，不随电脑移动。",
+      "en": "A fixed location that does not follow this computer."
+    },
+    "weather.source": {
+      "zh-CN": "天气数据源",
+      "en": "Weather source"
+    },
+    "weather.forecast_note": {
+      "zh-CN": "均支持逐小时和 7 天预报，天气数值与 AQI 口径可能不同。",
+      "en": "Both offer hourly and 7-day forecasts. Weather values and AQI standards may differ."
+    },
+    "weather.qweather_note": {
+      "zh-CN": "需填写 Host 和 Key，支持中文区县及当地 AQI，按账户额度计费。",
+      "en": "Requires a Host and Key. Supports Chinese districts and local AQI. Account usage charges apply."
+    },
+    "weather.free_note": {
+      "zh-CN": "个人非商业使用免费，免密钥，提供数值预报和美标 AQI。",
+      "en": "Free for personal non-commercial use. No key required. Provides forecasts and US AQI."
+    },
+    "weather.credentials_note": {
+      "zh-CN": "Host：和风控制台 → 设置；密钥留空保留，存于 Windows 凭据管理器。",
+      "en": "Find the Host in QWeather Console → Settings. Leave Key blank to keep it. Keys are stored in Windows Credential Manager."
+    },
+    "weather.fallback": {
+      "zh-CN": "和风请求失败时暂用免费天气；两者均失败则保留上次数据。",
+      "en": "Uses free weather if QWeather fails. Keeps the last data if both fail."
+    },
+    "weather.saved_key": {
+      "zh-CN": "已保存密钥",
+      "en": "Saved key"
+    },
+    "weather.key_placeholder": {
+      "zh-CN": "填写和风 API Key",
+      "en": "Enter your QWeather API Key"
+    },
+    "weather.relocate": {
+      "zh-CN": "重新获取位置",
+      "en": "Get location again"
+    },
+    "weather.reauthorize": {
+      "zh-CN": "重新授权定位",
+      "en": "Authorize location again"
+    },
+    "weather.located_ready": {
+      "zh-CN": "已取得当前位置，保存后立即刷新天气。",
+      "en": "Current location acquired. Save to refresh weather."
+    },
+    "weather.allow_then_locate": {
+      "zh-CN": "在 Windows 中允许定位后，点击“重新获取位置”。",
+      "en": "Allow location in Windows, then choose Get location again."
+    },
+    "weather.denied": {
+      "zh-CN": "Windows 尚未允许 AI-bot 使用位置。",
+      "en": "Windows has not allowed AI-bot to access location."
+    },
+    "weather.expired": {
+      "zh-CN": "位置授权已失效，当前天气沿用上次位置。",
+      "en": "Location access expired. Weather uses the last location."
+    },
+    "common.unavailable": {
+      "zh-CN": "不可用",
+      "en": "Unavailable"
+    },
+    "weather.location_unavailable": {
+      "zh-CN": "定位不可用，暂用上次位置。可重新获取。",
+      "en": "Location unavailable. Using the last location. You can try again."
+    },
+    "weather.check_on_save": {
+      "zh-CN": "已有定位，保存时将核对当前位置。",
+      "en": "A location is available. Saving checks the current location."
+    },
+    "weather.location_needed": {
+      "zh-CN": "未定位，请获取位置并允许 Windows 定位。",
+      "en": "Get your location and allow location access in Windows."
+    },
+    "weather.permission_title": {
+      "zh-CN": "AI-bot · 定位授权",
+      "en": "AI-bot · Location permission"
+    },
+    "weather.permission_question": {
+      "zh-CN": "为本地天气获取位置？",
+      "en": "Get your location for local weather?"
+    },
+    "weather.permission_body": {
+      "zh-CN": "AI-bot 会向 Windows 请求这台电脑的位置。",
+      "en": "AI-bot will ask Windows for this computer’s location."
+    },
+    "weather.permission_denied_note": {
+      "zh-CN": "如果 Windows 已记住拒绝选择，可在“位置设置”中更改权限。",
+      "en": "If Windows remembers a denial, change access in Location settings."
+    },
+    "weather.request_permission": {
+      "zh-CN": "请求授权",
+      "en": "Request access"
+    },
+    "weather.location_settings": {
+      "zh-CN": "位置设置",
+      "en": "Location settings"
+    },
+    "weather.opening_settings": {
+      "zh-CN": "正在打开 Windows 位置设置…",
+      "en": "Opening Windows Location settings…"
+    },
+    "weather.settings_opened": {
+      "zh-CN": "已打开 Windows 位置设置。允许定位后，请返回重新获取位置。",
+      "en": "Windows Location settings opened. Allow access, then return and get your location again."
+    },
+    "weather.settings_failed": {
+      "zh-CN": "未能打开系统设置。请在 Windows 设置中搜索“位置隐私设置”。",
+      "en": "Could not open system settings. Search Windows Settings for Location privacy settings."
+    },
+    "weather.settings_error": {
+      "zh-CN": "未能打开位置设置。{0}",
+      "en": "Could not open Location settings. {0}"
+    },
+    "weather.locating_windows": {
+      "zh-CN": "正在获取 Windows 位置，请留意系统授权提示…",
+      "en": "Getting location from Windows. Watch for its permission prompt…"
+    },
+    "weather.located_test": {
+      "zh-CN": "定位成功。点击“测试连接”核对区县，再保存。",
+      "en": "Location acquired. Test the connection to check the district, then save."
+    },
+    "weather.permission_missing": {
+      "zh-CN": "尚未获得位置权限。可点击“重新授权定位”再次申请，或从授权窗口进入位置设置。",
+      "en": "Location access is not granted. Authorize location again or open Location settings from the permission window."
+    },
+    "weather.testing": {
+      "zh-CN": "正在测试天气连接…",
+      "en": "Testing the weather connection…"
+    },
+    "weather.enter_region": {
+      "zh-CN": "请输入地区。",
+      "en": "Enter a location."
+    },
+    "weather.verifying_location": {
+      "zh-CN": "正在核对当前位置，请留意 Windows 定位授权…",
+      "en": "Checking your current location. Watch for the Windows permission prompt…"
+    },
+    "weather.saving": {
+      "zh-CN": "正在保存天气设置…",
+      "en": "Saving weather settings…"
+    },
+    "weather.unsaved_permission": {
+      "zh-CN": "尚未保存。请点击“重新授权定位”，允许桌面应用访问位置。",
+      "en": "Not saved. Authorize location again and allow desktop apps to access location."
+    },
+    "weather.unsaved_error": {
+      "zh-CN": "尚未保存。{0}",
+      "en": "Not saved. {0}"
+    },
+    "weather.test_result": {
+      "zh-CN": "连接成功（{0}）：{1} · {2} · {3}℃ · 空气{4}",
+      "en": "Connected ({0}): {1} · {2} · {3}℃ · Air {4}"
+    },
+    "weather.automatic_mac": {
+      "zh-CN": "根据电脑位置自动查询天气",
+      "en": "Use this computer’s location for weather"
+    },
+    "weather.host_placeholder": {
+      "zh-CN": "控制台分配的 xxx.qweatherapi.com",
+      "en": "xxx.qweatherapi.com assigned by the console"
+    },
+    "weather.key_keep": {
+      "zh-CN": "留空保留该 Host 已保存的密钥",
+      "en": "Leave blank to keep the saved key for this Host"
+    },
+    "weather.location_title": {
+      "zh-CN": "天气定位",
+      "en": "Weather location"
+    },
+    "weather.select_source": {
+      "zh-CN": "选择天气来源及定位方式。",
+      "en": "Choose a weather source and location method."
+    },
+    "weather.provider": {
+      "zh-CN": "天气来源",
+      "en": "Weather source"
+    },
+    "weather.host": {
+      "zh-CN": "和风 API Host",
+      "en": "QWeather API Host"
+    },
+    "weather.key_mac": {
+      "zh-CN": "和风 API Key（仅保存到钥匙串）",
+      "en": "QWeather API Key (stored only in Keychain)"
+    },
+    "weather.location": {
+      "zh-CN": "位置",
+      "en": "Location"
+    },
+    "weather.city": {
+      "zh-CN": "天气城市",
+      "en": "Weather city"
+    },
+    "weather.latitude": {
+      "zh-CN": "纬度（可空）",
+      "en": "Latitude (optional)"
+    },
+    "weather.longitude": {
+      "zh-CN": "经度（可空）",
+      "en": "Longitude (optional)"
+    },
+    "weather.privacy_note": {
+      "zh-CN": "自动定位会向地名和天气服务提供大致位置，不保存精确位置。和风请求可能计入账户用量；Open-Meteo 无需密钥。",
+      "en": "Automatic location provides an approximate location to place-name and weather services. Exact coordinates are not saved. QWeather requests may count toward your usage. Open-Meteo requires no key."
+    },
+    "stocks.title": {
+      "zh-CN": "自选股票",
+      "en": "Watchlist"
+    },
+    "stocks.subtitle_mac": {
+      "zh-CN": "管理股票与指数，保存后同步刷新。",
+      "en": "Manage stocks and indices. Save to refresh and sync."
+    },
+    "stocks.codes_limit": {
+      "zh-CN": "股票代码（逗号分隔，最多 20 个）",
+      "en": "Stock symbols (comma-separated, up to 20)"
+    },
+    "stocks.prefix_note": {
+      "zh-CN": "支持 sh/sz/bj/hk/us，如 sh000001、usAAPL；按输入顺序去重。",
+      "en": "Supports sh/sz/bj/hk/us, such as sh000001 and usAAPL. Removes duplicates in input order."
+    },
+    "data.save_refresh": {
+      "zh-CN": "保存与刷新",
+      "en": "Save and refresh"
+    },
+    "data.tabs_note": {
+      "zh-CN": "切换标签保留修改；保存后刷新，网络失败保留缓存。",
+      "en": "Switching tabs keeps edits. Saving refreshes data. Network errors keep the cache."
+    },
+    "data.weather_stocks": {
+      "zh-CN": "天气与股票",
+      "en": "Weather and stocks"
+    },
+    "weather.locating": {
+      "zh-CN": "正在获取大致位置…",
+      "en": "Getting approximate location…"
+    },
+    "weather.located_mac": {
+      "zh-CN": "定位成功，测试连接后保存。",
+      "en": "Location acquired. Test the connection, then save."
+    },
+    "weather.testing_unsaved": {
+      "zh-CN": "正在测试，尚未保存设置…",
+      "en": "Testing. Settings have not been saved…"
+    },
+    "weather.test_result_unsaved": {
+      "zh-CN": "连接成功（{0}）：{1} · {2} · {3}℃；尚未保存。",
+      "en": "Connected ({0}): {1} · {2} · {3}℃. Not saved yet."
+    },
+    "weather.test_failed": {
+      "zh-CN": "测试未通过，原设置保留。{0}",
+      "en": "The test failed. Previous settings are kept. {0}"
+    },
+    "weather.invalid_coordinates": {
+      "zh-CN": "经纬度必须同时留空，或填写有效数字。",
+      "en": "Leave both coordinates blank, or enter valid latitude and longitude."
+    },
+    "weather.select_location": {
+      "zh-CN": "请选择自动定位，或填写城市／经纬度。",
+      "en": "Choose automatic location, or enter a city or coordinates."
+    },
+    "data.window": {
+      "zh-CN": "{0} · 数据设置",
+      "en": "{0} · Data settings"
+    },
+    "data.title": {
+      "zh-CN": "数据设置",
+      "en": "Data settings"
+    },
+    "data.collection": {
+      "zh-CN": "采集内容",
+      "en": "Collected data"
+    },
+    "data.sessions": {
+      "zh-CN": "会话动态",
+      "en": "Session activity"
+    },
+    "data.quotas": {
+      "zh-CN": "模型额度",
+      "en": "Model quota"
+    },
+    "data.weather": {
+      "zh-CN": "天气预报",
+      "en": "Weather forecast"
+    },
+    "data.stocks": {
+      "zh-CN": "股票行情",
+      "en": "Stock quotes"
+    },
+    "data.music": {
+      "zh-CN": "音乐信息",
+      "en": "Music information"
+    },
+    "data.system": {
+      "zh-CN": "系统状态",
+      "en": "System status"
+    },
+    "data.providers": {
+      "zh-CN": "国产模型",
+      "en": "Model providers"
+    },
+    "data.model_platform": {
+      "zh-CN": "模型 / 平台",
+      "en": "Model / platform"
+    },
+    "data.english_name": {
+      "zh-CN": "英文名称",
+      "en": "English name"
+    },
+    "data.package_quota": {
+      "zh-CN": "套餐额度",
+      "en": "Plan quota"
+    },
+    "data.balance": {
+      "zh-CN": "账户余额",
+      "en": "Account balance"
+    },
+    "data.package_remaining": {
+      "zh-CN": "资源包余量",
+      "en": "Resource pack remaining"
+    },
+    "data.cycle_note": {
+      "zh-CN": "小屏轮播中已选的模型也会采集。",
+      "en": "Models selected in the small-screen rotation are also collected."
+    },
+    "data.codex_auto": {
+      "zh-CN": "Codex 额度自动采集。",
+      "en": "Codex quota is collected automatically."
+    },
+    "data.enable_quota": {
+      "zh-CN": "勾选“模型额度”后可选择；已选模型保留。",
+      "en": "Enable Model quota to choose providers. Existing selections are kept."
+    },
+    "data.unsaved": {
+      "zh-CN": "数据设置未保存",
+      "en": "Data settings not saved"
+    },
+    "stocks.window_device": {
+      "zh-CN": "AI-bot · 股票与设备设置",
+      "en": "AI-bot · Stocks and device settings"
+    },
+    "stocks.window": {
+      "zh-CN": "AI-bot · 自选股票",
+      "en": "AI-bot · Watchlist"
+    },
+    "stocks.input_placeholder": {
+      "zh-CN": "代码、中文名称或拼音",
+      "en": "Symbol, Chinese name or pinyin"
+    },
+    "stocks.input_placeholder_mac": {
+      "zh-CN": "代码 / 中文 / 拼音",
+      "en": "Symbol / Chinese / pinyin"
+    },
+    "stocks.all_markets": {
+      "zh-CN": "全部市场",
+      "en": "All markets"
+    },
+    "stocks.market_sh": {
+      "zh-CN": "沪市",
+      "en": "Shanghai"
+    },
+    "stocks.market_sz": {
+      "zh-CN": "深市",
+      "en": "Shenzhen"
+    },
+    "stocks.market_bj": {
+      "zh-CN": "北交所",
+      "en": "Beijing"
+    },
+    "stocks.market_hk": {
+      "zh-CN": "港股",
+      "en": "Hong Kong"
+    },
+    "stocks.market_us": {
+      "zh-CN": "美股",
+      "en": "US"
+    },
+    "stocks.market": {
+      "zh-CN": "市场",
+      "en": "Market"
+    },
+    "stocks.symbol": {
+      "zh-CN": "代码",
+      "en": "Symbol"
+    },
+    "stocks.name": {
+      "zh-CN": "名称",
+      "en": "Name"
+    },
+    "stocks.search": {
+      "zh-CN": "搜索",
+      "en": "Search"
+    },
+    "stocks.add_watchlist": {
+      "zh-CN": "加入自选",
+      "en": "Add to watchlist"
+    },
+    "stocks.up": {
+      "zh-CN": "上移",
+      "en": "Move up"
+    },
+    "stocks.down": {
+      "zh-CN": "下移",
+      "en": "Move down"
+    },
+    "stocks.batch": {
+      "zh-CN": "批量添加代码",
+      "en": "Add symbols in bulk"
+    },
+    "stocks.batch_more": {
+      "zh-CN": "批量添加代码…",
+      "en": "Add symbols in bulk…"
+    },
+    "stocks.subtitle": {
+      "zh-CN": "添加关注的股票与指数，所有已添加设备共用此列表。",
+      "en": "Add stocks and indices to follow. All added devices share this list."
+    },
+    "stocks.search_hint": {
+      "zh-CN": "输入后从搜索结果选择，再加入自选。\n例如：000001、平安、payh / pinganyinhang。",
+      "en": "Enter a query, then select a result to add to your watchlist.\nExamples: 000001, 平安, payh / pinganyinhang."
+    },
+    "stocks.added_pending": {
+      "zh-CN": "已加入自选，点击“保存”后生效。",
+      "en": "Added to the watchlist. Save to apply."
+    },
+    "stocks.screensaver": {
+      "zh-CN": "屏保等待（分钟）",
+      "en": "Screensaver delay (minutes)"
+    },
+    "stocks.serial_port": {
+      "zh-CN": "串口（空白为自动）",
+      "en": "Serial port (blank for automatic)"
+    },
+    "stocks.device_note": {
+      "zh-CN": "屏保 0 为关闭；串口更改后停用并启用设备生效。",
+      "en": "Set screensaver delay to 0 to disable it. Disable and re-enable the device to apply a port change."
+    },
+    "stocks.saved": {
+      "zh-CN": "设置已保存。",
+      "en": "Settings saved."
+    },
+    "stocks.pick_first": {
+      "zh-CN": "请先从搜索结果选择并加入自选，或清空搜索框后保存现有列表。",
+      "en": "Choose a search result to add first, or clear the search box to save the current list."
+    },
+    "stocks.invalid_symbols": {
+      "zh-CN": "股票代码最多 20 个，只支持 sh、sz、bj、hk、us 市场前缀；A 股可直接填写 6 位代码。",
+      "en": "Use up to 20 stock symbols with sh, sz, bj, hk or us prefixes. A-shares also accept a 6-digit code."
+    },
+    "stocks.invalid_port": {
+      "zh-CN": "串口必须留空或填写 COM 后跟数字，例如 COM7。",
+      "en": "Leave the port blank or enter COM followed by a number, such as COM7."
+    },
+    "stocks.unrecognized": {
+      "zh-CN": "无法识别“{0}”。请选择市场并填写股票或指数代码，例如沪市 600519、港股 00700、美股 AAPL。",
+      "en": "Cannot recognize “{0}”. Choose a market and enter a stock or index symbol, such as Shanghai 600519, Hong Kong 00700 or US AAPL."
+    },
+    "stocks.enter_symbol": {
+      "zh-CN": "请先输入要添加的股票或指数代码。",
+      "en": "Enter a stock or index symbol to add."
+    },
+    "stocks.limit": {
+      "zh-CN": "最多添加 20 个，请先移除不再关注的项目。",
+      "en": "Add up to 20 symbols. Remove an item first."
+    },
+    "stocks.pending": {
+      "zh-CN": "待确认",
+      "en": "Unconfirmed"
+    },
+    "stocks.name_pending": {
+      "zh-CN": "待获取名称",
+      "en": "Name pending"
+    },
+    "stocks.count": {
+      "zh-CN": "我的自选 · {0} / 20",
+      "en": "My watchlist · {0} / 20"
+    },
+    "stocks.searching": {
+      "zh-CN": "正在搜索…",
+      "en": "Searching…"
+    },
+    "stocks.found": {
+      "zh-CN": "找到 {0} 项，请选中后点击“加入自选”，也可双击结果。",
+      "en": "Found {0} results. Select Add to watchlist or double-click a result."
+    },
+    "stocks.no_results": {
+      "zh-CN": "没有找到匹配项，请换个关键词或选择“全部市场”。",
+      "en": "No matches found. Try another query or choose All markets."
+    },
+    "stocks.search_failed": {
+      "zh-CN": "搜索暂不可用，原自选列表保留。",
+      "en": "Search is unavailable. Your watchlist is kept."
+    },
+    "stocks.batch_window": {
+      "zh-CN": "批量添加股票代码",
+      "en": "Add stock symbols in bulk"
+    },
+    "stocks.batch_note": {
+      "zh-CN": "使用带市场前缀的代码，用逗号或换行分隔。\n例如：sh000001、hk00700、usAAPL。",
+      "en": "Separate symbols with market prefixes by commas or new lines.\nExamples: sh000001, hk00700, usAAPL."
+    },
+    "stocks.settings": {
+      "zh-CN": "AI-bot 设置",
+      "en": "AI-bot settings"
+    },
+    "stocks.subtitle_search": {
+      "zh-CN": "搜索代码、名称、拼音及指数、ETF；所有设备共用此列表。",
+      "en": "Search symbols, names, pinyin, indices and ETFs. All devices share this list."
+    },
+    "stocks.watchlist": {
+      "zh-CN": "自选列表",
+      "en": "Watchlist"
+    },
+    "stocks.batch_limit_note": {
+      "zh-CN": "用逗号、分号或空格分隔，最多 20 个。",
+      "en": "Separate up to 20 symbols with commas, semicolons or spaces."
+    },
+    "stocks.codes": {
+      "zh-CN": "股票代码",
+      "en": "Stock symbols"
+    },
+    "stocks.found_mac": {
+      "zh-CN": "找到 {0} 项，可选择添加。",
+      "en": "Found {0} results. Select one to add."
+    },
+    "stocks.search_failed_mac": {
+      "zh-CN": "搜索失败，已有自选列表保留。",
+      "en": "Search failed. Your watchlist is kept."
+    },
+    "stocks.count_mac": {
+      "zh-CN": "已选 {0} / 20 项。",
+      "en": "Selected {0} / 20."
+    },
+    "stocks.limit_mac": {
+      "zh-CN": "最多选择 20 项。",
+      "en": "Select up to 20 symbols."
+    },
+    "stocks.prefix_required": {
+      "zh-CN": "代码需要 sh、sz、bj、hk 或 us 市场前缀。",
+      "en": "Symbols need a sh, sz, bj, hk or us market prefix."
+    },
+    "voice.window": {
+      "zh-CN": "TAB5 · 语音设置",
+      "en": "TAB5 · Voice settings"
+    },
+    "voice.title": {
+      "zh-CN": "语音设置",
+      "en": "Voice settings"
+    },
+    "voice.input": {
+      "zh-CN": "语音输入",
+      "en": "Voice input"
+    },
+    "voice.next_recording": {
+      "zh-CN": "保存后用于下一段录音。",
+      "en": "Applies to the next recording after saving."
+    },
+    "voice.provider": {
+      "zh-CN": "识别方式",
+      "en": "Recognition method"
+    },
+    "voice.microphone": {
+      "zh-CN": "录音麦克风",
+      "en": "Recording microphone"
+    },
+    "voice.capture_status": {
+      "zh-CN": "收音状态",
+      "en": "Capture status"
+    },
+    "voice.doubao": {
+      "zh-CN": "豆包输入法",
+      "en": "Doubao input method"
+    },
+    "voice.doubao_missing_option": {
+      "zh-CN": "豆包输入法（未安装）",
+      "en": "Doubao input method (not installed)"
+    },
+    "voice.windows_local": {
+      "zh-CN": "Windows 本地识别",
+      "en": "Windows offline recognition"
+    },
+    "voice.mac_local": {
+      "zh-CN": "Mac 本地识别",
+      "en": "Mac offline recognition"
+    },
+    "voice.provider_legacy": {
+      "zh-CN": "原识别方式（不可用）",
+      "en": "Previous method (unavailable)"
+    },
+    "voice.refresh": {
+      "zh-CN": "刷新设备",
+      "en": "Refresh devices"
+    },
+    "voice.install_doubao": {
+      "zh-CN": "安装豆包输入法…",
+      "en": "Install Doubao input method…"
+    },
+    "voice.microphone_permission": {
+      "zh-CN": "麦克风权限…",
+      "en": "Microphone permission…"
+    },
+    "voice.authorize_mac": {
+      "zh-CN": "授权本地语音与麦克风…",
+      "en": "Allow offline speech and microphone…"
+    },
+    "voice.restore_doubao": {
+      "zh-CN": "恢复豆包麦克风",
+      "en": "Restore Doubao microphone"
+    },
+    "voice.restored": {
+      "zh-CN": "豆包麦克风恢复检查完成。",
+      "en": "Doubao microphone restoration check completed."
+    },
+    "voice.loading": {
+      "zh-CN": "正在读取麦克风…",
+      "en": "Loading microphones…"
+    },
+    "voice.loading_mac": {
+      "zh-CN": "读取麦克风…",
+      "en": "Loading microphones…"
+    },
+    "voice.automatic": {
+      "zh-CN": "自动（优先 DJI，否则 TAB5）",
+      "en": "Automatic (prefer DJI, otherwise TAB5)"
+    },
+    "voice.tab5_mic": {
+      "zh-CN": "TAB5 内置麦克风",
+      "en": "TAB5 built-in microphone"
+    },
+    "voice.windows_mic": {
+      "zh-CN": "Windows 系统默认麦克风",
+      "en": "Windows default microphone"
+    },
+    "voice.mac_mic": {
+      "zh-CN": "Mac 系统默认麦克风",
+      "en": "Mac default microphone"
+    },
+    "voice.input_missing": {
+      "zh-CN": "原选择（未连接或不可用）",
+      "en": "Previous selection (disconnected or unavailable)"
+    },
+    "voice.no_fallback": {
+      "zh-CN": "设备断开时不自动切换。",
+      "en": "Does not switch automatically if this device disconnects."
+    },
+    "voice.next": {
+      "zh-CN": "下次使用：",
+      "en": "Next recording: "
+    },
+    "voice.after_save": {
+      "zh-CN": "保存后使用：",
+      "en": "After saving: "
+    },
+    "voice.unsaved": {
+      "zh-CN": "尚未保存",
+      "en": "Not saved"
+    },
+    "voice.saved": {
+      "zh-CN": "已保存",
+      "en": "Saved"
+    },
+    "voice.load_failed": {
+      "zh-CN": "无法读取音频设备，原设置保留，请刷新重试。",
+      "en": "Cannot load audio devices. Previous settings are kept. Refresh to try again."
+    },
+    "voice.wait_recording": {
+      "zh-CN": "请等待当前录音结束后保存。",
+      "en": "Wait for the current recording to finish before saving."
+    },
+    "voice.wait_devices": {
+      "zh-CN": "请等待设备加载或当前录音结束后保存。",
+      "en": "Wait for devices to load or the current recording to finish before saving."
+    },
+    "voice.checking": {
+      "zh-CN": "正在检查设备…",
+      "en": "Checking devices…"
+    },
+    "voice.checking_mac": {
+      "zh-CN": "检查设备…",
+      "en": "Checking devices…"
+    },
+    "voice.changed": {
+      "zh-CN": "录音或设置已发生变化，本次未保存，请检查后重试。",
+      "en": "Recording or settings changed. Nothing was saved. Check and try again."
+    },
+    "voice.save_failed": {
+      "zh-CN": "设置未保存，原设置保留，请检查音频设备后重试。",
+      "en": "Settings were not saved. Previous settings are kept. Check audio devices and try again."
+    },
+    "voice.check_failed": {
+      "zh-CN": "设备检查失败，原设置保留。",
+      "en": "Device check failed. Previous settings are kept."
+    },
+    "voice.doubao_running_win": {
+      "zh-CN": "豆包输入法正在运行；实际收音在开始录音时确认。",
+      "en": "Doubao input method is running. Capture is checked when recording starts."
+    },
+    "voice.doubao_not_installed_win": {
+      "zh-CN": "未安装官方豆包输入法，请先安装后使用。",
+      "en": "Install the official Doubao input method before use."
+    },
+    "voice.doubao_not_running_win": {
+      "zh-CN": "豆包已安装，输入服务尚未运行；开始录音时会再次检查。",
+      "en": "Doubao is installed but its input service is not running. Checked again when recording starts."
+    },
+    "voice.doubao_unknown": {
+      "zh-CN": "无法确认豆包输入法状态，请在电脑检查安装与运行。",
+      "en": "Cannot confirm Doubao status. Check its installation and running state on this computer."
+    },
+    "voice.windows_recognizer_missing": {
+      "zh-CN": "未检测到微软简体中文识别器，请检查 Windows 语言设置中的语音组件。",
+      "en": "No Microsoft Simplified Chinese recognizer found. Check speech components in Windows language settings."
+    },
+    "voice.windows_recognizer_ready": {
+      "zh-CN": "已检测到微软简体中文识别器；本机识别，无需豆包或联网。",
+      "en": "Microsoft Simplified Chinese recognizer found. Recognition is offline and does not need Doubao."
+    },
+    "voice.invalid_provider": {
+      "zh-CN": "识别方式无效，请重新选择。",
+      "en": "Invalid recognition method. Select it again."
+    },
+    "voice.doubao_not_installed_mac": {
+      "zh-CN": "未安装官方豆包输入法，暂不可选。",
+      "en": "The official Doubao input method is not installed and cannot be selected."
+    },
+    "voice.doubao_not_enabled": {
+      "zh-CN": "豆包已安装，尚未在系统键盘设置中启用。",
+      "en": "Doubao is installed but not enabled in system keyboard settings."
+    },
+    "voice.doubao_not_running_mac": {
+      "zh-CN": "豆包已启用，输入服务尚未运行；录音时会准备，失败时保留预览。",
+      "en": "Doubao is enabled but its input service is not running. It prepares when recording starts and keeps the preview on failure."
+    },
+    "voice.doubao_running_mac": {
+      "zh-CN": "豆包输入服务正在运行；实际收音在开始录音时确认。",
+      "en": "Doubao input service is running. Capture is checked when recording starts."
+    },
+    "voice.invalid_settings": {
+      "zh-CN": "设置内容无效，请重新选择。",
+      "en": "Invalid settings. Select them again."
+    },
+    "voice.speech_permission_mac": {
+      "zh-CN": "Mac 本地识别尚未授权，请先授权后保存。",
+      "en": "Allow Mac offline recognition before saving."
+    },
+    "voice.chinese_unavailable": {
+      "zh-CN": "中文本地识别暂不可用，请检查系统听写与语音资源后重试。",
+      "en": "Chinese offline recognition is unavailable. Check system dictation and speech resources, then try again."
+    },
+    "voice.cable_missing": {
+      "zh-CN": "TAB5 豆包收音通道未就绪，请安装并启用 VB-CABLE Mac 后重试。",
+      "en": "The TAB5 Doubao capture route is not ready. Install and enable VB-CABLE Mac, then try again."
+    },
+    "voice.mic_permission_mac": {
+      "zh-CN": "麦克风尚未授权，请先授权后保存。",
+      "en": "Allow microphone access before saving."
+    },
+    "voice.legacy_route": {
+      "zh-CN": "沿用原设置，由 TAB5 的录音入口决定",
+      "en": "Keep previous settings; the TAB5 recording entry chooses the route"
+    },
+    "voice.input_unavailable": {
+      "zh-CN": "所选设备暂不可用",
+      "en": "Selected device unavailable"
+    },
+    "voice.doubao_prepare": {
+      "zh-CN": "豆包将在录音时准备。",
+      "en": "Doubao prepares when recording starts."
+    },
+    "voice.keep_legacy": {
+      "zh-CN": "保留原设置；重新选择并保存后更换。",
+      "en": "Previous settings are kept. Select and save to change them."
+    },
+    "voice.legacy_tab5": {
+      "zh-CN": "原设置（随 TAB5 录音入口）",
+      "en": "Previous settings (follow the TAB5 recording entry)"
+    },
+    "voice.legacy_dji": {
+      "zh-CN": "原设置（DJI／Mac 默认麦克风）",
+      "en": "Previous settings (DJI / Mac default microphone)"
+    },
+    "common.save_failed": {
+      "zh-CN": "未能保存",
+      "en": "Could not save"
+    },
+    "agenda.workdays_paused": {
+      "zh-CN": "工作日安排待更新，提醒暂停",
+      "en": "Workday dates need an update. Reminders are paused."
+    },
+    "agenda.untimed": {
+      "zh-CN": "待办 · 无时间",
+      "en": "To-do · No time set"
     }
   }
 }

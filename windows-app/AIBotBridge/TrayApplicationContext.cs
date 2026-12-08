@@ -322,13 +322,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     if(_tab5 is null)throw new InvalidOperationException("TAB5 连接服务未启动。");
                     using(var form=DeviceWindow(d,new Tab5DisplaySettingsForm(_tab5.DisplaySettingsAsync),"显示设置"))await ShowPanelAsync(panelKey,form);break;
                 case "task-pins":
-                    using(var form=DeviceWindow(d,new Tab5TaskPinsForm(),"常用任务"))await ShowPanelAsync(panelKey,form);break;
+                    using(var form=DeviceWindow(d,new Tab5TaskPinsForm(),UiText.Get("pins.title"),"pins.title"))await ShowPanelAsync(panelKey,form);break;
                 case "computer-control":
                     using(var form=DeviceWindow(d,new ComputerControlForm(),"电脑控制"))await ShowPanelAsync(panelKey,form);break;
                 case "agenda":
-                    using(var form=DeviceWindow(d,new AgendaForm(),"日程待办"))await ShowPanelAsync(panelKey,form);break;
+                    using(var form=DeviceWindow(d,new AgendaForm(),UiText.Get("agenda.title"),"agenda.title"))await ShowPanelAsync(panelKey,form);break;
                 case "data":
-                    using(var form=DeviceWindow(d,new DeviceDataForm(_devices,d.Id),"数据设置"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){await UpdateDemandAsync();RebuildMenu();}break;
+                    using(var form=DeviceWindow(d,new DeviceDataForm(_devices,d.Id),UiText.Get("data.title"),"data.title"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){await UpdateDemandAsync();RebuildMenu();}break;
                 case "upgrade-tab5":
                     if(_tab5?.Busy==true)throw new InvalidOperationException("设备正在处理操作，请结束后再打开升级入口。");
                     if(_tab5Form is not null&&!_tab5Form.IsDisposed){_tab5Form.ShowUpgrade();PresentPanel(panelKey,_tab5Form);break;}
@@ -337,7 +337,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     if(_tab5 is null)throw new InvalidOperationException(_services.Error??"设备连接服务未启动，请停用后重新启用。");
                     if(_tab5Form is null||_tab5Form.IsDisposed)_tab5Form=DeviceWindow(d,new Tab5ConnectionForm(_tab5,showUpgrade:action=="upgrade-tab5"),"连接设置");PresentPanel(panelKey,_tab5Form);break;
                 case "voice": if(_tab5 is null)throw new InvalidOperationException("设备未连接到桥接服务。");_tab5.ShowVoiceSettings(PanelOwner());break;
-                case "birthday-settings": using(var form=DeviceWindow(d,new BirthdaySettingsForm(),"日历与生日"))await ShowPanelAsync(panelKey,form);break;
+                case "birthday-settings": using(var form=DeviceWindow(d,new BirthdaySettingsForm(),UiText.Get("birthday.title"),"birthday.title"))await ShowPanelAsync(panelKey,form);break;
                 case "legacy-settings":
                     using(var form=DeviceWindow(d,new LegacyDeviceSettingsForm(_serial,d.ConnectionMode,
                          ()=>_services.View(_devices.Snapshot.Devices.Single(x=>x.Id==d.Id)),

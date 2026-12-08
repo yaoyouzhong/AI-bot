@@ -22,7 +22,7 @@ class DesktopUiResources(unittest.TestCase):
             for path in (ROOT / directory).rglob("*"):
                 if path.suffix not in {".cs", ".swift"} or any(v in path.name for v in ["SelfTest", "Validation"]):
                     continue
-                for key in re.findall(r'UiText\.(?:Get|get|Format|format)\("([^"\n]+)"', path.read_text(encoding="utf-8-sig")):
+                for key in re.findall(r'UiText\.(?:Get|get|Format|format|text)\("([^"\n]+)"', path.read_text(encoding="utf-8-sig")):
                     self.assertIn(key, entries, f"{path}: {key}")
 
     def test_language_policy_has_no_content_lookup(self):
