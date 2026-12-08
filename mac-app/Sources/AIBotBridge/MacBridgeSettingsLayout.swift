@@ -272,10 +272,11 @@ final class MacBridgeSettingsTabs: NSView {
     let pages: [MacBridgeSettingsPage]
     private var buttons: [NSButton] = []
     private(set) var selectedIndex = 0
-    init(_ sections: [(String, MacBridgeSettingsPage)]) {
+    private(set) var minimumNavigationWidth:CGFloat = 0
+    init(_ sections: [(String, MacBridgeSettingsPage)], naturalWidths:Bool = false) {
         pages = sections.map(\.1)
         super.init(frame: .zero)
-        let navigation = NSStackView(); navigation.spacing = 8; navigation.distribution = .fillEqually
+        let navigation = NSStackView(); navigation.spacing = 8; navigation.distribution = naturalWidths ? .fill : .fillEqually
         navigation.translatesAutoresizingMaskIntoConstraints = false; addSubview(navigation)
         NSLayoutConstraint.activate([navigation.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24), navigation.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -24), navigation.topAnchor.constraint(equalTo: topAnchor, constant: 12)])
         for (index, section) in sections.enumerated() {
@@ -295,9 +296,19 @@ final class MacBridgeSettingsTabs: NSView {
         for i in pages.indices { pages[i].isHidden = i != index; buttons[i].state = i == index ? .on : .off }
         needsLayout = true
     }
-    convenience init(keys: [(String, MacBridgeSettingsPage)]) {
-        self.init(keys.map { (UiText.get($0.0), $0.1) })
-        for (button, section) in zip(buttons, keys) { let key = section.0; UiText.bind(button) { $0.title = UiText.get(key) } }
+    convenience init(keys: [(String, MacBridgeSettingsPage)],naturalWidths:Bool = false) {
+        self.init(keys.map { (UiText.get($0.0), $0.1) },naturalWidths:naturalWidths)
+        minimumNavigationWidth=48+CGFloat(max(0,keys.count-1))*8
+        for (button, section) in zip(buttons, keys) {
+            let key = section.0;UiText.bind(button) { $0.title = UiText.get(key) }
+            if naturalWidths {
+                // Custom navigation draws in a 12-point inset on each side.
+                let font=NSFont.systemFont(ofSize:13,weight:.semibold)
+                let width=ceil(["zh-CN","en"].map { (UiText.get(key,language:$0) as NSString).size(withAttributes:[.font:font]).width }.max() ?? 0)+24
+                button.widthAnchor.constraint(greaterThanOrEqualToConstant:width).isActive=true
+                minimumNavigationWidth += width
+            }
+        }
     }
     @objc private func selectPage(_ sender: NSButton) { select(sender.tag) }
 }

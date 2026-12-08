@@ -16,6 +16,7 @@ import AppKit
     private static let raw="原内容 Raw {0}{1} 🎵"
     private static func descendants(_ view:NSView)->[NSView] { [view]+view.subviews.flatMap(descendants) }
     private static func require(_ value:Bool,_ reason:String) throws { if !value { throw MacTab5LocalError.invalid("Tools UI: "+reason) } }
+    private static func snapshotData(_ value:MacStatusSnapshot) throws -> Data { let encoder=JSONEncoder();encoder.outputFormatting=[.sortedKeys];return try encoder.encode(value) }
     init(root:URL,output:URL,service:MacTab5Service,usb:MacTab5USB) throws {
         self.output=output;self.service=service
         let c=Counters();counters=c
@@ -31,7 +32,7 @@ import AppKit
         preview.presentSnapshot(.init(frame:.init(width:32,height:16,pixels:pixels,received:1234),notice:.init(code:"live",arguments:[32,16,"USB",0]),stale:false))
         guard let previewContent=preview.window?.contentView,let image=Self.descendants(previewContent).compactMap({ $0 as? NSImageView }).first?.image else { throw MacTab5Error.unavailable };self.image=image
         let snap=MacStatusSnapshot(version:1,time:"12:34:56",epochUtc:2000,utcOffsetSeconds:0,capturedAt:Date(timeIntervalSince1970:2000),codex:.init(state:"working",ageSeconds:2),claude:.init(state:"idle",ageSeconds:4),musicPlaying:true,weather:nil,stocks:nil,systemMetrics:nil,quotas:nil,music:nil)
-        snapshot=snap;snapshotBytes=try JSONEncoder().encode(snap)
+        snapshot=snap;snapshotBytes=try Self.snapshotData(snap)
         let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength);item.isVisible=false;statusItem=item
         guard let anchor=item.button else { throw MacTab5Error.unavailable }
         mirror=MacMirrorWindow(anchor:anchor,capture:{ snap },resources:{ [] },select:{ _ in c.actions += 1 },brightness:{ _ in c.actions += 1;return false })
@@ -65,7 +66,7 @@ import AppKit
         let currentImage=Self.descendants(contents[5]).compactMap { $0 as? NSImageView }.first?.image
         try Self.require(counters.actions==0 && counters.reads==initialReads,"Language performed an action, device scan, permission read or readout capture")
         try Self.require(controllers.enumerated().allSatisfy({ $0.element.window === windows[$0.offset] && $0.element.window?.contentView === contents[$0.offset] }) && contents.map({ MacSettingsDraft.editableValues(in:$0) })==drafts,"Language replaced a real window, draft, option or selection")
-        let encoded=try JSONEncoder().encode(snapshot)
+        let encoded=try Self.snapshotData(snapshot)
         try Self.require(currentImage === image && encoded==snapshotBytes,"Language changed preview pixels or encoded snapshot content")
         try Self.require(model.snapshot(token).1==rawNote && service.firmwareControl.summary==rawFirmware && counters.rawStages.count==3,"Language changed raw diagnostics or model state")
         try Self.require(NSDictionary(dictionary:defaults.persistentDomain(forName:suite) ?? [:]).isEqual(to:before),"Language wrote feature preferences")
@@ -83,7 +84,7 @@ import AppKit
             contents[index].layoutSubtreeIfNeeded()
             for page in Self.descendants(contents[index]).compactMap({ $0 as? MacBridgeSettingsPage }) { page.fitDocument() }
             let navigation=Self.descendants(contents[index]).compactMap { $0 as? NSButton }.filter { $0.identifier?.rawValue.hasPrefix("settings-tab-")==true }
-            let cases=navigation.isEmpty ? [nil] : navigation.map { Optional($0) }
+            let cases:[NSButton?]=navigation.isEmpty ? [nil] : navigation.map { Optional($0) }
             for tab in cases {
                 tab?.performClick(nil);contents[index].layoutSubtreeIfNeeded()
                 for page in Self.descendants(contents[index]).compactMap({ $0 as? MacBridgeSettingsPage }) { page.fitDocument() }
@@ -91,7 +92,8 @@ import AppKit
                     button.scrollToVisible(button.bounds);contents[index].layoutSubtreeIfNeeded()
                     let center=NSPoint(x:button.bounds.midX,y:button.bounds.midY)
                     try Self.require(button.visibleRect.contains(center),"Minimum window cannot reach button: "+button.title)
-                    try Self.require(button.bounds.width+2 >= button.intrinsicContentSize.width,"Minimum window clips button: "+button.title)
+                    let needed=button is MacBridgeNavigationButton ? ceil((button.title as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:13,weight:.semibold)]).width)+24 : button.intrinsicContentSize.width
+                    try Self.require(button.bounds.width+2 >= needed,"Minimum window clips button: "+button.title)
                     reachable += 1
                 }
             }

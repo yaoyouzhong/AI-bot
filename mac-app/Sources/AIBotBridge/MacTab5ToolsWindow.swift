@@ -26,7 +26,8 @@ final class MacTab5ToolsWindow: NSWindowController, NSWindowDelegate {
         let window = MacBridgeSettingsStyle.window(UiText.text("tab5.connection.title"),width:640,height:650,minimumHeight:520)
         super.init(window:window); window.delegate = self
         pages = (0..<4).map { _ in MacBridgeSettingsPage() }
-        tabs = MacBridgeSettingsTabs(keys:Array(zip(["tab5.connection.wifi","tab5.connection.usb","tab5.connection.upgrade","tab5.connection.benchmark"],pages)))
+        tabs = MacBridgeSettingsTabs(keys:Array(zip(["tab5.connection.wifi","tab5.connection.usb","tab5.connection.upgrade","tab5.connection.benchmark"],pages)),naturalWidths:true)
+        window.minSize.width=max(window.minSize.width,tabs.minimumNavigationWidth)
         let body = NSView(); connection.translatesAutoresizingMaskIntoConstraints = false; tabs.translatesAutoresizingMaskIntoConstraints = false; body.addSubview(connection); body.addSubview(tabs)
         NSLayoutConstraint.activate([connection.leadingAnchor.constraint(equalTo:body.leadingAnchor,constant:24),connection.trailingAnchor.constraint(equalTo:body.trailingAnchor,constant:-24),connection.topAnchor.constraint(equalTo:body.topAnchor,constant:20),tabs.leadingAnchor.constraint(equalTo:body.leadingAnchor),tabs.trailingAnchor.constraint(equalTo:body.trailingAnchor),tabs.topAnchor.constraint(equalTo:connection.bottomAnchor,constant:12),tabs.bottomAnchor.constraint(equalTo:body.bottomAnchor)])
         window.contentView = MacBridgeSettingsShell(body:body,status:result)
