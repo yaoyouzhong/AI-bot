@@ -169,7 +169,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         let row = NSStackView(); row.distribution = .fillEqually; row.spacing = 12
         for (index, title) in ["USB", "Wi-Fi", UiText.get("desktop.bluetooth")].enumerated() {
             let column = NSStackView(); column.orientation = .vertical; column.alignment = .leading; column.spacing = 6
-            column.addArrangedSubview(note(title)); column.addArrangedSubview(transports[index])
+            column.addArrangedSubview(index == 2 ? noteKey("desktop.bluetooth") : note(title)); column.addArrangedSubview(transports[index])
             transports[index].font = .systemFont(ofSize: 12)
             transports[index].maximumNumberOfLines = 1
             transports[index].lineBreakMode = .byTruncatingTail
@@ -368,7 +368,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         if galleryBrowser == nil { galleryBrowser = MacGalleryBrowser(gallery: service.gallery) }
         galleryBrowser?.open()
     }
-    @objc private func toggleStartup() { do { try MacLoginItem.setEnabled(startup.state == .on); result.stringValue = MacLoginItem.description } catch { let detail = error.localizedDescription; UiText.bind(result) { $0.stringValue = UiText.get("desktop.could_not_update_launch_at_login") + detail } }; startup.state = MacLoginItem.enabled ? .on : .off }
+    @objc private func toggleStartup() { do { try MacLoginItem.setEnabled(startup.state == .on); UiText.bind(result) { $0.stringValue = UiText.get(MacLoginItem.enabled ? "desktop.enabled" : "startup.disabled_state") } } catch { let detail = error.localizedDescription; UiText.bind(result) { $0.stringValue = UiText.get("desktop.could_not_update_launch_at_login") + detail } }; startup.state = MacLoginItem.enabled ? .on : .off }
     @objc private func addDevice() {
         guard let registry else { return }
         let kinds = ["tab5","esp8266"].filter { registry.device($0) == nil }
