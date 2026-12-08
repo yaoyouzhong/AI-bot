@@ -31,7 +31,7 @@ Windows 与 Apple Silicon Mac 均支持两类设备，具体范围见[平台说�
 
 **总览萌宠：** 项目与当前会话在左侧，短状态居中显示在右侧萌宠上方。根据当前受支持客户端显示一只 Codex 或 Clawd；客户端使用其他模型时仍保留其客户端萌宠，不接入其他 Harness。萌宠外观见本节屏保预览。
 
-<table><tr><td width="50%"><img src="assets/screens/tab5-overview-0324.png" alt="TAB5 327 总览：工作中萌宠、任务、额度与日期天气"></td><td width="50%"><img src="assets/screens/tab5-apps.png" alt="TAB5 应用：天气、电脑状态、行情、音乐、时钟与桌宠"></td></tr></table>
+<table><tr><td width="50%"><img src="assets/screens/tab5-overview-0327-working.gif" alt="TAB5 327 总览：工作中萌宠、任务、额度与日期天气"></td><td width="50%"><img src="assets/screens/tab5-apps.png" alt="TAB5 应用：天气、电脑状态、行情、音乐、时钟与桌宠"></td></tr></table>
 
 | 想做什么 | 从哪里进入 |
 | --- | --- |

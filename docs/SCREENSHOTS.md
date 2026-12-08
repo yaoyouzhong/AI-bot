@@ -2,15 +2,19 @@
 
 ## 2026-12-08 · TAB5 0.2.327-ui 首页总览 / Homepage overview
 
-中英文首页首图、功能表和功能说明的总览图现为正式 327-R2 原生 LVGL 离屏渲染。保留 `tab5-overview-0324.png` 的既有地址以兼容引用；文件名中的 0324 不再表示当前图像版本。原生 1280×720 画面清楚显示任务卡内工作中的 Codex 萌宠、查看对话按钮、周额度、余额、日历与天气，未重画、拼接、覆盖或缩放像素。PPM 转 PNG 后逐像素相等，摘要为 `3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d`。
+中英文首页首图、功能表和功能说明现使用 `tab5-overview-0327-working.gif`，取自正式 327-R2 原生 LVGL 连续帧。另保留 `tab5-overview-0324.png` 作为同画面静态图和兼容地址；文件名中的 0324 不再表示当前 PNG 的版本。原生 1280×720 画面清楚显示任务卡内工作中的 Codex 萌宠、查看对话按钮、周额度、余额、日历与天气，未重画、拼接、覆盖或缩放像素。PPM 转 PNG 后逐像素相等，摘要为 `3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d`。
 
-The Chinese and English homepage hero, feature table and overview illustration now use the published 327-R2 native LVGL renderer. The existing `tab5-overview-0324.png` URL is retained for compatibility; its legacy filename does not identify the current image version. The 1280×720 render shows the working Codex companion inside the task card, conversation action, quotas, balances, calendar and weather. PPM-to-PNG conversion preserves every pixel, without compositing, repainting or resizing.
+The Chinese and English homepage hero, feature table and overview illustration now use `tab5-overview-0327-working.gif`, captured as consecutive native frames from published 327-R2. The updated static `tab5-overview-0324.png` remains available at its compatible URL; its legacy filename does not identify the current PNG version. The 1280×720 render shows the working Codex companion inside the task card, conversation action, quotas, balances, calendar and weather. PPM-to-PNG conversion preserves every pixel, without compositing, repainting or resizing.
 
 来源为[正式 327 完整源码](development/tab5-327-source/README.md)，冻结源码提交 `1d143d372e5f9eff54e93000fa1469350aafbbc1`，源码 ZIP SHA-256 为 `e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3`。解包后除捕获夹具外的 1135 个文件逐字节相同；生产 UI、字体、萌宠素材均未改动。复用既有 Linux 原生预览依赖与 `tools/tab5-preview-macos` 单调时钟辅助接口，仅构建离屏预览程序，未构建或刷写固件。
 
 The capture uses the published source archive and the existing native Linux LVGL preview dependencies. All 1,135 extracted files other than the capture fixture match the archive byte-for-byte. Production UI, fonts and companion assets are unchanged. Only the offscreen preview executable was built; firmware and devices were untouched.
 
 固定演示数据复用 `TAB5_FONT_PAGES_PREVIEW=1`、`TAB5_MONTHLY_TERM_COLOR_PREVIEW=1` 场景：2026-11-27 11:13、AI-bot 示例任务、演示额度/余额与南京雨花台天气。`TAB5_VECTOR_FONT_RAW` 指向公开源码内 `tab5_ui_outline.zlib` 的解压字节。捕获夹具仅在 `render(); capture("home-full-layout");` 两句之间调用 `companion_tick(esp_timer_get_time()/1000,true,false);`、更新布局并断言萌宠可见且为 `CODEX_COMPANION_WORKING`，捕获后退出。实际输出 `HOMEPAGE_327_WORKING_COMPANION_OK`。这说明原生演示渲染通过，不代表真实账号、实时数据或新增真机验收。此次只更新文档素材，无产品代码、固件、版本或 Release 变化。[可核对记录](development/tab5-327-overview-20261208.json)及[素材摘要](../licenses/materials.json)。
+
+动效连续捕获生产动画起点后的 0、120、240、360、480、600 毫秒六帧；显示时长为 120、120、120、120、120、220 毫秒，无限循环，完整复用固件的 820 毫秒工作周期。未插帧、拼接或缩放；GIF 使用固定 256 色调色板编码，因此 GIF 有格式固有的颜色量化，静态 PNG 保留原始 RGB 像素。六帧解码及时间校验通过，变化仅位于任务卡的原生萌宠区域（x=600–716，y=185–304）。GIF 为 74,766 字节，SHA-256 为 `ac97297ae8a87f9d64b2e6a4ac8a1e4fa2653e497280d83400ee359e0c43c520`。公开素材检查只增加此文件名及摘要登记，不改变检查逻辑。
+
+The animation captures six production frames at 0, 120, 240, 360, 480 and 600 ms, displayed for 120, 120, 120, 120, 120 and 220 ms. It loops at the firmware's native 820 ms working cycle, without interpolation, compositing or resizing. GIF encoding uses a fixed 256-color palette and therefore quantizes colors; the static PNG preserves the original RGB pixels. Decoded frames and timing are verified. Only the native companion region changes. The public-content guard adds the reviewed filename and digest without changing validation logic.
 
 The existing fixture supplies a fixed date/time, sample task, quotas, balances and weather. Before capturing `home-full-layout`, the isolated fixture advances the production companion animation and asserts a visible working state, then exits. The native check passes. This is demonstration rendering, not live account data or new hardware acceptance. No product code, firmware, component version or Release changed.
 
