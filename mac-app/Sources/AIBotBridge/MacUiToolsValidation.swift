@@ -10,7 +10,7 @@ import AppKit
     private let tools:MacTab5ToolsWindow, preview:MacTab5ScreenPreviewWindow
     private let mirror:MacMirrorWindow, statusItem:NSStatusItem
     private let image:NSImage, recovery:MacTab5DeliveryRecoveryAlert
-    private let model=MacTab5ScreenPreview(tick:{ 1000 },epoch:{ 2000 })
+    private let model=MacTab5ScreenPreview(clock:{ 1000 },epoch:{ 2000 })
     private let token:String, rawNote:String, service:MacTab5Service, rawFirmware:String
     private let snapshot:MacStatusSnapshot, snapshotBytes:Data
     private static let raw="原内容 Raw {0}{1} 🎵"
@@ -30,7 +30,7 @@ import AppKit
         var pixels=Data();for i in 0..<32*16 { let value:UInt16=i % 2 == 0 ? 0xf800:0x07e0;pixels.append(UInt8(value&255));pixels.append(UInt8(value>>8)) }
         preview.presentSnapshot(.init(frame:.init(width:32,height:16,pixels:pixels,received:1234),notice:.init(code:"live",arguments:[32,16,"USB",0]),stale:false))
         guard let previewContent=preview.window?.contentView,let image=Self.descendants(previewContent).compactMap({ $0 as? NSImageView }).first?.image else { throw MacTab5Error.unavailable };self.image=image
-        let snap=MacStatusSnapshot(version:1,time:"12:34:56",epochUtc:2000,utcOffsetSeconds:0,capturedAt:Date(timeIntervalSince1970:2000),codex:.init(state:"working",seconds:2),claude:.init(state:"idle",seconds:4),musicPlaying:true,weather:nil,stocks:nil,systemMetrics:nil,quotas:nil,music:nil)
+        let snap=MacStatusSnapshot(version:1,time:"12:34:56",epochUtc:2000,utcOffsetSeconds:0,capturedAt:Date(timeIntervalSince1970:2000),codex:.init(state:"working",ageSeconds:2),claude:.init(state:"idle",ageSeconds:4),musicPlaying:true,weather:nil,stocks:nil,systemMetrics:nil,quotas:nil,music:nil)
         snapshot=snap;snapshotBytes=try JSONEncoder().encode(snap)
         let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength);item.isVisible=false;statusItem=item
         guard let anchor=item.button else { throw MacTab5Error.unavailable }
@@ -45,7 +45,7 @@ import AppKit
         contents.forEach { $0.layoutSubtreeIfNeeded() }
         drafts=contents.map { MacSettingsDraft.editableValues(in:$0) }
         recovery=MacTab5DeliveryRecoveryAlert(items:[])
-        token=model.start(nil);rawNote=model.snapshot(token).note;rawFirmware=service.firmwareControl.summary
+        token=model.start(nil);rawNote=model.snapshot(token).1;rawFirmware=service.firmwareControl.summary
         try Self.stageContract(root:root,counters:c)
         initialReads=c.reads;before=defaults.persistentDomain(forName:suite) ?? [:]
         try check()
@@ -67,7 +67,7 @@ import AppKit
         try Self.require(controllers.enumerated().allSatisfy({ $0.element.window === windows[$0.offset] && $0.element.window?.contentView === contents[$0.offset] }) && contents.map({ MacSettingsDraft.editableValues(in:$0) })==drafts,"Language replaced a real window, draft, option or selection")
         let encoded=try JSONEncoder().encode(snapshot)
         try Self.require(currentImage === image && encoded==snapshotBytes,"Language changed preview pixels or encoded snapshot content")
-        try Self.require(model.snapshot(token).note==rawNote && service.firmwareControl.summary==rawFirmware && counters.rawStages.count==3,"Language changed raw diagnostics or model state")
+        try Self.require(model.snapshot(token).1==rawNote && service.firmwareControl.summary==rawFirmware && counters.rawStages.count==3,"Language changed raw diagnostics or model state")
         try Self.require(NSDictionary(dictionary:defaults.persistentDomain(forName:suite) ?? [:]).isEqual(to:before),"Language wrote feature preferences")
         try Self.require(recovery.alert.buttons[0].keyEquivalent=="\r" && recovery.alert.buttons[1].keyEquivalent.isEmpty && !recovery.alert.buttons[1].isEnabled,"Recovery safe defaults changed")
         let sample="complete;gallery,USB,8,8388608,8000,6000,3000,42,0"
@@ -76,6 +76,30 @@ import AppKit
     func capture(_ prefix:String) throws {
         for (index,view) in contents.enumerated() { try MacTab5UIValidation.render(view,to:output.appendingPathComponent("\(prefix)-tools-\(index).png")) }
         for page in [MacTab5ToolsWindow.Page.usbPairing,.firmware,.benchmark] { tools.selectPage(page);if let content=tools.window?.contentView { content.layoutSubtreeIfNeeded();try MacTab5UIValidation.render(content,to:output.appendingPathComponent("\(prefix)-tools-connection-tab-\(page.rawValue).png")) } };tools.selectPage(.wifi)
+        var reachable=0
+        for index in [0,1,2,3,4,7] {
+            let window=windows[index],original=windows[index].frame
+            window.setFrame(NSRect(origin:original.origin,size:window.minSize),display:false)
+            contents[index].layoutSubtreeIfNeeded()
+            for page in Self.descendants(contents[index]).compactMap({ $0 as? MacBridgeSettingsPage }) { page.fitDocument() }
+            let navigation=Self.descendants(contents[index]).compactMap { $0 as? NSButton }.filter { $0.identifier?.rawValue.hasPrefix("settings-tab-")==true }
+            let cases=navigation.isEmpty ? [nil] : navigation.map { Optional($0) }
+            for tab in cases {
+                tab?.performClick(nil);contents[index].layoutSubtreeIfNeeded()
+                for page in Self.descendants(contents[index]).compactMap({ $0 as? MacBridgeSettingsPage }) { page.fitDocument() }
+                for button in Self.descendants(contents[index]).compactMap({ $0 as? NSButton }).filter({ !$0.isHiddenOrHasHiddenAncestor }) {
+                    button.scrollToVisible(button.bounds);contents[index].layoutSubtreeIfNeeded()
+                    let center=NSPoint(x:button.bounds.midX,y:button.bounds.midY)
+                    try Self.require(button.visibleRect.contains(center),"Minimum window cannot reach button: "+button.title)
+                    try Self.require(button.bounds.width+2 >= button.intrinsicContentSize.width,"Minimum window clips button: "+button.title)
+                    reachable += 1
+                }
+            }
+            navigation.first?.performClick(nil)
+            try MacTab5UIValidation.render(contents[index],to:output.appendingPathComponent("\(prefix)-minimum-tools-\(index).png"))
+            window.setFrame(original,display:false);contents[index].layoutSubtreeIfNeeded()
+        }
+        print("DESKTOP_UI_TOOLS_MINIMUM_OK language=\(prefix) native_minimum_windows=6 reachable_buttons=\(reachable) no_permission_actions not_physical_retina_evidence")
         if let view=recovery.alert.window.contentView { view.layoutSubtreeIfNeeded();try MacTab5UIValidation.render(view,to:output.appendingPathComponent("\(prefix)-tools-delivery-confirmation.png")) }
     }
     func complete() throws { try check();windows.forEach { $0.performClose(nil) };try Self.require(counters.actions==0,"Closing a fixture performed an external action");print("DESKTOP_UI_TOOLS_OK connection features install flash unlock_test mirror preview readout recovery actual_windows opaque_drafts_choices_content_pixels zero_actions_no_reread raw_stage_benchmark_compatibility") }

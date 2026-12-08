@@ -21,6 +21,7 @@ internal sealed class UiLanguageToolsValidation : IDisposable
     private readonly Image _frameImage;
     private readonly MarkdownNotesView _document;
     private readonly Control[] _documentNodes;
+    private readonly Point _documentScroll;
     private readonly Tab5ScreenPreview _model=new(()=>1000,()=>2000);
     private readonly string _token,_legacyNote;
     private readonly StatusSnapshot _snapshot;
@@ -62,7 +63,7 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         for(int i=0;i<6;i++)Application.DoEvents();
         var saved=(ListView)_connection.Controls.Find("connection-saved-networks",true).Single();Require(saved.Items.Count==1,"Offline networks did not load");saved.Items[0].Selected=true;
         foreach(var field in Children(_connection).OfType<TextBox>().Where(t=>!t.ReadOnly))field.Text=Raw;
-        _document=Children(_notes).OfType<MarkdownNotesView>().First();_document.AutoScrollPosition=new Point(0,75);_documentNodes=_document.Controls.Cast<Control>().ToArray();
+        _document=Children(_notes).OfType<MarkdownNotesView>().First();_document.AutoScrollPosition=new Point(0,75);_documentNodes=_document.Controls.Cast<Control>().ToArray();_documentScroll=_document.AutoScrollPosition;
         _token=_model.Start(null);_legacyNote=_model.Snapshot(_token).Note;
         var pixels=Enumerable.Range(0,32*16).SelectMany(i=>BitConverter.GetBytes((ushort)(i%2==0?0xf800:0x07e0))).ToArray();
         _preview.PresentSnapshot(new(new(32,16,pixels,1234),new("live",[32,16,"USB",0]),false));
@@ -90,7 +91,7 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         Require(_actions==0&&_discoveryReads==_initialDiscovery&&_networkReads==_initialNetworks&&_mirrorReads==_initialMirror,"Locale performed an action, rescan, device read or capture");
         Require(_forms.Select((form,i)=>form.Handle==_handles[i]&&Draft(form)==_drafts[i]).All(v=>v),"Locale replaced a real window, draft, choice, tab or network selection");
         Require(ReferenceEquals(_picture.Image,_frameImage)&&_canvasDigest==CanvasDigest(),"Locale changed device preview pixels or the mirror canvas");
-        Require(_document.Controls.Cast<Control>().SequenceEqual(_documentNodes),"Locale rebuilt release-note content");
+        Require(_document.Controls.Cast<Control>().SequenceEqual(_documentNodes)&&_document.AutoScrollPosition==_documentScroll,"Locale rebuilt release-note content");
         Require(_stages.Count==_stageCount&&_model.Snapshot(_token).Note==_legacyNote&&ReferenceEquals(_model.UiSnapshot(_token).Notice,_model.UiSnapshot(_token).Notice),"Locale changed raw diagnostics or model state");
         Require(_forms.OfType<ClaudeApprovalForm>().Single().AcceptButton is Button{DialogResult:DialogResult.No}&&_forms.OfType<ClaudeApprovalForm>().Single().CancelButton is Button{DialogResult:DialogResult.Cancel},"Approval safe defaults changed");
         Require(!File.Exists(Path.Combine(_directory,"tools-pairing.dat")),"Locale wrote a pairing record");
