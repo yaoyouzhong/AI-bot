@@ -196,6 +196,7 @@ final class MacTab5Service {
     struct ConnectionStatus {
         let device: String
         let firmware: String
+        let reportedFirmware: String?
         let usb: String
         let wifi: String
         let bluetooth: String
@@ -209,7 +210,7 @@ final class MacTab5Service {
         let usb = now - lastUSB < 8 ? "数据已确认" : usbNote
         let wifi = !lanReady ? "LAN 服务未就绪" : now - lastWiFi < 8 ? "收到已认证请求" : "等待设备连接"
         let confirmation = pairing?.confirmed == false ? "\nUSB 配对结果未确认，请重新配对。" : ""
-        return ConnectionStatus(device: device, firmware: firmware ?? "未知", usb: usb, wifi: wifi,
+        return ConnectionStatus(device: device, firmware: firmware ?? "未知", reportedFirmware: firmware, usb: usb, wifi: wifi,
                                 bluetooth: bleNote, discovery: discoveryNote, confirmation: confirmation)
     }
     var connectionSummary: String {

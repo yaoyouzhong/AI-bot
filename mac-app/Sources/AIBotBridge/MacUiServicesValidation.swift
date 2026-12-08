@@ -84,7 +84,17 @@ import AppKit
         for (index,content) in contents.enumerated() {
             if let tabs=Self.descendants(content).compactMap({ $0 as? MacBridgeSettingsTabs }).first {
                 let original=tabs.selectedIndex
-                for page in tabs.pages.indices { tabs.select(page);try MacTab5UIValidation.render(content,to:output.appendingPathComponent("\(prefix)-services-\(index)-\(page).png")) }
+                for page in tabs.pages.indices {
+                    tabs.select(page);try MacTab5UIValidation.render(content,to:output.appendingPathComponent("\(prefix)-services-\(index)-\(page).png"))
+                    if index==2 && page==0 {
+                        for key in ["network","system"] {
+                            let views=Self.descendants(content)
+                            guard let heading=views.first(where:{ $0.identifier?.rawValue=="runtime-overview-heading-"+key }),let readout=views.first(where:{ $0.identifier?.rawValue=="runtime-overview-readout-"+key }) else { throw MacTab5LocalError.invalid("Runtime card labels missing") }
+                            let titleRect=heading.convert(heading.bounds,to:content),valueRect=readout.convert(readout.bounds,to:content)
+                            guard titleRect.height>0,valueRect.height>0,!titleRect.intersects(valueRect) else { throw MacTab5LocalError.invalid("Runtime card heading overlaps its readout after language switch") }
+                        }
+                    }
+                }
                 tabs.select(original)
             } else { try MacTab5UIValidation.render(content,to:output.appendingPathComponent("\(prefix)-services-\(index).png")) }
         }

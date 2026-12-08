@@ -287,7 +287,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private func displayedCurrent(_ key: String) -> String {
         switch key {
         case "bridge": return Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? UiText.get("updates.development")
-        case "tab5": return tab5?.connectionStatus.firmware ?? UiText.get("updates.waiting_device")
+        case "tab5": return tab5?.connectionStatus.reportedFirmware ?? UiText.get("updates.waiting_device")
         default:
             let esp = espConnection()
             if let version = esp.firmware { return MacReleaseCatalog.version(version) == nil ? UiText.get("updates.invalid_version") : version }

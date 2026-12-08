@@ -10,12 +10,22 @@ final class MacRuntimeOverview: NSStackView {
         addArrangedSubview(notice); notice.widthAnchor.constraint(equalTo:widthAnchor).isActive = true
         let cards = NSStackView(); cards.spacing = 16; cards.distribution = .fillEqually; cards.alignment = .top
         for (title,readout,key) in [("runtime.network_status",network,"network"),("runtime.system_load",system,"system")] {
-            let box = NSBox(); UiText.bind(box) { $0.title=UiText.get(title) }; box.contentViewMargins = NSSize(width:14,height:14)
+            // Keep headings inside the constrained card body. Retitling an
+            // NSBox can otherwise change its content frame after a live switch
+            // and place the readout over the native title.
+            let box = NSBox(); box.titlePosition = .noTitle; box.contentViewMargins = NSSize(width:14,height:14)
             let body = NSStackView(); body.orientation = .vertical; body.alignment = .leading; body.spacing = 14
+            let heading = MacBridgeSettingsStyle.label(UiText.text(title),weight:.semibold)
+            heading.identifier = .init("runtime-overview-heading-"+key)
+            readout.identifier = .init("runtime-overview-readout-"+key)
+            body.addArrangedSubview(heading)
             body.addArrangedSubview(readout); readout.widthAnchor.constraint(equalTo:body.widthAnchor).isActive = true
             if key == "system" { for (label,bar) in [("runtime.cpu_label",cpu),("runtime.memory_label",memory)] { body.addArrangedSubview(MacBridgeSettingsStyle.note(UiText.text(label))); bar.isIndeterminate = false; bar.minValue = 0; bar.maxValue = 100; body.addArrangedSubview(bar); bar.widthAnchor.constraint(equalTo:body.widthAnchor).isActive = true } }
             body.addArrangedSubview(MacSettingsButton(UiText.text(key == "system" ? "runtime.system_details":"runtime.network_details")) { details(key) })
-            box.contentView = body; cards.addArrangedSubview(box)
+            let content = NSView(); box.contentView = content
+            body.translatesAutoresizingMaskIntoConstraints = false; content.addSubview(body)
+            NSLayoutConstraint.activate([body.leadingAnchor.constraint(equalTo:content.leadingAnchor),body.trailingAnchor.constraint(equalTo:content.trailingAnchor),body.topAnchor.constraint(equalTo:content.topAnchor),body.bottomAnchor.constraint(equalTo:content.bottomAnchor),box.heightAnchor.constraint(equalTo:body.heightAnchor,constant:28)])
+            cards.addArrangedSubview(box)
         }
         addArrangedSubview(cards); cards.widthAnchor.constraint(equalTo:widthAnchor).isActive = true
         addArrangedSubview(MacSettingsButton(UiText.text("runtime.connection_button")) { details("connection") }); UiText.bind(self,slot:"snapshot") { $0.refresh() }
