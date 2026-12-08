@@ -14,7 +14,7 @@ internal static partial class UiText
     internal static void SetRawText(Control control, string text)
     {
         Unbind(control);
-        control.Text = text;
+        if(control.Text!=text)control.Text = text;
     }
     internal static void BindPlaceholder(TextBox control, string key) =>
         Bind(control, target => target.PlaceholderText = Get(key), "placeholder");

@@ -30,7 +30,7 @@ import AppKit
         gallery=MacGalleryStage(fullscreen:false);galleryImage=NSImage(size:NSSize(width:1280,height:720))
         let raw="原文 Original {0}{1} 🎵"
         let work=MacTab5Artwork(id:"fixture",category:"painting",title:raw,author:raw,source:"fixture",license:"原许可 Raw {0}",frames:["first.jpg","second.jpg"],workId:nil,portraitFrames:[])
-        gallery.update(.init(work:work,frame:1,image:galleryImage,hd:true,guide:["title":raw,"author":raw,"transcription":["status":"source_verified","text":raw]]))
+        gallery.update(.init(work:work,frame:1,image:galleryImage,hd:true,guide:["title":raw,"author":raw,"transcription":raw]))
         gallery.toggleReading()
         let viewer=NSWindowController(window:MacBridgeSettingsStyle.window(UiText.text("gallery.browser"),width:1020,height:720));viewer.window?.contentView=gallery
         controllers=[computer,unlock,permissions,history,display,manager,browser,pets,viewer]
@@ -53,7 +53,7 @@ import AppKit
               controllers.enumerated().allSatisfy({ $0.element.window === windows[$0.offset] && $0.element.window?.contentView === contents[$0.offset] }),
               contents.map({ MacSettingsDraft.editableValues(in:$0) })==values,
               gallery.comparison.canvas.image === galleryImage,gallery.comparison.canvas.zoom==2,gallery.comparison.reading,
-              gallery.title.stringValue=="原文 Original {0}{1} 🎵",original?.selectedRange()==NSRange(location:2,length:3),
+              gallery.title.stringValue=="原文 Original {0}{1} 🎵",original?.string=="原文 Original {0}{1} 🎵",original?.selectedRange()==NSRange(location:2,length:3),
               NSDictionary(dictionary:editorDefaults.persistentDomain(forName:suite) ?? [:]).isEqual(to:before)
         else { throw MacTab5LocalError.invalid("Remaining UI locale changed real drafts/selection/image/zoom/storage or invoked an external action/reread") }
     }

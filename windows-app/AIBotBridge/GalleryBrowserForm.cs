@@ -171,7 +171,7 @@ internal sealed class GalleryBrowserForm : Form
             _reading["简介"].Text=ArtGuideDisplay.Introduction(guide?.Brief,guide?.Overview);
             if(string.IsNullOrWhiteSpace(guide?.Looking))UiText.SetText(_reading["欣赏提示"],"gallery.no_looking");else UiText.SetRawText(_reading["欣赏提示"],guide.Looking);
             string originalChapter=ArtGuideDisplay.Original(guide?.Title,guide?.Transcription,guide?.Explanation);
-            if(_reading["原文"].Text!=originalChapter)_reading["原文"].Text=originalChapter;
+            if(string.IsNullOrWhiteSpace(guide?.Transcription))UiText.SetText(_reading["原文"],"gallery.no_original");else UiText.SetRawText(_reading["原文"],originalChapter);
             UpdateNavigation();
         }catch(OperationCanceledException){}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException) {

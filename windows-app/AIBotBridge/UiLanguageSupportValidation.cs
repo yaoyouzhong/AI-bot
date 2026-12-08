@@ -40,6 +40,28 @@ internal sealed class UiLanguageSupportValidation : IDisposable
     {
         foreach(var form in _forms){form.PerformLayout();using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(_directory,prefix+"-support-"+form.GetType().Name+".png"),ImageFormat.Png);}
     }
+    internal static void ValidateMinimumLayouts(string directory) {
+        using var appearance=new DeviceAppearanceForm("plant",_=>throw new InvalidOperationException("Unexpected selection"),_=>{},_=>{},_=>{});
+        var snapshot=new BridgeStatusView([new("设备 Device {0}","Original connection status {1}","Wi-Fi / USB","v0.raw")],Enumerable.Range(0,10).Select(index=>new BridgeDataStatus("Source "+index,"Original cached status with enough detail to wrap over multiple lines {0}{1}","12-08 12:34:56")).ToArray(),1,"Raw error {0}");
+        using var status=new BridgeStatusForm(()=>snapshot);
+        foreach(var form in new Form[]{appearance,status}) {
+            float scale=1.75f,size=form.Font.Size;form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));form.Font=new Font(form.Font.FontFamily,size*scale,form.Font.Style);form.Size=form.MinimumSize;
+            form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-20000,-20000);form.Show();
+        }
+        for(int i=0;i<6;i++)Application.DoEvents();
+        foreach(var button in Children(appearance).OfType<Button>())if(button.Width<TextRenderer.MeasureText(button.Text,button.Font).Width+button.Padding.Horizontal)throw new InvalidOperationException("Minimum appearance clips "+button.Text);
+        var grids=Children(status).OfType<DataGridView>().ToArray();
+        foreach(var grid in grids) {
+            if(grid.Height<grid.ColumnHeadersHeight+grid.Rows[0].Height)throw new InvalidOperationException("Minimum status grid clips a full first row");
+            foreach(DataGridViewColumn column in grid.Columns)if(column.Width<TextRenderer.MeasureText(column.HeaderText,grid.ColumnHeadersDefaultCellStyle.Font??grid.Font).Width+8)throw new InvalidOperationException("Minimum status clips header "+column.HeaderText);
+        }
+        var viewport=Children(status).OfType<Panel>().First(panel=>panel is not TableLayoutPanel&&panel.AutoScroll);
+        var last=Children(status).OfType<Button>().Last();viewport.ScrollControlIntoView(last);for(int i=0;i<6;i++)Application.DoEvents();
+        var position=viewport.RectangleToClient(last.RectangleToScreen(last.ClientRectangle));
+        if(position.Bottom>viewport.ClientSize.Height+1)throw new InvalidOperationException("Minimum status actions cannot be reached by scrolling");
+        foreach(var form in new Form[]{appearance,status}) { using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new Rectangle(Point.Empty,form.Size));image.Save(Path.Combine(directory,"en-minimum-support-"+form.GetType().Name+"-synthetic-1.75.png"),ImageFormat.Png);form.Close(); }
+        Console.WriteLine("DESKTOP_UI_SUPPORT_MINIMUM_OK measured_appearance_buttons transport_headers complete_data_row outer_scroll synthetic_1.75 not_monitor_dpi");
+    }
     internal void Complete(){Check();foreach(var form in _forms)form.Close();Console.WriteLine("DESKTOP_UI_SUPPORT_OK about appearance service_status cached_snapshot raw_diagnostics stable_options no_actions");}
     public void Dispose(){foreach(var form in _forms)form.Dispose();}
 }

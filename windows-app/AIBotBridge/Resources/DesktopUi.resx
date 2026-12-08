@@ -2262,6 +2262,9 @@
   <data xml:space="preserve" name="gallery.no_matches">
     <value>没有匹配的作品，请更换搜索词。</value>
   </data>
+  <data xml:space="preserve" name="gallery.no_original">
+    <value>此作品暂无已核实原文。</value>
+  </data>
   <data xml:space="preserve" name="gallery.not_installed">
     <value>尚未安装</value>
   </data>

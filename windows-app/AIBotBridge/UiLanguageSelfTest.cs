@@ -85,7 +85,7 @@ internal static class UiLanguageSelfTest
         Check(menu.Items[0].Text=="Device Center"&&menu.Items.Cast<ToolStripItem>().Any(i=>i.Text?.Contains("保存 / current device {1}")==true),"Menu or opaque device name changed incorrectly");
         Check(BridgeSettings.Load().Get(UiText.SettingKey)=="en","Fresh settings load did not retain the selection");
         Capture("en-device-center");CaptureEditors("en");services.Capture("en");support.Capture("en");remaining.Capture("en");
-        ValidateMinimumEditorLayouts(directory,store);
+        ValidateMinimumEditorLayouts(directory,store);UiLanguageSupportValidation.ValidateMinimumLayouts(directory);
         using var failure=new UiLanguageControl(_=>(false,"simulated I/O"),"en");
         selected.Controls.Add(failure);failure.Selector.SelectedIndex=0;
         Check(UiText.Language=="en"&&failure.Selector.SelectedIndex==1&&failure.Receipt.Visible&&failure.Receipt.Text.StartsWith("Could not save",StringComparison.Ordinal),"Failed save applied a language or claimed success");

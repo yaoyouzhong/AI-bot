@@ -6101,6 +6101,10 @@
     "petgallery.motion.8": {
       "zh-CN": "思考",
       "en": "Thinking"
+    },
+    "gallery.no_original": {
+      "zh-CN": "此作品暂无已核实原文。",
+      "en": "No verified original text is available for this artwork."
     }
   }
 }
