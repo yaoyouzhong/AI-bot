@@ -744,6 +744,7 @@
 "gallery.navigation_hint" = "Scroll / pinch to zoom · Drag to pan · ← → Pages · I Details · ⌘0 Fit";
 "gallery.next" = "Next page";
 "gallery.no_hd" = "HD not installed";
+"gallery.no_introduction" = "No introduction is available for this artwork in this gallery.";
 "gallery.no_looking" = "No verified viewing tips are available for this artwork.";
 "gallery.no_matches" = "No matching artworks. Try another search.";
 "gallery.no_original" = "No verified original text is available for this artwork.";

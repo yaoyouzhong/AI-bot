@@ -2256,6 +2256,9 @@ License: {1}</value>
   <data xml:space="preserve" name="gallery.no_hd">
     <value>HD not installed</value>
   </data>
+  <data xml:space="preserve" name="gallery.no_introduction">
+    <value>No introduction is available for this artwork in this gallery.</value>
+  </data>
   <data xml:space="preserve" name="gallery.no_looking">
     <value>No verified viewing tips are available for this artwork.</value>
   </data>

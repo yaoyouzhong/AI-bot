@@ -26,6 +26,7 @@ final class MacComputerWindow: NSWindowController {
         for i in 0..<4 {
             let item = initial.indices.contains(i) ? initial[i]:nil
             let name = NSTextField(string:item?.name ?? ""), path = NSTextField(string:item?.path ?? "")
+            name.identifier = .init("computer-name-"+String(i));path.identifier = .init("computer-path-"+String(i))
             path.isEditable = false; path.isSelectable = true; UiText.placeholder(path,"computer.not_selected")
             names.append(name); paths.append(path); ids.append(item?.id ?? UUID().uuidString.lowercased())
             let buttons = MacBridgeSettingsStyle.row([MacSettingsButton(UiText.text("computer.pick_app")) { [weak self] in self?.choose(i,folder:false) },MacSettingsButton(UiText.text("computer.pick_folder")) { [weak self] in self?.choose(i,folder:true) },MacSettingsButton(UiText.text("computer.remove")) { [weak self] in self?.names[i].stringValue = ""; self?.paths[i].stringValue = ""; self?.ids[i] = UUID().uuidString.lowercased() }])
@@ -35,6 +36,7 @@ final class MacComputerWindow: NSWindowController {
             let pathRow = MacBridgeSettingsStyle.row([MacBridgeSettingsStyle.label(UiText.text("computer.path")),path])
             for row in [nameRow,pathRow] {
                 row.arrangedSubviews[0].widthAnchor.constraint(equalToConstant:80).isActive = true
+                row.arrangedSubviews[1].widthAnchor.constraint(equalTo:row.widthAnchor,constant:-92).isActive = true
                 group.addArrangedSubview(row); row.widthAnchor.constraint(equalTo:group.widthAnchor).isActive = true
             }
             group.addArrangedSubview(buttons)

@@ -744,6 +744,7 @@
 "gallery.navigation_hint" = "滚轮 / 双指缩放 · 拖动查看 · ← → 翻页 · I 图文对照 · ⌘0 适合窗口";
 "gallery.next" = "下一页";
 "gallery.no_hd" = "高清未安装";
+"gallery.no_introduction" = "此图库尚未提供作品简介。";
 "gallery.no_looking" = "此作品暂无已核实的欣赏提示。";
 "gallery.no_matches" = "没有匹配的作品，请更换搜索词。";
 "gallery.no_original" = "此作品暂无已核实原文。";

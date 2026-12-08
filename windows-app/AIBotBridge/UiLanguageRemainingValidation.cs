@@ -38,6 +38,9 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
         var connection=new LegacyDeviceSettingsForm(view:()=>new(false,"原状态 Raw {0}","USB","raw-version"),resetNetwork:()=>_actions++);
         var pets=new PetGalleryForm(_=>_actions++,load:false);
         var fixture=GalleryBrowserSelfTest.Fixture(Path.Combine(directory,"remaining-art-fixture"));
+        var guidePath=Path.Combine(directory,"remaining-art-fixture","calligraphy","guides.zh.json");
+        var guide=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(guidePath))!;
+        foreach(var item in guide["works"]!.AsArray()){item!["brief"]="";item["overview"]="";}File.WriteAllText(guidePath,guide.ToJsonString());
         _browser=new GalleryBrowserForm(fixture,new DateOnly(2026,1,1));
         _updates=new UpdateService(new UpdateSelfTest.Handler{Reply=(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("[]")})});
         var catalog=_updates.CheckAsync(CancellationToken.None);while(!catalog.IsCompleted){Application.DoEvents();Thread.Sleep(10);}catalog.GetAwaiter().GetResult();
@@ -63,6 +66,7 @@ internal sealed class UiLanguageRemainingValidation : IDisposable
     internal void Check(){
         Require(_forms.Select((f,i)=>f.Handle==_handles[i]&&Draft(f)==_drafts[i]).All(v=>v),"Locale changed a window/control draft or selection");
         Require(_actions==0&&_component.Actions==0&&_component.Reads==_reads&&_exchanges==_initialExchanges&&_brightnessReads==_initialBrightness,"Locale invoked a component/device/network/installation action or reread");
+        Require(_reader.Bodies["简介"].Text==UiText.Get("gallery.no_introduction"),"Missing-introduction interface hint did not follow the language");
         Require(_browser.SelectedWorkId==_work&&_browser.PendingLoads==0&&_image.ImageRevision==_revision&&_image.Zoom==2&&_reader.SelectedIndex==2&&_reader.Bodies["原文"].Text==_original&&_reader.Bodies["原文"].SelectionStart==3&&_reader.Bodies["原文"].SelectionLength==7,"Locale reset an artwork, image, zoom, reading chapter or original-text selection");
         Require(UnsavedChanges.HasChanges(_forms[0])&&!File.Exists(_launchers),"Actual computer draft was saved or lost");
     }

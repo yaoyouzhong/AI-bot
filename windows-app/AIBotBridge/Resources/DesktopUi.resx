@@ -2256,6 +2256,9 @@
   <data xml:space="preserve" name="gallery.no_hd">
     <value>高清未安装</value>
   </data>
+  <data xml:space="preserve" name="gallery.no_introduction">
+    <value>此图库尚未提供作品简介。</value>
+  </data>
   <data xml:space="preserve" name="gallery.no_looking">
     <value>此作品暂无已核实的欣赏提示。</value>
   </data>

@@ -168,7 +168,7 @@ internal sealed class GalleryBrowserForm : Form
             var guide=page.Guide;_title.Text=string.IsNullOrWhiteSpace(guide?.Title)?page.Work.Title:guide.Title;
             UiText.SetText(_metadata,"gallery.metadata",string.Join(" · ",new[]{guide?.Author??page.Work.Author,guide?.Period,guide?.Museum}.Where(s=>!string.IsNullOrWhiteSpace(s))),original is null?UiText.Message("gallery.standard"):UiText.Message("gallery.hd",original.Width,original.Height));
             _image.SetImage(bitmap);bitmap=null;_displayedWork=identity;_displayedFrame=frame;_image.Visible=true;_imageState.Visible=false;
-            _reading["简介"].Text=ArtGuideDisplay.Introduction(guide?.Brief,guide?.Overview);
+            if(string.IsNullOrWhiteSpace(guide?.Brief)&&string.IsNullOrWhiteSpace(guide?.Overview))UiText.SetText(_reading["简介"],"gallery.no_introduction");else UiText.SetRawText(_reading["简介"],ArtGuideDisplay.Introduction(guide?.Brief,guide?.Overview));
             if(string.IsNullOrWhiteSpace(guide?.Looking))UiText.SetText(_reading["欣赏提示"],"gallery.no_looking");else UiText.SetRawText(_reading["欣赏提示"],guide.Looking);
             string originalChapter=ArtGuideDisplay.Original(guide?.Title,guide?.Transcription,guide?.Explanation);
             if(string.IsNullOrWhiteSpace(guide?.Transcription))UiText.SetText(_reading["原文"],"gallery.no_original");else UiText.SetRawText(_reading["原文"],originalChapter);

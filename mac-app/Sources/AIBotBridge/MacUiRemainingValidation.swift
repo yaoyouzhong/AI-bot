@@ -40,6 +40,7 @@ import AppKit
         for field in Self.descendants(contents[0]).compactMap({ $0 as? NSTextField }).filter({ $0.isEditable }) { field.stringValue=raw }
         for field in Self.descendants(contents[1]).compactMap({ $0 as? NSSecureTextField }) { field.stringValue="draft{0}{1}" }
         contents.forEach { $0.layoutSubtreeIfNeeded() };gallery.comparison.layoutSubtreeIfNeeded();gallery.comparison.canvas.zoom(to:2)
+        Self.descendants(gallery.comparison.reader).compactMap { $0 as? NSButton }.first { $0.tag==2 }?.performClick(nil)
         let original=Self.descendants(gallery.comparison.reader).compactMap { $0 as? NSTextView }.last
         original?.setSelectedRange(NSRange(location:2,length:3))
         values=contents.map { MacSettingsDraft.editableValues(in:$0) }
@@ -49,7 +50,14 @@ import AppKit
     }
     func check() throws {
         let original=Self.descendants(gallery.comparison.reader).compactMap { $0 as? NSTextView }.last
-        guard counters.actions==0,counters.permissionReads==0,counters.reads==initialReads,counters.diagnostics==initialDiagnostics,
+        for field in Self.descendants(contents[0]).compactMap({ $0 as? NSTextField }).filter({ $0.identifier?.rawValue.hasPrefix("computer-path-")==true }) {
+            let text=field.placeholderString ?? "", font=field.font ?? NSFont.systemFont(ofSize:13)
+            guard field.bounds.width >= ceil((text as NSString).size(withAttributes:[.font:font]).width)+12 else { throw MacTab5LocalError.invalid("Computer path placeholder is clipped") }
+        }
+        let introduction=Self.descendants(gallery.comparison.reader).compactMap { $0 as? NSTextView }.first
+        guard introduction?.string.contains(UiText.get("gallery.no_introduction"))==true,
+              gallery.comparison.reader.selectedIndex==2,
+              counters.actions==0,counters.permissionReads==0,counters.reads==initialReads,counters.diagnostics==initialDiagnostics,
               controllers.enumerated().allSatisfy({ $0.element.window === windows[$0.offset] && $0.element.window?.contentView === contents[$0.offset] }),
               contents.map({ MacSettingsDraft.editableValues(in:$0) })==values,
               gallery.comparison.canvas.image === galleryImage,gallery.comparison.canvas.zoom==2,gallery.comparison.reading,
@@ -59,6 +67,10 @@ import AppKit
     }
     func capture(_ prefix:String) throws {
         for (index,view) in contents.enumerated() { try MacTab5UIValidation.render(view,to:output.appendingPathComponent("\(prefix)-remaining-\(index).png")) }
+        let tabs=Self.descendants(gallery.comparison.reader).compactMap { $0 as? NSButton }
+        tabs.first { $0.tag==0 }?.performClick(nil)
+        try MacTab5UIValidation.render(gallery,to:output.appendingPathComponent("\(prefix)-remaining-reader-introduction.png"))
+        tabs.first { $0.tag==2 }?.performClick(nil);try check()
     }
     func complete() throws {
         try check();computer.window?.performClose(nil);unlock.window?.performClose(nil)

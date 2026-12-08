@@ -6105,6 +6105,10 @@
     "gallery.no_original": {
       "zh-CN": "此作品暂无已核实原文。",
       "en": "No verified original text is available for this artwork."
+    },
+    "gallery.no_introduction": {
+      "zh-CN": "此图库尚未提供作品简介。",
+      "en": "No introduction is available for this artwork in this gallery."
     }
   }
 }
