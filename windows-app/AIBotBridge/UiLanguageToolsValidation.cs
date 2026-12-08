@@ -88,6 +88,9 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         Require(_stages.Count==3&&_stages[0]=="正在检查设备…"&&_stages[1]=="正在以兼容速度重试，正在检查设备…"&&_stages[2].StartsWith("正在备份（",StringComparison.Ordinal),"Presentation changed legacy diagnostics");
     }
     internal void Check() {
+        var summary=_connection.Controls.Find("connection-summary",true).Single();Require(UiText.Language!="en"||!summary.Text.Contains("待连接",StringComparison.Ordinal),"Firmware placeholder did not follow the selected UI language");
+        Require(_service.DeviceView.Firmware=="待连接读取","UI changed the legacy missing-version diagnostic");
+        var provider=_forms.OfType<DomesticQuotaAuthForm>().Single().Controls.Find("legacy-model-provider",true).Single();Require(provider.Text==UiText.Get("auth.legacy.alibaba"),"Provider picker displays a record or stale caption");
         Require(_actions==0&&_discoveryReads==_initialDiscovery&&_networkReads==_initialNetworks&&_mirrorReads==_initialMirror,"Locale performed an action, rescan, device read or capture");
         Require(_forms.Select((form,i)=>form.Handle==_handles[i]&&Draft(form)==_drafts[i]).All(v=>v),"Locale replaced a real window, draft, choice, tab or network selection");
         Require(ReferenceEquals(_picture.Image,_frameImage)&&_canvasDigest==CanvasDigest(),"Locale changed device preview pixels or the mirror canvas");
@@ -128,6 +131,7 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         for(int i=0;i<4;i++)Reach(viewport,computer.Controls.Find("launcher-remove-"+i,true).Single());
         foreach(var button in Children(gallery).OfType<Button>().Where(b=>b.Visible))Reach(gallery,button);
         Capture(computer,Path.Combine(directory,"en-minimum-tools-ComputerControlForm-synthetic-1.75.png"));
+        var last=gallery.Controls.Find("gallery-more",true).Single();gallery.ActiveControl=last;Reach(gallery,last);
         Capture(gallery,Path.Combine(directory,"en-minimum-tools-GalleryPackForm-synthetic-1.75.png"));
         computer.Close();gallery.Close();Console.WriteLine("DESKTOP_UI_TOOLS_MINIMUM_OK full_computer_title_shortcut_numbers_four_remove_buttons_reachable gallery_retains_height_scroll_actions synthetic_1.75_not_monitor_dpi");
         static void Reach(ScrollableControl viewport,Control control){viewport.ScrollControlIntoView(control);for(int i=0;i<5;i++)Application.DoEvents();var rect=viewport.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));Require(rect.Top>=-1&&rect.Bottom<=viewport.ClientSize.Height+1&&rect.Left>=-1&&rect.Right<=viewport.ClientSize.Width+1,"Unreachable action: "+control.Name+" "+rect+" in "+viewport.ClientSize);}

@@ -10,7 +10,8 @@ internal sealed class Tab5FirmwareObservation(Func<long>? clock=null)
         if(Volatile.Read(ref _last)?.Version!=version)Tab5LocalDiagnostics.Write($"TAB5_FIRMWARE version={version}");
         Volatile.Write(ref _last,new(device,version,_clock()));
     }
-    internal string LastVersion(string? device) {var seen=Volatile.Read(ref _last);return seen is not null&&seen.Device==device?seen.Version:"待连接读取";}
+    internal string? LastObservedVersion(string? device) {var seen=Volatile.Read(ref _last);return seen is not null&&seen.Device==device?seen.Version:null;}
+    internal string LastVersion(string? device)=>LastObservedVersion(device)??"待连接读取";
     internal string Summary(string? device,string? offered,bool transferring) {
         if(offered is null)return "未提供固件";
         if(transferring)return offered+" · 正在传输";

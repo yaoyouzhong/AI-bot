@@ -1706,6 +1706,7 @@
 "tab5.connection.unpaired" = "TAB5 not paired";
 "tab5.connection.upgrade" = "Firmware upgrade";
 "tab5.connection.usb" = "USB pairing";
+"tab5.connection.wait_firmware" = "Waiting for device";
 "tab5.connection.wifi" = "Wi-Fi";
 "tab5.connection.working" = "Working…";
 "tab5.tools.active_network" = "This network is active. Deleting it will switch or disconnect Wi-Fi.";

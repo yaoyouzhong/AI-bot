@@ -1706,6 +1706,7 @@
 "tab5.connection.unpaired" = "尚未配对 TAB5";
 "tab5.connection.upgrade" = "固件升级";
 "tab5.connection.usb" = "USB 配对";
+"tab5.connection.wait_firmware" = "待连接读取";
 "tab5.connection.wifi" = "Wi-Fi";
 "tab5.connection.working" = "正在处理…";
 "tab5.tools.active_network" = "此网络正在连接，删除后会切换或断开 Wi-Fi。";

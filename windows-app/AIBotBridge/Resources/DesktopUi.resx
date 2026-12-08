@@ -5196,6 +5196,9 @@ USB：{2} · Wi-Fi：{3} · 蓝牙：{4}</value>
   <data xml:space="preserve" name="tab5.connection.usb">
     <value>USB 配对</value>
   </data>
+  <data xml:space="preserve" name="tab5.connection.wait_firmware">
+    <value>待连接读取</value>
+  </data>
   <data xml:space="preserve" name="tab5.connection.wifi">
     <value>Wi-Fi</value>
   </data>

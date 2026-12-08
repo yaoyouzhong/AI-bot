@@ -8,7 +8,10 @@ namespace AIBotBridge;
 
 internal sealed class DomesticQuotaAuthForm : Form
 {
-    private sealed record Provider(string Id, string Label, Uri StartUri, string[] AllowedHosts);
+    private sealed record Provider(string Id, string Label, Uri StartUri, string[] AllowedHosts) {
+        internal string Caption=>Id=="alibaba"?UiText.Get("auth.legacy.alibaba"):Label;
+        public override string ToString()=>Caption;
+    }
 
     private static readonly Provider[] Providers =
     [
@@ -19,7 +22,7 @@ internal sealed class DomesticQuotaAuthForm : Form
     ];
 
     private readonly BridgeRuntime _runtime;
-    private readonly UiTextComboBox _provider = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
+    private readonly UiTextComboBox _provider = new() { Name="legacy-model-provider",FormattingEnabled=true,DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
     private readonly Label _status = UiText.Localize(new Label() { AutoSize = true, Text = "" },"auth.legacy.loading");
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private CoreWebView2DevToolsProtocolEventReceiver? _responses;
@@ -36,9 +39,9 @@ internal sealed class DomesticQuotaAuthForm : Form
         MinimumSize = new Size(760, 560);
 
         _provider.Items.AddRange(Providers.Cast<object>().ToArray());
-        _provider.Format += (_, args) => args.Value = ((Provider)args.ListItem!).Id=="alibaba"?UiText.Get("auth.legacy.alibaba"):((Provider)args.ListItem!).Label;
+        _provider.Format += (_, args) => args.Value = ((Provider)args.ListItem!).Caption;
         _provider.SelectedIndex = 0;
-        UiText.Bind(_provider,c=>c.Relabel(),"provider-labels");
+        UiText.Bind(_provider,c=>c.Relabel(),"provider-labels");UiText.FitOptions(_provider,180);
         _provider.SelectedIndexChanged += (_, _) => NavigateSelected();
         var refresh = UiText.Localize(new Button { Text = "", AutoSize = true },"auth.legacy.refresh");
         refresh.Click += (_, _) => NavigateSelected();

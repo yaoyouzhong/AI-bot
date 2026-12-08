@@ -9313,6 +9313,10 @@
     "app.esp_no_address": {
       "zh-CN": "未发现",
       "en": "Not discovered"
+    },
+    "tab5.connection.wait_firmware": {
+      "zh-CN": "待连接读取",
+      "en": "Waiting for device"
     }
   }
 }
