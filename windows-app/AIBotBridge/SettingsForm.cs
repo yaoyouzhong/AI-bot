@@ -68,7 +68,7 @@ internal sealed class SettingsForm : Form
         pick.Click+=(_,_)=>Pick();_suggestions.DoubleClick+=(_,_)=>Pick();_suggestions.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Pick();}};
         var selectedStocks=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};selectedStocks.ColumnStyles.Add(new(SizeType.Percent,100));selectedStocks.RowStyles.Add(new(SizeType.AutoSize));selectedStocks.RowStyles.Add(new(SizeType.Percent,100));
         _stockCount.Margin=new(0,0,0,8);_stockCount.Font=new(Font,FontStyle.Bold);selectedStocks.Controls.Add(_stockCount,0,0);_stocks.Margin=Padding.Empty;selectedStocks.Controls.Add(_stocks,0,1);layout.Controls.Add(selectedStocks,0,5);
-        var listActions=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,Margin=new(0,10,0,12)};
+        var listActions=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,WrapContents=false,Margin=new(0,10,0,12)};
         var remove=UiText.Localize(new Button{Text=UiText.Get("common.remove_selected"),Name="remove-stock",Enabled=false,Margin=Padding.Empty},"common.remove_selected");SettingsWindow.StyleButton(remove);
         var up=UiText.Localize(new Button{Text=UiText.Get("stocks.up"),Name="up-stock",Enabled=false,Margin=new(10,0,0,0)},"stocks.up");var down=UiText.Localize(new Button{Text=UiText.Get("stocks.down"),Name="down-stock",Enabled=false,Margin=new(10,0,0,0)},"stocks.down");SettingsWindow.StyleButton(up);SettingsWindow.StyleButton(down);
         var batch=UiText.Localize(new LinkLabel{Text=UiText.Get("stocks.batch"),AutoSize=true,Margin=new(16,7,0,0)},"stocks.batch");batch.LinkClicked+=(_,_)=>ShowBatch();
@@ -175,6 +175,8 @@ internal sealed class SettingsForm : Form
     {
         foreach(var list in new[]{_stocks,_suggestions}) {
             if(list.Columns.Count<3)continue;
+            var minimum=new Size(0,list.Font.Height*2+SystemInformation.HorizontalScrollBarHeight+8);
+            if(list.MinimumSize!=minimum)list.MinimumSize=minimum;
             string[] keys=["stocks.market","stocks.market_sh","stocks.market_sz","stocks.market_bj","stocks.market_hk","stocks.market_us","stocks.pending"];
             int market=keys.Max(key=>TextRenderer.MeasureText(UiText.Get(key),list.Font).Width)+Math.Max(12,list.Font.Height);
             if(list.Columns[1].Width!=market)list.Columns[1].Width=market;

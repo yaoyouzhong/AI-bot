@@ -127,6 +127,7 @@ internal static class UiLanguageSelfTest
             for(int i=0;i<6;i++)Application.DoEvents();
             var list=Children(stocks).OfType<ListView>().Single(view=>view.Items.Count>0);
             foreach(ListViewItem item in list.Items)Check(list.Columns[1].Width>=TextRenderer.MeasureText(item.SubItems[1].Text,list.Font).Width,"Minimum stock market column clips its actual label");
+            Check(list.Items[0].Bounds.Bottom<=list.ClientSize.Height,"Minimum watchlist clips the first complete row");
             var music=Children(data).OfType<CheckBox>().Single(box=>box.Name=="source-music");
             Check(music.Width>=music.GetPreferredSize(Size.Empty).Width,"Minimum data checkbox clips Music information");
             var viewport=Children(weather).OfType<FlowLayoutPanel>().Single(panel=>panel.Name=="weather-body");
