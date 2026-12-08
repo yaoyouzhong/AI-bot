@@ -79,7 +79,7 @@ def run(output: Path, compiler=None):
             for prefix,values in [('standard',expected_standard),('custom',expected_custom)]:
                 for key,value in values.items():
                     actual=data[prefix+'.'+key]
-                    # Pinned Setup.MainFunc.InitializeSetupMessages removes these
+                    # Pinned Setup.MainFunc.SetActiveLanguage removes these
                     # legacy arrow markers from the two navigation messages.
                     if prefix=='standard' and key=='ButtonBack':value=value.replace('< ','')
                     if prefix=='standard' and key=='ButtonNext':value=value.replace(' >','')

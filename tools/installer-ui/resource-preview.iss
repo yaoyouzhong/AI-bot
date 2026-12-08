@@ -140,7 +140,7 @@ begin Result := 'RESOURCE_PREVIEW_INSTALLATION_FORBIDDEN'; end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin if CurStep = ssInstall then Abort; end;
 procedure InitializeWizard;
-var Lines: TArrayOfString; Index: Integer;
+var Lines: TArrayOfString; Index: Integer; LicenseText: AnsiString;
 begin
   OutputDirectory := ExpandConstant('{param:OUTPUT|}');
   if OutputDirectory = '' then Abort;
@@ -156,7 +156,10 @@ begin
     WizardForm.BackButton.Caption := SetupMessage(msgButtonBack);
     WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
     WizardForm.CancelButton.Caption := SetupMessage(msgButtonCancel);
-    WizardForm.LicenseMemo.Lines.LoadFromFile('{#ProjectRoot}\LICENSE');
+    if not LoadStringFromFile('{#ProjectRoot}\LICENSE', LicenseText) then RaiseException('License source missing');
+    WizardForm.LicenseMemo.Lines.Text := UTF8Decode(LicenseText);
+    WizardForm.OuterNotebook.ActivePage := WizardForm.WelcomePage;
+    WizardForm.MainPanel.Visible := False;
     WizardForm.BackButton.Visible := False;
     CheckLabel(WizardForm.WelcomeLabel1, 'welcome.title');CheckLabel(WizardForm.WelcomeLabel2, 'welcome.body');
     Capture('welcome');
@@ -165,7 +168,9 @@ begin
     WizardForm.MainPanel.Visible := True; WizardForm.BackButton.Visible := True;
     WizardForm.PageNameLabel.Caption := SetupMessage(msgWizardLicense);
     WizardForm.PageDescriptionLabel.Caption := SetupMessage(msgLicenseLabel);
+    WizardForm.NextButton.Enabled := WizardForm.LicenseAcceptedRadio.Checked;
     CheckLabel(WizardForm.LicenseLabel1, 'license.body');Capture('license');
+    WizardForm.NextButton.Enabled := True;
     ShowMessagePage('dependencies',CustomMessage('DependencyTitle'),CustomMessage('DependencySubtitle'),
       CustomMessage('DesktopMissing') + #13#10#13#10 + CustomMessage('WebViewMissing') + #13#10#13#10 + CustomMessage('DependencyConsent'));
     ShowFinished('finished',SetupMessage(msgFinishedHeadingLabel),SetupMessage(msgFinishedLabel));
