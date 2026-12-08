@@ -12,7 +12,8 @@ final class MacBirthdayWindow: NSWindowController {
     private var draft: [MacBirthday] = [], original: [MacBirthday] = []
     private var editing: Int?
     private var draftGuard:MacSettingsDraft?
-    init(store: MacBirthdays = .shared) {
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
+    init(store: MacBirthdays = .shared, confirmDiscard: (() -> Bool)? = nil) {
         self.store = store
         super.init(window: MacBridgeSettingsStyle.window("日历与生日", width: 780, height: 600))
         window?.contentMinSize = NSSize(width: 720, height: 480)
@@ -32,6 +33,7 @@ final class MacBirthdayWindow: NSWindowController {
         draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; let value = MacBirthday(name:self.name.stringValue.trimmingCharacters(in:.whitespacesAndNewlines),month:self.month.indexOfSelectedItem+1,day:self.day.indexOfSelectedItem+1,lunar:self.calendar.indexOfSelectedItem == 1,leap:self.leap.state == .on,remind:self.remind.indexOfSelectedItem)
             let pending = !value.name.isEmpty && (self.editing.flatMap { self.draft.indices.contains($0) ? self.draft[$0]:nil } != value)
             return String(describing:self.draft) + String(pending) }
+        draftGuard?.confirmDiscard = confirmDiscard
     }
     required init?(coder: NSCoder) { fatalError() }
     func open() { if window?.isVisible != true { reload() }; MacSettingsControls.open(self) }

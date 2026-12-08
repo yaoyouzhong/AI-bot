@@ -11,10 +11,8 @@ internal sealed class UiLanguageControl : FlowLayoutPanel
         Name = "ui-language"; AutoSize = true; FlowDirection = FlowDirection.TopDown; WrapContents = false;
         Margin = new Padding(0, 12, 0, 16);
         var title = new Label { Text = UiText.Get("language.title"), AutoSize = true, Font = SettingsWindow.SectionFont() };
-        var description = new Label { Text = UiText.Get("language.description"), AutoSize = true, ForeColor = SettingsWindow.Muted };
-        Controls.Add(title); Controls.Add(description);
+        Controls.Add(title);
         UiText.Bind(title, label => label.Text = UiText.Get("language.title"));
-        UiText.Bind(description, label => label.Text = UiText.Get("language.description"));
         Selector.DisplayMember = "Name";
         Selector.Items.AddRange([new Choice("zh-CN", "简体中文"), new Choice("en", "English")]);
         Selector.SelectedIndex = UiText.Normalize(initial ?? BridgeSettings.Load().Get(UiText.SettingKey)) == "en" ? 1 : 0;
@@ -29,7 +27,7 @@ internal sealed class UiLanguageControl : FlowLayoutPanel
             UiText.Bind(Receipt, label => label.Text = result.Saved ? UiText.Get("language.saved") : UiText.Get("language.save_failed") + (string.IsNullOrEmpty(result.Error) ? "" : " " + result.Error));
             Receipt.ForeColor = result.Saved ? Color.FromArgb(24, 123, 72) : Color.Firebrick;
         };
-        SizeChanged += (_, _) => { int width = Math.Max(1, ClientSize.Width - Padding.Horizontal); description.MaximumSize = new(width, 0); Receipt.MaximumSize = new(width, 0); Selector.Width = Math.Min(260, width); };
+        SizeChanged += (_, _) => { int width = Math.Max(1, ClientSize.Width - Padding.Horizontal); Receipt.MaximumSize = new(width, 0); Selector.Width = Math.Min(260, width); };
     }
     internal static (bool Saved, string Error) Persist(string language)
     {

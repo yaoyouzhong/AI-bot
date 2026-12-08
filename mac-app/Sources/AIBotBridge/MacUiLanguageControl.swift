@@ -9,10 +9,8 @@ final class MacUiLanguageControl: NSStackView {
         super.init(frame: .zero)
         identifier = .init("ui-language"); orientation = .vertical; alignment = .leading; spacing = 8
         let title = MacBridgeSettingsStyle.note(UiText.get("language.title"))
-        let detail = MacBridgeSettingsStyle.note(UiText.get("language.description"))
-        addArrangedSubview(title); addArrangedSubview(detail)
+        addArrangedSubview(title)
         UiText.bind(title) { $0.stringValue = UiText.get("language.title") }
-        UiText.bind(detail) { $0.stringValue = UiText.get("language.description") }
         selector.identifier = .init("ui-language-choice")
         selector.addItems(withTitles: ["简体中文", "English"])
         selector.selectItem(at: UiText.normalize(defaults.string(forKey: UiText.settingKey)) == "en" ? 1 : 0)

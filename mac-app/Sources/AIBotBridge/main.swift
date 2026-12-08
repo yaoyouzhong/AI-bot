@@ -1,5 +1,11 @@
 import AppKit
 import MacKeychainSupport
+if CommandLine.arguments.dropFirst().first == "--self-test-ui-resources" {
+    let requireApp = Array(CommandLine.arguments.dropFirst()) == ["--self-test-ui-resources", "--require-app-bundle"]
+    guard CommandLine.arguments.count == 2 || requireApp else { exit(2) }
+    do { try MacUiResourceValidation.run(requireApp: requireApp); exit(0) }
+    catch { fputs("UI resource verification failed: \(error.localizedDescription)\n", stderr); exit(1) }
+}
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--self-test-ui-language" {
     do { try MainActor.assumeIsolated { try MacUiLanguageValidation.run(URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)) }; exit(0) }
     catch { fputs("UI language fixture failed: \(error.localizedDescription)\n", stderr); exit(1) }

@@ -8,6 +8,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}
         if(args is ["--self-test-ui-language",var uiLanguageOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();UiLanguageSelfTest.Run(Path.GetFullPath(uiLanguageOutput));return;}
         if(args.Length>=2&&args[0]=="--elevated-tray"){
             if(!BridgeElevation.IsAdministrator||args[1]!=BridgeElevation.Owner){Environment.ExitCode=1;return;}

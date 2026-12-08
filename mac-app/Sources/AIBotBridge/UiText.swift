@@ -2,6 +2,7 @@ import Foundation
 
 /// Only explicit app-owned UI text is localized. Arguments are opaque content.
 enum UiText {
+    static var resourceBundleURL: URL { Bundle.module.bundleURL }
     static let settingKey = "ui_language"
     private static let lock = NSLock()
     private static var selected = "zh-CN"
@@ -27,17 +28,22 @@ enum UiText {
         for binding in bindings { if let owner = binding.owner { binding.update(owner) } }
         bindings.removeAll { $0.owner == nil }
     }
-    private static let bundles: [String: Bundle] = {
-        var result: [String: Bundle] = [:]
+    private static let tables: [String: [String: String]] = {
+        var result: [String: [String: String]] = [:]
+        // SwiftPM normalizes localization directory casing. Read the chosen native
+        // table directly so the host's preferred languages cannot change our fallback.
+        guard let root = Bundle.module.resourceURL,
+              let directories = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return result }
         for (id, directory) in [("zh-CN", "zh-Hans"), ("en", "en")] {
-            if let path = Bundle.module.path(forResource: directory, ofType: "lproj"),
-               let bundle = Bundle(path: path) { result[id] = bundle }
+            if let folder = directories.first(where: { $0.lastPathComponent.caseInsensitiveCompare(directory + ".lproj") == .orderedSame }),
+               let data = try? Data(contentsOf: folder.appendingPathComponent("DesktopUi.strings")),
+               let table = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String] { result[id] = table }
         }
         return result
     }()
     static func get(_ key: String, language requested: String? = nil) -> String {
-        let fallback = bundles["zh-CN"]?.localizedString(forKey: key, value: key, table: "DesktopUi") ?? key
-        return bundles[normalize(requested ?? language)]?.localizedString(forKey: key, value: fallback, table: "DesktopUi") ?? fallback
+        let fallback = tables["zh-CN"]?[key] ?? key
+        return tables[normalize(requested ?? language)]?[key] ?? fallback
     }
     static func format(_ key: String, _ arguments: Any...) -> String { formatted(key, language: language, arguments: arguments) }
     static func formatted(_ key: String, language: String, arguments: [Any]) -> String {

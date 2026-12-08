@@ -25,7 +25,17 @@ enum MacUiLanguageValidation {
               let language = descendants(content).compactMap({ $0 as? MacUiLanguageControl }).first else { throw MacTab5Error.invalidPacket }
         pages.selectTabViewItem(withIdentifier: "bridge-settings")
         let selected = pages.selectedTabViewItem
-        let draft = NSTextField(string: "保存 / current conversation {1} / 曲目 🎵"); let original = draft.stringValue
+        let birthdayStore = MacBirthdays(directory: root)
+        let birthdaysBefore = try birthdayStore.file.read()
+        var cancelled = false
+        let editor = MacBirthdayWindow(store: birthdayStore, confirmDiscard: { cancelled = true; return true })
+        editor.open()
+        guard let editorWindow = editor.window, let editorContent = editorWindow.contentView,
+              let draft = descendants(editorContent).compactMap({ $0 as? NSTextField }).first(where: { $0.identifier?.rawValue == "birthday-name" }) else { throw MacTab5Error.invalidPacket }
+        defer { editorWindow.close() }
+        draft.stringValue = "草稿 Draft {0}{1}"; let original = draft.stringValue
+        let editorNumber = editorWindow.windowNumber
+        guard editor.hasUnsavedChanges else { throw MacTab5LocalError.invalid("Real birthday editor did not track its draft") }
         let menu = MacDeviceCenterMenu.build(devices: [], deviceAction: { _, _ in }, common: { _ in })
         func capture(_ name: String) throws {
             content.layoutSubtreeIfNeeded(); content.displayIfNeeded()
@@ -38,11 +48,18 @@ enum MacUiLanguageValidation {
         language.selector.selectItem(at: 1); language.saveLanguage()
         guard UiText.language == "en", window.title == "AI-bot · Device Center",
               pages.selectedTabViewItem === selected, draft.stringValue == original,
+              editor.window === editorWindow, editorWindow.contentView === editorContent, editorWindow.windowNumber == editorNumber, editor.hasUnsavedChanges,
+              descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
               defaults.string(forKey: UiText.settingKey) == "en", menu.items.first?.title == "Device Center"
         else { throw MacTab5LocalError.invalid("Immediate UI language switch or content preservation failed") }
         try capture("en-device-center")
         language.selector.selectItem(at: 0); language.saveLanguage()
         guard window.title == "AI-bot · 设备中心", draft.stringValue == original else { throw MacTab5Error.invalidPacket }
-        print("DESKTOP_UI_NATIVE_OK immediate_save persistence opaque_content menu current_page")
+        guard editor.window === editorWindow, editorWindow.contentView === editorContent, editorWindow.windowNumber == editorNumber, editor.hasUnsavedChanges,
+              descendants(editorContent).first(where: { $0.identifier?.rawValue == "birthday-name" }) === draft,
+              let cancel = descendants(editorContent).compactMap({ $0 as? NSButton }).first(where: { $0.keyEquivalent == "\u{1b}" }) else { throw MacTab5Error.invalidPacket }
+        cancel.performClick(nil)
+        guard cancelled, !editorWindow.isVisible, try birthdayStore.file.read() == birthdaysBefore else { throw MacTab5LocalError.invalid("Cancelling the real editor changed its store") }
+        print("DESKTOP_UI_NATIVE_OK immediate_save persistence real_editor_identity_body_dirty_cancel_unchanged_store menu current_page")
     }
 }

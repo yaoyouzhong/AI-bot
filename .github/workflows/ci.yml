@@ -121,6 +121,7 @@ jobs:
         shell: pwsh
         run: |
           dotnet run --project tools/desktop-ui-language/UiLanguage.Tests.csproj -- resources/desktop-ui.json
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-resources
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-language "$env:RUNNER_TEMP/ui-language-windows"
       - name: Retain isolated UI language renders
         if: always()
@@ -146,7 +147,9 @@ jobs:
         working-directory: mac-app
         run: swift build -c release
       - name: Validate native macOS UI language switch
-        run: mac-app/.build/release/AIBotBridge --self-test-ui-language "$RUNNER_TEMP/ui-language-macos"
+        run: |
+          mac-app/.build/release/AIBotBridge --self-test-ui-resources
+          mac-app/.build/release/AIBotBridge --self-test-ui-language "$RUNNER_TEMP/ui-language-macos"
       - name: Retain isolated UI language renders
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

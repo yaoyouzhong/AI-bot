@@ -24,6 +24,7 @@ internal static class UnsavedChanges
         };
     }
     internal static void MarkSaved(Form form){if(States.TryGetValue(form,out var state))state.Baseline=Capture(form);}
+    internal static bool HasChanges(Form form)=>States.TryGetValue(form,out var state)&&state.Baseline!=Capture(form);
     private static string Capture(Form form) {
         if(form is BirthdaySettingsForm birthdays)return birthdays.EditFingerprint;
         if(form is ComputerControlForm computer)return computer.EditFingerprint;
