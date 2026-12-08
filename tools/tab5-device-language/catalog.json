@@ -1,0 +1,6662 @@
+[
+  {
+    "id": 0,
+    "zh": "总览",
+    "en": "Overview",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1,
+    "zh": "模型额度",
+    "en": "Quotas",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 2,
+    "zh": "天气",
+    "en": "Weather",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 3,
+    "zh": "行情",
+    "en": "Markets",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 4,
+    "zh": "系统",
+    "en": "System",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 5,
+    "zh": "音乐",
+    "en": "Music",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 6,
+    "zh": "桌宠",
+    "en": "Companion",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 7,
+    "zh": "时钟",
+    "en": "Clock",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 8,
+    "zh": "对话",
+    "en": "Chats",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 9,
+    "zh": "设置",
+    "en": "Settings",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 10,
+    "zh": "应用",
+    "en": "Apps",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 11,
+    "zh": "日历",
+    "en": "Calendar",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 12,
+    "zh": "日程",
+    "en": "Agenda",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 13,
+    "zh": "控制",
+    "en": "Controls",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 14,
+    "zh": "已保存到 TAB5",
+    "en": "Saved to TAB5",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 15,
+    "zh": "保存失败，请重试",
+    "en": "Save failed. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 16,
+    "zh": "运行监控",
+    "en": "Runtime health",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 17,
+    "zh": "等待操作",
+    "en": "Action needed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 18,
+    "zh": "任务完成",
+    "en": "Completed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 19,
+    "zh": "工作中",
+    "en": "Working",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 20,
+    "zh": "空闲",
+    "en": "Idle",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 21,
+    "zh": "离线",
+    "en": "Offline",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 22,
+    "zh": "1 秒均值 · 已采集 %u 秒",
+    "en": "1 s average · %u s sampled",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 23,
+    "zh": "输入已满，请先删除部分内容",
+    "en": "Input full. Remove some text first.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 24,
+    "zh": "草稿未能保存，请先保留当前页面",
+    "en": "Draft not saved. Keep this page open.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 25,
+    "zh": "草稿暂存空间不足",
+    "en": "Not enough draft storage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 26,
+    "zh": "文字已清空",
+    "en": "Text cleared",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 27,
+    "zh": "文字已清空，本机保存失败，请保留当前页面",
+    "en": "Text cleared. Save failed; keep this page open.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 28,
+    "zh": "核对送达",
+    "en": "Check delivery",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 29,
+    "zh": "追加",
+    "en": "Append",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 30,
+    "zh": "发送",
+    "en": "Send",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 31,
+    "zh": "本机草稿尚未保存",
+    "en": "Local draft not saved",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 32,
+    "zh": "已恢复草稿",
+    "en": "Draft restored",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 33,
+    "zh": "云端 · %s",
+    "en": "Cloud · %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 34,
+    "zh": "Codex 云端",
+    "en": "Codex Cloud",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 35,
+    "zh": "云端处理中",
+    "en": "Cloud working",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 36,
+    "zh": "云端已完成",
+    "en": "Cloud completed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 37,
+    "zh": "云端异常",
+    "en": "Cloud error",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 38,
+    "zh": "云端状态未知",
+    "en": "Cloud status unknown",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 39,
+    "zh": "查看进展",
+    "en": "View progress",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 40,
+    "zh": "最近会话",
+    "en": "Recent chats",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 41,
+    "zh": "当前客户端",
+    "en": "Current client",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 42,
+    "zh": "查看回复",
+    "en": "View reply",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 43,
+    "zh": "查看对话",
+    "en": "View chat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 44,
+    "zh": "对话待同步",
+    "en": "Chat awaiting sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 45,
+    "zh": "CPU  %s     内存  %s",
+    "en": "CPU  %s     Memory  %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 46,
+    "zh": "项目 · %s",
+    "en": "Project · %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 47,
+    "zh": "电脑状态",
+    "en": "Computer status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 48,
+    "zh": "等待电脑数据",
+    "en": "Waiting for computer data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 49,
+    "zh": "查看电脑状态",
+    "en": "View computer status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 50,
+    "zh": "最近任务",
+    "en": "Recent tasks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 51,
+    "zh": "暂无项目",
+    "en": "No projects",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 52,
+    "zh": "输入",
+    "en": "Input",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 53,
+    "zh": "会话动态",
+    "en": "Chat activity",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 54,
+    "zh": "历史回复 · %s",
+    "en": "Earlier replies · %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 55,
+    "zh": "历史回复",
+    "en": "Earlier replies",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 56,
+    "zh": "正在读取会话动态…",
+    "en": "Loading chat activity…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 57,
+    "zh": "自动更新",
+    "en": "Auto update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 58,
+    "zh": "正在发送…",
+    "en": "Sending…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 59,
+    "zh": "读取超时 · 可重新翻页",
+    "en": "Read timed out · Retry page",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 60,
+    "zh": "正在读取…",
+    "en": "Loading…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 61,
+    "zh": "正在翻页…",
+    "en": "Loading page…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 62,
+    "zh": "等待你的操作",
+    "en": "Waiting for your action",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 63,
+    "zh": "正在工作",
+    "en": "Working",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 64,
+    "zh": "休息中，等待下一项任务",
+    "en": "Resting, ready for the next task",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 65,
+    "zh": "未运行",
+    "en": "Not running",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 66,
+    "zh": "状态待确认",
+    "en": "Status unconfirmed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 67,
+    "zh": "正在同步或录入，请稍后切换",
+    "en": "Sync or input in progress. Switch later.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 68,
+    "zh": "总览对话尚未同步，请返回总览重试",
+    "en": "Overview chat not synced. Return and retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 69,
+    "zh": "正在保存草稿，完成后切换",
+    "en": "Saving draft before switching",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 70,
+    "zh": "正在同步，完成后切换",
+    "en": "Syncing before switching",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 71,
+    "zh": "正在读取动态…",
+    "en": "Loading activity…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 72,
+    "zh": "正在准备发送…",
+    "en": "Preparing to send…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 73,
+    "zh": "消息正在交给电脑，确认送达后会自动更新动态。",
+    "en": "Handing message to computer. Activity updates after delivery is confirmed.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 74,
+    "zh": "请先查询上一条消息是否送达",
+    "en": "Check the previous message delivery first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 75,
+    "zh": "请先输入内容或添加照片",
+    "en": "Enter text or add a photo first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 76,
+    "zh": "草稿未保存，未发送",
+    "en": "Draft not saved. Nothing sent.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 77,
+    "zh": "请求未启动，请检查连接",
+    "en": "Request not started. Check connection.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 78,
+    "zh": "送达尚未确认，稍后自动核对",
+    "en": "Delivery unconfirmed. Will check again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 79,
+    "zh": "正在核对送达记录…",
+    "en": "Checking delivery records…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 80,
+    "zh": "正在请求停止…",
+    "en": "Requesting stop…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 81,
+    "zh": "正在发送到 Claude…",
+    "en": "Sending to Claude…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 82,
+    "zh": "正在发送到 Codex…",
+    "en": "Sending to Codex…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 83,
+    "zh": "发送中…",
+    "en": "Sending…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 84,
+    "zh": "请先取消录音准备，再发送消息",
+    "en": "Cancel recording preparation before sending",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 85,
+    "zh": "正在结束语音，请等文字确认后发送",
+    "en": "Finishing voice input. Wait for the text.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 86,
+    "zh": "记录已变化，草稿保留，请重新核对",
+    "en": "Record changed. Draft kept; check again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 87,
+    "zh": "正在同步，请稍后核对",
+    "en": "Syncing. Check again shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 88,
+    "zh": "核对这条消息",
+    "en": "Check this message",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 89,
+    "zh": "请先在电脑确认消息已出现。确认只清理待确认状态，\n不会再次发送。",
+    "en": "First confirm the message appeared on the computer.\nConfirming only clears pending status; it does not resend.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 90,
+    "zh": "取消",
+    "en": "Cancel",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 91,
+    "zh": "继续查询",
+    "en": "Check again",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 92,
+    "zh": "确认已送达",
+    "en": "Confirm delivered",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 93,
+    "zh": "已停止，正在核对排队消息",
+    "en": "Stopped. Checking queued messages.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 94,
+    "zh": "停止尚未确认，请查看当前运行状态",
+    "en": "Stop unconfirmed. Check current task status.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 95,
+    "zh": "正在停止；保留待核对消息与草稿",
+    "en": "Stopping; keeping pending message and draft",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 96,
+    "zh": "已取消录音准备",
+    "en": "Recording preparation cancelled",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 97,
+    "zh": "照片处理完成后即可录音",
+    "en": "Record after photo processing finishes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 98,
+    "zh": "请先选择会话",
+    "en": "Select a chat first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 99,
+    "zh": "正在等待当前读取结束，可取消准备",
+    "en": "Waiting for the current read. You can cancel preparation.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 100,
+    "zh": "请先确认上一条消息的送达结果",
+    "en": "Confirm previous message delivery first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 101,
+    "zh": "此会话有待确认消息，请先返回任务页查询",
+    "en": "This chat has a pending message. Check it on the task page.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 102,
+    "zh": "请先点选左侧会话",
+    "en": "Select a chat on the left first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 103,
+    "zh": "电脑状态未刷新，请稍后重试",
+    "en": "Computer status is stale. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 104,
+    "zh": "输入内容过长，请先精简",
+    "en": "Input too long. Shorten it first.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 105,
+    "zh": "电脑桥接会话未就绪",
+    "en": "Computer bridge chat not ready",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 106,
+    "zh": "请连接电脑语音服务",
+    "en": "Connect the computer voice service",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 107,
+    "zh": "电脑语音服务地址未就绪",
+    "en": "Computer voice service address not ready",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 108,
+    "zh": "上一段语音仍在结束，请稍后重试",
+    "en": "Previous voice input is finishing. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 109,
+    "zh": "语音服务未就绪，请重启 TAB5",
+    "en": "Voice service not ready. Restart TAB5.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 110,
+    "zh": "语音连接状态已变化，请重试",
+    "en": "Voice connection changed. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 111,
+    "zh": "语音任务未启动，请稍后重试",
+    "en": "Voice task not started. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 112,
+    "zh": "正在准备，请稍候…",
+    "en": "Preparing. Please wait…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 113,
+    "zh": "会话或连接已变化，录音准备已取消",
+    "en": "Chat or connection changed. Recording preparation cancelled.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 114,
+    "zh": "后台读取等待较久，录音尚未开始，请稍后重试",
+    "en": "Background read took too long. Recording has not started; retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 115,
+    "zh": "DJI 大疆麦克风",
+    "en": "DJI microphone",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 116,
+    "zh": "Mac 麦克风",
+    "en": "Mac microphone",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 117,
+    "zh": "TAB5 内置麦克风",
+    "en": "TAB5 microphone",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 118,
+    "zh": "未检测到声音  %02d:%02d\n%s",
+    "en": "No sound detected  %02d:%02d\n%s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 119,
+    "zh": "可以说话了  %02d:%02d\n%s",
+    "en": "Speak now  %02d:%02d\n%s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 120,
+    "zh": "正在结束收音…",
+    "en": "Finishing recording…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 121,
+    "zh": "正在识别，请稍候…",
+    "en": "Recognizing. Please wait…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 122,
+    "zh": "内容过长，请在电脑草稿中整理后发送",
+    "en": "Text too long. Edit the computer draft before sending.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 123,
+    "zh": "键盘已连接",
+    "en": "Keyboard connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 124,
+    "zh": "桌宠同步中 %d%%",
+    "en": "Syncing companion %d%%",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 125,
+    "zh": "封面同步中 %d%%",
+    "en": "Syncing cover %d%%",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 126,
+    "zh": "暂未获取到封面",
+    "en": "No cover available",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 127,
+    "zh": "已就绪",
+    "en": "Ready",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 128,
+    "zh": "未检测到可用 TF 卡",
+    "en": "No usable TF card detected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 129,
+    "zh": "正在检测 TF 卡",
+    "en": "Checking TF card",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 130,
+    "zh": "使用设备缓存",
+    "en": "Using device cache",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 131,
+    "zh": "TF 卡不可用，使用设备缓存",
+    "en": "TF card unavailable. Using device cache.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 132,
+    "zh": "正在保存…",
+    "en": "Saving…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 133,
+    "zh": "已保存",
+    "en": "Saved",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 134,
+    "zh": "请连接电脑校准日期，TF 图库已保留",
+    "en": "Connect computer to set date. TF gallery kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 135,
+    "zh": "农历待联网更新",
+    "en": "Lunar date needs online update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 136,
+    "zh": "节气待更新",
+    "en": "Solar terms need update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 137,
+    "zh": "假期信息待更新",
+    "en": "Holiday data needs update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 138,
+    "zh": "星期日",
+    "en": "Sunday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 139,
+    "zh": "星期一",
+    "en": "Monday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 140,
+    "zh": "星期二",
+    "en": "Tuesday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 141,
+    "zh": "星期三",
+    "en": "Wednesday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 142,
+    "zh": "星期四",
+    "en": "Thursday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 143,
+    "zh": "星期五",
+    "en": "Friday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 144,
+    "zh": "星期六",
+    "en": "Saturday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 145,
+    "zh": "%d 年 %d 月 %d 日",
+    "en": "%d-%d-%d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 146,
+    "zh": "今日",
+    "en": "Today",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 147,
+    "zh": "播放中",
+    "en": "Playing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 148,
+    "zh": "已暂停",
+    "en": "Paused",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 149,
+    "zh": "录音结束后即可拍照",
+    "en": "Take photos after recording finishes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 150,
+    "zh": "摄像头暂不可用，请稍后重试",
+    "en": "Camera unavailable. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 151,
+    "zh": "正在拍摄…",
+    "en": "Taking photo…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 152,
+    "zh": "正在打开摄像头…",
+    "en": "Opening camera…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 153,
+    "zh": "摄像头尚未关闭，请稍后重试",
+    "en": "Camera still closing. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 154,
+    "zh": "已取消拍照",
+    "en": "Photo cancelled",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 155,
+    "zh": "已拍摄",
+    "en": "Photo taken",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 156,
+    "zh": "摄像头已关闭",
+    "en": "Camera closed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 157,
+    "zh": "查看新回复",
+    "en": "View new reply",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 158,
+    "zh": "Claude 新回复 · 查看",
+    "en": "New Claude reply · View",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 159,
+    "zh": "Codex 新回复 · 查看",
+    "en": "New Codex reply · View",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 160,
+    "zh": "任务已完成",
+    "en": "Task completed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 161,
+    "zh": "表盘保存失败，请点击重试",
+    "en": "Clock style not saved. Tap to retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 162,
+    "zh": "请先通过 USB 配对电脑",
+    "en": "Pair the computer through USB first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 163,
+    "zh": "尚无已保存网络",
+    "en": "No saved networks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 164,
+    "zh": "尚未绑定电脑",
+    "en": "No paired computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 165,
+    "zh": "Wi-Fi 已连接",
+    "en": "Wi-Fi connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 166,
+    "zh": "正在连接 Wi-Fi",
+    "en": "Connecting Wi-Fi",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 167,
+    "zh": "尚未配置 Wi-Fi",
+    "en": "Wi-Fi not configured",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 168,
+    "zh": "请在电脑桥接添加网络",
+    "en": "Add a network in the computer bridge",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 169,
+    "zh": "已连接 · %s%s",
+    "en": "Connected · %s%s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 170,
+    "zh": "蓝牙",
+    "en": "Bluetooth",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 171,
+    "zh": " 接管",
+    "en": " takeover",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 172,
+    "zh": "请先通过 USB 配对",
+    "en": "Pair through USB first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 173,
+    "zh": "正在连接…",
+    "en": "Connecting…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 174,
+    "zh": "未连接 · 请确认电脑桥接已运行",
+    "en": "Disconnected · Check the computer bridge is running",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 175,
+    "zh": "名称过长，请缩短后保存",
+    "en": "Name too long. Shorten it before saving.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 176,
+    "zh": "未保存，请检查名称后重试",
+    "en": "Not saved. Check the name and retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 177,
+    "zh": "电脑备注已保存",
+    "en": "Computer label saved",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 178,
+    "zh": "留空保存可恢复电脑原名",
+    "en": "Save blank to restore the computer's original name",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 179,
+    "zh": "请先结束正在进行的操作",
+    "en": "Finish the current operation first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 180,
+    "zh": "请先断开当前电脑的 USB 再切换",
+    "en": "Disconnect this computer's USB before switching",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 181,
+    "zh": "切换未保存，请重试",
+    "en": "Switch not saved. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 182,
+    "zh": "新电脑需通过 USB 配对；Wi-Fi 可在电脑桥接添加。",
+    "en": "Pair a new computer through USB. Add Wi-Fi in the computer bridge.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 183,
+    "zh": "请先结束录音、拍照、发送或升级，再更改网络。",
+    "en": "Finish recording, photos, sending or updating before changing networks.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 184,
+    "zh": "删除“%s”？\n\n%s",
+    "en": "Delete “%s”?\n\n%s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 185,
+    "zh": "这是最后一个网络，删除后 Wi-Fi 将断开。",
+    "en": "This is the last network. Deleting it disconnects Wi-Fi.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 186,
+    "zh": "正在使用此网络，删除后将尝试其他已保存网络。",
+    "en": "This network is in use. Other saved networks will be tried after deletion.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 187,
+    "zh": "删除后不再自动连接此网络。",
+    "en": "This network will no longer connect automatically.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 188,
+    "zh": "删除未完成，请重试。",
+    "en": "Delete did not finish. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 189,
+    "zh": "网络已删除。",
+    "en": "Network deleted.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 190,
+    "zh": "网络已删除；可通过电脑 USB 添加 Wi-Fi。",
+    "en": "Network deleted. Add Wi-Fi through computer USB.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 191,
+    "zh": "网络选择未保存，请重试。",
+    "en": "Network selection not saved. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 192,
+    "zh": "正在连接；状态会自动更新。",
+    "en": "Connecting. Status updates automatically.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 193,
+    "zh": "正在等待读取或草稿同步完成…",
+    "en": "Waiting for read or draft sync to finish…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 194,
+    "zh": "正在核对消息送达，保留草稿…",
+    "en": "Checking delivery; keeping draft…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 195,
+    "zh": "正在同步草稿，保留内容…",
+    "en": "Syncing draft; keeping content…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 196,
+    "zh": "设备正在升级或测速，请稍后重试。",
+    "en": "Device updating or benchmarking. Retry later.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 197,
+    "zh": "操作尚未结束，升级未开始，请稍后重试。",
+    "en": "Operation still active. Update not started; retry later.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 198,
+    "zh": "草稿保存失败，升级未开始。",
+    "en": "Draft save failed. Update not started.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 199,
+    "zh": "Claude 有消息待核对送达。",
+    "en": "Claude has a message awaiting delivery check.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 200,
+    "zh": "Codex 有消息待核对送达。",
+    "en": "Codex has a message awaiting delivery check.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 201,
+    "zh": "Claude 草稿尚未同步，已保留。",
+    "en": "Claude draft not synced; kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 202,
+    "zh": "Codex 草稿尚未同步，已保留。",
+    "en": "Codex draft not synced; kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 203,
+    "zh": "固件升级请连接 Wi-Fi、USB 或蓝牙。",
+    "en": "Connect Wi-Fi, USB or Bluetooth to update firmware.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 204,
+    "zh": "正在更新 TAB5",
+    "en": "Updating TAB5",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 205,
+    "zh": "版本 %s",
+    "en": "Version %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 206,
+    "zh": "请保持供电；完成后会自动重启。",
+    "en": "Keep power connected. Restarts when finished.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 207,
+    "zh": "正在准备固件更新…",
+    "en": "Preparing firmware update…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 208,
+    "zh": "暂时无法开始，请重新提供固件。",
+    "en": "Cannot start now. Provide the firmware again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 209,
+    "zh": "升级准备已取消，请重新确认固件。",
+    "en": "Update preparation cancelled. Confirm firmware again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 210,
+    "zh": "固件已变化，请重新确认。",
+    "en": "Firmware changed. Confirm again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 211,
+    "zh": "已取消升级准备，未写入固件。",
+    "en": "Update preparation cancelled. No firmware written.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 212,
+    "zh": "暂无可升级固件，请在电脑选择固件。",
+    "en": "No update available. Select firmware on the computer.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 213,
+    "zh": "确认安装",
+    "en": "Confirm install",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 214,
+    "zh": "确认%s %s？",
+    "en": "Confirm %s %s?",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 215,
+    "zh": "重新安装",
+    "en": "Reinstall",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 216,
+    "zh": "安装固件",
+    "en": "Install firmware",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 217,
+    "zh": "请先结束录音、拍照或网络操作，再测试。",
+    "en": "Finish recording, photos or network operations before testing.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 218,
+    "zh": "草稿保存失败，测试未开始。",
+    "en": "Draft save failed. Test not started.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 219,
+    "zh": "设备忙或内存不足，测试未开始。",
+    "en": "Device busy or low memory. Test not started.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 220,
+    "zh": "已配对",
+    "en": "Paired",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 221,
+    "zh": "请在电脑连接",
+    "en": "Connect on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 222,
+    "zh": "等待电脑",
+    "en": "Waiting for computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 223,
+    "zh": "未连接",
+    "en": "Disconnected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 224,
+    "zh": "已连接",
+    "en": "Connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 225,
+    "zh": "已连接 · 待命",
+    "en": "Connected · Standby",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 226,
+    "zh": "未就绪",
+    "en": "Not ready",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 227,
+    "zh": "%s · 写入 %d%%",
+    "en": "%s · Writing %d%%",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 228,
+    "zh": "正在校验固件",
+    "en": "Verifying firmware",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 229,
+    "zh": "下载与写入完成，校验通过后自动重启",
+    "en": "Transfer and write complete. Restarts after verification.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 230,
+    "zh": "升级完成",
+    "en": "Update complete",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 231,
+    "zh": "未连接电脑",
+    "en": "No computer connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 232,
+    "zh": "已请求停止",
+    "en": "Stop requested",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 233,
+    "zh": "已追加，可查看会话动态",
+    "en": "Appended. View chat activity.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 234,
+    "zh": "已发送，可查看会话动态",
+    "en": "Sent. View chat activity.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 235,
+    "zh": "未确认送达，文字已保留",
+    "en": "Delivery unconfirmed. Text kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 236,
+    "zh": "已请求停止，正在更新会话状态…",
+    "en": "Stop requested. Updating chat status…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 237,
+    "zh": "消息已发送，正在等待会话动态…",
+    "en": "Message sent. Waiting for chat activity…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 238,
+    "zh": "未开始",
+    "en": "Not started",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 239,
+    "zh": "请连接 Wi-Fi、USB 或蓝牙后升级。",
+    "en": "Connect Wi-Fi, USB or Bluetooth before updating.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 240,
+    "zh": "暂无更新说明",
+    "en": "No update notes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 241,
+    "zh": "取消准备",
+    "en": "Cancel preparation",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 242,
+    "zh": "立即升级",
+    "en": "Update now",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 243,
+    "zh": "通过 USB 升级",
+    "en": "Update over USB",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 244,
+    "zh": "通过 Wi-Fi 升级",
+    "en": "Update over Wi-Fi",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 245,
+    "zh": "通过蓝牙升级",
+    "en": "Update over Bluetooth",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 246,
+    "zh": "等待连接",
+    "en": "Waiting for connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 247,
+    "zh": "%s · 当前版本，可重新安装",
+    "en": "%s · Current version; reinstall available",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 248,
+    "zh": "%s · 有新固件可用",
+    "en": "%s · New firmware available",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 249,
+    "zh": "当前固件已安装",
+    "en": "Current firmware installed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 250,
+    "zh": "暂无可升级固件",
+    "en": "No firmware update available",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 251,
+    "zh": "当前固件与电脑提供的版本一致。",
+    "en": "Current firmware matches the version on the computer.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 252,
+    "zh": "在电脑端选择固件后，版本与更新说明会显示在这里。",
+    "en": "Select firmware on the computer to see its version and notes here.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 253,
+    "zh": "已静音",
+    "en": "Muted",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 254,
+    "zh": "语音忙碌，请结束后试听",
+    "en": "Voice busy. Finish before previewing sound.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 255,
+    "zh": "按下方勾选的页面和顺序循环展示。",
+    "en": "Cycles through selected pages in the order below.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 256,
+    "zh": "退出设置后显示所选页面。",
+    "en": "Shows the selected page after leaving Settings.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 257,
+    "zh": "播放音乐时显示音乐，其余显示总览。",
+    "en": "Shows Music while playing; otherwise Overview.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 258,
+    "zh": "至少保留一页",
+    "en": "Keep at least one page",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 259,
+    "zh": "最多选三个模型",
+    "en": "Select up to three models",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 260,
+    "zh": "总览模型已保存",
+    "en": "Overview models saved",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 261,
+    "zh": "已恢复自动选择",
+    "en": "Automatic selection restored",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 262,
+    "zh": "性能",
+    "en": "Performance",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 263,
+    "zh": "诊断",
+    "en": "Diagnostics",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 264,
+    "zh": "额度",
+    "en": "Quota",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 265,
+    "zh": "AI 任务状态",
+    "en": "AI task status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 266,
+    "zh": "实况与预报",
+    "en": "Current weather and forecast",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 267,
+    "zh": "关注的市场行情",
+    "en": "Your market watchlist",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 268,
+    "zh": "电脑运行状态",
+    "en": "Computer runtime status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 269,
+    "zh": "音量与快捷启动",
+    "en": "Volume and quick launch",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 270,
+    "zh": "播放与切歌",
+    "en": "Playback and tracks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 271,
+    "zh": "表盘与倒计时",
+    "en": "Clock styles and timer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 272,
+    "zh": "待办与提醒",
+    "en": "Tasks and reminders",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 273,
+    "zh": "月历与生日",
+    "en": "Month view and birthdays",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 274,
+    "zh": "Claude\nCodex\n百炼\nKimi\nMiniMax\nDeepSeek\n智谱\n阶跃\n百度\n小米\n火山方舟",
+    "en": "Claude\nCodex\nBailian\nKimi\nMiniMax\nDeepSeek\nZhipu\nStepFun\nBaidu\nXiaomi\nVolcengine",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 275,
+    "zh": "内存占用",
+    "en": "Memory usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 276,
+    "zh": "CPU 占用",
+    "en": "CPU usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 277,
+    "zh": "下载",
+    "en": "Down",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 278,
+    "zh": "上传",
+    "en": "Up",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 279,
+    "zh": "网络速率",
+    "en": "Network rate",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 280,
+    "zh": "1 秒均值 · 等待采样",
+    "en": "1 s average · Waiting for samples",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 281,
+    "zh": "等待音乐封面",
+    "en": "Waiting for cover",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 282,
+    "zh": "等待音乐",
+    "en": "Waiting for music",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 283,
+    "zh": "在电脑播放音乐",
+    "en": "Play music on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 284,
+    "zh": "暂无音乐播放",
+    "en": "No music playing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 285,
+    "zh": "在电脑播放音乐，歌曲信息会显示在这里",
+    "en": "Play music on the computer to see song information here",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 286,
+    "zh": "桌宠同步中",
+    "en": "Syncing companion",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 287,
+    "zh": "等待时间",
+    "en": "Waiting for time",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 288,
+    "zh": "等待发现对话",
+    "en": "Waiting to discover chats",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 289,
+    "zh": "项目",
+    "en": "Project",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 290,
+    "zh": "该项目暂无会话",
+    "en": "No chats in this project",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 291,
+    "zh": "未读",
+    "en": "Unread",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 292,
+    "zh": "运行中",
+    "en": "Running",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 293,
+    "zh": "改用 TAB5",
+    "en": "Use TAB5",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 294,
+    "zh": "长按清空",
+    "en": "Hold to clear",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 295,
+    "zh": "返回",
+    "en": "Back",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 296,
+    "zh": "回到最新",
+    "en": "Latest",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 297,
+    "zh": "上一轮",
+    "en": "Previous turn",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 298,
+    "zh": "下一轮",
+    "en": "Next turn",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 299,
+    "zh": "上一页",
+    "en": "Previous page",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 300,
+    "zh": "下一页",
+    "en": "Next page",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 301,
+    "zh": "停止任务",
+    "en": "Stop task",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 302,
+    "zh": "网络连接",
+    "en": "Connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 303,
+    "zh": "屏幕声音",
+    "en": "Screen & sound",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 304,
+    "zh": "内容轮播",
+    "en": "Pages & cycle",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 305,
+    "zh": "固件升级",
+    "en": "Firmware",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 306,
+    "zh": "设备信息",
+    "en": "Device info",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 307,
+    "zh": "存储管理",
+    "en": "Storage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 308,
+    "zh": "设备配对",
+    "en": "Pair device",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 309,
+    "zh": "正在初始化",
+    "en": "Initializing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 310,
+    "zh": "连接方式",
+    "en": "Connection mode",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 311,
+    "zh": "自动选择\n仅 USB\n仅 Wi-Fi\n仅蓝牙",
+    "en": "Automatic\nUSB only\nWi-Fi only\nBluetooth only",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 312,
+    "zh": "自动选择时优先使用 USB，其次 Wi-Fi、蓝牙",
+    "en": "Automatic prefers USB, then Wi-Fi, then Bluetooth",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 313,
+    "zh": "电脑与网络",
+    "en": "Computers & networks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 314,
+    "zh": "管理连接",
+    "en": "Manage connections",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 315,
+    "zh": "切换已配对电脑、管理 Wi-Fi 与查看连接状态",
+    "en": "Switch paired computers, manage Wi-Fi and view connection status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 316,
+    "zh": "屏幕亮度",
+    "en": "Brightness",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 317,
+    "zh": "屏幕方向",
+    "en": "Orientation",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 318,
+    "zh": "自动翻转\n锁定当前方向",
+    "en": "Auto rotate\nLock current orientation",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 319,
+    "zh": "屏保等待",
+    "en": "Screen saver delay",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 320,
+    "zh": "关闭\n1 分钟\n5 分钟\n10 分钟\n30 分钟\n60 分钟",
+    "en": "Off\n1 minute\n5 minutes\n10 minutes\n30 minutes\n60 minutes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 321,
+    "zh": "屏保类型",
+    "en": "Screen saver style",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 322,
+    "zh": "经典时钟\n年度点阵\n年度点阵 · 暖灰\n十二月历\n每日名画\n每日书法",
+    "en": "Clock\nYear dots\nYear dots · Warm gray\nMonthly calendar\nDaily painting\nDaily calligraphy",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 323,
+    "zh": "\n日期倒计时\nCodex萌宠\nClaude萌宠",
+    "en": "\nDate countdown\nCodex companion\nClaude companion",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 324,
+    "zh": "预览屏保",
+    "en": "Preview",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 325,
+    "zh": "提示音量",
+    "en": "Sound volume",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 326,
+    "zh": "声音控制",
+    "en": "Sound controls",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 327,
+    "zh": "提示静音",
+    "en": "Mute sounds",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 328,
+    "zh": "试听",
+    "en": "Play sound",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 329,
+    "zh": "任务状态提醒",
+    "en": "Task alerts",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 330,
+    "zh": "修改后自动保存",
+    "en": "Changes saved automatically",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 331,
+    "zh": "日期倒计时",
+    "en": "Date countdown",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 332,
+    "zh": "设置名称和日期",
+    "en": "Set name and date",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 333,
+    "zh": "TF 卡",
+    "en": "TF card",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 334,
+    "zh": "缓存位置",
+    "en": "Cache location",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 335,
+    "zh": "设备缓存\nTF 卡",
+    "en": "Device cache\nTF card",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 336,
+    "zh": "设备缓存：按需获取，重启后重新同步。",
+    "en": "Device cache: fetched as needed; synced again after restart.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 337,
+    "zh": "TF 卡：保存整套图库，完成后可离线查看。",
+    "en": "TF card: saves the full gallery for offline viewing.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 338,
+    "zh": "图库保存",
+    "en": "Gallery storage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 339,
+    "zh": "固定页面",
+    "en": "Fixed page",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 340,
+    "zh": "自动切换",
+    "en": "Automatic",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 341,
+    "zh": "显示页面",
+    "en": "Display page",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 342,
+    "zh": "总览\n模型额度\n天气\n行情\n电脑状态\n音乐\n桌宠\n时钟",
+    "en": "Overview\nQuotas\nWeather\nMarkets\nComputer status\nMusic\nCompanion\nClock",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 343,
+    "zh": "切换间隔",
+    "en": "Cycle interval",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 344,
+    "zh": "10 秒\n15 秒\n30 秒\n60 秒",
+    "en": "10 seconds\n15 seconds\n30 seconds\n60 seconds",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 345,
+    "zh": "轮播页面与顺序",
+    "en": "Cycle pages & order",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 346,
+    "zh": "上移",
+    "en": "Move up",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 347,
+    "zh": "总览显示的模型",
+    "en": "Overview models",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 348,
+    "zh": "自动选择",
+    "en": "Automatic",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 349,
+    "zh": "最多三个 · 按已有额度自动选择",
+    "en": "Up to three · Auto select from available quota",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 350,
+    "zh": "当前版本",
+    "en": "Current version",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 351,
+    "zh": "暂无新固件",
+    "en": "No new firmware",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 352,
+    "zh": "等待电脑提供固件",
+    "en": "Waiting for firmware from computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 353,
+    "zh": "存储测速",
+    "en": "Storage benchmark",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 354,
+    "zh": "硬件参数 · M5Stack 官方规格",
+    "en": "Hardware · M5Stack official specifications",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 355,
+    "zh": "当前固件",
+    "en": "Current firmware",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 356,
+    "zh": "设备标识",
+    "en": "Device ID",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 357,
+    "zh": "数据通道",
+    "en": "Data link",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 358,
+    "zh": "主控",
+    "en": "Processor",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 359,
+    "zh": "无线模块",
+    "en": "Wireless module",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 360,
+    "zh": "存储",
+    "en": "Storage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 361,
+    "zh": "屏幕",
+    "en": "Display",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 362,
+    "zh": "摄像头",
+    "en": "Camera",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 363,
+    "zh": "音频",
+    "en": "Audio",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 364,
+    "zh": "扩展",
+    "en": "Expansion",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 365,
+    "zh": "传感器与时钟",
+    "en": "Sensors & clock",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 366,
+    "zh": "供电",
+    "en": "Power",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 367,
+    "zh": "ESP32-P4 · RISC-V 双核",
+    "en": "ESP32-P4 · Dual-core RISC-V",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 368,
+    "zh": "5 英寸 IPS 触屏 · 1280 × 720 · MIPI-DSI",
+    "en": "5-inch IPS touch · 1280 × 720 · MIPI-DSI",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 369,
+    "zh": "SC2356 · 200 万像素 · 1600 × 1200 · MIPI-CSI",
+    "en": "SC2356 · 2 MP · 1600 × 1200 · MIPI-CSI",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 370,
+    "zh": "ES8388 / ES7210 · 双麦克风 · 1 W 扬声器 · 3.5 mm",
+    "en": "ES8388 / ES7210 · Dual mic · 1 W speaker · 3.5 mm",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 371,
+    "zh": "BMI270 六轴 · RX8130CE RTC",
+    "en": "BMI270 6-axis · RX8130CE RTC",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 372,
+    "zh": "USB-C / 外部供电 · 支持 NP-F550 可拆卸电池",
+    "en": "USB-C / external power · Removable NP-F550 battery supported",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 373,
+    "zh": "硬件规格不代表功能已启用；电池容量依实际安装电池。",
+    "en": "Specifications do not mean all features are enabled. Battery capacity depends on the fitted battery.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 374,
+    "zh": "切换已配对电脑，管理保存的 Wi-Fi。",
+    "en": "Switch paired computers and manage saved Wi-Fi.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 375,
+    "zh": "连接电脑",
+    "en": "Connect computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 376,
+    "zh": "正在检查…",
+    "en": "Checking…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 377,
+    "zh": "已配对电脑",
+    "en": "Paired computers",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 378,
+    "zh": "修改备注",
+    "en": "Edit label",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 379,
+    "zh": "切换电脑",
+    "en": "Switch computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 380,
+    "zh": "Wi-Fi 网络",
+    "en": "Wi-Fi networks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 381,
+    "zh": "已保存网络",
+    "en": "Saved networks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 382,
+    "zh": "正在读取",
+    "en": "Loading",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 383,
+    "zh": "连接网络",
+    "en": "Connect network",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 384,
+    "zh": "删除网络",
+    "en": "Delete network",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 385,
+    "zh": "连接诊断",
+    "en": "Connection diagnostics",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 386,
+    "zh": "查看 Wi-Fi 连接与电脑桥接通信状态",
+    "en": "View Wi-Fi and computer bridge connection status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 387,
+    "zh": "删除",
+    "en": "Delete",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 388,
+    "zh": "仅检查 Wi-Fi 连接与电脑桥接通信",
+    "en": "Checks Wi-Fi and computer bridge communication only",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 389,
+    "zh": "电脑桥接",
+    "en": "Computer bridge",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 390,
+    "zh": "IP 地址",
+    "en": "IP address",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 391,
+    "zh": "USB、蓝牙状态见“网络连接”",
+    "en": "See Connection for USB and Bluetooth status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 392,
+    "zh": "重新连接 Wi-Fi",
+    "en": "Reconnect Wi-Fi",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 393,
+    "zh": "修改电脑备注",
+    "en": "Edit computer label",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 394,
+    "zh": "保存",
+    "en": "Save",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 395,
+    "zh": "存储测速 · 小样本对比",
+    "en": "Storage benchmark · Small samples",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 396,
+    "zh": "128 KiB 用于比较分块；持续写入上限还需对照整包升级。",
+    "en": "128 KiB compares chunk sizes. Compare sustained throughput with a full firmware update.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 397,
+    "zh": "开始测试",
+    "en": "Start test",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 398,
+    "zh": "停止测试",
+    "en": "Stop test",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 399,
+    "zh": "等待校时",
+    "en": "Waiting for time sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 400,
+    "zh": "摄像头启动中",
+    "en": "Starting camera",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 401,
+    "zh": "关闭",
+    "en": "Close",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 402,
+    "zh": "拍摄",
+    "en": "Take photo",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 403,
+    "zh": "重拍",
+    "en": "Retake",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 404,
+    "zh": "添加照片",
+    "en": "Add photo",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 405,
+    "zh": "待办",
+    "en": "To do",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 406,
+    "zh": "待更新",
+    "en": "Needs update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 407,
+    "zh": "已结束",
+    "en": "Ended",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 408,
+    "zh": "今天没有事项",
+    "en": "No items today",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 409,
+    "zh": "暂无事项",
+    "en": "No items",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 410,
+    "zh": "暂无待处理事项",
+    "en": "No pending items",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 411,
+    "zh": "进行中",
+    "en": "In progress",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 412,
+    "zh": "还有 %lld 分钟",
+    "en": "%lld minutes left",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 413,
+    "zh": "还有 %lld 小时 %lld 分钟",
+    "en": "%lld hours %lld minutes left",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 414,
+    "zh": "%lld 分钟后提醒",
+    "en": "Reminder in %lld minutes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 415,
+    "zh": "工作日安排待更新，提醒暂停",
+    "en": "Workday schedule needs update; reminders paused",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 416,
+    "zh": "请先校准设备时间",
+    "en": "Set the device time first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 417,
+    "zh": "已保存，待同步电脑",
+    "en": "Saved; awaiting computer sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 418,
+    "zh": "删除后会同步到电脑，离线时将在重连后同步",
+    "en": "Deletion syncs to the computer, or after reconnecting when offline",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 419,
+    "zh": "正在保存删除…",
+    "en": "Saving deletion…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 420,
+    "zh": "删除未发起，原事项仍保留",
+    "en": "Delete not started. Original item kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 421,
+    "zh": "正在保存事项…",
+    "en": "Saving item…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 422,
+    "zh": "操作未保存，请稍后重试",
+    "en": "Change not saved. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 423,
+    "zh": "全部",
+    "en": "All",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 424,
+    "zh": "新建",
+    "en": "New",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 425,
+    "zh": "编辑",
+    "en": "Edit",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 426,
+    "zh": "10 分钟后再提醒",
+    "en": "Remind in 10 minutes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 427,
+    "zh": "日程提醒",
+    "en": "Agenda reminder",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 428,
+    "zh": "知道了",
+    "en": "Dismiss",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 429,
+    "zh": "删除事项",
+    "en": "Delete item",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 430,
+    "zh": "即将结束，不再延后提醒",
+    "en": "Ending soon; reminder cannot be delayed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 431,
+    "zh": "%02d:%02d 开始",
+    "en": "Starts %02d:%02d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 432,
+    "zh": "选择稍后提醒，或关闭本次提醒",
+    "en": "Snooze or dismiss this reminder",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 433,
+    "zh": "%d 月 %d 日",
+    "en": "%d/%d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 434,
+    "zh": "%u 时 %u 分",
+    "en": "%u:%u",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 435,
+    "zh": "完成输入",
+    "en": "Done typing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 436,
+    "zh": "正在取消录音，原名称已保留",
+    "en": "Cancelling recording. Original name kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 437,
+    "zh": "名称最多 32 个字，请先缩短内容",
+    "en": "Name limited to 32 characters. Shorten it first.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 438,
+    "zh": "请输入任务名称，最多 32 个字",
+    "en": "Enter a task name, up to 32 characters",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 439,
+    "zh": "结束须晚于开始，单次最长 24 小时",
+    "en": "End must follow start; maximum 24 hours",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 440,
+    "zh": "结束时间已过，请选择未来时间",
+    "en": "End time is past. Choose a future time.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 441,
+    "zh": "正在保存到本机…",
+    "en": "Saving locally…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 442,
+    "zh": "未保存，请稍后重试",
+    "en": "Not saved. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 443,
+    "zh": "编辑事项",
+    "en": "Edit item",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 444,
+    "zh": "新建事项",
+    "en": "New item",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 445,
+    "zh": "设备时间未校准，保存后需先校准时间才能提醒",
+    "en": "Device time not set. Set it after saving to enable reminders.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 446,
+    "zh": "任务名称",
+    "en": "Task name",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 447,
+    "zh": "输入任务名称",
+    "en": "Enter task name",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 448,
+    "zh": "无时间待办",
+    "en": "Task without time",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 449,
+    "zh": "开始",
+    "en": "Start",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 450,
+    "zh": "持续时长",
+    "en": "Duration",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 451,
+    "zh": "30分钟",
+    "en": "30 min",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 452,
+    "zh": "1小时",
+    "en": "1 hour",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 453,
+    "zh": "2小时",
+    "en": "2 hours",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 454,
+    "zh": "自定义",
+    "en": "Custom",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 455,
+    "zh": "重复",
+    "en": "Repeat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 456,
+    "zh": "提醒",
+    "en": "Reminder",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 457,
+    "zh": "不重复\n每天\n周一至周五\n每周\n工作日",
+    "en": "Never\nEvery day\nMon–Fri\nWeekly\nWorkdays",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 458,
+    "zh": "准时提醒\n提前 1 分钟\n提前 3 分钟\n提前 5 分钟\n提前 10 分钟\n提前 15 分钟\n提前 30 分钟\n提前 60 分钟",
+    "en": "At start\n1 minute before\n3 minutes before\n5 minutes before\n10 minutes before\n15 minutes before\n30 minutes before\n60 minutes before",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 459,
+    "zh": "%u 年 %u 月",
+    "en": "%u-%u",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 460,
+    "zh": "设备时间未校准",
+    "en": "Device time not set",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 461,
+    "zh": "结束须晚于开始，最长 24 小时",
+    "en": "End must follow start; maximum 24 hours",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 462,
+    "zh": "请选择 2000 至 2099 年的时间",
+    "en": "Choose a time in 2000–2099",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 463,
+    "zh": "结束时间",
+    "en": "End time",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 464,
+    "zh": "开始时间",
+    "en": "Start time",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 465,
+    "zh": "确定",
+    "en": "OK",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 466,
+    "zh": "日",
+    "en": "Sun",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 467,
+    "zh": "一",
+    "en": "Mon",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 468,
+    "zh": "二",
+    "en": "Tue",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 469,
+    "zh": "三",
+    "en": "Wed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 470,
+    "zh": "四",
+    "en": "Thu",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 471,
+    "zh": "五",
+    "en": "Fri",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 472,
+    "zh": "六",
+    "en": "Sat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 473,
+    "zh": "明天",
+    "en": "Tomorrow",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 474,
+    "zh": "今天",
+    "en": "Today",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 475,
+    "zh": "小时",
+    "en": "Hours",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 476,
+    "zh": "分钟",
+    "en": "Minutes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 477,
+    "zh": "语音正在使用，请稍后重试",
+    "en": "Voice busy. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 478,
+    "zh": "请先完成名称输入",
+    "en": "Finish entering the name first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 479,
+    "zh": "语音识别需连接电脑；离线可使用键盘输入",
+    "en": "Voice requires a computer connection. Type with the keyboard offline.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 480,
+    "zh": "语音未启动，请检查连接和电脑语音设置",
+    "en": "Voice not started. Check connection and computer voice settings.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 481,
+    "zh": "大疆",
+    "en": "DJI",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 482,
+    "zh": "正在切换 TAB5 内置麦克风…",
+    "en": "Switching to the TAB5 microphone…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 483,
+    "zh": "名称已满，请删减后再录音",
+    "en": "Name full. Shorten it before recording.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 484,
+    "zh": "已填入名称，请检查后保存",
+    "en": "Name inserted. Check before saving.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 485,
+    "zh": "已保留 32 字，请检查后保存",
+    "en": "32 characters kept. Check before saving.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 486,
+    "zh": "已截断并填入，请检查后保存",
+    "en": "Text truncated and inserted. Check before saving.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 487,
+    "zh": "已取消，原名称已保留",
+    "en": "Cancelled. Original name kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 488,
+    "zh": "语音会话已变化，原名称已保留",
+    "en": "Voice session changed. Original name kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 489,
+    "zh": "小寒",
+    "en": "Minor Cold",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 490,
+    "zh": "大寒",
+    "en": "Major Cold",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 491,
+    "zh": "立春",
+    "en": "Start of Spring",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 492,
+    "zh": "雨水",
+    "en": "Rain Water",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 493,
+    "zh": "惊蛰",
+    "en": "Insects Awaken",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 494,
+    "zh": "春分",
+    "en": "Spring Equinox",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 495,
+    "zh": "清明",
+    "en": "Clear and Bright",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 496,
+    "zh": "谷雨",
+    "en": "Grain Rain",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 497,
+    "zh": "立夏",
+    "en": "Start of Summer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 498,
+    "zh": "小满",
+    "en": "Grain Buds",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 499,
+    "zh": "芒种",
+    "en": "Grain in Ear",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 500,
+    "zh": "夏至",
+    "en": "Summer Solstice",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 501,
+    "zh": "小暑",
+    "en": "Minor Heat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 502,
+    "zh": "大暑",
+    "en": "Major Heat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 503,
+    "zh": "立秋",
+    "en": "Start of Autumn",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 504,
+    "zh": "处暑",
+    "en": "End of Heat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 505,
+    "zh": "白露",
+    "en": "White Dew",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 506,
+    "zh": "秋分",
+    "en": "Autumn Equinox",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 507,
+    "zh": "寒露",
+    "en": "Cold Dew",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 508,
+    "zh": "霜降",
+    "en": "Frost Descent",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 509,
+    "zh": "立冬",
+    "en": "Start of Winter",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 510,
+    "zh": "小雪",
+    "en": "Minor Snow",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 511,
+    "zh": "大雪",
+    "en": "Major Snow",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 512,
+    "zh": "冬至",
+    "en": "Winter Solstice",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 513,
+    "zh": "正月",
+    "en": "L1",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 514,
+    "zh": "二月",
+    "en": "L2",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 515,
+    "zh": "三月",
+    "en": "L3",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 516,
+    "zh": "四月",
+    "en": "L4",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 517,
+    "zh": "五月",
+    "en": "L5",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 518,
+    "zh": "六月",
+    "en": "L6",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 519,
+    "zh": "七月",
+    "en": "L7",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 520,
+    "zh": "八月",
+    "en": "L8",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 521,
+    "zh": "九月",
+    "en": "L9",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 522,
+    "zh": "十月",
+    "en": "L10",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 523,
+    "zh": "冬月",
+    "en": "L11",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 524,
+    "zh": "腊月",
+    "en": "L12",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 525,
+    "zh": "初一",
+    "en": "1",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 526,
+    "zh": "初二",
+    "en": "2",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 527,
+    "zh": "初三",
+    "en": "3",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 528,
+    "zh": "初四",
+    "en": "4",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 529,
+    "zh": "初五",
+    "en": "5",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 530,
+    "zh": "初六",
+    "en": "6",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 531,
+    "zh": "初七",
+    "en": "7",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 532,
+    "zh": "初八",
+    "en": "8",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 533,
+    "zh": "初九",
+    "en": "9",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 534,
+    "zh": "初十",
+    "en": "10",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 535,
+    "zh": "十一",
+    "en": "11",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 536,
+    "zh": "十二",
+    "en": "12",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 537,
+    "zh": "十三",
+    "en": "13",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 538,
+    "zh": "十四",
+    "en": "14",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 539,
+    "zh": "十五",
+    "en": "15",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 540,
+    "zh": "十六",
+    "en": "16",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 541,
+    "zh": "十七",
+    "en": "17",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 542,
+    "zh": "十八",
+    "en": "18",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 543,
+    "zh": "十九",
+    "en": "19",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 544,
+    "zh": "二十",
+    "en": "20",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 545,
+    "zh": "廿一",
+    "en": "21",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 546,
+    "zh": "廿二",
+    "en": "22",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 547,
+    "zh": "廿三",
+    "en": "23",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 548,
+    "zh": "廿四",
+    "en": "24",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 549,
+    "zh": "廿五",
+    "en": "25",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 550,
+    "zh": "廿六",
+    "en": "26",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 551,
+    "zh": "廿七",
+    "en": "27",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 552,
+    "zh": "廿八",
+    "en": "28",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 553,
+    "zh": "廿九",
+    "en": "29",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 554,
+    "zh": "三十",
+    "en": "30",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 555,
+    "zh": "调休补班",
+    "en": "Make-up workday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 556,
+    "zh": "春节",
+    "en": "Spring Festival",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 557,
+    "zh": "元宵",
+    "en": "Lantern Festival",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 558,
+    "zh": "端午",
+    "en": "Dragon Boat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 559,
+    "zh": "七夕",
+    "en": "Qixi",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 560,
+    "zh": "中秋",
+    "en": "Mid-Autumn",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 561,
+    "zh": "重阳",
+    "en": "Double Ninth",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 562,
+    "zh": "除夕",
+    "en": "Lunar New Year's Eve",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 563,
+    "zh": "元旦",
+    "en": "New Year",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 564,
+    "zh": "劳动节",
+    "en": "Labour Day",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 565,
+    "zh": "国庆节",
+    "en": "National Day",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 566,
+    "zh": "%d 月",
+    "en": "Month %d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 567,
+    "zh": "农历",
+    "en": "Lunar",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 568,
+    "zh": "公历",
+    "en": "Gregorian",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 569,
+    "zh": "还有 %d 天",
+    "en": "%d days left",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 570,
+    "zh": "%d 年 %d 月",
+    "en": "%d-%d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 571,
+    "zh": "生",
+    "en": "B",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 572,
+    "zh": "休",
+    "en": "Off",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 573,
+    "zh": "班",
+    "en": "Work",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 574,
+    "zh": "农历%s%s%s",
+    "en": "Lunar %s%s-%s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 575,
+    "zh": "闰",
+    "en": "Leap ",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 576,
+    "zh": "农历待更新",
+    "en": "Lunar date needs update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 577,
+    "zh": "假期休息",
+    "en": "Holiday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 578,
+    "zh": "周末",
+    "en": "Weekend",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 579,
+    "zh": "工作日",
+    "en": "Workday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 580,
+    "zh": "放假安排待更新",
+    "en": "Holiday schedule needs update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 581,
+    "zh": "\n节气 · ",
+    "en": "\nSolar term · ",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 582,
+    "zh": "\n%s的生日",
+    "en": "\n%s's birthday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 583,
+    "zh": "近期生日",
+    "en": "Upcoming birthdays",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 584,
+    "zh": "下个节气",
+    "en": "Next solar term",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 585,
+    "zh": "节气待同步",
+    "en": "Solar terms awaiting sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 586,
+    "zh": "今天 · %s的生日",
+    "en": "Today · %s's birthday",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 587,
+    "zh": "%s的生日 · 还有 %d 天",
+    "en": "%s's birthday · %d days left",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 588,
+    "zh": "生日提醒 · 点击查看日历",
+    "en": "Birthday · View calendar",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 589,
+    "zh": "暂无活动",
+    "en": "No activity",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 590,
+    "zh": "[微笑]",
+    "en": "[微笑]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 591,
+    "zh": "[笑脸]",
+    "en": "[笑脸]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 592,
+    "zh": "[开心]",
+    "en": "[开心]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 593,
+    "zh": "[勾选]",
+    "en": "[勾选]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 594,
+    "zh": "[注意]",
+    "en": "[注意]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 595,
+    "zh": "[刷新]",
+    "en": "[刷新]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 596,
+    "zh": "[赞]",
+    "en": "[赞]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 597,
+    "zh": "[叉号]",
+    "en": "[叉号]",
+    "ownership": "original-content"
+  },
+  {
+    "id": 598,
+    "zh": "正在读取公开回复…",
+    "en": "Loading public reply…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 599,
+    "zh": "读取尚未开始，请检查连接后重试",
+    "en": "Read not started. Check connection and retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 600,
+    "zh": "Claude 会话",
+    "en": "Claude chat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 601,
+    "zh": "最新 / 重试",
+    "en": "Latest / Retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 602,
+    "zh": "云端会话",
+    "en": "Cloud chat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 603,
+    "zh": "只读 · 云端进展暂不可用",
+    "en": "Read only · Cloud progress unavailable",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 604,
+    "zh": "等待电脑提供云端进展，或返回总览后重试",
+    "en": "Waiting for cloud progress from computer. Or return to Overview and retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 605,
+    "zh": "电脑连接已变化，请返回总览重新打开",
+    "en": "Computer connection changed. Return to Overview and reopen.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 606,
+    "zh": "暂时无法显示进展，请返回后重试",
+    "en": "Progress unavailable. Go back and retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 607,
+    "zh": "Codex 云端 · %s",
+    "en": "Codex Cloud · %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 608,
+    "zh": "只读 · 云端处理中 · 最近公开进展",
+    "en": "Read only · Cloud working · Latest public progress",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 609,
+    "zh": "只读 · 云端已完成 · 最近公开进展",
+    "en": "Read only · Cloud completed · Latest public progress",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 610,
+    "zh": "只读 · 云端异常 · 最近公开进展",
+    "en": "Read only · Cloud error · Latest public progress",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 611,
+    "zh": "只读 · 状态待更新 · 最近公开进展",
+    "en": "Read only · Status pending · Latest public progress",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 612,
+    "zh": "暂未收到可读进展；处理中不代表没有工作，请稍后查看",
+    "en": "No readable progress yet. Processing may still be active; check later.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 613,
+    "zh": "只读 · 约 30 秒更新",
+    "en": "Read only · Updates about every 30 s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 614,
+    "zh": "电脑已停止提供会话数据，请返回总览",
+    "en": "Computer stopped sharing chat data. Return to Overview.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 615,
+    "zh": "会话连接已变化",
+    "en": "Chat connection changed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 616,
+    "zh": "电脑已停止提供会话数据",
+    "en": "Computer stopped sharing chat data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 617,
+    "zh": "会话数据已停用，请返回总览",
+    "en": "Chat data disabled. Return to Overview.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 618,
+    "zh": "会话已变化，请返回总览重新打开",
+    "en": "Chat changed. Return to Overview and reopen.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 619,
+    "zh": "回复已更新，请点最新 / 重试",
+    "en": "Reply updated. Tap Latest / Retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 620,
+    "zh": "读取未完成，请检查连接后重试",
+    "en": "Read incomplete. Check connection and retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 621,
+    "zh": "较早内容未载入，当前范围暂无公开文字",
+    "en": "Earlier content not loaded. No public text in this range.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 622,
+    "zh": "此会话暂无公开回复",
+    "en": "No public reply in this chat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 623,
+    "zh": "只读 · 已显示最近公开回复，较早内容已省略",
+    "en": "Read only · Latest public reply shown; earlier content omitted",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 624,
+    "zh": "只读 · 部分表情以文字标记显示",
+    "en": "Read only · Some emoji shown as text markers",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 625,
+    "zh": "只读 · Claude 公开回复",
+    "en": "Read only · Claude public replies",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 626,
+    "zh": "第 %d / %d 页",
+    "en": "Page %d / %d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 627,
+    "zh": "时间到",
+    "en": "Time's up",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 628,
+    "zh": "暂停",
+    "en": "Pause",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 629,
+    "zh": "继续",
+    "en": "Resume",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 630,
+    "zh": "再来一次",
+    "en": "Again",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 631,
+    "zh": "倒计时",
+    "en": "Timer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 632,
+    "zh": "设置时长",
+    "en": "Set duration",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 633,
+    "zh": "时",
+    "en": "h",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 634,
+    "zh": "分",
+    "en": "m",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 635,
+    "zh": "秒",
+    "en": "s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 636,
+    "zh": "%d 分钟",
+    "en": "%d minutes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 637,
+    "zh": "重置",
+    "en": "Reset",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 638,
+    "zh": "经典圆盘",
+    "en": "Classic",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 639,
+    "zh": "纯数字",
+    "en": "Digital",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 640,
+    "zh": "轨道圆盘",
+    "en": "Orbit",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 641,
+    "zh": "奶油刻度",
+    "en": "Cream",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 642,
+    "zh": "方形表盘",
+    "en": "Square",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 643,
+    "zh": "昼夜环",
+    "en": "Day & night",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 644,
+    "zh": "几何玩色",
+    "en": "Geometry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 645,
+    "zh": "星轨",
+    "en": "Star trail",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 646,
+    "zh": "液晶时光",
+    "en": "LCD",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 647,
+    "zh": " · 默认",
+    "en": " · Default",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 648,
+    "zh": " · 缓存",
+    "en": " · Cached",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 649,
+    "zh": "%s · 日出 --:--",
+    "en": "%s · Sunrise --:--",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 650,
+    "zh": "极昼",
+    "en": "Polar day",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 651,
+    "zh": "极夜",
+    "en": "Polar night",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 652,
+    "zh": "日落 --:--",
+    "en": "Sunset --:--",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 653,
+    "zh": "日出 %02d:%02d%s",
+    "en": "Sunrise %02d:%02d%s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 654,
+    "zh": "日落 %02d:%02d",
+    "en": "Sunset %02d:%02d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 655,
+    "zh": "选择表盘",
+    "en": "Clock style",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 656,
+    "zh": "萌宠资源暂不可用",
+    "en": "Companion assets unavailable",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 657,
+    "zh": "操作未开始，请稍后重试",
+    "en": "Operation not started. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 658,
+    "zh": "请先在电脑设置 Wi-Fi 一键解锁",
+    "en": "Set up Wi-Fi one-tap unlock on the computer first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 659,
+    "zh": "连接或页面已变化，操作未发送",
+    "en": "Connection or page changed. Nothing sent.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 660,
+    "zh": "播放状态已变化，操作未发送",
+    "en": "Playback changed. Nothing sent.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 661,
+    "zh": "电脑状态未确认或已变化，操作未发送",
+    "en": "Computer status unconfirmed or changed. Nothing sent.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 662,
+    "zh": "操作正在进行，请稍候",
+    "en": "Operation in progress. Please wait.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 663,
+    "zh": "当前电脑：%s",
+    "en": "Computer: %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 664,
+    "zh": "尚未配对",
+    "en": "Not paired",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 665,
+    "zh": "解锁",
+    "en": "Unlock",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 666,
+    "zh": "已锁屏",
+    "en": "Locked",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 667,
+    "zh": "锁屏",
+    "en": "Lock",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 668,
+    "zh": "取消静音",
+    "en": "Unmute",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 669,
+    "zh": "静音",
+    "en": "Mute",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 670,
+    "zh": "连接电脑后即可使用",
+    "en": "Connect a computer to use",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 671,
+    "zh": "请更新 Windows 桥接以使用电脑控制",
+    "en": "Update the Windows bridge to use computer controls",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 672,
+    "zh": "正在读取电脑状态…",
+    "en": "Loading computer status…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 673,
+    "zh": "电脑已连接",
+    "en": "Computer connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 674,
+    "zh": "正在读取状态，随后解锁…",
+    "en": "Reading status before unlocking…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 675,
+    "zh": "正在读取状态，随后锁屏…",
+    "en": "Reading status before locking…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 676,
+    "zh": "未锁屏",
+    "en": "Unlocked",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 677,
+    "zh": "未设置",
+    "en": "Not configured",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 678,
+    "zh": "点击打开电脑上的软件或文件夹",
+    "en": "Tap to open an app or folder on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 679,
+    "zh": "在电脑的设备菜单中打开“电脑控制”，添加常用入口",
+    "en": "Open Computer controls in the computer's device menu to add shortcuts",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 680,
+    "zh": "连接电脑后可控制播放",
+    "en": "Connect a computer to control playback",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 681,
+    "zh": "更新 Windows 桥接以控制播放",
+    "en": "Update the Windows bridge to control playback",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 682,
+    "zh": "正在读取播放状态",
+    "en": "Reading playback status",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 683,
+    "zh": "当前播放器不支持控制",
+    "en": "Current player does not support control",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 684,
+    "zh": "正在读取播放状态，随后执行…",
+    "en": "Reading playback status before action…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 685,
+    "zh": "正在处理播放操作…",
+    "en": "Processing playback action…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 686,
+    "zh": "内存不足，请重启设备后重试",
+    "en": "Low memory. Restart the device and retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 687,
+    "zh": "当前电脑：尚未配对",
+    "en": "Computer: not paired",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 688,
+    "zh": "电脑音量",
+    "en": "Computer volume",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 689,
+    "zh": "快捷启动",
+    "en": "Quick launch",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 690,
+    "zh": "百炼",
+    "en": "Bailian",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 691,
+    "zh": "智谱",
+    "en": "Zhipu",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 692,
+    "zh": "阶跃",
+    "en": "StepFun",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 693,
+    "zh": "百度",
+    "en": "Baidu",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 694,
+    "zh": "小米",
+    "en": "Xiaomi",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 695,
+    "zh": "火山方舟",
+    "en": "Volcengine",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 696,
+    "zh": "等待数据",
+    "en": "Waiting for data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 697,
+    "zh": "等待电脑上的任务",
+    "en": "Waiting for computer tasks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 698,
+    "zh": "继续 Codex 任务",
+    "en": "Continue Codex task",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 699,
+    "zh": "等待日期",
+    "en": "Waiting for date",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 700,
+    "zh": "温度",
+    "en": "Temperature",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 701,
+    "zh": "湿度",
+    "en": "Humidity",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 702,
+    "zh": "等待天气",
+    "en": "Waiting for weather",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 703,
+    "zh": "额度待同步",
+    "en": "Quota awaiting sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 704,
+    "zh": "缓存余额",
+    "en": "Cached balance",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 705,
+    "zh": "余额",
+    "en": "Balance",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 706,
+    "zh": "剩余",
+    "en": "Remaining",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 707,
+    "zh": "额度采集待接入",
+    "en": "Quota collection not connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 708,
+    "zh": "周额度",
+    "en": "Weekly quota",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 709,
+    "zh": "周额度剩余",
+    "en": "Weekly quota remaining",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 710,
+    "zh": "本周已用",
+    "en": "Used this week",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 711,
+    "zh": "短周期已用",
+    "en": "Short window used",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 712,
+    "zh": "套餐已用",
+    "en": "Plan used",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 713,
+    "zh": "在电脑端授权后显示",
+    "en": "Authorize on the computer to display",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 714,
+    "zh": "该模型尚未提供额度数据",
+    "en": "This model has no quota data yet",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 715,
+    "zh": "5 小时已使用",
+    "en": "5-hour usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 716,
+    "zh": "本周已使用",
+    "en": "Weekly usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 717,
+    "zh": "套餐周期已使用",
+    "en": "Plan period usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 718,
+    "zh": "额度重置",
+    "en": "Quota reset",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 719,
+    "zh": "等待重置时间",
+    "en": "Waiting for reset time",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 720,
+    "zh": "重置卡",
+    "en": "Reset cards",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 721,
+    "zh": "Codex 每日用量",
+    "en": "Codex daily usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 722,
+    "zh": "已使用金额",
+    "en": "Amount used",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 723,
+    "zh": "可用余额",
+    "en": "Available balance",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 724,
+    "zh": "等待重置同步",
+    "en": "Waiting for reset sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 725,
+    "zh": "距重置",
+    "en": "Resets in",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 726,
+    "zh": "%.0f 小时",
+    "en": "%.0f hours",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 727,
+    "zh": "%.0f 分钟",
+    "en": "%.0f minutes",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 728,
+    "zh": "5 小时",
+    "en": "5 hours",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 729,
+    "zh": "%s已使用",
+    "en": "%s used",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 730,
+    "zh": "周额度已使用",
+    "en": "Weekly quota used",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 731,
+    "zh": "火山方舟额度采集待接入",
+    "en": "Volcengine quota collection not connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 732,
+    "zh": "缓存",
+    "en": "Cached",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 733,
+    "zh": "账户累计消费",
+    "en": "Total account spending",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 734,
+    "zh": "当前可用金额",
+    "en": "Currently available amount",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 735,
+    "zh": "当前数据源未提供",
+    "en": "Not supplied by this data source",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 736,
+    "zh": "套餐额度",
+    "en": "Plan quota",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 737,
+    "zh": "%s到期日 · %s",
+    "en": "%s expires · %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 738,
+    "zh": "未提供",
+    "en": "Not supplied",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 739,
+    "zh": "未提供重置时间",
+    "en": "Reset time not supplied",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 740,
+    "zh": "%d 张",
+    "en": "%d cards",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 741,
+    "zh": "到期时间未知",
+    "en": "Expiry unknown",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 742,
+    "zh": "%d 张到期时间未知",
+    "en": "%d cards with unknown expiry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 743,
+    "zh": "暂无可用重置卡",
+    "en": "No reset cards available",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 744,
+    "zh": "未提供重置卡信息",
+    "en": "Reset card data not supplied",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 745,
+    "zh": "近7日 · 周额度使用（百分比）",
+    "en": "Last 7 days · Weekly quota usage (percent)",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 746,
+    "zh": "每日用量",
+    "en": "Daily usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 747,
+    "zh": "暂未支持此模型的每日统计",
+    "en": "Daily statistics not supported for this model yet",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 748,
+    "zh": "已保留完整内容，请删减 %u 个字后保存",
+    "en": "Full text kept. Remove %u characters before saving.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 749,
+    "zh": "编辑完成后请保存",
+    "en": "Save after editing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 750,
+    "zh": "名称最多 10 个字，请缩短后输入",
+    "en": "Name limited to 10 characters. Shorten it before input.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 751,
+    "zh": "等待同步日期",
+    "en": "Waiting for date sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 752,
+    "zh": "请先设置目标日期",
+    "en": "Set a target date first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 753,
+    "zh": "还有",
+    "en": "Remaining",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 754,
+    "zh": "就是今天",
+    "en": "Today",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 755,
+    "zh": "已过去",
+    "en": "Elapsed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 756,
+    "zh": "%04u 年 %u 月 %u 日",
+    "en": "%04u-%u-%u",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 757,
+    "zh": "名称最多 10 个字，请先删除部分内容",
+    "en": "Name limited to 10 characters. Remove some text first.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 758,
+    "zh": "请输入事件名称，最多 10 个字",
+    "en": "Enter an event name, up to 10 characters",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 759,
+    "zh": "日期无效，请检查月份和天数",
+    "en": "Invalid date. Check month and day.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 760,
+    "zh": "重要日子",
+    "en": "Important date",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 761,
+    "zh": "天",
+    "en": "Days",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 762,
+    "zh": "设置事件名称与目标日期",
+    "en": "Set event name and target date",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 763,
+    "zh": "事件名称",
+    "en": "Event name",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 764,
+    "zh": "目标日期",
+    "en": "Target date",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 765,
+    "zh": "选择目标日期",
+    "en": "Choose target date",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 766,
+    "zh": "1 月\n2 月\n3 月\n4 月\n5 月\n6 月\n7 月\n8 月\n9 月\n10 月\n11 月\n12 月",
+    "en": "Jan\nFeb\nMar\nApr\nMay\nJun\nJul\nAug\nSep\nOct\nNov\nDec",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 767,
+    "zh": "确定日期",
+    "en": "Confirm date",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 768,
+    "zh": "请先缩短当前名称，再继续录音",
+    "en": "Shorten the current name before recording again",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 769,
+    "zh": "这幅作品的原文尚未核实。",
+    "en": "This work's original text has not been verified.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 770,
+    "zh": "%s\n\n说明\n%s",
+    "en": "%s\n\nNotes\n%s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 771,
+    "zh": "作品详情",
+    "en": "Work details",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 772,
+    "zh": "简介",
+    "en": "About",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 773,
+    "zh": "欣赏提示",
+    "en": "Viewing guide",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 774,
+    "zh": "原文",
+    "en": "Original text",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 775,
+    "zh": "返回作品",
+    "en": "Back to work",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 776,
+    "zh": "上一段",
+    "en": "Previous",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 777,
+    "zh": "下一段",
+    "en": "Next",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 778,
+    "zh": "书法详情更新 420/585",
+    "en": "Calligraphy details updated 420/585",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 779,
+    "zh": "%s · 名画 123/1765 · 书法 88/929",
+    "en": "%s · Paintings 123/1765 · Calligraphy 88/929",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 780,
+    "zh": "等待可用内存",
+    "en": "Waiting for available memory",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 781,
+    "zh": "正在保存",
+    "en": "Saving",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 782,
+    "zh": "请在电脑端安装书法图库",
+    "en": "Install the calligraphy gallery on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 783,
+    "zh": "请在电脑端安装名画图库",
+    "en": "Install the painting gallery on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 784,
+    "zh": "图库文件不完整，请在电脑端重新导入",
+    "en": "Gallery incomplete. Import it again on the computer.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 785,
+    "zh": "图片解码内存不足，稍后自动重试",
+    "en": "Not enough image decode memory. Will retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 786,
+    "zh": "图片解码失败，稍后自动重试",
+    "en": "Image decode failed. Will retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 787,
+    "zh": "正在同步当天作品…",
+    "en": "Syncing today's work…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 788,
+    "zh": "等待电脑同步图片",
+    "en": "Waiting for computer image sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 789,
+    "zh": "美股",
+    "en": "US",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 790,
+    "zh": "港股",
+    "en": "HK",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 791,
+    "zh": "A 股",
+    "en": "A-share",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 792,
+    "zh": "自选行情",
+    "en": "Watchlist",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 793,
+    "zh": "暂无自选",
+    "en": "No symbols",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 794,
+    "zh": "列表可上滑查看",
+    "en": "Swipe up to see the list",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 795,
+    "zh": "%d 项未识别市场，检查电脑自选代码",
+    "en": "%d markets unrecognized. Check symbols on the computer.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 796,
+    "zh": "等待电脑行情数据",
+    "en": "Waiting for computer market data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 797,
+    "zh": "自选行情 · 缓存",
+    "en": "Watchlist · Cached",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 798,
+    "zh": "一月",
+    "en": "January",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 799,
+    "zh": "新岁初启，万事可期。",
+    "en": "新岁初启，万事可期。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 800,
+    "zh": "灯火可亲，春意渐近。",
+    "en": "灯火可亲，春意渐近。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 801,
+    "zh": "草木萌动，好日生长。",
+    "en": "草木萌动，好日生长。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 802,
+    "zh": "雨生百谷，春色正浓。",
+    "en": "雨生百谷，春色正浓。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 803,
+    "zh": "风过新绿，万物向荣。",
+    "en": "风过新绿，万物向荣。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 804,
+    "zh": "昼长夏至，日子从容。",
+    "en": "昼长夏至，日子从容。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 805,
+    "zh": "盛夏有声，心有清凉。",
+    "en": "盛夏有声，心有清凉。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 806,
+    "zh": "晚风轻拂，暑意渐收。",
+    "en": "晚风轻拂，暑意渐收。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 807,
+    "zh": "清风明月，秋意入怀。",
+    "en": "清风明月，秋意入怀。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 808,
+    "zh": "岁时有序，日子有光。",
+    "en": "岁时有序，日子有光。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 809,
+    "zh": "十一月",
+    "en": "November",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 810,
+    "zh": "山色渐静，日子渐暖。",
+    "en": "山色渐静，日子渐暖。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 811,
+    "zh": "十二月",
+    "en": "December",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 812,
+    "zh": "岁末将至，静候新章。",
+    "en": "岁末将至，静候新章。",
+    "ownership": "original-content"
+  },
+  {
+    "id": 813,
+    "zh": "%d 年",
+    "en": "Year %d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 814,
+    "zh": "放假、节气待更新",
+    "en": "Holidays and solar terms need update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 815,
+    "zh": "节气日期待更新",
+    "en": "Solar term dates need update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 816,
+    "zh": "等\n待\n校\n时",
+    "en": "Waiting\nfor\ntime\nsync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 817,
+    "zh": "%d月",
+    "en": "Month %d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 818,
+    "zh": "添加中…",
+    "en": "Adding…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 819,
+    "zh": "照片已保留，电脑就绪后再点添加",
+    "en": "Photo kept. Tap Add when computer is ready.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 820,
+    "zh": "电脑连接未就绪，照片已保留",
+    "en": "Computer connection not ready. Photo kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 821,
+    "zh": "电脑正在同步，请稍后点添加",
+    "en": "Computer syncing. Tap Add shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 822,
+    "zh": "正在添加照片…",
+    "en": "Adding photo…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 823,
+    "zh": "目录内存不足，请稍后重试",
+    "en": "Not enough directory memory. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 824,
+    "zh": "目录尚未读取完成，请稍后重试",
+    "en": "Directory still loading. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 825,
+    "zh": "正在读取存储卡…",
+    "en": "Reading storage card…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 826,
+    "zh": "图片预览",
+    "en": "Image preview",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 827,
+    "zh": "正在读取图片…",
+    "en": "Loading image…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 828,
+    "zh": "无法打开图片，请重试",
+    "en": "Cannot open image. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 829,
+    "zh": "请先完成发送或录音，再打开相机",
+    "en": "Finish sending or recording before opening camera",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 830,
+    "zh": "最多添加 3 张照片",
+    "en": "Add up to 3 photos",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 831,
+    "zh": "正在恢复当前草稿，请稍候…",
+    "en": "Restoring current draft. Please wait…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 832,
+    "zh": "已移除照片",
+    "en": "Photo removed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 833,
+    "zh": "照片附件已保留，本机预览已释放",
+    "en": "Photo attachment kept. Local preview released.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 834,
+    "zh": "照片附件",
+    "en": "Photo attachment",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 835,
+    "zh": "无法启动照片处理，请重试",
+    "en": "Cannot start photo processing. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 836,
+    "zh": "照片显示同步未恢复，请重试",
+    "en": "Photo display sync not restored. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 837,
+    "zh": "重试",
+    "en": "Retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 838,
+    "zh": "[目录] ",
+    "en": "[Folder] ",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 839,
+    "zh": "此目录没有 JPG 图片或文件夹",
+    "en": "No JPG images or folders here",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 840,
+    "zh": "%s · 第 %d 页",
+    "en": "%s · Page %d",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 841,
+    "zh": "添加附件",
+    "en": "Add attachment",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 842,
+    "zh": "确认后添加到当前消息",
+    "en": "Confirm to add to the current message",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 843,
+    "zh": "附件空间不足，照片已保留",
+    "en": "Not enough attachment space. Photo kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 844,
+    "zh": "已添加 %d/3 张",
+    "en": "%d/3 added",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 845,
+    "zh": "照片",
+    "en": "Photos",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 846,
+    "zh": "图片",
+    "en": "Images",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 847,
+    "zh": "上一级",
+    "en": "Up",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 848,
+    "zh": "豆包",
+    "en": "Doubao",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 849,
+    "zh": "取消录音",
+    "en": "Cancel recording",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 850,
+    "zh": "继续语音",
+    "en": "Continue voice",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 851,
+    "zh": "重试录音",
+    "en": "Retry recording",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 852,
+    "zh": "暂无会话，请先连接电脑 Codex",
+    "en": "No chats. Connect computer Codex first.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 853,
+    "zh": "点豆包继续语音，文字将追加到电脑草稿",
+    "en": "Tap Doubao to continue voice; text appends to the computer draft",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 854,
+    "zh": "点豆包开始录音",
+    "en": "Tap Doubao to record",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 855,
+    "zh": "连接暂不可用，请稍后重试",
+    "en": "Connection unavailable. Retry shortly.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 856,
+    "zh": "正在启动或打开 Codex…",
+    "en": "Starting or opening Codex…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 857,
+    "zh": "正在切换 Codex 会话…",
+    "en": "Switching Codex chat…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 858,
+    "zh": "正在结束收音，识别完成后填入输入框…",
+    "en": "Finishing recording. Text will be inserted after recognition…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 859,
+    "zh": "连接暂不可用，未触发发送；可重新录音",
+    "en": "Connection unavailable. Send not triggered; you can record again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 860,
+    "zh": "正在向语音回填的会话发送回车…",
+    "en": "Sending Enter to the voice target chat…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 861,
+    "zh": "请先点击 Codex，确认目标会话",
+    "en": "Tap Codex to confirm the target chat first",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 862,
+    "zh": "本机草稿未保存，请先返回任务页处理",
+    "en": "Local draft not saved. Return to the task page first.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 863,
+    "zh": "正在取消语音…",
+    "en": "Cancelling voice…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 864,
+    "zh": "连接暂不可用，未触发清空",
+    "en": "Connection unavailable. Clear not triggered.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 865,
+    "zh": "正在清空输入框…",
+    "en": "Clearing input…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 866,
+    "zh": "输入框为空，点豆包开始录音",
+    "en": "Input empty. Tap Doubao to record.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 867,
+    "zh": "未确认电脑会话同步，请重试 Codex",
+    "en": "Computer chat sync unconfirmed. Retry Codex.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 868,
+    "zh": "语音会话已变化，未发送；可重新录音",
+    "en": "Voice session changed. Nothing sent; you can record again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 869,
+    "zh": "正在填入 Codex 输入框…",
+    "en": "Inserting into Codex input…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 870,
+    "zh": "连接暂不可用，识别文字已保留",
+    "en": "Connection unavailable. Recognized text kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 871,
+    "zh": "识别文字已保留在预览，可重新录音",
+    "en": "Recognized text kept in preview. You can record again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 872,
+    "zh": "已追加，可继续语音补充；检查后点蓝色箭头发送",
+    "en": "Appended. Continue voice or check text, then tap the blue arrow to send.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 873,
+    "zh": "Codex 直达",
+    "en": "Codex quick access",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 874,
+    "zh": "监控数据已过期",
+    "en": "Monitoring data expired",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 875,
+    "zh": "桥接连接已中断",
+    "en": "Bridge connection lost",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 876,
+    "zh": "正常",
+    "en": "Normal",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 877,
+    "zh": "变慢",
+    "en": "Slow",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 878,
+    "zh": "异常",
+    "en": "Error",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 879,
+    "zh": "观察中",
+    "en": "Observing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 880,
+    "zh": "未启用",
+    "en": "Disabled",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 881,
+    "zh": "待确认",
+    "en": "Unconfirmed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 882,
+    "zh": "最近 10 次",
+    "en": "Last 10",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 883,
+    "zh": "等待采样",
+    "en": "Waiting for samples",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 884,
+    "zh": "已中断",
+    "en": "Interrupted",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 885,
+    "zh": "待连接",
+    "en": "Awaiting connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 886,
+    "zh": "等待监控数据更新",
+    "en": "Waiting for monitoring update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 887,
+    "zh": "检查桥接连接",
+    "en": "Check bridge connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 888,
+    "zh": "负载偏高",
+    "en": "High load",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 889,
+    "zh": "运行正常",
+    "en": "Running normally",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 890,
+    "zh": "等待检测确认",
+    "en": "Waiting for check confirmation",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 891,
+    "zh": "数据更新  %s",
+    "en": "Data updated  %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 892,
+    "zh": "检测待确认",
+    "en": "Check unconfirmed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 893,
+    "zh": "等待下一轮检测",
+    "en": "Waiting for next check",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 894,
+    "zh": "检测结果",
+    "en": "Check results",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 895,
+    "zh": "检查电脑桥接连接",
+    "en": "Check computer bridge connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 896,
+    "zh": "桥接已连接，监控数据未更新",
+    "en": "Bridge connected; monitoring data stale",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 897,
+    "zh": "未收到桥接的新数据",
+    "en": "No fresh bridge data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 898,
+    "zh": "持续未更新时重启桥接程序",
+    "en": "Restart bridge if updates remain stalled",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 899,
+    "zh": "确认桥接正在运行，并检查设备连接",
+    "en": "Check bridge is running and device is connected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 900,
+    "zh": "监控已关闭",
+    "en": "Monitoring off",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 901,
+    "zh": "需要时启用运行监控",
+    "en": "Enable runtime monitoring when needed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 902,
+    "zh": "当前未采集运行数据",
+    "en": "Runtime data not collected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 903,
+    "zh": "异常原因",
+    "en": "Cause",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 904,
+    "zh": "重启桥接程序",
+    "en": "Restart bridge",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 905,
+    "zh": "检查登录状态",
+    "en": "Check sign-in",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 906,
+    "zh": "稍后重试",
+    "en": "Retry later",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 907,
+    "zh": "检查 VPN / PAC",
+    "en": "Check VPN / PAC",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 908,
+    "zh": "心跳或后台服务异常",
+    "en": "Heartbeat or background service error",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 909,
+    "zh": "实际请求连续异常",
+    "en": "Repeated live request errors",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 910,
+    "zh": "启动后等待监控恢复",
+    "en": "Wait for monitoring to recover after startup",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 911,
+    "zh": "调整后等待实际连接恢复",
+    "en": "Wait for live connection after adjustment",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 912,
+    "zh": "等待实际连接恢复",
+    "en": "Waiting for live connection recovery",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 913,
+    "zh": "Codex 连接正常",
+    "en": "Codex connection normal",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 914,
+    "zh": "桥接运行正常",
+    "en": "Bridge running normally",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 915,
+    "zh": "无需处理",
+    "en": "No action needed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 916,
+    "zh": "最近实际连接已恢复",
+    "en": "Recent live connection recovered",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 917,
+    "zh": "桥接心跳正常",
+    "en": "Bridge heartbeat normal",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 918,
+    "zh": "后台继续监控",
+    "en": "Monitoring continues in background",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 919,
+    "zh": "连接状态待确认",
+    "en": "Connection unconfirmed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 920,
+    "zh": "等待实际连接结果",
+    "en": "Waiting for live connection result",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 921,
+    "zh": "当前检测尚未确认",
+    "en": "Current check unconfirmed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 922,
+    "zh": "资源服务",
+    "en": "Asset service",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 923,
+    "zh": "PAC 脚本不可用",
+    "en": "PAC script unavailable",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 924,
+    "zh": "PAC 脚本选路失败",
+    "en": "PAC route selection failed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 925,
+    "zh": "关键域名未走代理",
+    "en": "Key domain bypasses proxy",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 926,
+    "zh": "PAC 路径检测失败",
+    "en": "PAC path check failed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 927,
+    "zh": "代理出口可响应 · %s",
+    "en": "Proxy endpoint responds · %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 928,
+    "zh": "代理出口也需要检查",
+    "en": "Proxy endpoint also needs checking",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 929,
+    "zh": "重启 VPN 客户端",
+    "en": "Restart VPN client",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 930,
+    "zh": "检查 VPN 客户端",
+    "en": "Check VPN client",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 931,
+    "zh": "等待下一轮检测\n仍异常时检查 PAC 规则",
+    "en": "Wait for next check\nCheck PAC rules if errors persist",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 932,
+    "zh": "复查节点和 PAC\n等待下一轮检测",
+    "en": "Recheck node and PAC\nWait for next check",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 933,
+    "zh": "代理出口响应变慢",
+    "en": "Proxy endpoint responds slowly",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 934,
+    "zh": "目标服务响应异常",
+    "en": "Target service response error",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 935,
+    "zh": "代理出口连接失败",
+    "en": "Proxy endpoint connection failed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 936,
+    "zh": "响应时间 %s",
+    "en": "Response time %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 937,
+    "zh": "资源服务仍可连接",
+    "en": "Asset service still reachable",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 938,
+    "zh": "ChatGPT 仍可连接",
+    "en": "ChatGPT still reachable",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 939,
+    "zh": "部分检测目标未正常响应",
+    "en": "Some check targets did not respond normally",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 940,
+    "zh": "检测目标未正常响应",
+    "en": "Check target did not respond normally",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 941,
+    "zh": "检查 ChatGPT 连接",
+    "en": "Check ChatGPT connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 942,
+    "zh": "检查资源服务连接",
+    "en": "Check asset service connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 943,
+    "zh": "检查对应服务",
+    "en": "Check the affected service",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 944,
+    "zh": "检查或更换 VPN 节点",
+    "en": "Check or change VPN node",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 945,
+    "zh": "稍后重试，等待下一轮检测",
+    "en": "Retry later; wait for next check",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 946,
+    "zh": "调整后等待下一轮检测",
+    "en": "Wait for next check after adjustment",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 947,
+    "zh": "未发现网络异常",
+    "en": "No network issue detected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 948,
+    "zh": "出口响应 %s",
+    "en": "Endpoint response %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 949,
+    "zh": "网络检测已关闭",
+    "en": "Network checks off",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 950,
+    "zh": "需要时启用网络检测",
+    "en": "Enable network checks when needed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 951,
+    "zh": "当前未执行网络检测",
+    "en": "Network checks not running",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 952,
+    "zh": "目标限制访问",
+    "en": "Target restricts access",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 953,
+    "zh": "稍后复查目标服务",
+    "en": "Check target service later",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 954,
+    "zh": "持续高负载",
+    "en": "Sustained high load",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 955,
+    "zh": "内存提交量偏高",
+    "en": "High committed memory",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 956,
+    "zh": "内存换页压力偏高",
+    "en": "High paging pressure",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 957,
+    "zh": "可用内存不足",
+    "en": "Low available memory",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 958,
+    "zh": "内存占用偏高",
+    "en": "High memory usage",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 959,
+    "zh": "磁盘响应偏慢",
+    "en": "Slow disk response",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 960,
+    "zh": "已提交 %.0f%% · 可用 %s\n",
+    "en": "Committed %.0f%% · Available %s\n",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 961,
+    "zh": "内存换页偏多 · 磁盘 %s\n",
+    "en": "High paging · Disk %s\n",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 962,
+    "zh": "内存 %s · 可用 %s\n",
+    "en": "Memory %s · Available %s\n",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 963,
+    "zh": "待运行线程 %s\n",
+    "en": "Waiting threads %s\n",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 964,
+    "zh": "磁盘响应 %s",
+    "en": "Disk response %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 965,
+    "zh": "减少并行任务",
+    "en": "Reduce parallel tasks",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 966,
+    "zh": "检查高 CPU 占用程序",
+    "en": "Check high-CPU apps",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 967,
+    "zh": "关闭占用内存较多的程序",
+    "en": "Close memory-heavy apps",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 968,
+    "zh": "检查磁盘读写",
+    "en": "Check disk activity",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 969,
+    "zh": "关闭不用的程序，释放内存",
+    "en": "Close unused apps to free memory",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 970,
+    "zh": "检查大量读写磁盘的程序",
+    "en": "Check apps with heavy disk activity",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 971,
+    "zh": "未发现系统异常",
+    "en": "No system issue detected",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 972,
+    "zh": "CPU %s\n内存 %s\n等待线程与磁盘响应正常",
+    "en": "CPU %s\nMemory %s\nThread queue and disk response normal",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 973,
+    "zh": "VPN / PAC 详情",
+    "en": "VPN / PAC details",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 974,
+    "zh": "连接与监控详情",
+    "en": "Connection & monitoring details",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 975,
+    "zh": "系统负载详情",
+    "en": "System load details",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 976,
+    "zh": "VPN 响应",
+    "en": "VPN response",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 977,
+    "zh": "响应趋势",
+    "en": "Response trend",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 978,
+    "zh": "PAC 路由",
+    "en": "PAC route",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 979,
+    "zh": "电脑负载",
+    "en": "Computer load",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 980,
+    "zh": "内存",
+    "en": "Memory",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 981,
+    "zh": "等待运行线程",
+    "en": "Waiting threads",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 982,
+    "zh": "磁盘响应",
+    "en": "Disk response",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 983,
+    "zh": "检测详情",
+    "en": "Check details",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 984,
+    "zh": "返回诊断",
+    "en": "Back to diagnostics",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 985,
+    "zh": "等待检测",
+    "en": "Waiting for check",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 986,
+    "zh": "检测数据",
+    "en": "Check data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 987,
+    "zh": "处理建议",
+    "en": "Suggested action",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 988,
+    "zh": "提交量偏高",
+    "en": "High commitment",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 989,
+    "zh": "换页压力大",
+    "en": "High paging",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 990,
+    "zh": "等待偏多",
+    "en": "Long queue",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 991,
+    "zh": "Codex 登录",
+    "en": "Codex sign-in",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 992,
+    "zh": "Codex 连接超时",
+    "en": "Codex connection timeout",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 993,
+    "zh": "Codex 连接不稳",
+    "en": "Codex unstable connection",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 994,
+    "zh": "Codex 异常",
+    "en": "Codex error",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 995,
+    "zh": "采样停滞",
+    "en": "Sampling stalled",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 996,
+    "zh": "桥接异常",
+    "en": "Bridge error",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 997,
+    "zh": "设置异常",
+    "en": "Settings error",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 998,
+    "zh": "系统监控：%s",
+    "en": "System monitor: %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 999,
+    "zh": "系统监控：",
+    "en": "System monitor: ",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1000,
+    "zh": "周日",
+    "en": "Sun",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1001,
+    "zh": "周一",
+    "en": "Mon",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1002,
+    "zh": "周二",
+    "en": "Tue",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1003,
+    "zh": "周三",
+    "en": "Wed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1004,
+    "zh": "周四",
+    "en": "Thu",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1005,
+    "zh": "周五",
+    "en": "Fri",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1006,
+    "zh": "周六",
+    "en": "Sat",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1007,
+    "zh": "%d  ·  一天一格",
+    "en": "%d  ·  One dot per day",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1008,
+    "zh": "已过 %d 天",
+    "en": "%d days elapsed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1009,
+    "zh": "今天之后，还剩 %d 天",
+    "en": "%d days left after today",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1010,
+    "zh": "年度点阵 · 等待校时",
+    "en": "Year dots · Waiting for time sync",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1011,
+    "zh": "提醒设置读取失败，请重试",
+    "en": "Could not read alert settings. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1012,
+    "zh": "提醒设置保存失败，请重试",
+    "en": "Could not save alert settings. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1013,
+    "zh": "静音会话已满，请先恢复一个会话的提醒",
+    "en": "Muted chat limit reached. Restore alerts for a chat first.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1014,
+    "zh": "来源未知",
+    "en": "Unknown source",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1015,
+    "zh": "正在准备 %s 解锁",
+    "en": "Preparing %s unlock",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1016,
+    "zh": "正在通过 %s 解锁",
+    "en": "Unlocking over %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1017,
+    "zh": "电脑已解锁",
+    "en": "Computer unlocked",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1018,
+    "zh": "请在 Mac 开启 USB／蓝牙解锁",
+    "en": "Enable USB / Bluetooth unlock on Mac",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1019,
+    "zh": "解锁未完成\n请关闭面板后重试",
+    "en": "Unlock incomplete\nClose this panel and retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1020,
+    "zh": "正在准备，请稍候",
+    "en": "Preparing. Please wait.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1021,
+    "zh": "正在解锁，请稍候",
+    "en": "Unlocking. Please wait.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1022,
+    "zh": "请在电脑设置 Windows PIN",
+    "en": "Set a Windows PIN on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1023,
+    "zh": "请在电脑开启 Wi-Fi 解锁",
+    "en": "Enable Wi-Fi unlock on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1024,
+    "zh": "电脑屏幕尚未就绪\n请关闭面板后重试",
+    "en": "Computer screen not ready\nClose this panel and retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1025,
+    "zh": "未确认解锁\n请关闭面板后重试",
+    "en": "Unlock unconfirmed\nClose this panel and retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1026,
+    "zh": "电脑连接未就绪\n请关闭面板后重试",
+    "en": "Computer connection not ready\nClose this panel and retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1027,
+    "zh": "无法读取 PIN\n请在电脑重新保存",
+    "en": "Cannot read PIN\nSave it again on the computer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1028,
+    "zh": "一键解锁未完成\n请关闭面板后重试",
+    "en": "One-tap unlock incomplete\nClose this panel and retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1029,
+    "zh": "未能准备好电脑\n请关闭面板后重试",
+    "en": "Computer preparation failed\nClose this panel and retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1030,
+    "zh": "暂时无法确认电脑状态\n请关闭面板后重试",
+    "en": "Computer status unavailable\nClose this panel and retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1031,
+    "zh": "请输入 PIN 或密码（不保存）",
+    "en": "Enter PIN or password (not saved)",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1032,
+    "zh": "%s 解锁电脑",
+    "en": "Unlock computer over %s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1033,
+    "zh": "重新配对",
+    "en": "Pair again",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1034,
+    "zh": "蓝牙配对",
+    "en": "Bluetooth pairing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1035,
+    "zh": "电脑请求重新配对，确认将清除此蓝牙配对\n随后请在电脑删除设备并重新添加",
+    "en": "Computer requests re-pairing. Confirming clears this Bluetooth pairing.\nThen remove the device on the computer and add it again.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1036,
+    "zh": "请确认电脑与此处显示的配对码相同\n这是蓝牙配对码，不是 Windows PIN",
+    "en": "Check the pairing codes match on the computer and here.\nThis is a Bluetooth pairing code, not a Windows PIN.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1037,
+    "zh": "清空",
+    "en": "Clear",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1038,
+    "zh": "确认重新配对",
+    "en": "Confirm re-pair",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1039,
+    "zh": "确认相同",
+    "en": "Codes match",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1040,
+    "zh": "确认解锁",
+    "en": "Confirm unlock",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1041,
+    "zh": "优",
+    "en": "Excellent",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1042,
+    "zh": "良",
+    "en": "Good",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1043,
+    "zh": "轻度污染",
+    "en": "Light pollution",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1044,
+    "zh": "中度污染",
+    "en": "Moderate pollution",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1045,
+    "zh": "重度污染",
+    "en": "Heavy pollution",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1046,
+    "zh": "严重污染",
+    "en": "Severe pollution",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1047,
+    "zh": "敏感人群不健康",
+    "en": "Unhealthy for sensitive groups",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1048,
+    "zh": "不健康",
+    "en": "Unhealthy",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1049,
+    "zh": "非常不健康",
+    "en": "Very unhealthy",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1050,
+    "zh": "危险",
+    "en": "Hazardous",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1051,
+    "zh": "1 小时均值",
+    "en": "1-hour average",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1052,
+    "zh": "单项等级",
+    "en": "Individual grade",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1053,
+    "zh": "空气质量 · 中国 AQI",
+    "en": "Air quality · China AQI",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1054,
+    "zh": "空气质量 · 美国 AQI",
+    "en": "Air quality · US AQI",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1055,
+    "zh": "空气质量 · 和风指数",
+    "en": "Air quality · QWeather index",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1056,
+    "zh": "空气质量指数",
+    "en": "Air quality index",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1057,
+    "zh": "当前等级",
+    "en": "Current grade",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1058,
+    "zh": "站点气压",
+    "en": "Station pressure",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1059,
+    "zh": "海平面气压",
+    "en": "Sea-level pressure",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1060,
+    "zh": "大气压强",
+    "en": "Pressure",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1061,
+    "zh": "近 3 小时",
+    "en": "Last 3 hours",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1062,
+    "zh": "下降",
+    "en": "Falling",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1063,
+    "zh": "上升",
+    "en": "Rising",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1064,
+    "zh": "持平",
+    "en": "Steady",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1065,
+    "zh": "今日 %.0f°~%.0f°",
+    "en": "Today %.0f°~%.0f°",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1066,
+    "zh": "暂无数据",
+    "en": "No data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1067,
+    "zh": "无降水",
+    "en": "No precipitation",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1068,
+    "zh": "降雨 <1%",
+    "en": "Rain <1%",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1069,
+    "zh": "降雨 %.0f%%",
+    "en": "Rain %.0f%%",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1070,
+    "zh": "和风天气",
+    "en": "QWeather",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1071,
+    "zh": "暂无降雨数据",
+    "en": "No rain data",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1072,
+    "zh": "预报时段内无降雨",
+    "en": "No rain in forecast period",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1073,
+    "zh": "等待更新",
+    "en": "Waiting for update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1074,
+    "zh": "实况",
+    "en": "Now",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1075,
+    "zh": "24小时预报",
+    "en": "24-hour forecast",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1076,
+    "zh": "未来 7 天",
+    "en": "Next 7 days",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1077,
+    "zh": "最高温度",
+    "en": "High",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1078,
+    "zh": "最低温度",
+    "en": "Low",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1079,
+    "zh": "空气湿度",
+    "en": "Humidity",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1080,
+    "zh": "微克/立方米",
+    "en": "ug/m3",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1081,
+    "zh": "暂无预报，等待更新",
+    "en": "No forecast. Waiting for update.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1082,
+    "zh": "显示语言 / Display language",
+    "en": "Display language / 显示语言",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1083,
+    "zh": "中文\nEnglish",
+    "en": "中文\nEnglish",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1084,
+    "zh": "语言保存失败，请重试",
+    "en": "Language not saved. Please retry.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1085,
+    "zh": "语言资源暂不可用，保留当前语言",
+    "en": "Language resources unavailable. Current language kept.",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1086,
+    "zh": "语言已保存",
+    "en": "Language saved",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1087,
+    "zh": "经典时钟\n年度点阵\n年度点阵 · 暖灰\n十二月历\n每日名画\n每日书法\n日期倒计时\nCodex萌宠\nClaude萌宠",
+    "en": "Clock\nYear dots\nYear dots · Warm gray\nMonthly calendar\nDaily painting\nDaily calligraphy\nDate countdown\nCodex companion\nClaude companion",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1088,
+    "zh": "经典时钟\n年度点阵\n年度点阵 · 暖灰\n十二月历\n日期倒计时\nCodex萌宠\nClaude萌宠",
+    "en": "Clock\nYear dots\nYear dots · Warm gray\nMonthly calendar\nDate countdown\nCodex companion\nClaude companion",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1089,
+    "zh": "一月",
+    "en": "January",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1090,
+    "zh": "二月",
+    "en": "February",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1091,
+    "zh": "三月",
+    "en": "March",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1092,
+    "zh": "四月",
+    "en": "April",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1093,
+    "zh": "五月",
+    "en": "May",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1094,
+    "zh": "六月",
+    "en": "June",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1095,
+    "zh": "七月",
+    "en": "July",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1096,
+    "zh": "八月",
+    "en": "August",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1097,
+    "zh": "九月",
+    "en": "September",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1098,
+    "zh": "十月",
+    "en": "October",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1099,
+    "zh": "十一月",
+    "en": "November",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1100,
+    "zh": "十二月",
+    "en": "December",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1101,
+    "zh": "待命",
+    "en": "Ready",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1102,
+    "zh": "工作中",
+    "en": "Working",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1103,
+    "zh": "等你确认",
+    "en": "Awaiting approval",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1104,
+    "zh": "等你回答",
+    "en": "Awaiting answer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1105,
+    "zh": "等你处理",
+    "en": "Action needed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1106,
+    "zh": "已完成",
+    "en": "Completed",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1107,
+    "zh": "任务受阻",
+    "en": "Task blocked",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1108,
+    "zh": "Codex 未运行",
+    "en": "Codex not running",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1109,
+    "zh": "状态未知",
+    "en": "Status unknown",
+    "ownership": "device-ui"
+  }
+]

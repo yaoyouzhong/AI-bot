@@ -1,0 +1,225 @@
+{
+  "kind": "TAB5 device language development candidate",
+  "capacityDependency": "c5e3d4a62a40f115017427871fedc3f151cee8c4",
+  "baselineArchiveSha256": "e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3",
+  "applicationBytes": 7141152,
+  "applicationSha256": "777bd58d60bf3059d062c6f1280314687528d3099595d5e9e1e1248350f6df6d",
+  "otaSlotBytes": 7208960,
+  "minimumOtaFreeBytes": 65536,
+  "otaFreeBytes": 67808,
+  "aboveMinimumBytes": 2272,
+  "growthFromCapacityOnlyBytes": 27040,
+  "unchangedOriginalFiles": 1007,
+  "changedOriginalFiles": [
+    "firmware/main/CMakeLists.txt",
+    "firmware/main/tab5_pinyin_dict.inc",
+    "firmware/main/tab5_ui_outline.zlib",
+    "firmware/main/ui.c",
+    "firmware/main/ui_agenda.h",
+    "firmware/main/ui_agenda_editor.h",
+    "firmware/main/ui_agenda_time_picker.h",
+    "firmware/main/ui_agenda_voice.h",
+    "firmware/main/ui_calendar.h",
+    "firmware/main/ui_claude_companion.h",
+    "firmware/main/ui_claude_reader.h",
+    "firmware/main/ui_clock_countdown.h",
+    "firmware/main/ui_clock_faces.h",
+    "firmware/main/ui_codex_companion.h",
+    "firmware/main/ui_computer.h",
+    "firmware/main/ui_dashboard.h",
+    "firmware/main/ui_date_countdown.h",
+    "firmware/main/ui_date_picker.h",
+    "firmware/main/ui_date_voice.h",
+    "firmware/main/ui_gallery_reader.h",
+    "firmware/main/ui_gallery_saver.h",
+    "firmware/main/ui_markets.h",
+    "firmware/main/ui_monthly_saver.h",
+    "firmware/main/ui_photos.h",
+    "firmware/main/ui_prefs.c",
+    "firmware/main/ui_prefs.h",
+    "firmware/main/ui_quick_console.h",
+    "firmware/main/ui_runtime_health.h",
+    "firmware/main/ui_saver.h",
+    "firmware/main/ui_session_notifications.h",
+    "firmware/main/ui_session_source.h",
+    "firmware/main/ui_session_unread.h",
+    "firmware/main/ui_style.h",
+    "firmware/main/ui_unlock.h",
+    "firmware/main/ui_visuals.h",
+    "firmware/main/ui_weather.h",
+    "tests/ui-preview/CMakeLists.txt",
+    "tests/ui-preview/preview.c",
+    "tests/ui-preview/ui_preview_stubs.h"
+  ],
+  "sourceInputDigest": "388e3ae3f453792cf0afc93bdfc1f74a608c7886023174b926458d6244ac10b6",
+  "fontRawBytes": 2401188,
+  "fontRawSha256": "e8490e7da8dad53702d70b26dd693bd44766648c9c119aad0cad90778008a3a4",
+  "pinyinRawBytes": 1293559,
+  "pinyinRawSha256": "f857f7ccdf1aa5da59d69859b37d25bb26b9b1763e46bb7f5f82cf5e2d99d93d",
+  "protocolAndAssetFilesUnchanged": true,
+  "partitionsUnchanged": true,
+  "deviceOperationPerformed": false,
+  "devicePerformanceVerified": false,
+  "signed": false,
+  "released": false,
+  "catalog": {
+    "entries": 1110,
+    "englishRawBytes": 25381,
+    "englishCompressedBytes": 8974,
+    "rawSha256": "88f0e5348f1f1bcae02f0ddfcef53651552a7674335cb049bed4a5bf2324027b",
+    "packedSha256": "57cb809cde3bdbdbbe3d3c2fc69d678ad5d9a49fc0558bac77704b6121783e8d"
+  },
+  "targetMemory": {
+    "candidate": {
+      "sections": {
+        ".rtc.text": 104,
+        ".rtc.force_fast": 28,
+        ".rtc.data": 16,
+        ".rtc_noinit": 716,
+        ".rtc_reserved": 24,
+        ".tcm.text": 44,
+        ".tcm.data": 60,
+        ".iram0.text": 94860,
+        ".iram0.text_end": 116,
+        ".dram0.data": 47817,
+        ".noinit": 3,
+        ".flash.text": 1909472,
+        ".flash_rodata_dummy": 1966080,
+        ".flash.appdesc": 256,
+        ".flash.rodata": 5088216,
+        ".flash.init_array": 256,
+        ".flash.tdata": 8,
+        ".ext_ram.dummy": 23040,
+        ".dram0.bss": 33400,
+        ".dram1.bss": 104236,
+        ".dram0.heap_start_low": 8,
+        ".dram1.heap_start_high": 4
+      },
+      "types": {
+        "tinfl_decompressor": 10992,
+        "ui_locale_pointer": 8,
+        "ui_locale_state": 12,
+        "ui_locale_binding": 24,
+        "ui_locale_ui_state": 520,
+        "ui_voice_workspace": 34916
+      },
+      "uniqueResourceSymbolAddresses": 1110
+    },
+    "capacity": {
+      "sections": {
+        ".flash.text": 1898336,
+        ".flash.rodata": 5072320
+      },
+      "types": {
+        "tinfl_decompressor": 10992,
+        "ui_voice_workspace": 34372
+      }
+    }
+  },
+  "nativeCoreTests": {
+    "streamMutations": 1000,
+    "coldAllocations": 3,
+    "coldDecodeCalls": 1,
+    "warmDecodeCalls": 0,
+    "unknownStoredValues": 254,
+    "preferenceFailureClasses": [
+      "open",
+      "set",
+      "commit",
+      "readback"
+    ]
+  },
+  "nativeUiTests": {
+    "switchAttempts": 206,
+    "userTextAndCursorPreserved": true,
+    "dropdownIndexPreserved": true,
+    "otherDisplayPreferencesPreserved": true,
+    "controlRequests": 0,
+    "cachePixelsEqualUncached": true,
+    "englishColdStartAndRotation0And180": true,
+    "offlineLunarMidnightMonthRollover": true,
+    "birthdayNoticeActionIndependentOfEllipsis": true
+  },
+  "hardwareVerified": false,
+  "legacyFocusedRegression": [
+    {
+      "case": "CLOUD_ACTIVITY",
+      "exit": 0
+    },
+    {
+      "case": "CLOCK",
+      "exit": 0
+    },
+    {
+      "case": "QUOTA_NAV",
+      "exit": 0
+    },
+    {
+      "case": "APPS_NAV",
+      "exit": 0
+    },
+    {
+      "case": "ORIENTATION",
+      "exit": 0
+    },
+    {
+      "case": "NETWORK_LAYOUT",
+      "exit": 0
+    },
+    {
+      "case": "HOST_UNLOCK",
+      "exit": 0
+    },
+    {
+      "case": "WORKSPACE_CONTROLS",
+      "exit": 0
+    },
+    {
+      "case": "REPLY_OPEN_STATE",
+      "exit": 0
+    },
+    {
+      "case": "VOICE_SOURCE",
+      "exit": 0
+    },
+    {
+      "case": "VOICE_START",
+      "exit": 0
+    },
+    {
+      "case": "PHOTO_TRANSITION",
+      "exit": 0
+    },
+    {
+      "case": "OTA_CONFIRM",
+      "exit": 0
+    },
+    {
+      "case": "OTA_DRAFT_RECOVERY",
+      "exit": 0
+    },
+    {
+      "case": "MONITOR_NOTICE",
+      "exit": -6,
+      "baselineExit": -6
+    },
+    {
+      "case": "CALENDAR_LABEL",
+      "exit": 0
+    },
+    {
+      "case": "COUNTDOWN",
+      "exit": 0
+    }
+  ],
+  "targetDirectStackFramesBytes": {
+    "locale_record_format": 96,
+    "ui_text_fmt": 592,
+    "locale_fitted_font": 96,
+    "locale_refresh": 48,
+    "display_language_action": 64,
+    "clock_music": 848,
+    "ui_start": 1328,
+    "ui_locale_init": 64
+  }
+}
