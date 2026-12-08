@@ -259,7 +259,7 @@ final class MacUnlockConnectionWindow: NSWindowController, NSWindowDelegate {
                 try probe.begin(); try probe.waitForInputSource(isCancelled:{ !attempt.isCurrent(id) })
                 DispatchQueue.main.async { [weak self] in
                     guard attempt.isCurrent(id) else { return }
-                    self?UiText.set(.status,UiText.text("unlock.test.self_sample"))
+                    if let self { UiText.set(self.status,UiText.text("unlock.test.self_sample")) }
                 }
                 let deadline = ProcessInfo.processInfo.systemUptime+20
                 while true {
