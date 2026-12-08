@@ -19,6 +19,7 @@ enum MacUiLanguageValidation {
         let registry = MacDeviceRegistry(directory: root); try registry.add("tab5")
         let center = MacTab5Window(service: service, usb: usb, registry: registry, uiDefaults: defaults)
         guard let window = center.window, let content = window.contentView else { throw MacTab5LocalError.invalid("Device center window missing") }
+        window.appearance = NSAppearance(named: .aqua)
         defer { window.close() }
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
         guard let pages = descendants(content).compactMap({ $0 as? NSTabView }).first,
@@ -42,11 +43,7 @@ enum MacUiLanguageValidation {
         guard editor.hasUnsavedChanges else { throw MacTab5LocalError.invalid("Real birthday editor did not track its draft") }
         let menu = MacDeviceCenterMenu.build(devices: [], deviceAction: { _, _ in }, common: { _ in })
         func capture(_ name: String) throws {
-            content.layoutSubtreeIfNeeded(); content.displayIfNeeded()
-            guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { throw MacTab5LocalError.invalid("Device center bitmap allocation failed") }
-            content.cacheDisplay(in: content.bounds, to: bitmap)
-            guard let data = bitmap.representation(using: .png, properties: [:]) else { throw MacTab5LocalError.invalid("Device center PNG encoding failed") }
-            try data.write(to: output.appendingPathComponent(name + ".png"))
+            try MacTab5UIValidation.render(content, to: output.appendingPathComponent(name + ".png"))
         }
         try capture("zh-device-center")
         language.selector.selectItem(at: 1); language.selector.sendAction(language.selector.action, to: language.selector.target)
