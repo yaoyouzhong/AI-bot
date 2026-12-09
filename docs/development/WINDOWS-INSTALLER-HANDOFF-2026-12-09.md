@@ -2,7 +2,7 @@
 
 - 来源：Cloud，`codex-cloud-aibot`；独立分支 `codex/windows-overlay-upgrade`，基于正式 main `b96952a759d391d0c42a8f51af935c02a9536b81`。
 - 终点：独立 PR、Cloud 可运行回归、Windows CI、Windows Work 最小验收清单。没有安装到用户设备、合入、标签或发布授权。
-- 原事项证据：`AI-bot-v1.0.53-Windows-three-upgrades-and-installer-evidence.zip`，Library ID `libfile_fde3_f-ddca4b42e2908191961ddc466087a2b7_e7441d288f20819193e3827b6d2324cb`，15261 字节，SHA-256 `26fdc58cd0bda6fe0d30f221e283181f175ec268e1e3a5ac3de3698025d1fe3a`。读取了原交接、旧运行库路径/哈希、安装结果及脱敏日志。首次 DLL 占用的实际持有者仍未知；不归因为托盘或守护进程。
+- 原事项证据：`AI-bot-v1.0.53-Windows-three-upgrades-and-installer-evidence.zip`，15261 字节，SHA-256 `26fdc58cd0bda6fe0d30f221e283181f175ec268e1e3a5ac3de3698025d1fe3a`。读取了原交接、旧运行库路径/哈希、安装结果及脱敏日志。首次 DLL 占用的实际持有者仍未知；不归因为托盘或守护进程。
 
 ## 用户行为与实现
 

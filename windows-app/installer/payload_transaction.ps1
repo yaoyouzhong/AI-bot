@@ -31,7 +31,15 @@ function Read-PayloadInventory([string]$Path) {
     }
     return $files
 }
-function Get-PayloadHash([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Get-PayloadHash([string]$Path) {
+    # Use the framework directly: a nested Windows PowerShell can inherit a
+    # PowerShell 7 module path in which the Get-FileHash script is unavailable.
+    $stream=[IO.File]::OpenRead($Path); $sha=$null
+    try {
+        $sha=[Security.Cryptography.SHA256]::Create()
+        return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant()
+    } finally { if ($sha) { $sha.Dispose() }; $stream.Dispose() }
+}
 function Test-RetiredProgramFile([string]$Name) {
     # Deliberately exclude Assets, galleries, settings, notices and unknown trees.
     return $Name -match '^(?i:runtimes|LoginHelper)/' -or
@@ -308,7 +316,17 @@ try {
                 $key=[Microsoft.Win32.Registry]::LocalMachine.CreateSubKey($keyName)
                 try {
                     foreach ($name in $key.GetValueNames()) { if (!$plan.Registry.ContainsKey($name)) { $key.DeleteValue($name) } }
-                    foreach ($name in $plan.Registry.Keys) { $entry=$plan.Registry[$name]; $key.SetValue($name,$entry.Value,[Microsoft.Win32.RegistryValueKind]$entry.Kind) }
+                    foreach ($name in $plan.Registry.Keys) {
+                        $entry=$plan.Registry[$name]; $value=$entry.Value
+                        switch ([int]$entry.Kind) {
+                            4 { $value=[int]$value }
+                            11 { $value=[long]$value }
+                            3 { $value=[byte[]]$value }
+                            -1 { $value=[byte[]]$value }
+                            7 { $value=[string[]]$value }
+                        }
+                        $key.SetValue($name,$value,[Microsoft.Win32.RegistryValueKind]$entry.Kind)
+                    }
                 } finally { $key.Dispose() }
             } else { [Microsoft.Win32.Registry]::LocalMachine.DeleteSubKeyTree($keyName,$false) }
             foreach ($entry in $plan.Shortcuts) {
