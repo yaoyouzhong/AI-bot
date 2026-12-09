@@ -20,10 +20,15 @@ entry belongs to this delivery. Existing curated collections are reused.
 - Accepted integration baseline: `32e6b386a10fe736c1b9622b4def746ecec66af0`.
 - The preparation commit changes component versions, matching changelogs and
   release-only tooling. It does not change application UI or device behavior.
-- The independent Mac memory change `639eec03` is excluded. Do not package,
-  sign or install Mac while its independent monitoring is active. Monitoring
-  ends no earlier than 2026-12-09 07:12:43 UTC (15:12:43 Beijing); elapsed time
-  does not establish success. Await the actual result and integration decision.
+- The version-preparation baseline is `e93981fcb9f6158e0835d37c8b64c8d13e25c375`.
+  This integration adds only the production RPC and matching tests from
+  `639eec03ab890fe9425812104830225c6c6ea695`, plus source handoff/notes.
+  The independent investigation and its original commit are retained.
+- The early monitoring check reported by the coordinator remains above the
+  agreed 10 MiB/h gate. Keep Mac formal packaging, signing and installation
+  paused. The user waived waiting for the full two-hour window; this does not
+  turn a failed early check into approval. Await an explicit subsequent
+  decision, not a timer.
 - Windows packaging may proceed independently. The release-specific entry is
   `powershell -NoProfile -File scripts/package_windows_version_candidate.ps1
   -OutputDirectory <new-task-output>`. It refuses Windows code, installer,
@@ -57,10 +62,18 @@ only new version/package/resource and capacity checks apply now. TAB5's new R4
 OTA progress wording lacks a physical capture; do not replay an upgrade solely
 to create one. Windows TAB5 device page retains reachable vertical scrolling.
 
-The final Mac memory decision may change bridge source identity. Preserve raw
-packages and exact source stamps; compare component inputs before deciding
-reuse. The existing shared desktop assembly requires matching source SHAs:
-never rewrite stamps or bypass this gate to combine different bridge sources.
+This Mac-only integration changes bridge source identity. Preserve all existing
+raw packages and their original e93981f source stamps. Tracked Windows build
+inputs remain equal, but generated Git revision metadata and the combined
+source archive are not established byte-identical. The existing shared desktop
+assembly requires matching source SHAs: an e93981f Windows package cannot be
+restamped to combine with a later Mac package. Build the Windows candidate from
+the final shared source when that source is frozen; reuse its accepted UI tests.
+
+ESP8266 and TAB5 source/build/package inputs are unchanged. Their existing raw
+packages stay attached to their actual e93981f component source. The product's
+per-component promotion plan supports separate component source SHAs; this
+requires no firmware rebuild and does not relax the shared desktop gate.
 
 No merge to main, Release/draft creation, release tag, upload, published update
 index change or formal publication is authorized by this preparation step.
