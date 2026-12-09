@@ -5,6 +5,8 @@
 <!-- downloads:start -->
 ### 程序与固件
 
+[Gitee 最新程序与固件下载](https://gitee.com/yaoyouzhong/ai-bot/releases)
+
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
 | Windows 桥接 · Windows 10/11 x64 | 0.6.44 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-bridge-v0.6.44-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/SHA256SUMS.txt) |

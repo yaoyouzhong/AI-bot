@@ -5,6 +5,8 @@
 <!-- downloads:start -->
 ### Apps and firmware
 
+[Latest app and firmware downloads on Gitee](https://gitee.com/yaoyouzhong/ai-bot/releases)
+
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
 | Windows bridge · Windows 10/11 x64 | 0.6.44 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-bridge-v0.6.44-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/SHA256SUMS.txt) |

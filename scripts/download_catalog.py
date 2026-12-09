@@ -381,7 +381,9 @@ def block(data, language):
     app_title, gallery_title = ("程序与固件", "名画与书法") if language == "zh" else ("Apps and firmware", "Painting and calligraphy")
     apps = "\n".join(rows[:7])
     gallery = "\n".join(rows[:2] + rows[7:])
-    return f"{START}\n### {app_title}\n\n{apps}\n\n### {gallery_title}\n\n{gallery}\n\n{guidance(language)}\n{END}"
+    gitee_label = "Gitee 最新程序与固件下载" if language == "zh" else "Latest app and firmware downloads on Gitee"
+    gitee = f"[{gitee_label}](https://gitee.com/yaoyouzhong/ai-bot/releases)"
+    return f"{START}\n### {app_title}\n\n{gitee}\n\n{apps}\n\n### {gallery_title}\n\n{gallery}\n\n{guidance(language)}\n{END}"
 
 
 def sync(data, check=False):
