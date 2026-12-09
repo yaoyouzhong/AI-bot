@@ -54,5 +54,11 @@ try {
         $null=New-Item -ItemType SymbolicLink -Path (Join-Path $root 'link') -Target $work
         Must-Fail { Resolve-PayloadPath $root 'link/outside' } 'Link traversal accepted'; $checks++
     }
+    if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+        $outside=Join-Path $work 'outside'; $null=New-Item -ItemType Directory $outside
+        $link=Join-Path $root 'junction'; $null=New-Item -ItemType Junction -Path $link -Target $outside
+        Must-Fail { Resolve-PayloadPath $root 'junction/file' } 'Windows junction traversal accepted'; $checks++
+        [IO.Directory]::Delete($link,$false)
+    }
     Write-Output "INSTALLER_TRANSACTION_CORE_OK checks=$checks; real bytes, rollback, old and already-overlaid migration, user/unknown preservation, tamper and path rejection"
 } finally { Remove-Item -LiteralPath $work -Recurse -Force }

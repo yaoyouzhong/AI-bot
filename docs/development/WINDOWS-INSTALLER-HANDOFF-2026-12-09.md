@@ -26,8 +26,8 @@
 
 ## 自动验证与证据边界
 
-- `scripts/test_installer_transaction.ps1`：Cloud PowerShell 7 实际文件回归，29 项；覆盖真实旧字节恢复、旧清单迁移、旧清单已被覆盖的兼容迁移、独立修改拒绝、未知同名目标拒绝、用户/图库/未知文件保留、路径/重复清单拒绝、幂等恢复。Windows CI 另用系统 Windows PowerShell 5.1 执行 28 项（没有 Linux 符号链接夹具）；不将本端符号链接检查冒充 Windows 原生链接验收。
-- `scripts/test_installer_upgrade.py`：仅允许全新、一次性 Windows Actions runner，从正式 `setup.iss` 编译实际 Setup 并安装；真实句柄锁阻止覆盖、非零子码 17 触发恢复、旧字节/FILES/卸载元数据恢复、成功清理旧库、用户数据保留。先使用明确标注的子入口夹具验证精确退出码，再用当前源码实际 Windows 发布程序分别测试错误哈希、未知 payload、任务冲突、任务时限导致的真实启动早退（恢复原 XML/DACL/禁用登录选择）、正常任务注册及托盘就绪。WebView 检测标记仅避免运行依赖安装器；不连接物理设备。这些结果不能冒充后文的真实旧正式包或实机设备验收。
+- `scripts/test_installer_transaction.ps1`：Cloud PowerShell 7 实际文件回归，29 项；覆盖真实旧字节恢复、旧清单迁移、旧清单已被覆盖的兼容迁移、独立修改拒绝、未知同名目标拒绝、用户/图库/未知文件保留、路径/重复清单拒绝、幂等恢复。Windows CI 另用系统 Windows PowerShell 5.1 执行：Linux 符号链接夹具由真实 Windows Junction 夹具替代，仍为 29 项；两端结果分别记录。
+- `scripts/test_installer_upgrade.py`：仅允许全新、一次性 Windows Actions runner，从正式 `setup.iss` 编译实际 Setup 并安装；真实句柄锁有界阻止覆盖/暂时解除后继续、非零子码 17 触发恢复、旧字节/FILES/卸载元数据恢复、成功清理旧库、用户数据保留（含真实 Roaming AppData 设置、设备清单和用户图库夹具）。先使用明确标注的子入口夹具验证精确退出码，再用当前源码实际 Windows 发布程序分别测试错误哈希、未知 payload、任务冲突、任务时限导致的真实启动早退（恢复原 XML/DACL/禁用登录选择）、正常任务注册及托盘就绪。WebView 检测标记仅避免运行依赖安装器；不连接物理设备。这些结果不能冒充后文的真实旧正式包或实机设备验收。
 - Windows CI 继续执行原生 build、`--status-once`、公共回归及中英安装器渲染。Cloud 交叉编译的结果不替代这些原生检查。
 - 脱敏 ZIP、正式旧包、个人数据和候选二进制均不进入源码 PR。
 

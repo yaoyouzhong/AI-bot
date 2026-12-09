@@ -86,6 +86,26 @@ if ([InstallerCompilerProbe]::Value() -ne 1) {throw 'Compiler probe failed'}
 ''')
             run(['powershell', '-NoProfile', '-File', probe])
             run(['powershell', '-NoProfile', '-File', ROOT / 'windows-app/installer/prepare_machine_directory.ps1'])
+            profile = Path(os.environ['APPDATA']) / 'AI-bot'
+            profile.mkdir(exist_ok=True)
+            settings = profile / 'settings.json'
+            devices = profile / 'devices.json'
+            if settings.exists() or devices.exists():
+                raise RuntimeError('Existing desktop profile retained; refusing fixture overwrite')
+            settings_values = {'ui_language': 'en', 'weather_auto_location': 'false', 'display_mode': 'auto'}
+            settings.write_text(json.dumps(settings_values), encoding='utf-8')
+            devices.write_text(json.dumps({'Version': 1, 'MigrationComplete': True, 'LegacyDecisionPending': False, 'DesktopQuotaHistory': False, 'Devices': []}), encoding='utf-8')
+            devices_hash = digest(devices)
+            saved_gallery = profile / 'fixture-user-gallery' / 'image.jpg'
+            saved_gallery.parent.mkdir()
+            saved_gallery.write_bytes(b'actual profile user gallery fixture')
+            saved_gallery_hash = digest(saved_gallery)
+
+            def user_data_preserved():
+                current = json.loads(settings.read_text(encoding='utf-8-sig'))
+                assert all(current.get(key) == value for key, value in settings_values.items())
+                assert digest(devices) == devices_hash and digest(saved_gallery) == saved_gallery_hash
+
             old = {}
             for name in ['AIBotBridge.exe', 'AIBotBridge.dll', 'AIBotBridge.deps.json', 'AIBotBridge.runtimeconfig.json', 'LICENSE', 'runtimes/unix/lib/net8.0/retired.dll']:
                 path = APP / name
@@ -114,6 +134,7 @@ Get-ChildItem -LiteralPath $Root -Force -Recurse | ForEach-Object {$acl=$_.GetAc
                 log = work / (label + '.log')
                 completed = subprocess.run([str(setup), '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/AIBOTUPDATE=1', f'/LOG={log}'], timeout=180)
                 assert (completed.returncode != 0 if expected is None else completed.returncode == expected), (label, completed.returncode, log.read_text(encoding='utf-8-sig', errors='replace')[-12000:])
+                user_data_preserved()
                 checks.append(label)
 
             # A real Windows file handle holds a replaced DLL after the tray
@@ -275,6 +296,7 @@ else {
                 install('real-product-registration-and-ready-tray', 0)
                 assert digest(APP / 'AIBotBridge.dll') == digest(real_stage / 'AIBotBridge.dll')
                 assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg']
+                user_data_preserved()
                 run([APP / 'AIBotBridge.exe', '--exit'])
                 wait_script = work / 'wait-exit.ps1'
                 wait_script.write_text(r'''param($Root,$Helper)

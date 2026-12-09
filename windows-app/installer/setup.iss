@@ -240,7 +240,7 @@ begin
     Args := Args + ' -InstalledUninstaller "' + InstalledUninstaller + '"';
   Code := 1;
   Result := ExecAndLogOutput(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
-    Args, '', SW_HIDE, ewWaitUntilTerminated, Code, nil) and (Code = 0);
+    Args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code, nil) and (Code = 0);
   Log('Installer transaction stage=' + Mode + ' exit=' + IntToStr(Code));
 end;
 

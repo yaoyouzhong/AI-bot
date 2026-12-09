@@ -1,6 +1,6 @@
 {
   "base": "f12e7a05c08f8fd89b6b0dbeb99530a61a84e0fc",
-  "installerCodeSHA256": "97aad0f20792f43b82e0fbaf6e7e481933587038062a2b107f1ba9f3e2e81055",
+  "installerCodeSHA256": "7eccb904bb959d0b7cf1e95f0c63a36a9bea03e1d611418642ae59c6dcc0bd4d",
   "shutdownCodeSHA256": "7b982fadb563d8fea8e0e84a4fd1235af051acbe75f53a94b9b769355bcca87a",
   "setupSections": {
     "Setup": "AppId={{8B24B155-4218-4B40-AD4A-6185901D351B}\nAppName=AI-bot\nAppVersion={#AppVersion}\nAppPublisher=AI-bot contributors\nDefaultDirName={commonpf64}\\AI-bot\nUsePreviousAppDir=no\nDisableDirPage=yes\nDefaultGroupName=AI-bot\nPrivilegesRequired=admin\n; /CURRENTUSER is used only for non-installing compiler diagnostics.\nPrivilegesRequiredOverridesAllowed=commandline\nArchitecturesAllowed=x64compatible\nArchitecturesInstallIn64BitMode=x64compatible\nMinVersion=10.0.19041\nOutputDir={#OutputDirPath}\nOutputBaseFilename=AI-bot-bridge-v{#AppVersion}-windows-x64-setup\nCompression=lzma2\nSolidCompression=yes\nWizardStyle=modern\nDisableProgramGroupPage=yes\nDisableWelcomePage=no\nLicenseFile={#StageDir}\\LICENSE\nUninstallDisplayIcon={app}\\AIBotBridge.exe\nSetupIconFile=..\\AIBotBridge\\Assets\\app-icon.ico\nCloseApplications=no\nRestartApplications=no\nSetupLogging=yes\nSetupMutex=Global\\AI-bot.MachineInstaller\nUninstallable=yes",
