@@ -106,6 +106,11 @@ internal static class BridgeSettingsLayoutSelfTest
             int actualDpi=form.DeviceDpi;
             float scale=(float)desiredDpi/actualDpi;
             bool manualScaleApplied=Math.Abs(scale-1f)>.0001f;
+            bool nativeFieldChecksRun=actualDpi==desiredDpi&&!manualScaleApplied;
+            string modelLimitations=nativeFieldChecksRun
+                ?"Native 168-DPI field geometry: strict simultaneous visibility and no-scroll checks enabled; normal installed-host verification remains separate."
+                :"Synthetic font/tree scaling is not equivalent to production native 168-DPI layout; it does not prove simultaneous field visibility or absence of vertical scrolling.";
+            Console.WriteLine($"BRIDGE_SETTINGS_FIELD_SCOPE actualDpi={actualDpi} desiredDpi={desiredDpi} modelScale={scale:0.00} nativeFieldChecksRun={nativeFieldChecksRun}; {modelLimitations}");
             if(manualScaleApplied) {
                 var fonts=Descendants(form).Append(form).Select(c=>(Control:c,Font:c.Font)).ToArray();
                 form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));
@@ -116,6 +121,20 @@ internal static class BridgeSettingsLayoutSelfTest
             var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
             var viewport=(FlowLayoutPanel)startup.Parent!;
             var about=Descendants(viewport).OfType<DeviceActionButton>().Single(c=>c.Text==UiText.Get("desktop.about"));
+            var phraseMeasurements=new List<object>();
+            if(language=="en") {
+                foreach(var phrase in new[]{
+                    (Title:"desktop.microphone_permission",Detail:"desktop.check_and_repair_voice_permissions",Original:"Check and repair voice permissions"),
+                    (Title:"desktop.notifications",Detail:"desktop.quiet_hours_and_notification_history",Original:"Quiet hours and notification history"),
+                    (Title:"desktop.about",Detail:"desktop.version_licenses_and_project_information",Original:"Version, licenses and project information")}) {
+                    var card=Descendants(viewport).OfType<DeviceActionButton>().Single(c=>c.Text==UiText.Get(phrase.Title));
+                    string current=UiText.Get(phrase.Detail);
+                    int originalWidth=TextRenderer.MeasureText(phrase.Original,card.Font).Width;
+                    int currentWidth=TextRenderer.MeasureText(current,card.Font).Width;
+                    phraseMeasurements.Add(new{key=phrase.Detail,original=phrase.Original,current,originalWidth,currentWidth});
+                    Check(currentWidth<originalWidth,"Reviewed English detail did not become narrower: "+phrase.Detail);
+                }
+            }
             await ResizeClient(new(1180,660));Capture("idle");
             Check(!feedback.Visible&&feedback.Text=="","Field idle feedback is not collapsed");
             Check(!viewport.HorizontalScroll.Visible,"Field-sized settings require horizontal scrolling");
@@ -142,8 +161,12 @@ internal static class BridgeSettingsLayoutSelfTest
 
             void CheckIdleCards(string state) {
                 var cards=Descendants(viewport).OfType<DeviceActionButton>().ToArray();
-                Check(cards.Length==7&&cards.All(card=>VisibleIn(viewport,card)),state+" field hides a settings card");
-                Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,state+" idle field requires scrolling");
+                Check(cards.Length==7,state+" field is missing a settings card");
+                Check(!viewport.HorizontalScroll.Visible,state+" idle field requires horizontal scrolling");
+                if(nativeFieldChecksRun) {
+                    Check(cards.All(card=>VisibleIn(viewport,card)),state+" native168 field hides a settings card");
+                    Check(!viewport.VerticalScroll.Visible,state+" native168 idle field requires vertical scrolling");
+                }
                 foreach(var card in cards)Check(card.Width>=card.PreferredCardWidth,state+" field truncates card title or description: "+card.Text);
             }
             async Task ResizeClient(Size target) {
@@ -157,7 +180,7 @@ internal static class BridgeSettingsLayoutSelfTest
                 using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,file));
                 var content=Descendants(viewport).Where(c=>c.Visible&&c is Label or CheckBox or ComboBox or DeviceActionButton).ToArray();
                 int lastControlBottom=content.Max(c=>viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle)).Bottom);
-                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,originalMinimumOuter,modeledMinimumOuter,fieldMinimumTrackingClamped=geometry.ClampMinimumToMaximum,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),cards=Descendants(viewport).OfType<DeviceActionButton>().Select(c=>new{c.Text,c.AccessibleDescription,c.Width,c.PreferredCardWidth,bounds=viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))}).ToArray(),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
+                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,nativeFieldChecksRun,modelLimitations,phraseMeasurements=phraseMeasurements.ToArray(),originalMinimumOuter,modeledMinimumOuter,fieldMinimumTrackingClamped=geometry.ClampMinimumToMaximum,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),cards=Descendants(viewport).OfType<DeviceActionButton>().Select(c=>new{c.Text,c.AccessibleDescription,c.Width,c.PreferredCardWidth,bounds=viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))}).ToArray(),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
             }
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-field-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
         Console.WriteLine("BRIDGE_SETTINGS_FIELD_LAYOUT_OK physical1180x660 desiredDpi168 actualDpi-relative model idle/error/About; native geometry and trailing blank recorded; expanded recovery; no business actions");
