@@ -1,4 +1,8 @@
 #pragma once
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+#endif
 // Derived display projections only. Snapshot fields, provider values, IDs and
 // original names remain untouched and continue to drive icons and controls.
 static const char *locale_companion_label(codex_companion_state state) {
@@ -40,3 +44,7 @@ static void locale_clock_calendar(int year,int month,int day,const char **lunar,
     if(next_day>=0){snprintf(term_text,term_size,"%s · %d days",next,next_day-serial);*term=term_text;}
     else *term=UI_L(585);
 }
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif
