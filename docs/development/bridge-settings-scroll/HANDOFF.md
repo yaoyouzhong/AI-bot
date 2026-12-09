@@ -1,0 +1,21 @@
+# Windows 桥接设置页增量交接
+
+原候选 `b66b349eb3abb8daab257a90c3fd211756bdf3ca` 保持原样，改动在独立分支，由协调端合入统一修复候选后交 Windows Work。Mac正式包资源修复由协调端处理；本提交没有 Mac、固件、协议、版本或安装行为修改。
+
+实现：开机启动空/等待反馈隐藏并释放自动行高；成功/失败按原颜色显示，长反馈限制为卡片内宽自动换行；刷新清空时替换旧语言绑定，避免下一次语言切换把过期反馈重新显示。原滚动区域、卡片列数和操作顺序保留。
+
+云端实际检查：`git diff --check` 通过；专用workflow的 YAML、仅目标分支/Windows路径触发、固定action摘要、定向入口及无全量自测静态核对通过。云端没有 .NET SDK/Windows桌面，未编译、未运行 WinForms、未检查实际渲染图；这些不能记为通过。
+
+集成后专用 `.github/workflows/windows-bridge-layout.yml` 只执行 Release build、`--status-once`、`--self-test-bridge-settings <output>`，保留未签名开发publish原件、BUILD-IDENTITY、布局PNG及几何JSON，不执行安装/签名/全量常规测试。原始来源SHA从实际集成提交生成，不能沿用本中间提交SHA代表最终包。
+
+Windows增量验收：从最终集成SHA构建/核对开发产物，仅运行：
+
+```powershell
+dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
+dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
+dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-bridge-settings artifacts/bridge-settings-layout/ui
+```
+
+入口调用 `AppPaths.BeginPublicSelfTest`，异常转非零退出，使用实际 DeviceCenterForm 和离线回调。既有开机启动状态回归复用，状态大窗等无关检查不执行。新增图覆盖中英、正常1180×660逻辑客户区/最小尺寸、合成175%字体与几何、长错误换行和滚动访问、关于卡片访问、放大后无滚动、语言切换控件身份及零业务动作。JSON明确记录实际 `DeviceDpi` 与独立 `syntheticScale`，合成结果不替代真实175%验收。
+
+真实Windows Work仅补本次入口：核对用户实际175%工作区和窗口尺寸，中英文正常窗口不留空回执行；小窗口/工作区实际不足时允许滚动，关于和错误完整可达；放大恢复；离线回执图无裁切。若正常工作区仍需滚动，回报实际几何，不能用隐藏滚动条或扩列掩盖。无需重做旧普通功能、安装、权限或设备检查。实机截图与CI截图均需视觉核查后再声称布局验收通过。

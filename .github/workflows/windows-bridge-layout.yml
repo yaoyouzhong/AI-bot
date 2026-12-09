@@ -1,0 +1,61 @@
+name: Windows bridge settings layout
+
+on:
+  push:
+    branches: [codex/unified-desktop-final-fixes]
+    paths:
+      - 'windows-app/**'
+      - '.github/workflows/windows-bridge-layout.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-bridge-layout-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  settings-layout:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Record source and environment
+        run: |
+          New-Item -ItemType Directory -Force artifacts/bridge-settings-layout | Out-Null
+          git rev-parse HEAD | Set-Content artifacts/bridge-settings-layout/SOURCE_SHA.txt
+          dotnet --info | Out-File artifacts/bridge-settings-layout/environment.txt
+      - name: Build Windows bridge
+        run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
+      - name: Validate read-only status entry point
+        run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
+      - name: Validate only offline startup and settings layouts
+        run: |
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-bridge-settings artifacts/bridge-settings-layout/ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/layout.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain unsigned development build
+        run: |
+          dotnet publish windows-app/AIBotBridge/AIBotBridge.csproj -c Release --no-restore --self-contained false -o artifacts/unified-native/windows-publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/unified-language/retain_native_products.py windows artifacts/bridge-settings-layout/native-products
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path artifacts/bridge-settings-layout/native-products/* -DestinationPath artifacts/bridge-settings-layout/windows-development-products.zip
+      - name: Preserve build identity, original products and layout evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-bridge-settings-${{ github.sha }}
+          path: artifacts/bridge-settings-layout
+          if-no-files-found: error
+          retention-days: 14

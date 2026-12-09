@@ -1,0 +1,83 @@
+using System.Text.Json;
+namespace AIBotBridge;
+
+// Exercise the actual settings page with offline delegates. No startup registration,
+// account, device, permission, installation or daily-profile action is invoked.
+internal static class BridgeSettingsLayoutSelfTest
+{
+    internal static async Task RunAsync(string directory)
+    {
+        string original=UiText.Language;var records=new List<object>();
+        try {
+            foreach(string language in new[]{"zh-CN","en"})foreach(float scale in new[]{1f,1.75f}) {
+                UiText.Apply(language);bool enabled=false;int actions=0,writes=0;
+                string diagnostic=language=="en"
+                    ?"Offline demonstration: Windows could not save this setting. Check the configured startup location and try again. No system changes were attempted. "
+                    :"离线演示：系统无法保存设置，请检查开机启动位置后重试。本测试未尝试修改系统设置。";
+                var store=new DeviceRegistryStore(Path.Combine(directory,$"layout-{language}-{scale:0.00}-devices.json"));store.Migrate(null,false,false);
+                using var form=new DeviceCenterForm(store,_=>new(false,"离线","",""),(_,_)=>actions++,(_,_)=>{actions++;return Task.CompletedTask;},()=>actions++,_=>actions++,_=>enabled,_=>{writes++;return Task.FromException(new IOException(diagnostic+diagnostic));});
+                form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();form.ShowPage("bridge-settings");await Settle();
+                // Model font and geometry together. DeviceDpi remains separately recorded;
+                // this is a synthetic stress test, not a claim about the monitor's DPI.
+                if(scale!=1) {
+                    var fonts=Descendants(form).Append(form).Select(c=>(Control:c,Font:c.Font)).ToArray();
+                    form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));
+                    foreach(var (control,font) in fonts)control.Font=new Font(font.FontFamily,font.Size*scale,font.Style);
+                }
+                var startup=(StartupSettingControl)form.Controls.Find("startup-setting",true).Single();
+                var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
+                var viewport=(FlowLayoutPanel)startup.Parent!;
+                var cards=Descendants(viewport).OfType<DeviceActionButton>().ToArray();
+                var about=cards.Single(c=>c.Text==UiText.Get("desktop.about"));
+                form.ClientSize=new((int)(1180*scale),(int)(660*scale));await Settle();
+                Capture("normal-idle");
+                Check(!feedback.Visible&&feedback.Text=="","Idle feedback is not collapsed");
+                Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Normal logical-size settings require scrolling");
+                Check(cards.All(card=>VisibleIn(viewport,card)),"Normal logical-size settings hide an action");
+                // Prove collapse has a real layout effect, rather than checking only Visible.
+                int idleHeight=startup.Height;
+                await startup.ChangeAsync();await Settle();
+                Capture("normal-error");
+                Check(writes==1&&feedback.Visible&&feedback.Text.Contains(diagnostic),"Offline error receipt missing");
+                Check(startup.Height>idleHeight,"Error receipt does not participate in layout");
+                CheckFeedback();
+                string other=language=="en"?"zh-CN":"en";
+                UiText.Apply(other);await Settle();
+                Check(ReferenceEquals(startup,form.Controls.Find("startup-setting",true).Single())&&ReferenceEquals(feedback,form.Controls.Find("startup-feedback",true).Single()),"Language switch replaced the startup control");
+                Check(feedback.Visible&&feedback.Text.Contains(diagnostic),"Language switch lost the original error detail");
+                UiText.Apply(language);await Settle();
+                form.Size=form.MinimumSize;await Settle();
+                viewport.ScrollControlIntoView(feedback);await Settle();Capture("minimum-error");CheckFeedback();
+                Check(VisibleIn(viewport,feedback),"Minimum settings cannot scroll to the complete error receipt");
+                viewport.ScrollControlIntoView(about);await Settle();Capture("minimum-about");
+                Check(VisibleIn(viewport,about),"Minimum settings cannot scroll to About");
+                Check(!viewport.HorizontalScroll.Visible,"Minimum settings require horizontal scrolling");
+                // An external readback change clears stale acknowledgement and its binding.
+                enabled=true;startup.RefreshState();await Settle();
+                UiText.Apply(other);UiText.Apply(language);await Settle();
+                Check(!feedback.Visible&&feedback.Text=="","Cleared error returned after language switching");
+                form.ClientSize=new((int)(1180*scale),(int)(660*scale));viewport.AutoScrollPosition=Point.Empty;await Settle();
+                Capture("restored-idle");
+                Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Restored normal size retains unnecessary scrolling");
+                Check(cards.All(card=>VisibleIn(viewport,card)),"Restored normal size hides an action");
+                Check(actions==0&&writes==1,"Layout test invoked a business action");
+                form.Close();
+
+                void CheckFeedback() {
+                    Check(feedback.Height>=feedback.GetPreferredSize(new(feedback.Width,0)).Height,"Long receipt is vertically clipped");
+                    Check(feedback.Right<=startup.ClientSize.Width-startup.Padding.Right+2,"Receipt exceeds its card width");
+                }
+                void Capture(string state) {
+                    string file=$"bridge-settings-{language}-synthetic-{scale:0.00}-{state}.png";
+                    using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,file));
+                    records.Add(new{language,syntheticScale=scale,deviceDpi=form.DeviceDpi,state,file,client=form.ClientSize,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,startup=startup.Bounds,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,about=about.RectangleToScreen(about.ClientRectangle)});
+                }
+            }
+        }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
+        Console.WriteLine("BRIDGE_SETTINGS_LAYOUT_OK bilingual idle collapse; long error wrapping; minimum error/About scroll; restored normal no scroll; same controls; zero business actions; synthetic scale labeled");
+    }
+    private static async Task Settle(){for(int i=0;i<4;i++){Application.DoEvents();await Task.Delay(20);}}
+    private static bool VisibleIn(Control viewport,Control child){var clip=viewport.RectangleToScreen(viewport.ClientRectangle);clip.Inflate(2,2);return clip.Contains(child.RectangleToScreen(child.ClientRectangle));}
+    private static IEnumerable<Control> Descendants(Control parent){foreach(Control child in parent.Controls){yield return child;foreach(var nested in Descendants(child))yield return nested;}}
+    private static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
+}
