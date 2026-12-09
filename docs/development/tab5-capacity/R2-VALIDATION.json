@@ -1,0 +1,1227 @@
+{
+  "kind": "TAB5 329-R2 identical frame storage sharing experiment",
+  "version": "0.2.329-ui",
+  "internalRevision": "R2",
+  "r1ArchiveSha256": "3d2fbfc1885e488de06e8996dc7932d7dc0ea80ceb393c5079bb9bfe41f4c564",
+  "r1SourceCommit": "4d615b765f6b7dbb3d51a67d34b1d29d0b0109d5",
+  "minimumOtaFreeBytes": 65536,
+  "deviceOperationPerformed": false,
+  "devicePerformanceVerified": false,
+  "codex_pet": {
+    "frames": 27,
+    "uniqueFrames": 21,
+    "beforeBytes": 214028,
+    "afterBytes": 166610,
+    "savedPayloadBytes": 47506,
+    "alignmentPaddingBytes": 88,
+    "savedBytes": 47418,
+    "duplicates": [
+      {
+        "frame": 4,
+        "sameAs": 0,
+        "bytes": 8079
+      },
+      {
+        "frame": 5,
+        "sameAs": 1,
+        "bytes": 8043
+      },
+      {
+        "frame": 10,
+        "sameAs": 6,
+        "bytes": 7651
+      },
+      {
+        "frame": 11,
+        "sameAs": 7,
+        "bytes": 7949
+      },
+      {
+        "frame": 20,
+        "sameAs": 16,
+        "bytes": 7847
+      },
+      {
+        "frame": 21,
+        "sameAs": 17,
+        "bytes": 7937
+      }
+    ],
+    "allEncodedFrameBytesEqual": true
+  },
+  "claude_pet": {
+    "frames": 378,
+    "uniqueFrames": 152,
+    "beforeBytes": 98371,
+    "afterBytes": 40950,
+    "savedPayloadBytes": 57421,
+    "alignmentPaddingBytes": 0,
+    "savedBytes": 57421,
+    "duplicates": [
+      {
+        "frame": 1,
+        "sameAs": 0,
+        "bytes": 130
+      },
+      {
+        "frame": 2,
+        "sameAs": 0,
+        "bytes": 130
+      },
+      {
+        "frame": 3,
+        "sameAs": 0,
+        "bytes": 130
+      },
+      {
+        "frame": 10,
+        "sameAs": 5,
+        "bytes": 197
+      },
+      {
+        "frame": 11,
+        "sameAs": 6,
+        "bytes": 193
+      },
+      {
+        "frame": 12,
+        "sameAs": 7,
+        "bytes": 163
+      },
+      {
+        "frame": 13,
+        "sameAs": 8,
+        "bytes": 171
+      },
+      {
+        "frame": 14,
+        "sameAs": 9,
+        "bytes": 187
+      },
+      {
+        "frame": 15,
+        "sameAs": 5,
+        "bytes": 197
+      },
+      {
+        "frame": 16,
+        "sameAs": 6,
+        "bytes": 193
+      },
+      {
+        "frame": 17,
+        "sameAs": 7,
+        "bytes": 163
+      },
+      {
+        "frame": 18,
+        "sameAs": 8,
+        "bytes": 171
+      },
+      {
+        "frame": 19,
+        "sameAs": 9,
+        "bytes": 187
+      },
+      {
+        "frame": 20,
+        "sameAs": 5,
+        "bytes": 197
+      },
+      {
+        "frame": 21,
+        "sameAs": 6,
+        "bytes": 193
+      },
+      {
+        "frame": 22,
+        "sameAs": 7,
+        "bytes": 163
+      },
+      {
+        "frame": 23,
+        "sameAs": 8,
+        "bytes": 171
+      },
+      {
+        "frame": 24,
+        "sameAs": 9,
+        "bytes": 187
+      },
+      {
+        "frame": 25,
+        "sameAs": 0,
+        "bytes": 130
+      },
+      {
+        "frame": 26,
+        "sameAs": 0,
+        "bytes": 130
+      },
+      {
+        "frame": 27,
+        "sameAs": 0,
+        "bytes": 130
+      },
+      {
+        "frame": 29,
+        "sameAs": 28,
+        "bytes": 402
+      },
+      {
+        "frame": 30,
+        "sameAs": 28,
+        "bytes": 402
+      },
+      {
+        "frame": 32,
+        "sameAs": 31,
+        "bytes": 430
+      },
+      {
+        "frame": 33,
+        "sameAs": 31,
+        "bytes": 430
+      },
+      {
+        "frame": 35,
+        "sameAs": 34,
+        "bytes": 426
+      },
+      {
+        "frame": 36,
+        "sameAs": 34,
+        "bytes": 426
+      },
+      {
+        "frame": 39,
+        "sameAs": 38,
+        "bytes": 403
+      },
+      {
+        "frame": 40,
+        "sameAs": 38,
+        "bytes": 403
+      },
+      {
+        "frame": 42,
+        "sameAs": 41,
+        "bytes": 342
+      },
+      {
+        "frame": 43,
+        "sameAs": 41,
+        "bytes": 342
+      },
+      {
+        "frame": 44,
+        "sameAs": 41,
+        "bytes": 342
+      },
+      {
+        "frame": 45,
+        "sameAs": 41,
+        "bytes": 342
+      },
+      {
+        "frame": 46,
+        "sameAs": 41,
+        "bytes": 342
+      },
+      {
+        "frame": 57,
+        "sameAs": 56,
+        "bytes": 427
+      },
+      {
+        "frame": 64,
+        "sameAs": 63,
+        "bytes": 382
+      },
+      {
+        "frame": 65,
+        "sameAs": 63,
+        "bytes": 382
+      },
+      {
+        "frame": 66,
+        "sameAs": 63,
+        "bytes": 382
+      },
+      {
+        "frame": 69,
+        "sameAs": 68,
+        "bytes": 354
+      },
+      {
+        "frame": 73,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 74,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 75,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 80,
+        "sameAs": 79,
+        "bytes": 314
+      },
+      {
+        "frame": 82,
+        "sameAs": 81,
+        "bytes": 332
+      },
+      {
+        "frame": 84,
+        "sameAs": 83,
+        "bytes": 322
+      },
+      {
+        "frame": 85,
+        "sameAs": 83,
+        "bytes": 322
+      },
+      {
+        "frame": 87,
+        "sameAs": 86,
+        "bytes": 317
+      },
+      {
+        "frame": 88,
+        "sameAs": 86,
+        "bytes": 317
+      },
+      {
+        "frame": 90,
+        "sameAs": 89,
+        "bytes": 314
+      },
+      {
+        "frame": 91,
+        "sameAs": 89,
+        "bytes": 314
+      },
+      {
+        "frame": 92,
+        "sameAs": 89,
+        "bytes": 314
+      },
+      {
+        "frame": 94,
+        "sameAs": 93,
+        "bytes": 313
+      },
+      {
+        "frame": 95,
+        "sameAs": 93,
+        "bytes": 313
+      },
+      {
+        "frame": 96,
+        "sameAs": 93,
+        "bytes": 313
+      },
+      {
+        "frame": 98,
+        "sameAs": 97,
+        "bytes": 308
+      },
+      {
+        "frame": 99,
+        "sameAs": 97,
+        "bytes": 308
+      },
+      {
+        "frame": 104,
+        "sameAs": 103,
+        "bytes": 330
+      },
+      {
+        "frame": 106,
+        "sameAs": 105,
+        "bytes": 331
+      },
+      {
+        "frame": 107,
+        "sameAs": 105,
+        "bytes": 331
+      },
+      {
+        "frame": 108,
+        "sameAs": 105,
+        "bytes": 331
+      },
+      {
+        "frame": 110,
+        "sameAs": 109,
+        "bytes": 333
+      },
+      {
+        "frame": 111,
+        "sameAs": 109,
+        "bytes": 333
+      },
+      {
+        "frame": 112,
+        "sameAs": 109,
+        "bytes": 333
+      },
+      {
+        "frame": 114,
+        "sameAs": 113,
+        "bytes": 324
+      },
+      {
+        "frame": 115,
+        "sameAs": 113,
+        "bytes": 324
+      },
+      {
+        "frame": 116,
+        "sameAs": 113,
+        "bytes": 324
+      },
+      {
+        "frame": 118,
+        "sameAs": 117,
+        "bytes": 317
+      },
+      {
+        "frame": 119,
+        "sameAs": 117,
+        "bytes": 317
+      },
+      {
+        "frame": 121,
+        "sameAs": 120,
+        "bytes": 322
+      },
+      {
+        "frame": 123,
+        "sameAs": 122,
+        "bytes": 307
+      },
+      {
+        "frame": 125,
+        "sameAs": 124,
+        "bytes": 315
+      },
+      {
+        "frame": 126,
+        "sameAs": 124,
+        "bytes": 315
+      },
+      {
+        "frame": 127,
+        "sameAs": 124,
+        "bytes": 315
+      },
+      {
+        "frame": 129,
+        "sameAs": 128,
+        "bytes": 306
+      },
+      {
+        "frame": 130,
+        "sameAs": 128,
+        "bytes": 306
+      },
+      {
+        "frame": 131,
+        "sameAs": 128,
+        "bytes": 306
+      },
+      {
+        "frame": 133,
+        "sameAs": 132,
+        "bytes": 327
+      },
+      {
+        "frame": 134,
+        "sameAs": 132,
+        "bytes": 327
+      },
+      {
+        "frame": 135,
+        "sameAs": 132,
+        "bytes": 327
+      },
+      {
+        "frame": 137,
+        "sameAs": 136,
+        "bytes": 326
+      },
+      {
+        "frame": 138,
+        "sameAs": 136,
+        "bytes": 326
+      },
+      {
+        "frame": 139,
+        "sameAs": 136,
+        "bytes": 326
+      },
+      {
+        "frame": 141,
+        "sameAs": 140,
+        "bytes": 329
+      },
+      {
+        "frame": 142,
+        "sameAs": 140,
+        "bytes": 329
+      },
+      {
+        "frame": 143,
+        "sameAs": 140,
+        "bytes": 329
+      },
+      {
+        "frame": 145,
+        "sameAs": 144,
+        "bytes": 319
+      },
+      {
+        "frame": 146,
+        "sameAs": 144,
+        "bytes": 319
+      },
+      {
+        "frame": 147,
+        "sameAs": 144,
+        "bytes": 319
+      },
+      {
+        "frame": 149,
+        "sameAs": 148,
+        "bytes": 312
+      },
+      {
+        "frame": 150,
+        "sameAs": 148,
+        "bytes": 312
+      },
+      {
+        "frame": 152,
+        "sameAs": 151,
+        "bytes": 317
+      },
+      {
+        "frame": 153,
+        "sameAs": 151,
+        "bytes": 317
+      },
+      {
+        "frame": 154,
+        "sameAs": 151,
+        "bytes": 317
+      },
+      {
+        "frame": 155,
+        "sameAs": 124,
+        "bytes": 315
+      },
+      {
+        "frame": 156,
+        "sameAs": 124,
+        "bytes": 315
+      },
+      {
+        "frame": 157,
+        "sameAs": 124,
+        "bytes": 315
+      },
+      {
+        "frame": 158,
+        "sameAs": 124,
+        "bytes": 315
+      },
+      {
+        "frame": 160,
+        "sameAs": 159,
+        "bytes": 328
+      },
+      {
+        "frame": 165,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 166,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 167,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 168,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 169,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 170,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 171,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 172,
+        "sameAs": 72,
+        "bytes": 152
+      },
+      {
+        "frame": 174,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 175,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 176,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 177,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 178,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 181,
+        "sameAs": 180,
+        "bytes": 155
+      },
+      {
+        "frame": 187,
+        "sameAs": 186,
+        "bytes": 168
+      },
+      {
+        "frame": 192,
+        "sameAs": 191,
+        "bytes": 204
+      },
+      {
+        "frame": 193,
+        "sameAs": 191,
+        "bytes": 204
+      },
+      {
+        "frame": 194,
+        "sameAs": 191,
+        "bytes": 204
+      },
+      {
+        "frame": 195,
+        "sameAs": 191,
+        "bytes": 204
+      },
+      {
+        "frame": 201,
+        "sameAs": 197,
+        "bytes": 216
+      },
+      {
+        "frame": 202,
+        "sameAs": 198,
+        "bytes": 213
+      },
+      {
+        "frame": 206,
+        "sameAs": 204,
+        "bytes": 224
+      },
+      {
+        "frame": 207,
+        "sameAs": 205,
+        "bytes": 224
+      },
+      {
+        "frame": 208,
+        "sameAs": 204,
+        "bytes": 224
+      },
+      {
+        "frame": 209,
+        "sameAs": 205,
+        "bytes": 224
+      },
+      {
+        "frame": 218,
+        "sameAs": 210,
+        "bytes": 190
+      },
+      {
+        "frame": 219,
+        "sameAs": 211,
+        "bytes": 190
+      },
+      {
+        "frame": 221,
+        "sameAs": 205,
+        "bytes": 224
+      },
+      {
+        "frame": 222,
+        "sameAs": 204,
+        "bytes": 224
+      },
+      {
+        "frame": 223,
+        "sameAs": 205,
+        "bytes": 224
+      },
+      {
+        "frame": 224,
+        "sameAs": 204,
+        "bytes": 224
+      },
+      {
+        "frame": 225,
+        "sameAs": 205,
+        "bytes": 224
+      },
+      {
+        "frame": 226,
+        "sameAs": 204,
+        "bytes": 224
+      },
+      {
+        "frame": 227,
+        "sameAs": 205,
+        "bytes": 224
+      },
+      {
+        "frame": 228,
+        "sameAs": 204,
+        "bytes": 224
+      },
+      {
+        "frame": 231,
+        "sameAs": 230,
+        "bytes": 214
+      },
+      {
+        "frame": 234,
+        "sameAs": 233,
+        "bytes": 168
+      },
+      {
+        "frame": 238,
+        "sameAs": 237,
+        "bytes": 150
+      },
+      {
+        "frame": 242,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 243,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 244,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 245,
+        "sameAs": 173,
+        "bytes": 146
+      },
+      {
+        "frame": 247,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 248,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 249,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 256,
+        "sameAs": 255,
+        "bytes": 269
+      },
+      {
+        "frame": 258,
+        "sameAs": 257,
+        "bytes": 269
+      },
+      {
+        "frame": 260,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 261,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 262,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 263,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 265,
+        "sameAs": 264,
+        "bytes": 257
+      },
+      {
+        "frame": 266,
+        "sameAs": 264,
+        "bytes": 257
+      },
+      {
+        "frame": 268,
+        "sameAs": 267,
+        "bytes": 257
+      },
+      {
+        "frame": 269,
+        "sameAs": 267,
+        "bytes": 257
+      },
+      {
+        "frame": 271,
+        "sameAs": 270,
+        "bytes": 262
+      },
+      {
+        "frame": 272,
+        "sameAs": 270,
+        "bytes": 262
+      },
+      {
+        "frame": 274,
+        "sameAs": 273,
+        "bytes": 265
+      },
+      {
+        "frame": 275,
+        "sameAs": 273,
+        "bytes": 265
+      },
+      {
+        "frame": 276,
+        "sameAs": 273,
+        "bytes": 265
+      },
+      {
+        "frame": 278,
+        "sameAs": 277,
+        "bytes": 261
+      },
+      {
+        "frame": 279,
+        "sameAs": 277,
+        "bytes": 261
+      },
+      {
+        "frame": 282,
+        "sameAs": 281,
+        "bytes": 266
+      },
+      {
+        "frame": 284,
+        "sameAs": 283,
+        "bytes": 268
+      },
+      {
+        "frame": 287,
+        "sameAs": 286,
+        "bytes": 275
+      },
+      {
+        "frame": 290,
+        "sameAs": 289,
+        "bytes": 274
+      },
+      {
+        "frame": 295,
+        "sameAs": 294,
+        "bytes": 274
+      },
+      {
+        "frame": 296,
+        "sameAs": 294,
+        "bytes": 274
+      },
+      {
+        "frame": 298,
+        "sameAs": 297,
+        "bytes": 275
+      },
+      {
+        "frame": 299,
+        "sameAs": 297,
+        "bytes": 275
+      },
+      {
+        "frame": 302,
+        "sameAs": 301,
+        "bytes": 267
+      },
+      {
+        "frame": 304,
+        "sameAs": 303,
+        "bytes": 295
+      },
+      {
+        "frame": 305,
+        "sameAs": 303,
+        "bytes": 295
+      },
+      {
+        "frame": 307,
+        "sameAs": 306,
+        "bytes": 297
+      },
+      {
+        "frame": 308,
+        "sameAs": 306,
+        "bytes": 297
+      },
+      {
+        "frame": 310,
+        "sameAs": 309,
+        "bytes": 285
+      },
+      {
+        "frame": 311,
+        "sameAs": 309,
+        "bytes": 285
+      },
+      {
+        "frame": 313,
+        "sameAs": 312,
+        "bytes": 279
+      },
+      {
+        "frame": 314,
+        "sameAs": 312,
+        "bytes": 279
+      },
+      {
+        "frame": 316,
+        "sameAs": 315,
+        "bytes": 275
+      },
+      {
+        "frame": 319,
+        "sameAs": 318,
+        "bytes": 275
+      },
+      {
+        "frame": 320,
+        "sameAs": 318,
+        "bytes": 275
+      },
+      {
+        "frame": 322,
+        "sameAs": 321,
+        "bytes": 273
+      },
+      {
+        "frame": 323,
+        "sameAs": 321,
+        "bytes": 273
+      },
+      {
+        "frame": 326,
+        "sameAs": 325,
+        "bytes": 261
+      },
+      {
+        "frame": 327,
+        "sameAs": 325,
+        "bytes": 261
+      },
+      {
+        "frame": 328,
+        "sameAs": 325,
+        "bytes": 261
+      },
+      {
+        "frame": 329,
+        "sameAs": 325,
+        "bytes": 261
+      },
+      {
+        "frame": 330,
+        "sameAs": 325,
+        "bytes": 261
+      },
+      {
+        "frame": 332,
+        "sameAs": 331,
+        "bytes": 251
+      },
+      {
+        "frame": 334,
+        "sameAs": 333,
+        "bytes": 261
+      },
+      {
+        "frame": 335,
+        "sameAs": 333,
+        "bytes": 261
+      },
+      {
+        "frame": 336,
+        "sameAs": 333,
+        "bytes": 261
+      },
+      {
+        "frame": 337,
+        "sameAs": 333,
+        "bytes": 261
+      },
+      {
+        "frame": 338,
+        "sameAs": 333,
+        "bytes": 261
+      },
+      {
+        "frame": 339,
+        "sameAs": 333,
+        "bytes": 261
+      },
+      {
+        "frame": 340,
+        "sameAs": 333,
+        "bytes": 261
+      },
+      {
+        "frame": 342,
+        "sameAs": 341,
+        "bytes": 261
+      },
+      {
+        "frame": 344,
+        "sameAs": 343,
+        "bytes": 269
+      },
+      {
+        "frame": 346,
+        "sameAs": 345,
+        "bytes": 252
+      },
+      {
+        "frame": 348,
+        "sameAs": 347,
+        "bytes": 254
+      },
+      {
+        "frame": 350,
+        "sameAs": 349,
+        "bytes": 257
+      },
+      {
+        "frame": 351,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 352,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 353,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 354,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 355,
+        "sameAs": 259,
+        "bytes": 259
+      },
+      {
+        "frame": 357,
+        "sameAs": 356,
+        "bytes": 260
+      },
+      {
+        "frame": 358,
+        "sameAs": 255,
+        "bytes": 269
+      },
+      {
+        "frame": 359,
+        "sameAs": 255,
+        "bytes": 269
+      },
+      {
+        "frame": 360,
+        "sameAs": 254,
+        "bytes": 263
+      },
+      {
+        "frame": 361,
+        "sameAs": 253,
+        "bytes": 271
+      },
+      {
+        "frame": 362,
+        "sameAs": 252,
+        "bytes": 231
+      },
+      {
+        "frame": 363,
+        "sameAs": 251,
+        "bytes": 193
+      },
+      {
+        "frame": 364,
+        "sameAs": 250,
+        "bytes": 155
+      },
+      {
+        "frame": 365,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 366,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 367,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 368,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 369,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 370,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 371,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 372,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 373,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 374,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 375,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 376,
+        "sameAs": 246,
+        "bytes": 152
+      },
+      {
+        "frame": 377,
+        "sameAs": 72,
+        "bytes": 152
+      }
+    ],
+    "allEncodedFrameBytesEqual": true
+  },
+  "changedSourceFiles": [
+    "source/firmware/main/build_revision.h",
+    "source/firmware/main/claude_pet_data.inc",
+    "source/firmware/main/codex_pet_data.inc"
+  ],
+  "runtimeCodeAndConfigUnchanged": true,
+  "sourceArchive": {
+    "bytes": 26103719,
+    "sha256": "09f10824a2bbc88b037ea46eb83d26fc6d17b6e35be17005a1a5e406cd17b489"
+  },
+  "nativeFrameRegression": {
+    "log": "COMPANION_EQUIVALENCE_OK codexFrames=27 claudeFrames=384 decodedPixelBytes=4642932 animationSamples=77148",
+    "resultBytes": 10817844,
+    "resultSha256": "d8d15c17f1f64bbc60b08ef140acb6aec41e64c2ad1c94f9d49b69effc4b3467",
+    "baselineAndCandidateEqual": true
+  },
+  "preview": {
+    "claudeExistingProbe": {
+      "passed": true,
+      "byteEqualImages": 41
+    },
+    "codexExistingProbe": {
+      "r1Passed": false,
+      "r2Passed": false,
+      "sameAssertion": "status.x1==pet.x1&&lv_obj_get_width(model_state[1])==pet_width&&lv_obj_has_flag(model_dot[1],LV_OBJ_FLAG_HIDDEN)"
+    },
+    "codexFocusedProbe": {
+      "passed": true,
+      "byteEqualImages": 18,
+      "states": 9
+    },
+    "visuallyInspectedContactSheet": true
+  }
+}
