@@ -1,0 +1,145 @@
+{
+  "kind": "Independent final bilingual integration candidate; no main merge or publication",
+  "desktopSource": "5ffffa305ebb13b0346fb4685ae6dccbc3581879",
+  "tab5Source": "71f860e4026de415abb7c695a00529137970285d",
+  "commonBase": "b66b349eb3abb8daab257a90c3fd211756bdf3ca",
+  "integrationMergeCommit": "52c5603a72093f64712ffbeeaef61b5f4a75ba6d",
+  "preservedSourceBranches": [
+    "codex/unified-desktop-final-fixes",
+    "codex/tab5-field-language-fix"
+  ],
+  "excludedMemoryFix": {
+    "commitPrefix": "639eec03",
+    "included": false,
+    "matchingReachableCommits": [],
+    "separateSoakTestStillPending": true
+  },
+  "componentTrees": {
+    "windows-app": {
+      "sourceCommit": "5ffffa305ebb13b0346fb4685ae6dccbc3581879",
+      "gitTree": "4f0097482a9fba76c6a27690bf9cf81d1f73a3c0",
+      "identical": true
+    },
+    "mac-app": {
+      "sourceCommit": "5ffffa305ebb13b0346fb4685ae6dccbc3581879",
+      "gitTree": "bc5d0596f61b5550477a489cc8b170f1f3e3ec1f",
+      "identical": true
+    },
+    "esp8266": {
+      "sourceCommit": "5ffffa305ebb13b0346fb4685ae6dccbc3581879",
+      "gitTree": "1cbedd71b04ebe2cb9482ff55b2ee412b9e70f51",
+      "identical": true
+    },
+    "resources": {
+      "sourceCommit": "5ffffa305ebb13b0346fb4685ae6dccbc3581879",
+      "gitTree": "cee68ed3ee11f1a4a5a9da0630c763f9e1921e74",
+      "identical": true
+    },
+    "tools/tab5-device-language": {
+      "sourceCommit": "71f860e4026de415abb7c695a00529137970285d",
+      "gitTree": "2da81b3683f5a92d7e6fddaf30cfee087c0d1550",
+      "identical": true
+    },
+    "tools/tab5-lossless-capacity": {
+      "sourceCommit": "71f860e4026de415abb7c695a00529137970285d",
+      "gitTree": "dd29e3c6518b54ae9a2ae9977fc71e7754d319d7",
+      "identical": true
+    },
+    "docs/development/tab5-327-source": {
+      "sourceCommit": "71f860e4026de415abb7c695a00529137970285d",
+      "gitTree": "d48bffbd2d9e70a643f4b592648fc2955d39aed7",
+      "identical": true
+    }
+  },
+  "tab5DeltaPaths": [
+    "docs/development/tab5-device-language/FIELD-FIX-HANDOFF.md",
+    "docs/development/tab5-device-language/R4-HANDOFF.md",
+    "tools/tab5-device-language/README.md",
+    "tools/tab5-device-language/apply.py",
+    "tools/tab5-device-language/catalog.json",
+    "tools/tab5-device-language/source-baseline.json",
+    "tools/tab5-device-language/ui_field_probe.h",
+    "tools/tab5-device-language/ui_locale_content.h",
+    "tools/tab5-device-language/ui_locale_ui.h"
+  ],
+  "reusedTab5Artifact": {
+    "sourceCommit": "71f860e4026de415abb7c695a00529137970285d",
+    "compilerSizeDependency": "717aed07dc217e0ec0b0d299b1dddbe1d7b20e93",
+    "internalVersion": "327-R4",
+    "version": "0.2.327-ui",
+    "bytes": 7143376,
+    "sha256": "a446b69796a16ae941829a458840a421713713a69538c38952985ee6b7b3a36e",
+    "elfSha256": "56aeb6111dac6dcfe4db9b6936968a4dab19b3baf3db2c8598253af8df847aab",
+    "sourceInputDigest": "6acd73d1b5fd815ccb7b2aa90aa10f7efbba43da6ce62b8bbc88fa4fda515c8e",
+    "otaSlotBytes": 7208960,
+    "otaFreeBytes": 65584,
+    "minimumOtaFreeBytes": 65536,
+    "aboveMinimumBytes": 48
+  },
+  "originalTab5PackageSHA256": "9d07ba8efc92c9c68314df566ab5f9da5466c9527eaca12de7f9ca14cd558a01",
+  "integrationChecks": {
+    "mergeConflicts": 0,
+    "desktopMacEspCodeUnchanged": true,
+    "tab5OverlayUnchangedFromR4": true,
+    "originalPackageEntriesHashVerified": 23,
+    "originalSourceInputFiles": 1054,
+    "capacityRecomputedFromActualBinary": true,
+    "buildRun": false,
+    "otaRun": false,
+    "fullRetestRun": false
+  },
+  "nativeAcceptance": {
+    "windows": {
+      "source": "5ffffa305ebb13b0346fb4685ae6dccbc3581879",
+      "installed": true,
+      "actualDpi": 168,
+      "physicalClient": [
+        1180,
+        660
+      ],
+      "bridgeEnglishSevenCardsVisible": true,
+      "bridgeScrollbars": {
+        "horizontal": false,
+        "vertical": false
+      },
+      "tab5DevicePage": {
+        "verticalScrollingRetained": true,
+        "lastCardFullyReachable": true,
+        "horizontalScrolling": false,
+        "connectionLabelsEnglish": true
+      },
+      "espDevicePage": {
+        "scrollbars": false,
+        "allCardsVisible": true,
+        "connectionLabelsEnglish": true,
+        "rawDeviceNamePreserved": true
+      },
+      "evidenceZipSHA256": "1808ea03cbc5e091329681f098563fe229a8aab50a98340ec2439cb86b9dd8f1",
+      "normalHostScreenshotsInOriginalPrivateTranscript": true
+    },
+    "macOS": {
+      "previousAcceptanceRetained": true,
+      "codeTreeUnchanged": true,
+      "notRebuiltOrRetestedForIntegration": true
+    },
+    "tab5R4": {
+      "source": "71f860e4026de415abb7c695a00529137970285d",
+      "binarySHA256": "a446b69796a16ae941829a458840a421713713a69538c38952985ee6b7b3a36e",
+      "exactBootVerified": true,
+      "displaySettingGroupsCompared": 11,
+      "displaySettingDifferences": {},
+      "sidebarProjectCompletedPhysicallyPassed": true,
+      "newOtaProgressTextPhysicallyCaptured": false,
+      "otaReplayForEvidenceAllowed": false,
+      "historicalR3SettingsPreservationVerified": false
+    }
+  },
+  "remainingEvidence": [
+    "New R4 OTA progress wording has not been physically captured; wait for an otherwise-needed authorized upgrade, never replay for evidence.",
+    "Historical R3 settings preservation cannot be retroactively verified without its missing before snapshot; R4 eleven-group equality is a separate passed result.",
+    "Excluded memory fix remains subject to its separate soak test."
+  ],
+  "formalVersionChanged": false,
+  "mainMerged": false,
+  "published": false
+}
