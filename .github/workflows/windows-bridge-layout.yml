@@ -40,9 +40,9 @@ jobs:
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
       - name: Validate read-only status entry point
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
-      - name: Validate only offline startup and settings layouts
+      - name: Validate only added physical-size field layout
         run: |
-          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-bridge-settings artifacts/bridge-settings-layout/ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/layout.log
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-bridge-settings-field artifacts/bridge-settings-layout/ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/layout.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain unsigned development build
         run: |

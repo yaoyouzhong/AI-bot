@@ -31,3 +31,12 @@ dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.c
 第二轮 `939a1a6` 原生几何预检仍失败：请求1180×660，GetClientRect仅1028×660、外窗1044×699。撤除无效MaximumSize属性方案。查明[.NET8 Form.SetBoundsCore](https://github.com/dotnet/winforms/blob/v8.0.0/src/System.Windows.Forms/src/System/Windows/Forms/Form.cs#L4690)在发出原生尺寸请求前直接按SystemInformation.MaxWindowTrackSize限制窗口，因此仅改属性或仅覆写原生消息均不足。
 
 最新夹具为该测试创建的HWND附加NativeWindow：在原WinForms消息处理之后将WM_GETMINMAXINFO的maxSize/maxTrackSize设为原固定逻辑目标对应的外尺寸，再直接对该HWND调用SetWindowPos，跳过托管SetBoundsCore的屏幕限制。真实DeviceCenterForm仍接收原WM_SIZE、执行原Layout与所有控件事件；最小外尺寸仍取原MinimumSize，客户区继续GetClientRect精确验证。范围仅夹具，无全局显示变更、生产子类、生产尺寸放宽或无滚动断言变更。等待本次原生定向运行，不把静态实现记为通过。
+
+
+## 现场物理客户区补充用例
+
+现场只读回执确认旧候选b66b349在真实DPI168（175%）、中文、物理客户区1180×660/外窗1204×724时有纵滚、无横滚，七卡含关于可见；源PNG未落盘，不据此臆测空白原因。已通过的原20图是正常逻辑1180×660及其合成175%（物理2065×1155），不能替代该现场尺寸。
+
+新增 `--self-test-bridge-settings-field <output>` 仅执行一个中文物理1180×660、合成175%字体/几何模型，不重跑原开机启动与20图。输出闲置、长中英错误、滚到底关于、扩至2065×1155恢复四图，以及 `bridge-settings-field-layout.json`：GetClientRect实际客户区、实际DeviceDpi、独立syntheticScale与fieldObservationDpi、viewport/display、滚动位置/范围、反馈行高度/可见性、最后有意义控件bottom、display尾部留白及所有直接子项边界/边距。合成模型与真实175%主机仍严格区分。
+
+现场尺寸允许合理纵滚，不新增“此尺寸必须无纵滚”断言；保留错误/关于可达、无横滚和放大恢复等实际要求。原20图全部断言原样保留，原入口仍可复现；专用CI本次仅改用新增field入口。当前只有夹具改动，未新增生产布局修复。等待本次原生PNG/几何后才能判定是否还有仅由空白造成的溢出，再提出最小修复；不以合成推测替代真实Windows Work验收。

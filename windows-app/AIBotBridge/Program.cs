@@ -316,8 +316,8 @@ internal static class Program
         if(args.Length==4&&args[0]=="--self-test-gallery-update-live-resume"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();GalleryUpdateUiSelfTest.RunLive(Path.GetFullPath(args[1]),Path.GetFullPath(args[2]),Path.GetFullPath(args[3]));return;}
         if(args.Length==1&&args[0]=="--self-test-media-players"){AppPaths.BeginPublicSelfTest();MediaPlayerSelfTest.RunAsync().GetAwaiter().GetResult();MusicLifecycleSelfTest.Run();return;}
         if(args.Length==2&&args[0]=="--test-media-live"){MediaPlayerSelfTest.LiveAsync(Path.GetFullPath(args[1])).GetAwaiter().GetResult();return;}
-        if(args is ["--self-test-bridge-settings",var bridgeSettingsOutput]) {
-            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");BridgeUiSelfTest.Run(Path.GetFullPath(bridgeSettingsOutput),settingsOnly:true);}
+        if(args.Length==2&&args[0] is "--self-test-bridge-settings" or "--self-test-bridge-settings-field") {
+            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");BridgeUiSelfTest.Run(Path.GetFullPath(args[1]),settingsOnly:true,fieldOnly:args[0]=="--self-test-bridge-settings-field");}
             catch(Exception ex){Console.Error.WriteLine("BRIDGE_SETTINGS_UI_FAILED "+ex);Environment.ExitCode=1;}return;
         }
         if(args.Length==2&&args[0]=="--self-test-bridge-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();BridgeUiSelfTest.Run(Path.GetFullPath(args[1]));return;}

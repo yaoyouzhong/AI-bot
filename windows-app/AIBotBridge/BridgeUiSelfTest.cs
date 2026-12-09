@@ -3,13 +3,13 @@ namespace AIBotBridge;
 // Native Forms and synthetic callbacks: never change the Windows startup registration.
 internal static class BridgeUiSelfTest
 {
-    internal static void Run(string directory,bool settingsOnly=false)
+    internal static void Run(string directory,bool settingsOnly=false,bool fieldOnly=false)
     {
         Directory.CreateDirectory(directory);Exception? failure=null;
         using var loop=new Form{ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new(-30000,-30000),Size=new(1,1)};
-        loop.Shown+=async(_,_)=>{try{await StartupAsync();if(settingsOnly)await BridgeSettingsLayoutSelfTest.RunAsync(directory);else StatusLayout();}catch(Exception ex){failure=ex;}finally{loop.Close();}};
+        loop.Shown+=async(_,_)=>{try{if(fieldOnly)await BridgeSettingsLayoutSelfTest.RunFieldAsync(directory);else{await StartupAsync();if(settingsOnly)await BridgeSettingsLayoutSelfTest.RunAsync(directory);else StatusLayout();}}catch(Exception ex){failure=ex;}finally{loop.Close();}};
         Application.Run(loop);if(failure is not null)throw new InvalidOperationException("Bridge UI validation failed",failure);
-        Console.WriteLine(settingsOnly?"BRIDGE_SETTINGS_UI_OK startup idle/pending/reentry/verified enable/disable/failure/readback; bilingual normal/minimum/synthetic175 layouts; isolated callbacks only":"BRIDGE_UI_OK startup pending/reentry/reload/verified enable/disable/failure/readback; status default shows at least eight complete rows; minimum/scaled layouts and footer checked; synthetic settings only");
+        Console.WriteLine(fieldOnly?"BRIDGE_SETTINGS_FIELD_UI_OK only added 1180x660 physical/synthetic175 layout, isolated callbacks":settingsOnly?"BRIDGE_SETTINGS_UI_OK startup idle/pending/reentry/verified enable/disable/failure/readback; bilingual normal/minimum/synthetic175 layouts; isolated callbacks only":"BRIDGE_UI_OK startup pending/reentry/reload/verified enable/disable/failure/readback; status default shows at least eight complete rows; minimum/scaled layouts and footer checked; synthetic settings only");
 
         async Task StartupAsync()
         {
