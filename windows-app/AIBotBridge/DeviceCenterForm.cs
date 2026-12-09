@@ -129,7 +129,7 @@ internal sealed class DeviceCenterForm : Form
             }
             _manage.Items.Add(new ToolStripSeparator());_manage.Items.Add(UiText.Get("desktop.remove_device"),null,async(_,_)=>await Change(d,true));
             _connection.Margin=new Padding(0,0,0,12);_detail.Controls.Add(_health);_detail.Controls.Add(_transport);_detail.Controls.Add(_connection);
-            var grid=ActionGrid(_detail);
+            var grid=ActionGrid(_detail,wrapDetails:true);
             string[] actions=d.Kind==HardwareKind.Esp8266?["cycle","appearance","data","legacy-settings"]:["tab5-display","voice","birthday-settings","agenda","computer-control","gallery-browser","task-pins","data","tab5"];
             foreach(string action in actions) {
                 if(action=="data"){
@@ -167,7 +167,7 @@ internal sealed class DeviceCenterForm : Form
         _bridge.Controls.Remove(_startup);Clear(_bridge);HeadingKey(_bridge,"nav.bridge_settings",17);
         _startup.RefreshState();_bridge.Controls.Add(_startup);
         _bridge.Controls.Add(new UiLanguageControl());
-        var bridge=ActionGrid(_bridge);
+        var bridge=ActionGrid(_bridge,wrapDetails:true);
         CardKeys(bridge,"desktop.microphone_permission","desktop.check_and_repair_voice_permissions",()=>_common("microphone-permission"));
         _updateCard=Card(bridge,UiText.Get("desktop.software_and_firmware"),UpdateDescription,()=>_common("updates"));
         _updateCard.SetUpgradeAvailable(_availableUpdates>0);
@@ -256,8 +256,8 @@ internal sealed class DeviceCenterForm : Form
     }
     private void Heading(Control parent,string text,float size=14)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,Font=new Font(Font.FontFamily,size,FontStyle.Bold),Margin=new Padding(0,4,0,10)});
     private static void Note(Control parent,string text)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,12)});
-    private static TableLayoutPanel ActionGrid(Control parent,bool compact=false) {
-        var grid=new TableLayoutPanel{Name="device-actions",AutoSize=true,ColumnCount=2,Margin=new Padding(0,4,0,0)};
+    private static TableLayoutPanel ActionGrid(Control parent,bool compact=false,bool wrapDetails=false) {
+        var grid=new TableLayoutPanel{Name="device-actions",AutoSize=!wrapDetails,ColumnCount=2,Margin=new Padding(0,4,0,0),Tag=wrapDetails};
         bool arranging=false;
         void Arrange() {
             if(arranging||grid.IsDisposed||grid.Controls.Count==0)return;
@@ -267,26 +267,50 @@ internal sealed class DeviceCenterForm : Form
                 int gap=Math.Max(6,grid.Font.Height/3);
                 int minimum=cards.Max(c=>c.PreferredCardWidth)+gap;
                 int columns=cards.Length>=6&&grid.ClientSize.Width>=minimum*3?3:2;
+                if(wrapDetails) {
+                    columns=Enumerable.Range(1,Math.Min(3,cards.Length))
+                        .Where(n=>n==1||cards.All(c=>c.PreferredTitleWidth<=CardWidth(n)&&c.DescriptionHeight(CardWidth(n))<=Math.Max(c.Font.Height,TextRenderer.MeasureText("Ag",c.Font).Height)*2))
+                        .OrderBy(n=>RowHeights(n).Sum()+gap*((cards.Length+n-1)/n-1)).ThenByDescending(n=>n).First();
+                }
                 grid.ColumnCount=columns+(compact?1:0);grid.RowCount=(cards.Length+columns-1)/columns;
                 grid.ColumnStyles.Clear();grid.RowStyles.Clear();
                 int compactWidth=Math.Min(grid.ClientSize.Width/columns,minimum+grid.Font.Height*2);
                 for(int i=0;i<columns;i++)grid.ColumnStyles.Add(compact
                     ?new(SizeType.Absolute,compactWidth):new(SizeType.Percent,100f/columns));
                 if(compact)grid.ColumnStyles.Add(new(SizeType.Percent,100));
-                for(int i=0;i<grid.RowCount;i++)grid.RowStyles.Add(new(SizeType.AutoSize));
+                int[]? heights=wrapDetails?RowHeights(columns):null;
+                for(int i=0;i<grid.RowCount;i++)grid.RowStyles.Add(heights is null?new(SizeType.AutoSize):new(SizeType.Absolute,heights[i]+(i<grid.RowCount-1?gap:0)));
                 for(int i=0;i<cards.Length;i++) {
-                    cards[i].Margin=new Padding(i%columns==0?0:gap/2,0,i%columns==columns-1?0:gap-gap/2,gap);
-                    cards[i].Height=cards[i].PreferredCardHeight;
+                    cards[i].Margin=new Padding(i%columns==0?0:gap/2,0,i%columns==columns-1?0:gap-gap/2,wrapDetails&&i/columns==grid.RowCount-1?0:gap);
+                    cards[i].Height=wrapDetails?heights![i/columns]:cards[i].PreferredCardHeight;
                     grid.SetCellPosition(cards[i],new(i%columns,i/columns));
                 }
+                if(heights is not null)grid.Height=heights.Sum()+gap*(grid.RowCount-1);
+                int CardWidth(int count)=>Math.Max(1,grid.ClientSize.Width/count-(count>1?gap:0));
+                int[] RowHeights(int count)=>Enumerable.Range(0,(cards.Length+count-1)/count).Select(row=>cards.Skip(row*count).Take(count).Max(c=>c.PreferredHeightForWidth(CardWidth(count)))).ToArray();
             }finally{grid.ResumeLayout(true);arranging=false;}
         }
-        grid.SizeChanged+=(_,_)=>Arrange();grid.FontChanged+=(_,_)=>Arrange();grid.ControlAdded+=(_,e)=>{if(e.Control is {} control)control.TextChanged+=(_,_)=>Arrange();Arrange();};
+        grid.SizeChanged+=(_,_)=>Arrange();grid.FontChanged+=(_,_)=>Arrange();grid.ControlAdded+=(_,e)=>{if(e.Control is {} control){control.TextChanged+=(_,_)=>Arrange();control.FontChanged+=(_,_)=>Arrange();}Arrange();};
+        if(wrapDetails)grid.Layout+=(_,_)=>Arrange();
+        if(wrapDetails&&parent is FlowLayoutPanel column) {
+            bool queued=false;
+            void QueueExtent() {
+                if(queued||grid.IsDisposed||column.IsDisposed||!column.IsHandleCreated)return;queued=true;
+                column.BeginInvoke((Action)(()=>{
+                    queued=false;if(grid.IsDisposed||column.IsDisposed)return;
+                    int bottom=column.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom+c.Margin.Bottom-column.AutoScrollPosition.Y).DefaultIfEmpty(column.Padding.Top).Max()+column.Padding.Bottom;
+                    var minimumSize=new Size(0,bottom>column.ClientSize.Height?bottom:0);if(column.AutoScrollMinSize!=minimumSize)column.AutoScrollMinSize=minimumSize;
+                }));
+            }
+            LayoutEventHandler layout=(_,_)=>QueueExtent();EventHandler handle=(_,_)=>QueueExtent();
+            grid.Layout+=layout;column.Layout+=layout;column.HandleCreated+=handle;
+            grid.Disposed+=(_,_)=>{column.Layout-=layout;column.HandleCreated-=handle;if(!column.IsDisposed&&!column.Disposing)column.AutoScrollMinSize=Size.Empty;};
+        }
         parent.Controls.Add(grid);return grid;
     }
     private static DeviceActionButton Card(TableLayoutPanel grid,string title,string description,Action action) {
         int index=grid.Controls.Count;
-        var card=new DeviceActionButton(title,description){Dock=DockStyle.Fill,TabIndex=index};
+        var card=new DeviceActionButton(title,description){Dock=DockStyle.Fill,TabIndex=index,WrapDescription=grid.Tag is true};
         card.Click+=(_,_)=>action();grid.Controls.Add(card);return card;
     }
     internal static FlowLayoutPanel Row()=>new(){AutoSize=true,WrapContents=true,Margin=new Padding(0,4,0,8)};
