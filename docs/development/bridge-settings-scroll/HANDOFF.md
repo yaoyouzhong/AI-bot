@@ -40,3 +40,6 @@ dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.c
 新增 `--self-test-bridge-settings-field <output>` 仅执行一个中文物理1180×660、合成175%字体/几何模型，不重跑原开机启动与20图。输出闲置、长中英错误、滚到底关于、扩至2065×1155恢复四图，以及 `bridge-settings-field-layout.json`：GetClientRect实际客户区、实际DeviceDpi、独立syntheticScale与fieldObservationDpi、viewport/display、滚动位置/范围、反馈行高度/可见性、最后有意义控件bottom、display尾部留白及所有直接子项边界/边距。合成模型与真实175%主机仍严格区分。
 
 现场尺寸允许合理纵滚，不新增“此尺寸必须无纵滚”断言；保留错误/关于可达、无横滚和放大恢复等实际要求。原20图全部断言原样保留，原入口仍可复现；专用CI本次仅改用新增field入口。当前只有夹具改动，未新增生产布局修复。等待本次原生PNG/几何后才能判定是否还有仅由空白造成的溢出，再提出最小修复；不以合成推测替代真实Windows Work验收。
+
+
+现场入口缩放保护：固定目标168 DPI，以 `168 / form.DeviceDpi` 计算modelScale；CI原生96时仅补1.75，真实168时modelScale=1且完全跳过Form.Scale与字体乘法，避免重复缩放。其他原生DPI也仅补目标与实际之比。物理1180×660目标始终不变；JSON分别记录actualDpi/desiredDpi/modelScale/manualScaleApplied，文件名带实际modelScale，真实168结果不得标为synthetic175。原逻辑尺寸20图压力用例不变。

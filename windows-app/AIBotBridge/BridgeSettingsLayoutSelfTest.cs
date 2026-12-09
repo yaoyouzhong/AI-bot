@@ -89,8 +89,8 @@ internal static class BridgeSettingsLayoutSelfTest
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
         Console.WriteLine("BRIDGE_SETTINGS_LAYOUT_OK bilingual idle collapse; long error wrapping; minimum error/About scroll; restored normal no scroll; same controls; zero business actions; synthetic scale labeled");
     }
-    // Fixed physical client from the field receipt. The font/geometry model is
-    // synthetic; the host's actual DeviceDpi remains separately observable.
+    // Fixed physical client from the field receipt. Add only the ratio needed
+    // to reach 168 DPI; an actual 168-DPI host must not be scaled a second time.
     internal static async Task RunFieldAsync(string directory)
     {
         string original=UiText.Language;var records=new List<object>();
@@ -101,10 +101,15 @@ internal static class BridgeSettingsLayoutSelfTest
             using var form=new DeviceCenterForm(store,_=>new(false,"离线","",""),(_,_)=>actions++,(_,_)=>{actions++;return Task.CompletedTask;},()=>actions++,_=>actions++,_=>enabled,_=>{writes++;return Task.FromException(new IOException(diagnostic));});
             form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();form.ShowPage("bridge-settings");await Settle();
             using var geometry=new OffscreenGeometry(form);
-            const float scale=1.75f;
-            var fonts=Descendants(form).Append(form).Select(c=>(Control:c,Font:c.Font)).ToArray();
-            form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));
-            foreach(var (control,font) in fonts)control.Font=new Font(font.FontFamily,font.Size*scale,font.Style);
+            const int desiredDpi=168;
+            int actualDpi=form.DeviceDpi;
+            float scale=(float)desiredDpi/actualDpi;
+            bool manualScaleApplied=Math.Abs(scale-1f)>.0001f;
+            if(manualScaleApplied) {
+                var fonts=Descendants(form).Append(form).Select(c=>(Control:c,Font:c.Font)).ToArray();
+                form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));
+                foreach(var (control,font) in fonts)control.Font=new Font(font.FontFamily,font.Size*scale,font.Style);
+            }
             var startup=(StartupSettingControl)form.Controls.Find("startup-setting",true).Single();
             var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
             var viewport=(FlowLayoutPanel)startup.Parent!;
@@ -129,14 +134,14 @@ internal static class BridgeSettingsLayoutSelfTest
                 Check(NativeClientSize(form)==target,$"Field native client geometry mismatch: requested {target}, actual {NativeClientSize(form)}");
             }
             void Capture(string state) {
-                string file=$"bridge-settings-field-physical-synthetic-1.75-{state}.png";
+                string file=$"bridge-settings-field-physical-model-{scale:0.00}-{state}.png";
                 using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,file));
                 var content=Descendants(viewport).Where(c=>c.Visible&&c is Label or CheckBox or ComboBox or DeviceActionButton).ToArray();
                 int lastControlBottom=content.Max(c=>viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle)).Bottom);
-                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,syntheticScale=scale,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
+                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
             }
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-field-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
-        Console.WriteLine("BRIDGE_SETTINGS_FIELD_LAYOUT_OK physical1180x660 synthetic175 idle/error/About; native geometry and trailing blank recorded; expanded recovery; no business actions");
+        Console.WriteLine("BRIDGE_SETTINGS_FIELD_LAYOUT_OK physical1180x660 desiredDpi168 actualDpi-relative model idle/error/About; native geometry and trailing blank recorded; expanded recovery; no business actions");
     }
     // This adapter is created only by the isolated test. It never subclasses a
     // production Form or changes global display metrics, limits or settings.
