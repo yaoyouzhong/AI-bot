@@ -638,6 +638,14 @@
     "WebViewFailure": {
       "zh-CN": "WebView2 安装未完成（代码 %1）。请检查网络或单位安装策略，然后重试。",
       "en": "WebView2 setup is incomplete (code %1). Check your connection or organization installation policy, then retry."
+    },
+    "InstallFailedTitle": {
+      "zh-CN": "AI-bot 安装未完成",
+      "en": "AI-bot installation did not complete"
+    },
+    "InstallFailedBody": {
+      "zh-CN": "安装、完整性检查、注册或启动失败。已尝试恢复原安装。请保留安装日志；恢复未完成时不要继续覆盖安装。",
+      "en": "Installation, integrity verification, registration or startup failed. Setup attempted to restore the previous installation. Keep the setup log; do not retry an incomplete recovery."
     }
   },
   "macUsageDescriptions": {

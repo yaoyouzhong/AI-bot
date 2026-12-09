@@ -100,3 +100,5 @@ WebViewStartFailed=Could not start WebView2 setup. Check system permissions and 
 WaitingForBridge=Waiting for AI-bot to exit
 DesktopFailure=.NET setup failed (code %1). Follow the installer prompt and retry.
 WebViewFailure=WebView2 setup is incomplete (code %1). Check your connection or organization installation policy, then retry.
+InstallFailedTitle=AI-bot installation did not complete
+InstallFailedBody=Installation, integrity verification, registration or startup failed. Setup attempted to restore the previous installation. Keep the setup log; do not retry an incomplete recovery.

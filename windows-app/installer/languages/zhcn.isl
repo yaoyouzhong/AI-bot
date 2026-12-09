@@ -323,3 +323,5 @@ WebViewStartFailed=无法启动 WebView2 安装，请检查系统权限后重试
 WaitingForBridge=正在等待 AI-bot 退出
 DesktopFailure=.NET 安装失败（代码 %1）。请处理安装器提示后重试。
 WebViewFailure=WebView2 安装未完成（代码 %1）。请检查网络或单位安装策略，然后重试。
+InstallFailedTitle=AI-bot 安装未完成
+InstallFailedBody=安装、完整性检查、注册或启动失败。已尝试恢复原安装。请保留安装日志；恢复未完成时不要继续覆盖安装。

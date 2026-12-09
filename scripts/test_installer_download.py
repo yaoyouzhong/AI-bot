@@ -43,6 +43,7 @@ def run(compiler: Path):
             stage.mkdir()
             deps.mkdir()
             (stage / 'LICENSE').write_text('Local test fixture only\n')
+            (stage / 'FILES.sha256').write_text(hashlib.sha256(PAYLOAD).hexdigest()+'  AIBotBridge.exe\n')
             (stage / 'AIBotBridge.exe').write_bytes(PAYLOAD)
             (deps / 'webview2-bootstrapper.exe').write_bytes(PAYLOAD)
             command = [str(compiler), '/Q', '/DAppVersion=0.0.0', '/DDownloadProbe',

@@ -1,0 +1,297 @@
+﻿# Runs only from the elevated setup. The core functions are also exercised with
+# isolated fixtures; the command entry point always fixes the Program Files root.
+param([ValidateSet('Library','Begin','Rollback','Commit')][string]$Mode = 'Library',
+    [string]$NextInventory, [string]$LegacyInventory, [string]$TransactionDirectory,
+    [string]$ProgramsDirectory, [string]$DesktopDirectory, [string]$InstalledUninstaller)
+$ErrorActionPreference = 'Stop'
+
+function Resolve-PayloadPath([string]$Root, [string]$Name) {
+    if (!$Name -or $Name -match '[:\\<>"|?*\x00-\x1f]' -or $Name.StartsWith('/') -or
+        @($Name.Split('/') | Where-Object { $_ -in '', '.', '..' -or $_.EndsWith('.') -or $_.EndsWith(' ') -or $_ -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)' }).Count) {
+        throw 'Invalid payload path'
+    }
+    $path = [IO.Path]::GetFullPath((Join-Path $Root $Name))
+    $parent = $path
+    while ($parent -and $parent -ne $Root) {
+        if ((Test-Path -LiteralPath $parent) -and ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Payload link refused' }
+        $parent = Split-Path $parent -Parent
+    }
+    return $path
+}
+function Read-PayloadInventory([string]$Path) {
+    $files = @{}
+    if ((Get-Item -LiteralPath $Path).Length -gt 2MB) { throw 'Inventory too large' }
+    foreach ($line in [IO.File]::ReadAllLines($Path)) {
+        if ($line -cnotmatch '^([a-fA-F0-9]{64})  (.+)$') { throw 'Invalid inventory' }
+        $hash = $Matches[1]; $name = $Matches[2]
+        $null = Resolve-PayloadPath ([IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)) $name
+        if ($files.ContainsKey($name)) { throw 'Duplicate inventory member' }
+        $files[$name] = $hash.ToLowerInvariant()
+        if ($files.Count -gt 10000) { throw 'Inventory too large' }
+    }
+    return $files
+}
+function Get-PayloadHash([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Test-RetiredProgramFile([string]$Name) {
+    # Deliberately exclude Assets, galleries, settings, notices and unknown trees.
+    return $Name -match '^(?i:runtimes|LoginHelper)/' -or
+        $Name -match '^(?i:AIBotBridge\.(exe|dll|deps\.json|runtimeconfig\.json)|[^/]+\.dll)$'
+}
+function New-PayloadPlan([string]$Root, $Old, $Next, $Legacy) {
+    $backup = @{}; $retire = @{}
+    foreach ($name in $Next.Keys) {
+        $path = Resolve-PayloadPath $Root $name
+        if (Test-Path -LiteralPath $path) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf) -or !$Old.ContainsKey($name) -or (Get-PayloadHash $path) -ne $Old[$name]) { throw "Unrecognized destination retained: $name" }
+            $backup[$name] = $Old[$name]
+        }
+    }
+    foreach ($source in @($Old,$Legacy)) {
+        foreach ($name in $source.Keys) {
+            if ($Next.ContainsKey($name) -or !(Test-RetiredProgramFile $name)) { continue }
+            $path = Resolve-PayloadPath $Root $name
+            if (!(Test-Path -LiteralPath $path)) { continue }
+            if ((Get-PayloadHash $path) -ne $source[$name]) { throw "Changed obsolete candidate retained: $name" }
+            $backup[$name] = $source[$name]; $retire[$name] = $source[$name]
+        }
+    }
+    return @{ Backup=$backup; Retire=$retire; Next=$Next }
+}
+function Save-PayloadSnapshot([string]$Root, [string]$Backup, $Plan) {
+    $payload = Join-Path $Backup 'payload'
+    $null = New-Item -ItemType Directory -Path $payload
+    foreach ($name in $Plan.Backup.Keys) {
+        $from = Resolve-PayloadPath $Root $name; $to = Resolve-PayloadPath $payload $name
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path $to -Parent)
+        [IO.File]::Copy($from,$to,$false)
+        if ((Get-PayloadHash $to) -ne $Plan.Backup[$name]) { throw 'Snapshot hash mismatch' }
+    }
+    # Flush the recovery description before the first removal. A failed or
+    # interrupted transaction keeps this protected directory for recovery.
+    $Plan | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Backup 'plan.json') -Encoding UTF8
+}
+function Remove-RetiredPayload([string]$Root, $Plan) {
+    foreach ($name in $Plan.Retire.Keys) {
+        $path = Resolve-PayloadPath $Root $name
+        if ((Get-PayloadHash $path) -ne $Plan.Retire[$name]) { throw 'Obsolete file changed before removal' }
+        [IO.File]::Delete($path)
+    }
+}
+function Restore-PayloadSnapshot([string]$Root, [string]$Backup, $Plan) {
+    # Validate the whole recovery set before changing anything. Never delete or
+    # overwrite a file that has changed independently since installation.
+    foreach ($name in $Plan.Backup.Keys) {
+        if ((Get-PayloadHash (Resolve-PayloadPath (Join-Path $Backup 'payload') $name)) -ne $Plan.Backup[$name]) { throw 'Recovery snapshot changed' }
+    }
+    foreach ($name in @($Plan.Next.Keys) + @($Plan.Retire.Keys) | Select-Object -Unique) {
+        $path = Resolve-PayloadPath $Root $name
+        if (Test-Path -LiteralPath $path) {
+            $hash = Get-PayloadHash $path
+            if ($hash -ne $Plan.Next[$name] -and $hash -ne $Plan.Backup[$name]) { throw "Changed file retained during recovery: $name" }
+        }
+    }
+    foreach ($name in $Plan.Next.Keys) {
+        $path = Resolve-PayloadPath $Root $name
+        if (!$Plan.Backup.ContainsKey($name) -and (Test-Path -LiteralPath $path)) { [IO.File]::Delete($path) }
+    }
+    foreach ($name in $Plan.Backup.Keys) {
+        $to = Resolve-PayloadPath $Root $name
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path $to -Parent)
+        [IO.File]::Copy((Resolve-PayloadPath (Join-Path $Backup 'payload') $name),$to,$true)
+        if ((Get-PayloadHash $to) -ne $Plan.Backup[$name]) { throw 'Recovery verification failed' }
+    }
+}
+function Assert-InstallerProtected($Item) {
+    if (!$Item.Exists -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Untrusted installer path' }
+    $acl = $Item.GetAccessControl()
+    $admins = @('S-1-5-18','S-1-5-32-544')
+    if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $admins) { throw 'Untrusted installer owner' }
+    $write = [Security.AccessControl.FileSystemRights]'Write,Delete,DeleteSubdirectoriesAndFiles,ChangePermissions,TakeOwnership'
+    foreach ($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
+        if ($rule.AccessControlType -eq 'Allow' -and ($rule.FileSystemRights -band $write) -and $rule.IdentityReference.Value -notin $admins) { throw 'Untrusted installer ACL' }
+    }
+}
+function Protect-InstallerSnapshot([string]$Directory) {
+    foreach ($item in @((Get-Item -LiteralPath $Directory)) + @(Get-ChildItem -LiteralPath $Directory -Force -Recurse)) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Snapshot link refused' }
+        $acl=$item.GetAccessControl(); $acl.SetOwner([Security.Principal.SecurityIdentifier]'S-1-5-32-544'); $item.SetAccessControl($acl)
+        Assert-InstallerProtected $item
+    }
+}
+function Wait-PayloadRelease([string[]]$Paths, [int]$TimeoutMs = 45000) {
+    # Restart Manager observes DLL image mappings too. Never call RmShutdown:
+    # holders may be unrelated applications and must not be terminated.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class InstallerLocks {
+ [DllImport("rstrtmgr.dll", CharSet=CharSet.Unicode)] public static extern int RmStartSession(out uint session, int flags, string key);
+ [DllImport("rstrtmgr.dll", CharSet=CharSet.Unicode)] public static extern int RmRegisterResources(uint session, uint count, string[] files, uint processes, IntPtr apps, uint services, IntPtr names);
+ [DllImport("rstrtmgr.dll")] public static extern int RmGetList(uint session, out uint needed, ref uint count, IntPtr apps, ref uint reasons);
+ [DllImport("rstrtmgr.dll")] public static extern int RmEndSession(uint session);
+}
+'@
+    [uint32]$session = 0
+    if ([InstallerLocks]::RmStartSession([ref]$session,0,[guid]::NewGuid().ToString('N')) -ne 0) { throw 'Cannot inspect file holders' }
+    try {
+        if ($Paths.Count -and [InstallerLocks]::RmRegisterResources($session,$Paths.Count,$Paths,0,[IntPtr]::Zero,0,[IntPtr]::Zero) -ne 0) { throw 'Cannot register file holders' }
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            [uint32]$needed=0; [uint32]$count=0; [uint32]$reasons=0
+            $code = [InstallerLocks]::RmGetList($session,[ref]$needed,[ref]$count,[IntPtr]::Zero,[ref]$reasons)
+            if ($code -notin 0,234) { throw "Cannot inspect file holders: $code" }
+            if ($code -eq 0 -and $needed -eq 0) {
+                $released = $true
+                foreach ($path in $Paths) {
+                    try { $stream = [IO.File]::Open($path,'Open','Read','None'); $stream.Dispose() }
+                    catch [IO.IOException] { $released = $false; break }
+                }
+                if ($released) { return }
+            }
+            Start-Sleep -Milliseconds 200
+        } while ($timer.ElapsedMilliseconds -lt $TimeoutMs)
+        throw 'Installed payload is still in use; no process was forcibly stopped'
+    } finally { $null = [InstallerLocks]::RmEndSession($session) }
+}
+
+if ($Mode -eq 'Library') { return }
+try {
+    $root = [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'AI-bot'))
+    Assert-InstallerProtected ([IO.DirectoryInfo]$root)
+    if ((Split-Path $TransactionDirectory -Parent) -ne $root -or (Split-Path $TransactionDirectory -Leaf) -cnotmatch '^\.install-[a-f0-9]{32}$') { throw 'Unexpected transaction directory' }
+    $keyName = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B24B155-4218-4B40-AD4A-6185901D351B}_is1'
+    if ($Mode -eq 'Begin') {
+        if (Test-Path -LiteralPath $TransactionDirectory) { throw 'Transaction already exists' }
+        # Do not silently reuse an interrupted transaction or destroy its backup.
+        foreach ($pending in Get-ChildItem -LiteralPath $root -Directory -Filter '.install-*') {
+            if (Test-Path -LiteralPath (Join-Path $pending.FullName 'plan.json')) { throw 'Pending installer recovery requires attention' }
+        }
+        $next = Read-PayloadInventory $NextInventory
+        foreach ($required in @('AIBotBridge.exe','AIBotBridge.dll','AIBotBridge.deps.json','AIBotBridge.runtimeconfig.json')) {
+            if (!$next.ContainsKey($required)) { throw 'Incomplete next inventory' }
+        }
+        $old = @{}; $inventory = Join-Path $root 'FILES.sha256'
+        if (Test-Path -LiteralPath $inventory) { Assert-InstallerProtected ([IO.FileInfo]$inventory); $old = Read-PayloadInventory $inventory }
+        $plan = New-PayloadPlan $root $old $next (Read-PayloadInventory $LegacyInventory)
+        if (Test-Path -LiteralPath $inventory) { $plan.Backup['FILES.sha256'] = Get-PayloadHash $inventory }
+        $plan.Next['FILES.sha256'] = Get-PayloadHash $NextInventory
+        # Include precisely the existing Inno metadata; no wildcard deletions.
+        $plan.Security = @{}
+        foreach ($name in $plan.Backup.Keys) {
+            $item=[IO.FileInfo](Resolve-PayloadPath $root $name); Assert-InstallerProtected $item
+            $plan.Security[$name]=$item.GetAccessControl().GetSecurityDescriptorSddlForm('All')
+        }
+        $plan.Metadata = @{}
+        foreach ($file in Get-ChildItem -LiteralPath $root -File) {
+            if ($file.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$') { Assert-InstallerProtected $file; $plan.Backup[$file.Name] = Get-PayloadHash $file.FullName; $plan.Metadata[$file.Name] = $plan.Backup[$file.Name]; $plan.Security[$file.Name]=$file.GetAccessControl().GetSecurityDescriptorSddlForm('All') }
+        }
+        $paths = @($plan.Backup.Keys | ForEach-Object { Resolve-PayloadPath $root $_ })
+        # Tray mutex release precedes process teardown. Wait for this product's
+        # installed hosts (including its guard) as well as all payload holders.
+        $timer=[Diagnostics.Stopwatch]::StartNew()
+        do {
+            $running=$false
+            foreach ($process in [Diagnostics.Process]::GetProcessesByName('AIBotBridge')) {
+                try {
+                    $image=$process.MainModule.FileName
+                    if ($image -and $image.StartsWith($root + '\',[StringComparison]::OrdinalIgnoreCase)) { $running=$true }
+                } catch [InvalidOperationException] { }
+                catch [ComponentModel.Win32Exception] { throw 'Cannot inspect a product-named process; installation blocked' }
+                finally { $process.Dispose() }
+            }
+            if (!$running) { break }
+            if ($timer.ElapsedMilliseconds -ge 45000) { throw 'Installed product process is still exiting' }
+            Start-Sleep -Milliseconds 200
+        } while ($true)
+        Wait-PayloadRelease $paths
+        $null = New-Item -ItemType Directory -Path $TransactionDirectory
+        $directory = [IO.DirectoryInfo]$TransactionDirectory
+        $acl = $directory.GetAccessControl(); $acl.SetOwner([Security.Principal.SecurityIdentifier]'S-1-5-32-544'); $directory.SetAccessControl($acl)
+        Assert-InstallerProtected $directory
+        $plan.Registry = @{}
+        $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($keyName)
+        $plan.HadRegistry = $null -ne $key
+        if ($key) { try { foreach ($name in $key.GetValueNames()) { $plan.Registry[$name] = @{ Kind=[int]$key.GetValueKind($name); Value=$key.GetValue($name,$null,'DoNotExpandEnvironmentNames') } } } finally { $key.Dispose() } }
+        $plan.Shortcuts = @()
+        foreach ($path in @((Join-Path $ProgramsDirectory 'AI-bot.lnk'),(Join-Path $ProgramsDirectory 'AIBotBridge.lnk'),(Join-Path $ProgramsDirectory 'AI-bot 小屏刷机.lnk'),(Join-Path $DesktopDirectory 'AI-bot.lnk'))) {
+            $entry = @{ Path=$path; Existed=(Test-Path -LiteralPath $path) }
+            if ($entry.Existed) {
+                if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Shortcut link refused' }
+                $entry.Bytes = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
+            }
+            $plan.Shortcuts += $entry
+        }
+        Save-PayloadSnapshot $root $TransactionDirectory $plan
+        Protect-InstallerSnapshot $TransactionDirectory
+        Remove-RetiredPayload $root $plan
+        Write-Output 'INSTALLER_TRANSACTION_PREPARED'
+    } else {
+        Assert-InstallerProtected ([IO.DirectoryInfo]$TransactionDirectory)
+        $journal = Join-Path $TransactionDirectory 'plan.json'; Assert-InstallerProtected ([IO.FileInfo]$journal)
+        # PS 5.1 has no ConvertFrom-Json -AsHashtable.
+        function Convert-Map($Value) {
+            if ($null -eq $Value) { return $null }
+            if ($Value -is [Management.Automation.PSCustomObject]) { $map=@{}; foreach ($p in $Value.PSObject.Properties) { $map[$p.Name]=Convert-Map $p.Value }; return $map }
+            if ($Value -is [Array]) { return ,@($Value | ForEach-Object { Convert-Map $_ }) }
+            return $Value
+        }
+        $plan = Convert-Map (Get-Content -LiteralPath $journal -Raw | ConvertFrom-Json)
+        if ($Mode -eq 'Rollback') {
+            $paths=@(@($plan.Next.Keys) + @($plan.Retire.Keys) + @($plan.Metadata.Keys) | Select-Object -Unique | ForEach-Object {
+                $path=Resolve-PayloadPath $root $_
+                if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+            })
+            Wait-PayloadRelease $paths
+            # Inno identifies its own newly-created uninstall file. Do not infer
+            # ownership from a wildcard or remove pre-existing/unknown metadata.
+            if ($InstalledUninstaller) {
+                if ((Split-Path $InstalledUninstaller -Parent) -ne $root -or (Split-Path $InstalledUninstaller -Leaf) -cnotmatch '^unins[0-9]{3}\.exe$') { throw 'Unexpected uninstall path' }
+                foreach ($extension in @('.exe','.dat','.msg')) {
+                    $path=[IO.Path]::ChangeExtension($InstalledUninstaller,$extension)
+                    if (!$plan.Metadata.ContainsKey((Split-Path $path -Leaf)) -and (Test-Path -LiteralPath $path)) {
+                        Assert-InstallerProtected ([IO.FileInfo]$path)
+                        [IO.File]::Delete($path)
+                    }
+                }
+            }
+            Restore-PayloadSnapshot $root $TransactionDirectory $plan
+            foreach ($name in $plan.Security.Keys) {
+                $item=[IO.FileInfo](Resolve-PayloadPath $root $name)
+                $acl=$item.GetAccessControl(); $acl.SetSecurityDescriptorSddlForm($plan.Security[$name]); $item.SetAccessControl($acl)
+                Assert-InstallerProtected $item
+            }
+            if ($plan.HadRegistry) {
+                $key=[Microsoft.Win32.Registry]::LocalMachine.CreateSubKey($keyName)
+                try {
+                    foreach ($name in $key.GetValueNames()) { if (!$plan.Registry.ContainsKey($name)) { $key.DeleteValue($name) } }
+                    foreach ($name in $plan.Registry.Keys) { $entry=$plan.Registry[$name]; $key.SetValue($name,$entry.Value,[Microsoft.Win32.RegistryValueKind]$entry.Kind) }
+                } finally { $key.Dispose() }
+            } else { [Microsoft.Win32.Registry]::LocalMachine.DeleteSubKeyTree($keyName,$false) }
+            foreach ($entry in $plan.Shortcuts) {
+                if ($entry.Existed) { [IO.File]::WriteAllBytes($entry.Path,[Convert]::FromBase64String($entry.Bytes)) }
+                elseif (Test-Path -LiteralPath $entry.Path) {
+                    $link=(New-Object -ComObject WScript.Shell).CreateShortcut($entry.Path)
+                    if ($link.TargetPath -ne (Join-Path $root 'AIBotBridge.exe')) { throw 'Unknown shortcut retained' }
+                    [IO.File]::Delete($entry.Path)
+                }
+            }
+            Write-Output 'INSTALLER_TRANSACTION_ROLLED_BACK'
+        }
+        # Keep recovery bytes after rollback for diagnostics, or unexpected files.
+        if ($Mode -eq 'Commit') {
+            foreach ($name in $plan.Backup.Keys) {
+                $path=Resolve-PayloadPath (Join-Path $TransactionDirectory 'payload') $name
+                if ((Get-PayloadHash $path) -ne $plan.Backup[$name]) { throw 'Changed snapshot retained' }
+            }
+            foreach ($name in $plan.Backup.Keys) { [IO.File]::Delete((Resolve-PayloadPath (Join-Path $TransactionDirectory 'payload') $name)) }
+        }
+        # Retained rollback evidence is named separately and never automatically removed.
+        if ($Mode -eq 'Rollback') { Move-Item -LiteralPath $TransactionDirectory -Destination ($TransactionDirectory.Replace('.install-','.retired-')); exit 0 }
+        [IO.File]::Delete($journal)
+        # Remove only empty directories; never recursively delete unknown contents.
+        Get-ChildItem -LiteralPath $TransactionDirectory -Directory -Recurse | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { [IO.Directory]::Delete($_.FullName,$false) }
+        [IO.Directory]::Delete($TransactionDirectory,$false)
+        Write-Output 'INSTALLER_TRANSACTION_COMMITTED'
+    }
+    exit 0
+} catch { Write-Error ('INSTALLER_TRANSACTION_FAILED mode=' + $Mode + ' error=' + $_.Exception.Message) -ErrorAction Continue; exit 1 }

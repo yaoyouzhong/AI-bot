@@ -114,6 +114,12 @@ jobs:
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
       - name: Validate Windows status snapshot
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
+      - name: Validate installer transaction core
+        shell: powershell
+        run: ./scripts/test_installer_transaction.ps1
+      - name: Validate compiled setup upgrade and rollback on disposable runner
+        shell: pwsh
+        run: python scripts/test_installer_upgrade.py
       - name: Validate installer language resources without installation
         shell: pwsh
         run: python scripts/test_installer_language.py --output "$env:RUNNER_TEMP/installer-language"
@@ -158,6 +164,7 @@ jobs:
             ${{ runner.temp }}/ui-language-windows/*.png
             ${{ runner.temp }}/device-status-windows/*.png
             ${{ runner.temp }}/device-status-windows/device-status.json
+            ${{ runner.temp }}/installer-upgrade/*.log
             ${{ runner.temp }}/installer-language/*.png
             ${{ runner.temp }}/installer-language/*receipt.json
             ${{ runner.temp }}/installer-language/*compiled-resources.txt

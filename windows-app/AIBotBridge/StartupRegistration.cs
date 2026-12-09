@@ -97,6 +97,49 @@ internal static class StartupRegistration
         string path=task is not null&&Matches(task)?(string)task!.Definition.Actions.Item(1).Path:BridgeInstallation.Configure();
         Register(path,enabled);
     }
+    // Retain the exact trusted task XML and descriptor until setup has checked
+    // registration and tray readiness. Preserve a disabled logon trigger too.
+    internal sealed class InstallerRegistration : IDisposable {
+        private readonly string? _xml, _security;
+        private bool _committed;
+        private readonly object? _run, _port;
+        private readonly RegistryValueKind _runKind, _portKind;
+        private const string PortKey=@"Software\AI-bot\Bridge";
+        internal InstallerRegistration() {
+            using(var run=Registry.CurrentUser.OpenSubKey(KeyPath)) {
+                _run=run?.GetValue(ValueName,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+                if(_run is not null)_runKind=run!.GetValueKind(ValueName);
+            }
+            using(var port=Registry.CurrentUser.OpenSubKey(PortKey)) {
+                _port=port?.GetValue("HttpPort",null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+                if(_port is not null)_portKind=port!.GetValueKind("HttpPort");
+            }
+            dynamic service=Connect(), folder=service.GetFolder("\\");
+            dynamic? task=FindTask(folder);
+            if(task is null)return;
+            if(!Matches(task))throw new IOException("Unrecognized startup retained");
+            _xml=(string)task.Xml;_security=(string)task.GetSecurityDescriptor(7);
+        }
+        internal void Commit()=>_committed=true;
+        public void Dispose() {
+            if(_committed)return;
+            dynamic service=Connect(), folder=service.GetFolder("\\");
+            if(_xml is null) RemoveInstalled();
+            else {
+            dynamic restored=folder.RegisterTask(TaskName,_xml,6|0x10,UserSid,null,3,_security);
+            restored.SetSecurityDescriptor(_security,0x10);
+            if((string)restored.Xml!=_xml||!LegacyClaudeAdminCleanup.TaskAclMatches((string)restored.GetSecurityDescriptor(7),UserSid))
+                throw new IOException("Installer startup rollback verification failed");
+            }
+            using(var run=Registry.CurrentUser.CreateSubKey(KeyPath)) {
+                if(_run is null)run.DeleteValue(ValueName,false);else run.SetValue(ValueName,_run,_runKind);
+            }
+            using(var port=Registry.CurrentUser.CreateSubKey(PortKey)) {
+                if(_port is null)port.DeleteValue("HttpPort",false);else port.SetValue("HttpPort",_port,_portKind);
+            }
+        }
+    }
+    internal static InstallerRegistration BeginInstallerRegistration()=>new();
     internal static void StartInstalled(string executable){
         dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
         if(task is null||!Matches(task,executable))throw new IOException("Administrator startup changed");

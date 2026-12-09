@@ -1,14 +1,13 @@
 {
   "base": "f12e7a05c08f8fd89b6b0dbeb99530a61a84e0fc",
-  "installerCodeSHA256": "078c61af4c73a9c74accacbe8387d26abc76011c51175332eaa77ee97431e200",
+  "installerCodeSHA256": "6e0be1850d58d167a4f63923a60dc81203200c2463670c0c8c386aa0bb1de919",
   "shutdownCodeSHA256": "7b982fadb563d8fea8e0e84a4fd1235af051acbe75f53a94b9b769355bcca87a",
   "setupSections": {
-    "Setup": "AppId={{8B24B155-4218-4B40-AD4A-6185901D351B}\nAppName=AI-bot\nAppVersion={#AppVersion}\nAppPublisher=AI-bot contributors\nDefaultDirName={commonpf64}\\AI-bot\nUsePreviousAppDir=no\nDisableDirPage=yes\nDefaultGroupName=AI-bot\nPrivilegesRequired=admin\n; /CURRENTUSER is used only for non-installing compiler diagnostics.\nPrivilegesRequiredOverridesAllowed=commandline\nArchitecturesAllowed=x64compatible\nArchitecturesInstallIn64BitMode=x64compatible\nMinVersion=10.0.19041\nOutputDir={#OutputDirPath}\nOutputBaseFilename=AI-bot-bridge-v{#AppVersion}-windows-x64-setup\nCompression=lzma2\nSolidCompression=yes\nWizardStyle=modern\nDisableProgramGroupPage=yes\nDisableWelcomePage=no\nLicenseFile={#StageDir}\\LICENSE\nUninstallDisplayIcon={app}\\AIBotBridge.exe\nSetupIconFile=..\\AIBotBridge\\Assets\\app-icon.ico\nCloseApplications=no\nRestartApplications=no\nSetupLogging=yes\nUninstallable=yes\n",
+    "Setup": "AppId={{8B24B155-4218-4B40-AD4A-6185901D351B}\nAppName=AI-bot\nAppVersion={#AppVersion}\nAppPublisher=AI-bot contributors\nDefaultDirName={commonpf64}\\AI-bot\nUsePreviousAppDir=no\nDisableDirPage=yes\nDefaultGroupName=AI-bot\nPrivilegesRequired=admin\n; /CURRENTUSER is used only for non-installing compiler diagnostics.\nPrivilegesRequiredOverridesAllowed=commandline\nArchitecturesAllowed=x64compatible\nArchitecturesInstallIn64BitMode=x64compatible\nMinVersion=10.0.19041\nOutputDir={#OutputDirPath}\nOutputBaseFilename=AI-bot-bridge-v{#AppVersion}-windows-x64-setup\nCompression=lzma2\nSolidCompression=yes\nWizardStyle=modern\nDisableProgramGroupPage=yes\nDisableWelcomePage=no\nLicenseFile={#StageDir}\\LICENSE\nUninstallDisplayIcon={app}\\AIBotBridge.exe\nSetupIconFile=..\\AIBotBridge\\Assets\\app-icon.ico\nCloseApplications=no\nRestartApplications=no\nSetupLogging=yes\nSetupMutex=Global\\AI-bot.MachineInstaller\nUninstallable=yes",
     "UninstallRun": "Filename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--remove-admin-bridge\"; Flags: runhidden; RunOnceId: \"Administrator-bridge-removal\"\nFilename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--configure-login-helper uninstall\"; Flags: runhidden; RunOnceId: \"Login-method-helper-removal\"\nFilename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--tightvnc-uninstall-prompt\"; Flags: runhidden; RunOnceId: \"TightVNC-component-removal\"\n",
-    "Files": "Source: \"prepare_machine_directory.ps1\"; Flags: dontcopy\n; A missing WebView2 runtime must be installable before unpacking the bridge.\nSource: \"{#DependencyDir}\\webview2-bootstrapper.exe\"; Flags: dontcopy\nSource: \"{#StageDir}\\*\"; DestDir: \"{app}\"; Flags: solidbreak ignoreversion recursesubdirs createallsubdirs\n",
+    "Files": "Source: \"prepare_machine_directory.ps1\"; Flags: dontcopy\nSource: \"payload_transaction.ps1\"; Flags: dontcopy\nSource: \"legacy-0.6.43.sha256\"; Flags: dontcopy\nSource: \"{#StageDir}\\FILES.sha256\"; DestName: \"next-files.sha256\"; Flags: dontcopy\n; A missing WebView2 runtime must be installable before unpacking the bridge.\nSource: \"{#DependencyDir}\\webview2-bootstrapper.exe\"; Flags: dontcopy\nSource: \"{#StageDir}\\*\"; DestDir: \"{app}\"; Flags: solidbreak ignoreversion recursesubdirs createallsubdirs",
     "Icons": "Name: \"{userprograms}\\{code:StartMenuName}\"; Filename: \"{app}\\AIBotBridge.exe\"\nName: \"{userdesktop}\\AI-bot\"; Filename: \"{app}\\AIBotBridge.exe\"; Tasks: desktopicon\n",
     "InstallDelete": "Type: files; Name: \"{userprograms}\\AI-bot 小屏刷机.lnk\"\nType: files; Name: \"{userprograms}\\AI-bot.lnk\"; Check: KeepPinnedAlias\n",
-    "Run": "Filename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--upgrade-admin-bridge\"; Description: \"启动 AI-bot（在右下角托盘运行）\"; Flags: nowait postinstall skipifsilent; Check: OfferBridgeLaunch\n",
     "Tasks": "Name: \"desktopicon\"; Description: \"创建桌面快捷方式\"; Flags: checkedonce\n"
   },
   "macInfoNonLocalized": {
@@ -393,5 +392,6 @@
     "ShutdownBlockReasonUninstallingApp": [
       "%1"
     ]
-  }
+  },
+  "installerBehaviorUpdate": "Windows overlay transaction: docs/development/WINDOWS-INSTALLER-HANDOFF-2026-12-09.md; code changes are intentional and covered by transaction and compiled-entry regressions."
 }

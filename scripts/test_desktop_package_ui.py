@@ -1,4 +1,4 @@
-"""Presentation completeness and unchanged installer/permission behavior contracts."""
+"""Presentation completeness and reviewed installer/permission behavior contracts."""
 import hashlib
 import json
 from pathlib import Path
@@ -54,7 +54,7 @@ class PackageLanguageTests(unittest.TestCase):
         for key, value in c['standardChinese'].items():
             self.assertEqual(placeholders(value), baseline['innoStandardPlaceholders'].get(key, []), key)
 
-    def test_installer_behavior_unchanged(self):
+    def test_installer_behavior_matches_reviewed_baseline(self):
         baseline = json.loads((ROOT / 'scripts/fixtures/desktop-package-ui-baseline.json').read_text(encoding='utf-8'))
         setup = (ROOT / 'windows-app/installer/setup.iss').read_text(encoding='utf-8-sig')
         restored = original_text(setup)
