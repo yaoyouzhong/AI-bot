@@ -188,7 +188,18 @@ try {[IO.File]::WriteAllText($Ready,'ready');Start-Sleep -Seconds 75} finally {$
             (real_stage / 'FILES.sha256').write_bytes(good_inventory)
             setup = bad_output / 'AI-bot-bridge-v0.0.0-windows-x64-setup.exe'
             install('real-product-hash-failure', 1)
+            pending = list(APP.glob('.install-*/plan.json'))
+            assert len(pending) == 1, 'Unrecognized changed bytes must retain the recovery snapshot'
+            assert 'INSTALLER_ROLLBACK_INCOMPLETE' in (work / 'real-product-hash-failure.log').read_text(encoding='utf-8-sig', errors='replace')
+            # A bad declared hash is indistinguishable from an independent file
+            # modification. The product must fail and retain it, not overwrite
+            # unrecognized bytes. This fixture can prove its own old DLL bytes,
+            # restore just that fixture file, then use the normal recovery core.
+            import shutil
+            shutil.copyfile(stage / 'AIBotBridge.dll', APP / 'AIBotBridge.dll')
+            run(['powershell', '-NoProfile', '-File', ROOT / 'windows-app/installer/payload_transaction.ps1', '-Mode', 'Rollback', '-TransactionDirectory', pending[0].parent])
             assert all(digest(APP / name) == sha for name, sha in old_installed.items())
+            checks.append('hash-failure-retains-unknown-bytes-and-recovery-evidence')
             setup = good_setup
 
             def restored():
