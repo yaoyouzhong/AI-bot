@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Runtime.InteropServices;
 namespace AIBotBridge;
 
 // Exercise the actual settings page with offline delegates. No startup registration,
@@ -29,7 +30,7 @@ internal static class BridgeSettingsLayoutSelfTest
                 var viewport=(FlowLayoutPanel)startup.Parent!;
                 var cards=Descendants(viewport).OfType<DeviceActionButton>().ToArray();
                 var about=cards.Single(c=>c.Text==UiText.Get("desktop.about"));
-                form.ClientSize=new((int)(1180*scale),(int)(660*scale));await Settle();
+                await SetNormalSize();
                 Capture("normal-idle");
                 Check(!feedback.Visible&&feedback.Text=="","Idle feedback is not collapsed");
                 Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Normal logical-size settings require scrolling");
@@ -56,13 +57,24 @@ internal static class BridgeSettingsLayoutSelfTest
                 enabled=true;startup.RefreshState();await Settle();
                 UiText.Apply(other);UiText.Apply(language);await Settle();
                 Check(!feedback.Visible&&feedback.Text=="","Cleared error returned after language switching");
-                form.ClientSize=new((int)(1180*scale),(int)(660*scale));viewport.AutoScrollPosition=Point.Empty;await Settle();
+                await SetNormalSize();viewport.AutoScrollPosition=Point.Empty;await Settle();
                 Capture("restored-idle");
                 Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Restored normal size retains unnecessary scrolling");
                 Check(cards.All(card=>VisibleIn(viewport,card)),"Restored normal size hides an action");
                 Check(actions==0&&writes==1,"Layout test invoked a business action");
                 form.Close();
 
+                async Task SetNormalSize() {
+                    var target=new Size((int)(1180*scale),(int)(660*scale));
+                    // A CI desktop can be smaller than the offscreen target. Without an
+                    // explicit maximum, Win32 clamps a top-level window to MaxTrackSize
+                    // while WinForms can retain the requested (larger) ClientSize cache.
+                    // Preserve the exact logical target, not that clamped viewport.
+                    var actual=NativeClientSize(form);var chrome=new Size(form.Width-actual.Width,form.Height-actual.Height);
+                    form.MaximumSize=new(target.Width+chrome.Width,target.Height+chrome.Height);
+                    form.ClientSize=target;await Settle();
+                    Check(NativeClientSize(form)==target,$"Offscreen native client does not match requested logical geometry: requested {target}, actual {NativeClientSize(form)}, outer {form.Size}");
+                }
                 void CheckFeedback() {
                     Check(feedback.Height>=feedback.GetPreferredSize(new(feedback.Width,0)).Height,"Long receipt is vertically clipped");
                     Check(feedback.Right<=startup.ClientSize.Width-startup.Padding.Right+2,"Receipt exceeds its card width");
@@ -70,11 +82,19 @@ internal static class BridgeSettingsLayoutSelfTest
                 void Capture(string state) {
                     string file=$"bridge-settings-{language}-synthetic-{scale:0.00}-{state}.png";
                     using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,file));
-                    records.Add(new{language,syntheticScale=scale,deviceDpi=form.DeviceDpi,state,file,client=form.ClientSize,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,startup=startup.Bounds,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,about=about.RectangleToScreen(about.ClientRectangle)});
+                    records.Add(new{language,syntheticScale=scale,deviceDpi=form.DeviceDpi,state,file,client=form.ClientSize,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,startup=startup.Bounds,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,about=about.RectangleToScreen(about.ClientRectangle)});
                 }
             }
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
         Console.WriteLine("BRIDGE_SETTINGS_LAYOUT_OK bilingual idle collapse; long error wrapping; minimum error/About scroll; restored normal no scroll; same controls; zero business actions; synthetic scale labeled");
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect {public int Left,Top,Right,Bottom;}
+    [DllImport("user32.dll",SetLastError=true)]
+    private static extern bool GetClientRect(IntPtr window,out NativeRect rectangle);
+    private static Size NativeClientSize(Form form) {
+        if(!GetClientRect(form.Handle,out var rectangle))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        return new(rectangle.Right-rectangle.Left,rectangle.Bottom-rectangle.Top);
     }
     private static async Task Settle(){for(int i=0;i<4;i++){Application.DoEvents();await Task.Delay(20);}}
     private static bool VisibleIn(Control viewport,Control child){var clip=viewport.RectangleToScreen(viewport.ClientRectangle);clip.Inflate(2,2);return clip.Contains(child.RectangleToScreen(child.ClientRectangle));}
