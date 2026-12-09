@@ -18,6 +18,8 @@ sealed class WeatherSettingsForm : Form
     readonly RadioButton _free = new() { Name="weather-source-free",Text="免费天气 · Open-Meteo",AutoSize=true };
     readonly RadioButton _qweather = new() { Name="weather-source-qweather",Text="和风天气",AutoSize=true };
     readonly TableLayoutPanel _credentials;
+    readonly FlowLayoutPanel _body;
+    bool _fittingScroll;
     readonly Label _location = new() { AutoSize = true, ForeColor = Color.FromArgb(90, 106, 123) };
     readonly Label _status = new() { Name="weather-result",AutoSize = true, Padding = new Padding(10,6,10,6), BackColor = Color.FromArgb(232, 240, 249),Visible=false };
     readonly Button _locate = new() { Name = "weather-locate", Text = "获取当前位置" };
@@ -36,11 +38,19 @@ sealed class WeatherSettingsForm : Form
         _weather = weather;
         _locatePosition=locatePosition??WindowsLocation.Locate;
         _openLocationSettings=openLocationSettings??(async ()=>await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-location")));
+        UiText.SetText(_autoLocation,"weather.auto");
+        UiText.SetText(_manualLocation,"weather.manual");
+        UiText.SetText(_free,"weather.free");
+        UiText.SetText(_qweather,"weather.qweather");
+        UiText.SetText(_locate,"weather.locate");
+        UiText.SetText(_test,"weather.test");
+        UiText.SetText(_save,"common.save_refresh");
+        UiText.BindPlaceholder(_city,"weather.city_placeholder");
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SettingsWindow.BodyFont();
-        Text = "AI-bot · 天气与定位";
+        UiText.SetText(this,"weather.window");
         ClientSize = new Size(620, 570);
         MinimumSize = new Size(560, 480);
         StartPosition = FormStartPosition.CenterScreen;
@@ -55,11 +65,11 @@ sealed class WeatherSettingsForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var header = new TableLayoutPanel { Dock=DockStyle.Fill, AutoSize=true, ColumnCount=1, Padding=new Padding(24,18,24,8), Margin=Padding.Empty, BackColor=Color.White };
-        header.Controls.Add(new Label { Text="天气与定位", AutoSize=true, Font=SettingsWindow.TitleFont(), Margin=new Padding(0,0,0,6) });
-        header.Controls.Add(new Label { Text="所有设备共用天气设置。", AutoSize=true, ForeColor=Color.FromArgb(90,106,123), Margin=Padding.Empty });
+        header.Controls.Add(UiText.Localize(new Label { Text=UiText.Get("weather.title"), AutoSize=true, Font=SettingsWindow.TitleFont(), Margin=new Padding(0,0,0,6) },"weather.title"));
+        header.Controls.Add(UiText.Localize(new Label { Text=UiText.Get("weather.shared"), AutoSize=true, ForeColor=Color.FromArgb(90,106,123), Margin=Padding.Empty },"weather.shared"));
         root.Controls.Add(header,0,0);
-        var body = new FlowLayoutPanel { Name="weather-body", Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoScroll=true, Padding=new Padding(24,8,20,8), Margin=Padding.Empty };
-        body.Controls.Add(new Label{Text="天气位置",AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,0,0,10)});
+        var body = _body = new FlowLayoutPanel { Name="weather-body", Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoScroll=true, Padding=new Padding(24,8,20,8), Margin=Padding.Empty };
+        body.Controls.Add(UiText.Localize(new Label{Text=UiText.Get("weather.position"),AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,0,0,10)},"weather.position"));
         var modes=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(0,0,0,12)};
         _autoLocation.Margin=new Padding(0,0,20,0);_manualLocation.Margin=Padding.Empty;modes.Controls.AddRange([_autoLocation,_manualLocation]);body.Controls.Add(modes);
         var locationDetails=new Panel{Name="weather-location-details",Margin=new Padding(0,0,0,14)};
@@ -76,7 +86,7 @@ sealed class WeatherSettingsForm : Form
         locationRow.SizeChanged+=(_,_)=>_location.MaximumSize=new Size(Math.Max(100,locationRow.ClientSize.Width-_locate.Width-20),0);
         _cityGroup=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Top,ColumnCount=1,Margin=Padding.Empty};_cityGroup.ColumnStyles.Add(new(SizeType.Percent,100));
         _city.Margin=new(0,0,0,4);_cityGroup.Controls.Add(_city,0,0);
-        var cityNote=SourceNote("固定地区，不随电脑移动。",Padding.Empty);_cityGroup.Controls.Add(cityNote,0,1);locationDetails.Controls.Add(_cityGroup);
+        var cityNote=SourceNote("weather.fixed_note",Padding.Empty);_cityGroup.Controls.Add(cityNote,0,1);locationDetails.Controls.Add(_cityGroup);
         _cityGroup.SizeChanged+=(_,_)=>cityNote.MaximumSize=new(Math.Max(100,_cityGroup.Width),0);
         bool fittingLocation=false;
         void FitLocation(){
@@ -93,7 +103,7 @@ sealed class WeatherSettingsForm : Form
             }finally{fittingLocation=false;}
         }
         locationDetails.Layout+=(_,_)=>FitLocation();
-        body.Controls.Add(new Label{Name="weather-source-heading",Text="天气数据源",AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,4,0,10)});
+        body.Controls.Add(UiText.Localize(new Label{Name="weather-source-heading",Text=UiText.Get("weather.source"),AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,4,0,10)},"weather.source"));
         var sources=new TableLayoutPanel{AutoSize=true,ColumnCount=1,Margin=new(0,0,0,8)};
         sources.ColumnStyles.Add(new(SizeType.Percent,100));
         var choices = new FlowLayoutPanel { Dock=DockStyle.Fill, AutoSize=true, Margin=Padding.Empty };
@@ -103,12 +113,10 @@ sealed class WeatherSettingsForm : Form
         sources.Controls.Add(choices,0,0);
         var sourceNote = SourceNote("",new Padding(0,4,0,4));
         sources.Controls.Add(sourceNote,0,1);
-        var commonNote = SourceNote("均支持逐小时和 7 天预报，天气数值与 AQI 口径可能不同。",Padding.Empty);
+        var commonNote = SourceNote("weather.forecast_note",Padding.Empty);
         sources.Controls.Add(commonNote,0,2);
         void DescribeSource() {
-            sourceNote.Text = _qweather.Checked
-                ? "需填写 Host 和 Key，支持中文区县及当地 AQI，按账户额度计费。"
-                : "个人非商业使用免费，免密钥，提供数值预报和美标 AQI。";
+            UiText.SetText(sourceNote,_qweather.Checked ? "weather.qweather_note" : "weather.free_note");
         }
         _qweather.CheckedChanged += (_,_) => DescribeSource();
         DescribeSource();
@@ -121,10 +129,11 @@ sealed class WeatherSettingsForm : Form
         _credentials.ColumnStyles.Add(new(SizeType.AutoSize));_credentials.ColumnStyles.Add(new(SizeType.Percent,100));
         _credentials.Controls.Add(new Label{Text="API Host",AutoSize=true,Margin=new(0,5,12,10)},0,0);_host.Margin=new(0,0,0,10);_credentials.Controls.Add(_host,1,0);
         _credentials.Controls.Add(new Label{Text="API Key",AutoSize=true,Margin=new(0,5,12,8)},0,1);_apiKey.Margin=new(0,0,0,8);_credentials.Controls.Add(_apiKey,1,1);
-        var keyNote=SourceNote("Host：和风控制台 → 设置；密钥留空保留，存于 Windows 凭据管理器。",Padding.Empty);_credentials.Controls.Add(keyNote,0,2);_credentials.SetColumnSpan(keyNote,2);
+        var keyNote=SourceNote("weather.credentials_note",Padding.Empty);_credentials.Controls.Add(keyNote,0,2);_credentials.SetColumnSpan(keyNote,2);
         _credentials.SizeChanged+=(_,_)=>keyNote.MaximumSize=new(Math.Max(100,_credentials.ClientSize.Width-_credentials.Padding.Horizontal),0);body.Controls.Add(_credentials);
-        var fallback=SourceNote("和风请求失败时暂用免费天气；两者均失败则保留上次数据。",new(0,8,0,0));body.Controls.Add(fallback);
+        var fallback=SourceNote("weather.fallback",new(0,8,0,0));fallback.Name="weather-fallback";body.Controls.Add(fallback);
         SettingsWindow.FitFlow(body);
+        body.Layout+=(_,_)=>FitScrollRange();
         root.Controls.Add(body,0,1);
         _status.Margin=new Padding(24,10,24,0);_status.Dock=DockStyle.Fill;root.Controls.Add(_status,0,2);
         root.SizeChanged+=(_,_)=>_status.MaximumSize=new Size(Math.Max(100,root.ClientSize.Width-_status.Margin.Horizontal),0);
@@ -133,7 +142,7 @@ sealed class WeatherSettingsForm : Form
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var cancel = new Button { Text="取消", DialogResult=DialogResult.Cancel };
+        var cancel = UiText.Localize(new Button { Text=UiText.Get("common.cancel"), DialogResult=DialogResult.Cancel },"common.cancel");
         cancel.Click+=(_,_)=>Close();
         foreach(var button in new[]{_locate,_test,_save,cancel})SettingsWindow.StyleButton(button,button==_save);
         _test.Margin=Padding.Empty; _save.Margin=new Padding(0,0,10,0); cancel.Margin=Padding.Empty;
@@ -146,7 +155,7 @@ sealed class WeatherSettingsForm : Form
         _autoLocation.Checked=WeatherMonitor.AutoLocation;
         _manualLocation.Checked=!_autoLocation.Checked;
         _latitude=WeatherMonitor.Latitude; _longitude=WeatherMonitor.Longitude;
-        _apiKey.PlaceholderText=WeatherMonitor.HasQWeatherApiKey ? "已保存密钥" : "填写和风 API Key";
+        UiText.BindPlaceholder(_apiKey,WeatherMonitor.HasQWeatherApiKey ? "weather.saved_key" : "weather.key_placeholder");
         _qweather.Checked=WeatherMonitor.Provider=="qweather";_free.Checked=!_qweather.Checked;
         UpdateSourceState();
         UpdateLocationState();
@@ -159,10 +168,20 @@ sealed class WeatherSettingsForm : Form
         cancel.CausesValidation=false;
         cancel.Click+=(_,_)=>Close();
         SettingsWindow.FitScreen(this);
+        UiText.Bind(this,target=>target.FitScrollRange(),"scroll-range");
         ResumeLayout(true);
     }
 
-    static Label SourceNote(string text,Padding margin)=>new(){Text=text,AutoSize=true,ForeColor=Color.FromArgb(90,106,123),Margin=margin};
+    void FitScrollRange()
+    {
+        if(_fittingScroll||_body.IsDisposed)return;_fittingScroll=true;
+        try {
+            int bottom=_body.Controls.Cast<Control>().Where(control=>control.Visible).Select(control=>control.Bottom+control.Margin.Bottom-_body.AutoScrollPosition.Y).DefaultIfEmpty(0).Max()+_body.Padding.Bottom;
+            if(_body.AutoScrollMinSize.Height!=bottom)_body.AutoScrollMinSize=new(0,bottom);
+        }finally{_fittingScroll=false;}
+    }
+
+    static Label SourceNote(string key,Padding margin){var label=new Label{AutoSize=true,ForeColor=Color.FromArgb(90,106,123),Margin=margin};return key.Length==0?label:UiText.Localize(label,key);}
     string SelectedProvider=>_qweather.Checked?"qweather":"open-meteo";
     void UpdateSourceState()=>_credentials.Visible=_qweather.Checked;
 
@@ -173,32 +192,31 @@ sealed class WeatherSettingsForm : Form
         _locationRow.Visible=_autoLocation.Checked;
         _locate.Enabled=!_busy&&_autoLocation.Checked;
         _locate.Visible=_autoLocation.Checked;
-        _locate.Text=_settingsOpened?"重新获取位置"
-            : (_permissionDenied||_weather.LocationNeedsPermission)&&_positionVerifiedAt==default?"重新授权定位":"获取当前位置";
-        _location.Text=_positionVerifiedAt!=default?"已取得当前位置，保存后立即刷新天气。"
-            : _settingsOpened?"在 Windows 中允许定位后，点击“重新获取位置”。"
-            : _permissionDenied?"Windows 尚未允许 AI-bot 使用位置。"
-            : _latitude!=0||_longitude!=0 ? _weather.LocationNeedsPermission?"位置授权已失效，当前天气沿用上次位置。":_weather.LocationStatus.Contains("不可用")?"定位不可用，暂用上次位置。可重新获取。":"已有定位，保存时将核对当前位置。"
-            : "未定位，请获取位置并允许 Windows 定位。";
+        UiText.SetText(_locate,_settingsOpened?"weather.relocate"
+            : (_permissionDenied||_weather.LocationNeedsPermission)&&_positionVerifiedAt==default?"weather.reauthorize":"weather.locate");
+        UiText.SetText(_location,_positionVerifiedAt!=default?"weather.located_ready"
+            : _settingsOpened?"weather.allow_then_locate"
+            : _permissionDenied?"weather.denied"
+            : _latitude!=0||_longitude!=0 ? _weather.LocationNeedsPermission?"weather.expired":_weather.LocationStatus.Contains("不可用")?"weather.location_unavailable":"weather.check_on_save"
+            : "weather.location_needed");
     }
 
     async Task OnLocateClick()
     {
         if(_busy)return;
         if(!_settingsOpened&&_positionVerifiedAt==default&&(_permissionDenied||_weather.LocationNeedsPermission)) {
-            using var prompt=new BridgeConfirmationDialog("AI-bot · 定位授权","为本地天气获取位置？",
-                "AI-bot 会向 Windows 请求这台电脑的位置。",
-                "如果 Windows 已记住拒绝选择，可在“位置设置”中更改权限。",
-                "请求授权","取消",settingsText:"位置设置");
+            using var prompt=new BridgeConfirmationDialog(UiText.Get("weather.permission_title"),UiText.Get("weather.permission_question"),
+                UiText.Get("weather.permission_body"),
+                UiText.Get("weather.permission_denied_note"),
+                UiText.Get("weather.request_permission"),UiText.Get("common.cancel"),settingsText:UiText.Get("weather.location_settings"));
             var choice=prompt.ShowDialog(this);
             if(choice==DialogResult.Retry) {
-                SetBusy(true,"正在打开 Windows 位置设置…");
+                SetBusy(true,"weather.opening_settings");
                 try {
                     _settingsOpened=await _openLocationSettings();
-                    if(!IsDisposed)_status.Text=_settingsOpened?"已打开 Windows 位置设置。允许定位后，请返回重新获取位置。"
-                        :"未能打开系统设置。请在 Windows 设置中搜索“位置隐私设置”。";
+                    if(!IsDisposed)UiText.SetText(_status,_settingsOpened?"weather.settings_opened":"weather.settings_failed");
                 }
-                catch(Exception ex) { if(!IsDisposed)_status.Text="未能打开位置设置。"+ex.Message; }
+                catch(Exception ex) { if(!IsDisposed)UiText.SetText(_status,"weather.settings_error",ex.Message); }
                 finally { if(!IsDisposed)SetBusy(false); }
                 return;
             }
@@ -210,7 +228,7 @@ sealed class WeatherSettingsForm : Form
     internal async Task Locate()
     {
         if(_busy)return;
-        SetBusy(true,"正在获取 Windows 位置，请留意系统授权提示…");
+        SetBusy(true,"weather.locating_windows");
         try {
             var result=await _locatePosition();
             if(IsDisposed)return;
@@ -218,28 +236,28 @@ sealed class WeatherSettingsForm : Form
             _permissionDenied=_settingsOpened=false;
             _positionVerifiedAt=DateTimeOffset.UtcNow;
             UpdateLocationState();
-            _status.Text="定位成功。点击“测试连接”核对区县，再保存。";
+            UiText.SetText(_status,"weather.located_test");
         }
         catch(UnauthorizedAccessException) {
             if(IsDisposed)return;
             _positionVerifiedAt=default;
             _permissionDenied=true;
             _settingsOpened=false;
-            _status.Text="尚未获得位置权限。可点击“重新授权定位”再次申请，或从授权窗口进入位置设置。";
+            UiText.SetText(_status,"weather.permission_missing");
         }
-        catch(Exception ex) { if(!IsDisposed)_status.Text=ex.Message.Trim(); }
+        catch(Exception ex) { if(!IsDisposed)UiText.SetRawText(_status,ex.Message.Trim()); }
         finally { if(!IsDisposed)SetBusy(false); }
     }
 
     async Task TestConnection()
     {
         if(_busy)return;
-        SetBusy(true,"正在测试天气连接…");
+        SetBusy(true,"weather.testing");
         try {
             var snapshot=await _weather.TestSettings(_host.Text,_apiKey.Text,_city.Text,_autoLocation.Checked,_latitude,_longitude,SelectedProvider);
-            if(!IsDisposed)_status.Text=$"连接成功（{(snapshot.Source=="open-meteo"?"Open-Meteo":"和风天气")}）：{snapshot.City} · {snapshot.Condition} · {snapshot.Temperature:F0}℃ · 空气{snapshot.AirQuality}";
+            if(!IsDisposed)UiText.SetText(_status,"weather.test_result",snapshot.Source=="open-meteo"?"Open-Meteo":"QWeather",snapshot.City,snapshot.Condition,snapshot.Temperature.ToString("F0"),snapshot.AirQuality);
         }
-        catch(Exception ex) { if(!IsDisposed)_status.Text=ex.Message.Trim(); }
+        catch(Exception ex) { if(!IsDisposed)UiText.SetRawText(_status,ex.Message.Trim()); }
         finally { if(!IsDisposed)SetBusy(false); }
     }
 
@@ -247,9 +265,9 @@ sealed class WeatherSettingsForm : Form
     {
         if(_busy)return;
         _status.Visible=true;
-        if(!_autoLocation.Checked&&string.IsNullOrWhiteSpace(_city.Text)) {_status.Text="请输入地区。";return;}
+        if(!_autoLocation.Checked&&string.IsNullOrWhiteSpace(_city.Text)) {UiText.SetText(_status,"weather.enter_region");return;}
         bool automatic=_autoLocation.Checked;
-        SetBusy(true,automatic?"正在核对当前位置，请留意 Windows 定位授权…":"正在保存天气设置…");
+        SetBusy(true,automatic?"weather.verifying_location":"weather.saving");
         try {
             // Persisted coordinates are not proof that this executable is authorized.
             // Request access on the foreground UI thread before accepting auto mode.
@@ -264,9 +282,9 @@ sealed class WeatherSettingsForm : Form
             DialogResult=DialogResult.OK; Close();
         }
         catch(UnauthorizedAccessException) when(automatic&&_positionVerifiedAt==default) {
-            if(!IsDisposed){_permissionDenied=true;_settingsOpened=false;_status.Text="尚未保存。请点击“重新授权定位”，允许桌面应用访问位置。";}
+            if(!IsDisposed){_permissionDenied=true;_settingsOpened=false;UiText.SetText(_status,"weather.unsaved_permission");}
         }
-        catch(Exception ex) {if(!IsDisposed){_positionVerifiedAt=default;_status.Text="尚未保存。"+ex.Message.Trim();}}
+        catch(Exception ex) {if(!IsDisposed){_positionVerifiedAt=default;UiText.SetText(_status,"weather.unsaved_error",ex.Message.Trim());}}
         finally {if(!IsDisposed)SetBusy(false);}
     }
 
@@ -275,15 +293,15 @@ sealed class WeatherSettingsForm : Form
         _busy=busy;
         _autoLocation.Enabled=_manualLocation.Enabled=_free.Enabled=_qweather.Enabled=_host.Enabled=_apiKey.Enabled=_test.Enabled=_save.Enabled=!busy;
         UpdateLocationState();
-        if(message!=null){_status.Text=message;_status.Visible=true;}
+        if(message!=null){UiText.SetText(_status,message);_status.Visible=true;}
         UseWaitCursor=busy;
     }
 
     internal void UsePreviewData()
     {
         _host.Text="example.qweatherapi.com"; _city.Text="南京市秦淮区"; _apiKey.Clear();
-        _apiKey.PlaceholderText="已保存密钥"; _autoLocation.Checked=true;_qweather.Checked=true;
+        UiText.BindPlaceholder(_apiKey,"weather.saved_key"); _autoLocation.Checked=true;_qweather.Checked=true;
         _latitude=32; _longitude=119; UpdateLocationState();
-        _location.Text="定位不可用，暂用上次位置。可重新获取。";
+        UiText.SetText(_location,"weather.location_unavailable");
     }
 }

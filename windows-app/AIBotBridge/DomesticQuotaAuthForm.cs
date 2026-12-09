@@ -8,7 +8,10 @@ namespace AIBotBridge;
 
 internal sealed class DomesticQuotaAuthForm : Form
 {
-    private sealed record Provider(string Id, string Label, Uri StartUri, string[] AllowedHosts);
+    private sealed record Provider(string Id, string Label, Uri StartUri, string[] AllowedHosts) {
+        internal string Caption=>Id=="alibaba"?UiText.Get("auth.legacy.alibaba"):Label;
+        public override string ToString()=>Caption;
+    }
 
     private static readonly Provider[] Providers =
     [
@@ -19,8 +22,8 @@ internal sealed class DomesticQuotaAuthForm : Form
     ];
 
     private readonly BridgeRuntime _runtime;
-    private readonly ComboBox _provider = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
-    private readonly Label _status = new() { AutoSize = true, Text = "正在加载登录页…" };
+    private readonly UiTextComboBox _provider = new() { Name="legacy-model-provider",FormattingEnabled=true,DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
+    private readonly Label _status = UiText.Localize(new Label() { AutoSize = true, Text = "" },"auth.legacy.loading");
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private CoreWebView2DevToolsProtocolEventReceiver? _responses;
 
@@ -30,16 +33,17 @@ internal sealed class DomesticQuotaAuthForm : Form
         _runtime = runtime;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = "AI-bot 国产模型额度授权";Font=SettingsWindow.BodyFont();
+        UiText.SetText(this,"auth.legacy.title");Font=SettingsWindow.BodyFont();
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(960, 660);
         MinimumSize = new Size(760, 560);
 
         _provider.Items.AddRange(Providers.Cast<object>().ToArray());
-        _provider.Format += (_, args) => args.Value = ((Provider)args.ListItem!).Label;
+        _provider.Format += (_, args) => args.Value = ((Provider)args.ListItem!).Caption;
         _provider.SelectedIndex = 0;
+        UiText.Bind(_provider,c=>c.Relabel(),"provider-labels");UiText.FitOptions(_provider,180);
         _provider.SelectedIndexChanged += (_, _) => NavigateSelected();
-        var refresh = new Button { Text = "打开/刷新", AutoSize = true };
+        var refresh = UiText.Localize(new Button { Text = "", AutoSize = true },"auth.legacy.refresh");
         refresh.Click += (_, _) => NavigateSelected();
 
         var top = new FlowLayoutPanel
@@ -50,7 +54,7 @@ internal sealed class DomesticQuotaAuthForm : Form
             Padding = new Padding(24),
             WrapContents = true
         };
-        var heading=SettingsWindow.Title("模型账号");top.Controls.Add(heading);top.SetFlowBreak(heading,true);top.Controls.Add(_provider);
+        var heading=UiText.Localize(SettingsWindow.Title(""),"auth.legacy.heading");top.Controls.Add(heading);top.SetFlowBreak(heading,true);top.Controls.Add(_provider);
         top.Controls.Add(refresh);
         top.Controls.Add(_status);
         Controls.Add(_web);
@@ -76,19 +80,19 @@ internal sealed class DomesticQuotaAuthForm : Form
             await _web.CoreWebView2.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
             _responses = _web.CoreWebView2.GetDevToolsProtocolEventReceiver("Network.responseReceived");
             _responses.DevToolsProtocolEventReceived += ResponseReceived;
-            _status.Text = "请登录所选平台。";
+            UiText.SetText(_status,"auth.legacy.signin");
             NavigateSelected();
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException)
         {
-            _status.Text = "WebView2 初始化失败，请安装或修复 WebView2 Runtime。";
+            UiText.SetText(_status,"auth.legacy.webview");
         }
     }
 
     private void NavigateSelected()
     {
         if (_web.CoreWebView2 is null || _provider.SelectedItem is not Provider provider) return;
-        _status.Text = "正在打开 " + provider.Label + "…";
+        UiText.SetText(_status,"auth.legacy.opening",provider.Id=="alibaba"?UiText.Message("auth.legacy.alibaba"):provider.Label);
         _web.CoreWebView2.Navigate(provider.StartUri.AbsoluteUri);
     }
 
@@ -114,7 +118,7 @@ internal sealed class DomesticQuotaAuthForm : Form
                 body = Encoding.UTF8.GetString(Convert.FromBase64String(body));
             _runtime.ApplyDomesticResponse(provider.Id, body);
             if (!IsDisposed)
-                BeginInvoke(() => _status.Text = provider.Label + " 额度已更新并缓存。" );
+                BeginInvoke(() => UiText.SetText(_status,"auth.legacy.cached",provider.Id=="alibaba"?UiText.Message("auth.legacy.alibaba"):provider.Label));
         }
         catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException or UriFormatException or COMException)
         {

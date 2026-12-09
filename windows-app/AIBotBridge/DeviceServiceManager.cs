@@ -75,7 +75,7 @@ internal sealed class DeviceServiceManager
                 _lanStop=CancellationTokenSource.CreateLinkedTokenSource(_shutdown);var token=_lanStop.Token;
                 var discovery=new LanDiscoveryServer{Tab5Response=(request,address)=>Tab5?.Discover(request,address),LegacyEnabled=()=>EspLanEnabled};
                 _lanTasks=[Start("discovery",discovery.RunAsync,token),Start("lan",ct=>LanBindingManager.RunAsync(_port,Serial,_runtime.Capture,_runtime.Resources,ct,discovery:discovery,
-                    tab5Provider:()=>Tab5,legacyEnabled:()=>EspLanEnabled,legacyActivity:()=>Interlocked.Exchange(ref _legacyLanAt,Environment.TickCount64),legacyFirmware:Serial.ObserveLanFirmware),token)];
+                    tab5Provider:()=>Tab5,legacyEnabled:()=>EspLanEnabled,legacyActivity:()=>Interlocked.Exchange(ref _legacyLanAt,Environment.TickCount64),legacyFirmware:Serial.ObserveLanFirmware,legacyLanguage:Serial.ObserveLanLanguage),token)];
             }
             if(!esp&&tab is null&&_lanStop is not null){await StopAsync(_lanStop,_lanTasks);_lanStop=null;}
             if(failed is not null)throw failed;

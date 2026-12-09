@@ -12,7 +12,7 @@ internal sealed class BridgeSettings
         "screensaver_previous_mode", "screensaver_timeout_minutes", "serial_port",
         "kimi_usage_port", "mimo_quota_source", "stock_symbols", "weather_animation", "weather_auto_location", "weather_city",
         "weather_latitude", "weather_longitude", "weather_provider", "weather_location_prompted_for",
-        "voice_permission_startup_deferred_for"
+        "voice_permission_startup_deferred_for", "ui_language"
     };
 
     static BridgeSettings() {
@@ -80,6 +80,11 @@ internal sealed class BridgeSettings
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         foreach (var pair in editable)
         {
+            if (pair.Key == UiText.SettingKey && !UiText.IsSupported(pair.Value))
+            {
+                error = UiText.Get("language.invalid");
+                return false;
+            }
             if (!LegacyAllowList.Contains(pair.Key))
             {
                 error = $"不允许保存设置项：{pair.Key}";
@@ -115,7 +120,8 @@ internal sealed class BridgeSettings
                 WriteIndented = true
             }));
             File.Move(temporary, path, true);
-            Interlocked.Increment(ref _revision);
+            // A UI-only preference does not invalidate provider/data caches.
+            if(editable.Count!=1||!editable.ContainsKey(UiText.SettingKey))Interlocked.Increment(ref _revision);
             _values.Clear();
             foreach (var pair in values)
                 _values[pair.Key] = pair.Value;

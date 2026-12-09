@@ -34,6 +34,13 @@ struct MacVoiceRoute {
     var name: String { source == .tab5 ? "TAB5 内置麦克风" : input.map(MacAudioInputs.displayName) ?? "Mac 麦克风" }
 }
 
+enum MacVoiceRouteFailure: Error, LocalizedError, Equatable {
+    case missing, systemMissing, ambiguous, invalid
+    var uiKey: String { "voice.route_" + (self == .missing ? "missing" : self == .systemMissing ? "system_mac" : self == .ambiguous ? "ambiguous" : "invalid") }
+    // Keep existing device/service diagnostics independent of the desktop language.
+    var errorDescription: String? { UiText.get(uiKey, language: "zh-CN") }
+}
+
 extension MacVoiceSettings {
     // Equivalent old TAB5/device choices display normally without migrating
     // preferences. Ambiguous legacy auto/entry routing gets one explicit item.
@@ -56,29 +63,29 @@ extension MacVoiceSettings {
         return value
     }
     func route(requested: String, inputs: [MacAudioInput], defaultInput: AudioDeviceID?) throws -> MacVoiceRoute {
-        func unavailable(_ message: String) throws -> MacVoiceRoute { throw MacTab5LocalError.invalid(message) }
+        func unavailable(_ failure: MacVoiceRouteFailure) throws -> MacVoiceRoute { throw failure }
         func device(_ uid: String, physical: Bool = true) throws -> MacVoiceRoute {
             guard !uid.isEmpty, uid.utf8.count <= 512, !uid.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
                   let selected = inputs.first(where: { $0.uid == uid && (!physical || MacVoiceMicrophone.isPhysical($0)) }) else {
-                return try unavailable("所选麦克风已断开或不适用，请重新选择；未改用其他麦克风。")
+                return try unavailable(.missing)
             }
             return .init(source: .mac, input: selected)
         }
         func system() throws -> MacVoiceRoute {
             guard let selected = inputs.first(where: { $0.id == defaultInput && MacVoiceMicrophone.isPhysical($0) }) else {
-                return try unavailable("Mac 系统默认麦克风不可用，请连接设备或重新选择。")
+                return try unavailable(.systemMissing)
             }
             return .init(source: .mac, input: selected)
         }
         let dji = inputs.filter { MacVoiceMicrophone.isPhysical($0) && MacVoiceMicrophone.isDJI($0) }
         switch microphone ?? .legacy {
         case .automatic:
-            if dji.count > 1 { return try unavailable("已连接多个 DJI 麦克风，请明确选择一个。") }
+            if dji.count > 1 { return try unavailable(.ambiguous) }
             return dji.first.map { .init(source: .mac, input: $0) } ?? .init(source: .tab5, input: nil)
         case .tab5: return .init(source: .tab5, input: nil)
         case .systemDefault: return try system()
         case .device(let uid): return try device(uid)
-        case .invalid: return try unavailable("原麦克风设置无法识别，请重新选择后保存。")
+        case .invalid: return try unavailable(.invalid)
         case .legacy:
             if MacVoiceCaptureSource.resolve(requested: requested, preferred: source) == .tab5 { return .init(source: .tab5, input: nil) }
             if !input.isEmpty { return try device(input, physical: provider == "doubao") }

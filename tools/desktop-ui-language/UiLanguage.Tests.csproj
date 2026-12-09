@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AIBotBridge</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../windows-app/AIBotBridge/UiText.cs" Link="UiText.cs" />
+    <EmbeddedResource Include="../../windows-app/AIBotBridge/Resources/DesktopUi.resx" LogicalName="AIBotBridge.Resources.DesktopUi.resources" />
+    <EmbeddedResource Include="../../windows-app/AIBotBridge/Resources/DesktopUi.en.resx" LogicalName="AIBotBridge.Resources.DesktopUi.en.resources" Culture="en" WithCulture="true" />
+  </ItemGroup>
+</Project>

@@ -7,6 +7,7 @@ internal sealed record GalleryUpdate(string Category,string Version,Version Numb
 internal sealed record PreparedGalleryUpdate(GalleryUpdate Release,string File,string Sha256);
 internal sealed record GalleryDownloadIdentity(int SchemaVersion,string Category,string Version,string Name,long Size,string Sha256);
 internal sealed record GalleryUpdateOverview(int Installed,int Available,string Details);
+internal enum GalleryUpdateBlock { None,NoRelease,Current,LocalNewer,InvalidRelease }
 internal static class GalleryUpdateCatalog
 {
     internal static bool TryNumber(string text,out Version number) {
@@ -53,12 +54,13 @@ internal static class GalleryUpdateCatalog
         return new(installedCount,updates.Count,string.Join("　",updates));
     }
 
-    internal static string? Blocked(GalleryPackManifest? installed,GalleryUpdate? release) {
-        if(release is null)return "暂无可确认的正式精选集";
+    internal static string? Blocked(GalleryPackManifest? installed,GalleryUpdate? release)=>BlockReason(installed,release) switch { GalleryUpdateBlock.NoRelease=>"暂无可确认的正式精选集",GalleryUpdateBlock.Current=>"已是最新版本",GalleryUpdateBlock.LocalNewer=>"本机版本较新",GalleryUpdateBlock.InvalidRelease=>"发布包缺少有效下载或校验信息",_=>null };
+    internal static GalleryUpdateBlock BlockReason(GalleryPackManifest? installed,GalleryUpdate? release) {
+        if(release is null)return GalleryUpdateBlock.NoRelease;
         if(installed is not null&&TryNumber(installed.Version,out var number)) {
-            if(number==release.Number)return "已是最新版本";
-            if(number>release.Number)return "本机版本较新";
+            if(number==release.Number)return GalleryUpdateBlock.Current;
+            if(number>release.Number)return GalleryUpdateBlock.LocalNewer;
         }
-        return release.Package is null||release.Checksums is null||release.Package.Size is <1 or >2L*1024*1024*1024?"发布包缺少有效下载或校验信息":null;
+        return release.Package is null||release.Checksums is null||release.Package.Size is <1 or >2L*1024*1024*1024?GalleryUpdateBlock.InvalidRelease:GalleryUpdateBlock.None;
     }
 }

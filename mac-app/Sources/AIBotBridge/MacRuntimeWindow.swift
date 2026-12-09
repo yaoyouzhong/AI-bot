@@ -17,14 +17,15 @@ final class MacRuntimeWindow: NSWindowController {
     private var draftGuard: MacSettingsDraft?
     private var overview: MacRuntimeOverview?, detailWindow: MacInformationWindow?
     private var readingDevice = false
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
     init(file: MacProfileFile<MacRuntimeOptions> = MacRuntimePreferences.file, capture: @escaping () -> String, reload: @escaping () -> Void,
-         overviewCapture: @escaping () -> (SystemMetricsSnapshot?,[String:Any]?) = { (nil,nil) }, deviceCapture: @escaping () -> String = { "尚无设备诊断采样。" }, deviceImage: @escaping () -> NSImage? = { nil }, deviceImageCaption: @escaping () -> String = { "Mac 当前采样封面（仅显示内存中的图像）" }, deviceRefresh: @escaping (@escaping () -> Void) -> Void = { $0() }) {
-        self.capture = capture; super.init(window:MacBridgeSettingsStyle.window("运行监控",width:800,height:650))
+         overviewCapture: @escaping () -> (SystemMetricsSnapshot?,[String:Any]?) = { (nil,nil) }, deviceCapture: @escaping () -> String = { "尚无设备诊断采样。" }, deviceImage: @escaping () -> NSImage? = { nil }, deviceImageCaption: @escaping () -> String = { UiText.get("runtime.cover_caption") }, deviceRefresh: @escaping (@escaping () -> Void) -> Void = { $0() }, confirmDiscard: (() -> Bool)? = nil) {
+        self.capture = capture; super.init(window:MacBridgeSettingsStyle.window(UiText.text("runtime.title"),width:800,height:650))
         let overview = MacBridgeSettingsPage(), settings = MacBridgeSettingsPage()
-        overview.heading("运行监控",subtitle:"依据本机实际采样；无数据的指标保持未知。")
+        overview.heading(UiText.text("runtime.title"),subtitle:UiText.text("runtime.subtitle"))
         let cards = MacRuntimeOverview(capture:overviewCapture,details:{ [weak self] group in
-            let title = group == "system" ? "电脑详情" : group == "network" ? "网络详情":"连接与监控"
-            let window = MacInformationWindow(title,live:true,capture:{
+            let titleKey = group == "system" ? "runtime.system_details" : group == "network" ? "runtime.network_details":"runtime.connection_details"
+            let window = MacInformationWindow(UiText.get(titleKey),titleKey:titleKey,live:true,capture:{
                 let (metrics,value) = overviewCapture(), keys = group == "system" ? ["cpu","memory","queue","disk"] : group == "network" ? ["vpn","pac"]:["codex","bridge"]
                 var lines = ((value?["checks"] as? [[String:Any]]) ?? []).filter { keys.contains($0["key"] as? String ?? "") }.map { "\($0["label"] as? String ?? "") · \($0["summary"] as? String ?? "")\n\($0["detail"] as? String ?? "")\n\($0["advice"] as? String ?? "")" }
                 if group == "system",let metrics { lines.append(String(format:"整机流量 · 上传 %.1f KB/s · 下载 %.1f KB/s",Double(metrics.uploadBytesPerSecond)/1024,Double(metrics.downloadBytesPerSecond)/1024)) }
@@ -32,39 +33,41 @@ final class MacRuntimeWindow: NSWindowController {
                 return lines.isEmpty ? "等待检测。":lines.joined(separator:"\n\n")
             }); self?.detailWindow = window; window.open()
         }); self.overview = cards; overview.add(cards)
-        settings.heading("检测设置",subtitle:"检测实际网络路径，不修改代理；测速需手动启用。")
+        settings.heading(UiText.text("runtime.settings"),subtitle:UiText.text("runtime.settings_subtitle"))
         var options: MacRuntimeOptions
-        do { options = try file.read() } catch { options = .init(enabled:false,network:false); status.stringValue = "设置读取失败，原文件保留。" }
-        func toggle(_ title: String, _ state: Bool) -> NSButton { let b = NSButton(checkboxWithTitle:title,target:nil,action:nil); b.state = state ? .on:.off; settings.add(b); return b }
-        let enabled = toggle("启用监控",options.enabled), network = toggle("检测 VPN / PAC",options.network), proxy = toggle("关键域名预期走代理",options.expectProxy), speed = toggle("小流量测速（每 5 分钟最多 128 KiB）",options.throughput)
-        let specs = [("检测间隔（15–300 秒）",options.interval),("慢响应阈值（500–15000 ms）",options.slow),("CPU 阈值（50–100%）",options.cpu),("内存阈值（50–100%）",options.memory),("持续时间（10–300 秒）",options.sustained)]
+        do { options = try file.read() } catch { options = .init(enabled:false,network:false); UiText.set(status,UiText.text("runtime.read_failed")) }
+        func toggle(_ title: String, _ state: Bool) -> NSButton { let b = UiText.checkbox(title); b.state = state ? .on:.off; settings.add(b); return b }
+        let enabled = toggle("runtime.enabled",options.enabled), network = toggle("runtime.network",options.network), proxy = toggle("runtime.proxy_mac",options.expectProxy), speed = toggle("runtime.speed_mac",options.throughput)
+        let specs = [("runtime.interval_mac",options.interval),("runtime.slow_mac",options.slow),("runtime.cpu_mac",options.cpu),("runtime.memory_mac",options.memory),("runtime.sustained_mac",options.sustained)]
         let fields = specs.map { NSTextField(string:String($0.1)) }
-        let grid = NSGridView(views:zip(specs,fields).map { [MacBridgeSettingsStyle.label($0.0.0),$0.1] }); grid.rowSpacing = 12; grid.columnSpacing = 20; settings.add(grid)
-        for field in fields { field.widthAnchor.constraint(equalToConstant:110).isActive = true }
-        settings.add(MacBridgeSettingsStyle.note("测速不代表最大带宽；macOS 不提供 Windows 处理器等待队列，该项未知。"))
+        let grid = NSGridView(views:zip(specs,fields).map { [MacBridgeSettingsStyle.label(UiText.text($0.0.0)),$0.1] }); grid.rowSpacing = 12; grid.columnSpacing = 20; settings.add(grid)
+        for (index,field) in fields.enumerated() { field.identifier = .init("runtime-setting-"+String(index));field.widthAnchor.constraint(equalToConstant:110).isActive = true }
+        settings.add(MacBridgeSettingsStyle.note(UiText.text("runtime.speed_note_mac")))
         let device = MacBridgeSettingsPage(), deviceReadout = MacBridgeSettingsStyle.label(deviceCapture())
-        device.heading("TAB5 运行诊断",subtitle:"当前设备：USB 自动更新，Wi-Fi／蓝牙可手动读取；超时保留上次采样。")
-        let refresh = MacSettingsButton("读取设备诊断") { [weak self] in
+        device.heading(UiText.text("runtime.device"),subtitle:UiText.text("runtime.device_note"))
+        let refresh = MacSettingsButton(UiText.text("runtime.read_device")) { [weak self] in
             guard let self, !self.readingDevice else { return }; self.readingDevice = true
             deviceRefresh { DispatchQueue.main.async { [weak self] in
-                self?.readingDevice = false; deviceReadout.stringValue = deviceCapture(); self?.status.stringValue = "诊断读取已结束。"
+                self?.readingDevice = false; deviceReadout.stringValue = deviceCapture(); if let self { UiText.set(self.status,UiText.text("runtime.read_done")) }
             } }
-            deviceReadout.stringValue = deviceCapture(); self.status.stringValue = "正在读取设备诊断…"
+            deviceReadout.stringValue = deviceCapture(); UiText.set(self.status,UiText.text("runtime.reading"))
         }
         let artwork = NSImageView(); artwork.imageScaling = .scaleProportionallyUpOrDown
         artwork.heightAnchor.constraint(equalToConstant:150).isActive = true
         artwork.image = deviceImage()
         let caption = MacBridgeSettingsStyle.note(deviceImageCaption())
+        UiText.bind(caption) { $0.stringValue=deviceImageCaption() }
         device.add(refresh); device.add(deviceReadout); device.add(caption); device.add(artwork)
-        let tabs = MacBridgeSettingsTabs([("监控状态",overview),("检测设置",settings),("设备诊断",device)])
-        window?.contentView = MacBridgeSettingsShell(body:tabs,status:status,actions:[MacSettingsButton("刷新") { [weak self] in self?.refresh() },MacSettingsButton("保存设置") { [weak self] in
+        let tabs = MacBridgeSettingsTabs(keys:[("runtime.overview",overview),("runtime.settings",settings),("runtime.device_tab",device)])
+        window?.contentView = MacBridgeSettingsShell(body:tabs,status:status,actions:[MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.refresh() },MacSettingsButton(UiText.text("notice.save"), role: .primary) { [weak self] in
             guard let self else { return }; self.window?.makeFirstResponder(nil)
             let values = fields.compactMap { Int($0.stringValue) }
-            guard values.count == fields.count else { self.status.stringValue = "请填写整数。"; return }
+            guard values.count == fields.count else { UiText.set(self.status,UiText.text("runtime.integers")); return }
             let value = MacRuntimeOptions(enabled:enabled.state == .on,network:network.state == .on,expectProxy:proxy.state == .on,throughput:speed.state == .on,interval:values[0],slow:values[1],cpu:values[2],memory:values[3],sustained:values[4])
-            do { try file.write(value); self.draftGuard?.markSaved(); reload(); self.status.stringValue = "已保存，重新检测中。"; self.refresh() } catch { self.status.stringValue = error.localizedDescription }
-        }, MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+            do { try file.write(value); self.draftGuard?.markSaved(); reload(); UiText.set(self.status,UiText.text("runtime.saved")); self.refresh() } catch { UiText.raw(self.status,error.localizedDescription) }
+        }, MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         draftGuard = MacSettingsDraft(window) { MacSettingsDraft.values([enabled,network,proxy,speed] + fields) }
+        draftGuard?.confirmDiscard = confirmDiscard
         self.refresh(); timer = Timer.scheduledTimer(withTimeInterval:2,repeats:true) { [weak self] _ in if self?.window?.isVisible == true { self?.refresh(); deviceReadout.stringValue = deviceCapture(); artwork.image = deviceImage(); caption.stringValue = deviceImageCaption() } }
     }
     deinit { timer?.invalidate() }

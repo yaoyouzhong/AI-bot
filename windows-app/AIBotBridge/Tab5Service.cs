@@ -268,14 +268,14 @@ internal sealed partial class Tab5Service : IDisposable
     }
     private readonly Tab5UsbDiagnostic? _nativeAcceptance;
     internal Action<string,string,string,string,int>? DraftObservation { get; init; }
-    internal Tab5Service(Tab5PairingStore? store=null,Tab5CodexTasks? codexTasks=null,Tab5Gallery? gallery=null,Tab5UsbDiagnostic? acceptance=null) {
+    internal Tab5Service(Tab5PairingStore? store=null,Tab5CodexTasks? codexTasks=null,Tab5Gallery? gallery=null,Tab5UsbDiagnostic? acceptance=null,bool presentationOnly=false) {
         ClaudeReplies=new(()=>ActivitySourceEnabled);
         _nativeAcceptance=acceptance;
-        ClaudeWorkspace=acceptance?.CreateWorkspace(()=>ActivitySourceEnabled)??new(()=>ActivitySourceEnabled);ClaudeWorkspace.Start();
+        ClaudeWorkspace=acceptance?.CreateWorkspace(()=>ActivitySourceEnabled)??new(()=>ActivitySourceEnabled);if(!presentationOnly)ClaudeWorkspace.Start();
         _store=store??new();
         _codexTasks=codexTasks??new();
         _gallery=gallery??new();
-        if(_store.Current is { } pair) _reservedPort=FlashDeviceDiscovery.Read().FirstOrDefault(d=>d.Identity==pair.UsbIdentity)?.Port;
+        if(!presentationOnly&&_store.Current is { } pair) _reservedPort=FlashDeviceDiscovery.Read().FirstOrDefault(d=>d.Identity==pair.UsbIdentity)?.Port;
     }
     private object ConnectionHealthFor(StatusSnapshot snapshot,Tab5OtaPackage? image) => new { otaReceiptPreserveDraft=1,uiAutomationCommand=UIAutomation.CommandForFrame(snapshot.CapturedAt.ToUnixTimeMilliseconds(),owner:UiAutomationOwner), screenPreviewCommand=ScreenPreview.CommandForFrame(snapshot.CapturedAt.ToUnixTimeMilliseconds()), hostBindingVersion=1,hostId=_store.Current is {} hostPair?Tab5HostBinding.Id(hostPair):"",hostName=Tab5HostBinding.Name(Environment.MachineName),voiceEnabled=(_voice as Tab5VoiceHost)?.SettingsEnabled,displayCommand=DisplayCommand,otaCommand=RemoteOtaCommandForFrame(snapshot.CapturedAt.ToUnixTimeMilliseconds(),image),bootVerifyCommand=BootVerifyCommandForFrame(snapshot.CapturedAt.ToUnixTimeMilliseconds()),runtimeDiagnosticCommand=RuntimeDiagnosticCommand,galleryPacks=GalleryPack.ContentRevisions(),gallerySyncVersion=1,galleryStream=1,computerControlVersion=1,unlockCredentialVersion=2,wifiUnlockVersion=WifiKeyboardSettings.Configured&&_pinStore.IsEnabled(_store.Current)?1:0,
         bleStandby=Tab5BleClient.ReportStandby(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),Interlocked.Read(ref _bleAckAt),_usbDataActive,_bleStatus) };

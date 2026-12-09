@@ -11,7 +11,7 @@
     <AssemblyName>AIBotBridge</AssemblyName>
     <RootNamespace>AIBotBridge</RootNamespace>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
-    <Version>0.6.43</Version>
+    <Version>0.6.44</Version>
     <LocalArt Condition="'$(LocalArt)' == ''">false</LocalArt>
   </PropertyGroup>
   <ItemGroup>
@@ -21,6 +21,7 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
     <EmbeddedResource Include="Assets\app-icon.ico" />
     <EmbeddedResource Include="Assets\flash-icon.ico" />
+    <EmbeddedResource Include="../../resources/device-display-ascii.json" LogicalName="AIBotBridge.DeviceDisplayAscii" />
     <EmbeddedResource Include="../../esp8266/src/StockCodeGlyphs.h" LogicalName="AIBotBridge.StockCodeGlyphs" />
     <EmbeddedResource Include="../../licenses/font-awesome/OFL.txt" LogicalName="AIBotBridge.FontAwesome.OFL" />
     <EmbeddedResource Include="../../licenses/font-awesome/LICENSE.txt" LogicalName="AIBotBridge.FontAwesome.Notice" />

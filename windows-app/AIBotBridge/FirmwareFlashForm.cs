@@ -5,29 +5,31 @@ namespace AIBotBridge;
 
 internal sealed class FirmwareFlashForm : Form
 {
-    private readonly Label _deviceLabel = new() { Text = "正在识别小屏…", AutoSize = true, AccessibleName = "小屏连接状态", Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 12, 0) };
+    private readonly Label _deviceLabel = UiText.Localize(new Label() { Text = "", AutoSize = true, AccessibleName = UiText.Get("flash.access.device"), Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 12, 0) },"flash.identifying");
     private readonly Label _deviceDetails = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly FlashDeviceSelection _selection;
     private IReadOnlyList<FlashUsbDevice> _devices = [];
     private readonly System.Windows.Forms.Timer _deviceTimer = new() { Interval = 750 };
     private bool _scanning;
-    private readonly Button _refresh = new() { Text = "刷新", AutoSize = true, Anchor = AnchorStyles.Right };
-    private readonly TextBox _firmware = new() { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "固件文件" };
-    private readonly Button _browse = new() { Text = "浏览…", AutoSize = true };
-    private readonly Button _start = new() { Text = "开始刷机", AutoSize = true, Enabled = false };
-    private readonly Button _backup = new() { Text = "只备份设备", AutoSize = true };
-    private readonly Button _cancel = new() { Text = "取消", AutoSize = true, Enabled = false };
+    private readonly Button _refresh = UiText.Localize(new Button() { Text = "", AutoSize = true, Anchor = AnchorStyles.Right },"flash.refresh");
+    private readonly TextBox _firmware = new() { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = UiText.Get("flash.access.file") };
+    private readonly Button _browse = UiText.Localize(new Button() { Text = "", AutoSize = true },"flash.browse");
+    private readonly Button _start = UiText.Localize(new Button() { Text = "", AutoSize = true, Enabled = false },"flash.start");
+    private readonly Button _backup = UiText.Localize(new Button() { Text = "", AutoSize = true },"flash.backup");
+    private readonly Button _cancel = UiText.Localize(new Button() { Text = "", AutoSize = true, Enabled = false },"flash.cancel");
     private readonly Label _status = new() { Text = "", AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.DimGray };
     private readonly ProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 6, Margin = new Padding(0, 0, 0, 8) };
-    private readonly TextBox _log = new() { Multiline = true, ReadOnly = true, WordWrap = false, ScrollBars = ScrollBars.Both, BorderStyle = BorderStyle.None, BackColor = Color.FromArgb(246, 248, 250), ForeColor = Color.FromArgb(86, 99, 111), Dock = DockStyle.Fill, Font = new Font("Microsoft YaHei UI", 8.5f), AccessibleName = "刷机详细记录" };
+    private readonly TextBox _log = new() { Multiline = true, ReadOnly = true, WordWrap = false, ScrollBars = ScrollBars.Both, BorderStyle = BorderStyle.None, BackColor = Color.FromArgb(246, 248, 250), ForeColor = Color.FromArgb(86, 99, 111), Dock = DockStyle.Fill, Font = new Font("Microsoft YaHei UI", 8.5f), AccessibleName = UiText.Get("flash.access.log") };
     private string _firmwarePath = "";
     private readonly bool _preview;
     private readonly bool _bridgeRunning;
     private readonly Panel _details = new() { Dock = DockStyle.Fill, Visible = false };
-    private readonly LinkLabel _more = new() { Text = "更多选项 ▾", AutoSize = true, Anchor = AnchorStyles.Right, LinkBehavior = LinkBehavior.NeverUnderline, LinkColor = Color.FromArgb(86, 99, 111) };
+    private readonly LinkLabel _more = UiText.Localize(new LinkLabel() { Text = "", AutoSize = true, Anchor = AnchorStyles.Right, LinkBehavior = LinkBehavior.NeverUnderline, LinkColor = Color.FromArgb(86, 99, 111) },"flash.more");
     private bool _busy;
     private bool _writing;
     private string _stageText = "";
+    private UiText.Value? _stagePresentation;
+    private void PresentStage() { if(_stagePresentation is {} value)UiText.SetText(_status,_lastProgressPercent>=0?UiText.Message("flash.stage.percent",value,_lastProgressPercent):value); }
     private long _lastProgressUpdate;
     private int _lastProgressPercent = -1;
     private CancellationTokenSource? _cancelSource;
@@ -53,9 +55,11 @@ internal sealed class FirmwareFlashForm : Form
     {
         SuspendLayout();_preview = preview;_bridgeRunning=bridgeRunning;
         _selection = new FlashDeviceSelection(preferredPort,expectedUsbIdentity);
-        Text = "AI-bot · 小屏刷机";
+        UiText.SetText(this,"flash.title");
         using (var icon = typeof(FirmwareFlashForm).Assembly.GetManifestResourceStream("AIBotBridge.Assets.flash-icon.ico"))
             if (icon is not null) Icon = new Icon(icon);
+        foreach(var (control,key) in new (Control,string)[]{(_deviceLabel,"flash.access.device"),(_firmware,"flash.access.file"),(_log,"flash.access.log")}) UiText.Bind(control,c=>c.AccessibleName=UiText.Get(key),"accessibility");
+        UiText.BindPlaceholder(_firmware,"flash.placeholder");
         Font = SettingsWindow.BodyFont();
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -67,25 +71,25 @@ internal sealed class FirmwareFlashForm : Form
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (var i = 0; i < 6; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.Controls.Add(new Label { Text = "小屏刷机", Font = SettingsWindow.TitleFont(), AutoSize = true, Margin = new Padding(0, 0, 0, 16) });
+        root.Controls.Add(UiText.Localize(new Label { Text = "", Font = SettingsWindow.TitleFont(), AutoSize = true, Margin = new Padding(0, 0, 0, 16) },"flash.heading"));
         var portRow = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 3, BackColor = SettingsWindow.Surface, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 0, 0, 18) };
         portRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         portRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         portRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        portRow.Controls.Add(new Label { Text = "设备", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Color.DimGray, Margin = new Padding(0, 0, 16, 0) });
+        portRow.Controls.Add(UiText.Localize(new Label { Text = "", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Color.DimGray, Margin = new Padding(0, 0, 16, 0) },"flash.device"));
         portRow.Controls.Add(_deviceLabel); portRow.Controls.Add(_refresh); root.Controls.Add(portRow);
         var fileGroup = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0, 0, 0, 18) };
-        fileGroup.Controls.Add(new Label { Text = "固件", AutoSize = true, ForeColor = Color.FromArgb(86, 99, 111), Margin = new Padding(0, 0, 0, 6) });
+        fileGroup.Controls.Add(UiText.Localize(new Label { Text = "", AutoSize = true, ForeColor = Color.FromArgb(86, 99, 111), Margin = new Padding(0, 0, 0, 6) },"flash.firmware"));
         var fileRow = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
         fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _firmware.BackColor = Color.White; _firmware.BorderStyle = BorderStyle.FixedSingle; _firmware.Margin = new Padding(0, 5, 10, 0);
-        _browse.Text = "选择文件";
+        UiText.SetText(_browse,"flash.pick");
         fileRow.Controls.Add(_firmware); fileRow.Controls.Add(_browse); fileGroup.Controls.Add(fileRow); root.Controls.Add(fileGroup);
-        _firmware.PlaceholderText = "选择固件";
-        if(preparedFirmware is not null){_firmwarePath=Path.GetFullPath(preparedFirmware);_firmware.Text=Path.GetFileName(preparedFirmware);_status.Text="更新已下载并校验。连接小屏后点击开始刷机；先备份，再写入。";}
+        _firmware.PlaceholderText = UiText.Get("flash.placeholder");
+        if(preparedFirmware is not null){_firmwarePath=Path.GetFullPath(preparedFirmware);_firmware.Text=Path.GetFileName(preparedFirmware);UiText.SetText(_status,"flash.prepared");}
         var actionRow = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
         actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+        var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = Padding.Empty };
         _start.ForeColor = Color.White; _start.FlatStyle = FlatStyle.Flat; _start.FlatAppearance.BorderSize = 0;
         _start.Padding = new Padding(16, 6, 16, 6); _start.Margin = new Padding(0, 0, 8, 0);
         actions.Controls.Add(_start); actions.Controls.Add(_cancel); actionRow.Controls.Add(actions); actionRow.Controls.Add(_more); root.Controls.Add(actionRow);
@@ -97,7 +101,7 @@ internal sealed class FirmwareFlashForm : Form
         detailLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         detailLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); detailLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var extra = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 12) };
-        var backups = new Button { Text = "查看备份", AutoSize = true };
+        var backups = UiText.Localize(new Button { Text = "", AutoSize = true },"flash.backups");
         foreach (var button in new[] { _refresh, _browse, _cancel, _backup, backups }) {
             button.FlatStyle = FlatStyle.Flat; button.FlatAppearance.BorderColor = Color.FromArgb(216, 224, 230);
             button.BackColor = Color.White; button.ForeColor = ForeColor; SettingsWindow.StyleButton(button);
@@ -109,19 +113,19 @@ internal sealed class FirmwareFlashForm : Form
         backups.Click += (_, _) => { Directory.CreateDirectory(FirmwareFlasher.BackupDirectory); Process.Start(new ProcessStartInfo(FirmwareFlasher.BackupDirectory) { UseShellExecute = true }); };
         extra.Controls.Add(_backup); extra.Controls.Add(backups); detailLayout.Controls.Add(_deviceDetails); detailLayout.Controls.Add(extra); detailLayout.Controls.Add(_log);
         _details.Controls.Add(detailLayout); root.Controls.Add(_details); Controls.Add(root);ResumeLayout(true);
-        _more.LinkClicked += (_, _) => { _details.Visible = !_details.Visible; _more.Text = _details.Visible ? "收起选项 ▴" : "更多选项 ▾"; ResizeForDetails(); };
+        _more.LinkClicked += (_, _) => { _details.Visible = !_details.Visible; UiText.SetText(_more,_details.Visible ? "flash.less" : "flash.more"); ResizeForDetails(); };
         _refresh.Click += async (_, _) => await RefreshDevicesAsync();
         _deviceTimer.Tick += async (_, _) => await RefreshDevicesAsync();
         FormClosed += (_, _) => _deviceTimer.Dispose();
         _browse.Click += (_, _) => {
-            using var dialog = new OpenFileDialog { Title = "选择 AI-bot 固件材料 ZIP 或 firmware.bin", Filter = "AI-bot 固件|*.zip;*.bin" };
+            using var dialog = new OpenFileDialog { Title = UiText.Get("flash.pick_title"), Filter = UiText.Get("flash.pick_filter") };
             if (dialog.ShowDialog(this) == DialogResult.OK) { _firmwarePath = dialog.FileName; _firmware.Text = Path.GetFileName(dialog.FileName); UpdateButtons(); }
         };
         _start.Click += async (_, _) => await RunAsync(false);
         _backup.Click += async (_, _) => await RunAsync(true);
         _cancel.Click += (_, _) => _cancelSource?.Cancel();
-        FormClosing += (_, e) => { if (_busy) { e.Cancel = true; _status.Text = _writing ? "正在写入或校验，请保持连接，完成后再关闭。" : "请先取消并等待操作结束，再关闭窗口。"; } };
-        if (preview) { _deviceLabel.Text = "USB 设备已连接"; _deviceLabel.ForeColor = Color.FromArgb(18, 116, 94); _firmware.Text = "firmware.bin"; UpdateButtons(); }
+        FormClosing += (_, e) => { if (_busy) { e.Cancel = true; _status.Text = _writing ? UiText.Get("flash.closing.write") : UiText.Get("flash.closing.busy"); } };
+        if (preview) { UiText.SetText(_deviceLabel,"flash.connected"); _deviceLabel.ForeColor = Color.FromArgb(18, 116, 94); _firmware.Text = "firmware.bin"; UpdateButtons(); }
         else Shown += async (_, _) => {
             await RefreshDevicesAsync();
             if (IsDisposed) return;
@@ -141,10 +145,10 @@ internal sealed class FirmwareFlashForm : Form
     internal void ShowCompletedPreview()
     {
         if (!_preview) throw new InvalidOperationException("Preview only");
-        _details.Visible = true; _more.Text = "收起选项 ▴";
+        _details.Visible = true; UiText.SetText(_more,"flash.less");
         _firmware.Text = ""; _start.Enabled = false; _start.BackColor = Color.FromArgb(232, 237, 240);
         _deviceDetails.Text = "COM7 · USB-SERIAL CH340";
-        _status.Text = "备份完成"; _status.ForeColor = Color.FromArgb(18, 116, 94);
+        UiText.SetText(_status,"flash.backup_ok"); _status.ForeColor = Color.FromArgb(18, 116, 94);
         _progress.Visible = true; _progress.Value = 100;
         _log.Text = "正在备份（4 MB）…\r\n95%\r\n100%\r\n备份校验通过\r\n已恢复设备连接";
         ResizeForDetails();
@@ -169,16 +173,16 @@ internal sealed class FirmwareFlashForm : Form
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
-            if (!IsDisposed && !_busy) { _selection.ScanFailed(); ShowSelection(); _deviceDetails.Text = "设备扫描：" + ex.Message; }
+            if (!IsDisposed && !_busy) { _selection.ScanFailed(); ShowSelection(); UiText.SetText(_deviceDetails,"flash.scan_error",ex.Message); }
         }
         finally { _scanning = false; }
     }
 
     private void ShowSelection()
     {
-        _deviceLabel.Text = _selection.Message;
+        UiText.SetText(_deviceLabel,"flash.device."+_selection.MessageCode);
         _deviceLabel.ForeColor = _selection.Selected is null ? Color.DimGray : Color.FromArgb(18, 116, 94);
-        _deviceDetails.Text = _selection.Selected is { } device ? $"{device.Port} · {device.Name}" : "未选择设备";
+        if(_selection.Selected is {} device)UiText.SetRawText(_deviceDetails,$"{device.Port} · {device.Name}");else UiText.SetText(_deviceDetails,"flash.no_device");
         UpdateButtons();
     }
 
@@ -189,7 +193,7 @@ internal sealed class FirmwareFlashForm : Form
         _start.Enabled = _backup.Enabled && (_preview || File.Exists(_firmwarePath));
         _start.BackColor = _start.Enabled ? SettingsWindow.Accent : Color.FromArgb(232, 237, 240);
         _start.ForeColor = _start.Enabled ? Color.White : Color.FromArgb(132, 143, 151);
-        _start.Text = _busy ? "处理中…" : "开始刷机";
+        UiText.SetText(_start,_busy ? "flash.busy" : "flash.start");
         _cancel.Enabled = _busy && !_writing; _cancel.Visible = _busy;
     }
 
@@ -210,7 +214,7 @@ internal sealed class FirmwareFlashForm : Form
                 _lastProgressPercent = value; _lastProgressUpdate = now;
                 _progress.Style = ProgressBarStyle.Continuous;
                 _progress.Value = value;
-                _status.Text = _stageText.TrimEnd('…', '。') + $" · {_progress.Value}%";
+                if(_stagePresentation is null)UiText.SetRawText(_status,_stageText.TrimEnd('…', '。') + $" · {_progress.Value}%");else PresentStage();
                 }
             }
             if (_log.TextLength > 120_000) _log.Clear();
@@ -225,20 +229,20 @@ internal sealed class FirmwareFlashForm : Form
         LastSucceeded = false;
         using var cancellation = new CancellationTokenSource(); _cancelSource = cancellation;
         UpdateButtons();
-        void Stage(string text) { _stageText = text; _lastProgressPercent = -1; _status.Text = text; _status.ForeColor = Color.DimGray; _progress.Value = 0; _progress.Style = ProgressBarStyle.Marquee; Log(text); }
+        void Stage(string text) { _stagePresentation=null; _stageText = text; _lastProgressPercent = -1; UiText.SetRawText(_status,text); _status.ForeColor = Color.DimGray; _progress.Value = 0; _progress.Style = ProgressBarStyle.Marquee; Log(text); }
         try
         {
             var (backup, resumed) = await FirmwareFlasher.RunUsbAsync(selected, backupOnly ? null : _firmwarePath, _bridgeRunning, _acceptance,
                 Stage, (exe, args, token) => FirmwareFlasher.RunProcessAsync(exe, args, Log, token),
-                () => { _writing = true; UpdateButtons(); }, Log, cancellation.Token);
-            _status.Text = backupOnly ? "备份完成" : resumed ? "刷机完成，小屏正在重新连接" : "刷机完成，请启动桥接连接小屏";
+                () => { _writing = true; UpdateButtons(); }, Log, cancellation.Token,stage=>{_stagePresentation=stage.Presentation;PresentStage();});
+            UiText.SetText(_status,backupOnly ? "flash.backup_ok" : resumed ? "flash.write_reconnect" : "flash.write_start_bridge");
             _status.ForeColor = Color.FromArgb(18, 116, 94);
             Log("备份保存到：" + backup);
             _progress.Style = ProgressBarStyle.Continuous; _progress.Value = 100;
             LastSucceeded = true;
         }
-        catch (OperationCanceledException) { _status.Text = cancellation.IsCancellationRequested ? "已取消，未写入新固件。重新开始会重新完整备份。" : "下载工具超时，未写入新固件。请检查网络后重试。"; }
-        catch (Exception ex) { _status.Text = "操作未完成：" + ex.Message; Log(ex.Message); }
+        catch (OperationCanceledException) { UiText.SetText(_status,cancellation.IsCancellationRequested ? "flash.cancelled" : "flash.timeout"); }
+        catch (Exception ex) { UiText.SetText(_status,"flash.failure",ex.Message); Log(ex.Message); }
         finally
         {
             _busy = false; _writing = false; _cancelSource = null;

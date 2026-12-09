@@ -3,7 +3,7 @@ run-name: ${{ github.event_name == 'pull_request' && format('PR {0} {1} {2}', gi
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/unified-device-language-final]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
@@ -94,6 +94,8 @@ jobs:
           python scripts/test_extract_release_notes.py
           python scripts/test_component_versions.py
           python scripts/test_artifact_names.py
+          python scripts/test_desktop_ui_resources.py
+          python scripts/test_desktop_package_ui.py
 
   windows:
     needs: changes
@@ -111,11 +113,54 @@ jobs:
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
       - name: Validate Windows status snapshot
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
+      - name: Validate installer language resources without installation
+        shell: pwsh
+        run: python scripts/test_installer_language.py --output "$env:RUNNER_TEMP/installer-language"
       - name: Validate fresh-profile pages and fixture regressions
         shell: pwsh
         run: |
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-public
           python scripts/test_tab5_cloud_cli_capture.py
+      - name: Validate desktop UI language and native switch
+        shell: pwsh
+        run: |
+          dotnet run --project tools/desktop-ui-language/UiLanguage.Tests.csproj -- resources/desktop-ui.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-resources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-status-ui "$env:RUNNER_TEMP/device-status-windows"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-language "$env:RUNNER_TEMP/ui-language-windows"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/test_isolated_desktop_ui.py windows-app/AIBotBridge/bin/Release/net8.0-windows10.0.19041.0/AIBotBridge.exe
+      - name: Validate independent device language without device I/O
+        shell: pwsh
+        run: |
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-language "$env:RUNNER_TEMP/device-language-windows"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish unsigned Windows build products for this candidate
+        if: github.ref == 'refs/heads/codex/unified-device-language-final'
+        shell: pwsh
+        run: |
+          dotnet publish windows-app/AIBotBridge/AIBotBridge.csproj -c Release -r win-x64 --self-contained false -o artifacts/unified-native/windows-publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/unified-language/retain_native_products.py windows "$env:RUNNER_TEMP/unified-native-windows"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain isolated UI language renders
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-language-windows
+          path: |
+            ${{ runner.temp }}/unified-native-windows/**
+            ${{ runner.temp }}/device-language-windows/**
+            ${{ runner.temp }}/ui-language-windows/*.png
+            ${{ runner.temp }}/device-status-windows/*.png
+            ${{ runner.temp }}/device-status-windows/device-status.json
+            ${{ runner.temp }}/installer-language/*.png
+            ${{ runner.temp }}/installer-language/*receipt.json
+            ${{ runner.temp }}/installer-language/*compiled-resources.txt
+          retention-days: 7
 
   macos:
     needs: changes
@@ -132,6 +177,40 @@ jobs:
       - name: Build macOS bridge
         working-directory: mac-app
         run: swift build -c release
+      - name: Validate release executable inside a standard unsigned app
+        run: |
+          bin=$(swift build --package-path mac-app -c release --show-bin-path)
+          python3 tools/unified-language/probe_standard_macos_app.py "$bin" "$RUNNER_TEMP/standard-app-resources"
+      - name: Validate native macOS UI language switch
+        run: |
+          mac-app/.build/release/AIBotBridge --self-test-ui-resources
+          mac-app/.build/release/AIBotBridge --self-test-device-status-ui "$RUNNER_TEMP/device-status-macos"
+          mac-app/.build/release/AIBotBridge --self-test-ui-language "$RUNNER_TEMP/ui-language-macos"
+          python3 scripts/test_isolated_desktop_ui.py mac-app/.build/release/AIBotBridge
+      - name: Validate independent device language without device I/O
+        run: mac-app/.build/release/AIBotBridge --self-test-device-language "$RUNNER_TEMP/device-language-macos"
+      - name: Retain unsigned SwiftPM build products for this candidate
+        if: github.ref == 'refs/heads/codex/unified-device-language-final'
+        run: python3 tools/unified-language/retain_native_products.py macos "$RUNNER_TEMP/unified-native-macos"
+      - name: Validate unsigned permission-purpose bundle resources
+        run: python3 scripts/test_macos_bundle_localizations.py --output "$RUNNER_TEMP/permission-purpose-resources"
+      - name: Retain isolated UI language renders
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-language-macos
+          path: |
+            ${{ runner.temp }}/unified-native-macos/**
+            ${{ runner.temp }}/device-language-macos/**
+            ${{ runner.temp }}/ui-language-macos/*.png
+            ${{ runner.temp }}/device-status-macos/*.png
+            ${{ runner.temp }}/device-status-macos/device-status.json
+            ${{ runner.temp }}/permission-purpose-resources/*.png
+            ${{ runner.temp }}/permission-purpose-resources/*receipt.json
+            ${{ runner.temp }}/permission-purpose-resources/*lookup.json
+            ${{ runner.temp }}/permission-purpose-resources/*.log
+            ${{ runner.temp }}/standard-app-resources/RESOURCE-PROBE.json
+          retention-days: 7
 
   firmware:
     needs: changes

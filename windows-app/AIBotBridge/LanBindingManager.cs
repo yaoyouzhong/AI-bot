@@ -13,7 +13,7 @@ internal static class LanBindingManager
         Func<string?, IPAddress?>? selectAddress = null,
         Func<IPAddress, LanPairing>? createPairing = null,
         LanDiscoveryServer? discovery = null, Tab5Service? tab5 = null,
-        Func<Tab5Service?>? tab5Provider = null, Func<bool>? legacyEnabled = null, Action? legacyActivity = null, Action<string?>? legacyFirmware = null)
+        Func<Tab5Service?>? tab5Provider = null, Func<bool>? legacyEnabled = null, Action? legacyActivity = null, Action<string?>? legacyFirmware = null,Action<string?,string?>? legacyLanguage=null)
     {
         Binding? current = null;
         tab5Provider??=()=>tab5;legacyEnabled??=()=>true;
@@ -45,7 +45,7 @@ internal static class LanBindingManager
                         : current.Pairing with { Address = address };
                     if (pairing is not null)
                     {
-                        var next = await TryStartAsync(pairing, snapshot, resources, cancellationToken, tab5Provider, legacyEnabled, legacyActivity, legacyFirmware);
+                        var next = await TryStartAsync(pairing, snapshot, resources, cancellationToken, tab5Provider, legacyEnabled, legacyActivity, legacyFirmware,legacyLanguage);
                         if (next is not null)
                         {
                             var previous = current;
@@ -76,11 +76,11 @@ internal static class LanBindingManager
 
     private static async Task<Binding?> TryStartAsync(LanPairing pairing,
         Func<StatusSnapshot> snapshot, Func<IReadOnlyList<ResourcePayload>> resources,
-        CancellationToken cancellationToken, Func<Tab5Service?> tab5Provider, Func<bool> legacyEnabled, Action? legacyActivity, Action<string?>? legacyFirmware)
+        CancellationToken cancellationToken, Func<Tab5Service?> tab5Provider, Func<bool> legacyEnabled, Action? legacyActivity, Action<string?>? legacyFirmware,Action<string?,string?>? legacyLanguage)
     {
         var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = new LanStatusServer(pairing, resources, tab5Provider:tab5Provider, legacyEnabled:legacyEnabled, legacyActivity:legacyActivity, legacyFirmware:legacyFirmware).RunAsync(snapshot, stop.Token,
+        var run = new LanStatusServer(pairing, resources, tab5Provider:tab5Provider, legacyEnabled:legacyEnabled, legacyActivity:legacyActivity, legacyFirmware:legacyFirmware,legacyLanguage:legacyLanguage).RunAsync(snapshot, stop.Token,
             () => ready.TrySetResult());
         try
         {

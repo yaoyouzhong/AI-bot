@@ -23,6 +23,11 @@ final class MacTab5ScreenPreview {
         var progress: TimeInterval?
         var firstBegin: TimeInterval?, firstByte: TimeInterval?
     }
+    // Transient presentation metadata; not part of protocol or diagnostic serialization.
+    final class Notice { let code:String,arguments:[Any];init(code:String,arguments:[Any]=[]) {self.code=code;self.arguments=arguments} }
+    struct UiFrame { let frame:Frame?,notice:Notice,stale:Bool }
+    private var notice=Notice(code:"stopped")
+    private func setNote(_ code:String,_ raw:String,_ arguments:Any...) { note=raw;if notice.code != code || !NSArray(array:arguments).isEqual(to:notice.arguments) {notice=Notice(code:code,arguments:arguments)} }
     private let lock = NSLock()
     private let clock: () -> TimeInterval, epoch: () -> Int64
     private var context: Context?, stream = "", lease: TimeInterval = 0, next: TimeInterval = 0
@@ -61,7 +66,7 @@ final class MacTab5ScreenPreview {
     @discardableResult func start(_ current: Context?) -> String {
         lock.lock(); defer { lock.unlock() }
         context = current; stream = MacTab5Protocol.identifier(); lease = clock() + 5
-        request = nil; frame = nil; frameSHA = ""; memoryLevel = 0; fallbackFrames = 0; qualityRetry = 0; qualityBackoff = 30; next = 0; note = current?.allowsCapture == true ? "正在连接设备，等待首帧…" : "当前固件暂不支持设备预览。"
+        request = nil; frame = nil; frameSHA = ""; memoryLevel = 0; fallbackFrames = 0; qualityRetry = 0; qualityBackoff = 30; next = 0; setNote(current?.allowsCapture == true ? "connecting":"unsupported",current?.allowsCapture == true ? "正在连接设备，等待首帧…":"当前固件暂不支持设备预览。")
         issued = 0; publications = 0; timedOut = 0; incoming = 0; begins = 0; chunks = 0; frames = 0; rejected = 0
         ttlFromSnapshot = 0; ttlOverBound = 0; lastReplyStatus = 0; lastOperation = "none"
         lastTiming = nil; previousCompletion = nil; lastShown = nil; displayDelay = nil
@@ -70,27 +75,27 @@ final class MacTab5ScreenPreview {
     func stop(_ token: String? = nil) {
         lock.lock(); defer { lock.unlock() }
         guard token == nil || token == stream else { return }
-        clear(); note = "预览已关闭。"
+        clear(); setNote("closed","预览已关闭。")
     }
     private func clear() { context = nil; stream = ""; request = nil; frame = nil; frameSHA = ""; lease = 0 }
     func renew(_ token: String, context current: Context?) {
         lock.lock(); defer { lock.unlock() }
         guard !stream.isEmpty, token == stream else { return }
         guard let old = context, let current, current.device == old.device, current.host == old.host else {
-            clear(); note = "设备或电脑归属已变化，请重新打开设备预览。"; return
+            clear(); setNote("changed","设备或电脑归属已变化，请重新打开设备预览。"); return
         }
         if clock() > lease { request = nil; frame = nil }
         lease = clock() + 5
         guard current.allowsCapture else {
             request = nil; frame = nil; context = current
-            note = "当前固件的设备预览暂不可用，修复将随统一固件更新。"; return
+            setNote("unavailable","当前固件的设备预览暂不可用，修复将随统一固件更新。"); return
         }
         guard current.available, !current.transports.isEmpty else {
-            request = nil; note = "设备未连接，等待连接恢复。"; return
+            request = nil; setNote("offline","设备未连接，等待连接恢复。"); return
         }
         if let p = request, !current.transports.contains(p.transport) || clock() - p.started > 30 || clock() - (p.progress ?? p.started) > (p.encoding == "jpeg" && p.bytes.isEmpty ? 15:p.transport == "BLE" ? 10:5) {
             timedOut += 1
-            request = nil; note = "读取超时或连接已变化，等待下一帧。"; next = clock() + 1
+            request = nil; setNote("retry","读取超时或连接已变化，等待下一帧。"); next = clock() + 1
         }
         context = current
         if request == nil, clock() >= next {
@@ -151,6 +156,12 @@ final class MacTab5ScreenPreview {
         let stale = frame.map { clock() - $0.received > 5 } ?? false
         return (frame, stale ? "画面未更新 · " + note : note)
     }
+    func uiSnapshot(_ token:String)->UiFrame {
+        lock.lock();defer { lock.unlock() }
+        guard token==stream,clock()<=lease else { return UiFrame(frame:nil,notice:note.isEmpty ? Notice(code:"stopped"):notice,stale:false) }
+        return UiFrame(frame:frame,notice:notice,stale:frame.map { clock()-$0.received>5 } ?? false)
+    }
+    private func setFrameNote(width:Int,height:Int,transport:String) { setNote("live",frameNote(width:width,height:height,transport:transport),width,height,transport,memoryLevel) }
     func receive(_ root: [String: Any], bytes: Data, context current: Context?, device: String, transport: String) -> MacTab5RPCResult {
         lock.lock(); defer { lock.unlock() }
         incoming += 1
@@ -187,16 +198,16 @@ final class MacTab5ScreenPreview {
                   root["encoding"] as? String == p.encoding, root["sha256"] as? String == frameSHA,
                   MacTab5Protocol.integer(root["width"]) == Int64(p.width), MacTab5Protocol.integer(root["height"]) == Int64(p.height) else { return .error(409,"preview_changed") }
             frame = Frame(width:old.width,height:old.height,pixels:old.pixels,received:clock())
-            frameSucceeded(); request = nil; next = clock()+(current.responsiveCapture && transport != "BLE" ? 0.1:2); note = frameNote(width:p.width,height:p.height,transport:transport)
+            frameSucceeded(); request = nil; next = clock()+(current.responsiveCapture && transport != "BLE" ? 0.1:2); setFrameNote(width:p.width,height:p.height,transport:transport)
             return .init(200,["accepted":true,"complete":true])
         case "error":
             guard bytes.isEmpty, let value = root["error"] as? String,
                   ["busy","memory","capture","encoding","connection"].contains(value) else { return .error(400,"preview_error") }
-            note = ["busy":"设备忙，稍后继续。","memory":"设备内存不足，暂时无法预览。","capture":"暂未取得完整画面。","encoding":"画面编码失败。","connection":"画面连接已中断。"][value]!
+            setNote("error."+value,["busy":"设备忙，稍后继续。","memory":"设备内存不足，暂时无法预览。","capture":"暂未取得完整画面。","encoding":"画面编码失败。","connection":"画面连接已中断。"][value]!)
             if value == "memory", p.version == 2, p.width > 320 {
                 memoryLevel = p.encoding == "jpeg" ? 1:2
                 fallbackFrames = 0; qualityRetry = clock()+qualityBackoff; qualityBackoff = min(300,qualityBackoff*2)
-                note = memoryLevel == 1 ? "内存受限，正在切换标准画质…":"内存受限，正在切换小图预览…"
+                setNote(memoryLevel == 1 ? "memory_standard":"memory_small",memoryLevel == 1 ? "内存受限，正在切换标准画质…":"内存受限，正在切换小图预览…")
             }
             request = nil; next = clock() + (value == "memory" ? 1:2)
             return .init(200,["accepted":true])
@@ -220,18 +231,18 @@ final class MacTab5ScreenPreview {
             if p.bytes.count == p.size {
                 guard MacTab5Protocol.sha256(p.bytes) == p.sha,
                       let pixels = Self.decodeFrame(p.bytes,width:p.width,height:p.height,encoding:p.encoding) else {
-                    request = nil; next = clock()+1; note = "画面校验失败，等待下一帧。"; return .error(400,"preview_corrupt")
+                    request = nil; next = clock()+1; setNote("corrupt","画面校验失败，等待下一帧。"); return .error(400,"preview_corrupt")
                 }
                 let completed = clock(), began = p.firstBegin ?? p.started, firstByte = p.firstByte ?? completed
                 lastTiming = (Self.ms(began-p.started),Self.ms(firstByte-began),Self.ms(completed-firstByte),
                               Self.ms(completed-p.started),previousCompletion.map { Self.ms(completed-$0) } ?? 0,p.size)
                 previousCompletion = completed; displayDelay = nil
                 frame = Frame(width:p.width,height:p.height,pixels:pixels,received:completed); frameSHA = p.sha
-                frameSucceeded(); request = nil; next = clock()+(transport == "BLE" ? 1:current.responsiveCapture ? 0.1:0.25); note = frameNote(width:p.width,height:p.height,transport:transport)
+                frameSucceeded(); request = nil; next = clock()+(transport == "BLE" ? 1:current.responsiveCapture ? 0.1:0.25); setFrameNote(width:p.width,height:p.height,transport:transport)
                 return .init(200,["accepted":true,"nextOffset":p.size,"complete":true])
             }
             request = p
-            if frame == nil { note = "正在读取画面 · \(p.bytes.count*100/p.size)%" }
+            if frame == nil { setNote("progress","正在读取画面 · \(p.bytes.count*100/p.size)%",p.bytes.count*100/p.size) }
             return .init(200,["accepted":true,"nextOffset":p.bytes.count,"complete":false])
         default: return .error(400,"preview_operation")
         }

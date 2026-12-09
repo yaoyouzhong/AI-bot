@@ -1,0 +1,2686 @@
+--- a/firmware/main/CMakeLists.txt
++++ b/firmware/main/CMakeLists.txt
+@@ -1 +1 @@
+-set(tab5_sources "main.c" "rpc_link.c" "link_state.c" "device.c" "usb_link.c" "wifi_link.c" "ble_link.c" "codex_remote.c" "voice_remote.c" "ota_update.c" "camera_preview.c" "tab5_keyboard.c" "ui.c" "tab5_vector_font.c" "assets.c" "asset_codec.c" "ui_prefs.c" "ui_reading.c")
++set(tab5_sources "main.c" "rpc_link.c" "link_state.c" "device.c" "usb_link.c" "wifi_link.c" "ble_link.c" "codex_remote.c" "voice_remote.c" "ota_update.c" "camera_preview.c" "tab5_keyboard.c" "ui.c" "tab5_vector_font.c" "assets.c" "asset_codec.c" "ui_prefs.c" "ui_locale.c" "ui_reading.c")
+@@ -104,0 +105,2 @@
++
++set_property(SOURCE ui.c ui_locale.c APPEND PROPERTY COMPILE_OPTIONS -fstack-usage)
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -300,0 +301 @@
++#define UI_LOCALE_UI 1
+@@ -301,0 +303 @@
++#include "ui_locale_ui.h"
+@@ -314,0 +317,2 @@
++    ui_locale_state locale;ui_locale_ui_state locale_ui;
++    lv_obj_t *language_selector,*language_row,*language_feedback;
+@@ -316,0 +321,5 @@
++ui_locale_state *ui_locale_state_get(void){return &ui_voice_work->locale;}
++static ui_locale_ui_state *ui_locale_ui_state_get(void){return &ui_voice_work->locale_ui;}
++#define display_language_selector (ui_voice_work->language_selector)
++#define display_language_row (ui_voice_work->language_row)
++#define display_language_feedback (ui_voice_work->language_feedback)
+@@ -319 +328 @@
+-static void ui_text(lv_obj_t *object,const char *value) {
++static void ui_text_raw(lv_obj_t *object,const char *value) {
+@@ -324 +333 @@
+-        if(previous&&lv_label_get_text(previous)[0])lv_label_set_text(previous,"");
++        if(previous&&lv_label_get_text(previous)[0])locale_label_text(previous,"");
+@@ -327,0 +337,3 @@
++static void ui_text(lv_obj_t *object,const char *value) {
++    ui_text_raw(object,locale_bind_text(object,value,1));
++}
+@@ -328,0 +341 @@
++    unsigned locale_id=ui_locale_id(format);format=ui_locale_owned(format);
+@@ -329,0 +343 @@
++    va_list record;va_copy(record,copy);
+@@ -331 +345 @@
+-    if(size>=0&&(size_t)size<sizeof(local))ui_text(object,local);
++    if(size>=0&&(size_t)size<sizeof(local))ui_text_raw(object,local);
+@@ -334,3 +348,4 @@
+-        if(full){vsnprintf(full,(size_t)size+1,format,copy);ui_text(object,full);free(full);}
+-    }
+-    va_end(copy);
++        if(full){vsnprintf(full,(size_t)size+1,format,copy);ui_text_raw(object,full);free(full);}
++    }
++    if(size>=0)locale_record_format(object,locale_id,record);
++    va_end(record);va_end(copy);
+@@ -341,0 +357,13 @@
++}
++static void locale_views_refresh(void);
++static void display_language_action(lv_event_t *e) {
++    int before=ui_locale_english()?1:0;
++    int wanted=lv_dropdown_get_selected(lv_event_get_target(e));
++    if(wanted==before)return;
++    if(!locale_bindings_complete||!ui_locale_available()) {
++        lv_dropdown_set_selected(display_language_selector,before);ui_text(display_language_feedback,UI_L(1085));return;
++    }
++    if(!ui_display_language_save(wanted)) {
++        lv_dropdown_set_selected(display_language_selector,before);ui_text(display_language_feedback,UI_L(1084));return;
++    }
++    ui_locale_select(wanted);locale_refresh();locale_views_refresh();ui_text(display_language_feedback,UI_L(1086));tab5_draw_cache_drop();lv_obj_invalidate(lv_screen_active());
+@@ -383 +411 @@
+-static const char *names[] = {"总览", "模型额度", "天气", "行情", "系统", "音乐", "桌宠", "时钟", "对话", "设置", "应用", "应用","日历","日程","控制"};
++static const char *names[] = {UI_K(0), UI_K(1), UI_K(2), UI_K(3), UI_K(4), UI_K(5), UI_K(6), UI_K(7), UI_K(8), UI_K(9), UI_K(10), UI_K(10),UI_K(11),UI_K(12),UI_K(13)};
+@@ -701 +729 @@
+-    lv_dropdown_set_options(o, s);
++    locale_dropdown_options(o, s);
+@@ -716 +744 @@
+-    lv_checkbox_set_text(o, s);
++    locale_checkbox_text(o, s);
+@@ -781 +809 @@
+-    settings_feedback(ok ? "已保存到 TAB5" : "保存失败，请重试",!ok);
++    settings_feedback(ok ? UI_L(14) : UI_L(15),!ok);
+@@ -831 +859 @@
+-        settings_feedback("保存失败，请重试",true);return;
++        settings_feedback(UI_L(15),true);return;
+@@ -834 +862 @@
+-    settings_feedback("已保存到 TAB5",false);
++    settings_feedback(UI_L(14),false);
+@@ -871 +899 @@
+-    if(workbench_title)ui_text(workbench_title,index==4&&health_open?"运行监控":names[index]);
++    if(workbench_title)ui_text(workbench_title,index==4&&health_open?UI_L(16):ui_locale_owned(names[index]));
+@@ -891 +919 @@
+-        return "等待操作";
++        return UI_L(17);
+@@ -893 +921 @@
+-        return "任务完成";
++        return UI_L(18);
+@@ -895 +923 @@
+-    return !strcmp(s, "working") ? "工作中" : !strcmp(s, "idle") ? "空闲" : !strcmp(s, "offline") ? "离线" : "--";
++    return !strcmp(s, "working") ? UI_L(19) : !strcmp(s, "idle") ? UI_L(20) : !strcmp(s, "offline") ? UI_L(21) : "--";
+@@ -942,0 +971 @@
++#include "ui_locale_content.h"
+@@ -1067 +1096 @@
+-    if(network_span)ui_text_fmt(network_span,"1 秒均值 · 已采集 %u 秒",(valid+3)/4);
++    if(network_span)ui_text_fmt(network_span,UI_L(22),(valid+3)/4);
+@@ -1221 +1250 @@
+-    if(tab5_ime_pending()[0]){ui_text(codex_voice_hint,"输入已满，请先删除部分内容");return false;}
++    if(tab5_ime_pending()[0]){ui_text(codex_voice_hint,UI_L(23));return false;}
+@@ -1228 +1257 @@
+-        ui_text(codex_voice_hint,"草稿未能保存，请先保留当前页面");return false;
++        ui_text(codex_voice_hint,UI_L(24));return false;
+@@ -1235 +1264 @@
+-        ui_text(codex_voice_hint,"草稿暂存空间不足");
++        ui_text(codex_voice_hint,UI_L(25));
+@@ -1301 +1330 @@
+-    if(!codex_store_text(d,"",true)) {ui_text(codex_voice_hint,"草稿暂存空间不足");return;}
++    if(!codex_store_text(d,"",true)) {ui_text(codex_voice_hint,UI_L(25));return;}
+@@ -1310 +1339 @@
+-    ui_text(codex_voice_hint,codex_checkpoint_write()?"文字已清空":"文字已清空，本机保存失败，请保留当前页面");
++    ui_text(codex_voice_hint,codex_checkpoint_write()?UI_L(26):UI_L(27));
+@@ -1320 +1349 @@
+-    if(!codex_waiting&&!codex_send_queued)ui_text(lv_obj_get_child(codex_send_button,0),d&&d->request[0]?"核对送达":codex_running()?"追加":"发送");
++    if(!codex_waiting&&!codex_send_queued)ui_text(lv_obj_get_child(codex_send_button,0),d&&d->request[0]?UI_L(28):codex_running()?UI_L(29):UI_L(30));
+@@ -1339 +1368 @@
+-        codex_edit_at=now;ui_text(codex_voice_hint,"本机草稿尚未保存");
++        codex_edit_at=now;ui_text(codex_voice_hint,UI_L(31));
+@@ -1368 +1397 @@
+-                        if(d->text&&d->text[0])ui_text(codex_voice_hint,"已恢复草稿");
++                        if(d->text&&d->text[0])ui_text(codex_voice_hint,UI_L(32));
+@@ -1546,2 +1575,2 @@
+-        if(environment[0]&&strcmp(environment,"--")&&strlen(environment)<=128)ui_text_fmt(home_task_note,"云端 · %s",environment);
+-        else ui_text(home_task_note,"Codex 云端");
++        if(environment[0]&&strcmp(environment,"--")&&strlen(environment)<=128)ui_text_fmt(home_task_note,UI_L(33),environment);
++        else ui_text(home_task_note,UI_L(34));
+@@ -1551 +1580 @@
+-        ui_text(model_state[1],!strcmp(status,"pending")?"云端处理中":!strcmp(status,"completed")?"云端已完成":!strcmp(status,"error")?"云端异常":"云端状态未知");
++        ui_text(model_state[1],!strcmp(status,"pending")?UI_L(35):!strcmp(status,"completed")?UI_L(36):!strcmp(status,"error")?UI_L(37):UI_L(38));
+@@ -1553 +1582 @@
+-        ui_text(lv_obj_get_child(home_task_action,0),"查看进展");
++        ui_text(lv_obj_get_child(home_task_action,0),UI_L(39));
+@@ -1568 +1597 @@
+-        ui_text(home_task_note,claude_title?"最近会话":"当前客户端");
++        ui_text(home_task_note,claude_title?UI_L(40):UI_L(41));
+@@ -1582 +1611 @@
+-        ui_text(lv_obj_get_child(home_task_action,0),claude_read_ready?(unread?"查看回复":"查看对话"):"对话待同步");
++        ui_text(lv_obj_get_child(home_task_action,0),claude_read_ready?(unread?UI_L(42):UI_L(43)):UI_L(44));
+@@ -1594 +1623 @@
+-        ui_text_fmt(home_task_title,"CPU  %s     内存  %s",cpu,memory);
++        ui_text_fmt(home_task_title,UI_L(45),cpu,memory);
+@@ -1602 +1631 @@
+-    if(folder[0]&&strcmp(folder,"--"))ui_text_fmt(home_task_note,"项目 · %s",folder);else ui_text(home_task_note,"");
++    if(folder[0]&&strcmp(folder,"--"))ui_text_fmt(home_task_note,UI_L(46),folder);else ui_text(home_task_note,"");
+@@ -1613,2 +1642,2 @@
+-    ui_text(model_state[1],valid?codex_companion_label(mood.state):(shown?"电脑状态":"等待电脑数据"));
+-    ui_text(lv_obj_get_child(home_task_action,0),!valid?"查看电脑状态":home_task_unread?"查看回复":"查看对话");
++    ui_text(model_state[1],valid?locale_companion_label(mood.state):(shown?UI_L(47):UI_L(48)));
++    ui_text(lv_obj_get_child(home_task_action,0),!valid?UI_L(49):home_task_unread?UI_L(42):UI_L(43));
+@@ -1692 +1721 @@
+-        snprintf(options,sizeof(options),"%s",count?"最近任务":"暂无项目");
++        snprintf(options,sizeof(options),"%s",count?UI_L(50):UI_L(51));
+@@ -1697 +1726 @@
+-    if(strcmp(lv_dropdown_get_options(codex_project_picker),options))lv_dropdown_set_options(codex_project_picker,options);
++    if(strcmp(lv_dropdown_get_options(codex_project_picker),options))locale_dropdown_options(codex_project_picker,options);
+@@ -1754 +1783 @@
+-    const char *selected_title=selected_task?text(selected_task,"title"):"输入";
++    const char *selected_title=selected_task?text(selected_task,"title"):UI_L(52);
+@@ -1761 +1790 @@
+-    char source_reply_title[256];snprintf(source_reply_title,sizeof(source_reply_title),"%s · %s",workspace_client?"Claude":"Codex",selected_task?selected_title:"会话动态");
++    char source_reply_title[256];snprintf(source_reply_title,sizeof(source_reply_title),"%s · %s",workspace_client?"Claude":"Codex",selected_task?selected_title:UI_L(53));
+@@ -1794,2 +1823,2 @@
+-            if(started[0]&&strcmp(started,"--"))ui_text_fmt(codex_reply_status,"历史回复 · %s",started);
+-            else ui_text(codex_reply_status,"历史回复");
++            if(started[0]&&strcmp(started,"--"))ui_text_fmt(codex_reply_status,UI_L(54),started);
++            else ui_text(codex_reply_status,UI_L(55));
+@@ -1799 +1828 @@
+-    const char *body=has_response&&!codex_unread_open_pending?response->valuestring:"正在读取会话动态…";
++    const char *body=has_response&&!codex_unread_open_pending?response->valuestring:UI_L(56);
+@@ -1826,2 +1855,2 @@
+-        codex_reply_selected[0]&&(!codex_unread_opened||yes(view,"history"))?"历史回复":
+-        view_matches&&!strcmp(text(view,"state"),"completed")?"":"自动更新");
++        codex_reply_selected[0]&&(!codex_unread_opened||yes(view,"history"))?UI_L(55):
++        view_matches&&!strcmp(text(view,"state"),"completed")?"":UI_L(57));
+@@ -1831 +1860 @@
+-    if(codex_waiting)ui_text(codex_reply_status,"正在发送…");
++    if(codex_waiting)ui_text(codex_reply_status,UI_L(58));
+@@ -1836,2 +1865,2 @@
+-    if(codex_nav_timed_out)ui_text(codex_reply_status,"读取超时 · 可重新翻页");
+-    if(codex_nav_pending)ui_text(codex_reply_status,codex_reply_follow||codex_unread_open_pending?"正在读取…":"正在翻页…");
++    if(codex_nav_timed_out)ui_text(codex_reply_status,UI_L(59));
++    if(codex_nav_pending)ui_text(codex_reply_status,codex_reply_follow||codex_unread_open_pending?UI_L(60):UI_L(61));
+@@ -1865 +1894 @@
+-        ui_text(pet_hint[i],yes(model,"needsInput")?"等待你的操作":!strcmp(pet_state,"working")?"正在工作":!strcmp(pet_state,"idle")?"休息中，等待下一项任务":!strcmp(pet_state,"offline")?"未运行":"状态待确认");
++        ui_text(pet_hint[i],yes(model,"needsInput")?UI_L(62):!strcmp(pet_state,"working")?UI_L(63):!strcmp(pet_state,"idle")?UI_L(64):!strcmp(pet_state,"offline")?UI_L(65):UI_L(66));
+@@ -1875 +1904 @@
+-    overview_weather_footer(w,condition_text,position,positioned);
++    overview_weather_footer(w,locale_weather_condition(w),position,positioned);
+@@ -1886 +1915 @@
+-    ui_text(weather_condition,text(w,"condition"));
++    ui_text(weather_condition,locale_weather_condition(w));
+@@ -1949 +1978 @@
+-    if(workspace_switch_input_busy()){ui_text(codex_voice_hint,"正在同步或录入，请稍后切换");return false;}
++    if(workspace_switch_input_busy()){ui_text(codex_voice_hint,UI_L(67));return false;}
+@@ -2043 +2072 @@
+-    if(esp_timer_get_time()/1000>workspace_open_deadline){workspace_open_target[0]=0;ui_text(codex_receipt,"总览对话尚未同步，请返回总览重试");return;}
++    if(esp_timer_get_time()/1000>workspace_open_deadline){workspace_open_target[0]=0;ui_text(codex_receipt,UI_L(68));return;}
+@@ -2077 +2106 @@
+-    else if(esp_timer_get_time()/1000>=workspace_switch_hint_at)ui_text(codex_voice_hint,workspace_dirty()?"正在保存草稿，完成后切换":"正在同步，完成后切换");
++    else if(esp_timer_get_time()/1000>=workspace_switch_hint_at)ui_text(codex_voice_hint,workspace_dirty()?UI_L(69):UI_L(70));
+@@ -2154 +2183 @@
+-    if(e)ui_text(codex_reply_status,"正在读取动态…");
++    if(e)ui_text(codex_reply_status,UI_L(71));
+@@ -2189 +2218 @@
+-            codex_reply_set_text("正在读取会话动态…");
++            codex_reply_set_text(UI_L(56));
+@@ -2234,2 +2263,2 @@
+-        ui_text(codex_reply_status,codex_send_queued?"正在准备发送…":"正在发送…");
+-        codex_reply_set_text("消息正在交给电脑，确认送达后会自动更新动态。");
++        ui_text(codex_reply_status,codex_send_queued?UI_L(72):UI_L(58));
++        codex_reply_set_text(UI_L(73));
+@@ -2428 +2457 @@
+-    codex_draft *d=codex_draft_for(codex_selected,false);if(d&&d->request[0]){ui_text(codex_receipt,"请先查询上一条消息是否送达");return;}
++    codex_draft *d=codex_draft_for(codex_selected,false);if(d&&d->request[0]){ui_text(codex_receipt,UI_L(74));return;}
+@@ -2447 +2476 @@
+-    if(!querying&&strcmp(operation,"interrupt")&&(!d->text||!*d->text)&&!d->images[0][0]){ui_text(codex_receipt,"请先输入内容或添加照片");return;}
++    if(!querying&&strcmp(operation,"interrupt")&&(!d->text||!*d->text)&&!d->images[0][0]){ui_text(codex_receipt,UI_L(75));return;}
+@@ -2451 +2480 @@
+-        if(!codex_checkpoint_write()){d->request[0]=0;ui_text(codex_receipt,"草稿未保存，未发送");return;}
++        if(!codex_checkpoint_write()){d->request[0]=0;ui_text(codex_receipt,UI_L(76));return;}
+@@ -2455 +2484 @@
+-        ui_text(codex_receipt,"请求未启动，请检查连接");return;
++        ui_text(codex_receipt,UI_L(77));return;
+@@ -2461,2 +2490,2 @@
+-    ui_text(codex_receipt,querying?(codex_auto_query&&codex_retry_count>=3?"送达尚未确认，稍后自动核对":"正在核对送达记录…"):!strcmp(operation,"interrupt")?"正在请求停止…":workspace_client?"正在发送到 Claude…":"正在发送到 Codex…");
+-    ui_text(lv_obj_get_child(codex_send_button,0),querying?"核对送达":"发送中…");
++    ui_text(codex_receipt,querying?(codex_auto_query&&codex_retry_count>=3?UI_L(78):UI_L(79)):!strcmp(operation,"interrupt")?UI_L(80):workspace_client?UI_L(81):UI_L(82));
++    ui_text(lv_obj_get_child(codex_send_button,0),querying?UI_L(28):UI_L(83));
+@@ -2469,2 +2498,2 @@
+-    if(codex_voice_start_pending){ui_text(codex_voice_hint,"请先取消录音准备，再发送消息");return;}
+-    if(codex_voice_waiting){ui_text(codex_voice_hint,"正在结束语音，请等文字确认后发送");return;}
++    if(codex_voice_start_pending){ui_text(codex_voice_hint,UI_L(84));return;}
++    if(codex_voice_waiting){ui_text(codex_voice_hint,UI_L(85));return;}
+@@ -2475,2 +2504,2 @@
+-        codex_send_queued=true;ui_text(codex_receipt,"正在准备发送…");
+-        ui_text(lv_obj_get_child(codex_send_button,0),"发送中…");
++        codex_send_queued=true;ui_text(codex_receipt,UI_L(72));
++        ui_text(lv_obj_get_child(codex_send_button,0),UI_L(83));
+@@ -2489,3 +2518,3 @@
+-        ui_text(codex_receipt,"记录已变化，草稿保留，请重新核对");return;
+-    }
+-    if(codex_reading||codex_syncing||codex_load_waiting||codex_remote_busy()) {ui_text(codex_receipt,"正在同步，请稍后核对");return;}
++        ui_text(codex_receipt,UI_L(86));return;
++    }
++    if(codex_reading||codex_syncing||codex_load_waiting||codex_remote_busy()) {ui_text(codex_receipt,UI_L(87));return;}
+@@ -2505,2 +2534,2 @@
+-        lv_obj_t *title=label(c,"核对这条消息",0,0,660,false);ui_text_font(title,&tab5_font_30,0);
+-        label(c,"请先在电脑确认消息已出现。确认只清理待确认状态，\n不会再次发送。",0,48,660,false);
++        lv_obj_t *title=label(c,UI_L(88),0,0,660,false);ui_text_font(title,&tab5_font_30,0);
++        label(c,UI_L(89),0,48,660,false);
+@@ -2508,3 +2537,3 @@
+-        lv_obj_t *cancel=button(c,"取消",76,196,144,codex_recovery_action,0);lv_obj_set_height(cancel,64);
+-        lv_obj_t *query=button(c,"继续查询",236,196,176,codex_recovery_action,1);lv_obj_set_height(query,64);
+-        lv_obj_t *confirm=button(c,"确认已送达",428,196,232,codex_recovery_action,2);lv_obj_set_height(confirm,64);
++        lv_obj_t *cancel=button(c,UI_L(90),76,196,144,codex_recovery_action,0);lv_obj_set_height(cancel,64);
++        lv_obj_t *query=button(c,UI_L(91),236,196,176,codex_recovery_action,1);lv_obj_set_height(query,64);
++        lv_obj_t *confirm=button(c,UI_L(92),428,196,232,codex_recovery_action,2);lv_obj_set_height(confirm,64);
+@@ -2552 +2581 @@
+-    ui_text(codex_receipt,code==202?"已停止，正在核对排队消息":"停止尚未确认，请查看当前运行状态");
++    ui_text(codex_receipt,code==202?UI_L(93):UI_L(94));
+@@ -2564 +2593 @@
+-            workspace_stopping=true;ui_text(codex_receipt,"正在停止；保留待核对消息与草稿");codex_control_style();
++            workspace_stopping=true;ui_text(codex_receipt,UI_L(95));codex_control_style();
+@@ -2588 +2617 @@
+-        if(action==2)codex_voice_pending_clear("已取消录音准备");
++        if(action==2)codex_voice_pending_clear(UI_L(96));
+@@ -2593 +2622 @@
+-    if(photo_flow||camera_preview_busy()||photo_state()==1){ui_text(codex_voice_hint,"照片处理完成后即可录音");return;}
++    if(photo_flow||camera_preview_busy()||photo_state()==1){ui_text(codex_voice_hint,UI_L(97));return;}
+@@ -2596 +2625 @@
+-        if(!codex_selected[0]){ui_text(codex_voice_hint,"请先选择会话");return;}
++        if(!codex_selected[0]){ui_text(codex_voice_hint,UI_L(98));return;}
+@@ -2601 +2630 @@
+-        snprintf(codex_voice_start_note,sizeof(codex_voice_start_note),"正在等待当前读取结束，可取消准备");
++        snprintf(codex_voice_start_note,sizeof(codex_voice_start_note),UI_L(99));
+@@ -2606 +2635 @@
+-    if(!quick_visible&&lv_obj_has_state(codex_input,LV_STATE_DISABLED)){ui_text(codex_voice_hint,"请先确认上一条消息的送达结果");return;}
++    if(!quick_visible&&lv_obj_has_state(codex_input,LV_STATE_DISABLED)){ui_text(codex_voice_hint,UI_L(100));return;}
+@@ -2608 +2637 @@
+-    if(quick_visible&&voice_draft&&voice_draft->request[0]){ui_text(codex_voice_hint,"此会话有待确认消息，请先返回任务页查询");return;}
++    if(quick_visible&&voice_draft&&voice_draft->request[0]){ui_text(codex_voice_hint,UI_L(101));return;}
+@@ -2614,4 +2643,4 @@
+-    if(!codex_selected[0]){tab5_ui_voice_check=1;ui_text(codex_voice_hint,"请先点选左侧会话");return;}
+-    if(age<0||age>6000){tab5_ui_voice_check=2;ui_text(codex_voice_hint,"电脑状态未刷新，请稍后重试");return;}
+-    if(!base||strlen(base)>2000){tab5_ui_voice_check=3;ui_text(codex_voice_hint,"输入内容过长，请先精简");return;}
+-    if(!strcmp(session,"--")||strlen(session)>=40){tab5_ui_voice_check=4;ui_text(codex_voice_hint,"电脑桥接会话未就绪");return;}
++    if(!codex_selected[0]){tab5_ui_voice_check=1;ui_text(codex_voice_hint,UI_L(102));return;}
++    if(age<0||age>6000){tab5_ui_voice_check=2;ui_text(codex_voice_hint,UI_L(103));return;}
++    if(!base||strlen(base)>2000){tab5_ui_voice_check=3;ui_text(codex_voice_hint,UI_L(104));return;}
++    if(!strcmp(session,"--")||strlen(session)>=40){tab5_ui_voice_check=4;ui_text(codex_voice_hint,UI_L(105));return;}
+@@ -2619 +2648 @@
+-    if(!usb_ready&&!wifi_connected&&!ble_voice_ready()){tab5_ui_voice_check=5;ui_text(codex_voice_hint,"请连接电脑语音服务");return;}
++    if(!usb_ready&&!wifi_connected&&!ble_voice_ready()){tab5_ui_voice_check=5;ui_text(codex_voice_hint,UI_L(106));return;}
+@@ -2621 +2650 @@
+-    if(!cfg.paired||(!usb_ready&&!ble_voice_ready()&&(!cfg.host[0]||cfg.port<=0))){tab5_ui_voice_check=6;ui_text(codex_voice_hint,"电脑语音服务地址未就绪");return;}
++    if(!cfg.paired||(!usb_ready&&!ble_voice_ready()&&(!cfg.host[0]||cfg.port<=0))){tab5_ui_voice_check=6;ui_text(codex_voice_hint,UI_L(107));return;}
+@@ -2627 +2656 @@
+-        ui_text(codex_voice_hint,tab5_voice_start_error==2?"上一段语音仍在结束，请稍后重试":tab5_voice_start_error==4?"语音服务未就绪，请重启 TAB5":"语音连接状态已变化，请重试");
++        ui_text(codex_voice_hint,tab5_voice_start_error==2?UI_L(108):tab5_voice_start_error==4?UI_L(109):UI_L(110));
+@@ -2629 +2658 @@
+-        ui_text(codex_voice_hint,"语音任务未启动，请稍后重试");
++        ui_text(codex_voice_hint,UI_L(111));
+@@ -2644 +2673 @@
+-    ui_text(codex_voice_hint,"正在准备，请稍候…");
++    ui_text(codex_voice_hint,UI_L(112));
+@@ -2671,3 +2700,3 @@
+-        codex_voice_pending_clear("会话或连接已变化，录音准备已取消");return;
+-    }
+-    if(now<codex_voice_start_at||now-codex_voice_start_at>=20000){codex_voice_pending_clear("后台读取等待较久，录音尚未开始，请稍后重试");return;}
++        codex_voice_pending_clear(UI_L(113));return;
++    }
++    if(now<codex_voice_start_at||now-codex_voice_start_at>=20000){codex_voice_pending_clear(UI_L(114));return;}
+@@ -2705,2 +2734,2 @@
+-            !strcmp(voice->source,"dji")?"DJI 大疆麦克风":!strcmp(voice->source,"pc")?"Mac 麦克风":"TAB5 内置麦克风";
+-        ui_text_fmt(codex_voice_hint,voice->silent?"未检测到声音  %02d:%02d\n%s":"可以说话了  %02d:%02d\n%s",seconds/60,seconds%60,capture);
++            !strcmp(voice->source,"dji")?UI_L(115):!strcmp(voice->source,"pc")?UI_L(116):UI_L(117);
++        ui_text_fmt(codex_voice_hint,voice->silent?UI_L(118):UI_L(119),seconds/60,seconds%60,capture);
+@@ -2708,3 +2737,3 @@
+-        ui_text(codex_voice_hint,"正在准备，请稍候…");
+-    } else if(voice->busy&&!strcmp(voice->phase,"draining"))ui_text(codex_voice_hint,"正在结束收音…");
+-    else if(voice->busy&&!strcmp(voice->phase,"recognizing"))ui_text(codex_voice_hint,"正在识别，请稍候…");
++        ui_text(codex_voice_hint,UI_L(112));
++    } else if(voice->busy&&!strcmp(voice->phase,"draining"))ui_text(codex_voice_hint,UI_L(120));
++    else if(voice->busy&&!strcmp(voice->phase,"recognizing"))ui_text(codex_voice_hint,UI_L(121));
+@@ -2744 +2773 @@
+-        } else ui_text(codex_voice_hint,"内容过长，请在电脑草稿中整理后发送");
++        } else ui_text(codex_voice_hint,UI_L(122));
+@@ -2761 +2790 @@
+-    ui_text(codex_physical, tab5_keyboard_present() ? "键盘已连接" : "");
++    ui_text(codex_physical, tab5_keyboard_present() ? UI_L(123) : "");
+@@ -2801 +2830 @@
+-        ui_text_fmt(image_loading[i], i < 2 ? "桌宠同步中 %d%%" : "封面同步中 %d%%", received);
++        ui_text_fmt(image_loading[i], i < 2 ? UI_L(124) : UI_L(125), received);
+@@ -2803 +2832 @@
+-            ui_text(image_loading[i], "暂未获取到封面");
++            ui_text(image_loading[i], UI_L(126));
+@@ -2880 +2909 @@
+-    ui_text(tf_card_value,state==1?"已就绪":state<0?"未检测到可用 TF 卡":"正在检测 TF 卡");
++    ui_text(tf_card_value,state==1?UI_L(127):state<0?UI_L(128):UI_L(129));
+@@ -2884 +2913 @@
+-    ui_text(tf_storage_value,!tf_cache_enabled?"使用设备缓存":state==1?storage:"TF 卡不可用，使用设备缓存");
++    ui_text(tf_storage_value,!tf_cache_enabled?UI_L(130):state==1?storage:UI_L(131));
+@@ -2890 +2919 @@
+-    lv_obj_add_state(tf_cache_selector,LV_STATE_DISABLED);ui_text(tf_cache_feedback,"正在保存…");
++    lv_obj_add_state(tf_cache_selector,LV_STATE_DISABLED);ui_text(tf_cache_feedback,UI_L(132));
+@@ -2897 +2926 @@
+-    ui_text(tf_cache_feedback,ok?"已保存":"保存失败，请重试");tint(tf_cache_feedback,ok?MUTED:0xEFA98F);
++    ui_text(tf_cache_feedback,ok?UI_L(133):UI_L(15));tint(tf_cache_feedback,ok?MUTED:0xEFA98F);
+@@ -2936 +2965 @@
+-            }else ui_text(gallery_hint,"请连接电脑校准日期，TF 图库已保留");
++            }else ui_text(gallery_hint,UI_L(134));
+@@ -2984 +3013 @@
+-    const char *lunar = today ? text(calendar, "lunar") : tomorrow ? text(calendar, "nextLunar") : "农历待联网更新";
++    const char *lunar = today ? text(calendar, "lunar") : tomorrow ? text(calendar, "nextLunar") : UI_L(135);
+@@ -2987 +3016 @@
+-                                  : "节气待更新";
++                                  : UI_L(136);
+@@ -2990,2 +3019,4 @@
+-                                     : "假期信息待更新";
+-    const char *days[] = {"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"};
++                                     : UI_L(137);
++    char locale_lunar[48],locale_term[96];
++    locale_clock_calendar(local.tm_year+1900,local.tm_mon+1,local.tm_mday,&lunar,&term,locale_lunar,sizeof(locale_lunar),locale_term,sizeof(locale_term));
++    const char *days[] = {UI_L(138), UI_L(139), UI_L(140), UI_L(141), UI_L(142), UI_L(143), UI_L(144)};
+@@ -2994 +3025 @@
+-    ui_text_fmt(home_date,"%d 年 %d 月 %d 日",local.tm_year+1900,local.tm_mon+1,local.tm_mday);
++    ui_text_fmt(home_date,UI_L(145),local.tm_year+1900,local.tm_mon+1,local.tm_mday);
+@@ -3085 +3116 @@
+-    ui_text(music_state, yes(m, "playing") ? "播放中" : "已暂停");
++    ui_text(music_state, yes(m, "playing") ? UI_L(147) : UI_L(148));
+@@ -3185 +3216 @@
+-        if(voice->busy){ui_text(codex_voice_hint,"录音结束后即可拍照");return;}
++        if(voice->busy){ui_text(codex_voice_hint,UI_L(149));return;}
+@@ -3190 +3221 @@
+-        if(!camera_preview_start(camera_canvas))ui_text(camera_hint,"摄像头暂不可用，请稍后重试");
++        if(!camera_preview_start(camera_canvas))ui_text(camera_hint,UI_L(150));
+@@ -3195 +3226 @@
+-        ui_text(camera_hint,"正在拍摄…");
++        ui_text(camera_hint,UI_L(151));
+@@ -3198 +3229 @@
+-        if(photo_for_codex)ui_text(codex_receipt,"正在打开摄像头…");
++        if(photo_for_codex)ui_text(codex_receipt,UI_L(152));
+@@ -3202,2 +3233,2 @@
+-            ui_text(camera_hint,"摄像头尚未关闭，请稍后重试");
+-            if(photo_for_codex)ui_text(codex_receipt,"摄像头尚未关闭，请稍后重试");
++            ui_text(camera_hint,UI_L(153));
++            if(photo_for_codex)ui_text(codex_receipt,UI_L(153));
+@@ -3207 +3238 @@
+-                                  camera_preview_error():"已取消拍照");
++                                  camera_preview_error():UI_L(154));
+@@ -3223 +3254 @@
+-    ui_text(camera_hint,current==CAMERA_PREVIEW_STARTING?"正在打开摄像头…":
++    ui_text(camera_hint,current==CAMERA_PREVIEW_STARTING?UI_L(152):
+@@ -3225,3 +3256,3 @@
+-        current==CAMERA_PREVIEW_CAPTURING?"正在拍摄…":
+-        current==CAMERA_PREVIEW_CAPTURED?"已拍摄":
+-        current==CAMERA_PREVIEW_ERROR?camera_preview_error():"摄像头已关闭");
++        current==CAMERA_PREVIEW_CAPTURING?UI_L(151):
++        current==CAMERA_PREVIEW_CAPTURED?UI_L(155):
++        current==CAMERA_PREVIEW_ERROR?camera_preview_error():UI_L(156));
+@@ -3308 +3339 @@
+-        ui_text(lv_obj_get_child(codex_reply_button,0),selected?"查看新回复":"查看回复");
++        ui_text(lv_obj_get_child(codex_reply_button,0),selected?UI_L(157):UI_L(42));
+@@ -3323 +3354 @@
+-    if(esp_timer_get_time()/1000<alert_until&&!strcmp(lv_label_get_text(banner),"生日提醒 · 点击查看日历")) {page(12);detail_return=0;return;}
++    if(esp_timer_get_time()/1000<alert_until&&(locale_has_resource(banner,588)||!strcmp(lv_label_get_text(banner),UI_L(588)))) {page(12);detail_return=0;return;}
+@@ -3408 +3439 @@
+-        ui_text(banner,client?"Claude 新回复 · 查看":"Codex 新回复 · 查看");
++        ui_text(banner,client?UI_L(158):UI_L(159));
+@@ -3426 +3457 @@
+-    ui_text_fmt(banner, "%s：%s", client ? "Claude" : "Codex", input ? "等待你的操作" : "任务已完成");
++    ui_text_fmt(banner, "%s：%s", client ? "Claude" : "Codex", input ? UI_L(62) : UI_L(160));
+@@ -3496 +3527 @@
+-    if(!active)ui_text(banner,current_page==7&&clock_style_error?"表盘保存失败，请点击重试":"");
++    if(!active)ui_text(banner,current_page==7&&clock_style_error?UI_L(161):"");
+@@ -3502 +3533 @@
+-    lv_dropdown_set_options(host_picker,host_count?host_options:"请先通过 USB 配对电脑");
++    locale_dropdown_options(host_picker,host_count?host_options:UI_L(162));
+@@ -3516 +3547 @@
+-    lv_dropdown_set_options(network_picker,network_option_count?options:"尚无已保存网络");
++    locale_dropdown_options(network_picker,network_option_count?options:UI_L(163));
+@@ -3534 +3565 @@
+-    ui_text(network_diag_host,name[0]?name:"尚未绑定电脑");
++    ui_text(network_diag_host,name[0]?name:UI_L(164));
+@@ -3537,2 +3568,2 @@
+-    ui_text(network_wifi_state,wifi_connected?"Wi-Fi 已连接":ssid[0]?"正在连接 Wi-Fi":"尚未配置 Wi-Fi");
+-    ui_text(network_wifi_name,ssid[0]?ssid:"请在电脑桥接添加网络");
++    ui_text(network_wifi_state,wifi_connected?UI_L(165):ssid[0]?UI_L(166):UI_L(167));
++    ui_text(network_wifi_name,ssid[0]?ssid:UI_L(168));
+@@ -3549 +3580 @@
+-    ui_text(host_current,name[0]?name:"尚未绑定电脑");
++    ui_text(host_current,name[0]?name:UI_L(164));
+@@ -3551,2 +3582,2 @@
+-    else if(connected)ui_text_fmt(host_state,"已连接 · %s%s",link==LINK_USB?"USB":link==LINK_WIFI?"Wi-Fi":"蓝牙",device_host_usb_owned()?" 接管":"");
+-    else ui_text(host_state,!id[0]?"请先通过 USB 配对":waiting?"正在连接…":"未连接 · 请确认电脑桥接已运行");
++    else if(connected)ui_text_fmt(host_state,UI_L(169),link==LINK_USB?"USB":link==LINK_WIFI?"Wi-Fi":UI_L(170),device_host_usb_owned()?UI_L(171):"");
++    else ui_text(host_state,!id[0]?UI_L(172):waiting?UI_L(173):UI_L(174));
+@@ -3568 +3599 @@
+-        ui_text(host_editor_hint,"名称过长，请缩短后保存");tint(host_editor_hint,AMBER);return;
++        ui_text(host_editor_hint,UI_L(175));tint(host_editor_hint,AMBER);return;
+@@ -3571 +3602 @@
+-        ui_text(host_editor_hint,"未保存，请检查名称后重试");tint(host_editor_hint,AMBER);return;
++        ui_text(host_editor_hint,UI_L(176));tint(host_editor_hint,AMBER);return;
+@@ -3574 +3605 @@
+-    network_host_render();network_message("电脑备注已保存");
++    network_host_render();network_message(UI_L(177));
+@@ -3584 +3615 @@
+-    ui_text(host_editor_hint,"留空保存可恢复电脑原名");tint(host_editor_hint,MUTED);
++    ui_text(host_editor_hint,UI_L(178));tint(host_editor_hint,MUTED);
+@@ -3606 +3637 @@
+-        if(codex_voice_waiting||codex_waiting||codex_send_queued||photo_flow||camera_preview_busy()||ota_update_busy()){snprintf(host_notice,sizeof(host_notice),"请先结束正在进行的操作");network_host_render();return;}
++        if(codex_voice_waiting||codex_waiting||codex_send_queued||photo_flow||camera_preview_busy()||ota_update_busy()){snprintf(host_notice,sizeof(host_notice),UI_L(179));network_host_render();return;}
+@@ -3609 +3640 @@
+-        else snprintf(host_notice,sizeof(host_notice),"%s",device_host_usb_owned()?"请先断开当前电脑的 USB 再切换":"切换未保存，请重试");
++        else snprintf(host_notice,sizeof(host_notice),"%s",device_host_usb_owned()?UI_L(180):UI_L(181));
+@@ -3621 +3652 @@
+-        network_message("新电脑需通过 USB 配对；Wi-Fi 可在电脑桥接添加。");return;
++        network_message(UI_L(182));return;
+@@ -3625 +3656 @@
+-        network_message("请先结束录音、拍照、发送或升级，再更改网络。");return;
++        network_message(UI_L(183));return;
+@@ -3634,2 +3665,2 @@
+-        ui_text_fmt(network_confirm_text,"删除“%s”？\n\n%s",name,
+-            device_wifi_count()==1?"这是最后一个网络，删除后 Wi-Fi 将断开。":!strcmp(cfg.ssid,network_forget_ssid)?"正在使用此网络，删除后将尝试其他已保存网络。":"删除后不再自动连接此网络。");
++        ui_text_fmt(network_confirm_text,UI_L(184),name,
++            device_wifi_count()==1?UI_L(185):!strcmp(cfg.ssid,network_forget_ssid)?UI_L(186):UI_L(187));
+@@ -3642 +3673 @@
+-        network_message(!ok?"删除未完成，请重试。":device_wifi_count()?"网络已删除。":"网络已删除；可通过电脑 USB 添加 Wi-Fi。");return;
++        network_message(!ok?UI_L(188):device_wifi_count()?UI_L(189):UI_L(190));return;
+@@ -3646 +3677 @@
+-        network_message("网络选择未保存，请重试。");return;
++        network_message(UI_L(191));return;
+@@ -3650 +3681 @@
+-    network_message("正在连接；状态会自动更新。");
++    network_message(UI_L(192));
+@@ -3756 +3787 @@
+-        ota_feedback_set("正在等待读取或草稿同步完成…");
++        ota_feedback_set(UI_L(193));
+@@ -3771 +3802 @@
+-    ota_feedback_set(receipt?"正在核对消息送达，保留草稿…":"正在同步草稿，保留内容…");
++    ota_feedback_set(receipt?UI_L(194):UI_L(195));
+@@ -3789 +3820 @@
+-    if(ota_update_busy()||flash_benchmark_busy()){ota_feedback_set("设备正在升级或测速，请稍后重试。");return "device_busy";}
++    if(ota_update_busy()||flash_benchmark_busy()){ota_feedback_set(UI_L(196));return "device_busy";}
+@@ -3791,3 +3822,3 @@
+-        ota_feedback_set("操作尚未结束，升级未开始，请稍后重试。");return "device_busy";
+-    }
+-    if(!codex_save_draft()){ota_feedback_set("草稿保存失败，升级未开始。");return "draft_save_failed";}
++        ota_feedback_set(UI_L(197));return "device_busy";
++    }
++    if(!codex_save_draft()){ota_feedback_set(UI_L(198));return "draft_save_failed";}
+@@ -3798 +3829 @@
+-            ota_feedback_set(draft->client?"Claude 有消息待核对送达。":"Codex 有消息待核对送达。");
++            ota_feedback_set(draft->client?UI_L(199):UI_L(200));
+@@ -3800 +3831 @@
+-            ota_feedback_set(draft->client?"Claude 草稿尚未同步，已保留。":"Codex 草稿尚未同步，已保留。");
++            ota_feedback_set(draft->client?UI_L(201):UI_L(202));
+@@ -3808 +3839 @@
+-            ota_feedback_set("草稿保存失败，升级未开始。");return "draft_save_failed";
++            ota_feedback_set(UI_L(198));return "draft_save_failed";
+@@ -3811 +3842 @@
+-    if(rpc_ota_link_select()==LINK_NONE){ota_feedback_set("固件升级请连接 Wi-Fi、USB 或蓝牙。");return "no_link";}
++    if(rpc_ota_link_select()==LINK_NONE){ota_feedback_set(UI_L(203));return "no_link";}
+@@ -3821 +3852 @@
+-        ui_text(ota_title,"正在更新 TAB5");tint(ota_title,INK);
++        ui_text(ota_title,UI_L(204));tint(ota_title,INK);
+@@ -3825 +3856 @@
+-        ui_text_fmt(ota_version,"版本 %s",version);
++        ui_text_fmt(ota_version,UI_L(205),version);
+@@ -3829 +3860 @@
+-        ui_text(ota_note,"请保持供电；完成后会自动重启。");
++        ui_text(ota_note,UI_L(206));
+@@ -3832 +3863 @@
+-        ui_text(ota_progress,"正在准备固件更新…");
++        ui_text(ota_progress,UI_L(207));
+@@ -3834 +3865 @@
+-    }else ota_feedback_set("暂时无法开始，请重新提供固件。");
++    }else ota_feedback_set(UI_L(208));
+@@ -3842 +3873 @@
+-        ota_local_preparing=false;ota_feedback_set("升级准备已取消，请重新确认固件。");return;
++        ota_local_preparing=false;ota_feedback_set(UI_L(209));return;
+@@ -3857 +3888 @@
+-                ota_feedback_set("正在等待读取或草稿同步完成…");
++                ota_feedback_set(UI_L(193));
+@@ -3859 +3890 @@
+-        }else ota_feedback_set("固件已变化，请重新确认。");
++        }else ota_feedback_set(UI_L(210));
+@@ -3865 +3896 @@
+-    if(ota_local_preparing){ota_local_preparing=false;ota_feedback_set("已取消升级准备，未写入固件。");return;}
++    if(ota_local_preparing){ota_local_preparing=false;ota_feedback_set(UI_L(211));return;}
+@@ -3867 +3898 @@
+-    if(!ota_update_offer_snapshot(ota_confirm_id,ota_confirm_sha,version)){ota_feedback_set("暂无可升级固件，请在电脑选择固件。");return;}
++    if(!ota_update_offer_snapshot(ota_confirm_id,ota_confirm_sha,version)){ota_feedback_set(UI_L(212));return;}
+@@ -3873,3 +3904,3 @@
+-        muted(c,"请保持供电；完成后会自动重启。",0,64,660);
+-        lv_obj_t *cancel=button(c,"取消",308,148,168,ota_confirm_action,0);lv_obj_set_height(cancel,64);
+-        lv_obj_t *confirm=button(c,"确认安装",492,148,168,ota_confirm_action,1);lv_obj_set_height(confirm,64);
++        muted(c,UI_L(206),0,64,660);
++        lv_obj_t *cancel=button(c,UI_L(90),308,148,168,ota_confirm_action,0);lv_obj_set_height(cancel,64);
++        lv_obj_t *confirm=button(c,UI_L(213),492,148,168,ota_confirm_action,1);lv_obj_set_height(confirm,64);
+@@ -3878 +3909 @@
+-    ui_text_fmt(ota_confirm_text,"确认%s %s？",!strcmp(version,ota_installed_version)?"重新安装":"安装固件",version);
++    ui_text_fmt(ota_confirm_text,UI_L(214),!strcmp(version,ota_installed_version)?UI_L(215):UI_L(216),version);
+@@ -3894,4 +3925,4 @@
+-        ui_text(flash_details,"请先结束录音、拍照或网络操作，再测试。");return;
+-    }
+-    if(!codex_save_draft()){ui_text(flash_details,"草稿保存失败，测试未开始。");return;}
+-    if(!flash_benchmark_start()){ui_text(flash_details,"设备忙或内存不足，测试未开始。");return;}
++        ui_text(flash_details,UI_L(217));return;
++    }
++    if(!codex_save_draft()){ui_text(flash_details,UI_L(218));return;}
++    if(!flash_benchmark_start()){ui_text(flash_details,UI_L(219));return;}
+@@ -3923 +3954 @@
+-    setup_status(0,paired?"已配对":"请在电脑连接",paired,false);
++    setup_status(0,paired?UI_L(220):UI_L(221),paired,false);
+@@ -3925,3 +3956,3 @@
+-    setup_status(1,usb_ready?"已就绪":connected[LINK_USB]?"等待电脑":"未连接",usb_ready,connected[LINK_USB]&&!usb_ready);
+-    setup_status(2,connected[LINK_WIFI]?"已连接":"未连接",connected[LINK_WIFI],false);
+-    setup_status(3,connected[LINK_BLE]?(link_visual_state[LINK_BLE]==3?"已连接 · 待命":"已连接"):bluetooth_available?"已就绪":"未就绪",connected[LINK_BLE]||bluetooth_available,false);
++    setup_status(1,usb_ready?UI_L(127):connected[LINK_USB]?UI_L(222):UI_L(223),usb_ready,connected[LINK_USB]&&!usb_ready);
++    setup_status(2,connected[LINK_WIFI]?UI_L(224):UI_L(223),connected[LINK_WIFI],false);
++    setup_status(3,connected[LINK_BLE]?(link_visual_state[LINK_BLE]==3?UI_L(225):UI_L(224)):bluetooth_available?UI_L(127):UI_L(226),connected[LINK_BLE]||bluetooth_available,false);
+@@ -3965 +3996 @@
+-        else ui_text_fmt(ota_progress,"%s · 写入 %d%%",status,percent);
++        else ui_text_fmt(ota_progress,UI_L(227),status,percent);
+@@ -3967,2 +3998,2 @@
+-            ui_text(ota_title,"正在校验固件");
+-            ui_text(ota_note,"下载与写入完成，校验通过后自动重启");
++            ui_text(ota_title,UI_L(228));
++            ui_text(ota_note,UI_L(229));
+@@ -3972 +4003 @@
+-            ui_text(ota_title,"升级完成");tint(ota_title,GREEN);
++            ui_text(ota_title,UI_L(230));tint(ota_title,GREEN);
+@@ -3977 +4008 @@
+-            ui_text_fmt(ota_version,"版本 %s",version);
++            ui_text_fmt(ota_version,UI_L(205),version);
+@@ -3990 +4021 @@
+-    if(device_info_link)ui_text(device_info_link,active==LINK_USB?"USB":active==LINK_WIFI?"Wi-Fi":active==LINK_BLE?"蓝牙":"未连接电脑");
++    if(device_info_link)ui_text(device_info_link,active==LINK_USB?"USB":active==LINK_WIFI?"Wi-Fi":active==LINK_BLE?UI_L(170):UI_L(231));
+@@ -4025 +4056 @@
+-        for(int i=0;i<8;i++){ui_text_fmt(order_rows[i],"%d. %s",i+1,names[prefs.order[i]]);if(prefs.enabled[prefs.order[i]])lv_obj_add_state(cycle_checks[i],LV_STATE_CHECKED);else lv_obj_remove_state(cycle_checks[i],LV_STATE_CHECKED);}
++        for(int i=0;i<8;i++){ui_text_fmt(order_rows[i],"%d. %s",i+1,ui_locale_owned(names[prefs.order[i]]));if(prefs.enabled[prefs.order[i]])lv_obj_add_state(cycle_checks[i],LV_STATE_CHECKED);else lv_obj_remove_state(cycle_checks[i],LV_STATE_CHECKED);}
+@@ -4053 +4084 @@
+-        else if(home_task_id[0]){ui_text(model_state[1],codex_companion_label(mood.state));tint(model_state[1],companion_color(mood.state));ui_bg_color(model_dot[1],lv_color_hex(companion_color(mood.state)),0);}
++        else if(home_task_id[0]){ui_text(model_state[1],locale_companion_label(mood.state));tint(model_state[1],companion_color(mood.state));ui_bg_color(model_dot[1],lv_color_hex(companion_color(mood.state)),0);}
+@@ -4110 +4141 @@
+-            ui_text(lv_obj_get_child(codex_send_button,0),"发送");
++            ui_text(lv_obj_get_child(codex_send_button,0),UI_L(30));
+@@ -4128,2 +4159,2 @@
+-                snprintf(status,sizeof(status),"%s",codex_auto_query&&codex_retry_count>=3?"送达尚未确认，稍后自动核对":"正在核对送达记录…");
+-            if(code==202)snprintf(status,sizeof(status),"%s",!strcmp(codex_action,"interrupt")?"已请求停止":!strcmp(codex_action,"steer")?"已追加，可查看会话动态":"已发送，可查看会话动态");
++                snprintf(status,sizeof(status),"%s",codex_auto_query&&codex_retry_count>=3?UI_L(78):UI_L(79));
++            if(code==202)snprintf(status,sizeof(status),"%s",!strcmp(codex_action,"interrupt")?UI_L(232):!strcmp(codex_action,"steer")?UI_L(233):UI_L(234));
+@@ -4132 +4163 @@
+-            ui_text(codex_receipt, status[0]?status:"未确认送达，文字已保留");
++            ui_text(codex_receipt, status[0]?status:UI_L(235));
+@@ -4135 +4166 @@
+-                codex_reply_set_text(!strcmp(codex_action,"interrupt")?"已请求停止，正在更新会话状态…":"消息已发送，正在等待会话动态…");
++                codex_reply_set_text(!strcmp(codex_action,"interrupt")?UI_L(236):UI_L(237));
+@@ -4143 +4174 @@
+-    char ota_state[160]="未开始";
++    char ota_state[160];snprintf(ota_state,sizeof(ota_state),"%s",UI_L(238));
+@@ -4158,2 +4189,2 @@
+-    if(!ota_feedback[0]&&offered&&upgrade_link==LINK_NONE)ui_text(ota_hint,"请连接 Wi-Fi、USB 或蓝牙后升级。");
+-    const char *note_text=notes[0]?notes:"暂无更新说明";
++    if(!ota_feedback[0]&&offered&&upgrade_link==LINK_NONE)ui_text(ota_hint,UI_L(239));
++    const char *note_text=notes[0]?notes:UI_L(240);
+@@ -4167,4 +4198,4 @@
+-    ui_text(lv_obj_get_child(ota_button,0),ota_local_preparing?"取消准备":same_version?"重新安装":!offered?"立即升级":upgrade_link==LINK_USB?"通过 USB 升级":upgrade_link==LINK_WIFI?"通过 Wi-Fi 升级":upgrade_link==LINK_BLE?"通过蓝牙升级":"等待连接");
+-    if(offered)ui_text_fmt(ota_offer_title,same_version?"%s · 当前版本，可重新安装":"%s · 有新固件可用",offered_version);
+-    else ui_text(ota_offer_title,installed?"当前固件已安装":"暂无可升级固件");
+-    ui_text(ota_empty_hint,installed?"当前固件与电脑提供的版本一致。":"在电脑端选择固件后，版本与更新说明会显示在这里。");
++    ui_text(lv_obj_get_child(ota_button,0),ota_local_preparing?UI_L(241):same_version?UI_L(215):!offered?UI_L(242):upgrade_link==LINK_USB?UI_L(243):upgrade_link==LINK_WIFI?UI_L(244):upgrade_link==LINK_BLE?UI_L(245):UI_L(246));
++    if(offered)ui_text_fmt(ota_offer_title,same_version?UI_L(247):UI_L(248),offered_version);
++    else ui_text(ota_offer_title,installed?UI_L(249):UI_L(250));
++    ui_text(ota_empty_hint,installed?UI_L(251):UI_L(252));
+@@ -4254 +4285 @@
+-    ui_text(sound_hint,ok?(device_sound_volume()?"已保存":"已静音"):"保存失败，请重试");
++    ui_text(sound_hint,ok?(device_sound_volume()?UI_L(133):UI_L(253)):UI_L(15));
+@@ -4258,2 +4289,2 @@
+-    if(!device_sound_volume()){ui_text(sound_hint,"已静音");return;}
+-    ui_text(sound_hint,voice_remote_preview_sound()?"":"语音忙碌，请结束后试听");
++    if(!device_sound_volume()){ui_text(sound_hint,UI_L(253));return;}
++    ui_text(sound_hint,voice_remote_preview_sound()?"":UI_L(254));
+@@ -4273 +4304 @@
+-    const char *hints[]={"按下方勾选的页面和顺序循环展示。","退出设置后显示所选页面。","播放音乐时显示音乐，其余显示总览。"};
++    const char *hints[]={UI_L(255),UI_L(256),UI_L(257)};
+@@ -4279 +4310 @@
+-        ui_text_fmt(order_rows[i],"%d. %s",i+1,names[prefs.order[i]]);
++        ui_text_fmt(order_rows[i],"%d. %s",i+1,ui_locale_owned(names[prefs.order[i]]));
+@@ -4291 +4322 @@
+-        display_controls_refresh();settings_feedback("保存失败，请重试",true);return false;
++        display_controls_refresh();settings_feedback(UI_L(15),true);return false;
+@@ -4294 +4325 @@
+-    display_controls_refresh();settings_feedback("已保存到 TAB5",false);return true;
++    display_controls_refresh();settings_feedback(UI_L(14),false);return true;
+@@ -4355 +4386 @@
+-            if(!any){display_controls_refresh();settings_feedback("至少保留一页",true);return;}
++            if(!any){display_controls_refresh();settings_feedback(UI_L(258),true);return;}
+@@ -4388 +4419 @@
+-        settings_feedback(count>3?"最多选三个模型":"保存失败，请重试",true);return;
++        settings_feedback(count>3?UI_L(259):UI_L(15),true);return;
+@@ -4395 +4426 @@
+-    overview_domestic();render_home_task();settings_feedback(next?"总览模型已保存":"已恢复自动选择",false);
++    overview_domestic();render_home_task();settings_feedback(next?UI_L(260):UI_L(261),false);
+@@ -4600 +4631 @@
+-        lv_obj_t *note=lv_label_create(icon);lv_label_set_text(note,LV_SYMBOL_AUDIO);
++        lv_obj_t *note=lv_label_create(icon);locale_label_text(note,LV_SYMBOL_AUDIO);
+@@ -4647,0 +4679,14 @@
++static void locale_views_refresh(void) {
++    for(int i=0;i<8;i++)ui_text_fmt(order_rows[i],"%d. %s",i+1,ui_locale_owned(names[prefs.order[i]]));
++    monthly_received=-2;
++    if(shown) {
++        cJSON *weather_data=item(shown,"weather");double position=0;
++        bool positioned=weather_temperature_position(weather_data,&position);
++        overview_weather_footer(weather_data,locale_weather_condition(weather_data),position,positioned);
++        ui_text(weather_condition,locale_weather_condition(weather_data));
++        cJSON *humidity=item(weather_data,"humidity");
++        bool known=cJSON_IsNumber(humidity)&&humidity->valuedouble>=0&&humidity->valuedouble<=100;
++        weather_facts_render(weather_data,known,known?(int)lround(humidity->valuedouble):0);
++        weather_forecast_render(weather_data);render_quota();
++    }
++}
+@@ -4662,0 +4708 @@
++    ui_locale_init();ui_locale_select(ui_display_language_load());
+@@ -4705 +4751 @@
+-    workbench_title=label(screen,"总览",30,21,180,false);
++    workbench_title=label(screen,UI_L(0),30,21,180,false);
+@@ -4708,2 +4754,2 @@
+-    health_system_entry=button(health_segments,"性能",4,4,136,health_close,0);
+-    health_header_entry=button(health_segments,"诊断",144,4,136,health_show,0);
++    health_system_entry=button(health_segments,UI_L(262),4,4,136,health_close,0);
++    health_header_entry=button(health_segments,UI_L(263),144,4,136,health_show,0);
+@@ -4760 +4806 @@
+-        lv_obj_t *p=lv_tabview_add_tab(tabs,names[primary_pages[i]]);pages[primary_pages[i]]=p;
++        lv_obj_t *p=lv_tabview_add_tab(tabs,ui_locale_owned(names[primary_pages[i]]));pages[primary_pages[i]]=p;
+@@ -4790 +4836 @@
+-    const char *nav_names[]={"总览","对话","额度","应用"};
++    const char *nav_names[]={UI_L(0),UI_L(8),UI_L(264),UI_L(10)};
+@@ -4799 +4845 @@
+-    lv_label_set_text(codex_unread_count,"0");lv_obj_center(codex_unread_count);
++    locale_label_text(codex_unread_count,"0");lv_obj_center(codex_unread_count);
+@@ -4802 +4848 @@
+-    lv_obj_t *settings_icon=lv_obj_get_child(settings_button,0);lv_label_set_text(settings_icon,LV_SYMBOL_SETTINGS);
++    lv_obj_t *settings_icon=lv_obj_get_child(settings_button,0);locale_label_text(settings_icon,LV_SYMBOL_SETTINGS);
+@@ -4805,3 +4851,3 @@
+-        {"桌宠","AI 任务状态",6,APP_PET}, {"天气","实况与预报",2,APP_WEATHER}, {"行情","关注的市场行情",3,APP_MARKETS},
+-        {"系统","电脑运行状态",4,APP_SYSTEM}, {"控制","音量与快捷启动",14,APP_CONTROL}, {"音乐","播放与切歌",5,APP_MUSIC},
+-        {"时钟","表盘与倒计时",7,APP_CLOCK}, {"日程","待办与提醒",13,APP_AGENDA}, {"日历","月历与生日",12,APP_CALENDAR}
++        {UI_L(6),UI_L(265),6,APP_PET}, {UI_L(2),UI_L(266),2,APP_WEATHER}, {UI_L(3),UI_L(267),3,APP_MARKETS},
++        {UI_L(4),UI_L(268),4,APP_SYSTEM}, {UI_L(13),UI_L(269),14,APP_CONTROL}, {UI_L(5),UI_L(270),5,APP_MUSIC},
++        {UI_L(7),UI_L(271),7,APP_CLOCK}, {UI_L(12),UI_L(272),13,APP_AGENDA}, {UI_L(11),UI_L(273),12,APP_CALENDAR}
+@@ -4817 +4863 @@
+-        lv_obj_t *arrow=lv_label_create(b);lv_label_set_text(arrow,LV_SYMBOL_RIGHT);
++        lv_obj_t *arrow=lv_label_create(b);locale_label_text(arrow,LV_SYMBOL_RIGHT);
+@@ -4824 +4870 @@
+-    quota_picker=dropdown(pages[1], "Claude\nCodex\n百炼\nKimi\nMiniMax\nDeepSeek\n智谱\n阶跃\n百度\n小米\n火山方舟",0,0,280,selected_quota,quota_changed,0);
++    quota_picker=dropdown(pages[1], UI_L(274),0,0,280,selected_quota,quota_changed,0);
+@@ -4830 +4876 @@
+-        system_meter[i] = meter(c, i ? "内存占用" : "CPU 占用", 0, -2, i ? GREEN : BLUE);
++        system_meter[i] = meter(c, i ? UI_L(275) : UI_L(276), 0, -2, i ? GREEN : BLUE);
+@@ -4833 +4879 @@
+-        tint(label(n, i ? "下载" : "上传", 0, 0, 390, false), i ? NET_DOWN : NET_UP);
++        tint(label(n, i ? UI_L(277) : UI_L(278), 0, 0, 390, false), i ? NET_DOWN : NET_UP);
+@@ -4838,3 +4884,3 @@
+-    muted(graph, "网络速率", 0, 0, 230);
+-    shape(graph,280,13,24,3,NET_UP,2);tint(label(graph,"上传",314,0,90,false),NET_UP);
+-    shape(graph,430,13,24,3,NET_DOWN,2);tint(label(graph,"下载",464,0,90,false),NET_DOWN);
++    muted(graph, UI_L(279), 0, 0, 230);
++    shape(graph,280,13,24,3,NET_UP,2);tint(label(graph,UI_L(278),314,0,90,false),NET_UP);
++    shape(graph,430,13,24,3,NET_DOWN,2);tint(label(graph,UI_L(277),464,0,90,false),NET_DOWN);
+@@ -4871 +4917 @@
+-    network_span=muted(graph,"1 秒均值 · 等待采样",88,312,490);
++    network_span=muted(graph,UI_L(280),88,312,490);
+@@ -4882 +4928 @@
+-    image_loading[2] = muted(cover, "等待音乐封面", 45, 211, 310);
++    image_loading[2] = muted(cover, UI_L(281), 45, 211, 310);
+@@ -4884 +4930 @@
+-    music_state = label(pages[5], "等待音乐", 466, 36, 728, false);
++    music_state = label(pages[5], UI_L(282), 466, 36, 728, false);
+@@ -4886 +4932 @@
+-    music = label(pages[5], "在电脑播放音乐", 466, 82, 728, false);
++    music = label(pages[5], UI_L(283), 466, 82, 728, false);
+@@ -4907 +4953 @@
+-    lv_obj_t *music_empty_title=label(music_empty,"暂无音乐播放",110,232,1000,false);
++    lv_obj_t *music_empty_title=label(music_empty,UI_L(284),110,232,1000,false);
+@@ -4909 +4955 @@
+-    lv_obj_t *music_empty_hint=muted(music_empty,"在电脑播放音乐，歌曲信息会显示在这里",110,292,1000);
++    lv_obj_t *music_empty_hint=muted(music_empty,UI_L(285),110,292,1000);
+@@ -4922 +4968 @@
+-        image_loading[i] = muted(stage, "桌宠同步中", 12, 138, 336);
++        image_loading[i] = muted(stage, UI_L(286), 12, 138, 336);
+@@ -4924 +4970 @@
+-        pet_hint[i] = muted(c, "状态待确认", 6, 423, 550);
++        pet_hint[i] = muted(c, UI_L(66), 6, 423, 550);
+@@ -4934 +4980 @@
+-    date_label=label(pages[7],"等待时间",570,256,612,false);
++    date_label=label(pages[7],UI_L(287),570,256,612,false);
+@@ -4955 +5001 @@
+-    workspace_empty_label=muted(workspace_tab_strip,"等待发现对话",0,18,WORKSPACE_TAB_WIDTH);
++    workspace_empty_label=muted(workspace_tab_strip,UI_L(288),0,18,WORKSPACE_TAB_WIDTH);
+@@ -4959,2 +5005,2 @@
+-    session_project_label=muted(task_left,"项目",0,84,72);
+-    codex_project_picker=dropdown(task_left,"暂无项目",80,72,262,0,codex_project_changed,0);
++    session_project_label=muted(task_left,UI_L(289),0,84,72);
++    codex_project_picker=dropdown(task_left,UI_L(51),80,72,262,0,codex_project_changed,0);
+@@ -4966 +5012 @@
+-    codex_project_caption=label(codex_project_picker,"暂无项目",0,0,202,false);
++    codex_project_caption=label(codex_project_picker,UI_L(51),0,0,202,false);
+@@ -4983 +5029 @@
+-    codex_empty=muted(codex_list,"该项目暂无会话",10,12,320);
++    codex_empty=muted(codex_list,UI_L(290),10,12,320);
+@@ -4991 +5037 @@
+-        session_unread_rows[i]=session_unread_marker(row,"未读",60,26);
++        session_unread_rows[i]=session_unread_marker(row,UI_L(291),60,26);
+@@ -4998 +5044 @@
+-    codex_hint=label(task_right,"输入",0,0,422,false);
++    codex_hint=label(task_right,UI_L(52),0,0,422,false);
+@@ -5000 +5046 @@
+-    codex_run_badge=label(task_right,"运行中",296,-2,126,false);
++    codex_run_badge=label(task_right,UI_L(292),296,-2,126,false);
+@@ -5011 +5057 @@
+-    codex_voice_switch=button(task_right,"改用 TAB5",196,328,158,codex_voice_action,3);
++    codex_voice_switch=button(task_right,UI_L(293),196,328,158,codex_voice_action,3);
+@@ -5014 +5060 @@
+-    codex_voice_cancel=button(task_right,"取消",598,320,160,codex_voice_action,2);
++    codex_voice_cancel=button(task_right,UI_L(90),598,320,160,codex_voice_action,2);
+@@ -5039 +5085 @@
+-    codex_send_button = button(task_right, "发送", 598, 320, 160, codex_send, 0);
++    codex_send_button = button(task_right, UI_L(30), 598, 320, 160, codex_send, 0);
+@@ -5043 +5089 @@
+-    codex_clear_button=button(task_right,"长按清空",438,-8,144,codex_clear_text,0);
++    codex_clear_button=button(task_right,UI_L(294),438,-8,144,codex_clear_text,0);
+@@ -5050 +5096 @@
+-    codex_reply_button=button(task_right,"查看回复",598,-8,160,codex_reply_open,0);
++    codex_reply_button=button(task_right,UI_L(42),598,-8,160,codex_reply_open,0);
+@@ -5082 +5128 @@
+-    codex_reply_title=label(codex_reply_overlay,"会话动态",0,reply_header_y,550,false);
++    codex_reply_title=label(codex_reply_overlay,UI_L(53),0,reply_header_y,550,false);
+@@ -5085,6 +5131,6 @@
+-    codex_reply_back=button(codex_reply_overlay,"返回",1030,0,150,codex_reply_close,0);
+-    codex_reply_latest=button(codex_reply_overlay,"回到最新",1004,420,176,codex_reply_navigate,0);
+-    codex_turn_older=button(codex_reply_overlay,"上一轮",0,420,140,codex_turn_navigate,-1);
+-    codex_turn_newer=button(codex_reply_overlay,"下一轮",156,420,140,codex_turn_navigate,1);
+-    codex_reply_older=button(codex_reply_overlay,"上一页",600,420,130,codex_reply_navigate,-1);
+-    codex_reply_newer=button(codex_reply_overlay,"下一页",866,420,130,codex_reply_navigate,1);
++    codex_reply_back=button(codex_reply_overlay,UI_L(295),1030,0,150,codex_reply_close,0);
++    codex_reply_latest=button(codex_reply_overlay,UI_L(296),1004,420,176,codex_reply_navigate,0);
++    codex_turn_older=button(codex_reply_overlay,UI_L(297),0,420,140,codex_turn_navigate,-1);
++    codex_turn_newer=button(codex_reply_overlay,UI_L(298),156,420,140,codex_turn_navigate,1);
++    codex_reply_older=button(codex_reply_overlay,UI_L(299),600,420,130,codex_reply_navigate,-1);
++    codex_reply_newer=button(codex_reply_overlay,UI_L(300),866,420,130,codex_reply_navigate,1);
+@@ -5092 +5138 @@
+-    codex_interrupt_button=button(codex_reply_overlay,"停止任务",844,0,160,codex_interrupt,0);
++    codex_interrupt_button=button(codex_reply_overlay,UI_L(301),844,0,160,codex_interrupt,0);
+@@ -5126 +5172 @@
+-    const char *setting_names[]={"网络连接","屏幕声音","内容轮播","固件升级","设备信息","存储管理"};
++    const char *setting_names[]={UI_L(302),UI_L(303),UI_L(304),UI_L(305),UI_L(306),UI_L(307)};
+@@ -5135 +5181 @@
+-        lv_obj_t *symbol=lv_label_create(b);lv_label_set_text(symbol,setting_icons[i]);
++        lv_obj_t *symbol=lv_label_create(b);locale_label_text(symbol,setting_icons[i]);
+@@ -5171 +5217 @@
+-    const char *connection_names[]={"设备配对","USB","Wi-Fi","蓝牙"};
++    const char *connection_names[]={UI_L(308),"USB","Wi-Fi",UI_L(170)};
+@@ -5182 +5228 @@
+-        setup_values[i]=label(status_row,"正在初始化",0,0,LV_SIZE_CONTENT,false);
++        setup_values[i]=label(status_row,UI_L(309),0,0,LV_SIZE_CONTENT,false);
+@@ -5189,3 +5235,3 @@
+-    label(connect,"连接方式",0,217,282,false);
+-    dropdown(connect,"自动选择\n仅 USB\n仅 Wi-Fi\n仅蓝牙",598,206,284,config.mode+1,mode_changed,0);
+-    muted(connect,"自动选择时优先使用 USB，其次 Wi-Fi、蓝牙",0,266,882);
++    label(connect,UI_L(310),0,217,282,false);
++    dropdown(connect,UI_L(311),598,206,284,config.mode+1,mode_changed,0);
++    muted(connect,UI_L(312),0,266,882);
+@@ -5193,2 +5239,2 @@
+-    label(connect,"电脑与网络",0,357,500,false);
+-    lv_obj_t *diagnostics=button(connect,"管理连接",598,344,284,network_action,0);
++    label(connect,UI_L(313),0,357,500,false);
++    lv_obj_t *diagnostics=button(connect,UI_L(314),598,344,284,network_action,0);
+@@ -5196 +5242 @@
+-    muted(connect,"切换已配对电脑、管理 Wi-Fi 与查看连接状态",0,416,882);
++    muted(connect,UI_L(315),0,416,882);
+@@ -5198 +5244 @@
+-    muted(screen_options,"屏幕亮度",0,68,286);
++    muted(screen_options,UI_L(316),0,68,286);
+@@ -5211,3 +5257,3 @@
+-    muted(screen_options,"屏幕方向",0,164,430);
+-    orientation_selector=dropdown(screen_options,"自动翻转\n锁定当前方向",0,202,430,screen_orientation_mode?1:0,screen_orientation_changed,0);
+-    muted(screen_options,"屏保等待",0,278,430);
++    muted(screen_options,UI_L(317),0,164,430);
++    orientation_selector=dropdown(screen_options,UI_L(318),0,202,430,screen_orientation_mode?1:0,screen_orientation_changed,0);
++    muted(screen_options,UI_L(319),0,278,430);
+@@ -5216,3 +5262,3 @@
+-    remote_saver=dropdown(screen_options,"关闭\n1 分钟\n5 分钟\n10 分钟\n30 分钟\n60 分钟",0,316,430,saver_index,pref_changed,3);
+-    saver_style_status=muted(screen_options,"屏保类型",452,278,430);
+-    saver_selector=dropdown(screen_options,"经典时钟\n年度点阵\n年度点阵 · 暖灰\n十二月历"
++    remote_saver=dropdown(screen_options,UI_L(320),0,316,430,saver_index,pref_changed,3);
++    saver_style_status=muted(screen_options,UI_L(321),452,278,430);
++    saver_selector=dropdown(screen_options,
+@@ -5220 +5266,3 @@
+-        "\n每日名画\n每日书法"
++        UI_L(1087)
++#else
++        UI_L(1088)
+@@ -5222 +5269,0 @@
+-        "\n日期倒计时\nCodex萌宠\nClaude萌宠"
+@@ -5224 +5271 @@
+-    saver_preview_button=button(screen_options,"预览屏保",738,316,144,saver_preview_clicked,0);
++    saver_preview_button=button(screen_options,UI_L(324),738,316,144,saver_preview_clicked,0);
+@@ -5226 +5273 @@
+-    muted(screen_options,"提示音量",452,68,286);
++    muted(screen_options,UI_L(325),452,68,286);
+@@ -5238,2 +5285,2 @@
+-    muted(screen_options,"声音控制",452,164,430);
+-    sound_mute=check(screen_options,"提示静音",678,210,false,sound_changed,0);
++    muted(screen_options,UI_L(326),452,164,430);
++    sound_mute=check(screen_options,UI_L(327),678,210,false,sound_changed,0);
+@@ -5241 +5288 @@
+-    sound_test=button(screen_options,"试听",452,202,204,sound_preview,0);
++    sound_test=button(screen_options,UI_L(328),452,202,204,sound_preview,0);
+@@ -5245,2 +5292,2 @@
+-    remote_alerts=check(screen_sound_group,"任务状态提醒",0,28,prefs.alerts,pref_changed,1);
+-    sound_hint=muted(screen_sound_group,"修改后自动保存",470,32,412);
++    remote_alerts=check(screen_sound_group,UI_L(329),0,28,prefs.alerts,pref_changed,1);
++    sound_hint=muted(screen_sound_group,UI_L(330),470,32,412);
+@@ -5250,2 +5297,2 @@
+-    muted(date_settings_row,"日期倒计时",0,14,286);
+-    button(date_settings_row,"设置名称和日期",310,0,572,date_editor_show,0);
++    muted(date_settings_row,UI_L(331),0,14,286);
++    button(date_settings_row,UI_L(332),310,0,572,date_editor_show,0);
+@@ -5254,2 +5301,2 @@
+-    muted(tf_storage_row,"TF 卡",0,14,286);
+-    tf_card_value=label(tf_storage_row,"正在检测 TF 卡",310,14,572,false);
++    muted(tf_storage_row,UI_L(333),0,14,286);
++    tf_card_value=label(tf_storage_row,UI_L(129),310,14,572,false);
+@@ -5257,2 +5304,2 @@
+-    muted(storage,"缓存位置",0,177,286);
+-    tf_cache_selector=dropdown(storage,"设备缓存\nTF 卡",310,166,572,tf_cache_enabled?1:0,tf_cache_changed,0);
++    muted(storage,UI_L(334),0,177,286);
++    tf_cache_selector=dropdown(storage,UI_L(335),310,166,572,tf_cache_enabled?1:0,tf_cache_changed,0);
+@@ -5260,2 +5307,2 @@
+-    muted(storage,"设备缓存：按需获取，重启后重新同步。",0,284,898);
+-    muted(storage,"TF 卡：保存整套图库，完成后可离线查看。",0,326,898);
++    muted(storage,UI_L(336),0,284,898);
++    muted(storage,UI_L(337),0,326,898);
+@@ -5264,2 +5311,2 @@
+-    muted(storage,"图库保存",0,408,230);
+-    tf_storage_value=muted(storage,"使用设备缓存",250,408,648);
++    muted(storage,UI_L(338),0,408,230);
++    tf_storage_value=muted(storage,UI_L(130),250,408,648);
+@@ -5267,0 +5315,5 @@
++    display_language_row=shape(screen_options,0,480,898,86,0x2B3539,0);
++    label(display_language_row,UI_L(1082),0,0,430,false);
++    display_language_feedback=label(display_language_row,"",0,36,430,false);ui_text_font(display_language_feedback,&tab5_font_18,0);
++    display_language_selector=dropdown(display_language_row,UI_L(1083),452,20,430,ui_locale_english()?1:0,display_language_action,0);
++    if(!ui_locale_available()||!locale_bindings_complete){lv_obj_add_state(display_language_selector,LV_STATE_DISABLED);ui_text(display_language_feedback,UI_L(1085));}
+@@ -5269 +5321 @@
+-    const char *display_labels[]={"内容轮播","固定页面","自动切换"};
++    const char *display_labels[]={UI_L(304),UI_L(339),UI_L(340)};
+@@ -5277 +5329 @@
+-    muted(display_fixed_options,"显示页面",0,12,260);
++    muted(display_fixed_options,UI_L(341),0,12,260);
+@@ -5279 +5331 @@
+-    display_fixed_page=dropdown(display_fixed_options,"总览\n模型额度\n天气\n行情\n电脑状态\n音乐\n桌宠\n时钟",598,0,284,
++    display_fixed_page=dropdown(display_fixed_options,UI_L(342),598,0,284,
+@@ -5282 +5334 @@
+-    muted(display_cycle_options,"切换间隔",0,12,260);
++    muted(display_cycle_options,UI_L(343),0,12,260);
+@@ -5284 +5336 @@
+-    remote_interval=dropdown(display_cycle_options,"10 秒\n15 秒\n30 秒\n60 秒",598,0,284,interval,pref_changed,2);
++    remote_interval=dropdown(display_cycle_options,UI_L(344),598,0,284,interval,pref_changed,2);
+@@ -5286 +5338 @@
+-    label(display_cycle_options,"轮播页面与顺序",0,84,898,false);
++    label(display_cycle_options,UI_L(345),0,84,898,false);
+@@ -5292,2 +5344,2 @@
+-        ui_text_fmt(order_rows[i],"%d. %s",i+1,names[prefs.order[i]]);
+-        if(i)button(display_cycle_options,"上移",762,y,136,order_changed,i);
++        ui_text_fmt(order_rows[i],"%d. %s",i+1,ui_locale_owned(names[prefs.order[i]]));
++        if(i)button(display_cycle_options,UI_L(346),762,y,136,order_changed,i);
+@@ -5298,3 +5350,3 @@
+-    label(home_options,"总览显示的模型",0,0,898,false);
+-    home_auto_check=check(home_options,"自动选择",0,52,!home_models,home_model_changed,-1);
+-    muted(home_options,"最多三个 · 按已有额度自动选择",300,56,598);
++    label(home_options,UI_L(347),0,0,898,false);
++    home_auto_check=check(home_options,UI_L(348),0,52,!home_models,home_model_changed,-1);
++    muted(home_options,UI_L(349),300,56,598);
+@@ -5318 +5370 @@
+-    muted(update,"当前版本",500,7,130);
++    muted(update,UI_L(350),500,7,130);
+@@ -5330 +5382 @@
+-    ota_offer_title=label(ota_offer_card,"暂无新固件",0,0,850,false);ui_text_font(ota_offer_title,&tab5_font_30,0);
++    ota_offer_title=label(ota_offer_card,UI_L(351),0,0,850,false);ui_text_font(ota_offer_title,&tab5_font_30,0);
+@@ -5334 +5386 @@
+-    ota_empty_hint=muted(ota_offer_card,"在电脑端选择固件后，版本与更新说明会显示在这里。",0,194,850);
++    ota_empty_hint=muted(ota_offer_card,UI_L(252),0,194,850);
+@@ -5336 +5388 @@
+-    ota_hint=muted(update,"等待电脑提供固件",280,412,618);lv_obj_set_height(ota_hint,56);
++    ota_hint=muted(update,UI_L(352),280,412,618);lv_obj_set_height(ota_hint,56);
+@@ -5345,2 +5397,2 @@
+-    ota_button=button(update,"立即升级",0,400,254,ota_action,0);lv_obj_set_height(ota_button,64);
+-    flash_entry=button(update,"存储测速",280,400,180,flash_action,0);lv_obj_set_height(flash_entry,64);
++    ota_button=button(update,UI_L(242),0,400,254,ota_action,0);lv_obj_set_height(ota_button,64);
++    flash_entry=button(update,UI_L(353),280,400,180,flash_action,0);lv_obj_set_height(flash_entry,64);
+@@ -5356,2 +5408,2 @@
+-    muted(info,"硬件参数 · M5Stack 官方规格",0,100,880);
+-    const char *info_names[]={"当前固件","设备标识","数据通道","主控","无线模块","存储","屏幕","摄像头","音频","USB","扩展","传感器与时钟","供电"};
++    muted(info,UI_L(354),0,100,880);
++    const char *info_names[]={UI_L(355),UI_L(356),UI_L(357),UI_L(358),UI_L(359),UI_L(360),UI_L(361),UI_L(362),UI_L(363),"USB",UI_L(364),UI_L(365),UI_L(366)};
+@@ -5359,3 +5411,3 @@
+-    const char *info_values[]={installed_version,info_config.id,"未连接电脑","ESP32-P4 · RISC-V 双核","ESP32-C6-MINI-1U · 2.4 GHz Wi-Fi 6",
+-        "16 MB Flash · 32 MB Octal PSRAM","5 英寸 IPS 触屏 · 1280 × 720 · MIPI-DSI",
+-        "SC2356 · 200 万像素 · 1600 × 1200 · MIPI-CSI","ES8388 / ES7210 · 双麦克风 · 1 W 扬声器 · 3.5 mm",
++    const char *info_values[]={installed_version,info_config.id,UI_L(231),UI_L(367),"ESP32-C6-MINI-1U · 2.4 GHz Wi-Fi 6",
++        "16 MB Flash · 32 MB Octal PSRAM",UI_L(368),
++        UI_L(369),UI_L(370),
+@@ -5363 +5415 @@
+-        "BMI270 六轴 · RX8130CE RTC","USB-C / 外部供电 · 支持 NP-F550 可拆卸电池"};
++        UI_L(371),UI_L(372)};
+@@ -5371 +5423 @@
+-    muted(info,"硬件规格不代表功能已启用；电池容量依实际安装电池。",0,1008,882);
++    muted(info,UI_L(373),0,1008,882);
+@@ -5376 +5428 @@
+-    ota_title=label(ota_layer,"正在更新 TAB5",170,180,900,false);
++    ota_title=label(ota_layer,UI_L(204),170,180,900,false);
+@@ -5379 +5431 @@
+-    ota_note=muted(ota_layer,"请保持供电；完成后会自动重启。",170,448,900);
++    ota_note=muted(ota_layer,UI_L(206),170,448,900);
+@@ -5405,3 +5457,3 @@
+-    label(network_window,"电脑与网络",0,0,600,false);
+-    button(network_window,"返回",1030,0,150,network_action,2);
+-    muted(network_window,"切换已配对电脑，管理保存的 Wi-Fi。",0,42,960);
++    label(network_window,UI_L(313),0,0,600,false);
++    button(network_window,UI_L(295),1030,0,150,network_action,2);
++    muted(network_window,UI_L(374),0,42,960);
+@@ -5410 +5462 @@
+-    label(computer_group,"连接电脑",20,14,538,false);
++    label(computer_group,UI_L(375),20,14,538,false);
+@@ -5412 +5464 @@
+-    host_current=label(host_card,"尚未绑定电脑",80,8,438,false);ui_text_font(host_current,&tab5_font_30,0);
++    host_current=label(host_card,UI_L(164),80,8,438,false);ui_text_font(host_current,&tab5_font_30,0);
+@@ -5414 +5466 @@
+-    host_state=label(host_card,"正在检查…",80,47,438,false);lv_obj_set_height(host_state,31);lv_label_set_long_mode(host_state,LV_LABEL_LONG_DOT);
++    host_state=label(host_card,UI_L(376),80,47,438,false);lv_obj_set_height(host_state,31);lv_label_set_long_mode(host_state,LV_LABEL_LONG_DOT);
+@@ -5419,4 +5471,4 @@
+-    muted(computer_group,"已配对电脑",20,154,538);
+-    host_picker=dropdown(computer_group,"请先通过 USB 配对电脑",20,190,538,0,NULL,0);lv_obj_set_height(host_picker,54);
+-    host_rename=button(computer_group,"修改备注",20,266,152,network_action,8);lv_obj_set_height(host_rename,54);
+-    host_switch=button(computer_group,"切换电脑",338,266,220,network_action,7);lv_obj_set_height(host_switch,54);
++    muted(computer_group,UI_L(377),20,154,538);
++    host_picker=dropdown(computer_group,UI_L(162),20,190,538,0,NULL,0);lv_obj_set_height(host_picker,54);
++    host_rename=button(computer_group,UI_L(378),20,266,152,network_action,8);lv_obj_set_height(host_rename,54);
++    host_switch=button(computer_group,UI_L(379),338,266,220,network_action,7);lv_obj_set_height(host_switch,54);
+@@ -5424 +5476 @@
+-    label(wifi_group,"Wi-Fi 网络",20,14,538,false);
++    label(wifi_group,UI_L(380),20,14,538,false);
+@@ -5427 +5479 @@
+-    network_wifi_state=label(network_wifi_card,"正在检查…",80,8,438,false);ui_text_font(network_wifi_state,&tab5_font_30,0);lv_obj_set_height(network_wifi_state,39);
++    network_wifi_state=label(network_wifi_card,UI_L(376),80,8,438,false);ui_text_font(network_wifi_state,&tab5_font_30,0);lv_obj_set_height(network_wifi_state,39);
+@@ -5429,3 +5481,3 @@
+-    muted(wifi_group,"已保存网络",20,154,538);
+-    network_picker=dropdown(wifi_group,"正在读取",20,190,538,0,NULL,0);lv_obj_set_height(network_picker,54);
+-    network_connect=button(wifi_group,"连接网络",338,266,220,network_action,3);lv_obj_set_height(network_connect,54);
++    muted(wifi_group,UI_L(381),20,154,538);
++    network_picker=dropdown(wifi_group,UI_L(382),20,190,538,0,NULL,0);lv_obj_set_height(network_picker,54);
++    network_connect=button(wifi_group,UI_L(383),338,266,220,network_action,3);lv_obj_set_height(network_connect,54);
+@@ -5433,3 +5485,3 @@
+-    network_forget=button(wifi_group,"删除网络",20,266,152,network_action,4);lv_obj_set_height(network_forget,54);
+-    button(network_window,"连接诊断",0,450,220,network_action,9);
+-    muted(network_window,"查看 Wi-Fi 连接与电脑桥接通信状态",244,464,936);
++    network_forget=button(wifi_group,UI_L(384),20,266,152,network_action,4);lv_obj_set_height(network_forget,54);
++    button(network_window,UI_L(385),0,450,220,network_action,9);
++    muted(network_window,UI_L(386),244,464,936);
+@@ -5439 +5491 @@
+-    label(network_confirm_card,"删除网络",0,0,660,false);
++    label(network_confirm_card,UI_L(384),0,0,660,false);
+@@ -5441,2 +5493,2 @@
+-    network_confirm_no=button(network_confirm_card,"取消",308,214,168,network_action,5);lv_obj_set_height(network_confirm_no,64);
+-    network_confirm_yes=button(network_confirm_card,"删除",492,214,168,network_action,6);lv_obj_set_height(network_confirm_yes,64);ui_bg_color(network_confirm_yes,lv_color_hex(RED),0);tint(lv_obj_get_child(network_confirm_yes,0),0x34242A);
++    network_confirm_no=button(network_confirm_card,UI_L(90),308,214,168,network_action,5);lv_obj_set_height(network_confirm_no,64);
++    network_confirm_yes=button(network_confirm_card,UI_L(387),492,214,168,network_action,6);lv_obj_set_height(network_confirm_yes,64);ui_bg_color(network_confirm_yes,lv_color_hex(RED),0);tint(lv_obj_get_child(network_confirm_yes,0),0x34242A);
+@@ -5445,3 +5497,3 @@
+-    label(network_diag_window,"连接诊断",0,0,600,false);
+-    button(network_diag_window,"返回",1030,0,150,network_action,10);
+-    muted(network_diag_window,"仅检查 Wi-Fi 连接与电脑桥接通信",0,52,980);
++    label(network_diag_window,UI_L(385),0,0,600,false);
++    button(network_diag_window,UI_L(295),1030,0,150,network_action,10);
++    muted(network_diag_window,UI_L(388),0,52,980);
+@@ -5450,4 +5502,4 @@
+-    label(diag_wifi,"Wi-Fi 网络",20,18,538,false);
+-    label(diag_bridge,"电脑桥接",20,18,538,false);
+-    network_diag_state=label(diag_wifi,"正在检查…",20,68,538,false);
+-    network_details=label(diag_bridge,"正在检查…",20,68,538,false);
++    label(diag_wifi,UI_L(380),20,18,538,false);
++    label(diag_bridge,UI_L(389),20,18,538,false);
++    network_diag_state=label(diag_wifi,UI_L(376),20,68,538,false);
++    network_details=label(diag_bridge,UI_L(376),20,68,538,false);
+@@ -5464,3 +5516,3 @@
+-    muted(diag_wifi,"IP 地址",20,282,120);network_diag_ip=label(diag_wifi,"",148,282,410,false);
+-    muted(diag_bridge,"USB、蓝牙状态见“网络连接”",20,282,538);
+-    network_retry=button(network_diag_window,"重新连接 Wi-Fi",926,492,254,network_action,1);lv_obj_set_height(network_retry,60);
++    muted(diag_wifi,UI_L(390),20,282,120);network_diag_ip=label(diag_wifi,"",148,282,410,false);
++    muted(diag_bridge,UI_L(391),20,282,538);
++    network_retry=button(network_diag_window,UI_L(392),926,492,254,network_action,1);lv_obj_set_height(network_retry,60);
+@@ -5471,2 +5523,2 @@
+-    label(host_editor,"修改电脑备注",0,0,650,false);
+-    lv_obj_t *host_save=button(host_editor,"保存",900,0,126,host_editor_action,1);
++    label(host_editor,UI_L(393),0,0,650,false);
++    lv_obj_t *host_save=button(host_editor,UI_L(394),900,0,126,host_editor_action,1);
+@@ -5474 +5526 @@
+-    button(host_editor,"取消",1050,0,130,host_editor_action,0);
++    button(host_editor,UI_L(90),1050,0,130,host_editor_action,0);
+@@ -5478 +5530 @@
+-    host_editor_hint=muted(host_editor,"留空保存可恢复电脑原名",0,148,1180);
++    host_editor_hint=muted(host_editor,UI_L(178),0,148,1180);
+@@ -5493 +5545 @@
+-    lv_obj_t *flash_title=label(flash_layer,"存储测速 · 小样本对比",60,42,850,false);
++    lv_obj_t *flash_title=label(flash_layer,UI_L(395),60,42,850,false);
+@@ -5495 +5547 @@
+-    flash_close=button(flash_layer,"返回",1040,28,180,flash_action,2);
++    flash_close=button(flash_layer,UI_L(295),1040,28,180,flash_action,2);
+@@ -5498,3 +5550,3 @@
+-    muted(flash_layer,"128 KiB 用于比较分块；持续写入上限还需对照整包升级。",60,530,1160);
+-    flash_start=button(flash_layer,"开始测试",60,600,254,flash_action,1);lv_obj_set_height(flash_start,64);
+-    flash_cancel=button(flash_layer,"停止测试",342,600,254,flash_action,3);lv_obj_set_height(flash_cancel,64);
++    muted(flash_layer,UI_L(396),60,530,1160);
++    flash_start=button(flash_layer,UI_L(397),60,600,254,flash_action,1);lv_obj_set_height(flash_start,64);
++    flash_cancel=button(flash_layer,UI_L(398),342,600,254,flash_action,3);lv_obj_set_height(flash_cancel,64);
+@@ -5522 +5574 @@
+-    saver_date=label(saver_layer,"等待校时",180,494,920,false);tint(saver_date,0x85919E);
++    saver_date=label(saver_layer,UI_L(399),180,494,920,false);tint(saver_date,0x85919E);
+@@ -5539 +5591 @@
+-    camera_hint=label(camera_layer,"摄像头启动中",24,20,1020,false);
++    camera_hint=label(camera_layer,UI_L(400),24,20,1020,false);
+@@ -5544 +5596 @@
+-    camera_close=button(camera_layer,"关闭",1104,16,148,camera_action,3);lv_obj_set_height(camera_close,56);
++    camera_close=button(camera_layer,UI_L(401),1104,16,148,camera_action,3);lv_obj_set_height(camera_close,56);
+@@ -5566,2 +5618,2 @@
+-    lv_obj_t *shutter_caption=label(camera_take,"拍摄",20,218,148,false);lv_obj_set_style_text_align(shutter_caption,LV_TEXT_ALIGN_CENTER,0);
+-    camera_retry=button(camera_layer,"重拍",28,628,180,camera_action,2);lv_obj_set_height(camera_retry,64);
++    lv_obj_t *shutter_caption=label(camera_take,UI_L(402),20,218,148,false);lv_obj_set_style_text_align(shutter_caption,LV_TEXT_ALIGN_CENTER,0);
++    camera_retry=button(camera_layer,UI_L(403),28,628,180,camera_action,2);lv_obj_set_height(camera_retry,64);
+@@ -5572 +5624 @@
+-    camera_use=button(camera_layer,"添加照片",1024,628,224,camera_action,4);lv_obj_set_height(camera_use,64);visible(camera_use,false);
++    camera_use=button(camera_layer,UI_L(404),1024,628,224,camera_action,4);lv_obj_set_height(camera_use,64);visible(camera_use,false);
+@@ -5601,0 +5654 @@
++    locale_refresh();
+--- a/firmware/main/ui_agenda.h
++++ b/firmware/main/ui_agenda.h
+@@ -71,2 +71,2 @@
+-        ui_text(agenda_row_titles[n],i->title);char when[80]="待办",day[40]="";
+-        if(v.calendar_pending){strcpy(when,"--:--");strcpy(day,"待更新");}
++        ui_text(agenda_row_titles[n],i->title);char when[80],day[40]="";snprintf(when,sizeof(when),"%s",UI_L(405));
++        if(v.calendar_pending){strcpy(when,"--:--");strcpy(day,UI_L(406));}
+@@ -74 +74 @@
+-        if(v.complete)snprintf(when,sizeof(when),"已结束");
++        if(v.complete)snprintf(when,sizeof(when),UI_L(407));
+@@ -81 +81 @@
+-    ui_text(agenda_empty,agenda_ui.ready?(agenda_today&&agenda_ui.document.count?"今天没有事项":"暂无事项"):agenda_ui.message);
++    ui_text(agenda_empty,agenda_ui.ready?(agenda_today&&agenda_ui.document.count?UI_L(408):UI_L(409)):agenda_ui.message);
+@@ -94 +94 @@
+-    ui_text(agenda_title,selected?selected->title:"暂无待处理事项");char when[64]="--:--";
++    ui_text(agenda_title,selected?selected->title:UI_L(410));char when[64]="--:--";
+@@ -100,4 +100,4 @@
+-            int64_t minutes=now?(v.occurrence-now+59)/60:0;char remaining[64]="等待校时";
+-            if(now)snprintf(remaining,sizeof(remaining),"%s",v.occurrence<=now?"进行中":"");
+-            if(now&&minutes>0&&minutes<60)snprintf(remaining,sizeof(remaining),"还有 %lld 分钟",(long long)minutes);
+-            else if(now&&minutes>=60&&minutes<1440)snprintf(remaining,sizeof(remaining),"还有 %lld 小时 %lld 分钟",(long long)(minutes/60),(long long)(minutes%60));
++            int64_t minutes=now?(v.occurrence-now+59)/60:0;char remaining[64];snprintf(remaining,sizeof(remaining),"%s",UI_L(399));
++            if(now)snprintf(remaining,sizeof(remaining),"%s",v.occurrence<=now?UI_L(411):"");
++            if(now&&minutes>0&&minutes<60)snprintf(remaining,sizeof(remaining),UI_L(412),(long long)minutes);
++            else if(now&&minutes>=60&&minutes<1440)snprintf(remaining,sizeof(remaining),UI_L(413),(long long)(minutes/60),(long long)(minutes%60));
+@@ -105 +105 @@
+-            if(selected->snooze_occurrence==v.occurrence&&now&&v.alert_at>now)snprintf(remaining,sizeof(remaining),"%lld 分钟后提醒",(long long)((v.alert_at-now+59)/60));
++            if(selected->snooze_occurrence==v.occurrence&&now&&v.alert_at>now)snprintf(remaining,sizeof(remaining),UI_L(414),(long long)((v.alert_at-now+59)/60));
+@@ -108,2 +108,2 @@
+-    if(v.calendar_pending)snprintf(detail,sizeof(detail),"工作日安排待更新，提醒暂停");
+-    else if(selected&&v.complete)snprintf(detail,sizeof(detail),"已结束");
++    if(v.calendar_pending)snprintf(detail,sizeof(detail),UI_L(415));
++    else if(selected&&v.complete)snprintf(detail,sizeof(detail),UI_L(407));
+@@ -113 +113 @@
+-    ui_text(agenda_status,agenda_pending_request?"正在保存…":!now?"请先校准设备时间":exceptional?message:agenda_ui.pending?"已保存，待同步电脑":"");
++    ui_text(agenda_status,agenda_pending_request?UI_L(132):!now?UI_L(416):exceptional?message:agenda_ui.pending?UI_L(417):"");
+@@ -122 +122 @@
+-    strcpy(agenda_delete_id,item->id);strcpy(agenda_delete_edit,item->edit);ui_text(agenda_delete_title,item->title);ui_text(agenda_delete_status,"删除后会同步到电脑，离线时将在重连后同步");tint(agenda_delete_status,MUTED);
++    strcpy(agenda_delete_id,item->id);strcpy(agenda_delete_edit,item->edit);ui_text(agenda_delete_title,item->title);ui_text(agenda_delete_status,UI_L(418));tint(agenda_delete_status,MUTED);
+@@ -128 +128 @@
+-    ui_text(agenda_delete_status,agenda_pending_delete?"正在保存删除…":"删除未发起，原事项仍保留");tint(agenda_delete_status,agenda_pending_delete?MUTED:RED);
++    ui_text(agenda_delete_status,agenda_pending_delete?UI_L(419):UI_L(420));tint(agenda_delete_status,agenda_pending_delete?MUTED:RED);
+@@ -136 +136 @@
+-    if(agenda_pending_request)ui_text(agenda_status,"正在保存事项…");else ui_text(agenda_status,"操作未保存，请稍后重试");
++    if(agenda_pending_request)ui_text(agenda_status,UI_L(421));else ui_text(agenda_status,UI_L(422));
+@@ -144 +144 @@
+-    agenda_pending_alarm=agenda_pending_request!=0;ui_text(agenda_popup_status,agenda_pending_request?"正在保存…":"操作未保存，请稍后重试");
++    agenda_pending_alarm=agenda_pending_request!=0;ui_text(agenda_popup_status,agenda_pending_request?UI_L(132):UI_L(422));
+@@ -151,2 +151,2 @@
+-    agenda_filters[0]=button(parent,"今日",28,32,124,agenda_filter,0);agenda_filters[1]=button(parent,"全部",160,32,124,agenda_filter,1);
+-    agenda_new=button(parent,"新建",568,32,176,agenda_editor_show,0);ui_bg_color(agenda_new,lv_color_hex(BLUE),0);tint(lv_obj_get_child(agenda_new,0),0x173642);
++    agenda_filters[0]=button(parent,UI_L(146),28,32,124,agenda_filter,0);agenda_filters[1]=button(parent,UI_L(423),160,32,124,agenda_filter,1);
++    agenda_new=button(parent,UI_L(424),568,32,176,agenda_editor_show,0);ui_bg_color(agenda_new,lv_color_hex(BLUE),0);tint(lv_obj_get_child(agenda_new,0),0x173642);
+@@ -157 +157 @@
+-    agenda_edit_button=button(parent,"编辑",816,418,180,agenda_editor_show,1);agenda_delete_button=button(parent,"删除",1012,418,180,agenda_delete_show,0);
++    agenda_edit_button=button(parent,UI_L(425),816,418,180,agenda_editor_show,1);agenda_delete_button=button(parent,UI_L(387),1012,418,180,agenda_delete_show,0);
+@@ -168 +168 @@
+-    agenda_snooze=button(parent,"10 分钟后再提醒",816,358,376,agenda_perform,1);
++    agenda_snooze=button(parent,UI_L(426),816,358,376,agenda_perform,1);
+@@ -172 +172 @@
+-    shape(reminder,40,30,4,24,BLUE,2);lv_obj_t *heading=label(reminder,"日程提醒",58,26,400,false);tint(heading,BLUE);
++    shape(reminder,40,30,4,24,BLUE,2);lv_obj_t *heading=label(reminder,UI_L(427),58,26,400,false);tint(heading,BLUE);
+@@ -178,2 +178,2 @@
+-    agenda_popup_snooze=button(reminder,"10 分钟后再提醒",296,264,280,agenda_alarm_action,1);lv_obj_set_height(agenda_popup_snooze,64);
+-    agenda_popup_dismiss=button(reminder,"知道了",592,264,168,agenda_alarm_action,2);lv_obj_set_height(agenda_popup_dismiss,64);
++    agenda_popup_snooze=button(reminder,UI_L(426),296,264,280,agenda_alarm_action,1);lv_obj_set_height(agenda_popup_snooze,64);
++    agenda_popup_dismiss=button(reminder,UI_L(428),592,264,168,agenda_alarm_action,2);lv_obj_set_height(agenda_popup_dismiss,64);
+@@ -185 +185 @@
+-    shape(confirmation,40,30,4,24,RED,2);lv_obj_t *delete_heading=label(confirmation,"删除事项",58,26,660,false);tint(delete_heading,RED);
++    shape(confirmation,40,30,4,24,RED,2);lv_obj_t *delete_heading=label(confirmation,UI_L(429),58,26,660,false);tint(delete_heading,RED);
+@@ -190,2 +190,2 @@
+-    agenda_delete_no=button(confirmation,"取消",408,264,168,agenda_delete_cancel,0);lv_obj_set_height(agenda_delete_no,64);
+-    agenda_delete_yes=button(confirmation,"删除",592,264,168,agenda_delete_confirm,0);lv_obj_set_height(agenda_delete_yes,64);ui_bg_color(agenda_delete_yes,lv_color_hex(RED),0);tint(lv_obj_get_child(agenda_delete_yes,0),0x34242A);
++    agenda_delete_no=button(confirmation,UI_L(90),408,264,168,agenda_delete_cancel,0);lv_obj_set_height(agenda_delete_no,64);
++    agenda_delete_yes=button(confirmation,UI_L(387),592,264,168,agenda_delete_confirm,0);lv_obj_set_height(agenda_delete_yes,64);ui_bg_color(agenda_delete_yes,lv_color_hex(RED),0);tint(lv_obj_get_child(agenda_delete_yes,0),0x34242A);
+@@ -201 +201 @@
+-        else {visible(agenda_popup_snooze,civil&&civil+600<agenda_ends_at(alarm,agenda_alarm_occurrence));if(!agenda_pending_request&&civil&&civil+600>=agenda_ends_at(alarm,agenda_alarm_occurrence))ui_text(agenda_popup_status,"即将结束，不再延后提醒");}
++        else {visible(agenda_popup_snooze,civil&&civil+600<agenda_ends_at(alarm,agenda_alarm_occurrence));if(!agenda_pending_request&&civil&&civil+600>=agenda_ends_at(alarm,agenda_alarm_occurrence))ui_text(agenda_popup_status,UI_L(430));}
+@@ -210 +210 @@
+-    ui_text_fmt(agenda_popup_time,"%02d:%02d 开始",seconds/3600,seconds/60%60);
++    ui_text_fmt(agenda_popup_time,UI_L(431),seconds/3600,seconds/60%60);
+@@ -212 +212 @@
+-    ui_text(agenda_popup_status,can_snooze?"选择稍后提醒，或关闭本次提醒":"即将结束，不再延后提醒");tint(agenda_popup_status,can_snooze?MUTED:AMBER);saver_leave();lv_display_trigger_activity(NULL);visible(agenda_popup,true);lv_obj_move_foreground(agenda_popup);voice_remote_notify_agenda();
++    ui_text(agenda_popup_status,can_snooze?UI_L(432):UI_L(430));tint(agenda_popup_status,can_snooze?MUTED:AMBER);saver_leave();lv_display_trigger_activity(NULL);visible(agenda_popup,true);lv_obj_move_foreground(agenda_popup);voice_remote_notify_agenda();
+--- a/firmware/main/ui_agenda_editor.h
++++ b/firmware/main/ui_agenda_editor.h
+@@ -27 +27 @@
+-        if(t.tm_year==today.tm_year)snprintf(day,sizeof(day),"%d 月 %d 日",t.tm_mon+1,t.tm_mday);
++        if(t.tm_year==today.tm_year)snprintf(day,sizeof(day),UI_L(433),t.tm_mon+1,t.tm_mday);
+@@ -34 +34 @@
+-    if(custom&&minutes<=1440)ui_text_fmt(agenda_editor_custom_duration,"%u 时 %u 分",minutes/60,minutes%60);else ui_text(agenda_editor_custom_duration,"");
++    if(custom&&minutes<=1440)ui_text_fmt(agenda_editor_custom_duration,UI_L(434),minutes/60,minutes%60);else ui_text(agenda_editor_custom_duration,"");
+@@ -57 +57 @@
+-    agenda_editor_feedback_layout();ui_text(lv_obj_get_child(agenda_editor_back,0),"返回");
++    agenda_editor_feedback_layout();ui_text(lv_obj_get_child(agenda_editor_back,0),UI_L(295));
+@@ -65 +65 @@
+-    visible(agenda_editor_keyboard,true);lv_keyboard_set_textarea(agenda_editor_keyboard,agenda_editor_name);tab5_ime_show_for(agenda_editor_ime,true);ui_text(lv_obj_get_child(agenda_editor_back,0),"完成输入");
++    visible(agenda_editor_keyboard,true);lv_keyboard_set_textarea(agenda_editor_keyboard,agenda_editor_name);tab5_ime_show_for(agenda_editor_ime,true);ui_text(lv_obj_get_child(agenda_editor_back,0),UI_L(435));
+@@ -71 +71 @@
+-    if(agenda_voice_waiting){voice_remote_command(2);agenda_voice_cancelled=true;ui_text(agenda_editor_feedback,"正在取消录音，原名称已保留");return;}
++    if(agenda_voice_waiting){voice_remote_command(2);agenda_voice_cancelled=true;ui_text(agenda_editor_feedback,UI_L(436));return;}
+@@ -83 +83 @@
+-    if(tab5_ime_pending_for(agenda_editor_ime)[0]){ui_text(agenda_editor_feedback,"名称最多 32 个字，请先缩短内容");return;}
++    if(tab5_ime_pending_for(agenda_editor_ime)[0]){ui_text(agenda_editor_feedback,UI_L(437));return;}
+@@ -85 +85 @@
+-    if(!length||length>96){ui_text(agenda_editor_feedback,"请输入任务名称，最多 32 个字");return;}
++    if(!length||length>96){ui_text(agenda_editor_feedback,UI_L(438));return;}
+@@ -89 +89 @@
+-        if(value.due<946684800LL||value.due>4102444799LL||value.end<=value.due||value.end-value.due>86400){ui_text(agenda_editor_feedback,"结束须晚于开始，单次最长 24 小时");return;}
++        if(value.due<946684800LL||value.due>4102444799LL||value.end<=value.due||value.end-value.due>86400){ui_text(agenda_editor_feedback,UI_L(439));return;}
+@@ -91 +91 @@
+-    if(!agenda_editor_id[0]&&agenda_expired(&value,agenda_civil_now())){ui_text(agenda_editor_feedback,"结束时间已过，请选择未来时间");return;}
++    if(!agenda_editor_id[0]&&agenda_expired(&value,agenda_civil_now())){ui_text(agenda_editor_feedback,UI_L(440));return;}
+@@ -93,2 +93,2 @@
+-    if(agenda_pending_editor){lv_obj_add_state(agenda_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(agenda_editor_save_button,0),MUTED);ui_text(agenda_editor_feedback,"正在保存到本机…");}
+-    else ui_text(agenda_editor_feedback,"未保存，请稍后重试");
++    if(agenda_pending_editor){lv_obj_add_state(agenda_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(agenda_editor_save_button,0),MUTED);ui_text(agenda_editor_feedback,UI_L(441));}
++    else ui_text(agenda_editor_feedback,UI_L(442));
+@@ -100 +100 @@
+-    ui_text(agenda_editor_heading,editing?"编辑事项":"新建事项");lv_textarea_set_text(agenda_editor_name,item?item->title:"");
++    ui_text(agenda_editor_heading,editing?UI_L(443):UI_L(444));lv_textarea_set_text(agenda_editor_name,item?item->title:"");
+@@ -105 +105 @@
+-    ui_text(agenda_editor_feedback,agenda_civil_now()?"":"设备时间未校准，保存后需先校准时间才能提醒");tint(agenda_editor_feedback,agenda_civil_now()?MUTED:AMBER);lv_obj_remove_state(agenda_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(agenda_editor_save_button,0),0x173642);
++    ui_text(agenda_editor_feedback,agenda_civil_now()?"":UI_L(445));tint(agenda_editor_feedback,agenda_civil_now()?MUTED:AMBER);lv_obj_remove_state(agenda_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(agenda_editor_save_button,0),0x173642);
+@@ -110,3 +110,3 @@
+-    agenda_editor_heading=label(agenda_editor,"新建事项",64,32,700,false);ui_text_font(agenda_editor_heading,&tab5_font_30,0);
+-    agenda_editor_back=button(agenda_editor,"返回",902,24,174,agenda_editor_close,0);
+-    agenda_editor_save_button=button(agenda_editor,"保存",1092,24,124,agenda_editor_save_click,0);ui_bg_color(agenda_editor_save_button,lv_color_hex(BLUE),0);tint(lv_obj_get_child(agenda_editor_save_button,0),0x173642);
++    agenda_editor_heading=label(agenda_editor,UI_L(444),64,32,700,false);ui_text_font(agenda_editor_heading,&tab5_font_30,0);
++    agenda_editor_back=button(agenda_editor,UI_L(295),902,24,174,agenda_editor_close,0);
++    agenda_editor_save_button=button(agenda_editor,UI_L(394),1092,24,124,agenda_editor_save_click,0);ui_bg_color(agenda_editor_save_button,lv_color_hex(BLUE),0);tint(lv_obj_get_child(agenda_editor_save_button,0),0x173642);
+@@ -114,2 +114,2 @@
+-    agenda_editor_name_caption=muted(agenda_editor,"任务名称",64,150,600);
+-    agenda_editor_name=lv_textarea_create(agenda_editor);lv_obj_set_pos(agenda_editor_name,64,198);lv_obj_set_size(agenda_editor_name,496,116);lv_textarea_set_one_line(agenda_editor_name,true);lv_textarea_set_max_length(agenda_editor_name,32);lv_textarea_set_placeholder_text(agenda_editor_name,"输入任务名称");
++    agenda_editor_name_caption=muted(agenda_editor,UI_L(446),64,150,600);
++    agenda_editor_name=lv_textarea_create(agenda_editor);lv_obj_set_pos(agenda_editor_name,64,198);lv_obj_set_size(agenda_editor_name,496,116);lv_textarea_set_one_line(agenda_editor_name,true);lv_textarea_set_max_length(agenda_editor_name,32);lv_textarea_set_placeholder_text(agenda_editor_name,UI_L(447));
+@@ -124 +124 @@
+-    agenda_editor_voice_switch=button(agenda_editor_voice_panel,"改用 TAB5",176,100,260,agenda_editor_voice_action,3);lv_obj_set_height(agenda_editor_voice_switch,56);visible(agenda_editor_voice_switch,false);
++    agenda_editor_voice_switch=button(agenda_editor_voice_panel,UI_L(293),176,100,260,agenda_editor_voice_action,3);lv_obj_set_height(agenda_editor_voice_switch,56);visible(agenda_editor_voice_switch,false);
+@@ -126 +126 @@
+-    agenda_editor_untimed=muted(agenda_editor,"无时间待办",784,298,416);
++    agenda_editor_untimed=muted(agenda_editor,UI_L(448),784,298,416);
+@@ -130 +130 @@
+-        muted(endpoint,"开始",20,8,160);
++        muted(endpoint,UI_L(449),20,8,160);
+@@ -136 +136 @@
+-    muted(agenda_editor_times,"持续时长",20,166,240);
++    muted(agenda_editor_times,UI_L(450),20,166,240);
+@@ -138,5 +138,5 @@
+-    const char *durations[]={"30分钟","1小时","2小时"};for(unsigned n=0;n<3;n++){agenda_editor_durations[n]=button(agenda_editor_times,durations[n],n*120,206,108,agenda_editor_duration,n);lv_obj_set_height(agenda_editor_durations[n],48);}
+-    agenda_editor_endpoints[1]=button(agenda_editor_times,"自定义",360,206,108,agenda_picker_show,1);lv_obj_set_height(agenda_editor_endpoints[1],48);
+-    muted(agenda_editor_times,"重复",20,314,112);muted(agenda_editor_times,"提醒",20,378,112);
+-    agenda_editor_repeat=dropdown(agenda_editor_times,"不重复\n每天\n周一至周五\n每周\n工作日",144,304,304,0,agenda_editor_keyboard_hide,0);
+-    agenda_editor_lead=dropdown(agenda_editor_times,"准时提醒\n提前 1 分钟\n提前 3 分钟\n提前 5 分钟\n提前 10 分钟\n提前 15 分钟\n提前 30 分钟\n提前 60 分钟",144,368,304,0,agenda_editor_keyboard_hide,0);
++    const char *durations[]={UI_L(451),UI_L(452),UI_L(453)};for(unsigned n=0;n<3;n++){agenda_editor_durations[n]=button(agenda_editor_times,durations[n],n*120,206,108,agenda_editor_duration,n);lv_obj_set_height(agenda_editor_durations[n],48);}
++    agenda_editor_endpoints[1]=button(agenda_editor_times,UI_L(454),360,206,108,agenda_picker_show,1);lv_obj_set_height(agenda_editor_endpoints[1],48);
++    muted(agenda_editor_times,UI_L(455),20,314,112);muted(agenda_editor_times,UI_L(456),20,378,112);
++    agenda_editor_repeat=dropdown(agenda_editor_times,UI_L(457),144,304,304,0,agenda_editor_keyboard_hide,0);
++    agenda_editor_lead=dropdown(agenda_editor_times,UI_L(458),144,368,304,0,agenda_editor_keyboard_hide,0);
+--- a/firmware/main/ui_agenda_time_picker.h
++++ b/firmware/main/ui_agenda_time_picker.h
+@@ -10 +10 @@
+-    char month[40];snprintf(month,sizeof(month),"%u 年 %u 月",agenda_picker_day.year,(unsigned)agenda_picker_day.month);ui_text(agenda_picker_month,month);
++    char month[40];snprintf(month,sizeof(month),UI_L(459),agenda_picker_day.year,(unsigned)agenda_picker_day.month);ui_text(agenda_picker_month,month);
+@@ -36 +36 @@
+-    int64_t now=agenda_civil_now();if(!now){ui_text(agenda_picker_feedback,"设备时间未校准");return;}
++    int64_t now=agenda_civil_now();if(!now){ui_text(agenda_picker_feedback,UI_L(460));return;}
+@@ -45 +45 @@
+-       (agenda_picker_row&&(value<=agenda_editor_values[0]||value-agenda_editor_values[0]>86400))){ui_text(agenda_picker_feedback,agenda_picker_row?"结束须晚于开始，最长 24 小时":"请选择 2000 至 2099 年的时间");return;}
++       (agenda_picker_row&&(value<=agenda_editor_values[0]||value-agenda_editor_values[0]>86400))){ui_text(agenda_picker_feedback,agenda_picker_row?UI_L(461):UI_L(462));return;}
+@@ -56 +56 @@
+-    ui_text(agenda_picker_heading,agenda_picker_row?"结束时间":"开始时间");agenda_picker_render_date();
++    ui_text(agenda_picker_heading,agenda_picker_row?UI_L(463):UI_L(464));agenda_picker_render_date();
+@@ -61,3 +61,3 @@
+-    agenda_picker_heading=label(agenda_picker,"开始时间",64,32,700,false);ui_text_font(agenda_picker_heading,&tab5_font_30,0);
+-    button(agenda_picker,"取消",902,24,174,agenda_picker_close,0);
+-    agenda_picker_confirm=button(agenda_picker,"确定",1092,24,124,agenda_picker_commit,0);ui_bg_color(agenda_picker_confirm,lv_color_hex(BLUE),0);tint(lv_obj_get_child(agenda_picker_confirm,0),0x173642);
++    agenda_picker_heading=label(agenda_picker,UI_L(464),64,32,700,false);ui_text_font(agenda_picker_heading,&tab5_font_30,0);
++    button(agenda_picker,UI_L(90),902,24,174,agenda_picker_close,0);
++    agenda_picker_confirm=button(agenda_picker,UI_L(465),1092,24,124,agenda_picker_commit,0);ui_bg_color(agenda_picker_confirm,lv_color_hex(BLUE),0);tint(lv_obj_get_child(agenda_picker_confirm,0),0x173642);
+@@ -69 +69 @@
+-    static const char *days[]={"日","一","二","三","四","五","六"};
++    const char *days[]={UI_L(466),UI_L(467),UI_L(468),UI_L(469),UI_L(470),UI_L(471),UI_L(472)};
+@@ -72,2 +72,2 @@
+-    for(unsigned n=0;n<2;n++){agenda_picker_days[n]=button(agenda_picker,n?"明天":"今天",64+n*316,618,300,agenda_picker_quick_day,n);lv_obj_set_height(agenda_picker_days[n],54);}
+-    lv_obj_t *hours=muted(agenda_picker,"小时",800,192,184),*minutes=muted(agenda_picker,"分钟",1012,192,184);lv_obj_set_style_text_align(hours,LV_TEXT_ALIGN_CENTER,0);lv_obj_set_style_text_align(minutes,LV_TEXT_ALIGN_CENTER,0);
++    for(unsigned n=0;n<2;n++){agenda_picker_days[n]=button(agenda_picker,n?UI_L(473):UI_L(474),64+n*316,618,300,agenda_picker_quick_day,n);lv_obj_set_height(agenda_picker_days[n],54);}
++    lv_obj_t *hours=muted(agenda_picker,UI_L(475),800,192,184),*minutes=muted(agenda_picker,UI_L(476),1012,192,184);lv_obj_set_style_text_align(hours,LV_TEXT_ALIGN_CENTER,0);lv_obj_set_style_text_align(minutes,LV_TEXT_ALIGN_CENTER,0);
+--- a/firmware/main/ui_agenda_voice.h
++++ b/firmware/main/ui_agenda_voice.h
+@@ -20,2 +20,2 @@
+-    voice_remote_state *voice=&ui_voice_work->agenda_action;voice_remote_get(voice);if(voice->busy){ui_text(agenda_editor_feedback,"语音正在使用，请稍后重试");return;}
+-    tab5_ime_finish_for(agenda_editor_ime);if(tab5_ime_pending_for(agenda_editor_ime)[0]){ui_text(agenda_editor_feedback,"请先完成名称输入");return;}
++    voice_remote_state *voice=&ui_voice_work->agenda_action;voice_remote_get(voice);if(voice->busy){ui_text(agenda_editor_feedback,UI_L(477));return;}
++    tab5_ime_finish_for(agenda_editor_ime);if(tab5_ime_pending_for(agenda_editor_ime)[0]){ui_text(agenda_editor_feedback,UI_L(478));return;}
+@@ -23 +23 @@
+-    if(age<0||age>6000||!session[0]||!strcmp(session,"--")){ui_text(agenda_editor_feedback,"语音识别需连接电脑；离线可使用键盘输入");return;}
++    if(age<0||age>6000||!session[0]||!strcmp(session,"--")){ui_text(agenda_editor_feedback,UI_L(479));return;}
+@@ -26 +26 @@
+-    if(!voice_remote_start_tab5(AGENDA_VOICE_OWNER,session,(int64_t)num(shown,"epochMilliseconds")+age)){ui_text(agenda_editor_feedback,"语音未启动，请检查连接和电脑语音设置");return;}
++    if(!voice_remote_start_tab5(AGENDA_VOICE_OWNER,session,(int64_t)num(shown,"epochMilliseconds")+age)){ui_text(agenda_editor_feedback,UI_L(480));return;}
+@@ -31 +31 @@
+-    agenda_voice_lock_keys(agenda_editor_keyboard,true);agenda_voice_lock_keys(agenda_editor_ime,true);lv_obj_add_state(agenda_editor_name,LV_STATE_DISABLED);lv_obj_add_state(agenda_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(agenda_editor_save_button,0),MUTED);visible(agenda_editor_voice_cancel,true);lv_obj_add_state(agenda_editor_voice_button,LV_STATE_DISABLED);ui_bg_color(agenda_editor_voice_button,lv_color_hex(0x534C39),0);tint(agenda_editor_feedback,AMBER);ui_text(agenda_editor_feedback,"正在准备，请稍候…");
++    agenda_voice_lock_keys(agenda_editor_keyboard,true);agenda_voice_lock_keys(agenda_editor_ime,true);lv_obj_add_state(agenda_editor_name,LV_STATE_DISABLED);lv_obj_add_state(agenda_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(agenda_editor_save_button,0),MUTED);visible(agenda_editor_voice_cancel,true);lv_obj_add_state(agenda_editor_voice_button,LV_STATE_DISABLED);ui_bg_color(agenda_editor_voice_button,lv_color_hex(0x534C39),0);tint(agenda_editor_feedback,AMBER);ui_text(agenda_editor_feedback,UI_L(112));
+@@ -46,6 +46,6 @@
+-            const char *source=voice->source_name[0]?voice->source_name:!strcmp(voice->source,"dji")?"大疆":"TAB5 内置麦克风";
+-            ui_text_fmt(agenda_editor_feedback,voice->silent?"未检测到声音  %02d:%02d\n%s":"可以说话了  %02d:%02d\n%s",seconds/60,seconds%60,source);
+-        } else if(agenda_voice_switching)ui_text(agenda_editor_feedback,"正在切换 TAB5 内置麦克风…");
+-        else if(!strcmp(voice->phase,"draining"))ui_text(agenda_editor_feedback,"正在结束收音…");
+-        else if(!strcmp(voice->phase,"recognizing"))ui_text(agenda_editor_feedback,"正在识别，请稍候…");
+-        else ui_text(agenda_editor_feedback,voice->message[0]?voice->message:"正在准备，请稍候…");
++            const char *source=voice->source_name[0]?voice->source_name:!strcmp(voice->source,"dji")?UI_L(481):UI_L(117);
++            ui_text_fmt(agenda_editor_feedback,voice->silent?UI_L(118):UI_L(119),seconds/60,seconds%60,source);
++        } else if(agenda_voice_switching)ui_text(agenda_editor_feedback,UI_L(482));
++        else if(!strcmp(voice->phase,"draining"))ui_text(agenda_editor_feedback,UI_L(120));
++        else if(!strcmp(voice->phase,"recognizing"))ui_text(agenda_editor_feedback,UI_L(121));
++        else ui_text(agenda_editor_feedback,voice->message[0]?voice->message:UI_L(112));
+@@ -66 +66 @@
+-        if(!inserted){ui_text(agenda_editor_feedback,"名称已满，请删减后再录音");return;}
++        if(!inserted){ui_text(agenda_editor_feedback,UI_L(483));return;}
+@@ -69 +69 @@
+-        ui_text(agenda_editor_feedback,inserted==spoken?"已填入名称，请检查后保存":base_chars+inserted==32?"已保留 32 字，请检查后保存":"已截断并填入，请检查后保存");return;
++        ui_text(agenda_editor_feedback,inserted==spoken?UI_L(484):base_chars+inserted==32?UI_L(485):UI_L(486));return;
+@@ -71 +71 @@
+-    ui_text(agenda_editor_feedback,agenda_voice_cancelled||!strcmp(voice->phase,"cancelled")?"已取消，原名称已保留":owner&&voice->message[0]?voice->message:"语音会话已变化，原名称已保留");
++    ui_text(agenda_editor_feedback,agenda_voice_cancelled||!strcmp(voice->phase,"cancelled")?UI_L(487):owner&&voice->message[0]?voice->message:UI_L(488));
+--- a/firmware/main/ui_calendar.h
++++ b/firmware/main/ui_calendar.h
+@@ -24,3 +24,3 @@
+-static const char *calendar_terms[]={"小寒","大寒","立春","雨水","惊蛰","春分","清明","谷雨","立夏","小满","芒种","夏至","小暑","大暑","立秋","处暑","白露","秋分","寒露","霜降","立冬","小雪","大雪","冬至"};
+-static const char *calendar_month_names[]={"正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","冬月","腊月"};
+-static const char *calendar_day_names[]={"初一","初二","初三","初四","初五","初六","初七","初八","初九","初十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十","廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"};
++static const char *calendar_terms[]={UI_K(489),UI_K(490),UI_K(491),UI_K(492),UI_K(493),UI_K(494),UI_K(495),UI_K(496),UI_K(497),UI_K(498),UI_K(499),UI_K(500),UI_K(501),UI_K(502),UI_K(503),UI_K(504),UI_K(505),UI_K(506),UI_K(507),UI_K(508),UI_K(509),UI_K(510),UI_K(511),UI_K(512)};
++static const char *calendar_month_names[]={UI_K(513),UI_K(514),UI_K(515),UI_K(516),UI_K(517),UI_K(518),UI_K(519),UI_K(520),UI_K(521),UI_K(522),UI_K(523),UI_K(524)};
++static const char *calendar_day_names[]={UI_K(525),UI_K(526),UI_K(527),UI_K(528),UI_K(529),UI_K(530),UI_K(531),UI_K(532),UI_K(533),UI_K(534),UI_K(535),UI_K(536),UI_K(537),UI_K(538),UI_K(539),UI_K(540),UI_K(541),UI_K(542),UI_K(543),UI_K(544),UI_K(545),UI_K(546),UI_K(547),UI_K(548),UI_K(549),UI_K(550),UI_K(551),UI_K(552),UI_K(553),UI_K(554)};
+@@ -48 +48 @@
+-        for(int i=0;i<24;i++) {cJSON *value=cJSON_GetArrayItem(item(table,"dates"),i);if(cJSON_IsNumber(value)&&value->valueint==md)return calendar_terms[i];}
++        for(int i=0;i<24;i++) {cJSON *value=cJSON_GetArrayItem(item(table,"dates"),i);if(cJSON_IsNumber(value)&&value->valueint==md)return ui_locale_owned(calendar_terms[i]);}
+@@ -66 +66 @@
+-            if(serial>selected&&serial<best){best=serial;*name=calendar_terms[i];}
++            if(serial>selected&&serial<best){best=serial;*name=ui_locale_owned(calendar_terms[i]);}
+@@ -79 +79 @@
+-    cJSON *entry=NULL;cJSON_ArrayForEach(entry,item(schedule,"workdays"))if(cJSON_IsNumber(entry)&&entry->valueint==md){*kind=2;return "调休补班";}
++    cJSON *entry=NULL;cJSON_ArrayForEach(entry,item(schedule,"workdays"))if(cJSON_IsNumber(entry)&&entry->valueint==md){*kind=2;return UI_L(555);}
+@@ -86,7 +86,7 @@
+-        if(m==1&&d==1)return "春节";
+-        if(m==1&&d==15)return "元宵";
+-        if(m==5&&d==5)return "端午";
+-        if(m==7&&d==7)return "七夕";
+-        if(m==8&&d==15)return "中秋";
+-        if(m==9&&d==9)return "重阳";
+-        if(cal_lunar(serial+1,&y,&m,&d,&leap)&&m==1&&d==1)return "除夕";
++        if(m==1&&d==1)return UI_L(556);
++        if(m==1&&d==15)return UI_L(557);
++        if(m==5&&d==5)return UI_L(558);
++        if(m==7&&d==7)return UI_L(559);
++        if(m==8&&d==15)return UI_L(560);
++        if(m==9&&d==9)return UI_L(561);
++        if(cal_lunar(serial+1,&y,&m,&d,&leap)&&m==1&&d==1)return UI_L(562);
+@@ -95,3 +95,3 @@
+-    if(m==1&&d==1)return "元旦";
+-    if(m==5&&d==1)return "劳动节";
+-    if(m==10&&d==1)return "国庆节";
++    if(m==1&&d==1)return UI_L(563);
++    if(m==5&&d==1)return UI_L(564);
++    if(m==10&&d==1)return UI_L(565);
+@@ -106 +106 @@
+-    ui_text_fmt(row->month,"%d 月",month);
++    ui_text_fmt(row->month,UI_L(566),month);
+@@ -108,3 +108,3 @@
+-    ui_text(row->type,yes(birthday,"lunar")?"农历":"公历");
+-    if(remaining)ui_text_fmt(row->remaining,"还有 %d 天",remaining);
+-    else ui_text(row->remaining,"今天");
++    ui_text(row->type,yes(birthday,"lunar")?UI_L(567):UI_L(568));
++    if(remaining)ui_text_fmt(row->remaining,UI_L(569),remaining);
++    else ui_text(row->remaining,UI_L(474));
+@@ -117 +117 @@
+-    ui_text_fmt(calendar_title,"%d 年 %d 月",calendar_year,calendar_month);
++    ui_text_fmt(calendar_title,UI_L(570),calendar_year,calendar_month);
+@@ -130 +130 @@
+-        const char *note="";if(cal_lunar(serial,&ly,&lm,&ld,&leap))note=ld==1?calendar_month_names[lm-1]:calendar_day_names[ld-1];
++        const char *note="";if(cal_lunar(serial,&ly,&lm,&ld,&leap))note=ld==1?ui_locale_owned(calendar_month_names[lm-1]):ui_locale_owned(calendar_day_names[ld-1]);
+@@ -136 +136 @@
+-        ui_text(calendar_marks[i],birthday?"生":kind==1?"休":kind==2?"班":"");
++        ui_text(calendar_marks[i],birthday?UI_L(571):kind==1?UI_L(572):kind==2?UI_L(573):"");
+@@ -145 +145 @@
+-    const char *week[]={"星期一","星期二","星期三","星期四","星期五","星期六","星期日"};
++    const char *week[]={UI_L(139),UI_L(140),UI_L(141),UI_L(142),UI_L(143),UI_L(144),UI_L(138)};
+@@ -147 +147 @@
+-    ui_text_fmt(calendar_selected_title,"%d 年 %d 月",y,m);
++    ui_text_fmt(calendar_selected_title,UI_L(570),y,m);
+@@ -153,2 +153,2 @@
+-        ui_text_fmt(calendar_lunar_label,"农历%s%s%s",leap?"闰":"",calendar_month_names[lm-1],calendar_day_names[ld-1]);
+-    else ui_text(calendar_lunar_label,"农历待更新");
++        ui_text_fmt(calendar_lunar_label,UI_L(574),leap?UI_L(575):"",ui_locale_owned(calendar_month_names[lm-1]),ui_locale_owned(calendar_day_names[ld-1]));
++    else ui_text(calendar_lunar_label,UI_L(576));
+@@ -156,2 +156,2 @@
+-    const char *schedule=kind==1?"假期休息":kind==2?"调休补班":calendar_selected%7>=5?"周末":"工作日";
+-    if(!calendar_schedule(y))schedule="放假安排待更新";
++    const char *schedule=kind==1?UI_L(577):kind==2?UI_L(555):calendar_selected%7>=5?UI_L(578):UI_L(579);
++    if(!calendar_schedule(y))schedule=UI_L(580);
+@@ -160 +160 @@
+-    char day_note[256];snprintf(day_note,sizeof(day_note),"%s%s%s%s%s",holiday[0]?holiday:festival,(holiday[0]||festival[0])?" · ":"",schedule,term[0]?"\n节气 · ":"",term);
++    char day_note[256];snprintf(day_note,sizeof(day_note),"%s%s%s%s%s",holiday[0]?holiday:festival,(holiday[0]||festival[0])?" · ":"",schedule,term[0]?UI_L(581):"",term);
+@@ -162 +162 @@
+-        size_t at=strlen(day_note);snprintf(day_note+at,sizeof(day_note)-at,"\n%s的生日",text(b,"name"));
++        size_t at=strlen(day_note);snprintf(day_note+at,sizeof(day_note)-at,UI_L(582),text(b,"name"));
+@@ -189 +189 @@
+-    ui_text(calendar_upcoming_caption,shown_count?"近期生日":"下个节气");
++    ui_text(calendar_upcoming_caption,shown_count?UI_L(583):UI_L(584));
+@@ -202,2 +202,2 @@
+-            ui_text_fmt(calendar_solar_date,"%d 月 %d 日",tm,td);
+-            ui_text_fmt(lv_obj_get_child(calendar_solar_countdown,0),"还有 %d 天",next-calendar_selected);
++            ui_text_fmt(calendar_solar_date,UI_L(433),tm,td);
++            ui_text_fmt(lv_obj_get_child(calendar_solar_countdown,0),UI_L(569),next-calendar_selected);
+@@ -205 +205 @@
+-            ui_text(calendar_solar_name,"节气待同步");
++            ui_text(calendar_solar_name,UI_L(585));
+@@ -231 +231 @@
+-    if(nearest) {if(!delta)ui_text_fmt(home_holiday,"今天 · %s的生日",text(nearest,"name"));else ui_text_fmt(home_holiday,"%s的生日 · 还有 %d 天",text(nearest,"name"),delta);tint(home_holiday,PLAN_GOLD);}
++    if(nearest) {if(!delta)ui_text_fmt(home_holiday,UI_L(586),text(nearest,"name"));else ui_text_fmt(home_holiday,UI_L(587),text(nearest,"name"),delta);tint(home_holiday,PLAN_GOLD);}
+@@ -237 +237 @@
+-        ui_text(banner,"生日提醒 · 点击查看日历");
++        ui_text(banner,UI_L(588));
+@@ -242 +242 @@
+-    calendar_title=label(grid,"日历",8,0,400,false);ui_text_font(calendar_title,&tab5_font_30,0);
++    calendar_title=label(grid,UI_L(11),8,0,400,false);ui_text_font(calendar_title,&tab5_font_30,0);
+@@ -244 +244 @@
+-    lv_obj_t *today=button(grid,"今天",588,0,112,calendar_move,0);
++    lv_obj_t *today=button(grid,UI_L(474),588,0,112,calendar_move,0);
+@@ -247 +247 @@
+-    const char *week[]={"一","二","三","四","五","六","日"};
++    const char *week[]={UI_L(467),UI_L(468),UI_L(469),UI_L(470),UI_L(471),UI_L(472),UI_L(466)};
+@@ -258 +258 @@
+-    lv_obj_t *today_chip_text=label(calendar_today_chip,"今天",0,0,59,false);
++    lv_obj_t *today_chip_text=label(calendar_today_chip,UI_L(474),0,0,59,false);
+@@ -266 +266 @@
+-    calendar_lunar_label=muted(detail,"农历",148,82,174);
++    calendar_lunar_label=muted(detail,UI_L(567),148,82,174);
+--- a/firmware/main/ui_claude_companion.h
++++ b/firmware/main/ui_claude_companion.h
+@@ -74 +74 @@
+-    return value==CODEX_COMPANION_STOPPED?"暂无活动":codex_companion_label(value);
++    return value==CODEX_COMPANION_STOPPED?UI_L(589):locale_companion_label(value);
+--- a/firmware/main/ui_claude_reader.h
++++ b/firmware/main/ui_claude_reader.h
+@@ -40,2 +40,2 @@
+-    if(claude_remote_start(claude_reader_binding,page<0?"":claude_reader_revision,page))ui_text(claude_reader_status,"正在读取公开回复…");
+-    else ui_text(claude_reader_status,"读取尚未开始，请检查连接后重试");
++    if(claude_remote_start(claude_reader_binding,page<0?"":claude_reader_revision,page))ui_text(claude_reader_status,UI_L(598));
++    else ui_text(claude_reader_status,UI_L(599));
+@@ -53,2 +53,2 @@
+-    lv_obj_t *back=button(claude_reader_layer,"返回",32,24,128,claude_reader_close,0);lv_obj_set_height(back,64);
+-    claude_reader_title=label(claude_reader_layer,"Claude 会话",184,24,1048,false);lv_obj_set_height(claude_reader_title,76);
++    lv_obj_t *back=button(claude_reader_layer,UI_L(295),32,24,128,claude_reader_close,0);lv_obj_set_height(back,64);
++    claude_reader_title=label(claude_reader_layer,UI_L(600),184,24,1048,false);lv_obj_set_height(claude_reader_title,76);
+@@ -65,3 +65,3 @@
+-    claude_reader_previous=button(claude_reader_layer,"上一页",48,624,180,claude_reader_navigate,-1);
+-    claude_reader_latest=button(claude_reader_layer,"最新 / 重试",252,624,200,claude_reader_navigate,0);
+-    claude_reader_next=button(claude_reader_layer,"下一页",476,624,180,claude_reader_navigate,1);
++    claude_reader_previous=button(claude_reader_layer,UI_L(299),48,624,180,claude_reader_navigate,-1);
++    claude_reader_latest=button(claude_reader_layer,UI_L(601),252,624,200,claude_reader_navigate,0);
++    claude_reader_next=button(claude_reader_layer,UI_L(300),476,624,180,claude_reader_navigate,1);
+@@ -92,3 +92,3 @@
+-        claude_reader_clear();ui_text(claude_reader_title,"云端会话");
+-        ui_text(claude_reader_status,"只读 · 云端进展暂不可用");
+-        ui_text(claude_reader_empty,same_host?"等待电脑提供云端进展，或返回总览后重试":"电脑连接已变化，请返回总览重新打开");
++        claude_reader_clear();ui_text(claude_reader_title,UI_L(602));
++        ui_text(claude_reader_status,UI_L(603));
++        ui_text(claude_reader_empty,same_host?UI_L(604):UI_L(605));
+@@ -100 +100 @@
+-    if(!claude_reader_display){ui_text(claude_reader_empty,"暂时无法显示进展，请返回后重试");visible(claude_reader_empty,true);visible(claude_reader_body,false);return;}
++    if(!claude_reader_display){ui_text(claude_reader_empty,UI_L(606));visible(claude_reader_empty,true);visible(claude_reader_body,false);return;}
+@@ -105 +105 @@
+-    ui_text_fmt(claude_reader_title,"Codex 云端 · %s",text(cloud,"title"));
++    ui_text_fmt(claude_reader_title,UI_L(607),text(cloud,"title"));
+@@ -107,4 +107,4 @@
+-    ui_text(claude_reader_status,!strcmp(state,"pending")?"只读 · 云端处理中 · 最近公开进展":
+-        !strcmp(state,"completed")?"只读 · 云端已完成 · 最近公开进展":
+-        !strcmp(state,"error")?"只读 · 云端异常 · 最近公开进展":"只读 · 状态待更新 · 最近公开进展");
+-    ui_text(claude_reader_empty,"暂未收到可读进展；处理中不代表没有工作，请稍后查看");
++    ui_text(claude_reader_status,!strcmp(state,"pending")?UI_L(608):
++        !strcmp(state,"completed")?UI_L(609):
++        !strcmp(state,"error")?UI_L(610):UI_L(611));
++    ui_text(claude_reader_empty,UI_L(612));
+@@ -112 +112 @@
+-    ui_text(claude_reader_count,"只读 · 约 30 秒更新");
++    ui_text(claude_reader_count,UI_L(613));
+@@ -130,2 +130,2 @@
+-        claude_remote_cancel();claude_reader_clear();ui_text(claude_reader_empty,"电脑已停止提供会话数据，请返回总览");
+-        visible(claude_reader_empty,true);visible(claude_reader_body,false);ui_text(claude_reader_status,"会话连接已变化");
++        claude_remote_cancel();claude_reader_clear();ui_text(claude_reader_empty,UI_L(614));
++        visible(claude_reader_empty,true);visible(claude_reader_body,false);ui_text(claude_reader_status,UI_L(615));
+@@ -141 +141 @@
+-    if(v->busy){ui_text(claude_reader_status,"正在读取公开回复…");return;}
++    if(v->busy){ui_text(claude_reader_status,UI_L(598));return;}
+@@ -144,2 +144,2 @@
+-            claude_reader_clear();visible(claude_reader_empty,true);visible(claude_reader_body,false);ui_text(claude_reader_empty,"电脑已停止提供会话数据");
+-            ui_text(claude_reader_status,"会话数据已停用，请返回总览");
++            claude_reader_clear();visible(claude_reader_empty,true);visible(claude_reader_body,false);ui_text(claude_reader_empty,UI_L(616));
++            ui_text(claude_reader_status,UI_L(617));
+@@ -149 +149 @@
+-        ui_text(claude_reader_status,changed?"会话已变化，请返回总览重新打开":v->status==409?"回复已更新，请点最新 / 重试":"读取未完成，请检查连接后重试");
++        ui_text(claude_reader_status,changed?UI_L(618):v->status==409?UI_L(619):UI_L(620));
+@@ -158,3 +158,3 @@
+-    ui_text(claude_reader_empty,v->text[0]?"":v->has_earlier?"较早内容未载入，当前范围暂无公开文字":"此会话暂无公开回复");
+-    ui_text(claude_reader_status,v->has_earlier?"只读 · 已显示最近公开回复，较早内容已省略":symbols?"只读 · 部分表情以文字标记显示":"只读 · Claude 公开回复");
+-    ui_text_fmt(claude_reader_count,"第 %d / %d 页",v->page+1,v->total);lv_obj_scroll_to_y(claude_reader_scroll,0,LV_ANIM_OFF);
++    ui_text(claude_reader_empty,v->text[0]?"":v->has_earlier?UI_L(621):UI_L(622));
++    ui_text(claude_reader_status,v->has_earlier?UI_L(623):symbols?UI_L(624):UI_L(625));
++    ui_text_fmt(claude_reader_count,UI_L(626),v->page+1,v->total);lv_obj_scroll_to_y(claude_reader_scroll,0,LV_ANIM_OFF);
+--- a/firmware/main/ui_clock_countdown.h
++++ b/firmware/main/ui_clock_countdown.h
+@@ -21 +21 @@
+-    const char *states[]={"","","已暂停","时间到"};
++    const char *states[]={"","",UI_L(148),UI_L(627)};
+@@ -24 +24 @@
+-    ui_text(lv_obj_get_child(timer_action_button,0),clock_countdown.phase==COUNTDOWN_RUNNING?"暂停":clock_countdown.phase==COUNTDOWN_PAUSED?"继续":clock_countdown.phase==COUNTDOWN_DONE?"再来一次":"开始");
++    ui_text(lv_obj_get_child(timer_action_button,0),clock_countdown.phase==COUNTDOWN_RUNNING?UI_L(628):clock_countdown.phase==COUNTDOWN_PAUSED?UI_L(629):clock_countdown.phase==COUNTDOWN_DONE?UI_L(630):UI_L(449));
+@@ -67 +67 @@
+-    const char *labels[]={"时钟","倒计时"};
++    const char *labels[]={UI_L(7),UI_L(631)};
+@@ -111,2 +111,2 @@
+-    muted(timer_setup,"设置时长",32,26,832);
+-    const char *units[]={"时","分","秒"};
++    muted(timer_setup,UI_L(632),32,26,832);
++    const char *units[]={UI_L(633),UI_L(634),UI_L(635)};
+@@ -122 +122 @@
+-    int minutes[]={5,15,25};for(int i=0;i<3;i++){char s[32];snprintf(s,sizeof(s),"%d 分钟",minutes[i]);timer_presets[i]=button(timer_setup,s,32+i*288,302,256,timer_preset,minutes[i]);}
++    int minutes[]={5,15,25};for(int i=0;i<3;i++){char s[32];snprintf(s,sizeof(s),UI_L(636),minutes[i]);timer_presets[i]=button(timer_setup,s,32+i*288,302,256,timer_preset,minutes[i]);}
+@@ -124,2 +124,2 @@
+-    timer_reset_button=button(timer_controls,"重置",292,0,240,timer_reset_clicked,0);
+-    timer_action_button=button(timer_controls,"开始",432,0,288,timer_action,0);
++    timer_reset_button=button(timer_controls,UI_L(637),292,0,240,timer_reset_clicked,0);
++    timer_action_button=button(timer_controls,UI_L(449),432,0,288,timer_action,0);
+--- a/firmware/main/ui_clock_faces.h
++++ b/firmware/main/ui_clock_faces.h
+@@ -5 +5 @@
+-    "经典圆盘","纯数字","轨道圆盘","奶油刻度","方形表盘","昼夜环","几何玩色","星轨","液晶时光"};
++    UI_K(638),UI_K(639),UI_K(640),UI_K(641),UI_K(642),UI_K(643),UI_K(644),UI_K(645),UI_K(646)};
+@@ -115,3 +115,3 @@
+-    const char *suffix=next.mode==CLOCK_SOLAR_DEFAULT?" · 默认":next.cached?" · 缓存":"";
+-    if(next.mode==CLOCK_SOLAR_DAY||next.mode==CLOCK_SOLAR_NIGHT) {ui_text_fmt(clock_solar_times[0],"%s · 日出 --:--",next.mode==CLOCK_SOLAR_DAY?"极昼":"极夜");ui_text(clock_solar_times[1],"日落 --:--");}
+-    else {ui_text_fmt(clock_solar_times[0],"日出 %02d:%02d%s",next.rise/60,next.rise%60,suffix);ui_text_fmt(clock_solar_times[1],"日落 %02d:%02d",next.set/60,next.set%60);}
++    const char *suffix=next.mode==CLOCK_SOLAR_DEFAULT?UI_L(647):next.cached?UI_L(648):"";
++    if(next.mode==CLOCK_SOLAR_DAY||next.mode==CLOCK_SOLAR_NIGHT) {ui_text_fmt(clock_solar_times[0],UI_L(649),next.mode==CLOCK_SOLAR_DAY?UI_L(650):UI_L(651));ui_text(clock_solar_times[1],UI_L(652));}
++    else {ui_text_fmt(clock_solar_times[0],UI_L(653),next.rise/60,next.rise%60,suffix);ui_text_fmt(clock_solar_times[1],UI_L(654),next.set/60,next.set%60);}
+@@ -287 +287 @@
+-    if(!ui_clock_style_save(style)) {clock_style_error=true;if(clock_picker_hint)ui_text(clock_picker_hint,"保存失败，请重试");return false;}
++    if(!ui_clock_style_save(style)) {clock_style_error=true;if(clock_picker_hint)ui_text(clock_picker_hint,UI_L(15));return false;}
+@@ -329,2 +329,2 @@
+-    lv_obj_t *title=label(clock_picker,"选择表盘",64,28,700,false);ui_text_font(title,&tab5_font_30,0);
+-    lv_obj_t *back=button(clock_picker,"返回",1056,12,160,clock_picker_close,0);lv_obj_set_height(back,56);lv_obj_center(lv_obj_get_child(back,0));
++    lv_obj_t *title=label(clock_picker,UI_L(655),64,28,700,false);ui_text_font(title,&tab5_font_30,0);
++    lv_obj_t *back=button(clock_picker,UI_L(295),1056,12,160,clock_picker_close,0);lv_obj_set_height(back,56);lv_obj_center(lv_obj_get_child(back,0));
+@@ -334 +334 @@
+-        clock_thumbnails[i]=clock_thumbnail(b,i);lv_obj_t *name=label(b,clock_style_names[i],130,49,230,false);
++        clock_thumbnails[i]=clock_thumbnail(b,i);lv_obj_t *name=label(b,ui_locale_owned(clock_style_names[i]),130,49,230,false);
+@@ -363 +363 @@
+-        lv_obj_set_pos(clock_controls,digital?355:566,digital?452:426);ui_text(clock_name,clock_style_names[clock_style]);lv_obj_align(clock_name,LV_ALIGN_CENTER,-10,0);
++        lv_obj_set_pos(clock_controls,digital?355:566,digital?452:426);ui_text(clock_name,ui_locale_owned(clock_style_names[clock_style]));lv_obj_align(clock_name,LV_ALIGN_CENTER,-10,0);
+--- a/firmware/main/ui_codex_companion.h
++++ b/firmware/main/ui_codex_companion.h
+@@ -65 +65 @@
+-    companion_saver_fallback=label(companion_saver_layer,"萌宠资源暂不可用",180,536,920,false);
++    companion_saver_fallback=label(companion_saver_layer,UI_L(656),180,536,920,false);
+--- a/firmware/main/ui_computer.h
++++ b/firmware/main/ui_computer.h
+@@ -98 +98 @@
+-    else {ui_text(computer_status,"操作未开始，请稍后重试");computer_message_until=esp_timer_get_time()/1000+3500;}
++    else {ui_text(computer_status,UI_L(657));computer_message_until=esp_timer_get_time()/1000+3500;}
+@@ -102 +102 @@
+-        if(host_unlock_remote_link()==LINK_NONE&&unlock_remote_wifi_only()&&num(item(shown,"connectionHealth"),"wifiUnlockVersion")!=1)computer_notice("请先在电脑设置 Wi-Fi 一键解锁");
++        if(host_unlock_remote_link()==LINK_NONE&&unlock_remote_wifi_only()&&num(item(shown,"connectionHealth"),"wifiUnlockVersion")!=1)computer_notice(UI_L(658));
+@@ -112 +112 @@
+-    if(!same){computer_pending_click.active=false;computer_notice("连接或页面已变化，操作未发送");return;}
++    if(!same){computer_pending_click.active=false;computer_notice(UI_L(659));return;}
+@@ -118 +118 @@
+-            computer_notice("播放状态已变化，操作未发送");return;
++            computer_notice(UI_L(660));return;
+@@ -124 +124 @@
+-        computer_notice("电脑状态未确认或已变化，操作未发送");return;
++        computer_notice(UI_L(661));return;
+@@ -141 +141 @@
+-        }else computer_notice("操作正在进行，请稍候");
++        }else computer_notice(UI_L(662));
+@@ -155 +155 @@
+-        }else computer_notice("操作正在进行，请稍候");
++        }else computer_notice(UI_L(662));
+@@ -175 +175 @@
+-    if(computer_host){char id[33],name[TRUSTED_HOST_NAME];device_host_identity(id,name);ui_text_fmt(computer_host,"当前电脑：%s",name[0]?name:"尚未配对");}
++    if(computer_host){char id[33],name[TRUSTED_HOST_NAME];device_host_identity(id,name);ui_text_fmt(computer_host,UI_L(663),name[0]?name:UI_L(664));}
+@@ -193 +193 @@
+-    ui_text(lv_obj_get_child(computer_lock,0),locked?(can_unlock?"解锁":"已锁屏"):"锁屏");
++    ui_text(lv_obj_get_child(computer_lock,0),locked?(can_unlock?UI_L(665):UI_L(666)):UI_L(667));
+@@ -197,4 +197,4 @@
+-    ui_text(lv_obj_get_child(computer_mute,0),computer_view->muted?"取消静音":"静音");
+-    const char *status=!computer_connected()?"连接电脑后即可使用":!computer_supported()?"请更新 Windows 桥接以使用电脑控制":computer_view->ready&&!usable?"正在读取电脑状态…":!computer_view->ready&&computer_view->busy?"正在读取电脑状态…":computer_view->message[0]?computer_view->message:computer_view->ready?"电脑已连接":"正在读取电脑状态…";
+-    if(computer_pending_click.active&&!computer_pending_click.media)status=computer_pending_click.unlock?"正在读取状态，随后解锁…":"正在读取状态，随后锁屏…";
+-    else if(computer_view->busy&&!computer_view->reading)status="操作正在进行，请稍候";
++    ui_text(lv_obj_get_child(computer_mute,0),computer_view->muted?UI_L(668):UI_L(669));
++    const char *status=!computer_connected()?UI_L(670):!computer_supported()?UI_L(671):computer_view->ready&&!usable?UI_L(672):!computer_view->ready&&computer_view->busy?UI_L(672):computer_view->message[0]?computer_view->message:computer_view->ready?UI_L(673):UI_L(672);
++    if(computer_pending_click.active&&!computer_pending_click.media)status=computer_pending_click.unlock?UI_L(674):UI_L(675);
++    else if(computer_view->busy&&!computer_view->reading)status=UI_L(662);
+@@ -203 +203 @@
+-    if(usable&&computer_view->lock_known){snprintf(lock_status,sizeof(lock_status),"%s · %s",status,computer_view->locked?"已锁屏":"未锁屏");status=lock_status;}
++    if(usable&&computer_view->lock_known){snprintf(lock_status,sizeof(lock_status),"%s · %s",status,computer_view->locked?UI_L(666):UI_L(676));status=lock_status;}
+@@ -206 +206 @@
+-        ui_text(lv_obj_get_child(computer_launch[i],0),i<computer_view->count?computer_view->launchers[i].name:"未设置");
++        ui_text(lv_obj_get_child(computer_launch[i],0),i<computer_view->count?computer_view->launchers[i].name:UI_L(677));
+@@ -224 +224 @@
+-    ui_text(computer_launch_hint,computer_view->count?"点击打开电脑上的软件或文件夹":"在电脑的设备菜单中打开“电脑控制”，添加常用入口");
++    ui_text(computer_launch_hint,computer_view->count?UI_L(678):UI_L(679));
+@@ -231,3 +231,3 @@
+-        const char *hint=!computer_connected()?"连接电脑后可控制播放":!computer_supported()?"更新 Windows 桥接以控制播放":!computer_view->ready?"正在读取播放状态":!computer_view->media_available?"当前播放器不支持控制":"";
+-        if(computer_pending_click.active&&computer_pending_click.media)hint="正在读取播放状态，随后执行…";
+-        else if(computer_view->busy&&!computer_view->reading)hint="正在处理播放操作…";
++        const char *hint=!computer_connected()?UI_L(680):!computer_supported()?UI_L(681):!computer_view->ready?UI_L(682):!computer_view->media_available?UI_L(683):"";
++        if(computer_pending_click.active&&computer_pending_click.media)hint=UI_L(684);
++        else if(computer_view->busy&&!computer_view->reading)hint=UI_L(685);
+@@ -282,3 +282,3 @@
+-    if(!computer_view||!computer_launch_pixels){muted(parent,"内存不足，请重启设备后重试",0,0,1220);return;}
+-    computer_status=muted(parent,"连接电脑后即可使用",0,0,690);lv_label_set_long_mode(computer_status,LV_LABEL_LONG_DOT);
+-    computer_host=muted(parent,"当前电脑：尚未配对",720,0,500);lv_label_set_long_mode(computer_host,LV_LABEL_LONG_DOT);lv_obj_set_style_text_align(computer_host,LV_TEXT_ALIGN_RIGHT,0);
++    if(!computer_view||!computer_launch_pixels){muted(parent,UI_L(686),0,0,1220);return;}
++    computer_status=muted(parent,UI_L(670),0,0,690);lv_label_set_long_mode(computer_status,LV_LABEL_LONG_DOT);
++    computer_host=muted(parent,UI_L(687),720,0,500);lv_label_set_long_mode(computer_host,LV_LABEL_LONG_DOT);lv_obj_set_style_text_align(computer_host,LV_TEXT_ALIGN_RIGHT,0);
+@@ -286 +286 @@
+-    label(audio,"电脑音量",28,26,300,false);
++    label(audio,UI_L(688),28,26,300,false);
+@@ -299,2 +299,2 @@
+-    computer_mute=button(audio,"静音",738,96,168,computer_click,0);lv_obj_set_height(computer_mute,72);lv_obj_center(lv_obj_get_child(computer_mute,0));
+-    computer_lock=button(parent,"锁屏",958,48,262,computer_click,1);lv_obj_set_height(computer_lock,200);
++    computer_mute=button(audio,UI_L(669),738,96,168,computer_click,0);lv_obj_set_height(computer_mute,72);lv_obj_center(lv_obj_get_child(computer_mute,0));
++    computer_lock=button(parent,UI_L(667),958,48,262,computer_click,1);lv_obj_set_height(computer_lock,200);
+@@ -306 +306 @@
+-    lv_obj_t *launch=card(parent,0,272,1220,244);label(launch,"快捷启动",24,18,1100,false);
++    lv_obj_t *launch=card(parent,0,272,1220,244);label(launch,UI_L(689),24,18,1100,false);
+@@ -308 +308 @@
+-    for(int i=0;i<4;i++){computer_launch[i]=button(launch,"未设置",24+i*298,122,278,computer_click,10+i);lv_obj_set_height(computer_launch[i],88);lv_obj_t *caption=lv_obj_get_child(computer_launch[i],0);lv_obj_set_width(caption,246);lv_label_set_long_mode(caption,LV_LABEL_LONG_DOT);lv_obj_set_style_text_align(caption,LV_TEXT_ALIGN_CENTER,0);lv_obj_center(caption);
++    for(int i=0;i<4;i++){computer_launch[i]=button(launch,UI_L(677),24+i*298,122,278,computer_click,10+i);lv_obj_set_height(computer_launch[i],88);lv_obj_t *caption=lv_obj_get_child(computer_launch[i],0);lv_obj_set_width(caption,246);lv_label_set_long_mode(caption,LV_LABEL_LONG_DOT);lv_obj_set_style_text_align(caption,LV_TEXT_ALIGN_CENTER,0);lv_obj_center(caption);
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -60 +60 @@
+-static const char *home_provider_names[]={"Claude","Codex","百炼","Kimi","MiniMax","DeepSeek","智谱","阶跃","百度","小米","火山方舟"};
++static const char *home_provider_names[]={"Claude","Codex",UI_K(690),"Kimi","MiniMax","DeepSeek",UI_K(691),UI_K(692),UI_K(693),UI_K(694),UI_K(695)};
+@@ -214 +214 @@
+-    model_state[1]=label(task,"等待数据",32,HOME_TASK_META_Y,300,false);
++    model_state[1]=label(task,UI_L(696),32,HOME_TASK_META_Y,300,false);
+@@ -220 +220 @@
+-    home_task_title=label(task,"等待电脑上的任务",8,78,706,false);
++    home_task_title=label(task,UI_L(697),8,78,706,false);
+@@ -224 +224 @@
+-        home_system_captions[i]=muted(task,i?"内存占用":"CPU 占用",8+i*364,72,330);
++        home_system_captions[i]=muted(task,i?UI_L(275):UI_L(276),8+i*364,72,330);
+@@ -231 +231 @@
+-    lv_obj_t *go=home_task_action=button(task,"继续 Codex 任务",8,HOME_TASK_ACTION_Y,706,workbench_go,-3);
++    lv_obj_t *go=home_task_action=button(task,UI_L(698),8,HOME_TASK_ACTION_Y,706,workbench_go,-3);
+@@ -235 +235 @@
+-    home_date=muted(date,"等待日期",HOME_CARD_LEFT,-2,254);
++    home_date=muted(date,UI_L(699),HOME_CARD_LEFT,-2,254);
+@@ -248 +248 @@
+-    const char *week_names[]={"一","二","三","四","五","六","日"};
++    const char *week_names[]={UI_L(467),UI_L(468),UI_L(469),UI_L(470),UI_L(471),UI_L(472),UI_L(466)};
+@@ -271,2 +271,2 @@
+-    home_temperature=home_weather_metric_create(weather,1,"温度","°C",false);
+-    home_humidity=home_weather_metric_create(weather,44,"湿度","%",true);
++    home_temperature=home_weather_metric_create(weather,1,UI_L(700),"°C",false);
++    home_humidity=home_weather_metric_create(weather,44,UI_L(701),"%",true);
+@@ -276 +276 @@
+-    home_weather=muted(weather,"等待天气",HOME_CARD_LEFT,weather_footer_y,HOME_CARD_CONTENT);
++    home_weather=muted(weather,UI_L(702),HOME_CARD_LEFT,weather_footer_y,HOME_CARD_CONTENT);
+@@ -288 +288 @@
+-        home_brand_labels[i]=label(c,i==0?"Codex":i==1?"DeepSeek":"智谱",0,0,162,false);
++        home_brand_labels[i]=label(c,i==0?"Codex":i==1?"DeepSeek":UI_L(691),0,0,162,false);
+@@ -295 +295 @@
+-        home_captions[i]=muted(c,"额度待同步",0,0,210);
++        home_captions[i]=muted(c,UI_L(703),0,0,210);
+@@ -402 +402 @@
+-        ui_text(home_brand_labels[i],id<0?"模型额度":home_provider_names[id]);
++        ui_text(home_brand_labels[i],id<0?UI_L(1):ui_locale_owned(home_provider_names[id]));
+@@ -411 +411 @@
+-            const char *caption=yes(q,"stale")?"缓存余额":"余额";
++            const char *caption=yes(q,"stale")?UI_L(704):UI_L(705);
+@@ -432 +432 @@
+-            bool inline_remaining=overview_value_suffix(i,main,&tab5_font_32,codex_week?"剩余":NULL,
++            bool inline_remaining=overview_value_suffix(i,main,&tab5_font_32,codex_week?UI_L(706):NULL,
+@@ -435,3 +435,3 @@
+-            const char *caption=!known?(id==10?"额度采集待接入":"额度待同步"):codex_week?
+-                (inline_remaining?"周额度":"周额度剩余"):!strcmp(key,"weekly")?"本周已用":!strcmp(key,"primary")?"短周期已用":"套餐已用";
+-            ui_text_fmt(home_captions[i],"%s%s",caption,known&&yes(q,"stale")?" · 缓存":"");
++            const char *caption=!known?(id==10?UI_L(707):UI_L(703)):codex_week?
++                (inline_remaining?UI_L(708):UI_L(709)):!strcmp(key,"weekly")?UI_L(710):!strcmp(key,"primary")?UI_L(711):UI_L(712);
++            ui_text_fmt(home_captions[i],"%s%s",caption,known&&yes(q,"stale")?UI_L(648):"");
+@@ -440 +440 @@
+-        if(id<0){snprintf(main,sizeof(main),"--");ui_text(home_captions[i],"在电脑端授权后显示");}
++        if(id<0){snprintf(main,sizeof(main),"--");ui_text(home_captions[i],UI_L(713));}
+@@ -514,2 +514,2 @@
+-    quota_empty=label(usage,"该模型尚未提供额度数据",10,80,690,false);
+-    const char *titles[]={"5 小时已使用","本周已使用","套餐周期已使用"};
++    quota_empty=label(usage,UI_L(714),10,80,690,false);
++    const char *titles[]={UI_L(715),UI_L(716),UI_L(717)};
+@@ -548,2 +548,2 @@
+-    quota_reset_title=muted(resets,"额度重置",6,4,400);
+-    quota_resets=label(resets,"等待重置时间",6,52,400,false);
++    quota_reset_title=muted(resets,UI_L(718),6,4,400);
++    quota_resets=label(resets,UI_L(719),6,52,400,false);
+@@ -556 +556 @@
+-    label(credits,"重置卡",6,4,250,false);
++    label(credits,UI_L(720),6,4,250,false);
+@@ -569 +569 @@
+-    trend_title=label(trend,"Codex 每日用量",6,0,530,false);
++    trend_title=label(trend,UI_L(721),6,0,530,false);
+@@ -586 +586 @@
+-        label(money,i?"已使用金额":"可用余额",10,14,400,false);
++        label(money,i?UI_L(722):UI_L(723),10,14,400,false);
+@@ -609 +609 @@
+-        ui_text(quota_weekly_remaining,"等待重置同步");return;
++        ui_text(quota_weekly_remaining,UI_L(724));return;
+@@ -618 +618 @@
+-    ui_text(quota_weekly_remaining,"距重置");
++    ui_text(quota_weekly_remaining,UI_L(725));
+@@ -630,6 +630,6 @@
+-        if(hours==(int)hours)snprintf(primary_caption,sizeof(primary_caption),"%.0f 小时",hours);
+-        else snprintf(primary_caption,sizeof(primary_caption),"%.0f 分钟",primary_window->valuedouble/60);
+-    } else snprintf(primary_caption,sizeof(primary_caption),"5 小时");
+-    ui_text_fmt(quota_rows[0],"%s已使用",primary_caption);
+-    ui_text(quota_rows[1],selected_quota==1?"周额度已使用":"本周已使用");
+-    ui_text(quota_empty,selected_quota==10?"火山方舟额度采集待接入":"该模型尚未提供额度数据");
++        if(hours==(int)hours)snprintf(primary_caption,sizeof(primary_caption),UI_L(726),hours);
++        else snprintf(primary_caption,sizeof(primary_caption),UI_L(727),primary_window->valuedouble/60);
++    } else snprintf(primary_caption,sizeof(primary_caption),UI_L(728));
++    ui_text_fmt(quota_rows[0],UI_L(729),primary_caption);
++    ui_text(quota_rows[1],selected_quota==1?UI_L(730):UI_L(716));
++    ui_text(quota_empty,selected_quota==10?UI_L(731):UI_L(714));
+@@ -647 +647 @@
+-        ui_text(quota_status,yes(q,"stale")?"缓存":"");
++        ui_text(quota_status,yes(q,"stale")?UI_L(732):"");
+@@ -654 +654 @@
+-            ui_text(payg_notes[i],known?(i?"账户累计消费":"当前可用金额"):"当前数据源未提供");
++            ui_text(payg_notes[i],known?(i?UI_L(733):UI_L(734)):UI_L(735));
+@@ -658 +658 @@
+-    ui_text(quota_status,yes(q,"stale")?"缓存":"");
++    ui_text(quota_status,yes(q,"stale")?UI_L(732):"");
+@@ -696 +696 @@
+-            const char *window=i==0?primary_caption:i==1?"周额度":"套餐额度";
++            const char *window=i==0?primary_caption:i==1?UI_L(708):UI_L(736);
+@@ -703 +703 @@
+-    ui_text(quota_reset_title,"额度重置");
++    ui_text(quota_reset_title,UI_L(718));
+@@ -707,3 +707,3 @@
+-        snprintf(resets+used,sizeof(resets)-used,"%s到期日 · %s",used?"\n":"",strcmp(expiry,"--")?expiry:"未提供");
+-    }
+-    ui_text(quota_resets,resets[0]?resets:"未提供重置时间");
++        snprintf(resets+used,sizeof(resets)-used,UI_L(737),used?"\n":"",strcmp(expiry,"--")?expiry:UI_L(738));
++    }
++    ui_text(quota_resets,resets[0]?resets:UI_L(739));
+@@ -724 +724 @@
+-    if(has_count||dates)ui_text_fmt(credit_count,"%d 张",credits);
++    if(has_count||dates)ui_text_fmt(credit_count,UI_L(740),credits);
+@@ -751 +751 @@
+-            const char *raw=cJSON_IsString(date)?date->valuestring:"到期时间未知";
++            const char *raw=cJSON_IsString(date)?date->valuestring:UI_L(741);
+@@ -756,2 +756,2 @@
+-            if(credits>dates)ui_text_fmt(expiry,"%d 张到期时间未知",credits-dates);
+-            else ui_text(expiry,has_count?"暂无可用重置卡":"未提供重置卡信息");
++            if(credits>dates)ui_text_fmt(expiry,UI_L(742),credits-dates);
++            else ui_text(expiry,has_count?UI_L(743):UI_L(744));
+@@ -762 +762 @@
+-    ui_text(trend_title,codex?"近7日 · 周额度使用（百分比）":"每日用量");
++    ui_text(trend_title,codex?UI_L(745):UI_L(746));
+@@ -776 +776 @@
+-    ui_text(trend_note,"暂未支持此模型的每日统计");
++    ui_text(trend_note,UI_L(747));
+--- a/firmware/main/ui_date_countdown.h
++++ b/firmware/main/ui_date_countdown.h
+@@ -82,2 +82,2 @@
+-    if(count>10){ui_text_fmt(date_feedback,"已保留完整内容，请删减 %u 个字后保存",count-10);tint(date_feedback,AMBER);}
+-    else if(e){ui_text(date_feedback,"编辑完成后请保存");tint(date_feedback,MUTED);}
++    if(count>10){ui_text_fmt(date_feedback,UI_L(748),count-10);tint(date_feedback,AMBER);}
++    else if(e){ui_text(date_feedback,UI_L(749));tint(date_feedback,MUTED);}
+@@ -89 +89 @@
+-        lv_textarea_set_insert_replace(date_title_input,"");ui_text(date_feedback,"名称最多 10 个字，请缩短后输入");tint(date_feedback,AMBER);
++        lv_textarea_set_insert_replace(date_title_input,"");ui_text(date_feedback,UI_L(750));tint(date_feedback,AMBER);
+@@ -97 +97,2 @@
+-    lv_obj_set_height(lv_obj_get_parent(date_settings_row),selected?536:456);
++    if(display_language_row)lv_obj_set_y(display_language_row,selected?560:480);
++    lv_obj_set_height(lv_obj_get_parent(date_settings_row),selected?646:566);
+@@ -104 +105 @@
+-    ui_text(date_saver_title,date_countdown.version?date_countdown.title:"日期倒计时");
++    ui_text(date_saver_title,date_countdown.version?date_countdown.title:UI_L(331));
+@@ -110 +111 @@
+-        ui_text(date_saver_days,"");ui_text(date_saver_note,date_countdown.version?"等待同步日期":"请先设置目标日期");
++        ui_text(date_saver_days,"");ui_text(date_saver_note,date_countdown.version?UI_L(751):UI_L(752));
+@@ -114,2 +115,2 @@
+-    ui_text_fmt(date_saver_days,"%d",days<0?-days:days);ui_text(date_saver_note,days>0?"还有":days==0?"就是今天":"已过去");
+-    ui_text_fmt(date_saver_target,"%04u 年 %u 月 %u 日",date_countdown.year,date_countdown.month,date_countdown.day);
++    ui_text_fmt(date_saver_days,"%d",days<0?-days:days);ui_text(date_saver_note,days>0?UI_L(753):days==0?UI_L(754):UI_L(755));
++    ui_text_fmt(date_saver_target,UI_L(756),date_countdown.year,date_countdown.month,date_countdown.day);
+@@ -146 +147 @@
+-    if(tab5_ime_pending_for(date_ime)[0]){ui_text(date_feedback,"名称最多 10 个字，请先删除部分内容");return;}
++    if(tab5_ime_pending_for(date_ime)[0]){ui_text(date_feedback,UI_L(757));return;}
+@@ -149,2 +150,2 @@
+-    if(!title[0]||strlen(title)>=sizeof(next.title)||lv_text_get_encoded_length(title)>10){ui_text(date_feedback,"请输入事件名称，最多 10 个字");return;}
+-    if(!countdown_date_valid(next.year,next.month,next.day)){ui_text(date_feedback,"日期无效，请检查月份和天数");return;}
++    if(!title[0]||strlen(title)>=sizeof(next.title)||lv_text_get_encoded_length(title)>10){ui_text(date_feedback,UI_L(758));return;}
++    if(!countdown_date_valid(next.year,next.month,next.day)){ui_text(date_feedback,UI_L(759));return;}
+@@ -152 +153 @@
+-    if(!ui_date_countdown_save(&next)){ui_text(date_feedback,"保存失败，请重试");return;}
++    if(!ui_date_countdown_save(&next)){ui_text(date_feedback,UI_L(15));return;}
+@@ -158 +159 @@
+-        value.day=saver_has_time?saver_local_time.tm_mday:1;snprintf(value.title,sizeof(value.title),"重要日子");}
++        value.day=saver_has_time?saver_local_time.tm_mday:1;snprintf(value.title,sizeof(value.title),UI_L(760));}
+@@ -160 +161 @@
+-    date_edit=value;ui_text_fmt(date_selected_label,"%04u 年 %u 月 %u 日",value.year,value.month,value.day);date_title_changed(NULL);visible(date_picker,false);
++    date_edit=value;ui_text_fmt(date_selected_label,UI_L(756),value.year,value.month,value.day);date_title_changed(NULL);visible(date_picker,false);
+@@ -166 +167 @@
+-    date_saver_title=label(date_saver_layer,"日期倒计时",80,256,500,false);
++    date_saver_title=label(date_saver_layer,UI_L(331),80,256,500,false);
+@@ -168 +169 @@
+-    date_saver_note=label(date_saver_layer,"请先设置目标日期",680,174,500,false);
++    date_saver_note=label(date_saver_layer,UI_L(752),680,174,500,false);
+@@ -170 +171 @@
+-    date_saver_unit=label(date_saver_layer,"天",1120,400,70,false);
++    date_saver_unit=label(date_saver_layer,UI_L(761),1120,400,70,false);
+@@ -179,2 +180,2 @@
+-    lv_obj_t *title=label(date_editor,"日期倒计时",96,21,700,false);ui_text_font(title,&tab5_font_30,0);
+-    muted(date_editor,"设置事件名称与目标日期",96,96,900);
++    lv_obj_t *title=label(date_editor,UI_L(331),96,21,700,false);ui_text_font(title,&tab5_font_30,0);
++    muted(date_editor,UI_L(762),96,96,900);
+@@ -183 +184 @@
+-    muted(date_form,"事件名称",32,24,560);date_title_count=muted(date_form,"0 / 10",656,24,112);
++    muted(date_form,UI_L(763),32,24,560);date_title_count=muted(date_form,"0 / 10",656,24,112);
+@@ -201 +202 @@
+-    date_target_fields=shape(date_form,32,196,736,144,SURFACE,0);muted(date_target_fields,"目标日期",0,0,736);
++    date_target_fields=shape(date_form,32,196,736,144,SURFACE,0);muted(date_target_fields,UI_L(764),0,0,736);
+@@ -213 +214 @@
+-    date_editor_save_button=button(date_footer,"保存",576,0,224,date_editor_save,0);lv_obj_set_height(date_editor_save_button,56);lv_obj_center(lv_obj_get_child(date_editor_save_button,0));
++    date_editor_save_button=button(date_footer,UI_L(394),576,0,224,date_editor_save,0);lv_obj_set_height(date_editor_save_button,56);lv_obj_center(lv_obj_get_child(date_editor_save_button,0));
+@@ -216 +217 @@
+-    date_editor_voice_switch=button(date_footer,"改用 TAB5",80,0,260,date_editor_voice_action,3);visible(date_editor_voice_switch,false);
++    date_editor_voice_switch=button(date_footer,UI_L(293),80,0,260,date_editor_voice_action,3);visible(date_editor_voice_switch,false);
+--- a/firmware/main/ui_date_picker.h
++++ b/firmware/main/ui_date_picker.h
+@@ -17 +17 @@
+-    ui_text_fmt(date_picker_selection,"%04u 年 %u 月 %u 日",date_picker_draft.year,date_picker_draft.month,date_picker_draft.day);
++    ui_text_fmt(date_picker_selection,UI_L(756),date_picker_draft.year,date_picker_draft.month,date_picker_draft.day);
+@@ -33 +33 @@
+-    ui_text_fmt(date_selected_label,"%04u 年 %u 月 %u 日",date_edit.year,date_edit.month,date_edit.day);visible(date_picker,false);
++    ui_text_fmt(date_selected_label,UI_L(756),date_edit.year,date_edit.month,date_edit.day);visible(date_picker,false);
+@@ -41 +41 @@
+-    workbench_back_button(date_picker,date_header_clicked);lv_obj_t *title=label(date_picker,"选择目标日期",96,21,800,false);ui_text_font(title,&tab5_font_30,0);
++    workbench_back_button(date_picker,date_header_clicked);lv_obj_t *title=label(date_picker,UI_L(765),96,21,800,false);ui_text_font(title,&tab5_font_30,0);
+@@ -45 +45 @@
+-    date_picker_month=dropdown(panel,"1 月\n2 月\n3 月\n4 月\n5 月\n6 月\n7 月\n8 月\n9 月\n10 月\n11 月\n12 月",432,16,184,0,date_picker_change,0);
++    date_picker_month=dropdown(panel,UI_L(766),432,16,184,0,date_picker_change,0);
+@@ -49 +49 @@
+-    const char *week[]={"日","一","二","三","四","五","六"};
++    const char *week[]={UI_L(466),UI_L(467),UI_L(468),UI_L(469),UI_L(470),UI_L(471),UI_L(472)};
+@@ -53 +53 @@
+-    lv_obj_t *ok=button(date_picker,"确定日期",832,616,224,date_picker_confirm,0);ui_bg_color(ok,lv_color_hex(BLUE),0);tint(lv_obj_get_child(ok,0),0x173642);
++    lv_obj_t *ok=button(date_picker,UI_L(767),832,616,224,date_picker_confirm,0);ui_bg_color(ok,lv_color_hex(BLUE),0);tint(lv_obj_get_child(ok,0),0x173642);
+--- a/firmware/main/ui_date_voice.h
++++ b/firmware/main/ui_date_voice.h
+@@ -23,2 +23,2 @@
+-    voice_remote_state *voice=&ui_voice_work->date_action;voice_remote_get(voice);if(voice->busy){ui_text(date_feedback,"语音正在使用，请稍后重试");return;}
+-    tab5_ime_finish_for(date_ime);if(tab5_ime_pending_for(date_ime)[0]){ui_text(date_feedback,"请先完成名称输入");return;}
++    voice_remote_state *voice=&ui_voice_work->date_action;voice_remote_get(voice);if(voice->busy){ui_text(date_feedback,UI_L(477));return;}
++    tab5_ime_finish_for(date_ime);if(tab5_ime_pending_for(date_ime)[0]){ui_text(date_feedback,UI_L(478));return;}
+@@ -26,2 +26,2 @@
+-    if(age<0||age>6000||!session[0]||!strcmp(session,"--")){ui_text(date_feedback,"语音识别需连接电脑；离线可使用键盘输入");return;}
+-    const char *base=lv_textarea_get_text(date_title_input);if(strlen(base)>96){ui_text(date_feedback,"请先缩短当前名称，再继续录音");return;}
++    if(age<0||age>6000||!session[0]||!strcmp(session,"--")){ui_text(date_feedback,UI_L(479));return;}
++    const char *base=lv_textarea_get_text(date_title_input);if(strlen(base)>96){ui_text(date_feedback,UI_L(768));return;}
+@@ -29 +29 @@
+-    if(!voice_remote_start_tab5(DATE_VOICE_OWNER,session,(int64_t)num(shown,"epochMilliseconds")+age)){ui_text(date_feedback,"语音未启动，请检查连接和电脑语音设置");return;}
++    if(!voice_remote_start_tab5(DATE_VOICE_OWNER,session,(int64_t)num(shown,"epochMilliseconds")+age)){ui_text(date_feedback,UI_L(480));return;}
+@@ -34 +34 @@
+-    date_voice_lock_keys(date_keyboard,true);date_voice_lock_keys(date_ime,true);lv_obj_add_state(date_title_input,LV_STATE_DISABLED);lv_obj_add_state(date_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(date_editor_save_button,0),MUTED);visible(date_editor_voice_cancel,true);lv_obj_add_state(date_editor_voice_button,LV_STATE_DISABLED);ui_bg_color(date_editor_voice_button,lv_color_hex(0x534C39),0);tint(date_feedback,AMBER);ui_text(date_feedback,"正在准备，请稍候…");
++    date_voice_lock_keys(date_keyboard,true);date_voice_lock_keys(date_ime,true);lv_obj_add_state(date_title_input,LV_STATE_DISABLED);lv_obj_add_state(date_editor_save_button,LV_STATE_DISABLED);tint(lv_obj_get_child(date_editor_save_button,0),MUTED);visible(date_editor_voice_cancel,true);lv_obj_add_state(date_editor_voice_button,LV_STATE_DISABLED);ui_bg_color(date_editor_voice_button,lv_color_hex(0x534C39),0);tint(date_feedback,AMBER);ui_text(date_feedback,UI_L(112));
+@@ -49,6 +49,6 @@
+-            const char *source=voice->source_name[0]?voice->source_name:!strcmp(voice->source,"dji")?"大疆":"TAB5 内置麦克风";
+-            ui_text_fmt(date_feedback,voice->silent?"未检测到声音  %02d:%02d\n%s":"可以说话了  %02d:%02d\n%s",seconds/60,seconds%60,source);
+-        } else if(date_voice_switching)ui_text(date_feedback,"正在切换 TAB5 内置麦克风…");
+-        else if(!strcmp(voice->phase,"draining"))ui_text(date_feedback,"正在结束收音…");
+-        else if(!strcmp(voice->phase,"recognizing"))ui_text(date_feedback,"正在识别，请稍候…");
+-        else ui_text(date_feedback,voice->message[0]?voice->message:"正在准备，请稍候…");
++            const char *source=voice->source_name[0]?voice->source_name:!strcmp(voice->source,"dji")?UI_L(481):UI_L(117);
++            ui_text_fmt(date_feedback,voice->silent?UI_L(118):UI_L(119),seconds/60,seconds%60,source);
++        } else if(date_voice_switching)ui_text(date_feedback,UI_L(482));
++        else if(!strcmp(voice->phase,"draining"))ui_text(date_feedback,UI_L(120));
++        else if(!strcmp(voice->phase,"recognizing"))ui_text(date_feedback,UI_L(121));
++        else ui_text(date_feedback,voice->message[0]?voice->message:UI_L(112));
+@@ -67 +67 @@
+-        if(lv_text_get_encoded_length(joined)<=10)ui_text(date_feedback,"已填入名称，请检查后保存");
++        if(lv_text_get_encoded_length(joined)<=10)ui_text(date_feedback,UI_L(484));
+@@ -70 +70 @@
+-    ui_text(date_feedback,date_voice_cancelled||!strcmp(voice->phase,"cancelled")?"已取消，原名称已保留":owner&&voice->message[0]?voice->message:"语音会话已变化，原名称已保留");
++    ui_text(date_feedback,date_voice_cancelled||!strcmp(voice->phase,"cancelled")?UI_L(487):owner&&voice->message[0]?voice->message:UI_L(488));
+--- a/firmware/main/ui_gallery_reader.h
++++ b/firmware/main/ui_gallery_reader.h
+@@ -9 +9 @@
+-    snprintf(saved,size,"%s",value);lv_label_set_text(label,value);
++    snprintf(saved,size,"%s",value);locale_label_text(label,value);
+@@ -96,2 +96,2 @@
+-    if(gallery_reading_chapter==2&&!copy[0])ui_text(gallery_reader_body,"这幅作品的原文尚未核实。");
+-    else if(gallery_reading_chapter==2&&gallery_reading->explanation[0])ui_text_fmt(gallery_reader_body,"%s\n\n说明\n%s",copy,gallery_reading->explanation);
++    if(gallery_reading_chapter==2&&!copy[0])ui_text(gallery_reader_body,UI_L(769));
++    else if(gallery_reading_chapter==2&&gallery_reading->explanation[0])ui_text_fmt(gallery_reader_body,UI_L(770),copy,gallery_reading->explanation);
+@@ -253 +253 @@
+-    gallery_details_button=gallery_quiet_button(gallery_controls,"作品详情",1080,650,180,gallery_details_clicked,0);
++    gallery_details_button=gallery_quiet_button(gallery_controls,UI_L(771),1080,650,180,gallery_details_clicked,0);
+@@ -260 +260 @@
+-    const char *chapters[]={"简介","欣赏提示","原文"};
++    const char *chapters[]={UI_L(772),UI_L(773),UI_L(774)};
+@@ -272,2 +272,2 @@
+-    gallery_reader_back=gallery_quiet_button(gallery_reader,"返回作品",1054,642,176,gallery_reader_action,3);
+-    gallery_text_previous=gallery_quiet_button(gallery_reader,"上一段",50,642,128,gallery_reader_action,4);
++    gallery_reader_back=gallery_quiet_button(gallery_reader,UI_L(775),1054,642,176,gallery_reader_action,3);
++    gallery_text_previous=gallery_quiet_button(gallery_reader,UI_L(776),50,642,128,gallery_reader_action,4);
+@@ -275 +275 @@
+-    gallery_text_next=gallery_quiet_button(gallery_reader,"下一段",310,642,128,gallery_reader_action,5);
++    gallery_text_next=gallery_quiet_button(gallery_reader,UI_L(777),310,642,128,gallery_reader_action,5);
+--- a/firmware/main/ui_gallery_saver.h
++++ b/firmware/main/ui_gallery_saver.h
+@@ -28,3 +28,3 @@
+-    if(!preview_gallery_storage_enabled){snprintf(out,size,"使用设备缓存");return;}
+-    if(preview_gallery_guide_delta){snprintf(out,size,"书法详情更新 420/585");return;}
+-    snprintf(out,size,"%s · 名画 123/1765 · 书法 88/929",preview_gallery_low_memory?"等待可用内存":"正在保存");
++    if(!preview_gallery_storage_enabled){snprintf(out,size,UI_L(130));return;}
++    if(preview_gallery_guide_delta){snprintf(out,size,UI_L(778));return;}
++    snprintf(out,size,UI_L(779),preview_gallery_low_memory?UI_L(780):UI_L(781));
+@@ -151 +151 @@
+-    ui_text(gallery_hint,pack==1?(category?"请在电脑端安装书法图库":"请在电脑端安装名画图库"):pack==2?"图库文件不完整，请在电脑端重新导入":decode==GALLERY_DECODE_NO_MEMORY?"图片解码内存不足，稍后自动重试":decode==GALLERY_DECODE_FAILED?"图片解码失败，稍后自动重试":!gallery_request_ready()?"正在同步当天作品…":"等待电脑同步图片");
++    ui_text(gallery_hint,pack==1?(category?UI_L(782):UI_L(783)):pack==2?UI_L(784):decode==GALLERY_DECODE_NO_MEMORY?UI_L(785):decode==GALLERY_DECODE_FAILED?UI_L(786):!gallery_request_ready()?UI_L(787):UI_L(788));
+@@ -313 +313 @@
+-    gallery_hint=label(gallery_layer,"等待电脑同步图片",0,336,1280,false);lv_obj_set_style_text_align(gallery_hint,LV_TEXT_ALIGN_CENTER,0);
++    gallery_hint=label(gallery_layer,UI_L(788),0,336,1280,false);lv_obj_set_style_text_align(gallery_hint,LV_TEXT_ALIGN_CENTER,0);
+--- a/firmware/main/ui_markets.h
++++ b/firmware/main/ui_markets.h
+@@ -3 +3 @@
+-static const char *market_names[]={"美股","港股","A 股"};
++static const char *market_names[]={UI_K(789),UI_K(790),UI_K(791)};
+@@ -16 +16 @@
+-    stocks=muted(p,"自选行情",4,0,1208);
++    stocks=muted(p,UI_L(792),4,0,1208);
+@@ -18 +18 @@
+-        market_titles[m]=label(p,market_names[m],m*414+12,42,366,false);
++        market_titles[m]=label(p,ui_locale_owned(market_names[m]),m*414+12,42,366,false);
+@@ -23 +23 @@
+-        market_empty[m]=muted(market_columns[m],"暂无自选",14,32,360);
++        market_empty[m]=muted(market_columns[m],UI_L(793),14,32,360);
+@@ -38 +38 @@
+-    market_scroll_hint=muted(p,"列表可上滑查看",12,484,1170);
++    market_scroll_hint=muted(p,UI_L(794),12,484,1170);
+@@ -59 +59 @@
+-        ui_text(market_titles[m],market_names[m]);
++        ui_text(market_titles[m],ui_locale_owned(market_names[m]));
+@@ -66,2 +66,2 @@
+-    if(unknown)ui_text_fmt(stocks,"%d 项未识别市场，检查电脑自选代码",unknown);
+-    else ui_text(stocks,!total?"等待电脑行情数据":yes(s,"stale")?"自选行情 · 缓存":"自选行情");
++    if(unknown)ui_text_fmt(stocks,UI_L(795),unknown);
++    else ui_text(stocks,!total?UI_L(796):yes(s,"stale")?UI_L(797):UI_L(792));
+--- a/firmware/main/ui_monthly_saver.h
++++ b/firmware/main/ui_monthly_saver.h
+@@ -30,12 +30,12 @@
+-    {0xDCE9F5,0x173B68,"一月","新岁初启，万事可期。"},
+-    {0xF4DFE3,0x812D4C,"二月","灯火可亲，春意渐近。"},
+-    {0xE4E8CF,0x455629,"三月","草木萌动，好日生长。"},
+-    {0xD9EAE6,0x265C55,"四月","雨生百谷，春色正浓。"},
+-    {0xDEEBCE,0x37572B,"五月","风过新绿，万物向荣。"},
+-    {0xD4E9EE,0x245664,"六月","昼长夏至，日子从容。"},
+-    {0xF6E5B5,0x7C4C14,"七月","盛夏有声，心有清凉。"},
+-    {0xEBDFF2,0x68477D,"八月","晚风轻拂，暑意渐收。"},
+-    {0xDAE2F3,0x344E83,"九月","清风明月，秋意入怀。"},
+-    {0xE8DFF0,0x62427C,"十月","岁时有序，日子有光。"},
+-    {0xE1E6DC,0x4B5B45,"十一月","山色渐静，日子渐暖。"},
+-    {0xDCE7EF,0x34566E,"十二月","岁末将至，静候新章。"}
++    {0xDCE9F5,0x173B68,UI_K(1089),"新岁初启，万事可期。"},
++    {0xF4DFE3,0x812D4C,UI_K(1090),"灯火可亲，春意渐近。"},
++    {0xE4E8CF,0x455629,UI_K(1091),"草木萌动，好日生长。"},
++    {0xD9EAE6,0x265C55,UI_K(1092),"雨生百谷，春色正浓。"},
++    {0xDEEBCE,0x37572B,UI_K(1093),"风过新绿，万物向荣。"},
++    {0xD4E9EE,0x245664,UI_K(1094),"昼长夏至，日子从容。"},
++    {0xF6E5B5,0x7C4C14,UI_K(1095),"盛夏有声，心有清凉。"},
++    {0xEBDFF2,0x68477D,UI_K(1096),"晚风轻拂，暑意渐收。"},
++    {0xDAE2F3,0x344E83,UI_K(1097),"清风明月，秋意入怀。"},
++    {0xE8DFF0,0x62427C,UI_K(1098),"岁时有序，日子有光。"},
++    {0xE1E6DC,0x4B5B45,UI_K(1099),"山色渐静，日子渐暖。"},
++    {0xDCE7EF,0x34566E,UI_K(1100),"岁末将至，静候新章。"}
+@@ -113 +113 @@
+-    ui_text_fmt(monthly_year,"%d 年",y);ui_text(monthly_title,t->name);
++    ui_text_fmt(monthly_year,UI_L(813),y);ui_text(monthly_title,t->name);
+@@ -140 +140 @@
+-        ui_text(monthly_marks[i],kind==1?"休":kind==2?"班":"");tint(monthly_marks[i],kind==1?t->ink:0x68727B);
++        ui_text(monthly_marks[i],kind==1?UI_L(572):kind==2?UI_L(573):"");tint(monthly_marks[i],kind==1?t->ink:0x68727B);
+@@ -161 +161 @@
+-    ui_text(monthly_status,!has_schedule&&!has_terms?"放假、节气待更新":!has_schedule?"放假安排待更新":!has_terms?"节气日期待更新":"");
++    ui_text(monthly_status,!has_schedule&&!has_terms?UI_L(814):!has_schedule?UI_L(580):!has_terms?UI_L(815):"");
+@@ -175 +175 @@
+-        monthly_lines[i]=monthly_label(monthly_cover,i?"":"等\n待\n校\n时",220-i*47,132,36,&tab5_calendar_verse_24,0x302F29);
++        monthly_lines[i]=monthly_label(monthly_cover,i?"":UI_L(816),220-i*47,132,36,&tab5_calendar_verse_24,0x302F29);
+@@ -186 +186 @@
+-        monthly_week[i]=monthly_label(monthly_layer,(const char*[]){"一","二","三","四","五","六","日"}[i],444+i*112,140,112,&tab5_saver_text_24,0x68727B);
++        monthly_week[i]=monthly_label(monthly_layer,(const char*[]){UI_L(467),UI_L(468),UI_L(469),UI_L(470),UI_L(471),UI_L(472),UI_L(466)}[i],444+i*112,140,112,&tab5_saver_text_24,0x68727B);
+@@ -205 +205 @@
+-        char name[16];snprintf(name,sizeof(name),"%d月",i+1);
++        char name[16];snprintf(name,sizeof(name),UI_L(817),i+1);
+--- a/firmware/main/ui_photos.h
++++ b/firmware/main/ui_photos.h
+@@ -52 +52 @@
+-    ui_text(lv_obj_get_child(camera_use,0),busy?"添加中…":"添加照片");
++    ui_text(lv_obj_get_child(camera_use,0),busy?UI_L(818):UI_L(404));
+@@ -91 +91 @@
+-        ui_text(photo_note,"照片已保留，电脑就绪后再点添加");return;
++        ui_text(photo_note,UI_L(819));return;
+@@ -96 +96 @@
+-    if(!data||age<0||age>6000||!strcmp(session,"--")){ui_text(photo_note,"电脑连接未就绪，照片已保留");return;}
++    if(!data||age<0||age>6000||!strcmp(session,"--")){ui_text(photo_note,UI_L(820));return;}
+@@ -98,3 +98,3 @@
+-    if(!codex_remote_upload(photo_task,session,(int64_t)num(shown,"epochMilliseconds")+age,photo_id,data,size)){ui_text(photo_note,"电脑正在同步，请稍后点添加");return;}
+-    photo_step=3;ui_text(photo_note,"正在添加照片…");lv_obj_add_state(photo_confirm,LV_STATE_DISABLED);lv_obj_add_state(photo_close_button,LV_STATE_DISABLED);
+-    if(photo_camera_processing)ui_text(lv_obj_get_child(camera_use,0),"添加中…");
++    if(!codex_remote_upload(photo_task,session,(int64_t)num(shown,"epochMilliseconds")+age,photo_id,data,size)){ui_text(photo_note,UI_L(821));return;}
++    photo_step=3;ui_text(photo_note,UI_L(822));lv_obj_add_state(photo_confirm,LV_STATE_DISABLED);lv_obj_add_state(photo_close_button,LV_STATE_DISABLED);
++    if(photo_camera_processing)ui_text(lv_obj_get_child(camera_use,0),UI_L(818));
+@@ -104,2 +104,2 @@
+-    if(!photo_visible_listing){ui_text(photo_note,"目录内存不足，请稍后重试");return;}
+-    if(!photo_list_directory(path,page)){ui_text(photo_note,"目录尚未读取完成，请稍后重试");return;}
++    if(!photo_visible_listing){ui_text(photo_note,UI_L(823));return;}
++    if(!photo_list_directory(path,page)){ui_text(photo_note,UI_L(824));return;}
+@@ -110 +110 @@
+-    ui_text(photo_note,"正在读取存储卡…");
++    ui_text(photo_note,UI_L(825));
+@@ -120,2 +120,2 @@
+-        ui_text(photo_title,"图片预览");ui_text(photo_note,"正在读取图片…");
+-    }else ui_text(photo_note,"无法打开图片，请重试");
++        ui_text(photo_title,UI_L(826));ui_text(photo_note,UI_L(827));
++    }else ui_text(photo_note,UI_L(828));
+@@ -143 +143 @@
+-    ui_text(camera_hint,"正在添加照片…");visible(camera_hint,true);
++    ui_text(camera_hint,UI_L(822));visible(camera_hint,true);
+@@ -149 +149 @@
+-    ui_text(photo_title,"添加照片");ui_text(photo_note,"正在添加照片…");
++    ui_text(photo_title,UI_L(404));ui_text(photo_note,UI_L(822));
+@@ -159,2 +159,2 @@
+-    if(!d){ui_text(codex_receipt,"请先选择会话");return;}
+-    if(codex_waiting||codex_voice_waiting||codex_send_queued||d->request[0]){photo_open_pending=false;ui_text(codex_receipt,"请先完成发送或录音，再打开相机");return;}
++    if(!d){ui_text(codex_receipt,UI_L(98));return;}
++    if(codex_waiting||codex_voice_waiting||codex_send_queued||d->request[0]){photo_open_pending=false;ui_text(codex_receipt,UI_L(829));return;}
+@@ -162 +162 @@
+-    if(d->images[2][0]){ui_text(codex_receipt,"最多添加 3 张照片");return;}
++    if(d->images[2][0]){ui_text(codex_receipt,UI_L(830));return;}
+@@ -168 +168 @@
+-        ui_text(codex_receipt,"正在恢复当前草稿，请稍候…");return;
++        ui_text(codex_receipt,UI_L(831));return;
+@@ -171 +171 @@
+-    ui_text(codex_receipt,"正在打开摄像头…");
++    ui_text(codex_receipt,UI_L(152));
+@@ -179,2 +179,2 @@
+-        ui_text(camera_hint,"摄像头暂不可用，请稍后重试");
+-        ui_text(codex_receipt,"摄像头暂不可用，请稍后重试");
++        ui_text(camera_hint,UI_L(150));
++        ui_text(codex_receipt,UI_L(150));
+@@ -201 +201 @@
+-    codex_feedback_pinned=true;ui_text(codex_receipt,"已移除照片");
++    codex_feedback_pinned=true;ui_text(codex_receipt,UI_L(832));
+@@ -208 +208 @@
+-    if(!pixels){ui_text(codex_receipt,"照片附件已保留，本机预览已释放");return;}
++    if(!pixels){ui_text(codex_receipt,UI_L(833));return;}
+@@ -212 +212 @@
+-    ui_text(photo_title,"照片附件");ui_text(photo_note,"");visible(photo_window,true);lv_obj_move_foreground(photo_window);
++    ui_text(photo_title,UI_L(834));ui_text(photo_note,"");visible(photo_window,true);lv_obj_move_foreground(photo_window);
+@@ -230 +230 @@
+-                photo_camera_start_error=held==1?"无法启动照片处理，请重试":"照片显示同步未恢复，请重试";
++                photo_camera_start_error=held==1?UI_L(835):UI_L(836);
+@@ -235 +235 @@
+-        ui_text(lv_obj_get_child(photo_confirm,0),"重试");visible(photo_confirm,true);
++        ui_text(lv_obj_get_child(photo_confirm,0),UI_L(837));visible(photo_confirm,true);
+@@ -242 +242 @@
+-            char title[280];snprintf(title,sizeof(title),"%s%s",value->entries[i].folder?"[目录] ":"",value->entries[i].name);
++            char title[280];snprintf(title,sizeof(title),"%s%s",value->entries[i].folder?UI_L(838):"",value->entries[i].name);
+@@ -245,2 +245,2 @@
+-        if(!value->count)photo_rows[0]=muted(photo_files,"此目录没有 JPG 图片或文件夹",20,30,1000);
+-        ui_text_fmt(photo_note,value->error[0]?"%s":"%s · 第 %d 页",value->error[0]?value->error:photo_directory,value->page+1);
++        if(!value->count)photo_rows[0]=muted(photo_files,UI_L(839),20,30,1000);
++        ui_text_fmt(photo_note,value->error[0]?"%s":UI_L(840),value->error[0]?value->error:photo_directory,value->page+1);
+@@ -256 +256 @@
+-                ui_text(lv_obj_get_child(photo_confirm,0),"重试");
++                ui_text(lv_obj_get_child(photo_confirm,0),UI_L(837));
+@@ -264 +264 @@
+-        ui_text(lv_obj_get_child(photo_confirm,0),"添加附件");
++        ui_text(lv_obj_get_child(photo_confirm,0),UI_L(841));
+@@ -266 +266 @@
+-        photo_step=2;ui_text(photo_note,"确认后添加到当前消息");
++        photo_step=2;ui_text(photo_note,UI_L(842));
+@@ -275 +275 @@
+-        if(!d||slot==3){if(photo_camera_processing&&!photo_camera_return(true))return;photo_step=2;ui_text(photo_note,"附件空间不足，照片已保留");return;}
++        if(!d||slot==3){if(photo_camera_processing&&!photo_camera_return(true))return;photo_step=2;ui_text(photo_note,UI_L(843));return;}
+@@ -302 +302 @@
+-        ui_text_fmt(codex_receipt,"已添加 %d/3 张",slot+1);
++        ui_text_fmt(codex_receipt,UI_L(844),slot+1);
+@@ -314 +314 @@
+-        label(composer_photos[i],"照片",8,20,80,false);composer_thumbs[i]=lv_canvas_create(composer_photos[i]);lv_obj_set_pos(composer_thumbs[i],5,5);
++        label(composer_photos[i],UI_L(845),8,20,80,false);composer_thumbs[i]=lv_canvas_create(composer_photos[i]);lv_obj_set_pos(composer_thumbs[i],5,5);
+@@ -318,5 +318,5 @@
+-    photo_title=label(photo_window,"图片",0,2,550,false);
+-    photo_close_button=button(photo_window,"返回",1072,-8,140,photo_window_action,0);
+-    photo_up=button(photo_window,"上一级",590,-8,140,photo_window_action,2);
+-    photo_prev=button(photo_window,"上一页",748,-8,140,photo_window_action,3);
+-    photo_next=button(photo_window,"下一页",906,-8,140,photo_window_action,4);
++    photo_title=label(photo_window,UI_L(846),0,2,550,false);
++    photo_close_button=button(photo_window,UI_L(295),1072,-8,140,photo_window_action,0);
++    photo_up=button(photo_window,UI_L(847),590,-8,140,photo_window_action,2);
++    photo_prev=button(photo_window,UI_L(299),748,-8,140,photo_window_action,3);
++    photo_next=button(photo_window,UI_L(300),906,-8,140,photo_window_action,4);
+@@ -326 +326 @@
+-    photo_confirm=button(photo_window,"添加附件",1016,598,200,photo_window_action,1);
++    photo_confirm=button(photo_window,UI_L(841),1016,598,200,photo_window_action,1);
+--- a/firmware/main/ui_prefs.c
++++ b/firmware/main/ui_prefs.c
+@@ -199,0 +200,18 @@
++
++int ui_display_language_load(void) {
++    nvs_handle_t h;uint8_t language=0;
++    if(nvs_open("aibot_tab5",NVS_READONLY,&h)==ESP_OK) {
++        if(nvs_get_u8(h,"display_lang",&language)!=ESP_OK)language=0;
++        nvs_close(h);
++    }
++    return language<=1?language:0;
++}
++bool ui_display_language_save(int language) {
++    if(language<0||language>1)return false;
++    nvs_handle_t h;if(nvs_open("aibot_tab5",NVS_READWRITE,&h)!=ESP_OK)return false;
++    esp_err_t result=nvs_set_u8(h,"display_lang",(uint8_t)language);
++    if(result==ESP_OK)result=nvs_commit(h);
++    uint8_t actual=255;
++    if(result==ESP_OK)result=nvs_get_u8(h,"display_lang",&actual);
++    nvs_close(h);return result==ESP_OK&&actual==language;
++}
+--- a/firmware/main/ui_prefs.h
++++ b/firmware/main/ui_prefs.h
+@@ -68,0 +69,3 @@
++
++int ui_display_language_load(void);
++bool ui_display_language_save(int language);
+--- a/firmware/main/ui_quick_console.h
++++ b/firmware/main/ui_quick_console.h
+@@ -104 +104 @@
+-    ui_text(lv_obj_get_child(quick_voice_button,0),quick_ready||quick_sending?"发送":"豆包");
++    ui_text(lv_obj_get_child(quick_voice_button,0),quick_ready||quick_sending?UI_L(30):UI_L(848));
+@@ -111 +111 @@
+-    ui_text(lv_obj_get_child(quick_cancel_button,0),codex_voice_start_pending?"取消准备":quick_recording?"取消录音":quick_staged_once?"继续语音":"重试录音");
++    ui_text(lv_obj_get_child(quick_cancel_button,0),codex_voice_start_pending?UI_L(241):quick_recording?UI_L(849):quick_staged_once?UI_L(850):UI_L(851));
+@@ -118,2 +118,2 @@
+-    ui_text(quick_project,quick_count?quick_tasks[quick_index].folder:"最近会话");
+-    ui_text(quick_title,quick_count?quick_tasks[quick_index].title:"暂无会话，请先连接电脑 Codex");
++    ui_text(quick_project,quick_count?quick_tasks[quick_index].folder:UI_L(40));
++    ui_text(quick_title,quick_count?quick_tasks[quick_index].title:UI_L(852));
+@@ -166 +166 @@
+-    ui_text(quick_status,quick_staged_once?"点豆包继续语音，文字将追加到电脑草稿":"点豆包开始录音");quick_refresh();
++    ui_text(quick_status,quick_staged_once?UI_L(853):UI_L(854));quick_refresh();
+@@ -171 +171 @@
+-    if(!desktop_remote_open(request,quick_tasks[index].id)){ui_text(quick_status,"连接暂不可用，请稍后重试");return;}
++    if(!desktop_remote_open(request,quick_tasks[index].id)){ui_text(quick_status,UI_L(855));return;}
+@@ -175 +175 @@
+-    ui_text(quick_status,index==quick_index?"正在启动或打开 Codex…":"正在切换 Codex 会话…");quick_refresh();
++    ui_text(quick_status,index==quick_index?UI_L(856):UI_L(857));quick_refresh();
+@@ -196 +196 @@
+-            ui_text(quick_status,"正在结束收音，识别完成后填入输入框…");
++            ui_text(quick_status,UI_L(858));
+@@ -204 +204 @@
+-            ui_text(quick_status,"连接暂不可用，未触发发送；可重新录音");return;
++            ui_text(quick_status,UI_L(859));return;
+@@ -207,4 +207,4 @@
+-        ui_text(quick_status,"正在向语音回填的会话发送回车…");quick_refresh();return;
+-    }
+-    if(strcmp(quick_opened,quick_tasks[quick_index].id)){ui_text(quick_status,"请先点击 Codex，确认目标会话");return;}
+-    if(!quick_bind()){quick_failed=true;ui_text(quick_status,"本机草稿未保存，请先返回任务页处理");quick_refresh();return;}
++        ui_text(quick_status,UI_L(860));quick_refresh();return;
++    }
++    if(strcmp(quick_opened,quick_tasks[quick_index].id)){ui_text(quick_status,UI_L(861));return;}
++    if(!quick_bind()){quick_failed=true;ui_text(quick_status,UI_L(862));quick_refresh();return;}
+@@ -226 +226 @@
+-    quick_enable(quick_voice_button,false);ui_text(quick_status,"正在取消语音…");
++    quick_enable(quick_voice_button,false);ui_text(quick_status,UI_L(863));
+@@ -231,2 +231,2 @@
+-    if(!desktop_remote_clear(request,quick_opened)){ui_text(quick_status,"连接暂不可用，未触发清空");return;}
+-    quick_clearing=true;ui_text(quick_status,"正在清空输入框…");quick_refresh();
++    if(!desktop_remote_clear(request,quick_opened)){ui_text(quick_status,UI_L(864));return;}
++    quick_clearing=true;ui_text(quick_status,UI_L(865));quick_refresh();
+@@ -291,2 +291,2 @@
+-            ui_text(quick_status,confirmed&&result.draft_empty?"输入框为空，点豆包开始录音":
+-                !confirmed&&result.status==200?"未确认电脑会话同步，请重试 Codex":result.message);quick_refresh();
++            ui_text(quick_status,confirmed&&result.draft_empty?UI_L(866):
++                !confirmed&&result.status==200?UI_L(867):result.message);quick_refresh();
+@@ -299 +299 @@
+-            ui_text(quick_status,"语音会话已变化，未发送；可重新录音");quick_refresh();return;
++            ui_text(quick_status,UI_L(868));quick_refresh();return;
+@@ -304 +304 @@
+-        if(voice->busy&&quick_resetting)ui_text(quick_status,"正在取消语音…");
++        if(voice->busy&&quick_resetting)ui_text(quick_status,UI_L(863));
+@@ -306 +306 @@
+-            ui_text(quick_status,"正在结束收音，识别完成后填入输入框…");
++            ui_text(quick_status,UI_L(858));
+@@ -312 +312 @@
+-        ui_text(lv_obj_get_child(quick_voice_button,0),"豆包");
++        ui_text(lv_obj_get_child(quick_voice_button,0),UI_L(848));
+@@ -326 +326 @@
+-                ui_text(quick_status,quick_filling?"正在填入 Codex 输入框…":"连接暂不可用，识别文字已保留");
++                ui_text(quick_status,quick_filling?UI_L(869):UI_L(870));
+@@ -328 +328 @@
+-            else {quick_failed=true;if(voice->text[0])ui_text(quick_status,"识别文字已保留在预览，可重新录音");}
++            else {quick_failed=true;if(voice->text[0])ui_text(quick_status,UI_L(871));}
+@@ -340 +340 @@
+-                if(quick_staged_once&&result.appended)message="已追加，可继续语音补充；检查后点蓝色箭头发送";
++                if(quick_staged_once&&result.appended)message=UI_L(872);
+@@ -398 +398 @@
+-    lv_obj_t *quick_heading=label(quick_layer,"Codex 直达",94,21,260,false);
++    lv_obj_t *quick_heading=label(quick_layer,UI_L(873),94,21,260,false);
+@@ -412 +412 @@
+-    quick_voice_button=button(quick_layer,"豆包",680,246,480,quick_voice,0);
++    quick_voice_button=button(quick_layer,UI_L(848),680,246,480,quick_voice,0);
+@@ -445 +445 @@
+-    quick_clear_button=button(quick_layer,"长按清空",828,542,184,quick_clear,0);
++    quick_clear_button=button(quick_layer,UI_L(294),828,542,184,quick_clear,0);
+@@ -456 +456 @@
+-    quick_cancel_button=button(quick_layer,"取消录音",1036,542,184,quick_cancel,0);
++    quick_cancel_button=button(quick_layer,UI_L(849),1036,542,184,quick_cancel,0);
+--- a/firmware/main/ui_runtime_health.h
++++ b/firmware/main/ui_runtime_health.h
+@@ -60 +60 @@
+-    return health_bridge_fresh()?"监控数据已过期":"桥接连接已中断";
++    return health_bridge_fresh()?UI_L(874):UI_L(875);
+@@ -118,2 +118,2 @@
+-    ui_text(label,!strcmp(state,"ok")?"正常":!strcmp(state,"warning")?"变慢":!strcmp(state,"error")?"异常":
+-        !strcmp(state,"observing")?"观察中":!strcmp(state,"disabled")?"未启用":"待确认");tint(label,health_color(state));
++    ui_text(label,!strcmp(state,"ok")?UI_L(876):!strcmp(state,"warning")?UI_L(877):!strcmp(state,"error")?UI_L(878):
++        !strcmp(state,"observing")?UI_L(879):!strcmp(state,"disabled")?UI_L(880):UI_L(881));tint(label,health_color(state));
+@@ -129 +129 @@
+-    ui_text(health_trend_note,take?"最近 10 次":"等待采样");ui_text_fmt(health_trend_scale,"%ld ms",(long)maximum);
++    ui_text(health_trend_note,take?UI_L(882):UI_L(883));ui_text_fmt(health_trend_scale,"%ld ms",(long)maximum);
+@@ -144,2 +144,2 @@
+-        ui_text(health_vpn,h?(health_bridge_fresh()?"待更新":"已中断"):"待连接");tint(health_vpn,MUTED);
+-        ui_text(health_pac,"待确认");tint(health_pac,MUTED);
++        ui_text(health_vpn,h?(health_bridge_fresh()?UI_L(406):UI_L(884)):UI_L(885));tint(health_vpn,MUTED);
++        ui_text(health_pac,UI_L(881));tint(health_pac,MUTED);
+@@ -147 +147 @@
+-        tint(health_queue,MUTED);tint(health_disk,MUTED);ui_text(health_system_state,"待连接");tint(health_system_state,MUTED);
++        tint(health_queue,MUTED);tint(health_disk,MUTED);ui_text(health_system_state,UI_L(885));tint(health_system_state,MUTED);
+@@ -149 +149 @@
+-        ui_text(health_alarm_title,health_stale_title());tint(health_alarm_title,MUTED);ui_text(health_advice,health_bridge_fresh()?"等待监控数据更新":"检查桥接连接");tint(health_advice,MUTED);
++        ui_text(health_alarm_title,health_stale_title());tint(health_alarm_title,MUTED);ui_text(health_advice,health_bridge_fresh()?UI_L(886):UI_L(887));tint(health_advice,MUTED);
+@@ -169 +169 @@
+-    ui_text(health_system_state,bottleneck?"负载偏高":!system_known?"待确认":observing?"观察中":"正常");
++    ui_text(health_system_state,bottleneck?UI_L(888):!system_known?UI_L(881):observing?UI_L(879):UI_L(876));
+@@ -181 +181 @@
+-    ui_text(health_alarm_title,alert?text(alert,"title"):healthy?"运行正常":"等待检测确认");tint(health_alarm_title,alert?health_color(text(alert,"state")):healthy?GREEN:MUTED);
++    ui_text(health_alarm_title,alert?text(alert,"title"):healthy?UI_L(889):UI_L(890));tint(health_alarm_title,alert?health_color(text(alert,"state")):healthy?GREEN:MUTED);
+@@ -183 +183 @@
+-    if(alert)ui_text(health_advice,action);else ui_text_fmt(health_advice,"数据更新  %s",text(shown,"time"));tint(health_advice,MUTED);
++    if(alert)ui_text(health_advice,action);else ui_text_fmt(health_advice,UI_L(891),text(shown,"time"));tint(health_advice,MUTED);
+@@ -198 +198 @@
+-    (void)event;health_open=true;page(4);visible(health_layer,true);health_render();ui_text(workbench_title,"运行监控");
++    (void)event;health_open=true;page(4);visible(health_layer,true);health_render();ui_text(workbench_title,UI_L(16));
+@@ -201 +201 @@
+-    (void)event;health_open=false;visible(health_layer,false);visible(health_detail_layer,false);ui_text(workbench_title,"系统");
++    (void)event;health_open=false;visible(health_layer,false);visible(health_detail_layer,false);ui_text(workbench_title,UI_L(4));
+@@ -213 +213 @@
+-    const char *reason="检测待确认",*action="等待下一轮检测",*caption="检测结果";uint32_t color=MUTED;
++    const char *reason=UI_L(892),*action=UI_L(893),*caption=UI_L(894);uint32_t color=MUTED;
+@@ -216,3 +216,3 @@
+-        reason=health_stale_title();action=connected?"等待监控数据更新":"检查电脑桥接连接";
+-        snprintf(evidence,sizeof(evidence),"%s",connected?"桥接已连接，监控数据未更新":"未收到桥接的新数据");
+-        snprintf(suggestions,sizeof(suggestions),"%s",connected?"持续未更新时重启桥接程序":"确认桥接正在运行，并检查设备连接");
++        reason=health_stale_title();action=connected?UI_L(886):UI_L(895);
++        snprintf(evidence,sizeof(evidence),"%s",connected?UI_L(896):UI_L(897));
++        snprintf(suggestions,sizeof(suggestions),"%s",connected?UI_L(898):UI_L(899));
+@@ -220 +220 @@
+-        reason="监控已关闭";action="需要时启用运行监控";snprintf(evidence,sizeof(evidence),"当前未采集运行数据");
++        reason=UI_L(900);action=UI_L(901);snprintf(evidence,sizeof(evidence),UI_L(902));
+@@ -228 +228 @@
+-            caption="异常原因";reason=text(check,"summary");color=health_color(text(check,"state"));
++            caption=UI_L(903);reason=text(check,"summary");color=health_color(text(check,"state"));
+@@ -230 +230 @@
+-            action=local?"重启桥接程序":strstr(reason,"登录")?"检查登录状态":strstr(reason,"受限")||strstr(reason,"服务")?"稍后重试":"检查 VPN / PAC";
++            action=local?UI_L(904):strstr(ui_locale_original(reason),"登录")?UI_L(905):strstr(ui_locale_original(reason),"受限")||strstr(ui_locale_original(reason),"服务")?UI_L(906):UI_L(907);
+@@ -232,2 +232,2 @@
+-            snprintf(evidence,sizeof(evidence),"%s",strcmp(detail,"--")&&detail[0]?detail:local?"心跳或后台服务异常":"实际请求连续异常");
+-            snprintf(suggestions,sizeof(suggestions),local?"启动后等待监控恢复":"调整后等待实际连接恢复");
++            snprintf(evidence,sizeof(evidence),"%s",strcmp(detail,"--")&&detail[0]?detail:local?UI_L(908):UI_L(909));
++            snprintf(suggestions,sizeof(suggestions),local?UI_L(910):UI_L(911));
+@@ -235 +235 @@
+-            caption="异常原因";reason=text(alert,"title");color=health_color(text(alert,"state"));
++            caption=UI_L(903);reason=text(alert,"title");color=health_color(text(alert,"state"));
+@@ -238 +238 @@
+-            snprintf(suggestions,sizeof(suggestions),"等待实际连接恢复");
++            snprintf(suggestions,sizeof(suggestions),UI_L(912));
+@@ -240,4 +240,4 @@
+-            reason=focused==codex?"Codex 连接正常":"桥接运行正常";action="无需处理";color=GREEN;
+-            snprintf(evidence,sizeof(evidence),"%s",focused==codex?"最近实际连接已恢复":"桥接心跳正常");
+-            snprintf(suggestions,sizeof(suggestions),"后台继续监控");
+-        } else {reason="连接状态待确认";action="等待实际连接结果";snprintf(evidence,sizeof(evidence),"当前检测尚未确认");}
++            reason=focused==codex?UI_L(913):UI_L(914);action=UI_L(915);color=GREEN;
++            snprintf(evidence,sizeof(evidence),"%s",focused==codex?UI_L(916):UI_L(917));
++            snprintf(suggestions,sizeof(suggestions),UI_L(918));
++        } else {reason=UI_L(919);action=UI_L(920);snprintf(evidence,sizeof(evidence),UI_L(921));}
+@@ -250,3 +250,3 @@
+-            caption="异常原因";color=health_color(pac_state);
+-            reason=strstr(detail,"脚本服务不可用")?"PAC 脚本不可用":strstr(detail,"脚本选路失败")?"PAC 脚本选路失败":
+-                strstr(advice,"未按预期走代理")?"关键域名未走代理":"PAC 路径检测失败";
++            caption=UI_L(903);color=health_color(pac_state);
++            reason=strstr(detail,"脚本服务不可用")?UI_L(923):strstr(detail,"脚本选路失败")?UI_L(924):
++                strstr(advice,"未按预期走代理")?UI_L(925):UI_L(926);
+@@ -256,4 +256,4 @@
+-                snprintf(evidence,sizeof(evidence),"代理出口可响应 · %s",ms);
+-            } else snprintf(evidence,sizeof(evidence),"代理出口也需要检查");
+-            action=strstr(advice,"重启")?"重启 VPN 客户端":"检查 VPN 客户端";
+-            snprintf(suggestions,sizeof(suggestions),exit_ok?"等待下一轮检测\n仍异常时检查 PAC 规则":"复查节点和 PAC\n等待下一轮检测");
++                snprintf(evidence,sizeof(evidence),UI_L(927),ms);
++            } else snprintf(evidence,sizeof(evidence),UI_L(928));
++            action=strstr(advice,"重启")?UI_L(929):UI_L(930);
++            snprintf(suggestions,sizeof(suggestions),exit_ok?UI_L(931):UI_L(932));
+@@ -261 +261 @@
+-            caption="异常原因";color=health_color(vpn_state);
++            caption=UI_L(903);color=health_color(vpn_state);
+@@ -263 +263 @@
+-            reason=slow?"代理出口响应变慢":chat||assets?summary:target?"目标服务响应异常":"代理出口连接失败";
++            reason=slow?UI_L(933):chat||assets?summary:target?UI_L(934):UI_L(935);
+@@ -265,4 +265,4 @@
+-                char ms[24];health_number(vpn,"latencyMs",ms,sizeof(ms)," ms");snprintf(evidence,sizeof(evidence),"响应时间 %s",ms);
+-            } else snprintf(evidence,sizeof(evidence),"%s",chat?"资源服务仍可连接":assets?"ChatGPT 仍可连接":target?"部分检测目标未正常响应":"检测目标未正常响应");
+-            action=chat?"检查 ChatGPT 连接":assets?"检查资源服务连接":target?"检查对应服务":"检查或更换 VPN 节点";
+-            snprintf(suggestions,sizeof(suggestions),target?"稍后重试，等待下一轮检测":"调整后等待下一轮检测");
++                char ms[24];health_number(vpn,"latencyMs",ms,sizeof(ms)," ms");snprintf(evidence,sizeof(evidence),UI_L(936),ms);
++            } else snprintf(evidence,sizeof(evidence),"%s",chat?UI_L(937):assets?UI_L(938):target?UI_L(939):UI_L(940));
++            action=chat?UI_L(941):assets?UI_L(942):target?UI_L(943):UI_L(944);
++            snprintf(suggestions,sizeof(suggestions),target?UI_L(945):UI_L(946));
+@@ -270,3 +270,3 @@
+-            reason="未发现网络异常";action="无需处理";color=GREEN;
+-            char ms[24];health_number(vpn,"latencyMs",ms,sizeof(ms)," ms");snprintf(evidence,sizeof(evidence),"出口响应 %s",ms);
+-            snprintf(suggestions,sizeof(suggestions),"后台继续监控");
++            reason=UI_L(947);action=UI_L(915);color=GREEN;
++            char ms[24];health_number(vpn,"latencyMs",ms,sizeof(ms)," ms");snprintf(evidence,sizeof(evidence),UI_L(948),ms);
++            snprintf(suggestions,sizeof(suggestions),UI_L(918));
+@@ -274 +274 @@
+-            reason="网络检测已关闭";action="需要时启用网络检测";snprintf(evidence,sizeof(evidence),"当前未执行网络检测");
++            reason=UI_L(949);action=UI_L(950);snprintf(evidence,sizeof(evidence),UI_L(951));
+@@ -277 +277 @@
+-                reason="目标限制访问";action="稍后复查目标服务";
++                reason=UI_L(952);action=UI_L(953);
+@@ -279 +279 @@
+-            snprintf(evidence,sizeof(evidence),"当前检测尚未确认");
++            snprintf(evidence,sizeof(evidence),UI_L(921));
+@@ -286,2 +286,2 @@
+-            caption="异常原因";color=AMBER;
+-            reason=cpu_bad||queue_bad?"持续高负载":memory_bad?(strstr(text(memory,"summary"),"提交")?"内存提交量偏高":strstr(text(memory,"summary"),"换页")?"内存换页压力偏高":cJSON_IsNumber(item(p,"availableMemoryMb"))&&num(p,"availableMemoryMb")<512?"可用内存不足":"内存占用偏高"):"磁盘响应偏慢";
++            caption=UI_L(903);color=AMBER;
++            reason=cpu_bad||queue_bad?UI_L(954):memory_bad?(strstr(text(memory,"summary"),"提交")?UI_L(955):strstr(text(memory,"summary"),"换页")?UI_L(956):cJSON_IsNumber(item(p,"availableMemoryMb"))&&num(p,"availableMemoryMb")<512?UI_L(957):UI_L(958)):UI_L(959);
+@@ -295,3 +295,3 @@
+-                if(strstr(reason,"提交"))used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,"已提交 %.0f%% · 可用 %s\n",num(p,"commitPercent"),free_value);
+-                else if(strstr(reason,"换页"))used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,"内存换页偏多 · 磁盘 %s\n",disk_value);
+-                else used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,"内存 %s · 可用 %s\n",memory_value,free_value);
++                if(strstr(ui_locale_original(reason),"提交"))used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,UI_L(960),num(p,"commitPercent"),free_value);
++                else if(strstr(ui_locale_original(reason),"换页"))used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,UI_L(961),disk_value);
++                else used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,UI_L(962),memory_value,free_value);
+@@ -299,5 +299,5 @@
+-            if(queue_bad)used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,"待运行线程 %s\n",queue_value);
+-            if(disk_bad)snprintf(evidence+used,sizeof(evidence)-used,"磁盘响应 %s",disk_value);
+-            action=queue_bad?"减少并行任务":cpu_bad?"检查高 CPU 占用程序":memory_bad?"关闭占用内存较多的程序":"检查磁盘读写";
+-            if(cpu_bad||queue_bad)snprintf(suggestions,sizeof(suggestions),"%s%s%s",memory_bad?"关闭不用的程序，释放内存":"",memory_bad&&disk_bad?"\n":"",disk_bad?"检查大量读写磁盘的程序":"");
+-            else if(memory_bad&&disk_bad)snprintf(suggestions,sizeof(suggestions),"检查大量读写磁盘的程序");
++            if(queue_bad)used+=(size_t)snprintf(evidence+used,sizeof(evidence)-used,UI_L(963),queue_value);
++            if(disk_bad)snprintf(evidence+used,sizeof(evidence)-used,UI_L(964),disk_value);
++            action=queue_bad?UI_L(965):cpu_bad?UI_L(966):memory_bad?UI_L(967):UI_L(968);
++            if(cpu_bad||queue_bad)snprintf(suggestions,sizeof(suggestions),"%s%s%s",memory_bad?UI_L(969):"",memory_bad&&disk_bad?"\n":"",disk_bad?UI_L(970):"");
++            else if(memory_bad&&disk_bad)snprintf(suggestions,sizeof(suggestions),UI_L(970));
+@@ -305 +305 @@
+-            reason="未发现系统异常";action="无需处理";color=GREEN;
++            reason=UI_L(971);action=UI_L(915);color=GREEN;
+@@ -307,2 +307,2 @@
+-            snprintf(evidence,sizeof(evidence),"CPU %s\n内存 %s\n等待线程与磁盘响应正常",cpu_value,memory_value);snprintf(suggestions,sizeof(suggestions),"后台继续监控");
+-        } else snprintf(evidence,sizeof(evidence),"当前检测尚未确认");
++            snprintf(evidence,sizeof(evidence),UI_L(972),cpu_value,memory_value);snprintf(suggestions,sizeof(suggestions),UI_L(918));
++        } else snprintf(evidence,sizeof(evidence),UI_L(921));
+@@ -314 +314 @@
+-    health_detail_selected=group;ui_text(health_detail_title,group==0?"VPN / PAC 详情":group==2?"连接与监控详情":"系统负载详情");
++    health_detail_selected=group;ui_text(health_detail_title,group==0?UI_L(973):group==2?UI_L(974):UI_L(975));
+@@ -339 +339 @@
+-    label(network,"VPN 响应",6,6,300,false);health_vpn=health_line(network,"待确认",376,6,166,34);lv_obj_set_style_text_align(health_vpn,LV_TEXT_ALIGN_RIGHT,0);
++    label(network,UI_L(976),6,6,300,false);health_vpn=health_line(network,UI_L(881),376,6,166,34);lv_obj_set_style_text_align(health_vpn,LV_TEXT_ALIGN_RIGHT,0);
+@@ -341 +341 @@
+-    muted(network,"响应趋势",6,111,260);health_trend_scale=muted(network,"1000 ms",350,111,192);lv_obj_set_style_text_align(health_trend_scale,LV_TEXT_ALIGN_RIGHT,0);
++    muted(network,UI_L(977),6,111,260);health_trend_scale=muted(network,"1000 ms",350,111,192);lv_obj_set_style_text_align(health_trend_scale,LV_TEXT_ALIGN_RIGHT,0);
+@@ -349,4 +349,4 @@
+-    health_trend_note=muted(network,"等待采样",6,240,540);
+-    shape(network,6,282,536,1,TRACK,0);label(network,"PAC 路由",6,300,280,false);
+-    health_pac=health_line(network,"待确认",376,300,166,34);lv_obj_set_style_text_align(health_pac,LV_TEXT_ALIGN_RIGHT,0);
+-    label(system,"电脑负载",6,6,300,false);health_system_state=health_line(system,"待确认",356,6,186,34);lv_obj_set_style_text_align(health_system_state,LV_TEXT_ALIGN_RIGHT,0);
++    health_trend_note=muted(network,UI_L(883),6,240,540);
++    shape(network,6,282,536,1,TRACK,0);label(network,UI_L(978),6,300,280,false);
++    health_pac=health_line(network,UI_L(881),376,300,166,34);lv_obj_set_style_text_align(health_pac,LV_TEXT_ALIGN_RIGHT,0);
++    label(system,UI_L(979),6,6,300,false);health_system_state=health_line(system,UI_L(881),356,6,186,34);lv_obj_set_style_text_align(health_system_state,LV_TEXT_ALIGN_RIGHT,0);
+@@ -355 +355 @@
+-    label(system,"内存",6,151,220,false);health_memory=health_line(system,"--",356,151,186,34);lv_obj_set_style_text_align(health_memory,LV_TEXT_ALIGN_RIGHT,0);
++    label(system,UI_L(980),6,151,220,false);health_memory=health_line(system,"--",356,151,186,34);lv_obj_set_style_text_align(health_memory,LV_TEXT_ALIGN_RIGHT,0);
+@@ -358 +358 @@
+-    muted(system,"等待运行线程",6,256,246);muted(system,"磁盘响应",292,256,250);
++    muted(system,UI_L(981),6,256,246);muted(system,UI_L(982),292,256,250);
+@@ -362 +362 @@
+-    health_alarm_title=health_line(footer,"等待检测确认",32,0,860,40);ui_text_font(health_alarm_title,&tab5_font_30,0);
++    health_alarm_title=health_line(footer,UI_L(890),32,0,860,40);ui_text_font(health_alarm_title,&tab5_font_30,0);
+@@ -365 +365 @@
+-    button(footer,"检测详情",956,16,216,health_summary_detail,0);
++    button(footer,UI_L(983),956,16,216,health_summary_detail,0);
+@@ -371,2 +371,2 @@
+-    health_detail_title=label(health_detail_layer,"检测详情",0,10,930,false);tint(health_detail_title,MUTED);
+-    health_detail_back=button(health_detail_layer,"返回诊断",1004,0,216,health_detail_close,0);
++    health_detail_title=label(health_detail_layer,UI_L(983),0,10,930,false);tint(health_detail_title,MUTED);
++    health_detail_back=button(health_detail_layer,UI_L(984),1004,0,216,health_detail_close,0);
+@@ -374,2 +374,2 @@
+-    health_detail_reason_caption=muted(verdict,"检测结果",6,0,1136);
+-    health_detail_reason=health_line(verdict,"等待检测",6,32,1136,44);ui_text_font(health_detail_reason,&tab5_font_30,0);
++    health_detail_reason_caption=muted(verdict,UI_L(894),6,0,1136);
++    health_detail_reason=health_line(verdict,UI_L(985),6,32,1136,44);ui_text_font(health_detail_reason,&tab5_font_30,0);
+@@ -377 +377 @@
+-    muted(cause,"检测数据",6,0,536);
++    muted(cause,UI_L(986),6,0,536);
+@@ -379 +379 @@
+-    muted(solution,"处理建议",6,0,536);
++    muted(solution,UI_L(987),6,0,536);
+@@ -389,7 +389,7 @@
+-        if(strstr(title,"提交"))return "提交量偏高";
+-        if(strstr(title,"换页"))return "换页压力大";
+-    }
+-    if(!strcmp(key,"queue"))return "等待偏多";
+-    if(!strcmp(key,"codex"))return strstr(title,"登录")?"Codex 登录":strstr(title,"超时")?"Codex 连接超时":strstr(title,"连接")?"Codex 连接不稳":"Codex 异常";
+-    if(!strcmp(key,"bridge"))return strstr(title,"采样")?"采样停滞":"桥接异常";
+-    if(!strcmp(key,"settings"))return "设置异常";
++        if(strstr(title,"提交"))return UI_L(988);
++        if(strstr(title,"换页"))return UI_L(989);
++    }
++    if(!strcmp(key,"queue"))return UI_L(990);
++    if(!strcmp(key,"codex"))return strstr(title,"登录")?UI_L(991):strstr(title,"超时")?UI_L(992):strstr(title,"连接")?UI_L(993):UI_L(994);
++    if(!strcmp(key,"bridge"))return strstr(title,"采样")?UI_L(995):UI_L(996);
++    if(!strcmp(key,"settings"))return UI_L(997);
+@@ -416 +416 @@
+-        if(alert)ui_text_fmt(banner,"系统监控：%s",message);else ui_text(banner,message);
++        if(alert)ui_text_fmt(banner,UI_L(998),message);else ui_text(banner,message);
+@@ -418,2 +418,2 @@
+-    } else if(was_health&&(!strncmp(lv_label_get_text(banner),"系统监控：",strlen("系统监控："))||
+-        !strcmp(lv_label_get_text(banner),"桥接连接已中断")||!strcmp(lv_label_get_text(banner),"监控数据已过期")))ui_text(banner,"");
++    } else if(was_health&&(!strncmp(lv_label_get_text(banner),UI_L(999),strlen(UI_L(999)))||
++        !strcmp(lv_label_get_text(banner),UI_L(875))||!strcmp(lv_label_get_text(banner),UI_L(874))))ui_text(banner,"");
+--- a/firmware/main/ui_saver.h
++++ b/firmware/main/ui_saver.h
+@@ -93 +93 @@
+-        static const char *week[]={"周日","周一","周二","周三","周四","周五","周六"};
++        const char *week[]={UI_L(1000),UI_L(1001),UI_L(1002),UI_L(1003),UI_L(1004),UI_L(1005),UI_L(1006)};
+@@ -112 +112 @@
+-        ui_text_fmt(annual_title,"%d  ·  一天一格",year);
++        ui_text_fmt(annual_title,UI_L(1007),year);
+@@ -114,2 +114,2 @@
+-        ui_text_fmt(annual_passed,"已过 %d 天",day-1);
+-        ui_text_fmt(annual_remaining,"今天之后，还剩 %d 天",days-day);
++        ui_text_fmt(annual_passed,UI_L(1008),day-1);
++        ui_text_fmt(annual_remaining,UI_L(1009),days-day);
+@@ -126 +126 @@
+-        lv_dropdown_set_selected(saver_selector,ui_saver_option_from_style(saver_style));ui_text(saver_style_status,"保存失败，请重试");return;
++        lv_dropdown_set_selected(saver_selector,ui_saver_option_from_style(saver_style));ui_text(saver_style_status,UI_L(15));return;
+@@ -128 +128 @@
+-    saver_style=selected;ui_text(saver_style_status,"屏保类型");
++    saver_style=selected;ui_text(saver_style_status,UI_L(321));
+@@ -140 +140 @@
+-    annual_title=label(annual_layer,"年度点阵 · 等待校时",72,52,600,false);tint(annual_title,0x637393);
++    annual_title=label(annual_layer,UI_L(1010),72,52,600,false);tint(annual_title,0x637393);
+@@ -143 +143 @@
+-    annual_passed=label(annual_layer,"等待同步日期",76,398,450,false);tint(annual_passed,0x536A9B);
++    annual_passed=label(annual_layer,UI_L(751),76,398,450,false);tint(annual_passed,0x536A9B);
+--- a/firmware/main/ui_session_notifications.h
++++ b/firmware/main/ui_session_notifications.h
+@@ -7,3 +7,3 @@
+-static const char reminder_read_error[] = "提醒设置读取失败，请重试";
+-static const char reminder_save_error[] = "提醒设置保存失败，请重试";
+-static const char reminder_limit_error[] = "静音会话已满，请先恢复一个会话的提醒";
++static const char *const reminder_read_error = UI_K(1011);
++static const char *const reminder_save_error = UI_K(1012);
++static const char *const reminder_limit_error = UI_K(1013);
+--- a/firmware/main/ui_session_source.h
++++ b/firmware/main/ui_session_source.h
+@@ -24,2 +24,2 @@
+-    if(!strcmp(s,"--")||!s[0]||strlen(s)>80)return "来源未知";
+-    for(const unsigned char *p=(const unsigned char *)s;*p;p++)if(*p<32||*p==127)return "来源未知";
++    if(!strcmp(s,"--")||!s[0]||strlen(s)>80)return UI_L(1014);
++    for(const unsigned char *p=(const unsigned char *)s;*p;p++)if(*p<32||*p==127)return UI_L(1014);
+--- a/firmware/main/ui_session_unread.h
++++ b/firmware/main/ui_session_unread.h
+@@ -27 +27 @@
+-    lv_obj_set_style_text_color(value,lv_color_hex(0x283438),0);lv_label_set_text(value,caption);lv_obj_center(value);
++    lv_obj_set_style_text_color(value,lv_color_hex(0x283438),0);locale_label_text(value,caption);lv_obj_center(value);
+--- a/firmware/main/ui_style.h
++++ b/firmware/main/ui_style.h
+@@ -46,0 +47,3 @@
++#ifdef UI_LOCALE_UI
++static const lv_font_t *locale_font(lv_obj_t *,const lv_font_t *,lv_style_selector_t);
++#endif
+@@ -47,0 +51,3 @@
++#ifdef UI_LOCALE_UI
++    font=locale_font(obj,font,selector);
++#endif
+--- a/firmware/main/ui_unlock.h
++++ b/firmware/main/ui_unlock.h
+@@ -139 +139 @@
+-static const char *unlock_transport_name(void){return unlock_wifi?"Wi-Fi":unlock_using_usb?"USB":"蓝牙";}
++static const char *unlock_transport_name(void){return unlock_wifi?"Wi-Fi":unlock_using_usb?"USB":UI_L(170);}
+@@ -143,2 +143,2 @@
+-        if(!strcmp(message,"正在准备，请稍候"))snprintf(text,sizeof(text),"正在准备 %s 解锁",unlock_transport_name());
+-        else if(!strcmp(message,"正在解锁，请稍候"))snprintf(text,sizeof(text),"正在通过 %s 解锁",unlock_transport_name());
++        if(!strcmp(ui_locale_original(message),"正在准备，请稍候"))snprintf(text,sizeof(text),UI_L(1015),unlock_transport_name());
++        else if(!strcmp(ui_locale_original(message),"正在解锁，请稍候"))snprintf(text,sizeof(text),UI_L(1016),unlock_transport_name());
+@@ -152 +152 @@
+-    ui_text(lv_obj_get_child(unlock_close_button,0),error?"关闭":"取消");
++    ui_text(lv_obj_get_child(unlock_close_button,0),error?UI_L(401):UI_L(90));
+@@ -173 +173 @@
+-    ui_text(unlock_hint,"电脑已解锁");
++    ui_text(unlock_hint,UI_L(1017));
+@@ -227,2 +227,2 @@
+-        unlock_status(failed?(host.error==4?"请在 Mac 开启 USB／蓝牙解锁":"解锁未完成\n请关闭面板后重试"):
+-            host.stage==0&&host.busy?"正在准备，请稍候":"正在解锁，请稍候",failed);
++        unlock_status(failed?(host.error==4?UI_L(1018):UI_L(1019)):
++            host.stage==0&&host.busy?UI_L(1020):UI_L(1021),failed);
+@@ -239,2 +239,2 @@
+-        unlock_status(failed?(wifi.error==3?"请在电脑设置 Windows PIN":wifi.error==4?"请在电脑开启 Wi-Fi 解锁":wifi.error==5?"电脑屏幕尚未就绪\n请关闭面板后重试":"解锁未完成\n请关闭面板后重试"):
+-            wifi.stage==0&&wifi.busy?"正在准备，请稍候":"正在解锁，请稍候",failed);
++        unlock_status(failed?(wifi.error==3?UI_L(1022):wifi.error==4?UI_L(1023):wifi.error==5?UI_L(1024):UI_L(1019)):
++            wifi.stage==0&&wifi.busy?UI_L(1020):UI_L(1021),failed);
+@@ -339,2 +339,2 @@
+-        const char *message=state.failed?"解锁未完成\n请关闭面板后重试":
+-            state.busy||now-unlock_submitted_at<10000?"正在解锁，请稍候":"未确认解锁\n请关闭面板后重试";
++        const char *message=state.failed?UI_L(1019):
++            state.busy||now-unlock_submitted_at<10000?UI_L(1021):UI_L(1025);
+@@ -342 +342 @@
+-        if(!unlock_auto)ui_text(lv_obj_get_child(unlock_close_button,0),"关闭");
++        if(!unlock_auto)ui_text(lv_obj_get_child(unlock_close_button,0),UI_L(401));
+@@ -344,2 +344,2 @@
+-        if((opening_wait&&unlock_preparing)||(grant_waiting&&!unlock_auto_failed))unlock_status("正在准备，请稍候",false);
+-        else {unlock_record_failure(5);unlock_status("电脑连接未就绪\n请关闭面板后重试",true);}
++        if((opening_wait&&unlock_preparing)||(grant_waiting&&!unlock_auto_failed))unlock_status(UI_L(1020),false);
++        else {unlock_record_failure(5);unlock_status(UI_L(1026),true);}
+@@ -348,9 +348,9 @@
+-    else if(unlock_auto_failed)unlock_status(unlock_failure==12?"请在电脑设置 Windows PIN":
+-        unlock_failure==13?"无法读取 PIN\n请在电脑重新保存":
+-        unlock_failure==14?"电脑屏幕尚未就绪\n请关闭面板后重试":
+-        "一键解锁未完成\n请关闭面板后重试",true);
+-    else if(unlock_preparing)unlock_status(unlock_submit_pending?"正在解锁，请稍候":"正在准备，请稍候",false);
+-    else if(unlock_prepare_failed)unlock_status("未能准备好电脑\n请关闭面板后重试",true);
+-    else if(unlock_auto&&!unlock_sent&&unlock_prepared)unlock_status("正在解锁，请稍候",false);
+-    else if(reported<=0)unlock_status(reported==0?"电脑屏幕尚未就绪\n请关闭面板后重试":"暂时无法确认电脑状态\n请关闭面板后重试",true);
+-    else unlock_status("请输入 PIN 或密码（不保存）",false);
++    else if(unlock_auto_failed)unlock_status(unlock_failure==12?UI_L(1022):
++        unlock_failure==13?UI_L(1027):
++        unlock_failure==14?UI_L(1024):
++        UI_L(1028),true);
++    else if(unlock_preparing)unlock_status(unlock_submit_pending?UI_L(1021):UI_L(1020),false);
++    else if(unlock_prepare_failed)unlock_status(UI_L(1029),true);
++    else if(unlock_auto&&!unlock_sent&&unlock_prepared)unlock_status(UI_L(1021),false);
++    else if(reported<=0)unlock_status(reported==0?UI_L(1024):UI_L(1030),true);
++    else unlock_status(UI_L(1031),false);
+@@ -420,2 +420,2 @@
+-    char title_text[64];snprintf(title_text,sizeof(title_text),"%s 解锁电脑",unlock_transport_name());
+-    lv_obj_t *title=label(panel,pairing?(state.repair_pairing?"重新配对":"蓝牙配对"):title_text,32,22,636,false);ui_text_font(title,&tab5_font_30,0);
++    char title_text[64];snprintf(title_text,sizeof(title_text),UI_L(1032),unlock_transport_name());
++    lv_obj_t *title=label(panel,pairing?(state.repair_pairing?UI_L(1033):UI_L(1034)):title_text,32,22,636,false);ui_text_font(title,&tab5_font_30,0);
+@@ -423 +423 @@
+-    unlock_hint=muted(panel,pairing?(state.repair_pairing?"电脑请求重新配对，确认将清除此蓝牙配对\n随后请在电脑删除设备并重新添加":"请确认电脑与此处显示的配对码相同\n这是蓝牙配对码，不是 Windows PIN"):"",32,72,636);
++    unlock_hint=muted(panel,pairing?(state.repair_pairing?UI_L(1035):UI_L(1036)):"",32,72,636);
+@@ -440 +440 @@
+-    const char *captions[]={"1","2","3","4","5","6","7","8","9","清空","0",LV_SYMBOL_BACKSPACE};
++    const char *captions[]={"1","2","3","4","5","6","7","8","9",UI_L(1037),"0",LV_SYMBOL_BACKSPACE};
+@@ -448,2 +448,2 @@
+-    unlock_close_button=button(panel,"取消",32,unlock_auto?174:pairing?260:542,200,unlock_action,0);lv_obj_set_height(unlock_close_button,64);lv_obj_center(lv_obj_get_child(unlock_close_button,0));
+-    unlock_confirm=button(panel,pairing?(state.repair_pairing?"确认重新配对":"确认相同"):"确认解锁",250,unlock_auto?174:pairing?260:542,418,unlock_action,1);lv_obj_set_height(unlock_confirm,64);lv_obj_center(lv_obj_get_child(unlock_confirm,0));
++    unlock_close_button=button(panel,UI_L(90),32,unlock_auto?174:pairing?260:542,200,unlock_action,0);lv_obj_set_height(unlock_close_button,64);lv_obj_center(lv_obj_get_child(unlock_close_button,0));
++    unlock_confirm=button(panel,pairing?(state.repair_pairing?UI_L(1038):UI_L(1039)):UI_L(1040),250,unlock_auto?174:pairing?260:542,418,unlock_action,1);lv_obj_set_height(unlock_confirm,64);lv_obj_center(lv_obj_get_child(unlock_confirm,0));
+--- a/firmware/main/ui_visuals.h
++++ b/firmware/main/ui_visuals.h
+@@ -104 +104 @@
+-    m.caption = muted(p, "等待数据", x, y + 211, 330);
++    m.caption = muted(p, UI_L(696), x, y + 211, 330);
+--- a/firmware/main/ui_weather.h
++++ b/firmware/main/ui_weather.h
+@@ -73,2 +73,2 @@
+-    static const char *cn_grade[]={"优","良","轻度污染","中度污染","重度污染","严重污染"};
+-    static const char *us_grade[]={"优","良","敏感人群不健康","不健康","非常不健康","危险"};
++    const char *cn_grade[]={UI_L(1041),UI_L(1042),UI_L(1043),UI_L(1044),UI_L(1045),UI_L(1046)};
++    const char *us_grade[]={UI_L(1041),UI_L(1042),UI_L(1047),UI_L(1048),UI_L(1049),UI_L(1050)};
+@@ -85 +85 @@
+-    weather_grade_badge(weather_pm_badge,weather_pm_period,!strcmp(pm_standard,"cn-mee-1h")?"1 小时均值":"单项等级",
++    weather_grade_badge(weather_pm_badge,weather_pm_period,!strcmp(pm_standard,"cn-mee-1h")?UI_L(1051):UI_L(1052),
+@@ -90,2 +90,2 @@
+-    ui_text(weather_aqi_title,chinese?"空气质量 · 中国 AQI":american?"空气质量 · 美国 AQI":
+-            !strcmp(standard,"qaqi")?"空气质量 · 和风指数":"空气质量指数");
++    ui_text(weather_aqi_title,chinese?UI_L(1053):american?UI_L(1054):
++            !strcmp(standard,"qaqi")?UI_L(1055):UI_L(1056));
+@@ -105 +105 @@
+-    weather_grade_badge(weather_aqi_badge,weather_aqi_category,"当前等级",category,aqi_level);
++    weather_grade_badge(weather_aqi_badge,weather_aqi_category,UI_L(1057),category,aqi_level);
+@@ -110 +110 @@
+-    ui_text(weather_pressure_kind,station?"站点气压":sea_level?"海平面气压":"大气压强");
++    ui_text(weather_pressure_kind,station?UI_L(1058):sea_level?UI_L(1059):UI_L(1060));
+@@ -114 +114 @@
+-    ui_text(weather_pressure_period,show_trend?"近 3 小时":"");
++    ui_text(weather_pressure_period,show_trend?UI_L(1061):"");
+@@ -117 +117 @@
+-        ui_text_fmt(weather_pressure_change,"%s %.1f hPa",amount<0?"下降":amount>0?"上升":"持平",fabs(amount));
++        ui_text_fmt(weather_pressure_change,"%s %.1f hPa",amount<0?UI_L(1062):amount>0?UI_L(1063):UI_L(1064),fabs(amount));
+@@ -163 +163 @@
+-        snprintf(range,sizeof(range),"今日 %.0f°~%.0f°",num(w,"low"),num(w,"high"));
++        snprintf(range,sizeof(range),UI_L(1065),num(w,"low"),num(w,"high"));
+@@ -193 +193 @@
+-        ui_text(home_weather,has_city?city:has_condition?condition:"等待天气");
++        ui_text(home_weather,has_city?city:has_condition?condition:UI_L(702));
+@@ -259,2 +259,2 @@
+-    if(!has_probability&&!has_amount)ui_text(day_rain[i],"暂无数据");
+-    else if(!wet)ui_text(day_rain[i],"无降水");
++    if(!has_probability&&!has_amount)ui_text(day_rain[i],UI_L(1066));
++    else if(!wet)ui_text(day_rain[i],UI_L(1067));
+@@ -262,2 +262,2 @@
+-        if(value<1)ui_text(day_rain[i],"降雨 <1%");
+-        else ui_text_fmt(day_rain[i],"降雨 %.0f%%",value);
++        if(value<1)ui_text(day_rain[i],UI_L(1068));
++        else ui_text_fmt(day_rain[i],UI_L(1069),value);
+@@ -271,2 +271,2 @@
+-    snprintf(source,sizeof(source),"· %s%s",!strcmp(provider,"qweather")?"和风天气":!strcmp(provider,"open-meteo")?"Open-Meteo":provider,
+-        yes(w,"stale")||yes(w,"hourlyStale")||yes(w,"dailyStale")?" · 缓存":"");
++    snprintf(source,sizeof(source),"· %s%s",!strcmp(provider,"qweather")?UI_L(1070):!strcmp(provider,"open-meteo")?"Open-Meteo":provider,
++        yes(w,"stale")||yes(w,"hourlyStale")||yes(w,"dailyStale")?UI_L(648):"");
+@@ -305 +305 @@
+-        if(!rain_known)ui_text(hour_rain[i],"暂无数据");
++        if(!rain_known)ui_text(hour_rain[i],UI_L(1066));
+@@ -307,2 +307,2 @@
+-        else if(rain->valuedouble<1)ui_text(hour_rain[i],"降雨 <1%");
+-        else ui_text_fmt(hour_rain[i],"降雨 %.0f%%",rain->valuedouble);
++        else if(rain->valuedouble<1)ui_text(hour_rain[i],UI_L(1068));
++        else ui_text_fmt(hour_rain[i],UI_L(1069),rain->valuedouble);
+@@ -319 +319 @@
+-    if(rain_summary)ui_text(hour_rain_summary,rain_known_hours==0?"暂无降雨数据":"预报时段内无降雨");
++    if(rain_summary)ui_text(hour_rain_summary,rain_known_hours==0?UI_L(1071):UI_L(1072));
+@@ -322 +322 @@
+-    static const char *weekdays[]={"周一","周二","周三","周四","周五","周六","周日"};
++    const char *weekdays[]={UI_L(1001),UI_L(1002),UI_L(1003),UI_L(1004),UI_L(1005),UI_L(1006),UI_L(1000)};
+@@ -336 +336 @@
+-        ui_text(day_weekday[i],current?"今天":serial>=0?weekdays[serial%7]:"--");
++        ui_text(day_weekday[i],current?UI_L(474):serial>=0?weekdays[serial%7]:"--");
+@@ -341 +341 @@
+-        ui_text(day_condition[i],text(d,"condition"));forecast_icon(day_icon[i],text(d,"condition"));
++        ui_text(day_condition[i],locale_weather_condition(d));forecast_icon(day_icon[i],text(d,"condition"));
+@@ -347 +347 @@
+-    weather=label(p,"等待天气",0,6,390,false);ui_text_font(weather,&tab5_font_30,0);
++    weather=label(p,UI_L(702),0,6,390,false);ui_text_font(weather,&tab5_font_30,0);
+@@ -349 +349 @@
+-    forecast_note=muted(p,"等待更新",410,12,220);tint(forecast_note,0x8EA5AF);
++    forecast_note=muted(p,UI_L(1073),410,12,220);tint(forecast_note,0x8EA5AF);
+@@ -351 +351 @@
+-    const char *names[]={"实况","24小时预报","未来 7 天"};
++    const char *names[]={UI_L(1074),UI_L(1075),UI_L(1076)};
+@@ -370 +370 @@
+-        muted(panel,i?"最高温度":"最低温度",56,16,180);
++        muted(panel,i?UI_L(1077):UI_L(1078),56,16,180);
+@@ -380 +380 @@
+-    const char *factnames[]={"空气湿度","PM2.5","空气质量指数","大气压强"};
++    const char *factnames[]={UI_L(1079),"PM2.5",UI_L(1056),UI_L(1060)};
+@@ -391 +391 @@
+-            weather_text(c,"微克/立方米",110,0,156,&tab5_font_24,MUTED,LV_TEXT_ALIGN_RIGHT);
++            weather_text(c,UI_L(1080),110,0,156,&tab5_font_24,MUTED,LV_TEXT_ALIGN_RIGHT);
+@@ -454 +454 @@
+-    for(int i=0;i<2;i++){forecast_empty[i]=label(weather_panels[i+1],"暂无预报，等待更新",0,160,1220,false);lv_obj_set_style_text_align(forecast_empty[i],LV_TEXT_ALIGN_CENTER,0);}
++    for(int i=0;i<2;i++){forecast_empty[i]=label(weather_panels[i+1],UI_L(1081),0,160,1220,false);lv_obj_set_style_text_align(forecast_empty[i],LV_TEXT_ALIGN_CENTER,0);}
+--- a/tests/ui-preview/CMakeLists.txt
++++ b/tests/ui-preview/CMakeLists.txt
+@@ -1085,0 +1086,2 @@
++
++target_sources(ui-preview PRIVATE "${ROOT}/firmware/main/ui_locale.c")
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2151,0 +2152 @@
++#include "ui_locale_probe.h"
+@@ -2169,0 +2171 @@
++    if(getenv("TAB5_LANGUAGE_BOOT_EN"))preview_display_language=1;
+@@ -2170,0 +2173,2 @@
++    if(getenv("TAB5_LANGUAGE_ONLY")){locale_probe();return 0;}
++    if(getenv("TAB5_LANGUAGE_BOOT_EN")){locale_cold_probe();return 0;}
+--- a/tests/ui-preview/ui_preview_stubs.h
++++ b/tests/ui-preview/ui_preview_stubs.h
+@@ -145,0 +146,5 @@
++
++static int preview_display_language;
++static bool preview_language_save_fail;
++int ui_display_language_load(void){return preview_display_language;}
++bool ui_display_language_save(int language){if(preview_language_save_fail||language<0||language>1)return false;preview_display_language=language;return true;}

@@ -6,19 +6,19 @@ namespace AIBotBridge;
 internal sealed class QuotaTrendForm : Form
 {
     private readonly QuotaHistory _history;
-    private readonly ComboBox _range = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
-    private readonly ComboBox _metric = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
+    private readonly UiTextComboBox _range = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
+    private readonly UiTextComboBox _metric = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
     private readonly Label _updated = new() { AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.DimGray };
     private readonly Label _note = new() { AutoSize = true, Dock = DockStyle.Fill };
     private readonly TabControl _views = new() { Dock = DockStyle.Fill };
     private readonly DataGridView _table = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = Color.White, BorderStyle = BorderStyle.None };
     private readonly TrendCanvas _chart = new() { Dock = DockStyle.Fill };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 30000 };
-    internal QuotaTrendForm(QuotaHistory? history = null)
+    internal QuotaTrendForm(QuotaHistory? history = null,bool presentationOnly=false)
     {
         _history = history ?? QuotaHistory.Shared;
         SuspendLayout();
-        Text = "Codex 额度趋势";AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
+        UiText.SetText(this,"history.codex_title");AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         Font = SettingsWindow.BodyFont();
         ClientSize = new Size(850, 500); MinimumSize = new Size(640, 420); BackColor = Color.White;
         StartPosition = FormStartPosition.Manual;
@@ -27,13 +27,13 @@ internal sealed class QuotaTrendForm : Form
         for (int i = 0; i < 2; i++) layout.RowStyles.Add(new(SizeType.AutoSize));
         layout.RowStyles.Add(new(SizeType.Percent, 100)); layout.RowStyles.Add(new(SizeType.AutoSize));
         var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
-        _range.Items.AddRange(["近 7 天", "近 30 天"]); _range.SelectedIndex = 0;
+        UiText.Options(_range,"history.range7","history.range30");UiText.FitOptions(_range,100); _range.SelectedIndex = 0;
         _metric.Width = 220;
         _metric.Margin = new Padding(0, 0, 10, 0); _range.Margin = Padding.Empty;
-        _metric.Items.AddRange(["每日已记录用量（周额度）", "五小时已用比例"]); _metric.SelectedIndex = 0;
+        UiText.Options(_metric,"history.daily_metric","history.hourly_metric");UiText.FitOptions(_metric,220); _metric.SelectedIndex = 0;
         controls.Controls.AddRange([_metric, _range]);
-        var chartPage = new TabPage("趋势图") { BackColor = Color.White, Padding = new Padding(8) };
-        var tablePage = new TabPage("数据明细") { BackColor = Color.White, Padding = new Padding(8) };
+        var chartPage = UiText.Localize(new TabPage { BackColor = Color.White, Padding = new Padding(8) },"history.chart");
+        var tablePage = UiText.Localize(new TabPage { BackColor = Color.White, Padding = new Padding(8) },"history.details");
         chartPage.Controls.Add(_chart); tablePage.Controls.Add(_table); _views.TabPages.AddRange([chartPage, tablePage]);
         layout.Controls.Add(controls, 0, 0); layout.Controls.Add(_updated, 0, 1); layout.Controls.Add(_views, 0, 2); layout.Controls.Add(_note, 0, 3); Controls.Add(layout);
         _updated.Margin = new Padding(0, 0, 0, 10);
@@ -59,16 +59,19 @@ internal sealed class QuotaTrendForm : Form
         _range.SelectedIndexChanged += (_, _) => RefreshHistory(); _metric.SelectedIndexChanged += (_, _) => RefreshHistory();
         VisibleChanged += (_, _) => {
             if (!Visible) { _timer.Stop(); return; }
-            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
-            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            if(!presentationOnly) {
+                var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+                Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+                Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            }
             RefreshHistory(); _timer.Start();
         };
         _timer.Tick += (_, _) => RefreshHistory();
         _chart.Selected += i => { if (i >= 0 && i < _table.Rows.Count) { _views.SelectedIndex = 1; _table.ClearSelection(); _table.Rows[i].Selected = true; _table.FirstDisplayedScrollingRowIndex = i; } };
         RefreshHistory();
         AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
-        SettingsWindow.AddTitle(layout,"额度历史");SettingsWindow.FitScreen(this);
+        SettingsWindow.AddTitle(layout,UiText.Get("history.title"));UiText.SetText(layout.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),"history.title");
+        UiText.Bind(this,form=>form.PresentHistory(),"history");SettingsWindow.FitScreen(this);
         ResumeLayout(true);
     }
     internal void SetTestView(int metric, int range, bool details) { _metric.SelectedIndex = metric; _range.SelectedIndex = range; _views.SelectedIndex = details ? 1 : 0; }
@@ -88,10 +91,14 @@ internal sealed class QuotaTrendForm : Form
         if (!IsWindowVisible(Handle)) ShowWindow(Handle, 5 /* SW_SHOW */);
         Activate();
     }
-    private void RefreshHistory()
+    private QuotaObservation[] _cachedRows=[];
+    private DateTimeOffset _cachedNow;
+    private string? _cachedError;
+    private void RefreshHistory() { _cachedRows=_history.Read();_cachedNow=TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,QuotaHistory.StatisticsZone);_cachedError=_history.Error;PresentHistory(); }
+    private void PresentHistory()
     {
         int days = _range.SelectedIndex == 0 ? 7 : 30;
-        var rows = _history.Read(); var now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, QuotaHistory.StatisticsZone);
+        var rows = _cachedRows; var now = _cachedNow;
         var today = DateOnly.FromDateTime(now.DateTime);
         var daily = QuotaHistory.Daily(rows, today, days, QuotaHistory.StatisticsZone);
         // Do not draw dates before recording began; gaps inside the recorded period stay unknown.
@@ -99,8 +106,8 @@ internal sealed class QuotaTrendForm : Form
             daily = daily.Where(x => x.Day >= DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(first.At, QuotaHistory.StatisticsZone).DateTime)).ToArray();
         var latest = rows.LastOrDefault();
         _updated.Text = latest is not null
-            ? $"记录始于 {TimeZoneInfo.ConvertTime(rows[0].At, QuotaHistory.StatisticsZone):MM-dd HH:mm}    更新于 {TimeZoneInfo.ConvertTime(latest.At, QuotaHistory.StatisticsZone):MM-dd HH:mm}"
-            : "等待首次读取额度，首条记录仅作基线。";
+            ? UiText.Format("history.recorded_at",TimeZoneInfo.ConvertTime(rows[0].At,QuotaHistory.StatisticsZone).ToString("MM-dd HH:mm"),TimeZoneInfo.ConvertTime(latest.At,QuotaHistory.StatisticsZone).ToString("MM-dd HH:mm"))
+            : UiText.Get("history.baseline");
         var selected = _table.SelectedRows.Count > 0 ? _table.SelectedRows[0].Index : -1;
         var scroll = _table.FirstDisplayedScrollingRowIndex;
         _table.Columns.Clear(); _table.Rows.Clear();
@@ -108,25 +115,25 @@ internal sealed class QuotaTrendForm : Form
         {
             var average = QuotaHistory.AverageRecorded(daily, today);
             _updated.Text += average.Value is double mean
-                ? $"\n日均使用 {mean:0.##}%（{average.Days} 个完整统计日）"
-                : "\n完整日均：暂无完整统计日";
-            foreach (var title in new[] { "日期", "已记录用量", "采样数", "说明" }) _table.Columns.Add(title, title);
+                ? UiText.Format("history.daily_average",mean.ToString("0.##"),average.Days)
+                : UiText.Get("history.no_average");
+            foreach (var title in new[] { UiText.Get("history.date"), UiText.Get("history.recorded"), UiText.Get("history.samples"), UiText.Get("history.notes") }) _table.Columns.Add(title, title);
             var widths = new[] { 80, 115, 75 };
             for (int i = 0; i < widths.Length; i++) {
                 _table.Columns[i].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-                _table.Columns[i].Width = (int)Math.Round(widths[i] * DeviceDpi / 96f);
+                _table.Columns[i].Width = Math.Max((int)Math.Round(widths[i] * DeviceDpi / 96f),TextRenderer.MeasureText(_table.Columns[i].HeaderText,_table.ColumnHeadersDefaultCellStyle.Font??_table.Font).Width+24);
                 _table.Columns[i].DefaultCellStyle.Alignment = i == 0 ? DataGridViewContentAlignment.MiddleLeft : DataGridViewContentAlignment.MiddleRight;
                 _table.Columns[i].HeaderCell.Style.Alignment = _table.Columns[i].DefaultCellStyle.Alignment;
             }
-            _table.Columns[1].ToolTipText = "单位：周额度百分点。例如已用比例从 68% 增至 70%，记录用量为 2。";
+            _table.Columns[1].ToolTipText = UiText.Get("history.unit_tip");
             foreach (var day in daily) _table.Rows.Add(day.Day.ToString("MM-dd"), day.Growth?.ToString("0.##") ?? "--", day.Samples,
                 string.Join("；", new[] {
-                    day.CarryOver > 0 ? $"含跨日补记 {day.CarryOver:0.##} 个百分点" : null,
-                    day.Resets > 0 ? $"额度重置 {day.Resets} 次，分段累计" : null,
-                    day.UncertainResets > 0 ? $"{day.UncertainResets} 处额度变化无法核实，未计入" : null,
-                    day.WindowChanges > 0 ? $"{day.WindowChanges} 处重置日期变化，已保留观测增量，原因待核实" : null,
-                    day.Gaps > 0 ? (day.Partial ? "存在采样间隔或无效记录" : "采样间隔已由累计值补算") : null,
-                    day.Samples == 0 ? "未采集" : day.Day == today ? "统计中；仅已记录时段" : day.Partial ? "仅已记录时段，非全天总量" : "完整统计日"
+                    day.CarryOver > 0 ? UiText.Format("history.carry",day.CarryOver.ToString("0.##")) : null,
+                    day.Resets > 0 ? UiText.Format("history.resets",day.Resets) : null,
+                    day.UncertainResets > 0 ? UiText.Format("history.uncertain",day.UncertainResets) : null,
+                    day.WindowChanges > 0 ? UiText.Format("history.windows_changed",day.WindowChanges) : null,
+                    day.Gaps > 0 ? (day.Partial ? UiText.Get("history.gaps_partial") : UiText.Get("history.gaps_covered")) : null,
+                    day.Samples == 0 ? UiText.Get("history.not_collected") : day.Day == today ? UiText.Get("history.in_progress") : day.Partial ? UiText.Get("history.partial") : UiText.Get("history.complete")
                 }.Where(x => x is not null)));
             _table.Columns[3].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             _table.Columns[3].FillWeight = 190;
@@ -134,7 +141,7 @@ internal sealed class QuotaTrendForm : Form
         }
         else
         {
-            foreach (var title in new[] { "采样时间", "已用（%）", "重置时间" }) _table.Columns.Add(title, title);
+            foreach (var title in new[] { UiText.Get("history.sample_at"), UiText.Get("history.used"), UiText.Get("history.reset_at") }) _table.Columns.Add(title, title);
             var samples = rows.Where(x => x.At >= now.AddDays(-days) && x.FiveHour.HasValue).ToArray();
             // Show bounded hourly last samples; actual daily totals use every stored observation.
             var hourly = samples.GroupBy(x => x.At.ToUnixTimeSeconds() / 3600).Select(x => x.Last()).ToArray();
@@ -147,9 +154,9 @@ internal sealed class QuotaTrendForm : Form
             else { _table.CurrentCell = null; _table.ClearSelection(); }
             if (scroll >= 0) _table.FirstDisplayedScrollingRowIndex = Math.Min(scroll, _table.Rows.Count - 1);
         }
-        _note.Text = _history.Error ?? (_metric.SelectedIndex == 0
-            ? "单位：周额度百分点 · 按北京时间统计 · -- 表示无可比较采样\n接续上次有效记录，重置分段累计；跨日补记归入恢复采集日，不计入完整日均。"
-            : "每小时最后一个已用比例快照，非每日消耗。");
+        _note.Text = _cachedError ?? (_metric.SelectedIndex == 0
+            ? UiText.Get("history.daily_note")
+            : UiText.Get("history.hourly_note"));
     }
     protected override void Dispose(bool disposing) { if (disposing) _timer.Dispose(); base.Dispose(disposing); }
     private sealed class TrendCanvas : Control
@@ -162,11 +169,11 @@ internal sealed class QuotaTrendForm : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e); var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (!_values.Any(x => x.HasValue)) { TextRenderer.DrawText(g, "暂无可比较历史 · 开始记录后自动生成", Font, ClientRectangle, Color.DimGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
+            if (!_values.Any(x => x.HasValue)) { TextRenderer.DrawText(g, UiText.Get("history.empty_chart"), Font, ClientRectangle, Color.DimGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); return; }
             float scale = DeviceDpi / 96f; g.ScaleTransform(scale, scale);
             using var chartFont = new Font("Microsoft YaHei UI", 13, FontStyle.Regular, GraphicsUnit.Pixel);
             float left = 48, top = 36, h = Math.Max(20, Height / scale - (_points ? 100 : 78)), width = Math.Max(1, Width / scale - 76);
-            g.DrawString(_points ? "已用比例（%）" : "已记录用量（周额度百分点）", chartFont, Brushes.DimGray, left, 0);
+            g.DrawString(_points ? UiText.Get("history.used_axis") : UiText.Get("history.recorded_axis"), chartFont, Brushes.DimGray, left, 0);
             double max = _points ? 100 : Math.Max(4, Math.Ceiling(_values.Max(x => x ?? 0) / 4) * 4);
             using var grid = new Pen(Color.FromArgb(220, 228, 231)); using var fill = new SolidBrush(Color.FromArgb(28, 139, 147));
             for (int tick = 0; tick <= 4; tick++) { float y = top + h * tick / 4; g.DrawLine(grid, left, y, left + width, y); g.DrawString((max * (4 - tick) / 4).ToString("0.#"), chartFont, Brushes.DimGray, 0, y - 9); }

@@ -32,6 +32,11 @@ final class MacBridgeSettingsPage: NSScrollView {
         add(MacBridgeSettingsStyle.label(title, size: 23, weight: .semibold))
         if !subtitle.isEmpty { add(MacBridgeSettingsStyle.note(subtitle)) }
     }
+    func headingKey(_ key: String, subtitleKey: String? = nil) {
+        let label = MacBridgeSettingsStyle.label(UiText.get(key), size: 23, weight: .semibold)
+        UiText.bind(label) { $0.stringValue = UiText.get(key) }; add(label)
+        if let subtitleKey { add(MacBridgeSettingsStyle.noteKey(subtitleKey)) }
+    }
 
     func section(_ title: String) {
         if !stack.arrangedSubviews.isEmpty {
@@ -105,7 +110,7 @@ private final class MacBridgeSettingsDocument: NSView { override var isFlipped: 
 /// Keep NSButton's keyboard and accessibility behavior while drawing a compact
 /// title/detail card like the Windows device center, using macOS semantic colors.
 final class MacBridgeActionCard: NSButton {
-    private let caption: String
+    private var caption: String
     private var detail: String
     private(set) var showsUpgradeArrow = false { didSet { if oldValue != showsUpgradeArrow { needsDisplay = true } } }
     func setUpgradeAvailable(_ value: Bool) { showsUpgradeArrow = value }
@@ -127,6 +132,10 @@ final class MacBridgeActionCard: NSButton {
         detail = value
         setAccessibilityHelp(value); toolTip = value
         needsDisplay = true
+    }
+    func setCaption(_ value: String) {
+        caption = value; title = value; setAccessibilityLabel(value)
+        needsDisplay = true; superview?.needsLayout = true
     }
 
     @objc private func invoke() { handler() }
@@ -195,6 +204,9 @@ enum MacBridgeAction {
 }
 
 enum MacBridgeSettingsStyle {
+    static func noteKey(_ key: String) -> NSTextField {
+        let label = note(UiText.get(key)); UiText.bind(label) { $0.stringValue = UiText.get(key) }; return label
+    }
     static func window(_ title: String, width: CGFloat = 680, height: CGFloat = 620, minimumHeight: CGFloat = 440) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -225,8 +237,8 @@ final class MacBridgeSettingsShell: NSView {
             footer.addArrangedSubview(status); status.widthAnchor.constraint(equalTo: footer.widthAnchor).isActive = true
             status.heightAnchor.constraint(greaterThanOrEqualToConstant: 16).isActive = true
         }
-        let primary = actions.filter { $0.title.hasPrefix("保存") }
-        let cancel = actions.filter { $0.title == "取消" }
+        let primary = actions.filter { $0.keyEquivalent == "\r" }
+        let cancel = actions.filter { $0.keyEquivalent == "\u{1b}" }
         let utilities = actions.filter { !primary.contains($0) && !cancel.contains($0) }
         let ordered = utilities + cancel + primary
         for button in ordered {
@@ -260,10 +272,11 @@ final class MacBridgeSettingsTabs: NSView {
     let pages: [MacBridgeSettingsPage]
     private var buttons: [NSButton] = []
     private(set) var selectedIndex = 0
-    init(_ sections: [(String, MacBridgeSettingsPage)]) {
+    private(set) var minimumNavigationWidth:CGFloat = 0
+    init(_ sections: [(String, MacBridgeSettingsPage)], naturalWidths:Bool = false) {
         pages = sections.map(\.1)
         super.init(frame: .zero)
-        let navigation = NSStackView(); navigation.spacing = 8; navigation.distribution = .fillEqually
+        let navigation = NSStackView(); navigation.spacing = 8; navigation.distribution = naturalWidths ? .fill : .fillEqually
         navigation.translatesAutoresizingMaskIntoConstraints = false; addSubview(navigation)
         NSLayoutConstraint.activate([navigation.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24), navigation.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -24), navigation.topAnchor.constraint(equalTo: topAnchor, constant: 12)])
         for (index, section) in sections.enumerated() {
@@ -283,6 +296,20 @@ final class MacBridgeSettingsTabs: NSView {
         for i in pages.indices { pages[i].isHidden = i != index; buttons[i].state = i == index ? .on : .off }
         needsLayout = true
     }
+    convenience init(keys: [(String, MacBridgeSettingsPage)],naturalWidths:Bool = false) {
+        self.init(keys.map { (UiText.get($0.0), $0.1) },naturalWidths:naturalWidths)
+        minimumNavigationWidth=48+CGFloat(max(0,keys.count-1))*8
+        for (button, section) in zip(buttons, keys) {
+            let key = section.0;UiText.bind(button) { $0.title = UiText.get(key) }
+            if naturalWidths {
+                // Custom navigation draws in a 12-point inset on each side.
+                let font=NSFont.systemFont(ofSize:13,weight:.semibold)
+                let width=ceil(["zh-CN","en"].map { (UiText.get(key,language:$0) as NSString).size(withAttributes:[.font:font]).width }.max() ?? 0)+24
+                button.widthAnchor.constraint(greaterThanOrEqualToConstant:width).isActive=true
+                minimumNavigationWidth += width
+            }
+        }
+    }
     @objc private func selectPage(_ sender: NSButton) { select(sender.tag) }
 }
 
@@ -291,14 +318,25 @@ final class MacBridgeSettingsForm: NSWindowController, NSWindowDelegate {
     let status = MacBridgeSettingsStyle.note("")
     private var validate: (() -> String?)?
     private var draftGuard: MacSettingsDraft?
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
 
-    init(_ title: String, subtitle: String, width: CGFloat = 640, height: CGFloat = 600, confirm: String = "保存", body: NSView? = nil) {
+    init(_ title: String, subtitle: String, width: CGFloat = 640, height: CGFloat = 600, confirm: String? = nil, body: NSView? = nil, titleKey: String? = nil, subtitleKey: String? = nil, confirmKey: String? = nil) {
         let window = MacBridgeSettingsStyle.window(title, width: width, height: height, minimumHeight: min(height, 380))
         super.init(window: window); window.delegate = self
-        page.heading(title, subtitle: subtitle)
-        let save = NSButton(title: confirm, target: self, action: #selector(accept)); save.keyEquivalent = "\r"
-        let cancel = NSButton(title: "取消", target: self, action: #selector(cancel)); cancel.keyEquivalent = "\u{1b}"
+        if let titleKey {
+            UiText.bind(window) { $0.title = "AI-bot · " + UiText.get(titleKey) }
+            page.headingKey(titleKey, subtitleKey: subtitleKey)
+        } else { page.heading(title, subtitle: subtitle) }
+        let save = NSButton(title: confirm ?? UiText.get("common.save"), target: self, action: #selector(accept)); save.keyEquivalent = "\r"
+        if let confirmKey { UiText.bind(save) { $0.title = UiText.get(confirmKey) } }
+        else if confirm == nil { UiText.bind(save) { $0.title = UiText.get("common.save") } }
+        let cancel = NSButton(title: UiText.get("common.cancel"), target: self, action: #selector(cancel)); cancel.keyEquivalent = "\u{1b}"
+        UiText.bind(cancel) { $0.title = UiText.get("common.cancel") }
         window.contentView = MacBridgeSettingsShell(body: body ?? page, status: status, actions: [save, cancel])
+    }
+    convenience init(_ title: UiText.Value, subtitle: UiText.Value? = nil, width: CGFloat = 640, height: CGFloat = 600, confirm: UiText.Value? = nil, body: NSView? = nil) {
+        precondition(title.arguments.isEmpty && (subtitle?.arguments.isEmpty ?? true) && (confirm?.arguments.isEmpty ?? true))
+        self.init(title.text, subtitle: subtitle?.text ?? "", width: width, height: height, confirm: confirm?.text, body: body, titleKey: title.key, subtitleKey: subtitle?.key, confirmKey: confirm?.key)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     func run(validating: (() -> String?)? = nil) -> Bool {
@@ -308,9 +346,10 @@ final class MacBridgeSettingsForm: NSWindowController, NSWindowDelegate {
         return result == .OK
     }
     // Also supports offscreen action validation without running a modal loop.
-    func prepare(validating: (() -> String?)? = nil) {
+    func prepare(validating: (() -> String?)? = nil, confirmDiscard: (() -> Bool)? = nil) {
         validate = validating; status.stringValue = ""
         draftGuard = MacSettingsDraft(window) { [weak window] in window?.contentView.map { MacSettingsDraft.editableValues(in: $0) } ?? "" }
+        draftGuard?.confirmDiscard = confirmDiscard
         window?.delegate = self
     }
     @objc private func accept() {

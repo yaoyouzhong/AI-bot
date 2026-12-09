@@ -10,11 +10,11 @@ internal sealed class AddDeviceForm : Form
     internal RegisteredDevice? Added {get;private set;}
     internal AddDeviceForm(DeviceRegistry registry,bool preview=false,Func<IReadOnlyList<FlashUsbDevice>>? discover=null) {
         SuspendLayout();
-        Text="添加设备";Font=SettingsWindow.BodyFont();AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
+        UiText.SetText(this,"setup.add");Font=SettingsWindow.BodyFont();AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new(560,374);MinimumSize=new(480,416);StartPosition=FormStartPosition.CenterParent;
         var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,AutoScroll=true,WrapContents=false,Padding=new Padding(24)};Controls.Add(panel);SettingsWindow.FitFlow(panel);
-        var kind=new ComboBox{Name="add-device-model",DropDownStyle=ComboBoxStyle.DropDownList,DisplayMember="Label"};
-        var choices=new[]{new Choice(HardwareKind.Tab5,"M5Stack TAB5"),new Choice(HardwareKind.Esp8266,"ESP8266 小屏")}.Where(c=>!registry.Devices.Any(d=>d.Kind==c.Kind)).ToArray();
+        var kind=new UiTextComboBox{Name="add-device-model",DropDownStyle=ComboBoxStyle.DropDownList,DisplayMember="Label"};
+        var choices=new[]{new Choice(HardwareKind.Tab5),new Choice(HardwareKind.Esp8266)}.Where(c=>!registry.Devices.Any(d=>d.Kind==c.Kind)).ToArray();
         if(choices.Length==0) {
             kind.Dispose();Controls.Remove(panel);panel.Dispose();
             MinimumSize=new(400,250);ClientSize=new(420,230);BackColor=Color.White;MinimizeBox=false;MaximizeBox=false;
@@ -22,29 +22,29 @@ internal sealed class AddDeviceForm : Form
             root.ColumnStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.AutoSize));
             var content=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,AutoScroll=true,WrapContents=false,Margin=Padding.Empty,Name="add-device-content"};
             SettingsWindow.FitFlow(content);root.Controls.Add(content,0,0);
-            content.Controls.Add(new Label{Text="支持的设备均已添加",AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,0,0,12)});
-            foreach(var device in registry.Devices)content.Controls.Add(new Label{Text=DeviceRegistryStore.Model(device.Kind)+" · 已添加"+(device.Enabled?"":"（已停用）"),AutoSize=true,Margin=new Padding(0,0,0,8)});
-            content.Controls.Add(new Label{Text="每种型号一台；更换设备请先移除已有设备。",AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,8,0,0)});
+            content.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,Font=new Font(Font,FontStyle.Bold),Margin=new Padding(0,0,0,12)},"setup.all_added"));
+            foreach(var device in registry.Devices)content.Controls.Add(UiText.Localize(new Label{AutoSize=true,Margin=new Padding(0,0,0,8)},"setup.added_model",device.Kind==HardwareKind.Tab5?(object)"M5Stack TAB5":UiText.Message("desktop.esp8266_display"),device.Enabled?"":UiText.Message("setup.disabled_suffix")));
+            content.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,8,0,0)},"setup.one_model"));
             var footer=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,Margin=new Padding(0,12,0,0),Name="add-device-actions"};
-            var close=DeviceCenterForm.Button("关闭",()=>DialogResult=DialogResult.Cancel);close.Margin=Padding.Empty;footer.Controls.Add(close);root.Controls.Add(footer,0,1);Controls.Add(root);
+            var close=DeviceCenterForm.ButtonKey("common.close",()=>DialogResult=DialogResult.Cancel);close.Margin=Padding.Empty;footer.Controls.Add(close);root.Controls.Add(footer,0,1);Controls.Add(root);
             AcceptButton=close;CancelButton=close;SettingsWindow.FitScreen(this);ResumeLayout(true);return;
         }
         Controls.Remove(panel);panel.Padding=panel.Margin=Padding.Empty;
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new Padding(20)};
         layout.ColumnStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.AutoSize));
         Controls.Add(layout);layout.Controls.Add(panel,0,0);
-        panel.Controls.Add(new Label{Text="用 USB 数据线把屏幕接到电脑，再选设备型号。",AutoSize=true,ForeColor=SettingsWindow.Muted,Margin=new(0,4,0,8)});
-        kind.Items.AddRange(choices.Cast<object>().ToArray());kind.SelectedIndex=0;
+        panel.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,ForeColor=SettingsWindow.Muted,Margin=new(0,4,0,8)},"setup.connect_usb"));
+        kind.Items.AddRange(choices.Cast<object>().ToArray());UiText.Bind(kind,target=>target.Relabel(),"options");kind.SelectedIndex=0;
         var fields=new TableLayoutPanel{AutoSize=true,ColumnCount=2,RowCount=0,Margin=Padding.Empty};
         fields.ColumnStyles.Add(new(SizeType.AutoSize));fields.ColumnStyles.Add(new(SizeType.Percent,100));panel.Controls.Add(fields);
-        void Field(string title,Control input){int row=fields.RowCount++;fields.RowStyles.Add(new(SizeType.AutoSize));fields.Controls.Add(new Label{Text=title,AutoSize=true,Anchor=AnchorStyles.Left,Margin=new(0,8,16,8)},0,row);input.Anchor=AnchorStyles.Left|AnchorStyles.Right;input.Margin=new(0,6,0,6);fields.Controls.Add(input,1,row);}
-        Field("设备型号",kind);
+        void Field(string title,Control input){int row=fields.RowCount++;fields.RowStyles.Add(new(SizeType.AutoSize));fields.Controls.Add(UiText.Localize(new Label{AutoSize=true,Anchor=AnchorStyles.Left,Margin=new(0,8,16,8)},title),0,row);input.Anchor=AnchorStyles.Left|AnchorStyles.Right;input.Margin=new(0,6,0,6);fields.Controls.Add(input,1,row);}
+        Field("setup.model",kind);
         var ports=new ComboBox{Name="add-device-ports",DropDownStyle=ComboBoxStyle.DropDownList,DisplayMember="Name",Anchor=AnchorStyles.Left|AnchorStyles.Right,Margin=Padding.Empty};
         var portRow=new TableLayoutPanel{AutoSize=true,ColumnCount=2,RowCount=1,Margin=Padding.Empty};
-        portRow.ColumnStyles.Add(new(SizeType.Percent,100));portRow.ColumnStyles.Add(new(SizeType.AutoSize));portRow.RowStyles.Add(new(SizeType.AutoSize));portRow.Controls.Add(ports,0,0);Field("USB 设备",portRow);
+        portRow.ColumnStyles.Add(new(SizeType.Percent,100));portRow.ColumnStyles.Add(new(SizeType.AutoSize));portRow.RowStyles.Add(new(SizeType.AutoSize));portRow.Controls.Add(ports,0,0);Field("setup.usb",portRow);
         var status=new Label{Name="add-device-status",AutoSize=true,Visible=false,ForeColor=SettingsWindow.Muted,Margin=new(0,8,0,4)};
         status.TextChanged+=(_,_)=>status.Visible=status.Text.Length>0;
-        var add=DeviceCenterForm.Button("连接装过 AI-bot 的设备",()=>{},true);add.Name="verify-add-device";
+        var add=DeviceCenterForm.ButtonKey("setup.connect_existing",()=>{},true);add.Name="verify-add-device";
         string? verifiedBootIdentity=null;
         void Refresh(){
             if(_busy)return;
@@ -55,15 +55,14 @@ internal sealed class AddDeviceForm : Form
                 ports.DataSource=devices;
                 int previous=Array.FindIndex(devices,d=>d.Identity.Equals(selected,StringComparison.OrdinalIgnoreCase));
                 ports.SelectedIndex=previous>=0?previous:selected is null&&devices.Length==1?0:-1;
-                if(verifiedBootIdentity is not null)
-                    status.Text=previous>=0?"":"请重新接上刚安装的设备，再点「刷新设备」。";
-                else status.Text=devices.Length==0?"未找到 USB 设备。请接好数据线，再点「刷新设备」。":
-                    ports.SelectedItem is null?"请选择这台设备的 USB 端口。不确定时可拔插后刷新。":"";
-            }catch(Exception ex){ports.DataSource=Array.Empty<FlashUsbDevice>();status.Text="扫描失败，请重试："+ex.Message;}
+                if(verifiedBootIdentity is not null) {
+                    if(previous>=0)UiText.SetRawText(status,"");else UiText.SetText(status,"setup.reconnect_installed");
+                } else if(devices.Length==0)UiText.SetText(status,"setup.no_usb");else if(ports.SelectedItem is null)UiText.SetText(status,"setup.choose_port");else UiText.SetRawText(status,"");
+            }catch(Exception ex){ports.DataSource=Array.Empty<FlashUsbDevice>();UiText.SetText(status,"setup.scan_failed",ex.Message);}
             add.Enabled=ports.SelectedItem is FlashUsbDevice;
         }
-        var refresh=DeviceCenterForm.Button("刷新设备",Refresh);refresh.Margin=new(8,0,0,0);portRow.Controls.Add(refresh,1,0);
-        var install=DeviceCenterForm.Button("在设备上安装 AI-bot",()=>{});install.Name="first-install-device";
+        var refresh=DeviceCenterForm.ButtonKey("setup.refresh",Refresh);refresh.Margin=new(8,0,0,0);portRow.Controls.Add(refresh,1,0);
+        var install=DeviceCenterForm.ButtonKey("setup.install",()=>{});install.Name="first-install-device";
         install.Click+=async(_,_)=>{try{
             if(preview)return;
             var model=((Choice)kind.SelectedItem!).Kind;
@@ -77,29 +76,25 @@ internal sealed class AddDeviceForm : Form
                 return;
             }
             Refresh();
-        }catch(Exception ex){status.Text=ex.Message;}};
-        var routes=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new(0,12,0,0)};
-        routes.ColumnStyles.Add(new(SizeType.Percent,50));routes.ColumnStyles.Add(new(SizeType.Percent,50));
-        routes.RowStyles.Add(new(SizeType.AutoSize));
-        foreach(var (column,button) in new[]{(0,add),(1,install)}){
-            button.Anchor=AnchorStyles.Left;button.Margin=new(0,0,12,0);routes.Controls.Add(button,column,0);
-        }
+        }catch(Exception ex){UiText.SetText(status,"setup.operation_failed",ex.Message);}};
+        var routes=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,WrapContents=true,Margin=new(0,12,0,0)};
+        foreach(var button in new[]{add,install}){button.Anchor=AnchorStyles.Left;button.Margin=new(0,0,12,8);routes.Controls.Add(button);}
         panel.Controls.Add(status);
         panel.Controls.Add(routes);
-        var guide=new LinkLabel{Text="首次添加图文指南",AutoSize=true,Margin=new(0,12,0,8)};
-        guide.LinkClicked+=(_,_)=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md#windows-first-device"){UseShellExecute=true});}catch(Exception ex){status.Text="无法打开安装指南："+ex.Message;}};
+        var guide=UiText.Localize(new LinkLabel{Text="",AutoSize=true,Margin=new(0,12,0,8)},"setup.guide");
+        guide.LinkClicked+=(_,_)=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md#windows-first-device"){UseShellExecute=true});}catch(Exception ex){UiText.SetText(status,"setup.guide_failed",ex.Message);}};
         var actionsFooter=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=Padding.Empty};
         actionsFooter.Margin=new(0,12,0,0);
         actionsFooter.ColumnStyles.Add(new(SizeType.Percent,100));actionsFooter.ColumnStyles.Add(new(SizeType.AutoSize));actionsFooter.RowStyles.Add(new(SizeType.AutoSize));
         guide.Anchor=AnchorStyles.Left;guide.Margin=Padding.Empty;actionsFooter.Controls.Add(guide,0,0);
-        var closeButton=DeviceCenterForm.Button("关闭",()=>Close());closeButton.Anchor=AnchorStyles.Right;actionsFooter.Controls.Add(closeButton,1,0);layout.Controls.Add(actionsFooter,0,1);CancelButton=closeButton;
-        ports.SelectedIndexChanged+=(_,_)=>{add.Enabled=!_busy&&ports.SelectedItem is FlashUsbDevice;if(add.Enabled)status.Text="";};
+        var closeButton=DeviceCenterForm.ButtonKey("common.close",()=>Close());closeButton.Anchor=AnchorStyles.Right;actionsFooter.Controls.Add(closeButton,1,0);layout.Controls.Add(actionsFooter,0,1);CancelButton=closeButton;
+        ports.SelectedIndexChanged+=(_,_)=>{add.Enabled=!_busy&&ports.SelectedItem is FlashUsbDevice;if(add.Enabled)UiText.SetRawText(status,"");};
         ports.SelectionChangeCommitted+=(_,_)=>verifiedBootIdentity=null;
         kind.SelectedIndexChanged+=(_,_)=>{verifiedBootIdentity=null;Refresh();};
         async Task AddAsync(FlashUsbDevice device,UsbDeviceInfo? verifiedEsp=null) {
             if(_busy||preview)return;var selected=(Choice)kind.SelectedItem!;
-            if(registry.Devices.Any(d=>d.Kind==selected.Kind)){status.Text="此型号已添加，请在设备中心管理现有设备。";return;}
-            _busy=true;add.Enabled=refresh.Enabled=kind.Enabled=ports.Enabled=install.Enabled=false;status.Text="正在验证设备…";
+            if(registry.Devices.Any(d=>d.Kind==selected.Kind)){UiText.SetText(status,"setup.already_added");return;}
+            _busy=true;add.Enabled=refresh.Enabled=kind.Enabled=ports.Enabled=install.Enabled=false;UiText.SetText(status,"setup.verifying");
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);timeout.CancelAfter(TimeSpan.FromSeconds(20));
             try {
                 string? id=null,espId=null;
@@ -108,22 +103,22 @@ internal sealed class AddDeviceForm : Form
                     try{await service.PairUsbAsync(device,timeout.Token);}
                     catch(Tab5IdentityConflictException conflict){
                         timeout.CancelAfter(Timeout.InfiniteTimeSpan);
-                        if(MessageBox.Show(this,"检测到保留的 TAB5 配对资料。为当前新设备建立配对？\n原配对资料将加密备份，旧设备需重新配对。","替换保留的配对",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
+                        if(MessageBox.Show(this,UiText.Get("setup.replace_pair"),UiText.Get("setup.replace_title"),MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
                         timeout.CancelAfter(TimeSpan.FromSeconds(20));await service.PairUsbAsync(device,timeout.Token,conflict.CandidateId);
                     }
                     id=service.PairedId;
                 }
                 else espId=(verifiedEsp??await DeviceProbe.VerifyEspAsync(device,timeout.Token)).DeviceId;
                 Added=DeviceRegistryStore.Create(selected.Kind,DeviceRegistryStore.Model(selected.Kind),id) with {UsbIdentity=device.Identity,EspDeviceId=EspUsbRecovery.ValidId(espId)?espId:null};DialogResult=DialogResult.OK;
-            }catch(Exception ex){status.Text=ex is OperationCanceledException?"验证已取消或超时，未添加设备。":ex.Message;}
+            }catch(Exception ex){if(ex is OperationCanceledException)UiText.SetText(status,"setup.cancelled");else UiText.SetText(status,"setup.verify_failed",ex.Message);}
             finally{_busy=false;if(!IsDisposed){refresh.Enabled=kind.Enabled=ports.Enabled=install.Enabled=true;add.Enabled=ports.SelectedItem is FlashUsbDevice;}}
         }
         add.Click+=async(_,_)=> {
             if(ports.SelectedItem is FlashUsbDevice device) await AddAsync(device);
         };
-        FormClosing+=(_,e)=>{if(_busy){_stop.Cancel();e.Cancel=true;status.Text="正在取消验证，请稍候再关闭。";}};Refresh();SettingsWindow.FitScreen(this);ResumeLayout(true);
+        FormClosing+=(_,e)=>{if(_busy){_stop.Cancel();e.Cancel=true;UiText.SetText(status,"setup.cancelling");}};Refresh();SettingsWindow.FitScreen(this);ResumeLayout(true);
     }
-    private sealed record Choice(HardwareKind Kind,string Label);
+    private sealed record Choice(HardwareKind Kind){public string Label=>Kind==HardwareKind.Tab5?"M5Stack TAB5":UiText.Get("desktop.esp8266_display");}
     protected override void Dispose(bool disposing){if(disposing&&!_disposed){_disposed=true;_stop.Cancel();_stop.Dispose();}base.Dispose(disposing);}
 }
 

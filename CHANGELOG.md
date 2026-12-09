@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.44 - 2026-12-09
+
+### Windows and Apple Silicon Mac
+
+- Switch between Chinese and English in Device Center → Bridge settings → Interface language. Changes apply immediately and save automatically. Conversation, music, artwork text, device names and raw diagnostic content stay unchanged.
+- Settings, menus and app-owned status labels switch together while preserving edits and selections.
+
+### Windows
+
+- Improve Device Center card wrapping and scroll bounds at high DPI so the final action remains reachable in small windows.
+
+### Apple Silicon Mac
+
+- Load language tables and preview fonts from the standard app resource directory without depending on a build directory.
+
 ## 0.6.43 - 2026-12-07
 
 ### Windows

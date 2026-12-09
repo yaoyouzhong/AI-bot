@@ -9,7 +9,7 @@ internal static class CodingPlanSources
 {
     internal sealed record Product(string Id, string Label, string Url)
     {
-        public override string ToString() => Label;
+        public override string ToString() => Id=="wallet"?UiText.Get("accounts.wallet"):Id=="package"?UiText.Get("accounts.package_product"):Label;
     }
 
     internal static Product[] Products(string provider) => provider switch

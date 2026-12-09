@@ -5,7 +5,7 @@ internal sealed class BrightnessControl : UserControl
     private readonly Func<Task<UsbDeviceInfo>> _readDevice;
     private readonly Func<int,bool> _sendBrightness;
     private readonly TrackBar _brightness = new() { AutoSize=false,Height=34,Minimum = 0, Maximum = 100, TickFrequency = 10, Value = 100, Width = 260 };
-    private readonly Label _brightnessValue = new() { AutoSize = true, Text = "屏幕亮度 · 读取中" };
+    private readonly Label _brightnessValue = UiText.Localize(new Label() { AutoSize = true, Text = "" },"display.brightness_reading");
     private readonly Label _status = new() { AutoSize = true, ForeColor = Color.DimGray };
     private readonly System.Windows.Forms.Timer _brightnessTimer=new(){Interval=180};
     private int? _pendingBrightness;
@@ -19,7 +19,7 @@ internal sealed class BrightnessControl : UserControl
         _brightness.Name="screen-brightness";
         _brightness.Enabled=false;
         _brightness.ValueChanged += (_, _) => {
-            _brightnessValue.Text = "屏幕亮度 · "+_brightness.Value + "%";
+            UiText.SetText(_brightnessValue,"display.brightness",_brightness.Value);
             if(_readingBrightness)return;
             _pendingBrightness=_brightness.Value;_brightnessTimer.Stop();_brightnessTimer.Start();
         };
@@ -30,7 +30,7 @@ internal sealed class BrightnessControl : UserControl
         layout.ColumnStyles.Add(new(SizeType.Percent,100));for(int i=0;i<3;i++)layout.RowStyles.Add(new(SizeType.AutoSize));
         _brightnessValue.Dock=_brightness.Dock=_status.Dock=DockStyle.Fill;
         layout.Controls.Add(_brightnessValue,0,0);layout.Controls.Add(_brightness,0,1);
-        _status.Text="调整后自动生效";
+        UiText.SetText(_status,"display.auto_note");
         layout.Controls.Add(_status,0,2);
         Controls.Add(layout);
         ResumeLayout(true);
@@ -39,8 +39,8 @@ internal sealed class BrightnessControl : UserControl
     {
             try {
                 var info=await _readDevice();
-                if(!IsDisposed){_brightness.Value=Math.Clamp(info.Brightness,0,100);_brightnessValue.Text="屏幕亮度 · "+info.Brightness+"%";}
-            }catch(Exception ex) when(ex is IOException or TimeoutException or InvalidOperationException){if(!IsDisposed){_brightnessValue.Text="屏幕亮度 · 未读取";SetStatus(false,"","未读到当前亮度，请检查 USB 连接。");}}
+                if(!IsDisposed){_brightness.Value=Math.Clamp(info.Brightness,0,100);UiText.SetText(_brightnessValue,"display.brightness",info.Brightness);}
+            }catch(Exception ex) when(ex is IOException or TimeoutException or InvalidOperationException){if(!IsDisposed){UiText.SetText(_brightnessValue,"display.brightness_unknown");SetStatus(false,"","display.brightness_read_failed");}}
             finally{_readingBrightness=false;if(!IsDisposed)_brightness.Enabled=true;}
     }
 
@@ -54,7 +54,7 @@ internal sealed class BrightnessControl : UserControl
                 _pendingBrightness=null;bool sent;
                 try{sent=await Task.Run(()=>_sendBrightness(level));}
                 catch(Exception ex) when(ex is IOException or TimeoutException or InvalidOperationException){sent=false;}
-                if(!IsDisposed&&!Disposing)SetStatus(sent,"调整后自动生效","亮度未发送，请检查 USB 连接。");
+                if(!IsDisposed&&!Disposing)SetStatus(sent,"display.auto_note","display.brightness_send_failed");
                 // Keep only the latest change while the transport is occupied.
             }
         }finally{_sendingBrightness=false;}
@@ -63,7 +63,7 @@ internal sealed class BrightnessControl : UserControl
     private void SetStatus(bool success, string successText, string errorText)
     {
         _status.ForeColor = success ? Color.DimGray : Color.Firebrick;
-        _status.Text = success ? successText : errorText;
+        UiText.SetText(_status,success ? successText : errorText);
     }
 
     protected override void Dispose(bool disposing)

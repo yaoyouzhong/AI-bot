@@ -7,15 +7,18 @@ namespace AIBotBridge;
 // Native, read-only release notes: source text never becomes HTML or script.
 internal sealed class UpdateNotesForm : Form
 {
-    internal sealed record Source(string Caption,string Notes) {public override string ToString()=>Caption;}
-    internal static (string Version,string Notes) Bundled(string component) {
+    internal sealed record Source(string Caption,string Notes,UiText.Value? Presentation=null,string? EmptyKey=null) {public override string ToString()=>Presentation is {} value?UiText.Format(value.Key,value.Arguments):Caption;}
+    private enum BundledFailure { None,Missing,Invalid }
+    private sealed record BundledDocument(string Version,string Notes,BundledFailure Failure=BundledFailure.None);
+    internal static (string Version,string Notes) Bundled(string component) {var document=ReadBundled(component);return(document.Version,document.Notes);}
+    private static BundledDocument ReadBundled(string component) {
         using var stream=typeof(UpdateNotesForm).Assembly.GetManifestResourceStream("AIBotBridge.Notes."+component);
-        if(stream is null)return ("未知","此程序包未附带该组件的变更说明。");
+        if(stream is null)return new("未知","此程序包未附带该组件的变更说明。",BundledFailure.Missing);
         using var reader=new StreamReader(stream);string text=reader.ReadToEnd();
         var match=Regex.Match(text,@"(?m)^## (\d+\.\d+\.\d+(?:-ui)?) - \d{4}-\d{2}-\d{2}\s*$");
-        if(!match.Success)return ("未知","未找到随包版本说明。");
+        if(!match.Success)return new("未知","未找到随包版本说明。",BundledFailure.Invalid);
         int start=match.Index+match.Length,end=text.IndexOf("\n## ",start,StringComparison.Ordinal);
-        return (match.Groups[1].Value,text[start..(end<0?text.Length:end)].Trim());
+        return new(match.Groups[1].Value,text[start..(end<0?text.Length:end)].Trim());
     }
     internal static string Selected(string body,string component,string version) {
         var lines=new List<string>();
@@ -43,37 +46,40 @@ internal sealed class UpdateNotesForm : Form
     }
     internal UpdateNotesForm(IReadOnlyDictionary<string,ComponentUpdate>? published,UpdateDevice[] devices,string selected,
         Func<Task<IReadOnlyDictionary<string,ComponentUpdate>?>>? readPublished=null) {
-        Text="AI-bot · 全部更新说明";Font=SettingsWindow.BodyFont();BackColor=Color.White;
+        UiText.SetText(this,"notes.window");Font=SettingsWindow.BodyFont();BackColor=Color.White;
         AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(860,620);MinimumSize=new(640,460);
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new(24),ColumnCount=1,RowCount=3};
         root.ColumnStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.AutoSize));root.RowStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.AutoSize));Controls.Add(root);
-        root.Controls.Add(new Label{Text="更新说明",Font=SettingsWindow.TitleFont(),AutoSize=true,Margin=new(0,0,0,16)},0,0);
+        root.Controls.Add(UiText.Localize(new Label{Font=SettingsWindow.TitleFont(),AutoSize=true,Margin=new(0,0,0,16)},"notes.title"),0,0);
         var tabs=new TabControl{Name="notes-components",Dock=DockStyle.Fill};root.Controls.Add(tabs,0,1);
         Action<IReadOnlyDictionary<string,ComponentUpdate>?>? showNotes=null;
-        foreach(var (component,title) in new[]{("bridge","电脑桥接"),("tab5","TAB5 固件"),("esp8266","小屏固件")}) {
-            var local=Bundled(component);
-            string current=devices.FirstOrDefault(d=>d.Component==component)?.Version??"未连接";
-            var tab=new TabPage(title){Name=component,BackColor=Color.White,Padding=new(12)};tabs.TabPages.Add(tab);
+        foreach(var (component,title) in new[]{("bridge","notes.bridge"),("tab5","notes.tab5"),("esp8266","notes.esp")}) {
+            var local=ReadBundled(component);
+            string? current=devices.FirstOrDefault(d=>d.Component==component)?.Version;
+            object currentCaption=current is null?UiText.Message("notes.not_connected"):current;
+            object localCaption=local.Failure==BundledFailure.None?local.Version:UiText.Message("notes.unknown");
+            var tab=UiText.Localize(new TabPage(){Name=component,BackColor=Color.White,Padding=new(12)},title);tabs.TabPages.Add(tab);
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};layout.ColumnStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.AutoSize));layout.RowStyles.Add(new(SizeType.AutoSize));layout.RowStyles.Add(new(SizeType.Percent,100));tab.Controls.Add(layout);
-            var version=new Label{Text=$"当前运行：{current}     最新发布：查询中…",AutoSize=true,Dock=DockStyle.Fill,Margin=new(0,4,0,12),ForeColor=Color.FromArgb(88,101,119)};
+            var version=UiText.Localize(new Label{AutoSize=true,Dock=DockStyle.Fill,Margin=new(0,4,0,12),ForeColor=Color.FromArgb(88,101,119)},"notes.checking",currentCaption);
             layout.Controls.Add(version,0,0);
-            var source=new ComboBox{Name="notes-source",DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Top,Margin=new(0,0,0,12)};
+            var source=new UiTextComboBox{Name="notes-source",DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Top,Margin=new(0,0,0,12)};
             layout.Controls.Add(source,0,1);
             var view=new MarkdownNotesView{Dock=DockStyle.Fill};layout.Controls.Add(view,0,2);
-            source.SelectedIndexChanged+=(_,_)=>{if(source.SelectedItem is Source notes)view.SetNotes(notes.Notes);};
+            source.SelectedIndexChanged+=(_,_)=>{if(source.SelectedItem is Source notes){if(notes.EmptyKey is {} key)view.SetUiMessage(UiText.Message(key));else view.SetNotes(notes.Notes);}};
+            UiText.Bind(source,target=>target.Relabel(),"options");
             void ShowCatalog(IReadOnlyDictionary<string,ComponentUpdate>? catalog) {
                 var release=catalog?.GetValueOrDefault(component);
-                version.Text=$"当前运行：{current}     最新发布：{release?.Version??"未查询到"}";
-                source.Items.Add(new Source(local.Version+(current==local.Version?" · 本地版本说明":" · 随包版本说明"),local.Notes));
+                UiText.SetText(version,"notes.versions",currentCaption,release is null?UiText.Message("notes.not_found"):(object)release.Version);
+                source.Items.Add(new Source(local.Version,local.Notes,UiText.Message(current==local.Version?"notes.local_source":"notes.bundled_source",localCaption),local.Failure==BundledFailure.Missing?"notes.missing":local.Failure==BundledFailure.Invalid?"notes.invalid":null));
                 if(release is not null&&!string.IsNullOrWhiteSpace(release.Notes)&&release.Notes.Trim()!="暂无更新说明。")
-                    source.Items.Add(new Source(release.Version+" · 已发布版本说明",release.Notes));
+                    source.Items.Add(new Source(release.Version,release.Notes,UiText.Message("notes.published_source",release.Version)));
                 source.SelectedIndex=source.Items.Count-1;
                 source.Enabled=true;
             }
             if(readPublished is null)ShowCatalog(published);
             else {
                 source.Enabled=false;
-                view.SetNotes("正在读取 GitHub 发布说明…");
+                view.SetUiMessage(UiText.Message("notes.loading"));
                 showNotes+=ShowCatalog;
             }
             if(component==selected)tabs.SelectedTab=tab;
@@ -82,7 +88,7 @@ internal sealed class UpdateNotesForm : Form
             var catalog=await readPublished();
             if(!IsDisposed&&Visible)showNotes?.Invoke(catalog);
         };
-        var close=new Button{Text="关闭",AutoSize=true,Anchor=AnchorStyles.Right,Margin=new(0,14,0,0),DialogResult=DialogResult.Cancel};SettingsWindow.StyleButton(close);root.Controls.Add(close,0,2);CancelButton=close;
+        var close=UiText.Localize(new Button{AutoSize=true,Anchor=AnchorStyles.Right,Margin=new(0,14,0,0),DialogResult=DialogResult.Cancel},"common.close");SettingsWindow.StyleButton(close);root.Controls.Add(close,0,2);CancelButton=close;
         SettingsWindow.FitScreen(this);
     }
 }
@@ -106,8 +112,12 @@ internal sealed class MarkdownNotesView : FlowLayoutPanel
         var parsed=Inline(text);var label=new LinkLabel{Text=parsed.Text,AutoSize=true,UseMnemonic=false,Font=heading?_heading:Font,
             ForeColor=Color.FromArgb(32,43,59),LinkColor=Color.FromArgb(34,109,215),Margin=new(0,heading?12:0,0,heading?8:10)};
         label.Links.Clear();foreach(var link in parsed.Links)label.Links.Add(link.Start,link.Length,link.Url);
-        label.LinkClicked+=(_,e)=>{if(e.Link?.LinkData is string url)try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(FindForm(),ex.Message,"无法打开链接");}};
+        label.LinkClicked+=(_,e)=>{if(e.Link?.LinkData is string url)try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(FindForm(),ex.Message,UiText.Get("notes.link_failed"));}};
         return label;
+    }
+    internal void SetUiMessage(UiText.Value value) {
+        foreach(Control control in Controls.Cast<Control>().ToArray())control.Dispose();Controls.Clear();
+        var label=Paragraph("");UiText.SetText(label,value);Controls.Add(label);
     }
     internal void SetNotes(string notes) {
         SuspendLayout();try {
@@ -129,7 +139,7 @@ internal sealed class MarkdownNotesView : FlowLayoutPanel
                 if(line.StartsWith('#'))Controls.Add(Paragraph(line.TrimStart('#').Trim(),true));
                 else Controls.Add(Paragraph(line.StartsWith("- ")||line.StartsWith("* ")?"•  "+line[2..]:line));
             }
-            if(Controls.Count==0)Controls.Add(Paragraph("暂无更新说明。"));
+            if(Controls.Count==0){var label=Paragraph("");UiText.SetText(label,"notes.no_notes");Controls.Add(label);}
         }finally{ResumeLayout(true);}
     }
     protected override void Dispose(bool disposing){base.Dispose(disposing);if(disposing)_heading.Dispose();}

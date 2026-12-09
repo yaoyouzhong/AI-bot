@@ -47,7 +47,7 @@ struct MacGalleryDesktopIndex: Codable {
 
 final class MacGalleryBrowser: NSWindowController, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     private let gallery: MacTab5Gallery, list = NSTableView()
-    private let category = MacSettingsControls.popup(["每日名画","每日书法"]), query = NSTextField(), date = NSDatePicker()
+    private let category = MacSettingsControls.popup(keys:["gallery.painting","gallery.calligraphy"]), query = NSTextField(), date = NSDatePicker()
     let stage = MacGalleryStage(fullscreen:false)
     private let summary = MacBridgeSettingsStyle.note("")
     private var works: [MacTab5Artwork] = [], visible: [MacTab5Artwork] = [], frame = 0, generation = 0
@@ -57,17 +57,17 @@ final class MacGalleryBrowser: NSWindowController, NSTextFieldDelegate, NSTableV
     init(gallery:MacTab5Gallery) {
         self.gallery = gallery; loader.maxConcurrentOperationCount = 1
         let window = MacGalleryWindow(contentRect:NSRect(x:0,y:0,width:1020,height:720),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
-        super.init(window:window); window.title = "AI-bot · 浏览作品"; window.contentMinSize = NSSize(width:960,height:580); window.isReleasedWhenClosed = false; window.center()
+        super.init(window:window); UiText.set(window,UiText.text("window.title",UiText.text("gallery.browser"))); window.contentMinSize = NSSize(width:960,height:580); window.isReleasedWhenClosed = false; window.center()
         let root = NSView(), filters = NSStackView(); filters.orientation = .vertical; filters.alignment = .leading; filters.spacing = 10
         category.target = self; category.action = #selector(reload)
-        query.placeholderString = "作品名或作者"; query.delegate = self; query.setAccessibilityLabel("作品名或作者")
+        UiText.placeholder(query,"gallery.query"); query.delegate = self; UiText.bind(query,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("gallery.query")) }
         date.datePickerElements = .yearMonthDay; date.dateValue = Date(); date.datePickerStyle = .textFieldAndStepper
-        filters.addArrangedSubview(MacBridgeSettingsStyle.row([category,date,MacSettingsButton("按日期查找") { [weak self] in self?.locate() },MacSettingsButton("今日") { [weak self] in self?.date.dateValue = Date(); self?.locate() },query]))
-        filters.addArrangedSubview(MacBridgeSettingsStyle.row([summary,NSView(),MacSettingsButton("刷新") { [weak self] in self?.reload() }]))
+        filters.addArrangedSubview(MacBridgeSettingsStyle.row([category,date,MacSettingsButton(UiText.text("gallery.find_date")) { [weak self] in self?.locate() },MacSettingsButton(UiText.text("gallery.today")) { [weak self] in self?.date.dateValue = Date(); self?.locate() },query]))
+        filters.addArrangedSubview(MacBridgeSettingsStyle.row([summary,NSView(),MacSettingsButton(key: "common.refresh", role: .utility) { [weak self] in self?.reload() }]))
         for row in filters.arrangedSubviews { row.widthAnchor.constraint(equalTo:filters.widthAnchor).isActive = true }
         query.widthAnchor.constraint(greaterThanOrEqualToConstant:140).isActive = true
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.borderType = .bezelBorder
-        let column = NSTableColumn(identifier:.init("work")); column.title = "作品"; column.width = 240; list.addTableColumn(column)
+        let column = NSTableColumn(identifier:.init("work")); UiText.bind(column) { $0.title = UiText.get("gallery.choose") }; column.width = 240; list.addTableColumn(column)
         list.headerView = nil; list.rowHeight = 66; list.delegate = self; list.dataSource = self; list.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle; list.usesAlternatingRowBackgroundColors = true; scroll.documentView = list
         for view in [filters,scroll,stage] { view.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(view) }
         NSLayoutConstraint.activate([
@@ -86,15 +86,15 @@ final class MacGalleryBrowser: NSWindowController, NSTextFieldDelegate, NSTableV
     @objc private func reload() {
         let selected = displayed?.work.id
         do { works = try gallery.browserWorks(category.indexOfSelectedItem == 0 ? "painting":"calligraphy"); filter(preferred:selected ?? (works.isEmpty ? nil:works[MacTab5Gallery.dayIndex(date.dateValue,count:works.count)].id)) }
-        catch { works = []; visible = []; generation += 1; loader.cancelAllOperations(); list.reloadData(); displayed = nil; stage.update(nil); fullscreen?.stage.update(nil); summary.stringValue = "本机暂无可用图库，请到「软件固件 → 屏保图库」安装。" }
+        catch { works = []; visible = []; generation += 1; loader.cancelAllOperations(); list.reloadData(); displayed = nil; stage.update(nil); fullscreen?.stage.update(nil); UiText.set(summary,UiText.text("gallery.unavailable")) }
     }
     func controlTextDidChange(_ obj:Notification) { filter() }
     private func filter(preferred:String? = nil) {
         generation += 1; loader.cancelAllOperations()
         let q = query.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
         visible = works.filter { q.isEmpty || ($0.title+" "+$0.author).localizedCaseInsensitiveContains(q) }
-        list.reloadData(); summary.stringValue = "\(category.titleOfSelectedItem ?? "") · \(visible.count) / \(works.count) 件作品"
-        if visible.isEmpty { displayed = nil; stage.update(nil); fullscreen?.stage.update(nil); stage.message.stringValue = "没有匹配的作品，请更换搜索词。"; return }
+        list.reloadData(); UiText.set(summary,UiText.text("gallery.filtered_count",UiText.text(category.indexOfSelectedItem == 0 ? "gallery.painting":"gallery.calligraphy"),visible.count,works.count))
+        if visible.isEmpty { displayed = nil; stage.update(nil); fullscreen?.stage.update(nil); UiText.set(stage.message,UiText.text("gallery.no_matches")); return }
         let selected = preferred.flatMap { id in visible.firstIndex { $0.id == id } } ?? 0
         list.selectRowIndexes(IndexSet(integer:selected),byExtendingSelection:false); list.scrollRowToVisible(selected); frame = 0; load()
     }
@@ -122,7 +122,7 @@ final class MacGalleryBrowser: NSWindowController, NSTextFieldDelegate, NSTableV
         guard visible.indices.contains(list.selectedRow) else { return }; let work = visible[list.selectedRow], requested = frame
         generation += 1; let g = generation; loader.cancelAllOperations()
         if displayed?.work.id != work.id || displayed?.work.category != work.category { displayed = nil; stage.update(nil); fullscreen?.stage.update(nil) }
-        stage.message.stringValue = "正在读取作品…"; fullscreen?.stage.message.stringValue = "正在读取作品…"
+        UiText.set(stage.message,UiText.text("gallery.loading_work")); if let fullscreen { UiText.set(fullscreen.stage.message,UiText.text("gallery.loading_work")) }
         loader.addOperation { [weak self] in guard let self else { return }; do {
             let (bytes,guide) = try self.gallery.browserPage(work,frame:requested)
             guard var image = NSImage(data:bytes) else { throw MacTab5Error.invalidPacket }; var hd = false
@@ -131,7 +131,7 @@ final class MacGalleryBrowser: NSWindowController, NSTextFieldDelegate, NSTableV
                let data = try? Data(contentsOf:indexURL), let index = try? JSONDecoder().decode(MacGalleryDesktopIndex.self,from:data), let original = try? index.image(root:root,work:work,frame:requested,preview:bytes) { image = original; hd = true }
             let page = MacGalleryPage(work:work,frame:requested,image:image,hd:hd,guide:guide)
             DispatchQueue.main.async { guard self.generation == g else { return }; self.displayed = page; self.stage.update(page); self.fullscreen?.stage.update(page) }
-        } catch { DispatchQueue.main.async { guard self.generation == g else { return }; self.frame = self.displayed?.frame ?? 0; self.stage.message.stringValue = "读取失败，保留上次成功画面。请刷新或重新安装图库。"; self.fullscreen?.stage.message.stringValue = self.stage.message.stringValue } } }
+        } catch { DispatchQueue.main.async { guard self.generation == g else { return }; self.frame = self.displayed?.frame ?? 0; UiText.set(self.stage.message,UiText.text("gallery.retain_failed")); if let fullscreen = self.fullscreen { UiText.set(fullscreen.stage.message,UiText.text("gallery.retain_failed")) } } } }
     }
     private func showFullscreen() {
         guard let displayed else { return }

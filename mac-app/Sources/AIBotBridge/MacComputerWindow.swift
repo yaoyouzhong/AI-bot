@@ -2,45 +2,49 @@ import AppKit
 import UniformTypeIdentifiers
 
 final class MacComputerWindow: NSWindowController {
+    private let defaults:UserDefaults
+    private let loadLaunchers:() throws -> [MacTab5Launcher],saveLaunchers:([MacTab5Launcher]) throws -> Void
     private let service: MacTab5Service, status = MacBridgeSettingsStyle.note("")
-    private let enabled = NSButton(checkboxWithTitle:"允许 TAB5 调节音量、静音、锁屏和打开常用入口",target:nil,action:nil)
+    private let enabled = UiText.checkbox("computer.enable_mac",target:nil,action:nil)
     private var names: [NSTextField] = [], paths: [NSTextField] = [], ids: [String] = []
     private var draftGuard:MacSettingsDraft?
     private var original: [MacTab5Launcher]?
     private var unlockWindow:MacUnlockSettingsWindow?
-    init(service: MacTab5Service, music: @escaping () -> Void) {
-        self.service = service; super.init(window:MacBridgeSettingsStyle.window("电脑控制",width:720,height:700))
-        let page = MacBridgeSettingsPage(); page.heading("电脑控制",subtitle:"最多四个入口，按顺序显示在 TAB5。")
+    init(service: MacTab5Service, music: @escaping () -> Void, defaults:UserDefaults = .standard, loadLaunchers:(() throws -> [MacTab5Launcher])?=nil, saveLaunchers:(([MacTab5Launcher]) throws -> Void)?=nil, confirmDiscard:(() -> Bool)?=nil) {
+        self.service = service;self.defaults=defaults;self.loadLaunchers=loadLaunchers ?? { try service.computer.launchers.load() };self.saveLaunchers=saveLaunchers ?? { try service.computer.launchers.save($0) }; super.init(window:MacBridgeSettingsStyle.window(UiText.text("computer.title"),width:720,height:700))
+        let page = MacBridgeSettingsPage(); page.heading(UiText.text("computer.title"),subtitle:UiText.text("computer.mac_note"))
         enabled.state = service.computer.isEnabled ? .on:.off; page.add(enabled)
-        page.add(MacBridgeSettingsStyle.note("锁屏需辅助功能权限。解锁另行设置，密码仅存本机钥匙串。"))
-        page.add(MacSettingsButton("一键解锁设置…") { [weak self] in
+        page.add(MacBridgeSettingsStyle.note(UiText.text("computer.security_note")))
+        page.add(MacSettingsButton(UiText.text("computer.unlock_mac")) { [weak self] in
             guard let self else { return }
             if self.unlockWindow == nil { self.unlockWindow = MacUnlockSettingsWindow(service:service) }
             self.unlockWindow?.open()
         })
         var initial: [MacTab5Launcher]
-        do { initial = try service.computer.launchers.load(); original = initial }
-        catch { initial = []; status.stringValue = error.localizedDescription }
+        do { initial = try self.loadLaunchers(); original = initial }
+        catch { initial = []; UiText.raw(status,error.localizedDescription) }
         for i in 0..<4 {
             let item = initial.indices.contains(i) ? initial[i]:nil
             let name = NSTextField(string:item?.name ?? ""), path = NSTextField(string:item?.path ?? "")
-            path.isEditable = false; path.isSelectable = true; path.placeholderString = "尚未选择"
+            name.identifier = .init("computer-name-"+String(i));path.identifier = .init("computer-path-"+String(i))
+            path.isEditable = false; path.isSelectable = true; UiText.placeholder(path,"computer.not_selected")
             names.append(name); paths.append(path); ids.append(item?.id ?? UUID().uuidString.lowercased())
-            let buttons = MacBridgeSettingsStyle.row([MacSettingsButton("选应用…") { [weak self] in self?.choose(i,folder:false) },MacSettingsButton("选文件夹…") { [weak self] in self?.choose(i,folder:true) },MacSettingsButton("移除") { [weak self] in self?.names[i].stringValue = ""; self?.paths[i].stringValue = ""; self?.ids[i] = UUID().uuidString.lowercased() }])
+            let buttons = MacBridgeSettingsStyle.row([MacSettingsButton(UiText.text("computer.pick_app")) { [weak self] in self?.choose(i,folder:false) },MacSettingsButton(UiText.text("computer.pick_folder")) { [weak self] in self?.choose(i,folder:true) },MacSettingsButton(UiText.text("computer.remove")) { [weak self] in self?.names[i].stringValue = ""; self?.paths[i].stringValue = ""; self?.ids[i] = UUID().uuidString.lowercased() }])
             let group = NSStackView(); group.orientation = .vertical; group.alignment = .leading; group.spacing = 8
-            group.addArrangedSubview(MacBridgeSettingsStyle.label("常用入口 \(i+1)",weight:.semibold))
-            let nameRow = MacBridgeSettingsStyle.row([MacBridgeSettingsStyle.label("名称"),name])
-            let pathRow = MacBridgeSettingsStyle.row([MacBridgeSettingsStyle.label("位置"),path])
+            group.addArrangedSubview(MacBridgeSettingsStyle.label(UiText.text("computer.entry_mac",i+1),weight:.semibold))
+            let nameRow = MacBridgeSettingsStyle.row([MacBridgeSettingsStyle.label(UiText.text("computer.name")),name])
+            let pathRow = MacBridgeSettingsStyle.row([MacBridgeSettingsStyle.label(UiText.text("computer.path")),path])
             for row in [nameRow,pathRow] {
-                row.arrangedSubviews[0].widthAnchor.constraint(equalToConstant:34).isActive = true
+                row.arrangedSubviews[0].widthAnchor.constraint(equalToConstant:80).isActive = true
+                row.arrangedSubviews[1].widthAnchor.constraint(equalTo:row.widthAnchor,constant:-92).isActive = true
                 group.addArrangedSubview(row); row.widthAnchor.constraint(equalTo:group.widthAnchor).isActive = true
             }
             group.addArrangedSubview(buttons)
             for field in [name,path] { field.setContentHuggingPriority(.defaultLow,for:.horizontal); field.setContentCompressionResistancePriority(.defaultLow,for:.horizontal) }
             page.add(group)
         }
-        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton("保存") { [weak self] in self?.save() },MacSettingsButton("音乐与权限…",music),MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
-        draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; return MacSettingsDraft.values(self.names + self.paths + [self.enabled]) }
+        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() },MacSettingsButton(UiText.text("computer.music_permissions"),music),MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
+        draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; return MacSettingsDraft.values(self.names + self.paths + [self.enabled]) };draftGuard?.confirmDiscard=confirmDiscard
     }
     required init?(coder:NSCoder) { fatalError() }
     func open() { MacSettingsControls.open(self) }
@@ -55,9 +59,9 @@ final class MacComputerWindow: NSWindowController {
     private func save() {
         window?.makeFirstResponder(nil)
         do {
-            guard let original, try service.computer.launchers.load() == original else { throw MacTab5LocalError.invalid("入口配置已变化，请重新打开后编辑。") }
+            guard let original, try loadLaunchers() == original else { UiText.set(status,UiText.text("computer.changed"));return }
             let values = paths.indices.filter { !paths[$0].stringValue.isEmpty }.map { MacTab5Launcher(id:ids[$0],name:names[$0].stringValue.trimmingCharacters(in:.whitespacesAndNewlines),path:paths[$0].stringValue) }
-            try service.computer.launchers.save(values); UserDefaults.standard.set(enabled.state == .on,forKey:MacTab5Computer.enabledKey); close()
-        } catch { status.stringValue = error.localizedDescription }
+            try saveLaunchers(values); defaults.set(enabled.state == .on,forKey:MacTab5Computer.enabledKey); close()
+        } catch { UiText.raw(status,error.localizedDescription) }
     }
 }

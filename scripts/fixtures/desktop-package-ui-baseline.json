@@ -1,0 +1,397 @@
+{
+  "base": "f12e7a05c08f8fd89b6b0dbeb99530a61a84e0fc",
+  "installerCodeSHA256": "078c61af4c73a9c74accacbe8387d26abc76011c51175332eaa77ee97431e200",
+  "shutdownCodeSHA256": "7b982fadb563d8fea8e0e84a4fd1235af051acbe75f53a94b9b769355bcca87a",
+  "setupSections": {
+    "Setup": "AppId={{8B24B155-4218-4B40-AD4A-6185901D351B}\nAppName=AI-bot\nAppVersion={#AppVersion}\nAppPublisher=AI-bot contributors\nDefaultDirName={commonpf64}\\AI-bot\nUsePreviousAppDir=no\nDisableDirPage=yes\nDefaultGroupName=AI-bot\nPrivilegesRequired=admin\n; /CURRENTUSER is used only for non-installing compiler diagnostics.\nPrivilegesRequiredOverridesAllowed=commandline\nArchitecturesAllowed=x64compatible\nArchitecturesInstallIn64BitMode=x64compatible\nMinVersion=10.0.19041\nOutputDir={#OutputDirPath}\nOutputBaseFilename=AI-bot-bridge-v{#AppVersion}-windows-x64-setup\nCompression=lzma2\nSolidCompression=yes\nWizardStyle=modern\nDisableProgramGroupPage=yes\nDisableWelcomePage=no\nLicenseFile={#StageDir}\\LICENSE\nUninstallDisplayIcon={app}\\AIBotBridge.exe\nSetupIconFile=..\\AIBotBridge\\Assets\\app-icon.ico\nCloseApplications=no\nRestartApplications=no\nSetupLogging=yes\nUninstallable=yes\n",
+    "UninstallRun": "Filename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--remove-admin-bridge\"; Flags: runhidden; RunOnceId: \"Administrator-bridge-removal\"\nFilename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--configure-login-helper uninstall\"; Flags: runhidden; RunOnceId: \"Login-method-helper-removal\"\nFilename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--tightvnc-uninstall-prompt\"; Flags: runhidden; RunOnceId: \"TightVNC-component-removal\"\n",
+    "Files": "Source: \"prepare_machine_directory.ps1\"; Flags: dontcopy\n; A missing WebView2 runtime must be installable before unpacking the bridge.\nSource: \"{#DependencyDir}\\webview2-bootstrapper.exe\"; Flags: dontcopy\nSource: \"{#StageDir}\\*\"; DestDir: \"{app}\"; Flags: solidbreak ignoreversion recursesubdirs createallsubdirs\n",
+    "Icons": "Name: \"{userprograms}\\{code:StartMenuName}\"; Filename: \"{app}\\AIBotBridge.exe\"\nName: \"{userdesktop}\\AI-bot\"; Filename: \"{app}\\AIBotBridge.exe\"; Tasks: desktopicon\n",
+    "InstallDelete": "Type: files; Name: \"{userprograms}\\AI-bot 小屏刷机.lnk\"\nType: files; Name: \"{userprograms}\\AI-bot.lnk\"; Check: KeepPinnedAlias\n",
+    "Run": "Filename: \"{app}\\AIBotBridge.exe\"; Parameters: \"--upgrade-admin-bridge\"; Description: \"启动 AI-bot（在右下角托盘运行）\"; Flags: nowait postinstall skipifsilent; Check: OfferBridgeLaunch\n",
+    "Tasks": "Name: \"desktopicon\"; Description: \"创建桌面快捷方式\"; Flags: checkedonce\n"
+  },
+  "macInfoNonLocalized": {
+    "CFBundleDisplayName": "AI-bot Bridge",
+    "CFBundleExecutable": "AIBotBridge",
+    "CFBundleIdentifier": "io.github.yaoyouzhong.aibot.bridge",
+    "CFBundleInfoDictionaryVersion": "6.0",
+    "CFBundleName": "AI-bot Bridge",
+    "CFBundlePackageType": "APPL",
+    "CFBundleIconFile": "AppIcon.icns",
+    "CFBundleShortVersionString": "0.6.43",
+    "CFBundleVersion": "1",
+    "LSMinimumSystemVersion": "13.0",
+    "LSUIElement": true,
+    "NSAppTransportSecurity": {
+      "NSAllowsLocalNetworking": true
+    }
+  },
+  "macUsageDescriptionKeys": [
+    "NSAppleEventsUsageDescription",
+    "NSBluetoothAlwaysUsageDescription",
+    "NSLocalNetworkUsageDescription",
+    "NSLocationUsageDescription",
+    "NSLocationWhenInUseUsageDescription",
+    "NSMicrophoneUsageDescription",
+    "NSSpeechRecognitionUsageDescription"
+  ],
+  "macBuildScriptSHA256": "15390171fdad20aeca1c7cbaf2dd43535bf62ca933dfd76db55973d7a0426879",
+  "innoStandardPlaceholders": {
+    "SetupWindowTitle": [
+      "%1"
+    ],
+    "UninstallAppFullTitle": [
+      "%1"
+    ],
+    "SetupLdrStartupMessage": [
+      "%1"
+    ],
+    "LastErrorMessage": [
+      "%1",
+      "%2",
+      "%3",
+      "%n",
+      "%n"
+    ],
+    "SetupFileMissing": [
+      "%1"
+    ],
+    "InvalidParameter": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "WindowsServicePackRequired": [
+      "%1",
+      "%2"
+    ],
+    "NotOnThisPlatform": [
+      "%1"
+    ],
+    "OnlyOnThisPlatform": [
+      "%1"
+    ],
+    "OnlyOnTheseArchitectures": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "WinVersionTooLowError": [
+      "%1",
+      "%2"
+    ],
+    "WinVersionTooHighError": [
+      "%1",
+      "%2"
+    ],
+    "SetupAppRunningError": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "UninstallAppRunningError": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "PrivilegesRequiredOverrideText1": [
+      "%1"
+    ],
+    "PrivilegesRequiredOverrideText2": [
+      "%1"
+    ],
+    "ErrorCreatingDir": [
+      "%1"
+    ],
+    "ErrorTooManyFilesInDir": [
+      "%1"
+    ],
+    "ExitSetupMessage": [
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "AboutSetupMessage": [
+      "%1",
+      "%1",
+      "%2",
+      "%3",
+      "%4",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "WelcomeLabel1": [
+      "[name]"
+    ],
+    "WelcomeLabel2": [
+      "%n",
+      "%n",
+      "[name/ver]"
+    ],
+    "SelectDirDesc": [
+      "[name]"
+    ],
+    "SelectDirLabel3": [
+      "[name]"
+    ],
+    "DiskSpaceGBLabel": [
+      "[gb]"
+    ],
+    "DiskSpaceMBLabel": [
+      "[mb]"
+    ],
+    "InvalidPath": [
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "DiskSpaceWarning": [
+      "%1",
+      "%2",
+      "%n",
+      "%n"
+    ],
+    "BadDirName32": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "DirExists": [
+      "%1",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "DirDoesntExist": [
+      "%1",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "NoUninstallWarning": [
+      "%1",
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n",
+      "%n"
+    ],
+    "ComponentSize1": [
+      "%1"
+    ],
+    "ComponentSize2": [
+      "%1"
+    ],
+    "ComponentsDiskSpaceGBLabel": [
+      "[gb]"
+    ],
+    "ComponentsDiskSpaceMBLabel": [
+      "[mb]"
+    ],
+    "SelectTasksLabel2": [
+      "[name]"
+    ],
+    "BadGroupName": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "ReadyLabel1": [
+      "[name]"
+    ],
+    "ErrorDownloadFailed": [
+      "%1",
+      "%2"
+    ],
+    "ErrorDownloadSizeFailed": [
+      "%1",
+      "%2"
+    ],
+    "ErrorFileHash1": [
+      "%1"
+    ],
+    "ErrorFileHash2": [
+      "%1",
+      "%2"
+    ],
+    "ErrorProgress": [
+      "%1",
+      "%2"
+    ],
+    "ErrorFileSize": [
+      "%1",
+      "%2"
+    ],
+    "ErrorExtractionFailed": [
+      "%1"
+    ],
+    "PreparingDesc": [
+      "[name]"
+    ],
+    "PreviousInstallNotCompleted": [
+      "%n",
+      "%n",
+      "[name]"
+    ],
+    "PrepareToInstallNeedsRestart": [
+      "%n",
+      "%n",
+      "[name]"
+    ],
+    "InstallingLabel": [
+      "[name]"
+    ],
+    "FinishedHeadingLabel": [
+      "[name]"
+    ],
+    "FinishedLabelNoIcons": [
+      "[name]"
+    ],
+    "FinishedLabel": [
+      "[name]"
+    ],
+    "FinishedRestartLabel": [
+      "[name]"
+    ],
+    "FinishedRestartMessage": [
+      "%n",
+      "%n",
+      "[name]"
+    ],
+    "RunEntryExec": [
+      "%1"
+    ],
+    "RunEntryShellExec": [
+      "%1"
+    ],
+    "SelectDiskLabel2": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "FileNotInDir2": [
+      "%1",
+      "%2"
+    ],
+    "SetupAborted": [
+      "%n",
+      "%n"
+    ],
+    "ErrorInternal2": [
+      "%1"
+    ],
+    "ErrorFunctionFailedNoCode": [
+      "%1"
+    ],
+    "ErrorFunctionFailed": [
+      "%1",
+      "%2"
+    ],
+    "ErrorFunctionFailedWithMessage": [
+      "%1",
+      "%2",
+      "%3",
+      "%n"
+    ],
+    "ErrorExecutingProgram": [
+      "%1",
+      "%n"
+    ],
+    "ErrorRegOpenKey": [
+      "%1",
+      "%2",
+      "%n"
+    ],
+    "ErrorRegCreateKey": [
+      "%1",
+      "%2",
+      "%n"
+    ],
+    "ErrorRegWriteKey": [
+      "%1",
+      "%2",
+      "%n"
+    ],
+    "ErrorIniEntry": [
+      "%1"
+    ],
+    "SourceDoesntExist": [
+      "%1"
+    ],
+    "ErrorRegisterServer": [
+      "%1"
+    ],
+    "ErrorRegSvr32Failed": [
+      "%1"
+    ],
+    "ErrorRegisterTypeLib": [
+      "%1"
+    ],
+    "UninstallDisplayNameMark": [
+      "%1",
+      "%2"
+    ],
+    "UninstallDisplayNameMarks": [
+      "%1",
+      "%2",
+      "%3"
+    ],
+    "UninstallNotFound": [
+      "%1"
+    ],
+    "UninstallOpenError": [
+      "%1"
+    ],
+    "UninstallUnsupportedVer": [
+      "%1"
+    ],
+    "UninstallUnknownEntry": [
+      "%1"
+    ],
+    "ConfirmUninstall": [
+      "%1"
+    ],
+    "UninstallStatusLabel": [
+      "%1"
+    ],
+    "UninstalledAll": [
+      "%1"
+    ],
+    "UninstalledMost": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "UninstalledAndNeedsRestart": [
+      "%1",
+      "%n",
+      "%n"
+    ],
+    "UninstallDataCorrupted": [
+      "%1"
+    ],
+    "ConfirmDeleteSharedFile2": [
+      "%n",
+      "%n"
+    ],
+    "StatusUninstalling": [
+      "%1"
+    ],
+    "ShutdownBlockReasonInstallingApp": [
+      "%1"
+    ],
+    "ShutdownBlockReasonUninstallingApp": [
+      "%1"
+    ]
+  }
+}

@@ -1,10 +1,17 @@
 import AppKit
 
 final class MacSettingsButton: NSButton {
+    enum Role: Equatable { case primary, cancel, utility }
     private let handler: () -> Void
-    init(_ title: String, _ handler: @escaping () -> Void) {
+    init(_ title: String, role: Role = .utility, _ handler: @escaping () -> Void) {
         self.handler = handler; super.init(frame: .zero); self.title = title
         bezelStyle = .rounded; target = self; action = #selector(invoke)
+        if role == .primary { keyEquivalent = "\r" }
+        if role == .cancel { keyEquivalent = "\u{1b}" }
+    }
+    convenience init(key: String, role: Role = .utility, _ handler: @escaping () -> Void) {
+        self.init(UiText.get(key), role: role, handler)
+        UiText.bind(self) { $0.title = UiText.get(key) }
     }
     required init?(coder: NSCoder) { fatalError() }
     @objc private func invoke() { handler() }

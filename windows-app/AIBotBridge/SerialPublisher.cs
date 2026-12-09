@@ -76,8 +76,34 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
 
     public void ResumeTransmission() { lock (_portSync) {_pauseUntil=0;_resourceCache.Clear();} }
 
-    public UsbDeviceInfo ReadDeviceInfo() =>
-        UsbDeviceProtocol.ReadInfo(RequestDevice("device_info_request", "device_info"));
+    private DeviceLanguageObservation? _deviceLanguage,_lanLanguage;
+    internal string? DisplayLanguage => (_portName is not null?Volatile.Read(ref _deviceLanguage):Volatile.Read(ref _lanLanguage))?.Language;
+    internal void ObserveDisplayLanguage(UsbDeviceInfo? info) {
+        var value=info is null?null:DeviceDisplayLanguage.Observe(info);
+        if(_portName is not null)Volatile.Write(ref _deviceLanguage,value);else Volatile.Write(ref _lanLanguage,value);
+    }
+    internal void ObserveLanLanguage(string? id,string? language) {
+        bool identity=ExpectedEspDeviceId is null||EspUsbRecovery.Matches(ExpectedEspDeviceId,id);
+        Volatile.Write(ref _lanLanguage,identity&&EspUsbRecovery.ValidId(id)&&DeviceDisplayLanguage.Supported(language)?new(id!,language!):null);
+    }
+    public UsbDeviceInfo ReadDeviceInfo() {
+        var info=UsbDeviceProtocol.ReadInfo(RequestDevice("device_info_request","device_info"));
+        ObserveDisplayLanguage(info);return info;
+    }
+    private DeviceLanguageClient LanguageClient()=>new(this,BridgeSettings.Load().Get("device_host"),CurrentPairing?.Token);
+    internal Task<UsbDeviceInfo> ReadDisplayInfoAsync()=>LanguageClient().ReadAsync();
+    internal Task<UsbDeviceInfo> SetDisplayLanguageAsync(string value)=>LanguageClient().SetAsync(value);
+    internal Task<UsbDeviceInfo> SetUsbDisplayLanguageAsync(string language) => Task.Run(()=> {
+        // Serialize the complete transaction against port replacement and resource traffic.
+        lock(_portSync) {
+            return DeviceDisplayLanguage.ChangeAsync(language,()=>Task.FromResult(ReadDeviceInfo()),value=> {
+                var reply=RequestDevice("display_language","display_language_ack",language:value);
+                bool ok=reply.TryGetProperty("ok",out var accepted)&&accepted.ValueKind==JsonValueKind.True&&
+                    reply.TryGetProperty("display_language",out var actual)&&actual.GetString()==value;
+                return Task.FromResult(ok);
+            },ObserveDisplayLanguage).GetAwaiter().GetResult();
+        }
+    });
 
     internal void ResetDeviceWiFi()
     {
@@ -85,7 +111,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
         if (!reply.GetProperty("ok").GetBoolean()) throw new IOException("设备拒绝重置。");
     }
 
-    private JsonElement RequestDevice(string type, string replyType, bool confirm = false)
+    private JsonElement RequestDevice(string type, string replyType, bool confirm = false,string? language=null)
     {
         bool observe=type=="device_info_request",success=false,timedOut=false;long queued=Environment.TickCount64;
         if(observe)_diagnostics.InfoQueued();
@@ -98,7 +124,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
             uint requestId;
             do { requestId = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4)); } while (requestId == 0);
             _activePort.WriteLine(Prefix + JsonSerializer.Serialize(new
-                { version = 1, type, request_id = requestId, confirm }));
+                { version = 1, type, request_id = requestId, confirm, language }));
             var deadline = Environment.TickCount64 + 3000;
             while (Environment.TickCount64 < deadline)
             {
@@ -262,7 +288,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
                     port.DiscardInBuffer();
                     port.WriteLine(Prefix + "{\"version\":1,\"type\":\"ping\"}");
 
-                    if (!WaitForPong(port, out var deviceHost, out var firmware, out var deviceId))
+                    if (!WaitForPong(port, out var deviceHost, out var firmware, out var deviceId,out var language))
                         {ConnectionStatus=candidate+" 未回复心跳";continue;}
 
                     if(ExpectedEspDeviceId is not null&&!EspUsbRecovery.Matches(ExpectedEspDeviceId,deviceId)) {
@@ -281,7 +307,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
                     ConnectionStatus="已连接 · "+candidate;
                     _deviceHost = deviceHost;
                     _usbFirmwareVersion = firmware;
-                    lock (_portSync) {_resourceCache.Clear();_activePort=port;}
+                    lock (_portSync) {_resourceCache.Clear();_activePort=port;Volatile.Write(ref _deviceLanguage,language);}
                     _diagnostics.Connected();
                     LanPairing? sentPairing = null;
                     var nextDeviceProbeAt = DateTime.UtcNow.AddSeconds(deviceHost is null ? 5 : 30);
@@ -308,7 +334,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
                         // but no status, metrics or resources may refresh the USB data path.
                         foreach (var resource in UsbDataEnabled?resources():Array.Empty<ResourcePayload>())
                         {
-                            SendResource(resource.Kind,resource.Data);
+                            if(DeviceDisplayLanguage.IncludeResource((int)resource.Kind,DisplayLanguage))SendResource(resource.Kind,resource.Data);
                         }
                         lock (_portSync)
                         {
@@ -336,7 +362,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
                 finally
                 {
                     lock (_portSync)
-                        if (ReferenceEquals(_activePort, port)) {_activePort=null;_resourceCache.Clear();}
+                        if (ReferenceEquals(_activePort, port)) {_activePort=null;_resourceCache.Clear();Volatile.Write(ref _deviceLanguage,null);}
                     _diagnostics.Disconnected();
                     _portName = null;
                     _deviceHost = null;
@@ -402,8 +428,11 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
     private bool WaitForPong(SerialPort port, out string? deviceHost, out string? firmware)
         =>WaitForPong(port,out deviceHost,out firmware,out _);
 
-    private bool WaitForPong(SerialPort port, out string? deviceHost, out string? firmware,out string? deviceId)
+    private bool WaitForPong(SerialPort port,out string? deviceHost,out string? firmware,out string? deviceId)
+        =>WaitForPong(port,out deviceHost,out firmware,out deviceId,out _);
+    private bool WaitForPong(SerialPort port, out string? deviceHost, out string? firmware,out string? deviceId,out DeviceLanguageObservation? language)
     {
+        language=null;
         deviceHost = null;
         firmware = null;
         deviceId = null;
@@ -414,7 +443,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
             {
                 var line = ReadLine(port);
                 if (TryParsePong(line, out deviceHost, out firmware,out deviceId))
-                    {_diagnostics.PingFinished(true);return true;}
+                    {language=DeviceDisplayLanguage.FromPong(line,deviceId);_diagnostics.PingFinished(true);return true;}
             }
             catch (TimeoutException)
             {
@@ -432,8 +461,9 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
             try
             {
                 port.WriteLine(Prefix + "{\"version\":1,\"type\":\"ping\"}");
-                if (WaitForPong(port, out var deviceHost, out var firmware)) {
+                if (WaitForPong(port,out var deviceHost,out var firmware,out var id,out var language)) {
                     _deviceHost = deviceHost; _usbFirmwareVersion = firmware;
+                    if(ExpectedEspDeviceId is null||EspUsbRecovery.Matches(ExpectedEspDeviceId,id))Volatile.Write(ref _deviceLanguage,language);
                 }
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)

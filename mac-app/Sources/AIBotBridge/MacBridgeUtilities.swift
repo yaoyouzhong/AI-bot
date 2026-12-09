@@ -20,16 +20,25 @@ enum MacLoginItem {
 
 final class MacInformationWindow: NSWindowController {
     private let text = MacBridgeSettingsStyle.label(""), capture: () -> String
+    private let content:UiText.Value?
+    private let presentationCapture:(()->UiText.Value)?
     private var timer: Timer?
-    init(_ title: String, subtitle: String = "", live: Bool = false, width: CGFloat = 760, height: CGFloat = 620, actions: [NSButton] = [], capture: @escaping () -> String) {
-        self.capture = capture; super.init(window: MacBridgeSettingsStyle.window(title, width: width, height: height, minimumHeight: min(height,440)))
-        let page = MacBridgeSettingsPage(); page.heading(title, subtitle: subtitle); text.isSelectable = true; page.add(text)
+    init(_ title: String, titleKey: String? = nil, subtitle: String = "", subtitleKey:String? = nil, live: Bool = false, width: CGFloat = 760, height: CGFloat = 620, actions: [NSButton] = [], content:UiText.Value? = nil, presentationCapture:(()->UiText.Value)? = nil, capture: @escaping () -> String) {
+        self.capture = capture;self.content=content;self.presentationCapture=presentationCapture; super.init(window: MacBridgeSettingsStyle.window(title, width: width, height: height, minimumHeight: min(height,440)))
+        let page = MacBridgeSettingsPage()
+        if let titleKey { page.headingKey(titleKey,subtitleKey:subtitleKey); if let window { UiText.bind(window) { $0.title="AI-bot · "+UiText.get(titleKey) } } }
+        else { page.heading(title, subtitle: subtitle) }
+        text.isSelectable = true; page.add(text)
         window?.contentView = MacBridgeSettingsShell(body: page, actions: actions)
         refresh(); if live { timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() } }
     }
+    convenience init(_ title:UiText.Value,subtitle:UiText.Value? = nil,live:Bool = false,width:CGFloat = 760,height:CGFloat = 620,actions:[NSButton] = [],presentationCapture:(()->UiText.Value)? = nil,capture:@escaping () -> String) {
+        precondition(title.arguments.isEmpty && (subtitle?.arguments.isEmpty ?? true))
+        self.init(title.text,titleKey:title.key,subtitle:subtitle?.text ?? "",subtitleKey:subtitle?.key,live:live,width:width,height:height,actions:actions,presentationCapture:presentationCapture,capture:capture)
+    }
     required init?(coder: NSCoder) { fatalError() }
     deinit { timer?.invalidate() }
-    private func refresh() { let value = capture(); if text.stringValue != value { text.stringValue = value } }
+    private func refresh() { if let presentationCapture { UiText.set(text,presentationCapture());return };if let content { UiText.set(text,content);return };let value = capture(); if text.stringValue != value { UiText.raw(text,value) } }
     func open() { refresh(); MacSettingsControls.open(self) }
 }
 
@@ -46,43 +55,50 @@ final class MacNotifications {
         guard let options = try? file.read() else { return false }
         return options.attention || options.quota || options.health
     }
-    private(set) var history: [[String]] = []
+    private struct Entry { let stamp: String, title: String, outcome: String }
+    private var entries: [Entry] = []
+    var history: [[String]] { entries.map { [$0.stamp,$0.title,UiText.get("notice."+$0.outcome,language:"zh-CN")] } }
+    var localizedHistory: [[String]] { entries.map { [$0.stamp,$0.title,UiText.get("notice."+$0.outcome)] } }
+    private func append(_ stamp: String, _ title: String, _ outcome: String) { entries.insert(Entry(stamp:stamp,title:title,outcome:outcome),at:0); entries=Array(entries.prefix(100)) }
     private var completions: [String: Int64] = [:], attention = Set<String>(), quota = Set<String>(), health = Set<String>()
     private var lastShown: [String: Date] = [:], initialized = false
     func observe(_ snapshot: MacStatusSnapshot, deviceOnline: Bool, healthKeys: [String]) {
         guard let options = try? file.read() else { return }
         defer { initialized = true }
         for (id, state) in [("Codex", snapshot.codex), ("Claude", snapshot.claude)] {
-            if initialized, state.completionAt > (completions[id] ?? 0), state.completionActive { record("completion", "\(id) 任务已完成", options: options, onDevice: deviceOnline) }
+            if initialized, state.completionAt > (completions[id] ?? 0), state.completionActive { record("completion", UiText.format("notification.task_complete", id), options: options, onDevice: deviceOnline) }
             completions[id] = max(state.completionAt, completions[id] ?? 0)
-            if state.needsInput { if attention.insert(id).inserted, initialized { record("attention", "\(id) 等待操作", options: options) } } else { attention.remove(id) }
+            if state.needsInput { if attention.insert(id).inserted, initialized { record("attention", UiText.format("notification.attention", id), options: options) } } else { attention.remove(id) }
         }
         for value in [snapshot.quotas?.codex, snapshot.quotas?.claude].compactMap({ $0 }) {
             let abnormal = value.stale || max(value.primaryPercent ?? 0, value.weeklyPercent ?? 0) >= 90
-            if abnormal { if quota.insert(value.provider).inserted, initialized { record("quota", "\(value.provider) 额度需要关注", options: options) } } else { quota.remove(value.provider) }
+            if abnormal { if quota.insert(value.provider).inserted, initialized { record("quota", UiText.format("notification.quota", value.provider), options: options) } } else { quota.remove(value.provider) }
         }
         let current = Set(healthKeys)
-        if initialized, !current.subtracting(health).isEmpty { record("health", "运行监控发现持续异常", options: options) }; health = current
+        if initialized, !current.subtracting(health).isEmpty { record("health", UiText.get("notification.health"), options: options) }; health = current
     }
     static func outcome(kind:String, options:MacNotificationOptions, at:Date, last:Date?, onDevice:Bool) -> String {
+        UiText.get("notice."+outcomeCode(kind:kind,options:options,at:at,last:last,onDevice:onDevice),language:"zh-CN")
+    }
+    static func outcomeCode(kind:String, options:MacNotificationOptions, at:Date, last:Date?, onDevice:Bool) -> String {
         let enabled = kind == "completion" ? options.completion : kind == "attention" ? options.attention : kind == "health" ? options.health : options.quota
-        if kind == "completion" && onDevice { return "由 TAB5 提醒" }
-        if !enabled { return "已关闭" }
-        if options.isQuiet(at) { return "勿扰时段" }
-        if let last, at.timeIntervalSince(last) < (kind == "quota" ? 300:10) { return "合并频繁提醒" }
-        return kind == "completion" ? (options.sound ? "已请求备用音":"提醒音已关闭") : "已请求通知"
+        if kind == "completion" && onDevice { return "on_device" }
+        if !enabled { return "disabled" }
+        if options.isQuiet(at) { return "quiet_result" }
+        if let last, at.timeIntervalSince(last) < (kind == "quota" ? 300:10) { return "coalesced" }
+        return kind == "completion" ? (options.sound ? "backup_sound":"sound_off") : "requested"
     }
     private func record(_ kind: String, _ title: String, options: MacNotificationOptions, onDevice:Bool = false) {
         let now = Date(), stamp = DateFormatter.localizedString(from: now, dateStyle: .short, timeStyle: .medium)
-        let outcome = Self.outcome(kind:kind,options:options,at:now,last:lastShown[kind],onDevice:onDevice)
-        history.insert([stamp,title,outcome],at:0); history = Array(history.prefix(100))
-        guard ["已请求通知","已请求备用音","提醒音已关闭"].contains(outcome) else { return }; lastShown[kind] = now
+        let outcome = Self.outcomeCode(kind:kind,options:options,at:now,last:lastShown[kind],onDevice:onDevice)
+        append(stamp,title,outcome)
+        guard ["requested","backup_sound","sound_off"].contains(outcome) else { return }; lastShown[kind] = now
         if kind == "completion" { if options.sound { NSSound.beep() }; return }
         let content = UNMutableNotificationContent(); content.title = "AI-bot"; content.body = title
         if options.sound && kind == "health" { content.sound = .default }
         let request = UNNotificationRequest(identifier:UUID().uuidString,content:content,trigger:nil)
         UNUserNotificationCenter.current().add(request) { [weak self] error in
-            if error != nil { DispatchQueue.main.async { self?.history.insert([stamp,title,"系统未接受，请检查通知权限"],at:0); self?.history = Array(self?.history.prefix(100) ?? []) } }
+            if error != nil { DispatchQueue.main.async { self?.append(stamp,title,"rejected") } }
         }
     }
 
@@ -91,28 +107,31 @@ final class MacNotificationWindow: NSWindowController {
     private let service: MacNotifications, status = MacBridgeSettingsStyle.note("")
     private var boxes: [NSButton] = [], timer: Timer?
     private var draftGuard: MacSettingsDraft?
-    private let start = NSTextField(), end = NSTextField(), quietRow = NSStackView(), table = MacSettingsTable(["时间", "提醒", "处理"])
-    init(service: MacNotifications) {
-        self.service = service; super.init(window: MacBridgeSettingsStyle.window("提醒管理", width: 680, height: 560))
-        let page = MacBridgeSettingsPage(); page.heading("提醒管理", subtitle: "任务完成且设备离线时在电脑提醒；勿扰期间仅记录。")
+    var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
+    private let start = NSTextField(), end = NSTextField(), quietRow = NSStackView(), table = MacSettingsTable(keys:["notice.time","notice.notification","notice.outcome"])
+    init(service: MacNotifications, confirmDiscard: (() -> Bool)? = nil) {
+        self.service = service; super.init(window: MacBridgeSettingsStyle.window(UiText.text("notice.title"), width: 680, height: 560))
+        let page = MacBridgeSettingsPage(); page.heading(UiText.text("notice.title"), subtitle: UiText.text("notice.subtitle"))
         do {
             let value = try service.file.read()
-            for (name, selected) in zip(["完成备用音", "等待操作", "额度异常", "运行异常", "提醒音", "勿扰时段"], [value.completion,value.attention,value.quota,value.health,value.sound,value.quiet]) {
-                let box = NSButton(checkboxWithTitle: name, target: nil, action: nil); box.state = selected ? .on : .off; boxes.append(box)
+            for (name, selected) in zip(["notice.completion", "notice.attention", "notice.quota", "notice.health", "notice.sound", "notice.quiet"], [value.completion,value.attention,value.quota,value.health,value.sound,value.quiet]) {
+                let box = UiText.checkbox(name); box.identifier = .init(name); box.state = selected ? .on : .off; boxes.append(box)
             }
             let toggles = NSGridView(views:[Array(boxes.prefix(3)),Array(boxes[3..<5]) + [NSView()]])
             toggles.columnSpacing = 24; toggles.rowSpacing = 12; page.add(toggles)
             page.add(boxes[5]); boxes[5].target = self; boxes[5].action = #selector(quietChanged)
             start.stringValue = String(format: "%02d:%02d", value.quietStart / 60, value.quietStart % 60); end.stringValue = String(format: "%02d:%02d", value.quietEnd / 60, value.quietEnd % 60)
             quietRow.spacing = 12
-            for view in [MacBridgeSettingsStyle.label("从"),start,MacBridgeSettingsStyle.label("至"),end] { quietRow.addArrangedSubview(view) }
+            for view in [MacBridgeSettingsStyle.label(UiText.text("notice.from")),start,MacBridgeSettingsStyle.label(UiText.text("notice.to")),end] { quietRow.addArrangedSubview(view) }
             start.widthAnchor.constraint(equalToConstant:90).isActive = true; end.widthAnchor.constraint(equalToConstant:90).isActive = true
             page.add(quietRow); quietChanged()
-        } catch { status.stringValue = error.localizedDescription }
-        page.section("提醒记录"); page.add(table); table.heightAnchor.constraint(equalToConstant: 220).isActive = true; table.rows = service.history
-        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton("保存") { [weak self] in self?.save() }, MacSettingsButton("取消") { [weak self] in self?.window?.performClose(nil) }])
+        } catch { UiText.raw(status,error.localizedDescription) }
+        page.section(UiText.text("notice.history")); page.add(table); table.heightAnchor.constraint(equalToConstant: 220).isActive = true; table.rows = service.localizedHistory
+        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() }, MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; return MacSettingsDraft.values(self.boxes + [self.start,self.end]) }
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in guard let self else { return }; self.table.rows = self.service.history }
+        draftGuard?.confirmDiscard = confirmDiscard
+        UiText.bind(self,slot:"history") { $0.table.translatedRows($0.service.localizedHistory) }
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in guard let self else { return }; self.table.translatedRows(self.service.localizedHistory) }
     }
     deinit { timer?.invalidate() }
     required init?(coder: NSCoder) { fatalError() }
@@ -120,12 +139,12 @@ final class MacNotificationWindow: NSWindowController {
     @objc private func quietChanged() { quietRow.isHidden = boxes.count != 6 || boxes[5].state != .on }
     private func save() {
         func minutes(_ text: String) -> Int? { let fields = text.split(separator: ":",omittingEmptySubsequences:false); let p = fields.compactMap { Int($0) }; guard fields.count == 2, p.count == 2, (0...23).contains(p[0]), (0...59).contains(p[1]) else { return nil }; return p[0] * 60 + p[1] }
-        guard boxes.count == 6, let from = minutes(start.stringValue), let to = minutes(end.stringValue) else { status.stringValue = "请输入 HH:mm 格式的有效时间。"; return }
+        guard boxes.count == 6, let from = minutes(start.stringValue), let to = minutes(end.stringValue) else { UiText.set(status,UiText.text("notice.invalid_time")); return }
         do {
             let value = MacNotificationOptions(completion: boxes[0].state == .on, attention: boxes[1].state == .on, quota: boxes[2].state == .on, health: boxes[3].state == .on, sound: boxes[4].state == .on, quiet: boxes[5].state == .on, quietStart: from, quietEnd: to)
             try service.file.write(value); draftGuard?.markSaved()
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in DispatchQueue.main.async { self?.status.stringValue = granted ? "已保存，系统提醒已启用。" : "已保存；系统未授权通知，记录仍可查看。" } }
-        } catch { status.stringValue = error.localizedDescription }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in DispatchQueue.main.async { if let self { UiText.set(self.status,UiText.text(granted ? "notice.authorized":"notice.not_authorized")) } } }
+        } catch { UiText.raw(status,error.localizedDescription) }
     }
 }
 
@@ -193,28 +212,32 @@ final class MacConfigurationWindow: NSWindowController {
     private var archive: MacConfigurationArchive?, choices: [(String, NSButton)] = []
     private let didRestore: () -> Void
     init(didRestore: @escaping () -> Void) {
-        self.didRestore = didRestore; super.init(window: MacBridgeSettingsStyle.window("配置迁移", width: 800, height: 620))
-        page.heading("配置迁移", subtitle: "备份显示设置、股票和生日，可与 Windows 互用。恢复前自动备份，不含凭据和配对。")
-        page.add(MacBridgeSettingsStyle.row([MacSettingsButton("导出备份") { [weak self] in self?.export() }, MacSettingsButton("打开备份") { [weak self] in self?.read() }]))
+        self.didRestore = didRestore; super.init(window: MacBridgeSettingsStyle.window(UiText.text("backup.title"), width: 800, height: 620))
+        page.heading(UiText.text("backup.title"), subtitle: UiText.text("backup.subtitle_mac"))
+        page.add(MacBridgeSettingsStyle.row([MacSettingsButton(UiText.text("backup.export_mac")) { [weak self] in self?.export() }, MacSettingsButton(UiText.text("backup.open_mac")) { [weak self] in self?.read() }]))
         page.add(preview); preview.heightAnchor.constraint(equalToConstant: 300).isActive = true
-        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton("恢复所选") { [weak self] in self?.restore() }])
+        window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(UiText.text("backup.restore")) { [weak self] in self?.restore() }])
     }
     required init?(coder: NSCoder) { fatalError() }
     func open() { MacSettingsControls.open(self) }
-    private func export() { let panel = NSSavePanel(); panel.allowedContentTypes = [.json]; panel.nameFieldStringValue = "AI-bot-settings.json"; guard panel.runModal() == .OK, let url = panel.url else { return }; do { try MacConfigurationArchive.capture().data().write(to:url,options:.atomic); status.stringValue = "备份已导出。" } catch { status.stringValue = error.localizedDescription } }
+    private func export() { let panel = NSSavePanel(); panel.allowedContentTypes = [.json]; panel.nameFieldStringValue = "AI-bot-settings.json"; guard panel.runModal() == .OK, let url = panel.url else { return }; do { try MacConfigurationArchive.capture().data().write(to:url,options:.atomic); UiText.set(status,UiText.text("backup.exported_mac")) } catch { UiText.raw(status,error.localizedDescription) } }
     private func read() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.json]; guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { let value = try MacConfigurationArchive.read(url), current = try MacConfigurationArchive.capture(); archive = value; choices = []; for view in preview.stack.arrangedSubviews { preview.stack.removeArrangedSubview(view); view.removeFromSuperview() }
-            for (key, name) in MacConfigurationArchive.fields where value.settings[key] != nil {
-                let box = NSButton(checkboxWithTitle:name,target:nil,action:nil); preview.add(box); choices.append((key,box))
-                preview.add(MacBridgeSettingsStyle.note("当前：\(current.settings[key] ?? "—")\n备份：\(value.settings[key]!)"))
-            }
-            let birthdays = NSButton(checkboxWithTitle:"生日列表",target:nil,action:nil); preview.add(birthdays); choices.append(("birthdays",birthdays))
-            func describe(_ values:[MacBirthday]) -> String { values.isEmpty ? "无" : values.map { "\($0.name) · \($0.lunar ? "农历":"公历")\($0.leap ? "闰":"")\($0.month)/\($0.day) · 提前 \($0.remind) 天" }.joined(separator:"；") }
-            preview.add(MacBridgeSettingsStyle.note("当前："+describe(current.birthdays)+"\n备份："+describe(value.birthdays)))
-            status.stringValue = (value.createdAt.map { "备份时间："+DateFormatter.localizedString(from:$0,dateStyle:.short,timeStyle:.short)+"\n" } ?? "") + "勾选需要恢复的项目。"
-
-        } catch { archive = nil; status.stringValue = error.localizedDescription }
+        do { try showBackup(MacConfigurationArchive.read(url),current:MacConfigurationArchive.capture()) }
+        catch { archive = nil; UiText.raw(status,error.localizedDescription) }
     }
-    private func restore() { guard let archive else { status.stringValue = "请先打开备份。"; return }; do { let keys = Set(choices.filter { $0.1.state == .on }.map(\.0)); let backup = try archive.restore(keys:keys.subtracting(["birthdays"]),includeBirthdays:keys.contains("birthdays")); didRestore(); status.stringValue = "已恢复，原配置备份：" + backup.path } catch { status.stringValue = error.localizedDescription } }
+    func showBackup(_ value: MacConfigurationArchive, current: MacConfigurationArchive) throws {
+        try value.validate(); try current.validate()
+        archive = value; choices = []; for view in preview.stack.arrangedSubviews { preview.stack.removeArrangedSubview(view); view.removeFromSuperview() }
+            for (key, _) in MacConfigurationArchive.fields where value.settings[key] != nil {
+                let box = UiText.checkbox("backup."+key); box.identifier = .init("backup-field-"+key); preview.add(box); choices.append((key,box))
+                preview.add(MacBridgeSettingsStyle.note(UiText.text("backup.current_saved",current.settings[key] ?? "—",value.settings[key]!)))
+            }
+            let birthdays = UiText.checkbox("backup.birthdays"); preview.add(birthdays); choices.append(("birthdays",birthdays))
+            func describe(_ values:[MacBirthday]) -> String { values.isEmpty ? UiText.get("backup.none") : values.map { UiText.format("backup.birthday_description",$0.name,$0.month,$0.day,$0.lunar ? UiText.get("backup.lunar_suffix"):"",$0.leap ? UiText.get("backup.leap_suffix"):"",$0.remind) }.joined(separator:"; ") }
+            let note=MacBridgeSettingsStyle.note(""); UiText.bind(note) { $0.stringValue=UiText.format("backup.current_saved",describe(current.birthdays),describe(value.birthdays)) }; preview.add(note)
+            UiText.bind(status) { $0.stringValue=(value.createdAt.map { UiText.format("backup.timestamp",DateFormatter.localizedString(from:$0,dateStyle:.short,timeStyle:.short)) } ?? "") + UiText.get("backup.choose") }
+
+    }
+    private func restore() { guard let archive else { UiText.set(status,UiText.text("backup.choose_first")); return }; do { let keys = Set(choices.filter { $0.1.state == .on }.map(\.0)); let backup = try archive.restore(keys:keys.subtracting(["birthdays"]),includeBirthdays:keys.contains("birthdays")); didRestore(); UiText.set(status,UiText.text("backup.restored_mac",backup.path)) } catch { UiText.raw(status,error.localizedDescription) } }
 }

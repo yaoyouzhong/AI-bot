@@ -17,6 +17,11 @@ internal static class SettingsWindow
         layout.RowCount++;layout.RowStyles.Insert(0,new(SizeType.AutoSize));
         var heading=Title(title);layout.Controls.Add(heading,0,0);layout.SetColumnSpan(heading,layout.ColumnCount);layout.ResumeLayout(true);
     }
+    internal static void AddTitleKey(TableLayoutPanel layout,string key)
+    {
+        AddTitle(layout,UiText.Get(key));
+        UiText.SetText(layout.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),key);
+    }
     internal static Form? DialogOwner(Form? form)=>form is {IsDisposed:false,Disposing:false,Visible:true}?form:null;
     internal static void Present(Form form)
     {
@@ -94,7 +99,7 @@ internal static class SettingsWindow
 
     // A vertical, scrollable layout must follow the viewport, not its virtual
     // scroll extent. Reserve the scrollbar gutter even before it appears.
-    internal static void FitFlow(FlowLayoutPanel panel)
+    internal static void FitFlow(FlowLayoutPanel panel,Func<int,bool>? fitsWithoutScroll=null)
     {
         bool arranging = false,queued=false;
         void Fit()
@@ -103,7 +108,8 @@ internal static class SettingsWindow
             arranging = true;
             try
             {
-                int width = Math.Max(100, panel.Width - panel.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 4);
+                int fullWidth=Math.Max(100,panel.Width-panel.Padding.Horizontal-4);
+                int width=fitsWithoutScroll?.Invoke(fullWidth)==true?fullWidth:Math.Max(100,fullWidth-SystemInformation.VerticalScrollBarWidth);
                 foreach (Control child in panel.Controls)
                 {
                     int available = Math.Max(80, width-child.Margin.Horizontal);
@@ -127,6 +133,7 @@ internal static class SettingsWindow
         };
         panel.ControlAdded += (_, _) => Fit();
         panel.HandleCreated += (_, _) => Fit();
+        if(fitsWithoutScroll is not null)panel.VisibleChanged+=(_,_)=>Fit();
         Fit();
     }
 }

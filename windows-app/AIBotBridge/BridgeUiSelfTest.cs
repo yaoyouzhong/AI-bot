@@ -3,13 +3,13 @@ namespace AIBotBridge;
 // Native Forms and synthetic callbacks: never change the Windows startup registration.
 internal static class BridgeUiSelfTest
 {
-    internal static void Run(string directory)
+    internal static void Run(string directory,bool settingsOnly=false,bool fieldOnly=false,bool englishField=false)
     {
         Directory.CreateDirectory(directory);Exception? failure=null;
         using var loop=new Form{ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new(-30000,-30000),Size=new(1,1)};
-        loop.Shown+=async(_,_)=>{try{await StartupAsync();StatusLayout();}catch(Exception ex){failure=ex;}finally{loop.Close();}};
+        loop.Shown+=async(_,_)=>{try{if(fieldOnly)await BridgeSettingsLayoutSelfTest.RunFieldAsync(directory,englishField?"en":"zh-CN");else{await StartupAsync();if(settingsOnly)await BridgeSettingsLayoutSelfTest.RunAsync(directory);else StatusLayout();}}catch(Exception ex){failure=ex;}finally{loop.Close();}};
         Application.Run(loop);if(failure is not null)throw new InvalidOperationException("Bridge UI validation failed",failure);
-        Console.WriteLine("BRIDGE_UI_OK startup pending/reentry/reload/verified enable/disable/failure/readback; status default shows at least eight complete rows; minimum/scaled layouts and footer checked; synthetic settings only");
+        Console.WriteLine(fieldOnly?"BRIDGE_SETTINGS_FIELD_UI_OK only added 1180x660 physical/synthetic175 layout, isolated callbacks":settingsOnly?"BRIDGE_SETTINGS_UI_OK startup idle/pending/reentry/verified enable/disable/failure/readback; bilingual normal/minimum/synthetic175 layouts; isolated callbacks only":"BRIDGE_UI_OK startup pending/reentry/reload/verified enable/disable/failure/readback; status default shows at least eight complete rows; minimum/scaled layouts and footer checked; synthetic settings only");
 
         async Task StartupAsync()
         {
@@ -27,8 +27,10 @@ internal static class BridgeUiSelfTest
             var toggle=(CheckBox)form.Controls.Find("startup-toggle",true).Single();
             var state=(Label)form.Controls.Find("startup-state",true).Single();
             var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
+            Check(!feedback.Visible,"Idle startup reserves an empty feedback row");
             Check(state.Text=="已关闭"&&!toggle.Checked,"Initial startup state/action are unclear");
             toggle.AccessibilityObject.DoDefaultAction();Application.DoEvents();
+            Check(!feedback.Visible,"Pending startup reserves an empty feedback row");
             Check(requested==true&&writes==1&&!toggle.Enabled&&toggle.Checked&&state.Text=="正在开启…","No immediate pending feedback");
             await control.ChangeAsync();Check(writes==1,"Repeated click changed startup while pending");
             form.Reload();Application.DoEvents();Check(ReferenceEquals(control,form.Controls.Find("startup-setting",true).Single())&&!toggle.Enabled,"Reload lost the pending startup action");
@@ -64,6 +66,13 @@ internal static class BridgeUiSelfTest
             // Other Device Center cards deliberately scroll; the complete startup row must remain visible.
             Control scope=form.Controls.Find("startup-setting",true).SingleOrDefault()??form;
             foreach(var control in Descendants(scope).Append(scope).Where(c=>c.Visible&&c is Button or CheckBox or Label or StartupSettingControl)){
+                // Status now has an explicit scrolling viewport. Validate each footer/label
+                // through that actual route rather than requiring an unbounded minimum window.
+                if(form is BridgeStatusForm) {
+                    for(Control? parent=control.Parent;parent is not null;parent=parent.Parent)
+                        if(parent is ScrollableControl {AutoScroll:true} scroll)scroll.ScrollControlIntoView(control);
+                    Application.DoEvents();
+                }
                 var bounds=control.RectangleToScreen(control.ClientRectangle);
                 for(Control? parent=control.Parent;parent is not null;parent=parent.Parent){var clip=parent.RectangleToScreen(parent.ClientRectangle);clip.Inflate(2,2);Check(clip.Contains(bounds),$"Clipped {control.Text} {bounds} by {clip} in {name}");}
             }

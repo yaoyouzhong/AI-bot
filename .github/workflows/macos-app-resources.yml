@@ -1,0 +1,33 @@
+name: Standard macOS app resources
+on:
+  push:
+    branches: [codex/unified-desktop-final-fixes]
+    paths:
+      - 'mac-app/**'
+      - 'tools/unified-language/probe_standard_macos_app.py'
+      - '.github/workflows/macos-app-resources.yml'
+permissions:
+  contents: read
+jobs:
+  standard-app-resources:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Targeted Device Center status tests
+        run: swift test --package-path mac-app -c release --filter DeviceStatusPresentationTests
+      - name: Probe standard app without signing or services
+        run: |
+          bin=$(swift build --package-path mac-app -c release --show-bin-path)
+          python3 tools/unified-language/probe_standard_macos_app.py "$bin" artifacts/mac-app-resources
+          "$bin/AIBotBridge" --self-test-device-status-ui artifacts/device-status-macos
+          python3 tools/unified-language/retain_native_products.py macos artifacts/mac-resource-products
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: macos-standard-app-resources
+          path: |
+            artifacts/mac-app-resources
+            artifacts/mac-resource-products
+            artifacts/device-status-macos
+          if-no-files-found: warn

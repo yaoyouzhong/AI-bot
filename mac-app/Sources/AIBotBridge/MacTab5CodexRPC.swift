@@ -24,7 +24,16 @@ final class MacTab5CodexRPC {
                 }
                 return start
             }
-            if consumed > 0 { buffer.removeFirst(consumed) }
+            if consumed == buffer.count {
+                buffer = Data()
+            } else if consumed > 0 {
+                // Data is its own SubSequence: removeFirst can advance the
+                // slice while retaining every consumed byte in its storage.
+                // Copy only the incomplete suffix into zero-based owned data.
+                buffer = buffer.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> Data in
+                    Data(bytes: bytes.baseAddress!.advanced(by: consumed), count: bytes.count - consumed)
+                }
+            }
             scanned = buffer.count
             return lines
         }
@@ -118,18 +127,23 @@ final class MacTab5CodexRPC {
         } catch { throw MacTab5CodexFailure.cliUnavailable }
         process = child; input = stdin.fileHandleForWriting
         // Drain diagnostics without retaining or logging paths, prompts or tokens.
-        DispatchQueue.global(qos: .utility).async { while !stderr.fileHandleForReading.availableData.isEmpty {} }
+        DispatchQueue.global(qos: .utility).async {
+            while autoreleasepool(invoking: { !stderr.fileHandleForReading.availableData.isEmpty }) {}
+        }
         DispatchQueue.global(qos: .utility).async { [weak self] in
             var lines = Lines()
-            while true {
+            // The work item lives as long as the child. Drain temporary
+            // Foundation/JSON objects after each read, including notifications.
+            // Stored responses and the partial-line buffer retain their owners.
+            while autoreleasepool(invoking: {
                 let chunk = stdout.fileHandleForReading.availableData
-                if chunk.isEmpty { break }
-                guard let complete = try? lines.append(chunk) else { break }
+                guard !chunk.isEmpty, let complete = try? lines.append(chunk) else { return false }
                 for line in complete {
                     guard let root = try? MacTab5Protocol.object(line) else { continue }
                     self?.receive(root, owner: owner)
                 }
-            }
+                return true
+            }) {}
             guard let self else { return }
             self.condition.lock()
             if self.generation == owner { self.ended = true; self.condition.broadcast() }

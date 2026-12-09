@@ -20,6 +20,7 @@
 #include "StockCodeFont.h"
 #include "StockPaintState.h"
 #include "PageTransition.h"
+#include "DisplayLanguage.h"
 
 namespace {
 
@@ -80,6 +81,7 @@ struct WeatherState {
   int airQuality = -1;
   bool stale = true;
   bool available = false;
+  int code = -1;
   int icon = 0;
   int animation = 0;
   int headerCenterX = 61;
@@ -215,6 +217,39 @@ bool adminStarted = false;
 bool portalStarted = false;
 bool screenDirty = true;
 uint32_t visualGeneration = 0;
+DisplayLanguage::Language displayLanguage = DisplayLanguage::Language::Chinese;
+
+bool setDisplayLanguage(const char* requested) {
+  return DisplayLanguage::change(displayLanguage,requested,[](const char* value) {
+    const char* path = "/display-language.txt";
+    const char* temporary = "/display-language.new";
+    File file = LittleFS.open(temporary,"w");
+    if (!file) return false;
+    const size_t length = strlen(value);
+    bool ok = file.write(reinterpret_cast<const uint8_t*>(value),length) == length;
+    file.close();
+    // Verify the closed file before publishing; a failed flush must not ACK success.
+    File check = LittleFS.open(temporary,"r");
+    char stored[6] = {};
+    ok = ok && check && check.size() == length &&
+      check.read(reinterpret_cast<uint8_t*>(stored),length) == static_cast<int>(length) && !memcmp(stored,value,length);
+    check.close();
+    if (ok) ok = LittleFS.rename(temporary,path);
+    if (!ok) LittleFS.remove(temporary);
+    return ok;
+  },[] { ++visualGeneration; screenDirty = true; });
+}
+
+void loadDisplayLanguage() {
+  File file = LittleFS.open("/display-language.txt","r");
+  if (!file) return;
+  // Bounded, exact values only; corrupt/unknown preferences keep the default.
+  char value[6] = {};
+  size_t length = file.size();
+  if (length < sizeof(value) && file.read(reinterpret_cast<uint8_t*>(value),length) == static_cast<int>(length) && strlen(value) == length)
+    DisplayLanguage::parse(value,displayLanguage);
+  file.close();
+}
 uint8_t binaryEncoded[kMaxBinaryEncoded];
 uint8_t binaryDecoded[kMaxBinaryDecoded];
 size_t binaryLength = 0;
@@ -478,6 +513,7 @@ void updateStatus(JsonObjectConst data) {
     weather.stale = value["stale"] | true;
     weather.available = true;
     int wmo = value["weatherCode"] | -1;
+    weather.code = wmo;
     int fallbackIcon = wmo == 0 ? 0 : wmo == 1 || wmo == 2 ? 1 : wmo == 3 ? 2 :
       wmo == 45 || wmo == 48 ? 3 : (wmo >= 51 && wmo <= 67) || (wmo >= 80 && wmo <= 82) ? 4 :
       (wmo >= 71 && wmo <= 77) || wmo == 85 || wmo == 86 ? 5 : wmo >= 95 && wmo <= 99 ? 6 : 2;
@@ -598,6 +634,7 @@ bool pageContentChanged(int slot, const String& key) {
 void drawWeather() {
   static int lastSecond = -1;
   static int lastWeatherMinute = -1, lastWeatherHour = -1;
+  static int lastDate = -2;
   static uint32_t lastAnimation = 0;
   static WeatherAnimations animations(display);
   if (!weather.available) {
@@ -610,14 +647,24 @@ void drawWeather() {
   }
   String key = weather.city + "|" + weather.condition + "|" + String(weather.temperature) + "|" + String(weather.high)
     + "|" + String(weather.low) + "|" + String(weather.humidity) + "|" + String(weather.airQuality)
-    + "|" + String(weather.icon) + "|" + String(weather.animation) + "|" + String(weather.utcOffset);
+    + "|" + String(weather.code) + "|" + String(weather.stale) + "|" + String(weather.icon) + "|" + String(weather.animation) + "|" + String(weather.utcOffset);
   const bool redraw = pageContentChanged(0,key);
   if (redraw) {
     display.fillScreen(TFT_BLACK);
-    if (!drawRgb565File("/weather-header.rgb565", 14, 1, 122, 26))
-      drawRgb565File("/weather-text.rgb565", 4, 1, 232, 24);
-    drawRgb565File("/weather-air.rgb565", 136, 12, 100, 30);
-    drawRgb565File("/weather-date.rgb565", 14, 117, 190, 30);
+    bool header = drawRgb565File("/weather-header.rgb565", 14, 1, 122, 26);
+    if (displayLanguage == DisplayLanguage::Language::English) {
+      if (!header) {
+        // Never substitute the legacy combined Chinese condition image.
+        display.setTextDatum(TL_DATUM); display.setTextColor(TFT_WHITE,TFT_BLACK);
+        display.drawString("Weather",14,1,2);
+      }
+      display.setTextDatum(TL_DATUM);
+      DisplayLanguage::weatherAir(display,weather.code,weather.airQuality,weather.stale);
+    } else {
+      if (!header) drawRgb565File("/weather-text.rgb565",4,1,232,24);
+      drawRgb565File("/weather-air.rgb565",136,12,100,30);
+      drawRgb565File("/weather-date.rgb565",14,117,190,30);
+    }
     String low = "L " + String(static_cast<int>(roundf(weather.low))) + "C";
     String high = "H " + String(static_cast<int>(roundf(weather.high))) + "C";
     int left = max(2, 14 + weather.headerCenterX - (display.textWidth(low, 2) + 10 + display.textWidth(high, 2)) / 2);
@@ -648,12 +695,26 @@ void drawWeather() {
       display.drawString(row == 0 ? "C" : "%", numberRight + 2, y, 4);
     }
     lastSecond = -1;
+    lastDate = -2;
     lastWeatherMinute = lastWeatherHour = -1;
   }
-  time_t local = static_cast<time_t>(static_cast<int64_t>(currentEpochUtc()) + weather.utcOffset);
+  uint32_t utc = currentEpochUtc();
+  time_t local = static_cast<time_t>(static_cast<int64_t>(utc) + weather.utcOffset);
   struct tm parts;
   gmtime_r(&local, &parts);
-  if (parts.tm_sec != lastSecond) {
+  int dateKey = utc ? parts.tm_year * 366 + parts.tm_yday : -1;
+  if (displayLanguage == DisplayLanguage::Language::English && dateKey != lastDate) {
+    display.setTextDatum(TL_DATUM);
+    DisplayLanguage::weatherDate(display,utc ? &parts : nullptr);
+    lastDate = dateKey;
+  }
+  if (!utc) {
+    if (lastSecond != -2) {
+      display.fillRect(0,52,240,63,TFT_BLACK);
+      drawCentered("--:--:--",70,4,TFT_LIGHTGREY);
+      lastSecond = -2;
+    }
+  } else if (parts.tm_sec != lastSecond) {
     char hour[3], minute[3], second[3];
     strftime(hour, sizeof(hour), "%H", &parts);
     strftime(minute, sizeof(minute), "%M", &parts);
@@ -1556,16 +1617,29 @@ void drawScreenSaver() {
   display.fillCircle(x + 102, y + 26, 5, TFT_YELLOW);
   display.fillCircle(x + 102, y + 50, 5, TFT_YELLOW);
   char date[6];
-  snprintf(date, sizeof(date), "%02d-%02d", parts.tm_mon + 1, parts.tm_mday);
+  if (utc) strftime(date,sizeof(date),"%m-%d",&parts);
+  else snprintf(date,sizeof(date),"-- --");
   const int dateWidth = display.textWidth(date, 4);
   const int visibleCenter = x + (ScreenSaverGeometry::Width + (digits[0] == 1 ? 33 : 0)) / 2;
   const int dateX = visibleCenter - (dateWidth + 10 + 50) / 2;
   display.setTextColor(0xC618, TFT_BLACK);
   display.drawString(date, dateX, y + ScreenSaverGeometry::CalendarY, 4);
-  drawWeekdayStrokeGlyph(-1, dateX + dateWidth + 10, y + ScreenSaverGeometry::CalendarY, 0xC618);
-  drawWeekdayStrokeGlyph(parts.tm_wday, dateX + dateWidth + 36, y + ScreenSaverGeometry::CalendarY, TFT_YELLOW);
+  if (displayLanguage == DisplayLanguage::Language::English) {
+    DisplayLanguage::saverWeekday(display,utc ? parts.tm_wday : -1,
+      dateX+dateWidth+10,y+ScreenSaverGeometry::CalendarY);
+  } else if (utc) {
+    drawWeekdayStrokeGlyph(-1,dateX+dateWidth+10,y+ScreenSaverGeometry::CalendarY,0xC618);
+    drawWeekdayStrokeGlyph(parts.tm_wday,dateX+dateWidth+36,y+ScreenSaverGeometry::CalendarY,TFT_YELLOW);
+  }
   const auto lunar = LunarCalendar::convert(parts.tm_year + 1900, parts.tm_mon + 1, parts.tm_mday);
-  if (lunar.month) {
+  if (!utc) {
+    // No synchronized date means no valid lunar date or clock digits either.
+    display.fillRect(x,y,ScreenSaverGeometry::Width,78,TFT_BLACK);
+    drawCentered("--:--",y+20,4,TFT_CYAN);
+  } else if (displayLanguage == DisplayLanguage::Language::English) {
+    DisplayLanguage::saverLunar(display,lunar.month,lunar.day,lunar.leap,
+      visibleCenter,y+ScreenSaverGeometry::LunarY);
+  } else if (lunar.month) {
     const char* months[] = {"正","二","三","四","五","六","七","八","九","十","冬","腊"};
     const char* digits[] = {"一","二","三","四","五","六","七","八","九","十"};
     String date = "农历";
@@ -1610,7 +1684,9 @@ void sendControl(const char* type) {
   Serial.print(AIBOT_FIRMWARE_VERSION);
   Serial.print("\",\"device_id\":\"");
   Serial.print(usbDeviceId());
-  Serial.println("\"}");
+  Serial.print("\",\"display_language\":\"");
+  Serial.print(DisplayLanguage::name(displayLanguage));
+  Serial.println("\",\"display_language_supported\":true}");
 }
 
 uint16_t readLe16(const uint8_t* value) {
@@ -1820,6 +1896,8 @@ void fillDeviceInfo(JsonObject response) {
   response["bridge_online"] = bridgeFresh();
   response["mode"] = displayModeName();
   response["brightness"] = brightness;
+  response["display_language"] = DisplayLanguage::name(displayLanguage);
+  response["display_language_supported"] = true;
   response["uptime_ms"] = millis();
   response["usb_status_count"] = usbStatusCount;
   response["lan_status_count"] = lanStatusCount;
@@ -1894,6 +1972,17 @@ void handleFrame(const String& line) {
       ESP.restart();
     }
     return;  // Diagnostic requests never refresh USB status freshness.
+  }
+  if (strcmp(type,"display_language") == 0) {
+    if (!document["request_id"].is<uint32_t>() || !document["request_id"].as<uint32_t>()) return;
+    JsonString requested = document["language"].as<JsonString>();
+    bool ok = !requested.isNull() && requested.size() == strlen(requested.c_str()) && setDisplayLanguage(requested.c_str());
+    JsonDocument response;
+    response["version"] = 1; response["type"] = "display_language_ack";
+    response["request_id"] = document["request_id"].as<uint32_t>();
+    response["ok"] = ok; response["display_language"] = DisplayLanguage::name(displayLanguage);
+    Serial.print(kPrefix);serializeJson(response,Serial);Serial.println();
+    return; // Does not refresh status or affect transport selection.
   }
   if (strcmp(type, "ping") == 0) {
     sendControl("pong");
@@ -2124,6 +2213,8 @@ void pollBridge() {
   http.setTimeout(1200);
   http.addHeader("X-AIBot-Token", bridge.token);
   http.addHeader("X-AIBot-Firmware", AIBOT_FIRMWARE_VERSION);
+  http.addHeader("X-AIBot-Device-Id",usbDeviceId());
+  http.addHeader("X-AIBot-Display-Language",DisplayLanguage::name(displayLanguage));
   int status = http.GET(); bool updated = false;
   if (status == HTTP_CODE_OK) {
     JsonDocument document;
@@ -2181,6 +2272,18 @@ void startAdminServer() {
     displayMode = parseDisplayMode(mode);
     screenDirty = true;
     admin.send(200, "application/json", "{\"ok\":true}");
+  });
+  admin.on("/api/display-language",HTTP_POST,[] {
+    if (!authorizeAdmin()) return;
+    String requested = admin.arg("language");
+    DisplayLanguage::Language next;
+    if (requested.length() != strlen(requested.c_str()) || !DisplayLanguage::parse(requested.c_str(),next)) {
+      admin.send(400,"application/json","{\"error\":\"invalid_language\"}"); return;
+    }
+    if (!setDisplayLanguage(requested.c_str())) {
+      admin.send(500,"application/json","{\"error\":\"persist_failed\"}"); return;
+    }
+    admin.send(200,"application/json","{\"ok\":true}");
   });
   admin.on("/api/brightness", HTTP_POST, [] {
     if (!authorizeAdmin()) return;
@@ -2348,6 +2451,7 @@ void setup() {
   LittleFS.begin();
   loadBridgeConfig();
   loadBrightness();
+  loadDisplayLanguage();
 
   // The bridge owns backlight GPIO 5; do not define TFT_BL for TFT_eSPI,
   // whose initialization would otherwise cancel PWM and force full brightness.

@@ -154,6 +154,10 @@ final class AIBotBridgeTests: XCTestCase {
         XCTAssertNil(current.firmware)
         XCTAssertEqual(SerialBridge.parsePong(
             #"@AIBOT {"version":1,"type":"pong","device":"esp8266","firmware":"0.5.8"}"#)?.firmware, "0.5.8")
+        let localized = try XCTUnwrap(SerialBridge.parsePong(
+            #"@AIBOT {"version":1,"type":"pong","device":"esp8266","ip":"192.168.1.42","device_id":"esp8266-aabbccddeeff","display_language":"en","display_language_supported":true}"#))
+        XCTAssertEqual(localized.deviceHost, "192.168.1.42")
+        XCTAssertEqual(localized.deviceId, "esp8266-aabbccddeeff")
         XCTAssertNil(SerialBridge.parsePong(
             #"@AIBOT {"version":1,"type":"pong","device":"esp8266","device_id":"invalid"}"#)?.deviceId)
     }

@@ -1,0 +1,673 @@
+{
+  "schemaVersion": 1,
+  "defaultLanguage": "zh-CN",
+  "supportedLanguages": [
+    "zh-CN",
+    "en"
+  ],
+  "innoCompilerVersion": "6.4.3",
+  "standardChinese": {
+    "SetupAppTitle": "安装",
+    "SetupWindowTitle": "安装 - %1",
+    "UninstallAppTitle": "卸载",
+    "UninstallAppFullTitle": "卸载 %1",
+    "InformationTitle": "提示",
+    "ConfirmTitle": "确认",
+    "ErrorTitle": "错误",
+    "SetupLdrStartupMessage": "即将安装 %1。是否继续？",
+    "LdrCannotCreateTemp": "无法创建临时文件，安装已中止",
+    "LdrCannotExecTemp": "无法执行临时目录中的文件，安装已中止",
+    "HelpTextNote": "",
+    "LastErrorMessage": "%1。%n%n错误 %2：%3",
+    "SetupFileMissing": "安装目录中缺少文件 %1。请处理后重试，或重新下载安装程序。",
+    "SetupFileCorrupt": "安装文件损坏，请重新下载安装包。",
+    "SetupFileCorruptOrWrongVer": "安装文件损坏，或与此安装程序版本不兼容。请处理后重试，或重新下载安装包。",
+    "InvalidParameter": "命令行参数无效：%n%n%1",
+    "SetupAlreadyRunning": "安装程序已在运行。",
+    "WindowsVersionNotSupported": "此程序不支持当前 Windows 版本。",
+    "WindowsServicePackRequired": "此程序需要 %1 Service Pack %2 或更高版本。",
+    "NotOnThisPlatform": "此程序无法在 %1 上运行。",
+    "OnlyOnThisPlatform": "此程序只能在 %1 上运行。",
+    "OnlyOnTheseArchitectures": "此程序仅支持以下处理器架构的 Windows：%n%n%1",
+    "WinVersionTooLowError": "此程序需要 %1 %2 或更高版本。",
+    "WinVersionTooHighError": "此程序无法安装在 %1 %2 或更高版本上。",
+    "AdminPrivilegesRequired": "安装此程序需要以管理员身份登录。",
+    "PowerUserPrivilegesRequired": "安装此程序需要以管理员或 Power Users 组成员身份登录。",
+    "SetupAppRunningError": "检测到 %1 正在运行。%n%n请先关闭全部实例，再点击“确定”继续；点击“取消”退出。",
+    "UninstallAppRunningError": "检测到 %1 正在运行。%n%n请先关闭全部实例，再点击“确定”继续；点击“取消”退出。",
+    "PrivilegesRequiredOverrideTitle": "选择安装方式",
+    "PrivilegesRequiredOverrideInstruction": "选择安装方式",
+    "PrivilegesRequiredOverrideText1": "%1 可以为所有用户安装（需要管理员权限），也可以仅为当前用户安装。",
+    "PrivilegesRequiredOverrideText2": "%1 可以仅为当前用户安装，也可以为所有用户安装（需要管理员权限）。",
+    "PrivilegesRequiredOverrideAllUsers": "为所有用户安装(&A)",
+    "PrivilegesRequiredOverrideAllUsersRecommended": "为所有用户安装（推荐）(&A)",
+    "PrivilegesRequiredOverrideCurrentUser": "仅为当前用户安装(&M)",
+    "PrivilegesRequiredOverrideCurrentUserRecommended": "仅为当前用户安装（推荐）(&M)",
+    "ErrorCreatingDir": "无法创建目录“%1”",
+    "ErrorTooManyFilesInDir": "目录“%1”中的文件过多，无法创建文件",
+    "ExitSetupTitle": "退出安装",
+    "ExitSetupMessage": "安装尚未完成。现在退出将不会完成安装。%n%n以后可以重新运行安装程序。%n%n确定退出吗？",
+    "AboutSetupMenuItem": "关于安装程序(&A)…",
+    "AboutSetupTitle": "关于安装程序",
+    "AboutSetupMessage": "%1 版本 %2%n%3%n%n%1 主页：%n%4",
+    "AboutSetupNote": "",
+    "TranslatorNote": "",
+    "ButtonBack": "< 上一步",
+    "ButtonNext": "下一步 >",
+    "ButtonInstall": "安装",
+    "ButtonOK": "确定",
+    "ButtonCancel": "取消",
+    "ButtonYes": "是",
+    "ButtonYesToAll": "全部是(&A)",
+    "ButtonNo": "否",
+    "ButtonNoToAll": "全部否(&O)",
+    "ButtonFinish": "完成",
+    "ButtonBrowse": "浏览…",
+    "ButtonWizardBrowse": "浏览…",
+    "ButtonNewFolder": "新建文件夹(&M)",
+    "SelectLanguageTitle": "选择安装语言 / Setup Language",
+    "SelectLanguageLabel": "请选择安装时使用的语言。 / Select the language for setup.",
+    "ClickNext": "点击“下一步”继续，或点击“取消”退出。",
+    "BeveledLabel": "",
+    "BrowseDialogTitle": "选择文件夹",
+    "BrowseDialogLabel": "请在下方列表中选择文件夹，然后点击“确定”。",
+    "NewFolderName": "新建文件夹",
+    "WelcomeLabel1": "欢迎安装 [name]",
+    "WelcomeLabel2": "即将在此电脑安装 [name/ver]。%n%n建议先关闭其他应用，再继续安装。",
+    "WizardPassword": "密码",
+    "PasswordLabel1": "此安装程序受密码保护。",
+    "PasswordLabel3": "请输入密码，再点击“下一步”。密码区分大小写。",
+    "PasswordEditLabel": "密码(&P)：",
+    "IncorrectPassword": "密码不正确，请重试。",
+    "WizardLicense": "许可协议",
+    "LicenseLabel": "继续前请阅读以下重要说明。",
+    "LicenseLabel3": "请阅读以下许可协议。接受协议后才能继续安装。",
+    "LicenseAccepted": "我接受许可协议",
+    "LicenseNotAccepted": "我不接受许可协议",
+    "WizardInfoBefore": "说明",
+    "InfoBeforeLabel": "继续前请阅读以下重要说明。",
+    "InfoBeforeClickLabel": "准备好后，点击“下一步”继续安装。",
+    "WizardInfoAfter": "说明",
+    "InfoAfterLabel": "继续前请阅读以下重要说明。",
+    "InfoAfterClickLabel": "准备好后，点击“下一步”继续安装。",
+    "WizardUserInfo": "用户信息",
+    "UserInfoDesc": "请输入用户信息。",
+    "UserInfoName": "用户名(&U)：",
+    "UserInfoOrg": "组织(&O)：",
+    "UserInfoSerial": "序列号(&S)：",
+    "UserInfoNameRequired": "请输入用户名。",
+    "WizardSelectDir": "选择安装位置",
+    "SelectDirDesc": "将 [name] 安装到哪个文件夹？",
+    "SelectDirLabel3": "将 [name] 安装到下方文件夹。",
+    "SelectDirBrowseLabel": "点击“下一步”继续；选择其他文件夹请点击“浏览”。",
+    "DiskSpaceGBLabel": "至少需要 [gb] GB 可用磁盘空间。",
+    "DiskSpaceMBLabel": "至少需要 [mb] MB 可用磁盘空间。",
+    "CannotInstallToNetworkDrive": "无法安装到网络驱动器。",
+    "CannotInstallToUNCPath": "无法安装到 UNC 路径。",
+    "InvalidPath": "请输入带盘符的完整路径，例如：%n%nC:\\APP%n%n或以下格式的 UNC 路径：%n%n\\\\server\\share",
+    "InvalidDrive": "所选驱动器或 UNC 共享不存在或无法访问，请重新选择。",
+    "DiskSpaceWarningTitle": "磁盘空间不足",
+    "DiskSpaceWarning": "安装至少需要 %1 KB 可用空间，但所选驱动器仅有 %2 KB 可用。%n%n仍要继续吗？",
+    "DirNameTooLong": "文件夹名称或路径过长。",
+    "InvalidDirName": "文件夹名称无效。",
+    "BadDirName32": "文件夹名称不能包含以下字符：%n%n%1",
+    "DirExistsTitle": "文件夹已存在",
+    "DirExists": "文件夹：%n%n%1%n%n已存在。仍要安装到此文件夹吗？",
+    "DirDoesntExistTitle": "文件夹不存在",
+    "DirDoesntExist": "文件夹：%n%n%1%n%n不存在。是否创建？",
+    "WizardSelectComponents": "选择组件",
+    "SelectComponentsDesc": "需要安装哪些组件？",
+    "SelectComponentsLabel2": "勾选需要安装的组件，取消不需要的组件。准备好后点击“下一步”。",
+    "FullInstallation": "完整安装",
+    "CompactInstallation": "精简安装",
+    "CustomInstallation": "自定义安装",
+    "NoUninstallWarningTitle": "组件已存在",
+    "NoUninstallWarning": "检测到以下组件已经安装：%n%n%1%n%n取消勾选不会卸载这些组件。%n%n仍要继续吗？",
+    "ComponentSize1": "%1 KB",
+    "ComponentSize2": "%1 MB",
+    "ComponentsDiskSpaceGBLabel": "当前选择至少需要 [gb] GB 磁盘空间。",
+    "ComponentsDiskSpaceMBLabel": "当前选择至少需要 [mb] MB 磁盘空间。",
+    "WizardSelectTasks": "选择附加操作",
+    "SelectTasksDesc": "需要执行哪些附加操作？",
+    "SelectTasksLabel2": "选择安装 [name] 时需要执行的附加操作，然后点击“下一步”。",
+    "WizardSelectProgramGroup": "选择开始菜单文件夹",
+    "SelectStartMenuFolderDesc": "将程序快捷方式放在哪个开始菜单文件夹？",
+    "SelectStartMenuFolderLabel3": "将在下方开始菜单文件夹中创建程序快捷方式。",
+    "SelectStartMenuFolderBrowseLabel": "点击“下一步”继续；选择其他文件夹请点击“浏览”。",
+    "MustEnterGroupName": "请输入文件夹名称。",
+    "GroupNameTooLong": "文件夹名称或路径过长。",
+    "InvalidGroupName": "文件夹名称无效。",
+    "BadGroupName": "文件夹名称不能包含以下字符：%n%n%1",
+    "NoProgramGroupCheck2": "不创建开始菜单文件夹(&D)",
+    "WizardReady": "准备安装",
+    "ReadyLabel1": "即将在此电脑安装 [name]。",
+    "ReadyLabel2a": "点击“安装”继续，或点击“上一步”修改设置。",
+    "ReadyLabel2b": "点击“安装”继续。",
+    "ReadyMemoUserInfo": "用户信息：",
+    "ReadyMemoDir": "安装位置：",
+    "ReadyMemoType": "安装类型：",
+    "ReadyMemoComponents": "所选组件：",
+    "ReadyMemoGroup": "开始菜单文件夹：",
+    "ReadyMemoTasks": "附加操作：",
+    "DownloadingLabel": "正在下载附加文件…",
+    "ButtonStopDownload": "停止下载(&S)",
+    "StopDownload": "确定停止下载吗？",
+    "ErrorDownloadAborted": "下载已中止",
+    "ErrorDownloadFailed": "下载失败：%1 %2",
+    "ErrorDownloadSizeFailed": "无法读取大小：%1 %2",
+    "ErrorFileHash1": "文件摘要计算失败：%1",
+    "ErrorFileHash2": "文件摘要不符：预期 %1，实际 %2",
+    "ErrorProgress": "进度无效：%1 / %2",
+    "ErrorFileSize": "文件大小不符：预期 %1，实际 %2",
+    "ExtractionLabel": "正在解压附加文件…",
+    "ButtonStopExtraction": "停止解压(&S)",
+    "StopExtraction": "确定停止解压吗？",
+    "ErrorExtractionAborted": "解压已中止",
+    "ErrorExtractionFailed": "解压失败：%1",
+    "WizardPreparing": "正在准备安装",
+    "PreparingDesc": "正在准备在此电脑安装 [name]。",
+    "PreviousInstallNotCompleted": "先前程序的安装或卸载尚未完成，需要重启电脑后才能完成。%n%n重启后，请重新运行 [name] 安装程序。",
+    "CannotContinue": "安装暂时无法继续，请点击“取消”退出。",
+    "ApplicationsFound": "以下应用正在使用需要更新的文件。建议允许安装程序自动关闭这些应用。",
+    "ApplicationsFound2": "以下应用正在使用需要更新的文件。建议允许安装程序自动关闭这些应用，并在安装后尝试重新启动。",
+    "CloseApplications": "自动关闭这些应用(&A)",
+    "DontCloseApplications": "不关闭这些应用(&D)",
+    "ErrorCloseApplications": "无法自动关闭全部应用。建议先关闭使用待更新文件的应用，再继续安装。",
+    "PrepareToInstallNeedsRestart": "需要重启电脑。重启后请重新运行 [name] 安装程序。%n%n现在重启吗？",
+    "WizardInstalling": "正在安装",
+    "InstallingLabel": "请等待在此电脑安装 [name]。",
+    "FinishedHeadingLabel": "即将完成 [name] 安装",
+    "FinishedLabelNoIcons": "[name] 已安装到此电脑。",
+    "FinishedLabel": "[name] 已安装到此电脑，可通过快捷方式启动。",
+    "ClickFinish": "点击“完成”退出安装程序。",
+    "FinishedRestartLabel": "需要重启电脑以完成 [name] 安装。现在重启吗？",
+    "FinishedRestartMessage": "需要重启电脑以完成 [name] 安装。%n%n现在重启吗？",
+    "ShowReadmeCheck": "查看 README 文件",
+    "YesRadio": "现在重启",
+    "NoRadio": "稍后重启",
+    "RunEntryExec": "运行 %1",
+    "RunEntryShellExec": "查看 %1",
+    "ChangeDiskTitle": "需要下一张安装盘",
+    "SelectDiskLabel2": "请插入第 %1 张安装盘，然后点击“确定”。%n%n如果文件位于其他文件夹，请输入正确路径或点击“浏览”。",
+    "PathLabel": "路径(&P)：",
+    "FileNotInDir2": "未在“%2”中找到文件“%1”。请插入正确安装盘或选择其他文件夹。",
+    "SelectDirectoryLabel": "请指定下一张安装盘的位置。",
+    "SetupAborted": "安装未完成。%n%n请处理问题后重新运行安装程序。",
+    "AbortRetryIgnoreSelectAction": "选择操作",
+    "AbortRetryIgnoreRetry": "重试(&T)",
+    "AbortRetryIgnoreIgnore": "忽略错误并继续(&I)",
+    "AbortRetryIgnoreCancel": "取消安装",
+    "StatusClosingApplications": "正在关闭应用…",
+    "StatusCreateDirs": "正在创建目录…",
+    "StatusExtractFiles": "正在复制文件…",
+    "StatusCreateIcons": "正在创建快捷方式…",
+    "StatusCreateIniEntries": "正在创建 INI 配置…",
+    "StatusCreateRegistryEntries": "正在写入注册表…",
+    "StatusRegisterFiles": "正在注册文件…",
+    "StatusSavingUninstall": "正在保存卸载信息…",
+    "StatusRunProgram": "正在完成安装…",
+    "StatusRestartingApplications": "正在重新启动应用…",
+    "StatusRollback": "正在回滚更改…",
+    "ErrorInternal2": "内部错误：%1",
+    "ErrorFunctionFailedNoCode": "%1 失败",
+    "ErrorFunctionFailed": "%1 失败；代码 %2",
+    "ErrorFunctionFailedWithMessage": "%1 失败；代码 %2。%n%3",
+    "ErrorExecutingProgram": "无法执行文件：%n%1",
+    "ErrorRegOpenKey": "无法打开注册表键：%n%1\\%2",
+    "ErrorRegCreateKey": "无法创建注册表键：%n%1\\%2",
+    "ErrorRegWriteKey": "无法写入注册表键：%n%1\\%2",
+    "ErrorIniEntry": "无法在“%1”中创建 INI 配置。",
+    "FileAbortRetryIgnoreSkipNotRecommended": "跳过此文件（不推荐）(&S)",
+    "FileAbortRetryIgnoreIgnoreNotRecommended": "忽略错误并继续（不推荐）(&I)",
+    "SourceIsCorrupted": "源文件损坏",
+    "SourceDoesntExist": "源文件“%1”不存在",
+    "ExistingFileReadOnly2": "现有文件被标记为只读，无法替换。",
+    "ExistingFileReadOnlyRetry": "移除只读属性并重试(&R)",
+    "ExistingFileReadOnlyKeepExisting": "保留现有文件(&K)",
+    "ErrorReadingExistingDest": "读取现有文件时发生错误：",
+    "FileExistsSelectAction": "选择操作",
+    "FileExists2": "文件已存在。",
+    "FileExistsOverwriteExisting": "覆盖现有文件(&O)",
+    "FileExistsKeepExisting": "保留现有文件(&K)",
+    "FileExistsOverwriteOrKeepAll": "对后续冲突执行相同操作(&D)",
+    "ExistingFileNewerSelectAction": "选择操作",
+    "ExistingFileNewer2": "现有文件比即将安装的文件更新。",
+    "ExistingFileNewerOverwriteExisting": "覆盖现有文件(&O)",
+    "ExistingFileNewerKeepExisting": "保留现有文件（推荐）(&K)",
+    "ExistingFileNewerOverwriteOrKeepAll": "对后续冲突执行相同操作(&D)",
+    "ErrorChangingAttr": "更改现有文件属性时发生错误：",
+    "ErrorCreatingTemp": "在目标目录中创建文件时发生错误：",
+    "ErrorReadingSource": "读取源文件时发生错误：",
+    "ErrorCopying": "复制文件时发生错误：",
+    "ErrorReplacingExistingFile": "替换现有文件时发生错误：",
+    "ErrorRestartReplace": "重启后替换失败：",
+    "ErrorRenamingTemp": "重命名目标目录中的文件时发生错误：",
+    "ErrorRegisterServer": "无法注册 DLL/OCX：%1",
+    "ErrorRegSvr32Failed": "RegSvr32 失败，退出代码 %1",
+    "ErrorRegisterTypeLib": "无法注册类型库：%1",
+    "UninstallDisplayNameMark": "%1 (%2)",
+    "UninstallDisplayNameMarks": "%1 (%2, %3)",
+    "UninstallDisplayNameMark32Bit": "32位",
+    "UninstallDisplayNameMark64Bit": "64位",
+    "UninstallDisplayNameMarkAllUsers": "所有用户",
+    "UninstallDisplayNameMarkCurrentUser": "当前用户",
+    "ErrorOpeningReadme": "无法打开 README 文件。",
+    "ErrorRestartingComputer": "无法重新启动电脑，请手动重启。",
+    "UninstallNotFound": "文件“%1”不存在，无法卸载。",
+    "UninstallOpenError": "无法打开文件“%1”，无法卸载",
+    "UninstallUnsupportedVer": "无法识别卸载记录“%1”的格式，无法卸载",
+    "UninstallUnknownEntry": "卸载记录中存在未知项（%1）",
+    "ConfirmUninstall": "确定完全移除 %1 及其全部组件吗？",
+    "UninstallOnlyOnWin64": "此程序只能在64位 Windows 上卸载。",
+    "OnlyAdminCanUninstall": "卸载此程序需要管理员权限。",
+    "UninstallStatusLabel": "请等待从电脑移除 %1。",
+    "UninstalledAll": "%1 已成功移除。",
+    "UninstalledMost": "%1 卸载完成。%n%n部分项目未能移除，可手动删除。",
+    "UninstalledAndNeedsRestart": "需要重启电脑以完成 %1 卸载。%n%n现在重启吗？",
+    "UninstallDataCorrupted": "文件“%1”损坏，无法卸载",
+    "ConfirmDeleteSharedFileTitle": "移除共享文件？",
+    "ConfirmDeleteSharedFile2": "系统显示以下共享文件已不再被任何程序使用。是否移除此文件？%n%n如果其他程序仍使用此文件，移除后可能无法正常运行。不确定时请选择“否”；保留此文件不会造成影响。",
+    "SharedFileNameLabel": "文件名：",
+    "SharedFileLocationLabel": "位置：",
+    "WizardUninstalling": "卸载状态",
+    "StatusUninstalling": "正在卸载 %1…",
+    "ShutdownBlockReasonInstallingApp": "正在安装 %1。",
+    "ShutdownBlockReasonUninstallingApp": "正在卸载 %1。"
+  },
+  "standardCustomChinese": {
+    "NameAndVersion": "%1 版本 %2",
+    "AdditionalIcons": "附加快捷方式：",
+    "CreateDesktopIcon": "创建桌面快捷方式",
+    "CreateQuickLaunchIcon": "创建快速启动快捷方式(&Q)",
+    "ProgramOnTheWeb": "%1 网站",
+    "UninstallProgram": "卸载 %1",
+    "LaunchProgram": "启动 %1",
+    "AssocFileExtension": "将 %2 文件扩展名关联到 %1(&A)",
+    "AssocingFileExtension": "正在将 %2 文件扩展名关联到 %1…",
+    "AutoStartProgramGroupDescription": "启动：",
+    "AutoStartProgram": "自动启动 %1",
+    "AddonHostProgramNotFound": "未在所选文件夹中找到 %1。%n%n仍要继续吗？"
+  },
+  "installerOverrides": {
+    "SetupAppTitle": {
+      "zh-CN": "安装",
+      "en": "Setup"
+    },
+    "SetupWindowTitle": {
+      "zh-CN": "安装 - %1",
+      "en": "Setup - %1"
+    },
+    "UninstallAppTitle": {
+      "zh-CN": "卸载",
+      "en": "Uninstall"
+    },
+    "UninstallAppFullTitle": {
+      "zh-CN": "卸载 %1",
+      "en": "Uninstall %1"
+    },
+    "InformationTitle": {
+      "zh-CN": "提示",
+      "en": "Information"
+    },
+    "ConfirmTitle": {
+      "zh-CN": "确认",
+      "en": "Confirm"
+    },
+    "ErrorTitle": {
+      "zh-CN": "错误",
+      "en": "Error"
+    },
+    "ButtonBack": {
+      "zh-CN": "< 上一步",
+      "en": "< Back"
+    },
+    "ButtonNext": {
+      "zh-CN": "下一步 >",
+      "en": "Next >"
+    },
+    "ButtonInstall": {
+      "zh-CN": "安装",
+      "en": "Install"
+    },
+    "ButtonOK": {
+      "zh-CN": "确定",
+      "en": "OK"
+    },
+    "ButtonCancel": {
+      "zh-CN": "取消",
+      "en": "Cancel"
+    },
+    "ButtonYes": {
+      "zh-CN": "是",
+      "en": "Yes"
+    },
+    "ButtonNo": {
+      "zh-CN": "否",
+      "en": "No"
+    },
+    "ButtonFinish": {
+      "zh-CN": "完成",
+      "en": "Finish"
+    },
+    "ButtonBrowse": {
+      "zh-CN": "浏览…",
+      "en": "Browse…"
+    },
+    "ButtonWizardBrowse": {
+      "zh-CN": "浏览…",
+      "en": "Browse…"
+    },
+    "ClickNext": {
+      "zh-CN": "点击“下一步”继续，或点击“取消”退出。",
+      "en": "Click Next to continue, or Cancel to exit."
+    },
+    "WelcomeLabel1": {
+      "zh-CN": "欢迎安装 [name]",
+      "en": "Welcome to [name] Setup"
+    },
+    "WizardLicense": {
+      "zh-CN": "许可协议",
+      "en": "License agreement"
+    },
+    "LicenseLabel": {
+      "zh-CN": "请阅读以下许可说明。",
+      "en": "Please read the following license information."
+    },
+    "LicenseLabel3": {
+      "zh-CN": "继续安装前，请阅读并接受许可协议。第三方组件的许可随应用附带。",
+      "en": "Read and accept the license agreement before continuing. Third-party licenses are included with the app."
+    },
+    "LicenseAccepted": {
+      "zh-CN": "我接受许可协议",
+      "en": "I accept the agreement"
+    },
+    "LicenseNotAccepted": {
+      "zh-CN": "我不接受许可协议",
+      "en": "I do not accept the agreement"
+    },
+    "WizardSelectDir": {
+      "zh-CN": "选择安装位置",
+      "en": "Installation folder"
+    },
+    "SelectDirDesc": {
+      "zh-CN": "将 AI-bot 安装到哪个文件夹？",
+      "en": "Where should AI-bot be installed?"
+    },
+    "SelectDirLabel3": {
+      "zh-CN": "将安装到下方文件夹。通常保留默认位置即可。",
+      "en": "AI-bot will be installed in the folder below. The default is usually suitable."
+    },
+    "WizardSelectTasks": {
+      "zh-CN": "快捷方式",
+      "en": "Shortcuts"
+    },
+    "SelectTasksDesc": {
+      "zh-CN": "选择需要的快捷方式",
+      "en": "Choose shortcuts"
+    },
+    "SelectTasksLabel2": {
+      "zh-CN": "保留默认选项即可，点击“下一步”继续。",
+      "en": "Keep the default options or change them, then click Next."
+    },
+    "WizardReady": {
+      "zh-CN": "准备安装",
+      "en": "Ready to install"
+    },
+    "ReadyLabel1": {
+      "zh-CN": "准备好后点击“安装”，开始补齐运行环境并安装 AI-bot。",
+      "en": "Click Install when ready to prepare the required runtimes and install AI-bot."
+    },
+    "ReadyLabel2a": {
+      "zh-CN": "点击“安装”继续，或点击“上一步”修改选项。",
+      "en": "Click Install to continue, or Back to change settings."
+    },
+    "ReadyMemoDir": {
+      "zh-CN": "安装位置：",
+      "en": "Installation folder:"
+    },
+    "ReadyMemoTasks": {
+      "zh-CN": "快捷方式：",
+      "en": "Shortcuts:"
+    },
+    "WizardPreparing": {
+      "zh-CN": "正在准备",
+      "en": "Preparing"
+    },
+    "PreparingDesc": {
+      "zh-CN": "检查并安装缺少的运行环境",
+      "en": "Checking and installing missing runtimes"
+    },
+    "CannotContinue": {
+      "zh-CN": "安装暂时无法继续，请处理以下问题后重试。",
+      "en": "Setup cannot continue. Resolve the issue below and try again."
+    },
+    "WizardInstalling": {
+      "zh-CN": "正在安装",
+      "en": "Installing"
+    },
+    "InstallingLabel": {
+      "zh-CN": "请等待文件安装完成。",
+      "en": "Please wait while the files are installed."
+    },
+    "StatusExtractFiles": {
+      "zh-CN": "正在复制文件…",
+      "en": "Copying files…"
+    },
+    "StatusCreateIcons": {
+      "zh-CN": "正在创建快捷方式…",
+      "en": "Creating shortcuts…"
+    },
+    "FinishedHeadingLabel": {
+      "zh-CN": "AI-bot 安装完成",
+      "en": "AI-bot installation complete"
+    },
+    "FinishedRestartLabel": {
+      "zh-CN": "运行环境要求重启电脑。请保存工作后重启，再启动 AI-bot。",
+      "en": "A runtime requires a restart. Save your work, restart the computer, then start AI-bot."
+    },
+    "YesRadio": {
+      "zh-CN": "现在重启",
+      "en": "Restart now"
+    },
+    "NoRadio": {
+      "zh-CN": "稍后重启",
+      "en": "Restart later"
+    },
+    "ExitSetupTitle": {
+      "zh-CN": "退出安装",
+      "en": "Exit setup"
+    },
+    "ExitSetupMessage": {
+      "zh-CN": "安装尚未完成，确定退出吗？%n%n以后可以重新运行安装程序。已安装的微软公共运行组件会保留。",
+      "en": "Setup is not complete. Exit now?%n%nYou can run setup again later. Microsoft shared runtimes already installed will be kept."
+    },
+    "SetupFileCorrupt": {
+      "zh-CN": "安装文件损坏，请重新下载安装包。",
+      "en": "The installer is damaged. Download a new copy."
+    },
+    "ConfirmUninstall": {
+      "zh-CN": "确定卸载 %1 吗？用户设置和微软运行组件会保留。",
+      "en": "Uninstall %1? User settings and Microsoft runtimes will be kept."
+    },
+    "UninstallStatusLabel": {
+      "zh-CN": "正在卸载 AI-bot…",
+      "en": "Uninstalling AI-bot…"
+    },
+    "UninstalledAll": {
+      "zh-CN": "%1 已卸载，用户设置和公共运行组件已保留。",
+      "en": "%1 has been uninstalled. User settings and shared runtimes have been kept."
+    },
+    "WelcomeLabel2": {
+      "zh-CN": "安装程序会补齐缺少的 .NET 8 桌面运行时和 WebView2，需要联网时会提示。%n%n首次安装会尝试配置 USB、蓝牙和 Wi-Fi 解锁，Windows 可能请求管理员许可。%n%n升级时，安装程序会自动关闭并在完成后重新启动正在运行的 AI-bot。用户设置、账号数据、解锁配置和设备固件都会保留。",
+      "en": "Setup prepares missing .NET 8 Desktop and WebView2 runtimes and prompts when internet access is needed.%n%nFirst installation attempts to configure USB, Bluetooth and Wi-Fi unlock. Windows may request administrator permission.%n%nAn upgrade closes the running AI-bot and restarts it afterwards. User settings, account data, unlock configuration and device firmware are kept."
+    },
+    "FinishedLabel": {
+      "zh-CN": "AI-bot 已安装。启动后请在右下角托盘查找图标：左键打开镜像，右键打开菜单。",
+      "en": "AI-bot is installed. Find its icon in the system tray: left-click opens the mirror; right-click opens the menu."
+    }
+  },
+  "installerCustom": {
+    "CreateDesktopIcon": {
+      "zh-CN": "创建桌面快捷方式",
+      "en": "Create a desktop shortcut"
+    },
+    "LaunchTray": {
+      "zh-CN": "启动 AI-bot（在右下角托盘运行）",
+      "en": "Start AI-bot (runs in the system tray)"
+    },
+    "DesktopInstalled": {
+      "zh-CN": ".NET 8 桌面运行时：已安装，将跳过。",
+      "en": ".NET 8 Desktop Runtime: installed; will be skipped."
+    },
+    "DesktopMissing": {
+      "zh-CN": ".NET 8 桌面运行时：未安装，将从微软下载约 59 MB 后补装。",
+      "en": ".NET 8 Desktop Runtime: missing; about 59 MB will be downloaded from Microsoft and installed."
+    },
+    "WebViewInstalled": {
+      "zh-CN": "WebView2：已安装，将跳过。",
+      "en": "WebView2: installed; will be skipped."
+    },
+    "WebViewMissing": {
+      "zh-CN": "WebView2：未安装，将从微软联网下载并安装。",
+      "en": "WebView2: missing; will be downloaded from Microsoft and installed."
+    },
+    "DependencyConsent": {
+      "zh-CN": "点击“安装”后开始补装。取消权限请求或网络失败时会停止，可处理后重试。",
+      "en": "Runtime setup starts after Install. Cancelling permission or a network failure stops it; resolve the issue and retry."
+    },
+    "DependencyTitle": {
+      "zh-CN": "检查运行环境",
+      "en": "Check runtimes"
+    },
+    "DependencySubtitle": {
+      "zh-CN": "已具备的组件不会重复安装",
+      "en": "Installed components will be skipped"
+    },
+    "DownloadTitle": {
+      "zh-CN": "下载运行环境",
+      "en": "Download runtime"
+    },
+    "DownloadSubtitle": {
+      "zh-CN": "正在从微软下载 .NET 桌面运行时，请保持联网。完成后自动校验文件。",
+      "en": "Downloading .NET Desktop Runtime from Microsoft. Stay connected; the file is verified afterwards."
+    },
+    "DesktopHashFailed": {
+      "zh-CN": ".NET 下载文件未通过校验，未运行。请重试或重新下载安装程序。",
+      "en": "The .NET download failed verification and was not run. Retry or download a new installer."
+    },
+    "DesktopDownloadCancelled": {
+      "zh-CN": "已取消 .NET 下载。点击重试可重新下载，也可以退出安装。",
+      "en": ".NET download cancelled. Retry the download or exit setup."
+    },
+    "DesktopDownloadFailed": {
+      "zh-CN": ".NET 下载失败或文件校验未通过。请检查网络后重试。",
+      "en": ".NET download or file verification failed. Check your connection and retry."
+    },
+    "UnlockIncompleteTitle": {
+      "zh-CN": "AI-bot 已安装，解锁配置尚未完成",
+      "en": "AI-bot installed; unlock setup incomplete"
+    },
+    "UnlockIncompleteBody": {
+      "zh-CN": "请启动 AI-bot，在一键解锁页面点击保存完成配置。USB／蓝牙和 Wi-Fi 全部检查通过后才会显示设置完成。",
+      "en": "Start AI-bot and save the one-click unlock settings to finish setup. Setup is complete only after USB/Bluetooth and Wi-Fi checks all pass."
+    },
+    "LoginTaskFailed": {
+      "zh-CN": "无法注册固定路径的 AI-bot 登录任务。",
+      "en": "Could not register the AI-bot sign-in task at its fixed path."
+    },
+    "ConfiguringUnlock": {
+      "zh-CN": "正在默认配置电脑解锁，请完成 Windows 管理员确认…",
+      "en": "Setting up unlock; respond to the Windows admin prompt…"
+    },
+    "RestartBridgeFailed": {
+      "zh-CN": "AI-bot 已安装。请从开始菜单重新启动 AI-bot。",
+      "en": "AI-bot is installed. Restart it from the Start menu."
+    },
+    "CheckingBridge": {
+      "zh-CN": "正在检查 AI-bot 是否需要退出…",
+      "en": "Checking whether AI-bot needs to exit…"
+    },
+    "FlashingBusy": {
+      "zh-CN": "小屏刷机正在进行。请等刷机结束后重试安装。",
+      "en": "Device flashing is in progress. Wait for it to finish, then retry setup."
+    },
+    "BridgeExitPending": {
+      "zh-CN": "AI-bot 暂未完成退出。请处理 AI-bot 中的提示或等正在进行的操作结束，再重试安装。",
+      "en": "AI-bot has not exited yet. Respond to its prompt or wait for the current operation, then retry setup."
+    },
+    "BridgeExitUnknown": {
+      "zh-CN": "无法确认 AI-bot 已退出。请重试安装。",
+      "en": "Could not confirm that AI-bot exited. Retry setup."
+    },
+    "FixedPathRequired": {
+      "zh-CN": "AI-bot 需要安装在 Program Files 下的 AI-bot 目录。",
+      "en": "AI-bot must be installed in the AI-bot folder under Program Files."
+    },
+    "DirectoryCheckFailed": {
+      "zh-CN": "AI-bot 安装目录安全检查未通过。",
+      "en": "The AI-bot installation folder failed its security check."
+    },
+    "InstallingDesktop": {
+      "zh-CN": "正在安装 .NET 8 桌面运行时，请处理 Windows 权限提示…",
+      "en": "Installing .NET 8 Desktop Runtime; check the Windows prompt…"
+    },
+    "DesktopStartFailed": {
+      "zh-CN": ".NET 安装未能启动或管理员许可已取消。请允许安装，或联系管理员后重试。",
+      "en": ".NET setup did not start or administrator permission was cancelled. Allow setup or contact an administrator, then retry."
+    },
+    "DesktopNotDetected": {
+      "zh-CN": ".NET 安装后仍未检测到运行环境。若要求重启，请重启电脑后重新运行安装程序。",
+      "en": ".NET Runtime was not detected after setup. If a restart is required, restart the computer and run setup again."
+    },
+    "InstallingWebView": {
+      "zh-CN": "正在从微软下载并安装 WebView2，请保持联网…",
+      "en": "Installing WebView2 from Microsoft; keep internet connected…"
+    },
+    "WebViewStartFailed": {
+      "zh-CN": "无法启动 WebView2 安装，请检查系统权限后重试。",
+      "en": "Could not start WebView2 setup. Check system permissions and retry."
+    },
+    "WaitingForBridge": {
+      "zh-CN": "正在等待 AI-bot 退出",
+      "en": "Waiting for AI-bot to exit"
+    },
+    "DesktopFailure": {
+      "zh-CN": ".NET 安装失败（代码 %1）。请处理安装器提示后重试。",
+      "en": ".NET setup failed (code %1). Follow the installer prompt and retry."
+    },
+    "WebViewFailure": {
+      "zh-CN": "WebView2 安装未完成（代码 %1）。请检查网络或单位安装策略，然后重试。",
+      "en": "WebView2 setup is incomplete (code %1). Check your connection or organization installation policy, then retry."
+    }
+  },
+  "macUsageDescriptions": {
+    "NSAppleEventsUsageDescription": {
+      "en": "AI-bot locates existing Claude Code sessions in Terminal for messages, photos, queued input and interruption requested on your TAB5. It also reads and controls Music or Spotify playback. Explicit lock requests use System Events.",
+      "zh-CN": "AI-bot 按你在 TAB5 上的请求查找 Terminal 中已有的 Claude Code 会话，用于消息、照片、排队输入和中断；也会读取并控制 Music 或 Spotify 播放。明确的锁屏请求使用 System Events。"
+    },
+    "NSLocalNetworkUsageDescription": {
+      "en": "AI-bot connects to your paired clock and provides authenticated Wi-Fi fallback on your local network.",
+      "zh-CN": "AI-bot 连接已配对的时钟，并在本地网络提供经过认证的 Wi-Fi 回退连接。"
+    },
+    "NSBluetoothAlwaysUsageDescription": {
+      "en": "AI-bot connects to your USB-paired TAB5 to exchange authenticated display data and device requests over Bluetooth.",
+      "zh-CN": "AI-bot 通过蓝牙连接经 USB 配对的 TAB5，交换经过认证的显示数据和设备请求。"
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "en": "AI-bot transcribes audio locally after you start a TAB5 voice session. You can review the transcript before sending or inserting it.",
+      "zh-CN": "仅在你启动 TAB5 语音会话后，AI-bot 才会在本机转写音频。发送或插入前，你可以先检查转写内容。"
+    },
+    "NSMicrophoneUsageDescription": {
+      "en": "AI-bot uses the selected Mac microphone only when you start a TAB5 voice session that uses it.",
+      "zh-CN": "只有启动使用 Mac 麦克风的 TAB5 语音会话时，AI-bot 才使用所选麦克风。"
+    },
+    "NSLocationUsageDescription": {
+      "en": "After you enable automatic weather location, AI-bot uses the computer’s approximate location to query your selected Open-Meteo or QWeather provider and display weather on the paired TAB5. Precise location is not stored.",
+      "zh-CN": "启用自动定位天气后，AI-bot 使用电脑的大致位置查询所选的 Open-Meteo 或和风天气，并显示到已配对的 TAB5；不保存精确位置。"
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "en": "After you enable automatic weather location, AI-bot uses the computer’s approximate location to query your selected Open-Meteo or QWeather provider and display weather on the paired TAB5. Precise location is not stored.",
+      "zh-CN": "启用自动定位天气后，AI-bot 使用电脑的大致位置查询所选的 Open-Meteo 或和风天气，并显示到已配对的 TAB5；不保存精确位置。"
+    }
+  }
+}

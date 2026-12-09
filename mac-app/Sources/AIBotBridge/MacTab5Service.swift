@@ -196,6 +196,7 @@ final class MacTab5Service {
     struct ConnectionStatus {
         let device: String
         let firmware: String
+        let reportedFirmware: String?
         let usb: String
         let wifi: String
         let bluetooth: String
@@ -209,8 +210,19 @@ final class MacTab5Service {
         let usb = now - lastUSB < 8 ? "数据已确认" : usbNote
         let wifi = !lanReady ? "LAN 服务未就绪" : now - lastWiFi < 8 ? "收到已认证请求" : "等待设备连接"
         let confirmation = pairing?.confirmed == false ? "\nUSB 配对结果未确认，请重新配对。" : ""
-        return ConnectionStatus(device: device, firmware: firmware ?? "未知", usb: usb, wifi: wifi,
+        return ConnectionStatus(device: device, firmware: firmware ?? "未知", reportedFirmware: firmware, usb: usb, wifi: wifi,
                                 bluetooth: bleNote, discovery: discoveryNote, confirmation: confirmation)
+    }
+    // Local UI projection only; no protocol or original diagnostic changes.
+    var connectionPresentation:UiText.Value {
+        lock.lock();defer{lock.unlock()}
+        let now=ProcessInfo.processInfo.systemUptime
+        let device:Any=pairing.map { "TAB5 · \($0.deviceId)" as Any } ?? UiText.text("tab5.connection.unpaired")
+        let version:Any=firmware.map { $0 as Any } ?? UiText.text("tab5.connection.unknown")
+        return UiText.text("tab5.connection.summary",device,version,
+            UiText.text(now-lastUSB < 8 ? "tab5.connection.online":"tab5.connection.offline"),
+            UiText.text(lanReady && now-lastWiFi < 8 ? "tab5.connection.online":"tab5.connection.offline"),
+            UiText.text(now-lastBLE < 8 ? "tab5.connection.online":"tab5.connection.offline"))
     }
     var connectionSummary: String {
         let status = connectionStatus

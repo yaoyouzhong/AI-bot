@@ -125,6 +125,22 @@ final class MacTab5Voice {
     // Installed before the service accepts requests; the UI owner dispatches to main.
     var onPermissionRepair: (([MacPermissionSetup.Step]) -> Void)?
     var isEnabled: Bool { enabled() }
+    private static func knownDiagnostic(_ error: Error) -> String? {
+        (error as? MacTab5LocalError)?.localizedDescription ?? (error as? MacVoiceRouteFailure)?.errorDescription
+    }
+    // Desktop presentation only. The protocol and original diagnostics remain unchanged.
+    var microphoneUiStatus: String {
+        lock.lock(); defer { lock.unlock() }
+        guard enabled() else { return UiText.get("voice.capture_disabled") }
+        switch state {
+        case "recording": return backend.ready() ? UiText.format("voice.capturing",source == "tab5" ? UiText.get("voice.tab5_mic") : captureName) : UiText.get("voice.preparing")
+        case "recognizing": return UiText.get("voice.recognizing")
+        case "review": return UiText.format("voice.captured",source == "tab5" ? UiText.get("voice.tab5_mic") : captureName)
+        case "cancelled": return UiText.get("voice.cancelled")
+        case "error": return message
+        default: return UiText.get("voice.waiting")
+        }
+    }
     var microphoneStatus: String {
         lock.lock(); defer { lock.unlock() }
         guard enabled() else { return "尚未启用" }
@@ -221,7 +237,7 @@ final class MacTab5Voice {
             if finishAfterPreparation { finishAfterPreparation = false; backend.finish() }
         } catch {
             clearPreparingAudio(); state = "error"; message = "豆包音频转送未完成，本段已停止"
-            lastSpeechFailure = (error as? MacTab5LocalError)?.localizedDescription ?? message
+            lastSpeechFailure = Self.knownDiagnostic(error) ?? message
             backend.cancel()
         }
     }
@@ -305,7 +321,7 @@ final class MacTab5Voice {
             lock.unlock(); if requestedClient == "codex" { beforeStart?(task, device) }; lock.lock()
             guard id == preparedOwner, state == "recording", enabled() else { return .error(409, "voice_session_changed") }
             do { try beginBackend(forceTab5: root["source"] as? String == "tab5"); return snapshot() }
-            catch { state = "error"; message = (error as? MacTab5LocalError)?.localizedDescription ?? (externalRecognition ? "豆包语音未能启动，请检查输入法和辅助功能权限。" : "本地语音不可用，请在 Mac 授权语音识别和麦克风，并确认该语言支持离线识别。"); backend.cancel(); return snapshot() }
+            catch { state = "error"; message = Self.knownDiagnostic(error) ?? (externalRecognition ? "豆包语音未能启动，请检查输入法和辅助功能权限。" : "本地语音不可用，请在 Mac 授权语音识别和麦克风，并确认该语言支持离线识别。"); backend.cancel(); return snapshot() }
         }
         guard !id.isEmpty, requestedClient == client, root["voiceId"] as? String == id, device == self.device, root["session"] as? String == session else { return .error(409, "voice_session_changed") }
         seen = clock()
@@ -431,7 +447,7 @@ final class MacTab5Voice {
             do { try self.startCapture() }
             catch {
                 self.state = "error"
-                self.message = (error as? MacTab5LocalError)?.localizedDescription ?? MacTab5SpeechFailure.unavailable.message
+                self.message = Self.knownDiagnostic(error) ?? MacTab5SpeechFailure.unavailable.message
                 self.backend.cancel()
             }
         }) {

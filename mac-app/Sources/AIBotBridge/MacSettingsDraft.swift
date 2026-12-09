@@ -16,7 +16,7 @@ final class MacSettingsDraft: NSObject, NSWindowDelegate {
         sender.makeFirstResponder(nil)
         guard hasChanges else { return true }
         if let confirmDiscard { return confirmDiscard() }
-        let alert = NSAlert(); alert.messageText = "放弃未保存的修改？"; alert.informativeText = "关闭后，本次修改不会保存。"; alert.addButton(withTitle:"继续编辑"); alert.addButton(withTitle:"放弃修改")
+        let alert = NSAlert(); alert.messageText = UiText.get("desktop.discard_unsaved_changes"); alert.informativeText = UiText.get("desktop.these_changes_will_not_be_saved_if_you_close_this_window"); alert.addButton(withTitle:UiText.get("desktop.keep_editing")); alert.addButton(withTitle:UiText.get("desktop.discard_changes"))
         return alert.runModal() == .alertSecondButtonReturn
     }
     static func editableValues(in view: NSView) -> String {

@@ -16,14 +16,15 @@ internal sealed class LanStatusServer
     private readonly Func<bool> _legacyEnabled;
     private readonly Action? _legacyActivity;
     private readonly Action<string?>? _legacyFirmware;
+    private readonly Action<string?,string?>? _legacyLanguage;
 
-    internal LanStatusServer(LanPairing pairing, Func<IReadOnlyList<ResourcePayload>>? resources = null, Tab5Service? tab5 = null, Func<Tab5Service?>? tab5Provider = null, Func<bool>? legacyEnabled = null, Action? legacyActivity = null, Action<string?>? legacyFirmware = null)
+    internal LanStatusServer(LanPairing pairing, Func<IReadOnlyList<ResourcePayload>>? resources = null, Tab5Service? tab5 = null, Func<Tab5Service?>? tab5Provider = null, Func<bool>? legacyEnabled = null, Action? legacyActivity = null, Action<string?>? legacyFirmware = null,Action<string?,string?>? legacyLanguage=null)
     {
         _listener = new TcpListener(pairing.Address, pairing.Port);
         _token = pairing.Token;
         _resources = resources ?? (() => []);
         _tab5Provider=tab5Provider??(()=>tab5);_legacyEnabled=legacyEnabled??(()=>true);_legacyActivity=legacyActivity;
-        _legacyFirmware=legacyFirmware;
+        _legacyFirmware=legacyFirmware;_legacyLanguage=legacyLanguage;
     }
 
     internal async Task RunAsync(Func<StatusSnapshot> snapshot, CancellationToken cancellationToken,
@@ -166,6 +167,8 @@ internal sealed class LanStatusServer
             finally {if(authenticated&&found)EspLanDiagnostics.Complete(sent,Encoding.UTF8.GetByteCount(body));}
             if(authenticated&&found) {
                 _legacyFirmware?.Invoke(lines.FirstOrDefault(line=>line.StartsWith("X-AIBot-Firmware:",StringComparison.OrdinalIgnoreCase))?.Split(':',2)[1].Trim());
+                string? Header(string key)=>lines.FirstOrDefault(line=>line.StartsWith(key+":",StringComparison.OrdinalIgnoreCase))?.Split(':',2)[1].Trim();
+                _legacyLanguage?.Invoke(Header("X-AIBot-Device-Id"),Header("X-AIBot-Display-Language"));
                 _legacyActivity?.Invoke();
             }
         }

@@ -3,15 +3,16 @@ namespace AIBotBridge;
 internal sealed class MirrorForm : Form
 {
     private readonly Func<StatusSnapshot> _capture;
+    private readonly Func<string?>? _deviceLanguage;
     private readonly Func<string> _mode;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 70 };
     private readonly Label _status = new() {TextAlign=ContentAlignment.MiddleCenter,ForeColor=SystemColors.GrayText};
     private readonly Label _level = new() {Text="--",TextAlign=ContentAlignment.MiddleRight,ForeColor=SystemColors.GrayText};
     private readonly PreviewBrightness _brightness = new();
-    private sealed record PageChoice(string Label,string Mode){public override string ToString()=>Label;}
-    private readonly PreviewButton _automatic=new(){Name="preview-auto",Text="自动轮播",Glyph="auto"};
-    private readonly PreviewButton _pages=new(){Name="preview-pages",Glyph="pages",AccessibleName="选择轮播页面"};
-    private readonly PreviewButton _previous=new(){Glyph="previous",AccessibleName="上一页"},_next=new(){Glyph="next",AccessibleName="下一页"},_close=new(){Glyph="close",AccessibleName="收起预览"};
+    private sealed record PageChoice(string Mode){public string Label=>UiText.Get("display.mode."+Mode);public override string ToString()=>Label;}
+    private readonly PreviewButton _automatic=new(){Name="preview-auto",Glyph="auto"};
+    private readonly PreviewButton _pages=new(){Name="preview-pages",Glyph="pages"};
+    private readonly PreviewButton _previous=new(){Glyph="previous"},_next=new(){Glyph="next"},_close=new(){Glyph="close"};
     private readonly ContextMenuStrip _pageMenu=new(){ShowImageMargin=false,ShowCheckMargin=true};
     private PageChoice[] _choices=[];
     private double _progress;
@@ -22,26 +23,28 @@ internal sealed class MirrorForm : Form
     internal bool PassiveTestWindow {get;set;}
     protected override bool ShowWithoutActivation=>PassiveTestWindow||base.ShowWithoutActivation;
     private readonly Label _playback=new(){Name="preview-playback",TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(109,121,139)};
-    private readonly Label _sun=new(){Text="亮度",TextAlign=ContentAlignment.MiddleCenter,ForeColor=SystemColors.GrayText};
-    private readonly TrendEntryButton _trendButton=new(){Text="Codex 额度趋势",AccessibleDescription="查看每日额度使用记录",Cursor=Cursors.Hand};
+    private readonly Label _sun=new(){TextAlign=ContentAlignment.MiddleCenter,ForeColor=SystemColors.GrayText};
+    private readonly TrendEntryButton _trendButton=new(){Cursor=Cursors.Hand};
     private readonly DisplayPolicy _fallbackPolicy=DisplayModes.Load(BridgeSettings.Load());
     private string _pageSignature="";
     private long _lastBrightness;
     private readonly Func<string,bool>? _select;
     private long _autoFeedbackUntil;
-    private string _autoFeedback="";
+    private string _autoFeedback="",_lastSelected="auto";
+    private DisplayPolicy? _lastPolicy;
+    private readonly ToolTip _tips=new();
     private readonly Func<int,bool>? _sendBrightness;
     private readonly Func<Task<UsbDeviceInfo>>? _readDevice;
     private QuotaTrendForm? _trend;
     private bool _openingQuotaTrend;
     private bool _openingPageMenu;
 
-    internal MirrorForm(Func<StatusSnapshot> capture, Func<string> mode,Func<string,bool>? select=null,Func<int,bool>? brightness=null,Func<Task<UsbDeviceInfo>>? readDevice=null)
+    internal MirrorForm(Func<StatusSnapshot> capture, Func<string> mode,Func<string,bool>? select=null,Func<int,bool>? brightness=null,Func<Task<UsbDeviceInfo>>? readDevice=null,bool watch=true,Func<string?>? deviceLanguage=null)
     {
-        _capture = capture;
+        _capture = capture;_deviceLanguage=deviceLanguage;
         _mode = mode;
         _select=select;_sendBrightness=brightness;_readDevice=readDevice;
-        Text = "AI-bot 240×240 镜像";
+        UiText.SetText(this,"mirror.window");
         AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;
         ShowInTaskbar=false;TopMost=true;ClientSize=new Size(360,498);BackColor=Color.FromArgb(246,248,251);
         DoubleBuffered = true;
@@ -52,10 +55,14 @@ internal sealed class MirrorForm : Form
         _previous.Click+=(_,_)=>StepPage(-1);_next.Click+=(_,_)=>StepPage(1);_close.Click+=(_,_)=>Hide();
         _brightness.Scroll+=(_,_)=>SendBrightness(false);_brightness.Committed+=(_,_)=>SendBrightness(true);
         _trendButton.Click+=(_,_)=>ShowQuotaTrend();
+        UiText.SetText(_sun,"mirror.light");UiText.SetText(_trendButton,"mirror.trend");
+        foreach(var (control,key) in new (Control,string)[]{(_pages,"mirror.pages"),(_previous,"mirror.previous"),(_next,"mirror.next"),(_close,"mirror.close"),(_brightness,"mirror.brightness")})UiText.Bind(control,target=>target.AccessibleName=UiText.Get(key),"accessibility");
+        UiText.Bind(_trendButton,target=>target.AccessibleDescription=UiText.Get("mirror.trend_hint"),"accessibility");
+        UiText.Bind(this,target=>{target.PresentChrome();target.Invalidate();},"mirror-chrome");
         SyncModes();LayoutShortcuts();
         DpiChanged+=(_,_)=>LayoutShortcuts();
         _timer.Tick += (_, _) => {SyncModes();Invalidate();};
-        VisibleChanged+=async(_,_)=>{if(Visible){_timer.Start();SyncModes();await RefreshDevice();}else _timer.Stop();};
+        VisibleChanged+=async(_,_)=>{if(Visible){if(watch)_timer.Start();SyncModes();await RefreshDevice();}else _timer.Stop();};
         Deactivate+=(_,_)=>{if(!_openingPageMenu&&!_pageMenu.Visible)Hide();};
         _pageMenu.Closed+=(_,e)=>{
             if(e.CloseReason==ToolStripDropDownCloseReason.AppFocusChange||
@@ -96,7 +103,7 @@ internal sealed class MirrorForm : Form
         bool applied=_select?.Invoke(mode)==true;
         _autoFeedbackUntil=0;
         if(mode=="auto"){
-            _autoFeedback=applied?(wasCycling?"已重新开始":"已开始轮播"):"未生效";
+            _autoFeedback=applied?(wasCycling?"mirror.restarted":"mirror.started"):"mirror.not_applied";
             _autoFeedbackUntil=Environment.TickCount64+1400;
         }
         SyncModes();Invalidate();
@@ -105,7 +112,7 @@ internal sealed class MirrorForm : Form
     internal void ShowPageMenu()
     {
         _pageMenu.Items.Clear();string current=DisplayedMode;
-        foreach(var page in _choices){var item=new ToolStripMenuItem(page.Label){Checked=page.Mode==current,Tag=page.Mode};item.Click+=(_,_)=>SelectPage(page.Mode);_pageMenu.Items.Add(item);}
+        foreach(var page in _choices){var item=new ToolStripMenuItem(){Checked=page.Mode==current,Tag=page.Mode};UiText.Bind(item,target=>target.Text=page.Label);item.Click+=(_,_)=>SelectPage(page.Mode);_pageMenu.Items.Add(item);}
         _openingPageMenu=true;
         try{_pageMenu.Show(_pages,new Point(0,_pages.Height+4));}finally{_openingPageMenu=false;}
     }
@@ -120,25 +127,33 @@ internal sealed class MirrorForm : Form
         var pages=policy.Pages.Where(id=>DisplayModes.Pages.Any(p=>p.Mode==id)).Distinct().ToArray();
         string signature=string.Join(',',pages);
         if(_pageSignature!=signature||_choices.Length==0) {
-            _choices=pages.Select(id=>{var p=DisplayModes.Pages.First(p=>p.Mode==id);return new PageChoice(p.Label,p.Mode);}).ToArray();_pageSignature=signature;
+            _choices=pages.Select(id=>new PageChoice(id)).ToArray();_pageSignature=signature;
             if(_pageMenu.Visible)_pageMenu.Close();
         }
         string selected=live.DisplayPolicy?.SelectedMode??_mode();string effective=DisplayModes.Resolve(live,selected);
         _frame=live;_frameMode=effective;
-        bool cycling=selected=="auto"&&policy.CycleEnabled;
+        _lastSelected=selected;_lastPolicy=policy;PresentChrome();
+    }
+    private static string PageLabel(string id,bool compact=false) {
+        if(DisplayModes.Pages.Any(page=>page.Mode==id))return UiText.Get(compact&&id is "dual" or "domestic_baidu" or "system"?"mirror.page."+id:"display.mode."+id);
+        return id=="screensaver"?UiText.Get("display.screensaver"):id;
+    }
+    private void PresentChrome() {
+        if(_frame is not {} live||_lastPolicy is not {} policy)return;
+        bool cycling=_lastSelected=="auto"&&policy.CycleEnabled;
         if(_automatic.Active!=cycling){_automatic.Active=cycling;_automatic.Invalidate();}
-        var notice=DisplayModes.AutomaticNotice(live);
-        _automatic.Text=Environment.TickCount64<_autoFeedbackUntil&&(!cycling||notice is null)?_autoFeedback:cycling?(notice is null?"轮播中":"提醒中"):"自动轮播";
-        _automatic.AccessibleName=_automatic.Text;
-        _automatic.AccessibleDescription=cycling?"自动轮播已启用；再次点击重新开始轮播。":"启用自动轮播。";
-        string label=DisplayModes.Pages.FirstOrDefault(p=>p.Mode==effective).Label??(effective=="screensaver"?"屏保":effective);
-        _pages.Text=label;_pages.Enabled=_previous.Enabled=_next.Enabled=_choices.Length>0;
-        _progress=0;
-        if(cycling&&pages.Length>0) {
-            int interval=Math.Max(1,policy.IntervalSeconds);long elapsed=Math.Max(0,live.EpochUtc-policy.CycleStartedAt);int index=(int)(elapsed/interval%pages.Length);
-            _playback.Text=notice is not null?$"{notice} · {label}":pages.Length==1?"自动轮播 · 已选 1 页":$"轮播 {index+1}/{pages.Length} · {interval-elapsed%interval} 秒后切换";
+        bool waiting=live.DomesticActivity?.NeedsInput==true||live.Codex.NeedsInput||live.Claude.NeedsInput;
+        UiText.Value? notice=waiting?UiText.Message("mirror.waiting"):live.Codex.CompletionActive?UiText.Message("mirror.completed"):null;
+        _automatic.Text=UiText.Get(Environment.TickCount64<_autoFeedbackUntil&&(!cycling||notice is null)?_autoFeedback:cycling?(notice is null?"mirror.cycling":"mirror.reminding"):"mirror.auto");
+        _automatic.AccessibleName=_automatic.Text;_automatic.AccessibleDescription=UiText.Get(cycling?"mirror.cycling_help":"mirror.start_help");
+        _pages.Text=PageLabel(_frameMode,true);_pages.AccessibleDescription=PageLabel(_frameMode);
+        _tips.SetToolTip(_pages,PageLabel(_frameMode));_pages.Enabled=_previous.Enabled=_next.Enabled=_choices.Length>0;
+        _progress=0;int count=policy.Pages.Distinct().Count(id=>DisplayModes.Pages.Any(page=>page.Mode==id));
+        if(cycling&&count>0) {
+            int interval=Math.Max(1,policy.IntervalSeconds);long elapsed=Math.Max(0,live.EpochUtc-policy.CycleStartedAt);int index=(int)(elapsed/interval%count);
+            _playback.Text=notice is not null?UiText.Format("mirror.notice_page",notice,PageLabel(_frameMode)):count==1?UiText.Get("mirror.one_page"):UiText.Format("mirror.countdown",index+1,count,interval-elapsed%interval);
             if(notice is null)_progress=(double)(elapsed%interval)/interval;
-        }else _playback.Text=selected=="screensaver"?"屏保中":selected=="auto"?"智能跟随":"手动查看";
+        }else _playback.Text=UiText.Get(_lastSelected=="screensaver"?"mirror.screensaver":_lastSelected=="auto"?"mirror.follow":"mirror.manual");
     }
     private void LayoutShortcuts()
     {
@@ -152,14 +167,14 @@ internal sealed class MirrorForm : Form
         Place(_trendButton,14,461,332,26);ClientSize=new(Px(360),Px(501));
         using var outline=PreviewButton.Round(new RectangleF(0,0,Width,Height),14*scale);var previous=Region;Region=new Region(outline);previous?.Dispose();
     }
-    private async Task RefreshDevice(){if(_readDevice is null)return;var requestedAt=_lastBrightness;try{var info=await _readDevice();if(IsDisposed||!Visible||requestedAt!=_lastBrightness)return;_brightness.Value=Math.Clamp(info.Brightness,0,100);_level.Text=info.Brightness+"%";_status.Text="USB 已连接";}catch(Exception ex)when(ex is IOException or TimeoutException or InvalidOperationException){if(!IsDisposed&&requestedAt==_lastBrightness)_status.Text="设备暂不可用，请连接后重试。";}}
-    private void SendBrightness(bool final){_level.Text=_brightness.Value+"%";if(!final&&Environment.TickCount64-_lastBrightness<250)return;_lastBrightness=Environment.TickCount64;_status.Text=_sendBrightness?.Invoke(_brightness.Value)==true?"亮度已发送":"亮度未发送：设备未连接或正在诊断。";}
+    private async Task RefreshDevice(){if(_readDevice is null)return;var requestedAt=_lastBrightness;try{var info=await _readDevice();if(IsDisposed||!Visible||requestedAt!=_lastBrightness)return;_brightness.Value=Math.Clamp(info.Brightness,0,100);_level.Text=info.Brightness+"%";UiText.SetText(_status,"mirror.usb");UiText.ToolTip(_tips,_status,"mirror.usb");}catch(Exception ex)when(ex is IOException or TimeoutException or InvalidOperationException){if(!IsDisposed&&requestedAt==_lastBrightness){UiText.SetText(_status,"mirror.offline_short");UiText.ToolTip(_tips,_status,"mirror.offline");}}}
+    private void SendBrightness(bool final){_level.Text=_brightness.Value+"%";if(!final&&Environment.TickCount64-_lastBrightness<250)return;_lastBrightness=Environment.TickCount64;bool sent=_sendBrightness?.Invoke(_brightness.Value)==true;UiText.SetText(_status,sent?"mirror.sent":"mirror.not_sent_short");UiText.ToolTip(_tips,_status,sent?"mirror.sent":"mirror.not_sent");}
     internal void ShowAtTray(){SyncModes();LayoutShortcuts();var area=Screen.FromPoint(Cursor.Position).WorkingArea;Location=new Point(Math.Clamp(Cursor.Position.X-Width/2,area.Left+8,Math.Max(area.Left+8,area.Right-Width-8)),Math.Max(area.Top,area.Bottom-Height-8));Show();Activate();}
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData){if(keyData==Keys.Escape){Hide();return true;}return base.ProcessCmdKey(ref msg,keyData);}
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _timer.Dispose(); _pageMenu.Dispose(); _trend?.Dispose(); }
+        if (disposing) { _timer.Dispose(); _pageMenu.Dispose();_tips.Dispose(); _trend?.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -167,7 +182,7 @@ internal sealed class MirrorForm : Form
     {
         base.OnPaint(e);
         if(_frame is null)return;
-        using var logical = RenderSnapshot(_frame, _frameMode);
+        using var logical = RenderSnapshot(_frame, _frameMode,_deviceLanguage?.Invoke());
         e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
         e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
         float scale=DeviceDpi/96f;
@@ -175,36 +190,36 @@ internal sealed class MirrorForm : Form
         LastPaintedMode=_frameMode;PaintCount++;
         e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         using var title=new Font("Microsoft YaHei UI",12*scale,FontStyle.Bold,GraphicsUnit.Pixel);
-        TextRenderer.DrawText(e.Graphics,"小屏预览",title,new Point((int)(18*scale),(int)(15*scale)),Color.FromArgb(53,65,81));
+        TextRenderer.DrawText(e.Graphics,UiText.Get("mirror.title"),title,new Point((int)(18*scale),(int)(15*scale)),Color.FromArgb(53,65,81));
         using var line=new Pen(Color.FromArgb(220,227,237),2*scale);e.Graphics.DrawLine(line,18*scale,410*scale,342*scale,410*scale);
         if(_progress>0){using var progress=new Pen(Color.FromArgb(109,146,209),2*scale);e.Graphics.DrawLine(progress,18*scale,410*scale,(18+324*(float)_progress)*scale,410*scale);}
     }
 
-    internal static Bitmap RenderSnapshot(StatusSnapshot status, string mode)
+    internal static Bitmap RenderSnapshot(StatusSnapshot status, string mode,string? deviceLanguage=null)
     {
         var bitmap = new Bitmap(240, 240);
         using var graphics = Graphics.FromImage(bitmap);
-        Draw(graphics, status, mode);
+        Draw(graphics, status, mode,deviceLanguage);
         return bitmap;
     }
 
 
 
-    private static void Draw(Graphics graphics, StatusSnapshot status, string mode)
+    private static void Draw(Graphics graphics, StatusSnapshot status, string mode,string? deviceLanguage=null)
     {
         graphics.Clear(Color.Black);
         graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         switch (mode)
         {
-            case "weather": WeatherSceneRenderer.Draw(graphics, status); break;
+            case "weather": WeatherSceneRenderer.Draw(graphics, status);if(deviceLanguage=="en")DeviceLanguageMirror.Weather(graphics,status); break;
             case "stocks": DrawStocks(graphics, status); break;
             case "claude": case "codex": case "dual": case "quotas": UsagePageRenderer.Draw(graphics, status, mode); break;
             case "domestic": case "domestic_alibaba": case "domestic_kimi": case "domestic_minimax": case "domestic_deepseek": case "domestic_zhipu": case "domestic_stepfun": case "domestic_baidu": case "domestic_xiaomi": DomesticPageRenderer.Draw(graphics, status, mode); break;
             case "system": SystemPageRenderer.Draw(graphics, status); break;
             case "music": DrawMusic(graphics, status); break;
             case "pet": DrawPet(graphics, status); break;
-            case "screensaver": DrawScreenSaver(graphics, status); break;
+            case "screensaver": DrawScreenSaver(graphics, status);if(deviceLanguage=="en")DeviceLanguageMirror.Saver(graphics,status);break;
             default: DrawDashboard(graphics, status); break;
         }
         if (mode is "claude" or "codex" or "pet")

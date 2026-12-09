@@ -76,8 +76,13 @@ internal sealed class BridgeRuntime : IDisposable
         return snapshot with {FollowApp=_follow.Update(snapshot,Environment.TickCount64)};
     }
 
-    internal IReadOnlyList<ResourcePayload> Resources() => _music.Resources
-        .Concat(_localizedText.Capture(_weather.Snapshot, _stocks.Snapshot)).Concat(_weather.Resources()).Concat(PetAnimationStore.Shared.AllResources()).Concat(LocalPageLogos.Resources()).ToArray();
+    internal Func<string?>? EspDisplayLanguage {get;set;}
+    internal IReadOnlyList<ResourcePayload> Resources() {
+        var language=EspDisplayLanguage?.Invoke();
+        return _music.Resources.Concat(_localizedText.Capture(_weather.Snapshot,_stocks.Snapshot))
+            .Concat(_weather.Resources()).Concat(PetAnimationStore.Shared.AllResources()).Concat(LocalPageLogos.Resources())
+            .Where(r=>DeviceDisplayLanguage.IncludeResource((int)r.Kind,language)).ToArray();
+    }
 
     internal MigratedWeather.WeatherMonitor Weather => _weather.Monitor;
     internal SystemMetricsSnapshot? SystemMetrics => _systemMetrics.Snapshot;

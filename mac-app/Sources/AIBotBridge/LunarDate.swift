@@ -1,7 +1,7 @@
 import Foundation
 
 enum LunarDate {
-    static func format(epoch: Int64, utcOffset: Int) -> String {
+    static func format(epoch: Int64, utcOffset: Int,language: String?=nil) -> String {
         guard let zone = TimeZone(secondsFromGMT: utcOffset) else { return "" }
         let date = Date(timeIntervalSince1970: Double(epoch))
         var gregorian = Calendar(identifier: .gregorian)
@@ -21,6 +21,7 @@ enum LunarDate {
         let parts = calendar.dateComponents(in: china, from: reference)
         guard let month = parts.month, let day = parts.day,
               (1...12).contains(month), (1...30).contains(day) else { return "" }
+        if language=="en" { return String(format:"Lunar %@%02d-%02d",parts.isLeapMonth == true ? "leap ":"",month,day) }
         let months = ["正","二","三","四","五","六","七","八","九","十","冬","腊"]
         let digits = ["一","二","三","四","五","六","七","八","九","十"]
         let dayText: String

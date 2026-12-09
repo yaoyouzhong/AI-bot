@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+<ItemGroup>
+<Compile Include="../../../windows-app/AIBotBridge/DeviceDisplayLanguage.cs" Link="DeviceDisplayLanguage.cs"/>
+<Compile Include="../../../windows-app/AIBotBridge/UsbDeviceInfo.cs" Link="UsbDeviceInfo.cs"/>
+<Compile Include="../../../windows-app/AIBotBridge/DeviceAscii.cs" Link="DeviceAscii.cs"/>
+<Compile Include="../../../windows-app/AIBotBridge/LunarDate.cs" Link="LunarDate.cs"/>
+<Compile Include="../../../windows-app/AIBotBridge/EspUsbRecovery.cs" Link="EspUsbRecovery.cs"/>
+<Compile Include="../../../windows-app/AIBotBridge/BinaryResourceProtocol.cs" Link="BinaryResourceProtocol.cs"/>
+<EmbeddedResource Include="../../../resources/device-display-ascii.json" LogicalName="AIBotBridge.DeviceDisplayAscii"/>
+</ItemGroup></Project>

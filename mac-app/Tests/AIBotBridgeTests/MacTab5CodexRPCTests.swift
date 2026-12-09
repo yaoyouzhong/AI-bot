@@ -3,6 +3,142 @@ import Darwin
 @testable import AIBotBridge
 
 final class MacTab5CodexRPCTests: XCTestCase {
+    func testPersistentLineBufferMemoryProbe() throws {
+        guard ProcessInfo.processInfo.environment["AIBOT_MEMORY_PROBE"] == "1" else {
+            throw XCTSkip("Set AIBOT_MEMORY_PROBE=1 for the isolated allocation experiment")
+        }
+        var parser = MacTab5CodexRPC.Lines()
+        // Keep an incomplete suffix after every append; a nonzero Data slice
+        // must not retain the entire consumed stream behind that suffix.
+        XCTAssertTrue(try parser.append(Data([120])).isEmpty)
+        var fragment = Data(repeating: 120, count: 32_766)
+        fragment.append(10); fragment.append(120)
+        var samples: [Double] = []
+        for round in 1...48 {
+            try autoreleasepool {
+                for _ in 0..<24 {
+                    let complete = try parser.append(fragment)
+                    XCTAssertEqual(complete.count, 1)
+                    XCTAssertEqual(complete.first?.count, 32_767)
+                    XCTAssertEqual(complete.first?.first, 120)
+                    XCTAssertEqual(complete.first?.last, 120)
+                }
+            }
+            samples.append(try residentSample("framer", round))
+        }
+        let slope = (samples[47] - samples[23]) / 24
+        print("AIBOT_MEMORY_RESULT source=framer rounds=48 input_mib_per_round=0.75 tail_mib_per_request=\(slope)")
+        if ProcessInfo.processInfo.environment["AIBOT_MEMORY_EXPECT_PLATEAU"] == "1" {
+            XCTAssertLessThan(slope, 0.25, "Consumed line prefixes remain retained")
+        }
+        XCTAssertEqual(try parser.append(Data([10])), [Data([120])])
+    }
+
+    func testLineFramerRepeatedPartialSuffixAndEmptyResetPreserveOwnedReplies() throws {
+        var parser = MacTab5CodexRPC.Lines()
+        XCTAssertTrue(try parser.append(Data("carry".utf8)).isEmpty)
+        var saved: Data?
+        for _ in 0..<512 {
+            let complete = try parser.append(Data("-tail\nnext\ncarry".utf8))
+            XCTAssertEqual(complete, [Data("carry-tail".utf8), Data("next".utf8)])
+            if saved == nil { saved = complete.first }
+        }
+        XCTAssertEqual(try parser.append(Data([10])), [Data("carry".utf8)])
+        XCTAssertEqual(try parser.append(Data("fresh\n".utf8)), [Data("fresh".utf8)])
+        XCTAssertTrue(try parser.append(Data()).isEmpty)
+        XCTAssertEqual(saved, Data("carry-tail".utf8))
+    }
+
+    private func residentSample(_ phase: String, _ iteration: Int) throws -> Double {
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { throw NSError(domain: NSMachErrorDomain, code: Int(result)) }
+        let rss = Double(info.resident_size) / 1_048_576
+        print("AIBOT_MEMORY_SAMPLE phase=\(phase) iteration=\(iteration) rss_mib=\(rss)")
+        guard rss < 640 else { throw NSError(domain: "AIBotMemoryProbeSafetyLimit", code: 1) }
+        return rss
+    }
+
+    // Opt-in experiment, not a claim that a real user's leak has been reproduced.
+    // Calls the production Process/pipe/JSONL/receive path with synthetic data.
+    func testSyntheticPersistentRPCMemoryProbe() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["AIBOT_MEMORY_PROBE"] == "1" else {
+            throw XCTSkip("Set AIBOT_MEMORY_PROBE=1 for the isolated allocation experiment")
+        }
+        let rounds = min(128, max(16, Int(environment["AIBOT_MEMORY_ROUNDS"] ?? "48") ?? 48))
+        let source = environment["AIBOT_MEMORY_SOURCE"] ?? "mixed"
+        guard ["mixed", "stdout", "stderr", "responses"].contains(source) else {
+            throw NSError(domain: "AIBotMemoryProbeInvalidSource", code: 1)
+        }
+        let (tool, _) = try fixture("""
+        source=os.environ.get('AIBOT_MEMORY_SOURCE','mixed')
+        notification=json.dumps({'method':'fixture/notification','params':{'items':[
+            {'index':i,'text':'x'*128,'flags':[True,False,True]} for i in range(128)]}})+'\\n'
+        for line in sys.stdin:
+            message=json.loads(line)
+            if 'id' not in message: continue
+            if message['method']!='initialize' and source in ('mixed','stdout'):
+                for _ in range(32): sys.stdout.write(notification)
+            if message['method']!='initialize' and source in ('mixed','stderr'):
+                sys.stderr.write('synthetic-diagnostic\\n'*8192); sys.stderr.flush()
+            print(json.dumps({'id':message['id'],'result':{'marker':message['id'],'data':[{'text':'retained-reply'}]}}),flush=True)
+        sys.exit(0)
+        """)
+        let rpc = MacTab5CodexRPC(executable: { tool.path })
+        defer { rpc.stop() }
+        var samples: [Double] = []
+        _ = try rpc.call("thread/list", [:])
+        _ = try residentSample("running", 0)
+        for iteration in 1...rounds {
+            try autoreleasepool {
+                let reply = try rpc.call("thread/list", [:])
+                XCTAssertEqual((reply["data"] as? [[String: String]])?.first?["text"], "retained-reply")
+                XCTAssertEqual(reply["marker"] as? Int, iteration + 2)
+            }
+            samples.append(try residentSample("running", iteration))
+        }
+        let midpoint = rounds / 2
+        let slope = (samples[rounds - 1] - samples[midpoint - 1]) / Double(rounds - midpoint)
+        print("AIBOT_MEMORY_RESULT source=\(source) rounds=\(rounds) tail_mib_per_request=\(slope)")
+        if environment["AIBOT_MEMORY_EXPECT_PLATEAU"] == "1" {
+            XCTAssertLessThan(slope, 0.25, "Retained allocations still grow under persistent synthetic RPC load")
+        }
+        rpc.stop()
+        Thread.sleep(forTimeInterval: 0.2)
+        _ = try residentSample("stopped", rounds)
+    }
+
+    func testResponsesSurviveLaterReadsAndReaderRestart() throws {
+        let (tool, record) = try fixture("""
+        for line in sys.stdin:
+            message=json.loads(line)
+            record(message)
+            if 'id' not in message: continue
+            print(json.dumps({'method':'fixture/notification','params':{'text':'discarded'}}),flush=True)
+            value={'marker':message['id'],'items':[{'text':'retained-'+str(i)} for i in range(256)]}
+            print(json.dumps({'id':message['id'],'result':value}),flush=True)
+        sys.exit(0)
+        """)
+        let rpc = MacTab5CodexRPC(executable: { tool.path })
+        defer { rpc.stop() }
+        let first = try autoreleasepool { try rpc.call("thread/list", [:]) }
+        for _ in 0..<4 { _ = try autoreleasepool { try rpc.call("thread/list", [:]) } }
+        XCTAssertEqual(first["marker"] as? Int, 2)
+        XCTAssertEqual((first["items"] as? [[String: String]])?.last?["text"], "retained-255")
+        rpc.stop()
+        let restarted = try autoreleasepool { try rpc.call("thread/list", [:]) }
+        XCTAssertEqual((restarted["items"] as? [[String: String]])?.count, 256)
+        XCTAssertEqual((first["items"] as? [[String: String]])?.first?["text"], "retained-0")
+        XCTAssertEqual(try records(record).filter { $0["args"] != nil }.count, 2)
+        XCTAssertThrowsError(try rpc.call("turn/start", [:]))
+    }
+
     func testFragmentedLinesKeepUTF8EscapesEmptyLinesAndPartialSuffix() throws {
         let first = try MacTab5Protocol.json(["id": 7, "result": ["text": "合成文字\n\"quoted\"\r🙂"]])
         let second = try MacTab5Protocol.json(["method": "fixture/notification", "params": [:]])

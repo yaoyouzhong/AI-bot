@@ -3,11 +3,27 @@ namespace AIBotBridge;
 internal sealed class DeviceActionButton : Button
 {
     private string _description;
+    internal bool WrapDescription { get; init; }
+    private const TextFormatFlags WrappedFlags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
+    private const TextFormatFlags TitleFlags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
+    private int BadgeSpace=>ShowsUpgradeArrow?(int)Math.Ceiling(26*DeviceDpi/96f):0;
+    internal int PreferredTitleWidth {
+        get { using var title=new Font(Font,FontStyle.Bold);return TextRenderer.MeasureText(Text,title,Size.Empty,TitleFlags).Width+HorizontalInset*2+BadgeSpace; }
+    }
+    internal int DescriptionHeight(int width)=>Math.Max(Font.Height,TextRenderer.MeasureText(_description,Font,new Size(Math.Max(1,width-HorizontalInset*2),int.MaxValue),WrappedFlags).Height);
+    private int TitleHeight(int width) {
+        if(width>=PreferredTitleWidth)return Font.Height;
+        using var title=new Font(Font,FontStyle.Bold);
+        return Math.Max(Font.Height,TextRenderer.MeasureText(Text,title,new Size(Math.Max(1,width-HorizontalInset*2-BadgeSpace),int.MaxValue),WrappedFlags).Height);
+    }
+    private int ContentTop=>Math.Max(6,(PreferredCardHeight-Font.Height*2-4)/2);
+    internal int PreferredHeightForWidth(int width)=>WrapDescription?ContentTop*2+TitleHeight(width)+4+DescriptionHeight(width):PreferredCardHeight;
+    internal bool ContentFits=>WrapDescription?Width>HorizontalInset*2+BadgeSpace&&Height>=PreferredHeightForWidth(Width):Width>=PreferredCardWidth&&Height>=PreferredCardHeight;
     internal bool ShowsUpgradeArrow { get; private set; }
     internal void SetUpgradeAvailable(bool value) {
         if(ShowsUpgradeArrow==value)return;
         ShowsUpgradeArrow=value;
-        Invalidate();
+        Invalidate();Parent?.PerformLayout();
     }
     internal int PreferredCardHeight=>Font.Height*2+Math.Max(20,Font.Height*2/3);
     internal int PreferredCardWidth {
@@ -22,15 +38,15 @@ internal sealed class DeviceActionButton : Button
         if(_description==description)return;
         _description=description;
         AccessibleDescription=description;
-        Invalidate();
+        Invalidate();Parent?.PerformLayout();
     }
-    protected override void OnFontChanged(EventArgs e){base.OnFontChanged(e);Height=PreferredCardHeight;}
+    protected override void OnFontChanged(EventArgs e){base.OnFontChanged(e);Height=WrapDescription?PreferredHeightForWidth(Width):PreferredCardHeight;Parent?.PerformLayout();}
     protected override void OnPaint(PaintEventArgs e){
         e.Graphics.Clear(Enabled?SettingsWindow.Surface:Color.FromArgb(249,249,249));
         using var border=new Pen(Focused?SettingsWindow.Accent:SettingsWindow.Border);
         e.Graphics.DrawRectangle(border,0,0,Math.Max(0,Width-1),Math.Max(0,Height-1));
         using var title=new Font(Font,FontStyle.Bold);
-        int inset=HorizontalInset,top=Math.Max(6,(Height-Font.Height*2-4)/2),width=Math.Max(1,Width-inset*2);
+        int inset=HorizontalInset,top=WrapDescription?ContentTop:Math.Max(6,(Height-Font.Height*2-4)/2),width=Math.Max(1,Width-inset*2);
         const TextFormatFlags textFlags=TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis;
         int titleWidth=width;
         if(ShowsUpgradeArrow) {
@@ -48,7 +64,8 @@ internal sealed class DeviceActionButton : Button
                 titleWidth=Math.Min(width,available);
             }
         }
-        TextRenderer.DrawText(e.Graphics,Text,title,new Rectangle(inset,top,titleWidth,Font.Height+2),Enabled?SettingsWindow.Ink:Color.Gray,textFlags);
-        TextRenderer.DrawText(e.Graphics,_description,Font,new Rectangle(inset,top+Font.Height+4,width,Font.Height+2),SettingsWindow.Muted,textFlags);
+        int titleHeight=WrapDescription?TitleHeight(Width):Font.Height;
+        TextRenderer.DrawText(e.Graphics,Text,title,new Rectangle(inset,top,titleWidth,titleHeight+2),Enabled?SettingsWindow.Ink:Color.Gray,WrapDescription&&Width<PreferredTitleWidth?WrappedFlags:textFlags|TextFormatFlags.NoPrefix);
+        TextRenderer.DrawText(e.Graphics,_description,Font,new Rectangle(inset,top+titleHeight+4,width,WrapDescription?DescriptionHeight(Width):Font.Height+2),SettingsWindow.Muted,WrapDescription?WrappedFlags:textFlags);
     }
 }

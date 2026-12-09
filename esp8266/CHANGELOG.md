@@ -2,6 +2,12 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
+## 0.5.9 - 2026-12-09
+
+- Support an independent Chinese or English interface language, selected through the companion bridge and retained on the display.
+- Show app-owned headings, dates and status labels in the selected language while preserving conversation, music, artwork text, geographic names and other content.
+- Keep serial/Wi-Fi protocols, brightness and carousel settings unchanged.
+
 ## 0.5.8 - 2026-11-03
 
 The final 0.5.8 application was flashed with authorization, independently read back, and passed version, heartbeat, startup and visible-display checks. Original automatic rotation settings were restored.

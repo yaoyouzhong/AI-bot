@@ -4,7 +4,10 @@ using NAudio.Wave;
 namespace AIBotBridge;
 
 internal sealed record Tab5AudioDevice(string Id,string Name,bool IsDefault=false) { public override string ToString()=>Name; }
-internal sealed record Tab5VoiceAvailability(bool CableReady,bool DjiAvailable,string Message,bool SelectedMissing=false) {internal bool Ready=>!SelectedMissing&&(CableReady||DjiAvailable);}
+internal sealed record Tab5VoiceAvailability(bool CableReady,bool DjiAvailable,string Message,bool SelectedMissing=false,string UiKey="",string? DeviceName=null) {
+    internal bool Ready=>!SelectedMissing&&(CableReady||DjiAvailable);
+    internal string DisplayMessage=>UiKey.Length==0?Message:UiText.Format(UiKey,DeviceName);
+}
 internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
 {
     private readonly Tab5AudioEndpointCache _endpoints=new();
@@ -111,7 +114,9 @@ internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
             missing?(selectedId==SystemSelection?"Windows 系统默认麦克风不可用，请连接设备或重新选择。":"所选麦克风当前不可用，请连接原设备或重新选择；未改用其他麦克风。"):
             available?(IsDji(selected!.Name)?"与电脑豆包共用：":"本次录音使用：")+selected!.Name:
             render&&capture?"使用 TAB5 内置麦克风，用完恢复电脑原音源。":"TAB5 内置麦克风的音频通路未就绪。";
-        return new(render&&capture,available,message,missing);
+        string uiKey=ambiguous?"voice.route_ambiguous":missing?(selectedId==SystemSelection?"voice.route_system_win":"voice.route_missing_win"):
+            available?(IsDji(selected!.Name)?"voice.shared_doubao":"voice.capture_device"):render&&capture?"voice.tab5_route_ready":"voice.tab5_route_missing";
+        return new(render&&capture,available,message,missing,uiKey,selected?.Name);
     }
     public string Start(bool forceTab5) {
         lock(_lifecycle){if(_prepared){_prepared=false;return _source;}}

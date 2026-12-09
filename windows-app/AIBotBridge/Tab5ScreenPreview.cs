@@ -20,6 +20,11 @@ internal sealed class Tab5ScreenPreview
         internal int Received;
         internal string Sha="";
     }
+    // Transient presentation metadata only. Raw diagnostics and wire bodies stay unchanged.
+    internal sealed record Notice(string Code,object?[] Arguments);
+    internal sealed record UiFrame(Frame? Frame,Notice Notice,bool Stale);
+    private Notice _notice=new("stopped",[]);
+    private void SetNote(string code,string raw,params object?[] arguments){_note=raw;if(_notice.Code!=code||!_notice.Arguments.SequenceEqual(arguments))_notice=new(code,arguments);}
     private readonly object _gate=new();
     private readonly Func<long> _tick,_epoch;
     private Context? _context;
@@ -35,25 +40,25 @@ internal sealed class Tab5ScreenPreview
     internal string Start(Context? context) {
         lock(_gate) {
             _context=context;_stream=Guid.NewGuid().ToString("N");_lease=_tick()+5000;
-            _request=null;_frame=null;_frameSha="";_memoryLevel=0;_fallbackFrames=0;_qualityRetry=0;_qualityBackoff=30000;_next=0;_note="正在连接设备，等待首帧…";return _stream;
+            _request=null;_frame=null;_frameSha="";_memoryLevel=0;_fallbackFrames=0;_qualityRetry=0;_qualityBackoff=30000;_next=0;SetNote("connecting","正在连接设备，等待首帧…");return _stream;
         }
     }
     private void Clear(){_context=null;_stream="";_request=null;_frame=null;_frameSha="";_lease=0;}
     internal void Stop(string? token=null) {
-        lock(_gate){if(token is not null&&token!=_stream)return;Clear();_note="预览已关闭。";}
+        lock(_gate){if(token is not null&&token!=_stream)return;Clear();SetNote("closed","预览已关闭。");}
     }
     internal void Renew(string token,Context? current) {
         lock(_gate) {
             if(_stream.Length==0||token!=_stream)return;
             if(_context is not {} old||current is null||old.Device!=current.Device||old.Host!=current.Host) {
-                Clear();_note="设备或电脑归属已变化，请重新打开设备预览。";return;
+                Clear();SetNote("changed","设备或电脑归属已变化，请重新打开设备预览。");return;
             }
             long now=_tick();
             if(now>_lease){_request=null;_frame=null;}
             _lease=now+5000;
-            if(!current.Available||current.Transports.Count==0){_request=null;_note="设备未连接，等待连接恢复。";return;}
+            if(!current.Available||current.Transports.Count==0){_request=null;SetNote("offline","设备未连接，等待连接恢复。");return;}
             if(_request is {} previous&&(!current.Transports.Contains(previous.Transport)||now-previous.Started>30000||now-previous.Progress>(previous.Encoding=="jpeg"&&previous.Received==0?15000:previous.Transport=="BLE"?10000:5000))) {
-                _request=null;_next=now+1000;_note="读取超时或连接已变化，等待下一帧。";
+                _request=null;_next=now+1000;SetNote("retry","读取超时或连接已变化，等待下一帧。");
             }
             _context=current;
             if(_request is null&&now>=_next) {
@@ -80,6 +85,10 @@ internal sealed class Tab5ScreenPreview
     internal (Frame? Frame,string Note) Snapshot(string token) {
         lock(_gate){if(token!=_stream||_tick()>_lease)return(null,_note.Length>0?_note:"预览已停止。");return(_frame,_frame is {} f&&_tick()-f.Received>5000?"画面未更新 · "+_note:_note);}
     }
+    internal UiFrame UiSnapshot(string token) {
+        lock(_gate){if(token!=_stream||_tick()>_lease)return new(null,_note.Length==0?new Notice("stopped",[]):_notice,false);return new(_frame,_notice,_frame is {} frame&&_tick()-frame.Received>5000);}
+    }
+    private void SetFrameNote(Request request,string transport)=>SetNote("live",FrameNote(request,transport),request.Width,request.Height,transport,_memoryLevel);
     private static string Text(JsonElement value,string key)=>value.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"":"";
     private static int? Number(JsonElement value,string key)=>value.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.Number&&v.TryGetInt32(out int n)?n:null;
     private static (int,object) Error(int code,string reason)=>(code,new{error=reason});
@@ -102,17 +111,17 @@ internal sealed class Tab5ScreenPreview
                 case "unchanged":
                     if(p.Version!=2||bytes.Length!=0||_frame is not {} oldFrame||oldFrame.Width!=p.Width||oldFrame.Height!=p.Height||
                        Text(root,"encoding")!=p.Encoding||Text(root,"sha256")!=_frameSha||Number(root,"width")!=p.Width||Number(root,"height")!=p.Height)return Error(409,"preview_changed");
-                    _frame=oldFrame with{Received=_tick()};FrameSucceeded();_request=null;_next=_tick()+CaptureCooldown(current,transport,true);_note=FrameNote(p,transport);
+                    _frame=oldFrame with{Received=_tick()};FrameSucceeded();_request=null;_next=_tick()+CaptureCooldown(current,transport,true);SetFrameNote(p,transport);
                     return(200,new{accepted=true,complete=true});
                 case "error":
                     var notes=new Dictionary<string,string>{{"busy","设备忙，稍后继续。"},{"memory","设备内存不足，暂时无法预览。"},{"capture","暂未取得完整画面。"},{"encoding","画面编码失败。"},{"connection","画面连接已中断。"}};
                     string reason=Text(root,"error");
                     if(bytes.Length!=0||!notes.TryGetValue(reason,out string? note))return Error(400,"preview_error");
-                    _note=note;
+                    SetNote("error."+reason,note);
                     if(reason=="memory"&&p.Version==2&&p.Width>320) {
                         _memoryLevel=p.Encoding=="jpeg"?1:2;
                         _fallbackFrames=0;_qualityRetry=_tick()+_qualityBackoff;_qualityBackoff=Math.Min(300000,_qualityBackoff*2);
-                        _note=_memoryLevel==1?"内存受限，正在切换标准画质…":"内存受限，正在切换小图预览…";
+                        SetNote(_memoryLevel==1?"memory_standard":"memory_small",_memoryLevel==1?"内存受限，正在切换标准画质…":"内存受限，正在切换小图预览…");
                     }
                     _request=null;_next=_tick()+(reason=="memory"?1000:2000);return(200,new{accepted=true});
                 case "frame":
@@ -131,12 +140,12 @@ internal sealed class Tab5ScreenPreview
                     }
                     if(p.Received==p.Bytes.Length) {
                         byte[]? decoded=Convert.ToHexString(SHA256.HashData(p.Bytes)).ToLowerInvariant()==sha?DecodeFrame(p.Bytes,p.Width,p.Height,p.Encoding):null;
-                        if(decoded is null){_request=null;_next=_tick()+1000;_note="画面校验失败，等待下一帧。";return Error(400,"preview_corrupt");}
+                        if(decoded is null){_request=null;_next=_tick()+1000;SetNote("corrupt","画面校验失败，等待下一帧。");return Error(400,"preview_corrupt");}
                         _frame=new(p.Width,p.Height,decoded,_tick());_frameSha=p.Sha;FrameSucceeded();_request=null;_next=_tick()+CaptureCooldown(current,transport,false);
-                        _note=FrameNote(p,transport);
+                        SetFrameNote(p,transport);
                         return(200,new{accepted=true,nextOffset=p.Received,complete=true});
                     }
-                    if(_frame is null)_note=$"正在读取画面 · {p.Received*100/p.Bytes.Length}%";
+                    if(_frame is null)SetNote("progress",$"正在读取画面 · {p.Received*100/p.Bytes.Length}%",p.Received*100/p.Bytes.Length);
                     return(200,new{accepted=true,nextOffset=p.Received,complete=false});
                 default:return Error(400,"preview_operation");
             }

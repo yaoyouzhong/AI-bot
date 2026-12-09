@@ -13,9 +13,9 @@ final class MacGalleryCanvas: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         clipsToBounds = true
-        setAccessibilityLabel("作品图片：滚轮或双指缩放，拖动查看，双击切换全屏")
-        let menu = NSMenu(); let fit = NSMenuItem(title: "适合窗口", action: #selector(resetView), keyEquivalent: "")
-        fit.target = self; menu.addItem(fit); self.menu = menu
+        UiText.bind(self,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("gallery.canvas_accessibility")) }
+        let menu = NSMenu(); let fit = NSMenuItem(title: "", action: #selector(resetView), keyEquivalent: "")
+        UiText.bind(fit) { $0.title = UiText.get("gallery.fit") }; fit.target = self; menu.addItem(fit); self.menu = menu
     }
     required init?(coder: NSCoder) { fatalError() }
     var imageBounds: NSRect {
@@ -80,8 +80,8 @@ final class MacGalleryReader: NSView {
         super.init(frame: frame)
         let tabs = NSStackView(); tabs.spacing = 6; tabs.distribution = .fillEqually; tabs.translatesAutoresizingMaskIntoConstraints = false; addSubview(tabs)
         NSLayoutConstraint.activate([tabs.leadingAnchor.constraint(equalTo:leadingAnchor),tabs.trailingAnchor.constraint(equalTo:trailingAnchor),tabs.topAnchor.constraint(equalTo:topAnchor),tabs.heightAnchor.constraint(equalToConstant:36)])
-        for (index,name) in ["简介", "欣赏提示", "原文"].enumerated() {
-            let button = MacBridgeNavigationButton(title:name,target:self,action:#selector(selectTab(_:))); button.tag = index; button.setButtonType(.pushOnPushOff); button.isBordered = false; buttons.append(button); tabs.addArrangedSubview(button)
+        for (index,key) in ["gallery.introduction", "gallery.looking", "gallery.original"].enumerated() {
+            let button = MacBridgeNavigationButton(title:UiText.get(key),target:self,action:#selector(selectTab(_:))); UiText.set(button,UiText.text(key)); button.tag = index; button.setButtonType(.pushOnPushOff); button.isBordered = false; buttons.append(button); tabs.addArrangedSubview(button)
             button.heightAnchor.constraint(equalToConstant:36).isActive = true
             let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.borderType = .bezelBorder
             let text = NSTextView(); text.isEditable = false; text.isSelectable = true; text.isRichText = false
@@ -97,6 +97,15 @@ final class MacGalleryReader: NSView {
     @objc private func selectTab(_ sender:NSButton) { select(sender.tag) }
     private func select(_ index:Int) { selectedIndex = index; for i in scrolls.indices { scrolls[i].isHidden = i != index; buttons[i].state = i == index ? .on:.off } }
     func update(_ chapters: [String]) { for (text, chapter) in zip(texts,chapters) where text.string != chapter { text.string = chapter; text.scrollToBeginningOfDocument(nil) } }
+    func relabelFallbacks(_ page: MacGalleryPage) {
+        for (index,chapter) in page.chapters.enumerated() where texts.indices.contains(index) && texts[index].string != chapter {
+            let text = texts[index], selection = text.selectedRange(), origin = scrolls[index].contentView.bounds.origin
+            text.string = chapter
+            let location = min(selection.location,text.string.utf16.count)
+            text.setSelectedRange(NSRange(location:location,length:min(selection.length,text.string.utf16.count-location)))
+            scrolls[index].contentView.scroll(to:origin); scrolls[index].reflectScrolledClipView(scrolls[index].contentView)
+        }
+    }
     func key(_ event: NSEvent) -> Bool {
         let text = texts[selectedIndex]
         let modifiers = event.modifierFlags.intersection([.command,.option,.control,.shift])
@@ -139,11 +148,13 @@ final class MacGalleryComparison: NSView {
 struct MacGalleryPage {
     let work: MacTab5Artwork, frame: Int, image: NSImage, hd: Bool, guide: [String:Any]
     var title: String { (guide["title"] as? String).flatMap { $0.isEmpty ? nil:$0 } ?? work.title }
-    var metadata: String { [guide["author"] as? String ?? work.author,guide["period"] as? String ?? "",guide["museum"] as? String ?? "",hd ? "高清原图 \(Int(image.size.width))×\(Int(image.size.height))":"标准预览"].filter { !$0.isEmpty }.joined(separator:" · ") }
+    var metadata: String { [guide["author"] as? String ?? work.author,guide["period"] as? String ?? "",guide["museum"] as? String ?? "",hd ? UiText.format("gallery.hd",Int(image.size.width),Int(image.size.height)):UiText.get("gallery.standard")].filter { !$0.isEmpty }.joined(separator:" · ") }
     var chapters: [String] {
         func joined(_ keys: [String], _ fallback: String) -> String { let parts = keys.compactMap { guide[$0] as? String }.filter { !$0.isEmpty }; return parts.isEmpty ? fallback:parts.joined(separator:"\n\n") }
-        return [MacArtGuideDisplay.introduction(guide["brief"] as? String,guide["overview"] as? String) + "\n\n许可：" + work.license,
-                joined(["looking"],"此作品暂无已核实的欣赏提示。"), MacArtGuideDisplay.original(guide["title"] as? String, guide["transcription"] as? String, guide["explanation"] as? String)]
+        let hasIntroduction=[guide["brief"] as? String,guide["overview"] as? String].compactMap { $0 }.contains { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+        let introduction:Any=hasIntroduction ? MacArtGuideDisplay.introduction(guide["brief"] as? String,guide["overview"] as? String) : UiText.text("gallery.no_introduction")
+        return [UiText.format("gallery.license",introduction,work.license),
+                joined(["looking"],UiText.get("gallery.no_looking")), (guide["transcription"] as? String).flatMap { $0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? nil:$0 }.map { MacArtGuideDisplay.original(guide["title"] as? String,$0,guide["explanation"] as? String) } ?? UiText.get("gallery.no_original")]
     }
 }
 
@@ -158,7 +169,7 @@ final class MacGalleryWindow: NSWindow {
 
 final class MacGalleryStage: NSView {
     let comparison = MacGalleryComparison(frame:.zero)
-    let title = MacBridgeSettingsStyle.label("选择作品",size:18,weight:.semibold)
+    let title = MacBridgeSettingsStyle.label(UiText.text("gallery.choose"),size:18,weight:.semibold)
     let metadata = MacBridgeSettingsStyle.note(""), pageLabel = MacBridgeSettingsStyle.note(""), message = MacBridgeSettingsStyle.note("")
     private let zoomLabel = MacBridgeSettingsStyle.note("100%")
     private var details: NSButton!, previous: NSButton!, next: NSButton!, fullscreen: NSButton!
@@ -166,13 +177,15 @@ final class MacGalleryStage: NSView {
     private var page: MacGalleryPage?
     init(fullscreen: Bool) {
         super.init(frame:.zero)
-        previous = MacSettingsButton("‹") { [weak self] in self?.navigate?(-1) }; previous.setAccessibilityLabel("上一页")
-        next = MacSettingsButton("›") { [weak self] in self?.navigate?(1) }; next.setAccessibilityLabel("下一页")
-        details = MacSettingsButton("作品详情 (I)") { [weak self] in self?.toggleReading() }
-        self.fullscreen = MacSettingsButton(fullscreen ? "退出全屏 (Esc)":"全屏观看") { [weak self] in self?.toggleFullscreen?() }
-        let first = MacSettingsButton("|‹") { [weak self] in guard let self, let page = self.page else { return }; self.navigate?(-page.frame) }; first.setAccessibilityLabel("第一页")
-        let tools = MacBridgeSettingsStyle.row([first,previous,next,pageLabel,MacSettingsButton("适合窗口") { [weak self] in self?.comparison.canvas.resetView() },zoomLabel,NSView(),details,self.fullscreen])
-        tools.spacing = 8
+        previous = MacSettingsButton("‹") { [weak self] in self?.navigate?(-1) }; UiText.bind(previous,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("gallery.previous")) }
+        next = MacSettingsButton("›") { [weak self] in self?.navigate?(1) }; UiText.bind(next,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("gallery.next")) }
+        details = MacSettingsButton(UiText.text("gallery.details")) { [weak self] in self?.toggleReading() }
+        self.fullscreen = MacSettingsButton(UiText.text(fullscreen ? "gallery.exit_fullscreen":"gallery.fullscreen")) { [weak self] in self?.toggleFullscreen?() }
+        let first = MacSettingsButton("|‹") { [weak self] in guard let self, let page = self.page else { return }; self.navigate?(-page.frame) }; UiText.bind(first,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("gallery.first")) }
+        let navigation = MacBridgeSettingsStyle.row([first,previous,next,pageLabel,MacSettingsButton(UiText.text("gallery.fit")) { [weak self] in self?.comparison.canvas.resetView() },zoomLabel,NSView()])
+        let actions = MacBridgeSettingsStyle.row([NSView(),details,self.fullscreen])
+        let tools = NSStackView(views:[navigation,actions]);tools.orientation = .vertical;tools.alignment = .leading;tools.spacing = 8
+        for row in [navigation,actions] { row.spacing=8;row.widthAnchor.constraint(equalTo:tools.widthAnchor).isActive=true }
         let heading = NSStackView(views:[title,metadata]); heading.orientation = .vertical; heading.alignment = .leading; heading.spacing = 6
         for label in [title,metadata] { label.widthAnchor.constraint(equalTo:heading.widthAnchor).isActive = true }
         for view in [heading,comparison,tools,message] { view.translatesAutoresizingMaskIntoConstraints = false; addSubview(view) }
@@ -185,17 +198,25 @@ final class MacGalleryStage: NSView {
         comparison.canvas.doubleClick = { [weak self] in self?.toggleFullscreen?() }
         comparison.canvas.viewChanged = { [weak self] in guard let self else { return }; self.zoomLabel.stringValue = "\(Int(self.comparison.canvas.zoom*100))%" }
         update(nil)
+        UiText.bind(self,slot:"page-presentation") { $0.presentCachedPage() }
     }
     required init?(coder:NSCoder) { fatalError() }
     func update(_ page: MacGalleryPage?) {
         self.page = page; comparison.canvas.setImage(page?.image); comparison.reader.update(page?.chapters ?? ["","",""])
-        title.stringValue = page?.title ?? "选择作品"; metadata.stringValue = page?.metadata ?? ""
+        presentCachedPage()
         pageLabel.stringValue = page.map { "\($0.frame+1)/\($0.work.frames.count)" } ?? ""
         previous.isEnabled = (page?.work.frames.count ?? 0) > 1; next.isEnabled = previous.isEnabled
         details.isEnabled = page != nil; fullscreen.isEnabled = page != nil
-        message.stringValue = page == nil ? "请选择已安装的作品。":"滚轮 / 双指缩放 · 拖动查看 · ← → 翻页 · I 图文对照 · ⌘0 适合窗口"
+        UiText.set(message,UiText.text(page == nil ? "gallery.choose_hint":"gallery.navigation_hint"))
     }
-    func toggleReading() { guard page != nil else { return }; comparison.reading.toggle(); details.title = comparison.reading ? "返回作品 (I)":"作品详情 (I)"; window?.makeFirstResponder(comparison.reading ? comparison.reader:comparison.canvas) }
+    // Locale only updates cached captions; no image reset, selection/scroll reset or gallery I/O.
+    private func presentCachedPage() {
+        if let page {
+            UiText.raw(title,page.title); UiText.raw(metadata,page.metadata)
+            comparison.reader.relabelFallbacks(page)
+        } else { UiText.set(title,UiText.text("gallery.choose")); UiText.raw(metadata,"") }
+    }
+    func toggleReading() { guard page != nil else { return }; comparison.reading.toggle(); UiText.set(details,UiText.text(comparison.reading ? "gallery.return":"gallery.details")); window?.makeFirstResponder(comparison.reading ? comparison.reader:comparison.canvas) }
     func key(_ event:NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command,.option,.control,.shift])
         if event.keyCode == 53 { if comparison.reading { toggleReading() } else { close?() }; return true }

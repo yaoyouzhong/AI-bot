@@ -105,7 +105,7 @@ internal sealed class Tab5VoicePermissionForm : Form
     internal Tab5VoicePermissionForm(Tab5VoicePermission.State state,bool doubao,Func<Tab5VoicePermission.State> check,
         Action settings,Action? defer=null,bool preview=false) {
         _state=state;_check=check;_settings=settings;_defer=defer;_preview=preview;
-        Text="AI-bot · 麦克风权限";Font=SettingsWindow.BodyFont();
+        UiText.SetText(this,"microphone.window");Font=SettingsWindow.BodyFont();
         AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new Size(488,228);MinimumSize=new Size(420,250);MinimizeBox=MaximizeBox=false;
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty};
@@ -113,14 +113,14 @@ internal sealed class Tab5VoicePermissionForm : Form
         Controls.Add(layout);
         var body=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Margin=new(24,20,12,8)};
         layout.Controls.Add(body,0,0);SettingsWindow.FitFlow(body);
-        var title=SettingsWindow.Title("TAB5 语音输入");title.Margin=new(0,0,0,12);
+        var title=UiText.Localize(SettingsWindow.Title(""),"microphone.title");title.Margin=new(0,0,0,12);
         body.Controls.Add(title);
         body.Controls.Add(_status);
         body.Controls.Add(_instruction);
-        if(doubao)body.Controls.Add(new Label{Name="doubao-permission-help",AutoSize=true,ForeColor=SettingsWindow.Muted,
-            Text="豆包需要单独授权。可先在电脑输入框试一次豆包语音。",Margin=Padding.Empty});
+        if(doubao)body.Controls.Add(UiText.Localize(new Label{Name="doubao-permission-help",AutoSize=true,ForeColor=SettingsWindow.Muted,
+            Text="",Margin=Padding.Empty},"microphone.doubao"));
         layout.Controls.Add(new Panel{Dock=DockStyle.Fill,BackColor=SettingsWindow.Border,Margin=Padding.Empty},0,1);
-        _footer=new FlowLayoutPanel{Name="microphone-actions",AutoSize=true,WrapContents=false,Dock=DockStyle.Fill,
+        _footer=new FlowLayoutPanel{Name="microphone-actions",AutoSize=true,WrapContents=true,Dock=DockStyle.Fill,
             FlowDirection=FlowDirection.RightToLeft,Padding=new(24,14,24,22),BackColor=SettingsWindow.Surface,Margin=Padding.Empty};
         _primary.Margin=Padding.Empty;_footer.Controls.AddRange([_primary,_later]);layout.Controls.Add(_footer,0,2);
         SettingsWindow.StyleButton(_primary,true);SettingsWindow.StyleButton(_later);SettingsWindow.FitScreen(this);
@@ -128,7 +128,7 @@ internal sealed class Tab5VoicePermissionForm : Form
         AcceptButton=_primary;CancelButton=_later;
         Activated+=(_,_)=>{if(_openedSettings){_state=_check();_openedSettings=_state!=Tab5VoicePermission.State.Allowed;Render();}};
         FormClosing+=(_,e)=>{if(_state!=Tab5VoicePermission.State.Allowed&&e.CloseReason==CloseReason.UserClosing)_defer?.Invoke();};
-        Render();
+        UiText.Bind(this,_=>Render(),"permission-state");
     }
     protected override bool ShowWithoutActivation=>_preview;
     protected override void OnLoad(EventArgs e){
@@ -151,20 +151,20 @@ internal sealed class Tab5VoicePermissionForm : Form
         if(_state==Tab5VoicePermission.State.Allowed){Close();return;}
         try{_openedSettings=true;_settings();}
         catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException){
-            _openedSettings=false;_status.Text="请在 Windows 设置 → 隐私 → 麦克风中检查权限。";
+            _openedSettings=false;UiText.SetText(_status,"microphone.settings");
         }
     }
     private void Render(){
         bool allowed=_state==Tab5VoicePermission.State.Allowed;
-        _later.Visible=!allowed;_later.Text=_defer is null?"关闭":"稍后";
-        _primary.Text=allowed?"完成":"打开麦克风设置";
+        _later.Visible=!allowed;_later.Text=_defer is null?UiText.Get("microphone.close"):UiText.Get("microphone.later");
+        _primary.Text=allowed?UiText.Get("microphone.done"):UiText.Get("microphone.open");
         _status.Text=_state switch {
-            Tab5VoicePermission.State.Allowed=>"Windows 已允许 AI-bot 访问麦克风。",
-            Tab5VoicePermission.State.SystemBlocked=>"Windows 当前阻止访问麦克风。请检查系统设置或组织策略。",
-            Tab5VoicePermission.State.Denied=>"Windows 未允许麦克风访问。请到设置中更改。",
-            Tab5VoicePermission.State.PromptRequired=>"Windows 尚未允许 AI-bot 访问麦克风。",
-            _=>"无法读取授权状态。可在 Windows 设置中检查。"
+            Tab5VoicePermission.State.Allowed=>UiText.Get("microphone.allowed"),
+            Tab5VoicePermission.State.SystemBlocked=>UiText.Get("microphone.blocked"),
+            Tab5VoicePermission.State.Denied=>UiText.Get("microphone.denied"),
+            Tab5VoicePermission.State.PromptRequired=>UiText.Get("microphone.prompt"),
+            _=>UiText.Get("microphone.unknown")
         };
-        _instruction.Text=allowed?"可在 TAB5 重新点击麦克风。":"允许后，请回到 TAB5 重新点击麦克风。";
+        _instruction.Text=allowed?UiText.Get("microphone.retry"):UiText.Get("microphone.allow_retry");
     }
 }

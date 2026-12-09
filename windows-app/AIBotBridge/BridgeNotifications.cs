@@ -4,7 +4,14 @@ internal sealed record NotificationOptions(bool Completion=true,bool Attention=t
     internal void Validate(){if(QuietStart is <0 or >=1440||QuietEnd is <0 or >=1440||Quiet&&QuietStart==QuietEnd)throw new InvalidOperationException("勿扰开始和结束时间须不同。");}
     internal bool IsQuiet(DateTime local){int minute=local.Hour*60+local.Minute;return Quiet&&(QuietStart<QuietEnd?minute>=QuietStart&&minute<QuietEnd:minute>=QuietStart||minute<QuietEnd);}
 }
-internal sealed record NotificationEntry(DateTimeOffset At,string Kind,string Title,string Outcome);
+internal enum NotificationOutcome { OnDevice, Disabled, Quiet, Coalesced, Requested, BackupSound, SoundOff, Shown }
+internal sealed record NotificationEntry(DateTimeOffset At,string Kind,string Title,NotificationOutcome Result)
+{
+    internal string OutcomeKey => Result switch { NotificationOutcome.OnDevice=>"notice.on_device",NotificationOutcome.Disabled=>"notice.disabled",NotificationOutcome.Quiet=>"notice.quiet_result",NotificationOutcome.Coalesced=>"notice.coalesced",NotificationOutcome.BackupSound=>"notice.backup_sound",NotificationOutcome.SoundOff=>"notice.sound_off",NotificationOutcome.Shown=>"notice.shown",_=>"notice.requested" };
+    // Preserve the original diagnostic contract; language only affects presentation.
+    internal string Outcome => UiText.Get(OutcomeKey,"zh-CN");
+    internal string DisplayOutcome => UiText.Get(OutcomeKey);
+}
 internal sealed record NotificationDecision(bool Show,bool Sound);
 internal sealed partial class Tab5Service
 {
@@ -31,7 +38,7 @@ internal sealed class BridgeNotifications
     internal NotificationEntry[] History=>_history.AsEnumerable().Reverse().ToArray();
     internal void BalloonShown() {
         if(_pendingBalloon is {} pending&&DateTimeOffset.Now-pending.At<TimeSpan.FromSeconds(30)) {
-            int index=_history.IndexOf(pending);if(index>=0)_history[index]=pending with {Outcome="系统已显示"};
+            int index=_history.IndexOf(pending);if(index>=0)_history[index]=pending with {Result=NotificationOutcome.Shown};
         }
         _pendingBalloon=null;
     }
@@ -43,10 +50,10 @@ internal sealed class BridgeNotifications
         string identity=kind+":"+key;if(_seen.ContainsKey(identity))return new(false,false);
         if(_seen.Count>=512)_seen.Remove(_seen.MinBy(p=>p.Value).Key);_seen[identity]=at;
         bool enabled=kind switch{"completion"=>options.Completion,"attention"=>options.Attention,"health"=>options.Health,_=>options.Quota};
-        string outcome=kind=="completion"&&completionOnDevice?"由 TAB5 提醒":!enabled?"已关闭":options.IsQuiet(at.LocalDateTime)?"勿扰时段":
-            _lastShown.TryGetValue(kind,out var previous)&&at-previous<TimeSpan.FromSeconds(kind=="quota"?300:10)?"合并频繁提醒":"已请求通知";
-        bool deliver=outcome=="已请求通知",show=deliver&&kind!="completion";if(deliver)_lastShown[kind]=at;
-        if(deliver&&kind=="completion")outcome=options.Sound?"已请求备用音":"提醒音已关闭";
+        var outcome=kind=="completion"&&completionOnDevice?NotificationOutcome.OnDevice:!enabled?NotificationOutcome.Disabled:options.IsQuiet(at.LocalDateTime)?NotificationOutcome.Quiet:
+            _lastShown.TryGetValue(kind,out var previous)&&at-previous<TimeSpan.FromSeconds(kind=="quota"?300:10)?NotificationOutcome.Coalesced:NotificationOutcome.Requested;
+        bool deliver=outcome==NotificationOutcome.Requested,show=deliver&&kind!="completion";if(deliver)_lastShown[kind]=at;
+        if(deliver&&kind=="completion")outcome=options.Sound?NotificationOutcome.BackupSound:NotificationOutcome.SoundOff;
         var entry=new NotificationEntry(at,kind,title,outcome);_history.Add(entry);if(show)_pendingBalloon=entry;
         if(_history.Count>100)_history.RemoveAt(0);
         return new(show,deliver&&options.Sound&&kind is "completion" or "health");
@@ -57,15 +64,15 @@ internal sealed class NotificationSettingsForm : Form
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 2000 };
     internal NotificationSettingsForm(BridgeNotifications notifications)
     {
-        Text = "AI-bot · 电脑提醒";
+        UiText.SetText(this,"notice.window");
         Font = SettingsWindow.BodyFont();
         AutoScaleDimensions = new(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new(580, 400);
         MinimumSize = SizeFromClientSize(new(465, 320));
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new(14, 6) };
-        var settings = new TabPage("提醒设置") { BackColor = Color.White, Padding = new(16) };
-        var history = new TabPage("提醒记录") { BackColor = Color.White, Padding = new(8) };
+        var settings = UiText.Localize(new TabPage { Text="提醒设置"  , BackColor = Color.White, Padding = new(16) },"notice.settings");
+        var history = UiText.Localize(new TabPage { Text="提醒记录"  , BackColor = Color.White, Padding = new(8) },"notice.history");
         tabs.TabPages.AddRange([settings, history]);
         Padding = new(12);
         Controls.Add(tabs);
@@ -75,79 +82,85 @@ internal sealed class NotificationSettingsForm : Form
         layout.RowStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.AutoSize));
         settings.Controls.Add(layout);
-        var viewport = new Panel { Dock = DockStyle.Fill };
-        var options = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
-        options.ColumnStyles.Add(new(SizeType.Percent, 50));
-        options.ColumnStyles.Add(new(SizeType.Percent, 50));
+        var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll=true };
+        var options = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
+        options.ColumnStyles.Add(new(SizeType.Percent, 100));
         viewport.Controls.Add(options);
         layout.Controls.Add(viewport, 0, 0);
 
         var value = notifications.Options;
-        Label Section(string title) => new() { Text = title, Font = SettingsWindow.SectionFont(), AutoSize = true, Margin = new(3, 4, 3, 6) };
-        CheckBox Toggle(string title, bool enabled) => new() { Text = title, Checked = enabled, AutoSize = true, Margin = new(3, 4, 3, 4) };
-        var types = Section("提醒内容");
-        options.Controls.Add(types, 0, 0); options.SetColumnSpan(types, 2);
-        var attention = Toggle("等待操作", value.Attention);
-        var quota = Toggle("额度异常", value.Quota);
-        var health = Toggle("运行异常", value.Health);
-        var completion = Toggle("完成备用音", value.Completion);
-        options.Controls.Add(attention, 0, 1); options.Controls.Add(quota, 1, 1);
-        options.Controls.Add(health, 0, 2); options.Controls.Add(completion, 1, 2);
-        var delivery = Section("声音与勿扰");
+        Label Section(string key) => UiText.Localize(new Label { Text = UiText.Get(key), Font = SettingsWindow.SectionFont(), AutoSize = true, Margin = new(3, 4, 3, 6) },key);
+        CheckBox Toggle(string key, bool enabled) => UiText.Localize(new CheckBox { Text = UiText.Get(key), Checked = enabled, AutoSize = true, Margin = new(3, 4, 3, 4) },key);
+        var types = Section("notice.types");
+        options.Controls.Add(types, 0, 0); options.SetColumnSpan(types, 1);
+        var attention = Toggle("notice.attention", value.Attention);
+        var quota = Toggle("notice.quota", value.Quota);
+        var health = Toggle("notice.health", value.Health);
+        var completion = Toggle("notice.completion", value.Completion);
+        var typeChoices=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};
+        typeChoices.Controls.AddRange([attention,quota,health,completion]);options.Controls.Add(typeChoices,0,1);
+        AdaptiveCheckLayout.Attach(typeChoices,attention,quota,health,completion);
+        var delivery = Section("notice.delivery");
         delivery.Margin = new(3, 14, 3, 6);
-        options.Controls.Add(delivery, 0, 3); options.SetColumnSpan(delivery, 2);
-        var sound = Toggle("提醒音", value.Sound);
-        var quiet = Toggle("勿扰时段", value.Quiet);
-        options.Controls.Add(sound, 0, 4);
+        options.Controls.Add(delivery, 0, 2);
+        var sound = Toggle("notice.sound", value.Sound);
+        var quiet = Toggle("notice.quiet_result", value.Quiet);
+        var soundChoices=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};
+        soundChoices.Controls.Add(sound);options.Controls.Add(soundChoices,0,3);AdaptiveCheckLayout.Attach(soundChoices,sound);
         DateTimePicker Time(int minute) => new() { Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm",
-            ShowUpDown = true, Value = DateTime.Today.AddMinutes(minute), Width = 92 };
+            ShowUpDown = true, Value = DateTime.Today.AddMinutes(minute), Width = Math.Max(92,TextRenderer.MeasureText("00:00",Font).Width+SystemInformation.VerticalScrollBarWidth+16) };
         var start = Time(value.QuietStart); var end = Time(value.QuietEnd);
-        var hours = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Fill };
-        hours.Controls.AddRange([quiet, start, new Label { Text = "至", AutoSize = true, Anchor = AnchorStyles.Left }, end]);
-        options.Controls.Add(hours, 0, 5); options.SetColumnSpan(hours, 2);
+        var hours = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill };
+        var quietChoices=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};quietChoices.Controls.Add(quiet);options.Controls.Add(quietChoices,0,4);AdaptiveCheckLayout.Attach(quietChoices,quiet);
+        hours.Controls.AddRange([start, UiText.Localize(new Label { Text = "至", AutoSize = true, Anchor = AnchorStyles.Left },"notice.to"), end]);
+        options.Controls.Add(hours, 0, 5);
+        options.SizeChanged+=(_,_)=>viewport.AutoScrollMinSize=new(0,options.Height);
         start.Enabled = end.Enabled = quiet.Checked;
         quiet.CheckedChanged += (_, _) => start.Enabled = end.Enabled = quiet.Checked;
 
         var footer = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Padding = new(0, 8, 0, 0) };
         footer.ColumnStyles.Add(new(SizeType.Percent, 100)); footer.ColumnStyles.Add(new(SizeType.AutoSize));
         var status = new Label { Text = notifications.Error, AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = SettingsWindow.Muted };
-        var save = new Button { Text = "保存设置" };
+        var save = UiText.Localize(new Button { Text = "保存设置" },"notice.save");
         SettingsWindow.StyleButton(save, true);
         footer.Controls.Add(status, 0, 0); footer.Controls.Add(save, 1, 0); layout.Controls.Add(footer, 0, 1);
         save.Click += (_, _) => {
             try {
                 notifications.Save(new(completion.Checked, attention.Checked, quota.Checked, sound.Checked, quiet.Checked,
                     start.Value.Hour*60+start.Value.Minute, end.Value.Hour*60+end.Value.Minute, health.Checked));
-                status.Text = "已保存";
-            } catch (Exception ex) { status.Text = ex.Message; }
+                UiText.SetText(status,"notice.saved");
+            } catch (Exception ex) { UiText.SetRawText(status, ex.Message); }
         };
 
         var grid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, RowHeadersVisible = false,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
             AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells, BackgroundColor = Color.White };
-        foreach (string title in new[] { "时间", "提醒", "处理" })
-            grid.Columns[grid.Columns.Add(title,title)].SortMode = DataGridViewColumnSortMode.NotSortable;
+        foreach (string key in new[] { "notice.time", "notice.notification", "notice.outcome" }) {
+            var column=grid.Columns[grid.Columns.Add(key,UiText.Get(key))]; column.SortMode=DataGridViewColumnSortMode.NotSortable; UiText.Column(column,key);
+        }
         grid.Columns[0].AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
         grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
         history.Controls.Add(grid);
-        var empty = new Label { Text = "暂无提醒记录", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = SettingsWindow.Muted };
+        var empty = UiText.Localize(new Label { Text = "暂无提醒记录", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = SettingsWindow.Muted },"notice.empty");
         history.Controls.Add(empty);
-        NotificationEntry[] displayed = [];
+        NotificationEntry[] displayed = []; string displayedLanguage = "";
         void RefreshHistory()
         {
             var entries = notifications.History;
             empty.Visible = entries.Length == 0;
             grid.Visible = entries.Length > 0;
-            if (displayed.SequenceEqual(entries)) return;
+            if (displayed.SequenceEqual(entries) && displayedLanguage == UiText.Language) return;
+            displayedLanguage = UiText.Language;
             displayed = entries;
             grid.Rows.Clear();
-            foreach (var entry in entries) grid.Rows.Add(entry.At.ToLocalTime().ToString("MM-dd HH:mm:ss"), entry.Title, entry.Outcome);
+            foreach (var entry in entries) grid.Rows[grid.Rows.Add(entry.At.ToLocalTime().ToString("MM-dd HH:mm:ss"), entry.Title, entry.DisplayOutcome)].Tag=entry;
         }
         tabs.SelectedIndexChanged += (_, _) => {
             _timer.Enabled = tabs.SelectedTab == history;
             if (_timer.Enabled) RefreshHistory();
         };
         _timer.Tick += (_, _) => RefreshHistory();
+        UiText.Bind(grid, target => { foreach (DataGridViewRow row in target.Rows) if (row.Tag is NotificationEntry entry) row.Cells[2].Value=entry.DisplayOutcome; }, "history");
         Shown += (_, _) => {
             // Size from the rendered font, tab header, footer and DPI-scaled controls.
             // Toggling quiet hours only changes availability, so the layout stays still.

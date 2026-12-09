@@ -83,6 +83,9 @@ final class MacTab5Firmware {
     private var probe: (id: String, device: String, transport: String, expires: Int64, previous: Int64, count: Int)?
     private var leaseUntil: TimeInterval = 0
     private var message = "尚未选择固件"
+    private var messageUI=UiText.text("upgrade.mac.none")
+    private func report(_ diagnostic:String,_ presentation:UiText.Value) { message=diagnostic;messageUI=presentation }
+    var summaryPresentation:UiText.Value { lock.lock();defer{lock.unlock()};return messageUI }
     private var matchedVersion = false
     private var reinstalling = false
     private var startRejected = false
@@ -113,7 +116,7 @@ final class MacTab5Firmware {
               probe == nil || (probe?.expires ?? 0) < epoch() else { throw MacTab5Error.busy }
         image = value; remote = nil; probe = nil; matchedVersion = false; reinstalling = false; startRejected = false; httpTransfer = nil; deviceWasBusy = false
         automaticBoot = nil; automaticProbe = false; finalUSB = nil
-        message = value.map { "已选择 \($0.version)，尚未开始升级\nSHA-256：\($0.sha256)\n\($0.notes)" } ?? "尚未选择固件"
+        report(value.map { "已选择 \($0.version)，尚未开始升级\nSHA-256：\($0.sha256)\n\($0.notes)" } ?? "尚未选择固件",value.map { UiText.text("upgrade.mac.selected",$0.version,$0.sha256,$0.notes) } ?? UiText.text("upgrade.mac.none"))
     }
     func start(device: String, reinstall: Bool = false) throws {
         lock.lock(); defer { lock.unlock() }
@@ -126,7 +129,7 @@ final class MacTab5Firmware {
         matchedVersion = false
         automaticBoot = AutomaticBoot(device: device)
         probe = nil; automaticProbe = false; httpTransfer = nil; finalUSB = nil
-        message = "正在请求 TAB5 保存草稿并开始升级；尚未确认。"
+        report("正在请求 TAB5 保存草稿并开始升级；尚未确认。",UiText.text("upgrade.mac.request"))
     }
     func beginBootCheck(device: String, transport: String) throws {
         lock.lock(); defer { lock.unlock() }
@@ -134,7 +137,7 @@ final class MacTab5Firmware {
               automaticBoot?.finalAt == nil else { throw MacTab5Error.busy }
         probe = (MacTab5Protocol.identifier(), device, transport, epoch() + 10000, -1, 0)
         automaticProbe = false
-        message = "正在核验精确固件、运行分区及三个实时界面样本。"
+        report("正在核验精确固件、运行分区及三个实时界面样本。",UiText.text("upgrade.mac.check"))
     }
     // A completed send only schedules a check. It never means installation succeeded.
     private func receivedLastRange(transport: String) {
@@ -143,7 +146,7 @@ final class MacTab5Firmware {
         pending.finalAt = now
         pending.ready = now + (transport == "USB" ? 40 : 2)
         automaticBoot = pending
-        message = "固件已提供，等待设备写入并重新启动。连接恢复后将自动核验。"
+        report("固件已提供，等待设备写入并重新启动。连接恢复后将自动核验。",UiText.text("upgrade.mac.provided"))
     }
     // The serial queue has finished the last USB RPC before it can receive a
     // later status ACK. A rebooted, idle, authenticated peer can release the
@@ -163,7 +166,7 @@ final class MacTab5Firmware {
         guard fields.count == 4, fields.allSatisfy({ UInt32($0) != nil }), fields[3] == "0" else { return }
         leaseUntil = 0; remote = nil; self.finalUSB = nil
         pending.ready = min(pending.ready, tick()); automaticBoot = pending
-        message = "设备已重新启动，等待精确镜像和分区核验。"
+        report("设备已重新启动，等待精确镜像和分区核验。",UiText.text("upgrade.mac.restarted"))
     }
     func beginAutomaticBootCheck(device: String, transport: String?) -> Bool {
         lock.lock(); defer { lock.unlock() }
@@ -171,7 +174,7 @@ final class MacTab5Firmware {
               image != nil else { return false }
         guard tick() - finalAt < 150 else {
             automaticBoot = nil; probe = nil; automaticProbe = false
-            message = "自动启动核验未完成，尚未确认升级成功；可在设备连接恢复后重新核验。"
+            report("自动启动核验未完成，尚未确认升级成功；可在设备连接恢复后重新核验。",UiText.text("upgrade.mac.auto_failed"))
             return false
         }
         guard let transport, ["USB", "Wi-Fi", "BLE"].contains(transport),
@@ -179,7 +182,7 @@ final class MacTab5Firmware {
         pending.ready = tick() + 2; automaticBoot = pending
         probe = (MacTab5Protocol.identifier(), device, transport, epoch() + 10000, -1, 0)
         automaticProbe = true
-        message = "正在通过 \(transport) 自动核验固件、运行分区和实时界面。"
+        report("正在通过 \(transport) 自动核验固件、运行分区和实时界面。",UiText.text("upgrade.mac.automatic" ,transport))
         return true
     }
     private func validateAutomaticRestart(_ hello: [String: Any], sampledAt: TimeInterval) throws {
@@ -193,17 +196,17 @@ final class MacTab5Firmware {
             switch error {
             case BootFailure.pendingConfirmation:
                 pending.ready = tick() + 4; automaticBoot = pending
-                message = "等待设备完成健康启动，将自动再次核验。"
+                report("等待设备完成健康启动，将自动再次核验。",UiText.text("upgrade.mac.healthy"))
             case BootFailure.mismatch:
                 automaticBoot = nil; automaticProbe = false
                 leaseUntil = 0; remote = nil; httpTransfer = nil; matchedVersion = true
-                message = "自动启动核验未完成：运行镜像或分区不符，未确认升级成功。"
+                report("自动启动核验未完成：运行镜像或分区不符，未确认升级成功。",UiText.text("upgrade.mac.mismatch"))
             default:
                 pending.ready = tick() + 2; automaticBoot = pending
-                message = "等待设备重新连接，将自动再次核验。"
+                report("等待设备重新连接，将自动再次核验。",UiText.text("upgrade.mac.reconnect"))
             }
         } else {
-            message = "启动核验失败，未确认成功。"
+            report("启动核验失败，未确认成功。",UiText.text("upgrade.mac.failed"))
         }
     }
     func observeVersion(_ version: String) {
@@ -213,7 +216,7 @@ final class MacTab5Firmware {
         if version == image?.version && !reinstalling && !startRejected {
             let pending = remote != nil || leaseUntil > tick() || !matchedVersion
             leaseUntil = 0;remote = nil;matchedVersion = true;httpTransfer = nil;deviceWasBusy = false
-            if pending { message = "设备已运行 \(version)，等待启动核验。" }
+            if pending { report("设备已运行 \(version)，等待启动核验。",UiText.text("upgrade.mac.version" ,version)) }
         }
     }
     func completeUSBCheck(hellos: [[String: Any]], diagnostic: [String: Any], device: String,
@@ -228,7 +231,7 @@ final class MacTab5Firmware {
                 previous = try Self.validateBoot(hello: hello, diagnostic: diagnostic, image: image, device: device, previous: previous)
             }
         } catch { bootFailed(error); throw MacTab5Error.unconfirmed }
-        probe = nil; leaseUntil = 0; remote = nil; matchedVersion = true; reinstalling = false; message = "USB 启动核验通过：精确 ELF、VALID 分区和三个实时界面样本一致。"
+        probe = nil; leaseUntil = 0; remote = nil; matchedVersion = true; reinstalling = false; report("USB 启动核验通过：精确 ELF、VALID 分区和三个实时界面样本一致。",UiText.text("upgrade.mac.usb_ok"))
         automaticBoot = nil; automaticProbe = false; httpTransfer = nil
     }
     private func advertisedExpiry(_ deadline: Int64, frame: Int64?, bound: Int64) -> Int64? {
@@ -244,13 +247,13 @@ final class MacTab5Firmware {
         if let r = remote, let image {
             if r.expires < epoch() {
                 remote = nil
-                if !r.started && tick() >= leaseUntil { message = "升级请求未确认，请核对设备后重试；不会自动重发。" }
+                if !r.started && tick() >= leaseUntil { report("升级请求未确认，请核对设备后重试；不会自动重发。",UiText.text("upgrade.mac.request_unconfirmed")) }
             } else if !r.started, let expires = advertisedExpiry(r.expires,frame:frameEpochMilliseconds,bound:45000) {
                 health["otaCommand"] = ["version":1,"requestId":r.id,"offerId":image.offerID,"sha256":image.sha256,"expiresAt":expires]
             }
         }
         if let p = probe {
-            if p.expires < epoch() { probe = nil; message = automaticProbe ? "等待设备重新连接，将自动再次核验。" : "启动核验超时，尚未确认成功。" }
+            if p.expires < epoch() { probe = nil; report(automaticProbe ? "等待设备重新连接，将自动再次核验。" : "启动核验超时，尚未确认成功。",UiText.text(automaticProbe ? "upgrade.mac.reconnect" : "upgrade.mac.timeout")) }
             else if let expires = advertisedExpiry(p.expires,frame:frameEpochMilliseconds,bound:15000) {
                 health["bootVerifyCommand"] = ["version":1,"requestId":p.id,"transport":p.transport,"expiresAt":expires]
             }
@@ -271,7 +274,7 @@ final class MacTab5Firmware {
                 startRejected = false
                 leaseUntil = tick()+90
                 if automaticBoot?.finalAt == nil {
-                    message = "已向设备提供 \(offset + count)/\(image.bytes.count) 字节，等待设备写入、校验和启动确认。"
+                    report("已向设备提供 \(offset + count)/\(image.bytes.count) 字节，等待设备写入、校验和启动确认。",UiText.text("upgrade.mac.bytes" ,offset + count,image.bytes.count))
                 }
                 if transport != "USB" { finalUSB = nil }
                 if offset + count == image.bytes.count {
@@ -286,18 +289,18 @@ final class MacTab5Firmware {
             guard var r = remote, r.device == device, root["requestId"] as? String == r.id, root["offerId"] as? String == image.offerID,
                   root["sha256"] as? String == image.sha256, r.expires >= epoch() else { return .error(409, "request_expired") }
             switch root["stage"] as? String {
-            case "ready": leaseUntil = tick() + 40; message = "设备已确认保存草稿，等待开始。"; return .init(200, ["commit": true])
+            case "ready": leaseUntil = tick() + 40; report("设备已确认保存草稿，等待开始。",UiText.text("upgrade.mac.ready")); return .init(200, ["commit": true])
             case "started":
                 if diagnosticStartedDelay > 0 { Thread.sleep(forTimeInterval: min(1, diagnosticStartedDelay)) }
                 r.started = true; remote = r
-                if httpTransfer == nil { leaseUntil = tick() + 30; message = "设备已确认开始升级，请保持供电；启动尚未核验。" }
+                if httpTransfer == nil { leaseUntil = tick() + 30; report("设备已确认开始升级，请保持供电；启动尚未核验。",UiText.text("upgrade.mac.started")) }
                 return .init(200, ["accepted": true])
             case "rejected":
                 remote = nil;leaseUntil = 0
                 startRejected = true
                 automaticBoot = nil; automaticProbe = false; finalUSB = nil
                 let reasons = ["device_busy":"设备正忙，请先结束录音、拍照或网络操作。", "draft_pending":"还有待确认或待同步的草稿，请先处理送达与同步状态。", "delivery_unconfirmed":"还有消息待核对送达，草稿已保留，升级未开始。", "draft_unsynced":"还有草稿未同步，草稿已保留，升级未开始。", "draft_save_failed":"设备草稿保存失败，升级尚未开始。", "no_link":"设备没有可用的升级通道，请检查连接模式与连接状态。", "offer_changed":"设备上的固件提供已变化，请重新选择候选。", "request_failed":"设备未能启动固件更新，请检查设备提示。"]
-                message = (root["error"] as? String).flatMap { reasons[$0] } ?? "设备拒绝开始升级，请检查设备提示；原固件仍保留。"
+                report((root["error"] as? String).flatMap { reasons[$0] } ?? "设备拒绝开始升级，请检查设备提示；原固件仍保留。",UiText.text("upgrade.mac.refused"))
                 return .init(200,["accepted":true])
             default: return .error(400, "invalid_stage")
             }
@@ -309,8 +312,8 @@ final class MacTab5Firmware {
                 p.previous = try Self.validateBoot(hello: hello, diagnostic: diagnostic, image: image, device: device, previous: p.previous)
             } catch { bootFailed(error); return .error(400, "boot_verification_failed") }
             p.count += 1
-            if p.count == 3 { probe = nil; remote = nil; leaseUntil = 0; matchedVersion = true; reinstalling = false; automaticBoot = nil; automaticProbe = false; httpTransfer = nil; message = "\(transport) 启动核验通过：\(image.version)，精确 ELF、VALID 分区、三个实时样本一致。" }
-            else { p.id = MacTab5Protocol.identifier(); p.expires = epoch() + 10000; probe = p; message = "启动核验：\(p.count)/3 个实时样本通过。" }
+            if p.count == 3 { probe = nil; remote = nil; leaseUntil = 0; matchedVersion = true; reinstalling = false; automaticBoot = nil; automaticProbe = false; httpTransfer = nil; report("\(transport) 启动核验通过：\(image.version)，精确 ELF、VALID 分区、三个实时样本一致。",UiText.text("upgrade.mac.ok" ,transport,image.version)) }
+            else { p.id = MacTab5Protocol.identifier(); p.expires = epoch() + 10000; probe = p; report("启动核验：\(p.count)/3 个实时样本通过。",UiText.text("upgrade.mac.samples" ,p.count)) }
             return .init(200, ["accepted": true])
         default: return .error(400, "invalid_operation")
         }
@@ -320,7 +323,7 @@ final class MacTab5Firmware {
         guard image?.sha256 == sha else { return false }
         if var r = remote { r.started = true; remote = r }
         startRejected = false; finalUSB = nil; httpTransfer = nil; leaseUntil = tick()+90
-        message = "正在建立固件分块传输，等待设备接收。"
+        report("正在建立固件分块传输，等待设备接收。",UiText.text("upgrade.mac.ranges"))
         return true
     }
     func bytes(sha: String, compressed:Bool = false, transfer:UUID = UUID()) -> Data? {
@@ -328,7 +331,7 @@ final class MacTab5Firmware {
         guard let image, image.sha256 == sha else { return nil }
         if var r = remote { r.started = true;remote = r }
         startRejected = false; finalUSB = nil; httpTransfer = transfer; leaseUntil = tick()+360
-        message = "正在向 TAB5 提供固件，等待设备写入和启动核验。"
+        report("正在向 TAB5 提供固件，等待设备写入和启动核验。",UiText.text("upgrade.mac.sending"))
         return compressed ? image.compressedBytes:image.bytes
     }
     func httpProgress(_ transfer:UUID, bytes:Int, total:Int, elapsed:TimeInterval, error:Int32? = nil) {
@@ -339,8 +342,8 @@ final class MacTab5Firmware {
             return
         }
         let rate = elapsed > 0 ? Double(bytes)/elapsed/1024:0
-        message = error != nil ? "固件传输中断，尚未确认升级成功；请检查设备提示。" :
-            String(format:"Mac 已提交 %d / %d KB · %.1f KB/s · %.1f 秒\n等待设备接收、写入及启动核验。",(bytes+1023)/1024,(total+1023)/1024,rate,elapsed)
+        report(error != nil ? "固件传输中断，尚未确认升级成功；请检查设备提示。" :
+            String(format:"Mac 已提交 %d / %d KB · %.1f KB/s · %.1f 秒\n等待设备接收、写入及启动核验。",(bytes+1023)/1024,(total+1023)/1024,rate,elapsed),error != nil ? UiText.text("upgrade.mac.interrupted") : UiText.text("upgrade.mac.http",(bytes+1023)/1024,(total+1023)/1024,String(format:"%.1f",rate),String(format:"%.1f",elapsed)))
     }
     func observeDeviceOTA(_ value:Any?) {
         guard let text = value as? String, text.count < 80 else { return }
@@ -350,7 +353,7 @@ final class MacTab5Firmware {
         if busy == 1 { deviceWasBusy = true }
         else if deviceWasBusy {
             deviceWasBusy = false;httpTransfer = nil;remote = nil;leaseUntil = 0
-            message = "设备已结束本次升级流程；尚未确认新版本启动，请核对设备提示。"
+            report("设备已结束本次升级流程；尚未确认新版本启动，请核对设备提示。",UiText.text("upgrade.mac.ended"))
         }
     }
     static func validateBoot(hello: [String: Any], diagnostic: [String: Any], image: MacTab5FirmwareImage, device: String, previous: Int64) throws -> Int64 {

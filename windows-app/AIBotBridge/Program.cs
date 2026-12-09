@@ -8,6 +8,30 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}
+        if(args.Length>=1&&args[0] is "--isolated-desktop-ui" or "--isolated-desktop-ui-probe") {
+            try {
+                bool probe=args[0]=="--isolated-desktop-ui-probe";
+                if(args.Length!=(probe?3:2))throw new ArgumentException("Invalid isolated UI arguments.");
+                AppPaths.BeginIsolatedUiProfile(args[1]);
+                using var instance=new Mutex(false,@"Local\AIBotBridge.IsolatedUi."+args[1]);
+                if(!instance.WaitOne(0))throw new InvalidOperationException("Isolated UI profile already running.");
+                ApplicationConfiguration.Initialize();
+                using var context=new IsolatedDesktopUi(interactive:!probe);
+                try{if(probe)Console.WriteLine(context.Probe(args[2]));else Application.Run(context);}
+                finally{instance.ReleaseMutex();}
+            }catch(Exception ex){Console.Error.WriteLine("ISOLATED_UI_FAILED "+ex.GetType().Name+": "+ex.Message);Environment.ExitCode=1;}
+            return;
+        }
+        if(args is ["--self-test-ui-language",var uiLanguageOutput]){
+            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiLanguageSelfTest.Run(Path.GetFullPath(uiLanguageOutput));}
+            catch(Exception ex){Console.Error.WriteLine("DESKTOP_UI_NATIVE_FAILED "+ex);Environment.ExitCode=1;}
+            return;
+        }
+        if(args is ["--self-test-device-language",var deviceLanguageOutput]) {
+            try{AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();DeviceLanguageUiValidation.Run(Path.GetFullPath(deviceLanguageOutput));}
+            catch(Exception ex){Console.Error.WriteLine("DEVICE_LANGUAGE_UI_FAILED "+ex);Environment.ExitCode=1;}return;
+        }
         if(args.Length>=2&&args[0]=="--elevated-tray"){
             if(!BridgeElevation.IsAdministrator||args[1]!=BridgeElevation.Owner){Environment.ExitCode=1;return;}
             Main(args.Skip(2).ToArray());return;
@@ -292,6 +316,18 @@ internal static class Program
         if(args.Length==4&&args[0]=="--self-test-gallery-update-live-resume"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();GalleryUpdateUiSelfTest.RunLive(Path.GetFullPath(args[1]),Path.GetFullPath(args[2]),Path.GetFullPath(args[3]));return;}
         if(args.Length==1&&args[0]=="--self-test-media-players"){AppPaths.BeginPublicSelfTest();MediaPlayerSelfTest.RunAsync().GetAwaiter().GetResult();MusicLifecycleSelfTest.Run();return;}
         if(args.Length==2&&args[0]=="--test-media-live"){MediaPlayerSelfTest.LiveAsync(Path.GetFullPath(args[1])).GetAwaiter().GetResult();return;}
+        if(args is ["--self-test-device-center-field-layout",var deviceCenterFieldOutput]) {
+            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();BridgeSettingsLayoutSelfTest.RunDeviceCenterField(Path.GetFullPath(deviceCenterFieldOutput));}
+            catch(Exception ex){Console.Error.WriteLine("DEVICE_CENTER_FIELD_LAYOUT_FAILED "+ex);Environment.ExitCode=1;}return;
+        }
+        if(args.Length==2&&args[0]=="--self-test-device-status-ui") {
+            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");DeviceStatusUiSelfTest.Run(Path.GetFullPath(args[1]));}
+            catch(Exception ex){Console.Error.WriteLine("DEVICE_STATUS_UI_FAILED "+ex);Environment.ExitCode=1;}return;
+        }
+        if(args.Length==2&&args[0] is "--self-test-bridge-settings" or "--self-test-bridge-settings-field" or "--self-test-bridge-settings-english-field") {
+            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");BridgeUiSelfTest.Run(Path.GetFullPath(args[1]),settingsOnly:true,fieldOnly:args[0]!="--self-test-bridge-settings",englishField:args[0]=="--self-test-bridge-settings-english-field");}
+            catch(Exception ex){Console.Error.WriteLine("BRIDGE_SETTINGS_UI_FAILED "+ex);Environment.ExitCode=1;}return;
+        }
         if(args.Length==2&&args[0]=="--self-test-bridge-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();BridgeUiSelfTest.Run(Path.GetFullPath(args[1]));return;}
         if(args.Length==1&&args[0]=="--self-test-netease-music"){AppPaths.BeginPublicSelfTest();NeteaseMusicSelfTest.Run();MusicLifecycleSelfTest.Run();return;}
         if(args.Length==1&&args[0]=="--self-test-weather-free"){MigratedWeatherTest.FreeAsync().GetAwaiter().GetResult();return;}

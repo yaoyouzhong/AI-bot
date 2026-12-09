@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace AIBotBridge;
+internal enum UpdateBlock { Disabled, MissingRelease, UnknownVersion, Current, Newer, MissingTrust, OfflineLegacy }
 
 internal sealed record PreparedUpdate(ComponentUpdate Release,string File,string Sha256,Tab5OtaPackage? Tab5=null)
 {
@@ -65,28 +66,31 @@ internal sealed class UpdateService : IDisposable
         catch(Exception ex){_failedAt=_clock.GetUtcNow();Error=ex is OperationCanceledException?"检查超时":ex.Message;Changed?.Invoke();throw;}
         finally{_query.Release();}
     }
-    internal static string? Blocked(UpdateDevice device,ComponentUpdate? release) {
-        if(!device.Enabled)return "设备未启用";
-        if(release is null)return "暂无可确认的正式版本";
+    internal static string? Blocked(UpdateDevice device,ComponentUpdate? release)=>BlockReason(device,release) is {} reason?UiText.Get(BlockKey(reason),"zh-CN"):null;
+    internal static string BlockKey(UpdateBlock reason)=>"updates."+(reason switch { UpdateBlock.Disabled=>"disabled",UpdateBlock.MissingRelease=>"missing_release",UpdateBlock.UnknownVersion=>"unknown_version",UpdateBlock.Current=>"current_block",UpdateBlock.Newer=>"newer_block",UpdateBlock.OfflineLegacy=>"offline_legacy",_=>"missing_trust" });
+    internal static UpdateBlock? BlockReason(UpdateDevice device,ComponentUpdate? release) {
+        if(!device.Enabled)return UpdateBlock.Disabled;
+        if(release is null)return UpdateBlock.MissingRelease;
         string installedVersion = device.Version;
         // Internal bridge builds retain their full identity in the UI and handoff checks.
         if (device.Component == "bridge" && release.Component == "bridge" &&
             Regex.Match(installedVersion, @"\A([0-9]+\.[0-9]+\.[0-9]+)-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*\z") is { Success: true } internalBuild)
             installedVersion = internalBuild.Groups[1].Value;
-        if(!ComponentUpdateCatalog.TryNumber(installedVersion,release.Component=="tab5",out var installed))return "连接设备后确认运行版本";
-        if(release.Number==installed)return "已是最新版本";
-        if(release.Number<installed)return "当前版本较新，保留现有版本";
-        if(release.Package is null||release.Checksums is null)return "发布包缺少可信下载或校验信息";
+        if(!ComponentUpdateCatalog.TryNumber(installedVersion,release.Component=="tab5",out var installed))return UpdateBlock.UnknownVersion;
+        if(release.Number==installed)return UpdateBlock.Current;
+        if(release.Number<installed)return UpdateBlock.Newer;
+        if(release.Package is null||release.Checksums is null)return UpdateBlock.MissingTrust;
         return null;
     }
     // Missing legacy firmware identity is a manual migration, never a newer-version notification.
     internal static bool IsLegacyEsp(UpdateDevice device)=>device.Component=="esp8266"&&device.Version==EspFirmwareVersion.Legacy;
-    internal static string? PreparationBlocked(UpdateDevice device,ComponentUpdate? release) {
-        if(!IsLegacyEsp(device))return Blocked(device,release);
-        if(!device.Enabled)return "设备未启用";
-        if(!device.Online)return "请先连接小屏";
-        if(release is null||release.Component!="esp8266")return "暂无可确认的正式版本";
-        return release.Package is null||release.Checksums is null?"发布包缺少可信下载或校验信息":null;
+    internal static string? PreparationBlocked(UpdateDevice device,ComponentUpdate? release)=>PreparationReason(device,release) is {} reason?UiText.Get(BlockKey(reason),"zh-CN"):null;
+    internal static UpdateBlock? PreparationReason(UpdateDevice device,ComponentUpdate? release) {
+        if(!IsLegacyEsp(device))return BlockReason(device,release);
+        if(!device.Enabled)return UpdateBlock.Disabled;
+        if(!device.Online)return UpdateBlock.OfflineLegacy;
+        if(release is null||release.Component!="esp8266")return UpdateBlock.MissingRelease;
+        return release.Package is null||release.Checksums is null?UpdateBlock.MissingTrust:null;
     }
     internal static bool SameTarget(UpdateDevice before,[System.Diagnostics.CodeAnalysis.NotNullWhen(true)] UpdateDevice? current,ComponentUpdate release)=>
         current is not null&&current.Id==before.Id&&current.Component==before.Component&&current.Component==release.Component&&

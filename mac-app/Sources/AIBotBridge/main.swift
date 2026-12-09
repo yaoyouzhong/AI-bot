@@ -1,5 +1,36 @@
 import AppKit
 import MacKeychainSupport
+if CommandLine.arguments.count==3,CommandLine.arguments[1]=="--self-test-device-status-ui" {
+    do { try MainActor.assumeIsolated { try MacDeviceStatusUiValidation.run(URL(fileURLWithPath:CommandLine.arguments[2],isDirectory:true)) };exit(0) }
+    catch { fputs("Device status UI verification failed: \(error)\n",stderr);exit(1) }
+}
+if CommandLine.arguments.dropFirst().first == "--self-test-ui-resources" {
+    let requireApp = Array(CommandLine.arguments.dropFirst()) == ["--self-test-ui-resources", "--require-app-bundle"]
+    guard CommandLine.arguments.count == 2 || requireApp else { exit(2) }
+    do { try MacUiResourceValidation.run(requireApp: requireApp); exit(0) }
+    catch { fputs("UI resource verification failed: \(error.localizedDescription)\n", stderr); exit(1) }
+}
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--self-test-ui-language" {
+    do { try MainActor.assumeIsolated { try MacUiLanguageValidation.run(URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)) }; exit(0) }
+    catch { fputs("UI language fixture failed: \(error.localizedDescription)\n", stderr); exit(1) }
+}
+if CommandLine.arguments.count==3,CommandLine.arguments[1]=="--self-test-device-language" {
+    do { try MainActor.assumeIsolated { try MacDeviceLanguageUiValidation.run(URL(fileURLWithPath:CommandLine.arguments[2],isDirectory:true)) };exit(0) }
+    catch { fputs("Device language fixture failed: \(error.localizedDescription)\n",stderr);exit(1) }
+}
+if let flag=CommandLine.arguments.dropFirst().first,["--isolated-desktop-ui","--isolated-desktop-ui-probe","--isolated-desktop-ui-lifecycle-probe"].contains(flag) {
+    let probe=flag != "--isolated-desktop-ui", lifecycle=flag=="--isolated-desktop-ui-lifecycle-probe"
+    guard CommandLine.arguments.count==(probe ? 4:3) else { exit(2) }
+    do {
+        try MainActor.assumeIsolated {
+            let app=NSApplication.shared;app.setActivationPolicy(probe ? .prohibited:.accessory)
+            let host=try MacIsolatedDesktopUi(id:CommandLine.arguments[2],interactive:!probe)
+            if lifecycle { try host.prepareLifecycleProbe(CommandLine.arguments[3]);app.delegate=host;withExtendedLifetime(host) { app.run() } }
+            else if probe { try host.probe(CommandLine.arguments[3]) }
+            else { app.delegate=host;withExtendedLifetime(host) { app.run() } }
+        };exit(0)
+    } catch { fputs("Isolated UI failed: \(error.localizedDescription)\n",stderr);exit(1) }
+}
 if CommandLine.arguments.dropFirst().first == "--claude-terminal" {
     do { exit(try MacClaudeTerminalRelay.run(Array(CommandLine.arguments.dropFirst(2)))) }
     catch {
@@ -255,6 +286,7 @@ if Array(CommandLine.arguments.dropFirst()) == ["--restore-cycle-default"] {
     exit(0)
 }
 
+UiText.initialize(UserDefaults.standard.string(forKey: UiText.settingKey))
 MacFeaturePreferences.register()
 let application = NSApplication.shared
 MacScreenLockObservation.shared.start()

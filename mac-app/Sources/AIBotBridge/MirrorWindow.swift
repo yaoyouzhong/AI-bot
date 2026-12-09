@@ -41,6 +41,7 @@ struct MacDisplayPolicy: Codable {
 
 final class MacMirrorView:NSView {
     var capture:(()->MacStatusSnapshot)?
+    var deviceLanguage:(()->String?)?
     var resources:(()->[MacResourcePayload])?
     override var isFlipped:Bool {true}
     private var history:[(Double,Double)]=[]
@@ -67,13 +68,22 @@ final class MacMirrorView:NSView {
                 if !weeklyOnly {centered("Weekly \(percent(q?.weeklyPercent))",NSRect(x:0,y:206,width:240,height:18),.monospacedSystemFont(ofSize:13,weight:.semibold),.white)}
             }
         case "weather":
-            guard let w=s.weather else {text("等待天气数据",20,100,210,35,18,.gray);return}
+            guard let w=s.weather else {let english=deviceLanguage?()=="en";if english { let value="Set weather city in tray";MacDeviceAscii.text(value,(240-MacDeviceAscii.width(value,2))/2,102,2) } else { text("等待天气数据",20,100,210,35,18,.gray) };return}
             text(w.city,14,1,122,26,18,.white);text(w.condition,184,9,54,32,14,.orange)
             text(String(format:"L %.0fC",w.low),14,34,64,22,14,.cyan);text(String(format:"H %.0fC",w.high),78,34,58,22,14,.orange)
             text(w.airQualityIndex.map{"AQI \($0)"} ?? "",136,12,46,30,10,.lightGray)
-            let numbers=Array(s.time.filter{$0.isNumber}).compactMap{$0.wholeNumberValue}
+            let localFormatter=DateFormatter();localFormatter.locale=Locale(identifier:"en_US_POSIX");localFormatter.timeZone=TimeZone(secondsFromGMT:w.utcOffsetSeconds ?? s.utcOffsetSeconds);localFormatter.dateFormat="HHmmss"
+            let numbers=Array(localFormatter.string(from:Date(timeIntervalSince1970:Double(s.epochUtc)))).compactMap{$0.wholeNumberValue}
             if numbers.count==6 {for i in 0..<4 {digit(numbers[i],CGFloat([16,50,94,128][i]),57,30,48,i<2 ? .white:.orange)};digit(numbers[4],174,75,16,28,.lightGray);digit(numbers[5],194,75,16,28,.lightGray)}
             let date=Date(timeIntervalSince1970:Double(s.epochUtc));let f=DateFormatter();f.dateFormat="M月d日 EEEE";f.locale=Locale(identifier:"zh_CN");text(f.string(from:date),14,118,214,28,18,.white)
+            if deviceLanguage?()=="en" {
+                NSColor.black.setFill();NSRect(x:136,y:0,width:104,height:52).fill();NSRect(x:0,y:115,width:240,height:32).fill()
+                let aqi=w.airQualityIndex.map { "AQI \($0)" } ?? "AQI --"
+                MacDeviceAscii.text(aqi,136,2,MacDeviceAscii.width(aqi,2)<=100 ? 2:1)
+                MacDeviceAscii.text(w.stale ? "Cached":"",136,22,1);MacDeviceAscii.text(MacDeviceAscii.condition(w.weatherCode),136,36,1)
+                let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.timeZone=localFormatter.timeZone;f.dateFormat="EEE yyyy-MM-dd"
+                MacDeviceAscii.text(s.epochUtc>0 ? f.string(from:Date(timeIntervalSince1970:Double(s.epochUtc))):"Date unavailable",14,120,2)
+            }
             for row in 0..<2 {
                 let y=CGFloat(row==0 ? 162:199),color:NSColor=row==0 ? .red:.green
                 color.setFill();NSBezierPath(ovalIn:NSRect(x:14,y:y+9,width:9,height:9)).fill();text(row==0 ? "TEMP":"HUMID",30,y,61,13,9,.lightGray)
@@ -140,17 +150,26 @@ final class MacMirrorView:NSView {
             text("周"+String("日一二三四五六"[String.Index(utf16Offset:calendar.component(.weekday,from:date)-1,in:"日一二三四五六")]),x+133,y+86,75,28,22,.yellow)
             let center=x+(204+(numbers.first == 1 ? 33:0))/2
             centered(LunarDate.format(epoch:s.epochUtc,utcOffset:s.utcOffsetSeconds),NSRect(x:center-90,y:y+115,width:180,height:23),.systemFont(ofSize:16),.lightGray)
+            if deviceLanguage?()=="en" {
+                NSColor.black.setFill();NSRect(x:0,y:y+86,width:240,height:53).fill()
+                let text=s.epochUtc>0 ? f.string(from:date):"-- --",dateWidth=MacDeviceAscii.width(text,4),left=Int(center)-((dateWidth+10+50)/2)
+                MacDeviceAscii.text(text,left,Int(y)+86,4)
+                MacDeviceAscii.text(s.epochUtc>0 ? MacDeviceAscii.weekday(calendar.component(.weekday,from:date)-1):"---",left+dateWidth+10,Int(y)+86,4,0xFFE0)
+                let lunar=s.epochUtc>0 ? LunarDate.format(epoch:s.epochUtc,utcOffset:s.utcOffsetSeconds,language:"en"):""
+                MacDeviceAscii.text(lunar,Int(center)-MacDeviceAscii.width(lunar,2)/2,Int(y)+115,2)
+                if s.epochUtc==0 { NSColor.black.setFill();NSRect(x:x,y:y,width:204,height:78).fill();MacDeviceAscii.text("--:--",(240-MacDeviceAscii.width("--:--",4))/2,Int(y)+20,4,0x07FF) }
+            }
         case "activity","domestic":
             text(s.domesticActivity?.activeProvider.uppercased() ?? "LOCAL ACTIVITY",18,30,210,30,20,.cyan)
             text(s.domesticActivity?.state ?? "offline",18,90,210,30,20,.white)
-            text("本机 Tokens",18,150,210,22,14,.gray);text(String(s.domesticActivity?.tokensToday ?? 0),18,177,210,32,25,.white)
+            text(deviceLanguage?()=="en" ? "Local tokens today":"本机 Tokens",18,150,210,22,14,.gray);text(String(s.domesticActivity?.tokensToday ?? 0),18,177,210,32,25,.white)
         case let page where page.hasPrefix("domestic_"):
             let provider = String(page.dropFirst("domestic_".count))
             let q = s.domesticQuotas?[provider]
             text(Self.providerTitle(provider),18,22,210,30,20,.cyan)
-            guard let q else { text("等待账户数据",18,100,210,30,18,.gray); return }
+            guard let q else { text(deviceLanguage?()=="en" ? "Waiting for data":"等待账户数据",18,100,210,30,18,.gray); return }
             if let balance = q.balance { text(String(format:"%.2f %@",balance,q.currency ?? ""),18,78,210,36,24,.white) }
-            else { text("短周期 \(percent(q.primaryPercent))",18,78,210,26,18,.white); text("周额度 \(percent(q.weeklyPercent))",18,112,210,26,18,.white) }
+            else { text(deviceLanguage?()=="en" ? "5H \(percent(q.primaryPercent))":"短周期 \(percent(q.primaryPercent))",18,78,210,26,18,.white); text(deviceLanguage?()=="en" ? "WK \(percent(q.weeklyPercent))":"周额度 \(percent(q.weeklyPercent))",18,112,210,26,18,.white) }
             text(MacDomesticSources.displayName(q.plan) ?? "",18,152,210,25,13,.gray); text(q.stale ? "上次成功数据":"账户额度",18,190,210,24,13,q.stale ? .orange:.gray)
         default:
             let role=s.claude.state=="working" && s.codex.state != "working" ? "claude":"codex"
@@ -198,26 +217,38 @@ final class MacMirrorWindow:NSObject,NSPopoverDelegate {
     private var controls:NSSegmentedControl!
     private var slider:NSSlider!
     private let valueLabel=NSTextField(labelWithString:"100%")
-    private let statusLabel=NSTextField(labelWithString:"亮度操作通过 USB 发送")
+    private let statusLabel=MacBridgeSettingsStyle.note(UiText.text("mirror.usb_hint"))
     private let modes=["auto","claude","codex","system","music","stocks"]
     private var lastSent=Date.distantPast
-    init(anchor:NSStatusBarButton,capture:@escaping()->MacStatusSnapshot,resources:@escaping()->[MacResourcePayload],select:@escaping(String)->Void,brightness:@escaping(Int)->Bool) {
+    init(anchor:NSStatusBarButton,capture:@escaping()->MacStatusSnapshot,resources:@escaping()->[MacResourcePayload],select:@escaping(String)->Void,brightness:@escaping(Int)->Bool,deviceLanguage:(()->String?)?=nil) {
         self.anchor=anchor;self.capture=capture;changeMode=select;changeBrightness=brightness
         super.init()
-        let content=NSViewController();content.view=NSView(frame:NSRect(x:0,y:0,width:316,height:424))
-        scene.frame=NSRect(x:14,y:122,width:288,height:288);scene.capture=capture;scene.resources=resources
+        let modeKeys=["mirror.auto_short",nil,nil,"mirror.network_short","mirror.music_short","mirror.stocks_short"] as [String?]
+        let fixedLabels=["","Claude","Codex","","",""]
+        let font=NSFont.systemFont(ofSize:NSFont.smallSystemFontSize)
+        let segmentWidths=modeKeys.enumerated().map { index,key in
+            let labels=key.map { key in ["zh-CN","en"].map { UiText.get(key,language:$0) } } ?? [fixedLabels[index]]
+            return ceil(labels.map { ($0 as NSString).size(withAttributes:[.font:font]).width }.max() ?? 0)+24
+        }
+        let width=max(316,segmentWidths.reduce(0,+)+24)
+        let content=NSViewController();content.view=NSView(frame:NSRect(x:0,y:0,width:width,height:424))
+        scene.frame=NSRect(x:(width-288)/2,y:122,width:288,height:288);scene.capture=capture;scene.resources=resources;scene.deviceLanguage=deviceLanguage
         content.view.addSubview(scene)
-        controls=NSSegmentedControl(labels:["自动","Claude","Codex","网速","音乐","股票"],trackingMode:.selectOne,target:self,action:#selector(modeChanged))
-        controls.frame=NSRect(x:8,y:86,width:300,height:24);content.view.addSubview(controls)
+        controls=NSSegmentedControl(labels:[UiText.get("mirror.auto_short"),"Claude","Codex",UiText.get("mirror.network_short"),UiText.get("mirror.music_short"),UiText.get("mirror.stocks_short")],trackingMode:.selectOne,target:self,action:#selector(modeChanged))
+        controls.font=font
+        for (index,width) in segmentWidths.enumerated() { controls.setWidth(width,forSegment:index) }
+        UiText.bind(controls,slot:"options") { target in for (index,key) in [(0,"mirror.auto_short"),(3,"mirror.network_short"),(4,"mirror.music_short"),(5,"mirror.stocks_short")] { target.setLabel(UiText.get(key),forSegment:index) } }
+        controls.frame=NSRect(x:8,y:86,width:width-16,height:24);content.view.addSubview(controls)
         let sun=NSTextField(labelWithString:"☀");sun.frame=NSRect(x:16,y:56,width:22,height:22);content.view.addSubview(sun)
         slider=NSSlider(value:100,minValue:0,maxValue:100,target:self,action:#selector(levelChanged));slider.isContinuous=true
-        slider.frame=NSRect(x:44,y:56,width:208,height:22);content.view.addSubview(slider)
-        valueLabel.frame=NSRect(x:260,y:56,width:40,height:22);valueLabel.alignment = .right;valueLabel.font = .monospacedDigitSystemFont(ofSize:11,weight:.regular);content.view.addSubview(valueLabel)
-        statusLabel.frame=NSRect(x:10,y:26,width:296,height:22);statusLabel.alignment = .center;statusLabel.font = .systemFont(ofSize:11);statusLabel.textColor = .secondaryLabelColor;content.view.addSubview(statusLabel)
-        panel.contentViewController=content;panel.contentSize=NSSize(width:316,height:424);panel.behavior = .transient;panel.delegate=self
+        slider.frame=NSRect(x:44,y:56,width:width-108,height:22);content.view.addSubview(slider)
+        valueLabel.frame=NSRect(x:width-56,y:56,width:40,height:22);valueLabel.alignment = .right;valueLabel.font = .monospacedDigitSystemFont(ofSize:11,weight:.regular);content.view.addSubview(valueLabel)
+        statusLabel.frame=NSRect(x:10,y:26,width:width-20,height:22);statusLabel.alignment = .center;statusLabel.font = .systemFont(ofSize:11);statusLabel.textColor = .secondaryLabelColor;content.view.addSubview(statusLabel)
+        panel.contentViewController=content;panel.contentSize=NSSize(width:width,height:424);panel.behavior = .transient;panel.delegate=self
     }
+    var validationContent:NSView { panel.contentViewController!.view }
     @objc private func modeChanged(){let index=controls.selectedSegment;if modes.indices.contains(index){changeMode(modes[index])}}
-    @objc private func levelChanged(){let level=Int(slider.doubleValue.rounded());valueLabel.stringValue="\(level)%";if NSApp.currentEvent?.type == .leftMouseDragged && Date().timeIntervalSince(lastSent)<0.25{return};lastSent=Date();statusLabel.stringValue=changeBrightness(level) ? "亮度已发送":"设备未连接，亮度未发送"}
+    @objc private func levelChanged(){let level=Int(slider.doubleValue.rounded());valueLabel.stringValue="\(level)%";if NSApp.currentEvent?.type == .leftMouseDragged && Date().timeIntervalSince(lastSent)<0.25{return};lastSent=Date();UiText.set(statusLabel,UiText.text(changeBrightness(level) ? "mirror.sent":"mirror.not_sent"))}
     func open(){if panel.isShown{panel.performClose(nil);return};guard let anchor else{return};panel.show(relativeTo:anchor.bounds,of:anchor,preferredEdge:.minY);tick();timer?.invalidate();timer=Timer.scheduledTimer(withTimeInterval:0.07,repeats:true){[weak self] _ in self?.tick()}}
     private func tick(){controls.selectedSegment=modes.firstIndex(of:capture().displayPolicy?.selectedMode ?? "auto") ?? -1;scene.needsDisplay=true}
     func popoverDidClose(_ notification:Notification){timer?.invalidate();timer=nil}

@@ -15,7 +15,9 @@ final class MacFirmwareFlasher {
     typealias Runner = ([String]) throws -> String
     private let run: Runner
     private let stage: (String) -> Void
-    init(run: @escaping Runner, stage: @escaping (String) -> Void) { self.run = run; self.stage = stage }
+    private let present: ((MacFirmwareStage) -> Void)?
+    private func report(_ code: String,_ diagnostic: String) { stage(diagnostic); present?(MacFirmwareStage(code:code)) }
+    init(run: @escaping Runner, stage: @escaping (String) -> Void, present: ((MacFirmwareStage) -> Void)? = nil) { self.run = run; self.stage = stage; self.present = present }
 
     static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
@@ -24,12 +26,12 @@ final class MacFirmwareFlasher {
         let folder: URL
         func cleanup() { try? FileManager.default.removeItem(at: folder) }
     }
-    static func prepareTool(stage: (String) -> Void) throws -> ToolInstall {
+    static func prepareTool(stage: (String) -> Void, present: ((MacFirmwareStage) -> Void)? = nil) throws -> ToolInstall {
         let cache = root.appendingPathComponent("flash-tools")
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         guard let resources = Bundle.main.resourceURL else { throw FlashError.failed("安装文件不完整，请重新安装完整版刷机工具。") }
         let archive = resources.appendingPathComponent("flash-tools/esptool-4.9.1.tar.gz")
-        stage("正在准备…")
+        stage("正在准备…"); present?(MacFirmwareStage(code:"prepare"))
         guard (try? hash(Data(contentsOf: archive))) == toolHash else {
             throw FlashError.failed("安装文件缺失或校验失败，请重新安装完整版刷机工具。")
         }
@@ -91,17 +93,17 @@ final class MacFirmwareFlasher {
         guard port.hasPrefix("/dev/cu."), !port.contains(".."), !port.contains("\n") else { throw FlashError.failed("请选择设备串口。") }
         var baud = "460800"
         func command(_ arguments: [String]) -> [String] { ["--chip", "esp8266", "--port", port, "--baud", baud] + arguments }
-        func readWithFallback(_ arguments: [String], message: String) throws -> String {
-            stage(message)
+        func readWithFallback(_ arguments: [String], message: String, presentation: MacFirmwareStage) throws -> String {
+            stage(message); present?(presentation)
             do { return try run(command(arguments)) }
             catch {
                 guard baud == "460800" else { throw error }
-                baud = "115200"; stage("正在以兼容速度重试，" + message)
+                baud = "115200"; stage("正在以兼容速度重试，" + message); present?(MacFirmwareStage(code:"retry",arguments:[presentation]))
                 return try run(command(arguments))
             }
         }
         if let firmware {
-            stage("正在检查固件…")
+            report("firmware","正在检查固件…")
             _ = try run(["--chip", "esp8266", "image_info", firmware.path])
         }
         func verifyDevice(_ probe: String) throws {
@@ -116,23 +118,23 @@ final class MacFirmwareFlasher {
                 throw FlashError.failed("已连接小屏的硬件身份不匹配，升级已停止。")
             }
         }
-        let probe = try readWithFallback(["flash_id"], message: "正在检查设备…")
+        let probe = try readWithFallback(["flash_id"], message: "正在检查设备…", presentation:MacFirmwareStage(code:"device"))
         try verifyDevice(probe)
         let size = try Self.flashSize(probe)
         if let firmware, (try firmware.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) > size { throw FlashError.failed("固件超过设备存储容量，已停止。") }
         try FileManager.default.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         let backup = backupDirectory.appendingPathComponent("backup-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).bin")
-        _ = try readWithFallback(["read_flash", "0", String(size), backup.path], message: "正在备份，请保持连接…")
+        _ = try readWithFallback(["read_flash", "0", String(size), backup.path], message: "正在备份，请保持连接…", presentation:MacFirmwareStage(code:"backup"))
         guard (try? backup.resourceValues(forKeys: [.fileSizeKey]).fileSize) == size else { throw FlashError.failed("备份不完整，已停止，未写入新固件。") }
         let digest = try Self.hash(Data(contentsOf: backup))
         try (digest + "  " + backup.lastPathComponent + "\n").write(to: backup.appendingPathExtension("sha256"), atomically: true, encoding: .utf8)
         if let firmware {
             if expectedDevice != nil {
-                try verifyDevice(readWithFallback(["read_mac"], message: "正在重新确认小屏…"))
+                try verifyDevice(readWithFallback(["read_mac"], message: "正在重新确认小屏…", presentation:MacFirmwareStage(code:"recheck")))
             }
-            stage("正在刷机，请勿拔线…")
+            report("write","正在刷机，请勿拔线…")
             _ = try run(command(["write_flash", "0x0", firmware.path]))
-            stage("即将完成，请保持连接…")
+            report("verify","即将完成，请保持连接…")
             _ = try run(command(["verify_flash", "0x0", firmware.path]))
         }
         return backup

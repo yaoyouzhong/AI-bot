@@ -93,6 +93,14 @@ internal static class CodingPlanPage
         { PlanPercent = plan, PrimaryWindowSeconds = primary.HasValue ? 18000 : null, WeeklyWindowSeconds = weekly.HasValue ? 604800 : null };
     }
 
+    internal static string UiSummary(DomesticProviderQuotaSnapshot? q) {
+        if(q is null)return UiText.Get("accounts.plan_missing");
+        var rows=new List<string>();
+        if(q.PrimaryPercent is double h)rows.Add(UiText.Format("accounts.short_used",h.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)));
+        if(q.WeeklyPercent is double w)rows.Add(UiText.Format("accounts.weekly_used",w.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)));
+        if(q.PlanPercent is double m)rows.Add(UiText.Format("accounts.plan_used",m.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)));
+        return string.Join(" · ",rows)+UiText.Format("accounts.updated",q.UpdatedAt.ToLocalTime().ToString("MM-dd HH:mm"));
+    }
     internal static string Summary(DomesticProviderQuotaSnapshot? q)
     {
         if (q is null) return "尚未取得套餐额度；请登录并打开套餐用量页。";
