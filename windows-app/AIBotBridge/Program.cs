@@ -39,6 +39,8 @@ internal static class Program
         if(args is ["--self-test-bridge-admin"]){AppPaths.BeginPublicSelfTest();BridgeAdminSelfTest.Run();return;}
         if(args is ["--inspect-codex-desktop-read"]){BridgeAdminSelfTest.ReadDesktopAsync().GetAwaiter().GetResult();return;}
         if(args is ["--upgrade-admin-bridge"] or ["--upgrade-admin-bridge",_,_]){BridgeUpgrade.Run(args);return;}
+        if(args is ["--complete-installer", "register"]){InstallerCompletion.Run(false);return;}
+        if(args is ["--complete-installer", "start"]){InstallerCompletion.Run(true);return;}
         if(args is ["--install-admin-bridge"]){
             try{Console.WriteLine(JsonSerializer.Serialize(new{path=BridgeInstallation.Configure(),administrator=BridgeElevation.IsAdministrator}));}
             catch(Exception ex){Console.Error.WriteLine("BRIDGE_ADMIN_INSTALL_FAILED "+ex.GetType().Name+": "+ex.Message);Environment.ExitCode=1;}return;
@@ -868,7 +870,18 @@ internal static class Program
             if (authorizeZhipu) context.OpenZhipuAuthorization();
             if (showTab5) context.OpenTab5Connection();
             if (showDevices) context.OpenDevices();
-            Application.Run(context);
+            using var ready = new EventWaitHandle(false, EventResetMode.ManualReset,
+                InstallerCompletion.ReadyName(System.Diagnostics.Process.GetCurrentProcess()));
+            EventHandler onIdle = (_, _) => { if (context.StartupReady) ready.Set(); };
+            Action onStartupUnavailable = () => ready.Reset();
+            Application.Idle += onIdle;
+            context.StartupUnavailable += onStartupUnavailable;
+            try { Application.Run(context); }
+            finally {
+                context.StartupUnavailable -= onStartupUnavailable;
+                Application.Idle -= onIdle;
+                ready.Reset();
+            }
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or FormatException or JsonException) {
             MessageBox.Show("设备配置未加载，原文件保持不变。请先备份 AI-bot 配置目录，检查 devices.json / devices.json.bak 和配对资料。\n"+ex.Message,"桥接启动未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;

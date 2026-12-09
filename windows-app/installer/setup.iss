@@ -45,6 +45,7 @@ SetupIconFile=..\AIBotBridge\Assets\app-icon.ico
 CloseApplications=no
 RestartApplications=no
 SetupLogging=yes
+SetupMutex=Global\AI-bot.MachineInstaller
 Uninstallable=yes
 LanguageDetectionMethod=none
 ShowLanguageDialog=yes
@@ -62,6 +63,9 @@ Filename: "{app}\AIBotBridge.exe"; Parameters: "--tightvnc-uninstall-prompt"; Fl
 
 [Files]
 Source: "prepare_machine_directory.ps1"; Flags: dontcopy
+Source: "payload_transaction.ps1"; Flags: dontcopy
+Source: "legacy-0.6.43.sha256"; Flags: dontcopy
+Source: "{#StageDir}\FILES.sha256"; DestName: "next-files.sha256"; Flags: dontcopy
 ; A missing WebView2 runtime must be installable before unpacking the bridge.
 Source: "{#DependencyDir}\webview2-bootstrapper.exe"; Flags: dontcopy
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: solidbreak ignoreversion recursesubdirs createallsubdirs
@@ -73,9 +77,6 @@ Name: "{userdesktop}\AI-bot"; Filename: "{app}\AIBotBridge.exe"; Tasks: desktopi
 [InstallDelete]
 Type: files; Name: "{userprograms}\AI-bot 小屏刷机.lnk"
 Type: files; Name: "{userprograms}\AI-bot.lnk"; Check: KeepPinnedAlias
-
-[Run]
-Filename: "{app}\AIBotBridge.exe"; Parameters: "--upgrade-admin-bridge"; Description: "{cm:LaunchTray}"; Flags: nowait postinstall skipifsilent; Check: OfferBridgeLaunch
 
 [Code]
 const
@@ -90,6 +91,10 @@ var
   PreserveUnlockSettings: Boolean;
   UnlockSetupIncomplete: Boolean;
   BridgeStoppedForInstall: Boolean;
+  TransactionDirectory: String;
+  InstallationCompleted: Boolean;
+  InstallationExitCode: Integer;
+  InstalledUninstaller: String;
 
 function KeepPinnedAlias: Boolean;
 begin
@@ -191,6 +196,16 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = DependencyPage.ID then DependencyPage.MsgLabel.Caption := DependencyStatus;
+  if CurPageID = wpFinished then
+    WizardForm.FinishedLabel.Height := WizardForm.FinishedPage.Height - WizardForm.FinishedLabel.Top - ScaleY(16);
+  if (CurPageID = wpFinished) and (InstallationExitCode <> 0) and not UnlockSetupIncomplete then begin
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallFailedTitle');
+    WizardForm.FinishedLabel.Caption := CustomMessage('InstallFailedBody');
+  end;
+  if (CurPageID = wpFinished) and (InstallationExitCode = 0) and RuntimeRestartRequired then begin
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallRestartTitle');
+    WizardForm.FinishedLabel.Caption := CustomMessage('InstallRestartBody');
+  end;
   if (CurPageID = wpFinished) and UnlockSetupIncomplete then begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UnlockIncompleteTitle');
     WizardForm.FinishedLabel.Caption := CustomMessage('UnlockIncompleteBody');
@@ -200,11 +215,6 @@ end;
 function BridgeUpdateRequested: Boolean;
 begin
   Result := ExpandConstant('{param:AIBOTUPDATE|}') = '1';
-end;
-
-function OfferBridgeLaunch: Boolean;
-begin
-  Result := not BridgeStoppedForInstall;
 end;
 
 function ExistingBridgeInstallation: Boolean;
@@ -217,16 +227,50 @@ begin
       Result := FileExists(AddBackslash(InstallDirectory) + 'AIBotBridge.exe');
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
-var Code: Integer; Started: Boolean;
+function RunPayloadTransaction(Mode: String): Boolean;
+var Code: Integer; Args: String;
 begin
-  { Inspect the previous installation before Setup updates its registration. }
+  Args := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+    ExpandConstant('{tmp}\payload_transaction.ps1') + '" -Mode ' + Mode +
+    ' -TransactionDirectory "' + TransactionDirectory + '"';
+  if Mode = 'Begin' then
+    Args := Args + ' -NextInventory "' + ExpandConstant('{tmp}\next-files.sha256') +
+      '" -LegacyInventory "' + ExpandConstant('{tmp}\legacy-0.6.43.sha256') +
+      '" -ProgramsDirectory "' + ExpandConstant('{userprograms}') +
+      '" -DesktopDirectory "' + ExpandConstant('{userdesktop}') + '"';
+  if (Mode = 'Rollback') and (InstalledUninstaller <> '') then
+    Args := Args + ' -InstalledUninstaller "' + InstalledUninstaller + '"';
+  Code := 1;
+  Result := ExecAndLogOutput(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+    Args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code, nil) and (Code = 0);
+  Log('Installer transaction stage=' + Mode + ' exit=' + IntToStr(Code));
+end;
+
+procedure RollbackPayload;
+var Code: Integer;
+begin
+  if (TransactionDirectory <> '') and FileExists(TransactionDirectory + '\plan.json') then begin
+    if not RunPayloadTransaction('Rollback') then begin
+      InstallationExitCode := 1;
+      Log('INSTALLER_ROLLBACK_INCOMPLETE recovery=' + TransactionDirectory);
+    end else if BridgeStoppedForInstall then begin
+      Code := 1;
+      if not ExecAndLogOutput(ExpandConstant('{app}\AIBotBridge.exe'), '--upgrade-admin-bridge',
+          ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code, nil) or (Code <> 0) then
+        Log('INSTALLER_ROLLBACK_RESTART_FAILED exit=' + IntToStr(Code))
+      else
+        Log('Previous bridge restart requested through its original upgrade entry; verify the old tray separately.');
+    end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var Code: Integer; Started: Boolean; Args: String;
+begin
   if CurStep = ssInstall then
     PreserveUnlockSettings := BridgeStoppedForInstall or BridgeUpdateRequested or ExistingBridgeInstallation;
   if CurStep = ssPostInstall then begin
-    if not Exec(ExpandConstant('{app}\AIBotBridge.exe'), '--install-admin-bridge',
-        ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-      RaiseException(CustomMessage('LoginTaskFailed'));
+    InstalledUninstaller := ExpandConstant('{uninstallexe}');
     if PreserveUnlockSettings then
       Log('Preserving existing computer unlock configuration during bridge upgrade.')
     else begin
@@ -235,17 +279,46 @@ begin
       Started := ExecAsOriginalUser(ExpandConstant('{app}\AIBotBridge.exe'),
         '--complete-unlock-setup', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code);
       UnlockSetupIncomplete := not Started or (Code <> 0);
-      if UnlockSetupIncomplete then Log('Computer unlock setup incomplete; do not report all transports ready.')
-      else Log('Computer unlock setup completed.');
+      if UnlockSetupIncomplete then begin
+        Log('Computer unlock setup incomplete; exit=' + IntToStr(Code));
+        InstallationExitCode := 1;
+      end else Log('Computer unlock setup completed.');
     end;
+    InstallationExitCode := 1;
+    Args := '--complete-installer register';
+    if not RuntimeRestartRequired then
+      Args := '--complete-installer start';
+    Code := 1;
+    Started := ExecAndLogOutput(ExpandConstant('{app}\AIBotBridge.exe'), Args,
+      ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code, nil);
+    Log('Installer completion started=' + IntToStr(Ord(Started)) + ' exit=' + IntToStr(Code));
+    if not Started or (Code <> 0) then begin
+      if Started and (Code <> 0) then InstallationExitCode := Code;
+      RollbackPayload;
+      { CurStepChanged exceptions do not set Setup's exit code. Keep the
+        explicit failure for silent callers and suppress launch/success text. }
+      RaiseException(CustomMessage('LoginTaskFailed'));
+      Exit;
+    end;
+    InstallationCompleted := True;
+    if UnlockSetupIncomplete then InstallationExitCode := 1 else InstallationExitCode := 0;
+    if not RunPayloadTransaction('Commit') then
+      Log('Installation verified; snapshot cleanup retained for inspection: ' + TransactionDirectory);
+
   end;
-  if (CurStep = ssDone) and (BridgeStoppedForInstall or (WizardSilent and BridgeUpdateRequested)) and not RuntimeRestartRequired then begin
-    if ExecAsOriginalUser(ExpandConstant('{app}\AIBotBridge.exe'), '', ExpandConstant('{app}'),
-       SW_HIDE, ewNoWait, Code) then
-      Log('Automatic bridge restart requested.')
-    else
-      RaiseException(CustomMessage('RestartBridgeFailed'));
-  end;
+end;
+
+procedure DeinitializeSetup;
+begin
+  if not InstallationCompleted then RollbackPayload;
+end;
+
+function GetCustomSetupExitCode: Integer;
+begin
+  Result := InstallationExitCode;
+  { Inno's /RESTARTEXITCODE would bypass custom failure codes. Report a
+    prerequisite restart only after all attempted stages actually succeeded. }
+  if (Result = 0) and InstallationCompleted and RuntimeRestartRequired then Result := 3010;
 end;
 
 function InitializeSetup: Boolean;
@@ -362,9 +435,15 @@ begin
     end;
   end;
   Result := PrepareBridgeUpgrade;
-end;
-
-function NeedRestart: Boolean;
-begin
-  Result := RuntimeRestartRequired;
+  if Result <> '' then Exit;
+  ExtractTemporaryFile('payload_transaction.ps1');
+  ExtractTemporaryFile('legacy-0.6.43.sha256');
+  ExtractTemporaryFile('next-files.sha256');
+  TransactionDirectory := ExpandConstant('{app}\.install-') + Lowercase(GetSHA256OfString(ExpandConstant('{tmp}')));
+  { Temp directory is unique to this setup instance; use a bounded safe name. }
+  TransactionDirectory := Copy(TransactionDirectory, 1, Length(ExpandConstant('{app}\.install-')) + 32);
+  if not RunPayloadTransaction('Begin') then begin
+    Result := CustomMessage('DirectoryCheckFailed');
+    RollbackPayload;
+  end;
 end;

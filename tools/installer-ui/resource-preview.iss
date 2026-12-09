@@ -118,6 +118,7 @@ begin
   WizardForm.CancelButton.Visible := False;
   WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish);
   WizardForm.YesRadio.Visible := False; WizardForm.NoRadio.Visible := False;
+  WizardForm.FinishedLabel.Height := WizardForm.FinishedPage.Height - WizardForm.FinishedLabel.Top - ScaleY(16);
   WizardForm.FinishedHeadingLabel.Caption := Title; WizardForm.FinishedLabel.Caption := Body;
   CheckLabel(WizardForm.FinishedHeadingLabel,Name + '.title');CheckLabel(WizardForm.FinishedLabel,Name + '.body');
   Capture(Name);
@@ -174,6 +175,8 @@ begin
     ShowMessagePage('dependencies',CustomMessage('DependencyTitle'),CustomMessage('DependencySubtitle'),
       CustomMessage('DesktopMissing') + #13#10#13#10 + CustomMessage('WebViewMissing') + #13#10#13#10 + CustomMessage('DependencyConsent'));
     ShowFinished('finished',SetupMessage(msgFinishedHeadingLabel),SetupMessage(msgFinishedLabel));
+    ShowFinished('restart-required',CustomMessage('InstallRestartTitle'),CustomMessage('InstallRestartBody'));
+    ShowFinished('install-failed',CustomMessage('InstallFailedTitle'),CustomMessage('InstallFailedBody'));
     ShowFinished('unlock-incomplete',CustomMessage('UnlockIncompleteTitle'),CustomMessage('UnlockIncompleteBody'));
     ShowStatus('ConfiguringUnlock');ShowStatus('InstallingDesktop');ShowStatus('InstallingWebView');
     ShowMessagePage('failure',CustomMessage('DownloadTitle'),CustomMessage('DownloadSubtitle'),CustomMessage('DesktopHashFailed') + #13#10#13#10 + CustomMessage('DirectoryCheckFailed'));
