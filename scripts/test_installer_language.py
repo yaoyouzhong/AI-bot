@@ -85,7 +85,7 @@ def run(output: Path, compiler=None):
                     if prefix=='standard' and key=='ButtonNext':value=value.replace(' >','')
                     # The compiler expands message line breaks; macro arguments stay opaque.
                     assert actual==value.replace('%n','\r\n'),(lang,key,actual,value)
-            images=list(output.glob(lang+'-*.png'));assert len(images)==11
+            images=list(output.glob(lang+'-*.png'));assert len(images)==12
             receipts.append({'language':lang,'standardMessages':len(expected_standard),'customMessages':len(expected_custom),'nativeRenders':len(images),'compiledValuesMatch':True,'productionReadOnlyTests':True})
         report={'result':'INSTALLER_LANGUAGE_NATIVE_OK','languages':receipts,'compiler':'6.4.3','compilerPackageSHA256':TOOL_SHA,'productionSetupCompiled':True,'installed':False,'uninstalled':False,'signed':False,'productionExecutions':'SELFTEST/CHECKONLY only; both return before wizard','preview':'Separate action-free lowest-privilege VCL resource fixture; aborted in InitializeWizard'}
         (output/'installer-language-receipt.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print(json.dumps(report))

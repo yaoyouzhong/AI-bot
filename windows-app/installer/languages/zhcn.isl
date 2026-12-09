@@ -325,3 +325,5 @@ DesktopFailure=.NET 安装失败（代码 %1）。请处理安装器提示后重
 WebViewFailure=WebView2 安装未完成（代码 %1）。请检查网络或单位安装策略，然后重试。
 InstallFailedTitle=AI-bot 安装未完成
 InstallFailedBody=安装、完整性检查、注册或启动失败。已尝试恢复原安装。请保留安装日志；恢复未完成时不要继续覆盖安装。
+InstallRestartTitle=AI-bot 已安装，请重启 Windows
+InstallRestartBody=运行时依赖需要重启。请保存工作并自行重启 Windows，然后打开 AI-bot；本次尚未启动托盘。

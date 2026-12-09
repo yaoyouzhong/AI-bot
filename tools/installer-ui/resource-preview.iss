@@ -174,6 +174,7 @@ begin
     ShowMessagePage('dependencies',CustomMessage('DependencyTitle'),CustomMessage('DependencySubtitle'),
       CustomMessage('DesktopMissing') + #13#10#13#10 + CustomMessage('WebViewMissing') + #13#10#13#10 + CustomMessage('DependencyConsent'));
     ShowFinished('finished',SetupMessage(msgFinishedHeadingLabel),SetupMessage(msgFinishedLabel));
+    ShowFinished('restart-required',CustomMessage('InstallRestartTitle'),CustomMessage('InstallRestartBody'));
     ShowFinished('install-failed',CustomMessage('InstallFailedTitle'),CustomMessage('InstallFailedBody'));
     ShowFinished('unlock-incomplete',CustomMessage('UnlockIncompleteTitle'),CustomMessage('UnlockIncompleteBody'));
     ShowStatus('ConfiguringUnlock');ShowStatus('InstallingDesktop');ShowStatus('InstallingWebView');

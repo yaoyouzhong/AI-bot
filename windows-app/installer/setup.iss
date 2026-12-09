@@ -200,6 +200,10 @@ begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallFailedTitle');
     WizardForm.FinishedLabel.Caption := CustomMessage('InstallFailedBody');
   end;
+  if (CurPageID = wpFinished) and (InstallationExitCode = 0) and RuntimeRestartRequired then begin
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallRestartTitle');
+    WizardForm.FinishedLabel.Caption := CustomMessage('InstallRestartBody');
+  end;
   if (CurPageID = wpFinished) and UnlockSetupIncomplete then begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UnlockIncompleteTitle');
     WizardForm.FinishedLabel.Caption := CustomMessage('UnlockIncompleteBody');
@@ -310,6 +314,9 @@ end;
 function GetCustomSetupExitCode: Integer;
 begin
   Result := InstallationExitCode;
+  { Inno's /RESTARTEXITCODE would bypass custom failure codes. Report a
+    prerequisite restart only after all attempted stages actually succeeded. }
+  if (Result = 0) and InstallationCompleted and RuntimeRestartRequired then Result := 3010;
 end;
 
 function InitializeSetup: Boolean;
@@ -437,9 +444,4 @@ begin
     Result := CustomMessage('DirectoryCheckFailed');
     RollbackPayload;
   end;
-end;
-
-function NeedRestart: Boolean;
-begin
-  Result := RuntimeRestartRequired;
 end;

@@ -646,6 +646,14 @@
     "InstallFailedBody": {
       "zh-CN": "安装、完整性检查、注册或启动失败。已尝试恢复原安装。请保留安装日志；恢复未完成时不要继续覆盖安装。",
       "en": "Installation, integrity verification, registration or startup failed. Setup attempted to restore the previous installation. Keep the setup log; do not retry an incomplete recovery."
+    },
+    "InstallRestartTitle": {
+      "zh-CN": "AI-bot 已安装，请重启 Windows",
+      "en": "AI-bot is installed; restart Windows"
+    },
+    "InstallRestartBody": {
+      "zh-CN": "运行时依赖需要重启。请保存工作并自行重启 Windows，然后打开 AI-bot；本次尚未启动托盘。",
+      "en": "A runtime dependency requires a restart. Save your work and restart Windows, then open AI-bot. The tray has not been started yet."
     }
   },
   "macUsageDescriptions": {

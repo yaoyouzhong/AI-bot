@@ -102,3 +102,5 @@ DesktopFailure=.NET setup failed (code %1). Follow the installer prompt and retr
 WebViewFailure=WebView2 setup is incomplete (code %1). Check your connection or organization installation policy, then retry.
 InstallFailedTitle=AI-bot installation did not complete
 InstallFailedBody=Installation, integrity verification, registration or startup failed. Setup attempted to restore the previous installation. Keep the setup log; do not retry an incomplete recovery.
+InstallRestartTitle=AI-bot is installed; restart Windows
+InstallRestartBody=A runtime dependency requires a restart. Save your work and restart Windows, then open AI-bot. The tray has not been started yet.
