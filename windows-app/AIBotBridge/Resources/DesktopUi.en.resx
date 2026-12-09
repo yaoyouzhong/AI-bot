@@ -2263,6 +2263,187 @@ Backup: {1}</value>
   <data xml:space="preserve" name="device_language.unsupported">
     <value>This device has not reported language support.</value>
   </data>
+  <data xml:space="preserve" name="device_status.authenticated_request">
+    <value>Authenticated request received</value>
+  </data>
+  <data xml:space="preserve" name="device_status.authenticated_waiting_data">
+    <value>Device authenticated; waiting for data confirmation</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_auth_failed">
+    <value>Bluetooth authentication failed; check pairing again over USB</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_callback_timeout">
+    <value>Bluetooth system callback timed out; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_connect_failed">
+    <value>Bluetooth connection failed; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_connecting">
+    <value>Connecting to TAB5; if pairing is requested, check and confirm the numbers on both devices</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_control_timeout">
+    <value>Bluetooth control reply timed out; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_data_invalid">
+    <value>Invalid Bluetooth data notification; operation will not be resent</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_data_outside_window">
+    <value>Bluetooth data notification outside the authorized window</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_data_timeout">
+    <value>Bluetooth data window timed out; operation will not be resent</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_disconnected">
+    <value>Bluetooth disconnected; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_enable">
+    <value>Turn on Bluetooth on this Mac</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_mailbox_timeout">
+    <value>Repeated Bluetooth mailbox read timeouts; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_off">
+    <value>Bluetooth off</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_operation_timeout">
+    <value>Bluetooth operation timed out; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_paused">
+    <value>Bluetooth paused during device operation</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_permission">
+    <value>Bluetooth permission denied; allow AI-bot in System Settings</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_preparing">
+    <value>Preparing Bluetooth</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_send_unconfirmed">
+    <value>Bluetooth send unconfirmed; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_disconnected">
+    <value>Bluetooth service disconnected</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_incomplete">
+    <value>Bluetooth services incomplete</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_missing">
+    <value>TAB5 Bluetooth service not found</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_read">
+    <value>Could not read Bluetooth services</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_status_invalid">
+    <value>Invalid Bluetooth status frame</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_status_unavailable">
+    <value>Bluetooth status unavailable</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_unsupported">
+    <value>This Mac does not support Bluetooth Low Energy</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_invalid">
+    <value>Invalid Bluetooth voice notification; operation will not be resent</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_outside_window">
+    <value>Bluetooth voice notification outside the authorized window</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_ready_failed">
+    <value>Bluetooth voice readiness check failed</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_timeout">
+    <value>Bluetooth voice window timed out; operation will not be resent</value>
+  </data>
+  <data xml:space="preserve" name="device_status.busy">
+    <value>Processing</value>
+  </data>
+  <data xml:space="preserve" name="device_status.configuring">
+    <value>Configuration needed</value>
+  </data>
+  <data xml:space="preserve" name="device_status.connection_error">
+    <value>Connection error</value>
+  </data>
+  <data xml:space="preserve" name="device_status.data_confirmed">
+    <value>Data confirmed</value>
+  </data>
+  <data xml:space="preserve" name="device_status.disabled_device">
+    <value>Device disabled</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_confirmation_failed">
+    <value>Bluetooth host ownership confirmation failed; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_confirmed">
+    <value>Host ownership confirmed</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_proof_unavailable">
+    <value>Bluetooth host proof unavailable</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_proof_unconfirmed">
+    <value>Bluetooth host proof unconfirmed; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_read_failed">
+    <value>Could not read host ownership; waiting to reconnect</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_service_unavailable">
+    <value>Bluetooth host ownership service unavailable</value>
+  </data>
+  <data xml:space="preserve" name="device_status.lan_unready">
+    <value>LAN service not ready</value>
+  </data>
+  <data xml:space="preserve" name="device_status.not_connected">
+    <value>Not connected</value>
+  </data>
+  <data xml:space="preserve" name="device_status.offline">
+    <value>Offline</value>
+  </data>
+  <data xml:space="preserve" name="device_status.online">
+    <value>Online</value>
+  </data>
+  <data xml:space="preserve" name="device_status.other_host">
+    <value>Standing by · device controlled by another computer</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_changed">
+    <value>Pairing changed; authenticating again</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_changed_cancel">
+    <value>Pairing changed; previous transfer cancelled</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_check">
+    <value>Connect the device or check pairing details</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_read_failed">
+    <value>Could not read pairing record; check Keychain permissions</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_unconfirmed">
+    <value>
+USB pairing result not confirmed. Pair again.</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_waiting">
+    <value>Pairing complete; waiting for status confirmation</value>
+  </data>
+  <data xml:space="preserve" name="device_status.searching_paired">
+    <value>Searching for paired TAB5</value>
+  </data>
+  <data xml:space="preserve" name="device_status.service_error">
+    <value>Connection service error. Select this device in Service status and choose Reconnect.</value>
+  </data>
+  <data xml:space="preserve" name="device_status.service_stopped">
+    <value>Connection service stopped</value>
+  </data>
+  <data xml:space="preserve" name="device_status.standby">
+    <value>Standby</value>
+  </data>
+  <data xml:space="preserve" name="device_status.unused">
+    <value>Not used</value>
+  </data>
+  <data xml:space="preserve" name="device_status.usb_standby">
+    <value>Authenticated · standing by for USB</value>
+  </data>
+  <data xml:space="preserve" name="device_status.waiting_device">
+    <value>Waiting for device connection</value>
+  </data>
+  <data xml:space="preserve" name="device_status.wifi_unconnected">
+    <value>Not connected to Wi-Fi</value>
+  </data>
   <data xml:space="preserve" name="devices.add_title">
     <value>Add device</value>
   </data>

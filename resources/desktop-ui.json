@@ -9349,6 +9349,246 @@
     "device_language.unconfirmed": {
       "zh-CN": "未确认保存，已尝试回读设备状态；请核对后再选择。",
       "en": "Save was not confirmed. Device state was read back where possible; check before choosing again."
+    },
+    "device_status.waiting_device": {
+      "zh-CN": "等待设备连接",
+      "en": "Waiting for device connection"
+    },
+    "device_status.searching_paired": {
+      "zh-CN": "正在寻找已配对 TAB5",
+      "en": "Searching for paired TAB5"
+    },
+    "device_status.lan_unready": {
+      "zh-CN": "LAN 服务未就绪",
+      "en": "LAN service not ready"
+    },
+    "device_status.authenticated_request": {
+      "zh-CN": "收到已认证请求",
+      "en": "Authenticated request received"
+    },
+    "device_status.data_confirmed": {
+      "zh-CN": "数据已确认",
+      "en": "Data confirmed"
+    },
+    "device_status.not_connected": {
+      "zh-CN": "尚未连接",
+      "en": "Not connected"
+    },
+    "device_status.disabled_device": {
+      "zh-CN": "设备已停用",
+      "en": "Device disabled"
+    },
+    "device_status.ble_off": {
+      "zh-CN": "蓝牙已关闭",
+      "en": "Bluetooth off"
+    },
+    "device_status.ble_paused": {
+      "zh-CN": "蓝牙已暂停，正在操作设备",
+      "en": "Bluetooth paused during device operation"
+    },
+    "device_status.pair_changed": {
+      "zh-CN": "配对已改变，重新认证",
+      "en": "Pairing changed; authenticating again"
+    },
+    "device_status.ble_control_timeout": {
+      "zh-CN": "蓝牙控制回复超时，等待重连",
+      "en": "Bluetooth control reply timed out; waiting to reconnect"
+    },
+    "device_status.ble_voice_timeout": {
+      "zh-CN": "蓝牙语音窗口超时，不重发操作",
+      "en": "Bluetooth voice window timed out; operation will not be resent"
+    },
+    "device_status.ble_data_timeout": {
+      "zh-CN": "蓝牙数据窗口超时，不重发操作",
+      "en": "Bluetooth data window timed out; operation will not be resent"
+    },
+    "device_status.ble_callback_timeout": {
+      "zh-CN": "蓝牙系统回调未返回，等待重连",
+      "en": "Bluetooth system callback timed out; waiting to reconnect"
+    },
+    "device_status.ble_operation_timeout": {
+      "zh-CN": "蓝牙操作超时，等待重连",
+      "en": "Bluetooth operation timed out; waiting to reconnect"
+    },
+    "device_status.usb_standby": {
+      "zh-CN": "已认证 · USB 优先待命",
+      "en": "Authenticated · standing by for USB"
+    },
+    "device_status.ble_permission": {
+      "zh-CN": "蓝牙权限被拒绝，请在系统设置中允许 AI-bot",
+      "en": "Bluetooth permission denied; allow AI-bot in System Settings"
+    },
+    "device_status.ble_enable": {
+      "zh-CN": "请打开 Mac 蓝牙",
+      "en": "Turn on Bluetooth on this Mac"
+    },
+    "device_status.ble_unsupported": {
+      "zh-CN": "这台 Mac 不支持低功耗蓝牙",
+      "en": "This Mac does not support Bluetooth Low Energy"
+    },
+    "device_status.ble_preparing": {
+      "zh-CN": "蓝牙正在准备",
+      "en": "Preparing Bluetooth"
+    },
+    "device_status.ble_connecting": {
+      "zh-CN": "正在连接 TAB5；如出现配对提示，请核对并确认两端数字",
+      "en": "Connecting to TAB5; if pairing is requested, check and confirm the numbers on both devices"
+    },
+    "device_status.ble_connect_failed": {
+      "zh-CN": "蓝牙连接失败，等待重连",
+      "en": "Bluetooth connection failed; waiting to reconnect"
+    },
+    "device_status.ble_disconnected": {
+      "zh-CN": "蓝牙已断开，等待重连",
+      "en": "Bluetooth disconnected; waiting to reconnect"
+    },
+    "device_status.ble_service_missing": {
+      "zh-CN": "未发现 TAB5 蓝牙服务",
+      "en": "TAB5 Bluetooth service not found"
+    },
+    "device_status.ble_service_read": {
+      "zh-CN": "无法读取蓝牙服务",
+      "en": "Could not read Bluetooth services"
+    },
+    "device_status.ble_service_incomplete": {
+      "zh-CN": "蓝牙服务不完整",
+      "en": "Bluetooth services incomplete"
+    },
+    "device_status.other_host": {
+      "zh-CN": "待命 · 设备当前由其他电脑控制",
+      "en": "Standing by · device controlled by another computer"
+    },
+    "device_status.host_read_failed": {
+      "zh-CN": "电脑归属读取失败，等待重连",
+      "en": "Could not read host ownership; waiting to reconnect"
+    },
+    "device_status.authenticated_waiting_data": {
+      "zh-CN": "设备已认证，等待数据确认",
+      "en": "Device authenticated; waiting for data confirmation"
+    },
+    "device_status.ble_auth_failed": {
+      "zh-CN": "蓝牙配对认证失败，请通过 USB 重新核对配对",
+      "en": "Bluetooth authentication failed; check pairing again over USB"
+    },
+    "device_status.host_service_unavailable": {
+      "zh-CN": "蓝牙归属服务不可用",
+      "en": "Bluetooth host ownership service unavailable"
+    },
+    "device_status.host_proof_unconfirmed": {
+      "zh-CN": "蓝牙归属证明未确认，等待重连",
+      "en": "Bluetooth host proof unconfirmed; waiting to reconnect"
+    },
+    "device_status.host_proof_unavailable": {
+      "zh-CN": "蓝牙归属证明不可用",
+      "en": "Bluetooth host proof unavailable"
+    },
+    "device_status.ble_service_disconnected": {
+      "zh-CN": "蓝牙服务已断开",
+      "en": "Bluetooth service disconnected"
+    },
+    "device_status.host_confirmed": {
+      "zh-CN": "电脑归属已确认",
+      "en": "Host ownership confirmed"
+    },
+    "device_status.host_confirmation_failed": {
+      "zh-CN": "蓝牙归属确认失败，等待重连",
+      "en": "Bluetooth host ownership confirmation failed; waiting to reconnect"
+    },
+    "device_status.ble_data_invalid": {
+      "zh-CN": "蓝牙数据通知无效，不重发操作",
+      "en": "Invalid Bluetooth data notification; operation will not be resent"
+    },
+    "device_status.ble_voice_invalid": {
+      "zh-CN": "蓝牙语音通知无效，不重发操作",
+      "en": "Invalid Bluetooth voice notification; operation will not be resent"
+    },
+    "device_status.ble_data_outside_window": {
+      "zh-CN": "蓝牙数据通知不在授权窗口内",
+      "en": "Bluetooth data notification outside the authorized window"
+    },
+    "device_status.ble_voice_outside_window": {
+      "zh-CN": "蓝牙语音通知不在授权窗口内",
+      "en": "Bluetooth voice notification outside the authorized window"
+    },
+    "device_status.pair_changed_cancel": {
+      "zh-CN": "配对已改变，取消旧传输",
+      "en": "Pairing changed; previous transfer cancelled"
+    },
+    "device_status.ble_voice_ready_failed": {
+      "zh-CN": "蓝牙语音就绪检查失败",
+      "en": "Bluetooth voice readiness check failed"
+    },
+    "device_status.ble_status_unavailable": {
+      "zh-CN": "蓝牙状态不可用",
+      "en": "Bluetooth status unavailable"
+    },
+    "device_status.ble_send_unconfirmed": {
+      "zh-CN": "蓝牙发送未确认，等待重连",
+      "en": "Bluetooth send unconfirmed; waiting to reconnect"
+    },
+    "device_status.ble_status_invalid": {
+      "zh-CN": "蓝牙状态帧无效",
+      "en": "Invalid Bluetooth status frame"
+    },
+    "device_status.ble_mailbox_timeout": {
+      "zh-CN": "蓝牙邮箱连续读取超时，等待重连",
+      "en": "Repeated Bluetooth mailbox read timeouts; waiting to reconnect"
+    },
+    "device_status.pair_waiting": {
+      "zh-CN": "配对完成，等待状态确认",
+      "en": "Pairing complete; waiting for status confirmation"
+    },
+    "device_status.pair_read_failed": {
+      "zh-CN": "无法读取配对记录，请检查钥匙串权限",
+      "en": "Could not read pairing record; check Keychain permissions"
+    },
+    "device_status.pair_unconfirmed": {
+      "zh-CN": "\nUSB 配对结果未确认，请重新配对。",
+      "en": "\nUSB pairing result not confirmed. Pair again."
+    },
+    "device_status.online": {
+      "zh-CN": "在线",
+      "en": "Online"
+    },
+    "device_status.offline": {
+      "zh-CN": "离线",
+      "en": "Offline"
+    },
+    "device_status.busy": {
+      "zh-CN": "正在处理",
+      "en": "Processing"
+    },
+    "device_status.configuring": {
+      "zh-CN": "待配置",
+      "en": "Configuration needed"
+    },
+    "device_status.connection_error": {
+      "zh-CN": "连接异常",
+      "en": "Connection error"
+    },
+    "device_status.unused": {
+      "zh-CN": "未使用",
+      "en": "Not used"
+    },
+    "device_status.standby": {
+      "zh-CN": "待命",
+      "en": "Standby"
+    },
+    "device_status.wifi_unconnected": {
+      "zh-CN": "未联网",
+      "en": "Not connected to Wi-Fi"
+    },
+    "device_status.service_stopped": {
+      "zh-CN": "连接服务已停止",
+      "en": "Connection service stopped"
+    },
+    "device_status.pair_check": {
+      "zh-CN": "请连接或检查配对资料",
+      "en": "Connect the device or check pairing details"
+    },
+    "device_status.service_error": {
+      "zh-CN": "连接服务遇到错误，请在服务状态中选择本设备并点击“重新连接”。",
+      "en": "Connection service error. Select this device in Service status and choose Reconnect."
     }
   }
 }

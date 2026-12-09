@@ -2263,6 +2263,187 @@ Claude：{1}</value>
   <data xml:space="preserve" name="device_language.unsupported">
     <value>此设备尚未上报语言支持。</value>
   </data>
+  <data xml:space="preserve" name="device_status.authenticated_request">
+    <value>收到已认证请求</value>
+  </data>
+  <data xml:space="preserve" name="device_status.authenticated_waiting_data">
+    <value>设备已认证，等待数据确认</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_auth_failed">
+    <value>蓝牙配对认证失败，请通过 USB 重新核对配对</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_callback_timeout">
+    <value>蓝牙系统回调未返回，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_connect_failed">
+    <value>蓝牙连接失败，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_connecting">
+    <value>正在连接 TAB5；如出现配对提示，请核对并确认两端数字</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_control_timeout">
+    <value>蓝牙控制回复超时，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_data_invalid">
+    <value>蓝牙数据通知无效，不重发操作</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_data_outside_window">
+    <value>蓝牙数据通知不在授权窗口内</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_data_timeout">
+    <value>蓝牙数据窗口超时，不重发操作</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_disconnected">
+    <value>蓝牙已断开，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_enable">
+    <value>请打开 Mac 蓝牙</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_mailbox_timeout">
+    <value>蓝牙邮箱连续读取超时，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_off">
+    <value>蓝牙已关闭</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_operation_timeout">
+    <value>蓝牙操作超时，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_paused">
+    <value>蓝牙已暂停，正在操作设备</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_permission">
+    <value>蓝牙权限被拒绝，请在系统设置中允许 AI-bot</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_preparing">
+    <value>蓝牙正在准备</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_send_unconfirmed">
+    <value>蓝牙发送未确认，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_disconnected">
+    <value>蓝牙服务已断开</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_incomplete">
+    <value>蓝牙服务不完整</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_missing">
+    <value>未发现 TAB5 蓝牙服务</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_service_read">
+    <value>无法读取蓝牙服务</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_status_invalid">
+    <value>蓝牙状态帧无效</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_status_unavailable">
+    <value>蓝牙状态不可用</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_unsupported">
+    <value>这台 Mac 不支持低功耗蓝牙</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_invalid">
+    <value>蓝牙语音通知无效，不重发操作</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_outside_window">
+    <value>蓝牙语音通知不在授权窗口内</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_ready_failed">
+    <value>蓝牙语音就绪检查失败</value>
+  </data>
+  <data xml:space="preserve" name="device_status.ble_voice_timeout">
+    <value>蓝牙语音窗口超时，不重发操作</value>
+  </data>
+  <data xml:space="preserve" name="device_status.busy">
+    <value>正在处理</value>
+  </data>
+  <data xml:space="preserve" name="device_status.configuring">
+    <value>待配置</value>
+  </data>
+  <data xml:space="preserve" name="device_status.connection_error">
+    <value>连接异常</value>
+  </data>
+  <data xml:space="preserve" name="device_status.data_confirmed">
+    <value>数据已确认</value>
+  </data>
+  <data xml:space="preserve" name="device_status.disabled_device">
+    <value>设备已停用</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_confirmation_failed">
+    <value>蓝牙归属确认失败，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_confirmed">
+    <value>电脑归属已确认</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_proof_unavailable">
+    <value>蓝牙归属证明不可用</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_proof_unconfirmed">
+    <value>蓝牙归属证明未确认，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_read_failed">
+    <value>电脑归属读取失败，等待重连</value>
+  </data>
+  <data xml:space="preserve" name="device_status.host_service_unavailable">
+    <value>蓝牙归属服务不可用</value>
+  </data>
+  <data xml:space="preserve" name="device_status.lan_unready">
+    <value>LAN 服务未就绪</value>
+  </data>
+  <data xml:space="preserve" name="device_status.not_connected">
+    <value>尚未连接</value>
+  </data>
+  <data xml:space="preserve" name="device_status.offline">
+    <value>离线</value>
+  </data>
+  <data xml:space="preserve" name="device_status.online">
+    <value>在线</value>
+  </data>
+  <data xml:space="preserve" name="device_status.other_host">
+    <value>待命 · 设备当前由其他电脑控制</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_changed">
+    <value>配对已改变，重新认证</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_changed_cancel">
+    <value>配对已改变，取消旧传输</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_check">
+    <value>请连接或检查配对资料</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_read_failed">
+    <value>无法读取配对记录，请检查钥匙串权限</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_unconfirmed">
+    <value>
+USB 配对结果未确认，请重新配对。</value>
+  </data>
+  <data xml:space="preserve" name="device_status.pair_waiting">
+    <value>配对完成，等待状态确认</value>
+  </data>
+  <data xml:space="preserve" name="device_status.searching_paired">
+    <value>正在寻找已配对 TAB5</value>
+  </data>
+  <data xml:space="preserve" name="device_status.service_error">
+    <value>连接服务遇到错误，请在服务状态中选择本设备并点击“重新连接”。</value>
+  </data>
+  <data xml:space="preserve" name="device_status.service_stopped">
+    <value>连接服务已停止</value>
+  </data>
+  <data xml:space="preserve" name="device_status.standby">
+    <value>待命</value>
+  </data>
+  <data xml:space="preserve" name="device_status.unused">
+    <value>未使用</value>
+  </data>
+  <data xml:space="preserve" name="device_status.usb_standby">
+    <value>已认证 · USB 优先待命</value>
+  </data>
+  <data xml:space="preserve" name="device_status.waiting_device">
+    <value>等待设备连接</value>
+  </data>
+  <data xml:space="preserve" name="device_status.wifi_unconnected">
+    <value>未联网</value>
+  </data>
   <data xml:space="preserve" name="devices.add_title">
     <value>添加设备</value>
   </data>

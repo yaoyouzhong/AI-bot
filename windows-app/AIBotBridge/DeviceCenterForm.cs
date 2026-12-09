@@ -189,13 +189,13 @@ internal sealed class DeviceCenterForm : Form
     }
     private void RefreshStatus() {
         if(Selected is not { } d)return;var v=_view(d);
-        string state=d.Enabled?v.Status:UiText.Get("devices.disabled_state");if(_state.Text!=state)_state.Text=state;_state.ForeColor=d.Enabled&&v.Online?Color.FromArgb(24,123,72):Color.DimGray;
-        string firmware=UiText.Get("desktop.firmware")+v.Firmware;if(_firmware.Text!=firmware)_firmware.Text=firmware;
+        string state=d.Enabled?DeviceStatusText.Status(v.Status):UiText.Get("devices.disabled_state");if(_state.Text!=state)_state.Text=state;_state.ForeColor=d.Enabled&&v.Online?Color.FromArgb(24,123,72):Color.DimGray;
+        string firmware=UiText.Get("desktop.firmware")+DeviceStatusText.Firmware(v.Firmware);if(_firmware.Text!=firmware)_firmware.Text=firmware;
         bool structured=v.Usb is not null;_transport.Visible=structured;
         string?[] values=[v.Usb,v.Wifi,v.Bluetooth];string[] names=["USB","Wi-Fi",UiText.Get("desktop.bluetooth")];
-        for(int i=0;i<3;i++){var label=_transportLabels[i];string text=names[i]+" · "+(values[i]??UiText.Get("desktop.not_supported"));string shown=d.Kind==HardwareKind.Tab5?(values[i]??UiText.Get("desktop.not_supported")):text;if(d.Kind==HardwareKind.Tab5&&i==1)shown=values[i] switch{"已联网 · 桥接正常"=>UiText.Get("desktop.connected"),"已联网 · 桥接未通"=>UiText.Get("desktop.bridge_unavailable"),"等待设备回报"=>UiText.Get("desktop.waiting_for_status"),_=>shown};if(label.Text!=shown){label.Text=shown;}_transportTips.SetToolTip(label,text);label.AccessibleName=text;label.ForeColor=!d.Enabled?Color.DimGray:values[i] is "已连接" or "已联网 · 桥接正常"?Color.FromArgb(24,123,72):values[i]=="已联网 · 桥接未通"?Color.FromArgb(162,112,25):Color.DimGray;}
+        for(int i=0;i<3;i++){var label=_transportLabels[i];string value=DeviceStatusText.Status(values[i]??UiText.Get("desktop.not_supported"));string text=names[i]+" · "+value;string shown=d.Kind==HardwareKind.Tab5?value:text;if(d.Kind==HardwareKind.Tab5&&i==1)shown=values[i] switch{"已联网 · 桥接正常"=>UiText.Get("desktop.connected"),"已联网 · 桥接未通"=>UiText.Get("desktop.bridge_unavailable"),"等待设备回报"=>UiText.Get("desktop.waiting_for_status"),_=>shown};if(label.Text!=shown){label.Text=shown;}_transportTips.SetToolTip(label,text);label.AccessibleName=text;label.ForeColor=!d.Enabled?Color.DimGray:values[i] is "已连接" or "已联网 · 桥接正常"?Color.FromArgb(24,123,72):values[i]=="已联网 · 桥接未通"?Color.FromArgb(162,112,25):Color.DimGray;}
         _transportLabels[2].Visible=d.Kind==HardwareKind.Tab5;FitTransports();
-        _connection.Visible=!structured;string connection=v.Connection;if(_connection.Text!=connection)_connection.Text=connection;
+        _connection.Visible=!structured;string connection=DeviceStatusText.Status(v.Connection);if(_connection.Text!=connection)_connection.Text=connection;
         foreach(var (button,action) in _actions)button.Enabled=DeviceCapabilities.Allows(d,action)&&(!DeviceCapabilities.RequiresOnline(action)||v.Online);
         foreach(var item in _manage.Items.OfType<ToolStripMenuItem>().Where(i=>i.Tag is string))item.Enabled=DeviceCapabilities.Allows(d,(string)item.Tag!)&&(!DeviceCapabilities.RequiresOnline((string)item.Tag!)||v.Online);
     }

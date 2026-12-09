@@ -335,12 +335,12 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
             button.isEnabled = !busy && (kind.map { registry?.enabled($0) ?? true } ?? true)
         }
         let status = service.connectionStatus
-        deviceState.stringValue = (registry?.device("tab5")?.enabled == false ? UiText.get("devices.disabled_state") : status.device) + UiText.get("devices.firmware_suffix") + status.firmware + status.confirmation
+        deviceState.stringValue = (registry?.device("tab5")?.enabled == false ? UiText.get("devices.disabled_state") : MacDeviceStatusText.status(status.device)) + UiText.get("devices.firmware_suffix") + MacDeviceStatusText.firmware(status.reportedFirmware) + MacDeviceStatusText.status(status.confirmation)
         let usbSummary = status.usb.hasPrefix("USB 未确认") || status.usb.hasPrefix("USB 操作未确认")
             ? UiText.get("desktop.disconnected_waiting_to_reconnect") : status.usb.replacingOccurrences(of: "USB ", with: "")
         for (index, text) in [usbSummary, status.wifi, status.bluetooth].enumerated() {
-            transports[index].stringValue = text
-            transports[index].toolTip = [status.usb, status.wifi, status.bluetooth][index]
+            transports[index].stringValue = MacDeviceStatusText.status(text)
+            transports[index].toolTip = MacDeviceStatusText.status([status.usb, status.wifi, status.bluetooth][index])
         }
         smallScreenState.stringValue = registry?.device("esp8266")?.enabled == false ? UiText.get("devices.disabled_state") : smallScreenStatus()
         dataNote.stringValue = dataStatus()

@@ -1,5 +1,9 @@
 import AppKit
 import MacKeychainSupport
+if CommandLine.arguments.count==3,CommandLine.arguments[1]=="--self-test-device-status-ui" {
+    do { try MainActor.assumeIsolated { try MacDeviceStatusUiValidation.run(URL(fileURLWithPath:CommandLine.arguments[2],isDirectory:true)) };exit(0) }
+    catch { fputs("Device status UI verification failed: \(error)\n",stderr);exit(1) }
+}
 if CommandLine.arguments.dropFirst().first == "--self-test-ui-resources" {
     let requireApp = Array(CommandLine.arguments.dropFirst()) == ["--self-test-ui-resources", "--require-app-bundle"]
     guard CommandLine.arguments.count == 2 || requireApp else { exit(2) }
