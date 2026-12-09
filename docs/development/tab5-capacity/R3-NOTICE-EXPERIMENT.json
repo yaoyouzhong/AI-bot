@@ -1,0 +1,380 @@
+{
+  "kind": "R3 isolated audio prototype, not qualified",
+  "r2Bytes": 6914832,
+  "r3Bytes": 6794384,
+  "newSavedBytes": 120448,
+  "audio": {
+    "reply_notice": {
+      "originalBytes": 76872,
+      "packedBytes": 36378,
+      "savedBytes": 40494,
+      "originalSha256": "51543d528f906319cca99982197ebb5708a696175a3570498ddd11cfddc0c513",
+      "packedSha256": "10654bfed68bcc6cd1ad2a271522d15b02671be86ebcfcb5f87e307c5e78a270"
+    },
+    "claude_notice": {
+      "originalBytes": 84488,
+      "packedBytes": 35731,
+      "savedBytes": 48757,
+      "originalSha256": "0b2aa1bc16d5a8c76c3e79b6c3deec80447b6ddcae6d91a4dfca8044297b75d6",
+      "packedSha256": "6a91ac889708672aab2abd250f6f8b2325a95737996d42b18c392582bb27eda5"
+    },
+    "health_notice": {
+      "originalBytes": 64000,
+      "packedBytes": 32400,
+      "savedBytes": 31600,
+      "originalSha256": "7a1baadc9c2ba63787ab39dd81a15a23ef11bb0489d0d8cdbae120ec6ebc3d8b",
+      "packedSha256": "7a79f01edad2ca71678eab2432ff1747eaeeafd4859865839f89fb31ab6f78c5"
+    }
+  },
+  "nativeLogs": [
+    "NOTICE_DELTA_OK samples=38436 packed=36378 blocks=24200 hostMeanUs=1.746 hostMaxUs=672.587 allTruncationsRejected=36378",
+    "NOTICE_DELTA_OK samples=42244 packed=35731 blocks=26600 hostMeanUs=1.630 hostMaxUs=1540.452 allTruncationsRejected=35731",
+    "NOTICE_DELTA_OK samples=32000 packed=32400 blocks=20000 hostMeanUs=1.781 hostMaxUs=312.812 allTruncationsRejected=32400"
+  ],
+  "sections": {
+    "r2": {
+      ".rtc.text": {
+        "bytes": 104,
+        "address": 1343258648
+      },
+      ".rtc.force_fast": {
+        "bytes": 28,
+        "address": 1343258752
+      },
+      ".rtc.data": {
+        "bytes": 16,
+        "address": 1343258780
+      },
+      ".rtc_noinit": {
+        "bytes": 716,
+        "address": 1343258796
+      },
+      ".rtc.force_slow": {
+        "bytes": 0,
+        "address": 1343259512
+      },
+      ".rtc_reserved": {
+        "bytes": 24,
+        "address": 1343258624
+      },
+      ".tcm.text": {
+        "bytes": 44,
+        "address": 806354944
+      },
+      ".tcm.data": {
+        "bytes": 60,
+        "address": 806354988
+      },
+      ".iram0.text": {
+        "bytes": 94860,
+        "address": 1341128704
+      },
+      ".iram0.text_end": {
+        "bytes": 116,
+        "address": 1341223564
+      },
+      ".iram0.data": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".iram0.bss": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".dram0.data": {
+        "bytes": 47817,
+        "address": 1341223680
+      },
+      ".dram1.data": {
+        "bytes": 0,
+        "address": 1341390848
+      },
+      ".noinit": {
+        "bytes": 3,
+        "address": 1341271497
+      },
+      ".flash.text": {
+        "bytes": 1910880,
+        "address": 1207959584
+      },
+      ".flash_rodata_dummy": {
+        "bytes": 1966080,
+        "address": 1207959584
+      },
+      ".flash.appdesc": {
+        "bytes": 256,
+        "address": 1209925664
+      },
+      ".flash.rodata": {
+        "bytes": 4860488,
+        "address": 1209925920
+      },
+      ".flash.init_array": {
+        "bytes": 256,
+        "address": 1214786408
+      },
+      ".eh_frame_hdr": {
+        "bytes": 0,
+        "address": 1214786664
+      },
+      ".eh_frame": {
+        "bytes": 0,
+        "address": 1214786664
+      },
+      ".flash.tdata": {
+        "bytes": 24,
+        "address": 1214786664
+      },
+      ".ext_ram.dummy": {
+        "bytes": 54144,
+        "address": 1214786688
+      },
+      ".dram0.bss": {
+        "bytes": 33400,
+        "address": 1341271504
+      },
+      ".dram1.bss": {
+        "bytes": 104236,
+        "address": 1341390848
+      },
+      ".dram0.heap_start_low": {
+        "bytes": 8,
+        "address": 1341304904
+      },
+      ".dram1.heap_start_high": {
+        "bytes": 4,
+        "address": 1341495084
+      },
+      ".debug_aranges": {
+        "bytes": 116088,
+        "address": 0
+      },
+      ".debug_info": {
+        "bytes": 9787306,
+        "address": 0
+      },
+      ".debug_abbrev": {
+        "bytes": 808542,
+        "address": 0
+      },
+      ".debug_line": {
+        "bytes": 7136054,
+        "address": 0
+      },
+      ".debug_frame": {
+        "bytes": 582560,
+        "address": 0
+      },
+      ".debug_str": {
+        "bytes": 1171477,
+        "address": 0
+      },
+      ".debug_loc": {
+        "bytes": 4725896,
+        "address": 0
+      },
+      ".debug_ranges": {
+        "bytes": 759616,
+        "address": 0
+      },
+      ".debug_line_str": {
+        "bytes": 16142,
+        "address": 0
+      },
+      ".debug_loclists": {
+        "bytes": 97754,
+        "address": 0
+      },
+      ".debug_rnglists": {
+        "bytes": 4196,
+        "address": 0
+      },
+      ".comment": {
+        "bytes": 94,
+        "address": 0
+      },
+      ".riscv.attributes": {
+        "bytes": 112,
+        "address": 0
+      }
+    },
+    "r3": {
+      ".rtc.text": {
+        "bytes": 104,
+        "address": 1343258648
+      },
+      ".rtc.force_fast": {
+        "bytes": 28,
+        "address": 1343258752
+      },
+      ".rtc.data": {
+        "bytes": 16,
+        "address": 1343258780
+      },
+      ".rtc_noinit": {
+        "bytes": 716,
+        "address": 1343258796
+      },
+      ".rtc.force_slow": {
+        "bytes": 0,
+        "address": 1343259512
+      },
+      ".rtc_reserved": {
+        "bytes": 24,
+        "address": 1343258624
+      },
+      ".tcm.text": {
+        "bytes": 44,
+        "address": 806354944
+      },
+      ".tcm.data": {
+        "bytes": 60,
+        "address": 806354988
+      },
+      ".iram0.text": {
+        "bytes": 94860,
+        "address": 1341128704
+      },
+      ".iram0.text_end": {
+        "bytes": 116,
+        "address": 1341223564
+      },
+      ".iram0.data": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".iram0.bss": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".dram0.data": {
+        "bytes": 47817,
+        "address": 1341223680
+      },
+      ".dram1.data": {
+        "bytes": 0,
+        "address": 1341390848
+      },
+      ".noinit": {
+        "bytes": 3,
+        "address": 1341271497
+      },
+      ".flash.text": {
+        "bytes": 1911264,
+        "address": 1207959584
+      },
+      ".flash_rodata_dummy": {
+        "bytes": 1966080,
+        "address": 1207959584
+      },
+      ".flash.appdesc": {
+        "bytes": 256,
+        "address": 1209925664
+      },
+      ".flash.rodata": {
+        "bytes": 4739656,
+        "address": 1209925920
+      },
+      ".flash.init_array": {
+        "bytes": 256,
+        "address": 1214665576
+      },
+      ".eh_frame_hdr": {
+        "bytes": 0,
+        "address": 1214665832
+      },
+      ".eh_frame": {
+        "bytes": 0,
+        "address": 1214665832
+      },
+      ".flash.tdata": {
+        "bytes": 24,
+        "address": 1214665832
+      },
+      ".ext_ram.dummy": {
+        "bytes": 43904,
+        "address": 1214665856
+      },
+      ".dram0.bss": {
+        "bytes": 33400,
+        "address": 1341271504
+      },
+      ".dram1.bss": {
+        "bytes": 104236,
+        "address": 1341390848
+      },
+      ".dram0.heap_start_low": {
+        "bytes": 8,
+        "address": 1341304904
+      },
+      ".dram1.heap_start_high": {
+        "bytes": 4,
+        "address": 1341495084
+      },
+      ".debug_aranges": {
+        "bytes": 116088,
+        "address": 0
+      },
+      ".debug_info": {
+        "bytes": 9787811,
+        "address": 0
+      },
+      ".debug_abbrev": {
+        "bytes": 808542,
+        "address": 0
+      },
+      ".debug_line": {
+        "bytes": 7173325,
+        "address": 0
+      },
+      ".debug_frame": {
+        "bytes": 582512,
+        "address": 0
+      },
+      ".debug_str": {
+        "bytes": 1176595,
+        "address": 0
+      },
+      ".debug_loc": {
+        "bytes": 4726750,
+        "address": 0
+      },
+      ".debug_ranges": {
+        "bytes": 759856,
+        "address": 0
+      },
+      ".debug_line_str": {
+        "bytes": 16142,
+        "address": 0
+      },
+      ".debug_loclists": {
+        "bytes": 97754,
+        "address": 0
+      },
+      ".debug_rnglists": {
+        "bytes": 4196,
+        "address": 0
+      },
+      ".comment": {
+        "bytes": 94,
+        "address": 0
+      },
+      ".riscv.attributes": {
+        "bytes": 112,
+        "address": 0
+      }
+    }
+  },
+  "artifactSha256": {
+    "aibot_tab5.bin": "926321b95072a195647d9c0d1d74a16ca5fbf2508a3689685c83e3ac30f7a4dc",
+    "aibot_tab5.elf": "4493243c45b0ea447495b0e3a5c8b81a2c8c5a12b8dde4681df85a1ea4bec458",
+    "aibot_tab5.map": "d69bc1c45c2ef7d635c34dc4a13f74b64a6a823b978fd4ae61c701e2805a2f15"
+  },
+  "hardwareAudioAndStackVerified": false,
+  "adopted": false,
+  "tlsAlignmentPaddingAddedInFlashBytes": 16,
+  "tlsPaddingBytes": 24,
+  "replyChimeTargetStackFrameBytes": 1440,
+  "targetSafetyChecksPassed": true,
+  "remainingAdditionalOneMiBGoalBytes": 823296
+}

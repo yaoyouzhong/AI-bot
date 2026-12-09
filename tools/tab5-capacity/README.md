@@ -59,3 +59,37 @@ cc -std=c11 -O2 -g -Wall -Wextra -Werror -Wno-unused-parameter \
 ```
 
 Reuse the original native preview entry with `TAB5_CLAUDE_COMPANION_ONLY=1`; for the focused Codex comparison, generate a host-only alternative preview entry in its own CMake directory with `python tools/tab5-capacity/prepare-preview.py <source> <new-cmake-directory>`, build it with the existing LVGL/IDF options and run `TAB5_CAPACITY_CODEX_ONLY=1`. It does not change original source files and the generated translation unit is excluded from the package inventory. Refer to [R2 handoff](../../docs/development/tab5-capacity/R2-HANDOFF.md) for measured size, TLS stack alignment compensation and device checks. [1 MiB feasibility](../../docs/development/tab5-capacity/FEASIBILITY.md) is a separate plan, not an implementation.
+
+## 329-R3 local audio capacity candidate (R2 + lossless notices)
+
+The original R2 and isolated R3 experiment remain unchanged. Use the exact
+R2 source inventory and generate the actual audio implementation:
+
+```sh
+python tools/tab5-capacity/experiments/prepare-notice-experiment.py <r2> <r3>
+tools/tab5-capacity/build-linux.sh <r3>/source <idf> <idf-tools>
+python tools/tab5-capacity/experiments/verify-r3-build.py <r2> <r3> <result.json> \
+  --frozen-experiment <previous-r3-tree> --toolchain-prefix <toolchain-bin>/riscv32-esp-elf-
+python tools/tab5-capacity/experiments/test-notice-playback.py --r2 <r2> --r3 <r3> --output <test-dir>
+# CI uses source + assets from the tracked 327 archive, identical in these
+# exact files to R2, and the same production transform.
+python tools/tab5-capacity/experiments/test-notice-playback.py
+```
+
+The host playback regression executes the extracted exact production functions,
+not a rewritten playback model. It compares all PCM output blocks and mock
+control events under queue arrival, volume changes, modeled codec failures,
+and normal playback. It does not measure P4 hardware PCM underflow or queue
+latency. The original exhaustive decoder truncation result is still applicable
+because the exact decoder and asset bytes are unchanged.
+
+`verify-ota-candidate.py` takes the actual candidate BIN with matching
+structured notes sidecar, the generated `source` directory and a fresh
+output directory, plus `--dotnet` and `--idf`. It exercises the production
+Windows image parser and compressed OTA stream encoder and production device
+stream source (native zlib shim only).
+
+`freeze-r3-candidate.py --help` describes the isolated non-release freeze
+step after committing the generator. It never overwrites `latest`, writes
+a device, or changes the registered public version. Device acceptance is a
+separate gate; see the R3 handoff.

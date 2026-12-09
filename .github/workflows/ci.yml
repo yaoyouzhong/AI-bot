@@ -97,6 +97,7 @@ jobs:
           python scripts/test_artifact_names.py
           python scripts/test_desktop_ui_resources.py
           python scripts/test_desktop_package_ui.py
+          python tools/tab5-capacity/experiments/test-notice-playback.py
 
   windows:
     needs: changes
