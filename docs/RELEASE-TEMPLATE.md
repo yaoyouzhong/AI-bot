@@ -1,6 +1,8 @@
 # Release 说明模板 / Release notes template
 
-每次产品发布在 Releases 里只有一条 `AI-bot vX.Y.Z`。组件实际版本写在正文，标题省略内部候选代号。图库单独使用 `AI-bot Gallery YYYY.N`。内部交接保留 Draft 状态。
+每次产品发布在 Releases 里只有一条产品总页。标题尽量简短，使用「版本号 + 主要变化关键词」，便于仓库主页右侧 Releases 栏显示，例如 `v1.0.53 双语·Mac内存修复`；不要堆砌完整句子或内部候选代号。组件实际版本写在正文，历史 `AI-bot vX.Y.Z` 标题继续兼容。图库单独使用 `AI-bot Gallery YYYY.N`。内部交接保留 Draft 状态。
+
+Keep the product title short: version number followed by the main user-facing changes, so it fits the repository's Releases sidebar. Preserve the exact version; historical `AI-bot vX.Y.Z` titles remain compatible. Set the reviewed title with `gh release edit <product-tag> --title '<short title>'`; promotion retries preserve a compatible descriptive title rather than renaming it. This changes only release metadata, not packages or source tags.
 
 TAB5 固件的更新标题使用公开简称，例如「TAB5 固件 325」。在下载行同时标明完整镜像版本，例如「TAB5 固件 325（镜像版本 `0.2.325-ui`）」，便于核对附件。镜像版本、附件文件名和组件标签均保留完整版本。桌面桥接使用 Windows 和 Mac 实际发布的完整版本。
 

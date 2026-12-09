@@ -1,7 +1,7 @@
 """Product release identity, independent numbering, and scoped notes."""
 import unittest
 
-from product_release import historical_product_title, next_product_version, plan_identity, render_product
+from product_release import historical_product_title, next_product_version, plan_identity, render_product, valid_product_title
 
 
 def component(kind, version, tag, candidate_id, names):
@@ -12,6 +12,17 @@ def component(kind, version, tag, candidate_id, names):
 
 
 class ProductReleaseTests(unittest.TestCase):
+    def test_descriptive_titles_keep_the_exact_product_version(self):
+        for title in ('AI-bot v1.0.53', 'v1.0.53', 'v1.0.53 双语·Mac内存修复',
+                      'AI-bot v1.0.53｜中英文界面支持与 Mac 内存泄漏修复'):
+            with self.subTest(title=title):
+                self.assertTrue(valid_product_title(title, 'v1.0.53'))
+        for title in ('v1.0.530 双语', 'v1.0.52 双语', 'AI-bot v1.0.53x',
+                      'v1.0.53｜', 'v1.0.53 ', ' v1.0.53 双语',
+                      'v1.0.53 双语\nother', 'v1.0.53 双语\u2028other', None):
+            with self.subTest(title=title):
+                self.assertFalse(valid_product_title(title, 'v1.0.53'))
+
     def test_product_sequence_ignores_independent_component_tags(self):
         self.assertEqual(next_product_version(['v0.6.35', 'bridge-v0.6.35', 'tab5-v0.2.324-ui']), '1.0.44')
         self.assertEqual(next_product_version(['v0.6.35', 'v1.0.44', 'esp8266-v0.9.0']), '1.0.45')
