@@ -19,9 +19,9 @@ internal sealed class DeviceCenterForm : Form
     private readonly ListBox _list=new(){Dock=DockStyle.Fill,DisplayMember="Name",IntegralHeight=false,BorderStyle=BorderStyle.None,DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=36};
     private readonly TableLayoutPanel _deviceLayout=new(){Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=Padding.Empty};
     private readonly TableLayoutPanel _deviceSidebar=new(){Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new Padding(8),BackColor=Color.FromArgb(243,246,249),Margin=new Padding(0,0,12,0)};
-    private readonly FlowLayoutPanel _detail=Column();
+    private readonly FlowLayoutPanel _detail=Column(measuredCards:true);
     private readonly FlowLayoutPanel _accounts=Column();
-    private readonly FlowLayoutPanel _bridge=Column();
+    private readonly FlowLayoutPanel _bridge=Column(measuredCards:true);
     private readonly FlowLayoutPanel _legacy=Column();
     private readonly Label _state=new(){AutoSize=true};
     private readonly Label _firmware=new(){AutoSize=true,ForeColor=Color.DimGray};
@@ -246,9 +246,18 @@ internal sealed class DeviceCenterForm : Form
         "flash"=>UiText.Get("desktop.select_firmware_and_install"), "pet-gallery"=>UiText.Get("desktop.browse_companion_assets"), "appearance"=>UiText.Get("desktop.choose_animations_and_companions"), _=>""
     };
     private static void Clear(Control panel){foreach(Control c in panel.Controls.Cast<Control>().ToArray())c.Dispose();panel.Controls.Clear();}
-    private static FlowLayoutPanel Column(){
+    private static FlowLayoutPanel Column(bool measuredCards=false){
         var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(4),Margin=Padding.Empty,BackColor=Color.White};
-        SettingsWindow.FitFlow(panel);
+        SettingsWindow.FitFlow(panel,measuredCards?width=>{
+            int height=panel.Padding.Vertical;
+            foreach(Control child in panel.Controls)if(child.Visible) {
+                int available=Math.Max(80,width-child.Margin.Horizontal);
+                height+=child.Margin.Vertical+(child.Tag is Func<int,int> measure?measure(available):child.AutoSize?child.GetPreferredSize(new(available,0)).Height:child.Height);
+            }
+            // Use the no-scroll viewport, not a transient horizontal scrollbar's
+            // smaller ClientSize, while evaluating the full-width candidate.
+            return height<=panel.Height;
+        }:null);
         // FitFlow constrains each child after the viewport changes. Recompute
         // FlowLayout's cached scroll extent from those final child bounds.
         panel.SizeChanged+=(_,_)=>{if(panel.IsHandleCreated&&!panel.IsDisposed)panel.BeginInvoke((Action)(()=>{if(!panel.IsDisposed)panel.PerformLayout();}));};
@@ -257,7 +266,8 @@ internal sealed class DeviceCenterForm : Form
     private void Heading(Control parent,string text,float size=14)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,Font=new Font(Font.FontFamily,size,FontStyle.Bold),Margin=new Padding(0,4,0,10)});
     private static void Note(Control parent,string text)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,12)});
     private static TableLayoutPanel ActionGrid(Control parent,bool compact=false,bool wrapDetails=false) {
-        var grid=new TableLayoutPanel{Name="device-actions",AutoSize=!wrapDetails,ColumnCount=2,Margin=new Padding(0,4,0,0),Tag=wrapDetails};
+        var grid=new TableLayoutPanel{Name="device-actions",AutoSize=!wrapDetails,ColumnCount=2,Margin=new Padding(0,4,0,0)};
+        if(wrapDetails)grid.Tag=(Func<int,int>)(width=>MeasureCardGrid(grid.Controls.OfType<DeviceActionButton>().ToArray(),width).Height);
         bool arranging=false;
         void Arrange() {
             if(arranging||grid.IsDisposed||grid.Controls.Count==0)return;
@@ -267,27 +277,22 @@ internal sealed class DeviceCenterForm : Form
                 int gap=Math.Max(6,grid.Font.Height/3);
                 int minimum=cards.Max(c=>c.PreferredCardWidth)+gap;
                 int columns=cards.Length>=6&&grid.ClientSize.Width>=minimum*3?3:2;
-                if(wrapDetails) {
-                    columns=Enumerable.Range(1,Math.Min(3,cards.Length))
-                        .Where(n=>n==1||cards.All(c=>c.PreferredTitleWidth<=CardWidth(n)&&c.DescriptionHeight(CardWidth(n))<=Math.Max(c.Font.Height,TextRenderer.MeasureText("Ag",c.Font).Height)*2))
-                        .OrderBy(n=>RowHeights(n).Sum()+gap*((cards.Length+n-1)/n-1)).ThenByDescending(n=>n).First();
-                }
+                var plan=wrapDetails?MeasureCardGrid(cards,grid.ClientSize.Width):null;
+                if(plan is not null)columns=plan.Columns;
                 grid.ColumnCount=columns+(compact?1:0);grid.RowCount=(cards.Length+columns-1)/columns;
                 grid.ColumnStyles.Clear();grid.RowStyles.Clear();
                 int compactWidth=Math.Min(grid.ClientSize.Width/columns,minimum+grid.Font.Height*2);
                 for(int i=0;i<columns;i++)grid.ColumnStyles.Add(compact
                     ?new(SizeType.Absolute,compactWidth):new(SizeType.Percent,100f/columns));
                 if(compact)grid.ColumnStyles.Add(new(SizeType.Percent,100));
-                int[]? heights=wrapDetails?RowHeights(columns):null;
+                int[]? heights=plan?.Rows;
                 for(int i=0;i<grid.RowCount;i++)grid.RowStyles.Add(heights is null?new(SizeType.AutoSize):new(SizeType.Absolute,heights[i]+(i<grid.RowCount-1?gap:0)));
                 for(int i=0;i<cards.Length;i++) {
                     cards[i].Margin=new Padding(i%columns==0?0:gap/2,0,i%columns==columns-1?0:gap-gap/2,wrapDetails&&i/columns==grid.RowCount-1?0:gap);
                     cards[i].Height=wrapDetails?heights![i/columns]:cards[i].PreferredCardHeight;
                     grid.SetCellPosition(cards[i],new(i%columns,i/columns));
                 }
-                if(heights is not null)grid.Height=heights.Sum()+gap*(grid.RowCount-1);
-                int CardWidth(int count)=>Math.Max(1,grid.ClientSize.Width/count-(count>1?gap:0));
-                int[] RowHeights(int count)=>Enumerable.Range(0,(cards.Length+count-1)/count).Select(row=>cards.Skip(row*count).Take(count).Max(c=>c.PreferredHeightForWidth(CardWidth(count)))).ToArray();
+                if(plan is not null)grid.Height=plan.Height;
             }finally{grid.ResumeLayout(true);arranging=false;}
         }
         grid.SizeChanged+=(_,_)=>Arrange();grid.FontChanged+=(_,_)=>Arrange();grid.ControlAdded+=(_,e)=>{if(e.Control is {} control){control.TextChanged+=(_,_)=>Arrange();control.FontChanged+=(_,_)=>Arrange();}Arrange();};
@@ -308,9 +313,21 @@ internal sealed class DeviceCenterForm : Form
         }
         parent.Controls.Add(grid);return grid;
     }
+    private sealed record CardGridPlan(int Columns,int Gap,int[] Rows) {
+        internal int Height=>Rows.Sum()+Gap*Math.Max(0,Rows.Length-1);
+    }
+    private static CardGridPlan MeasureCardGrid(DeviceActionButton[] cards,int width) {
+        if(cards.Length==0)return new(1,0,[]);
+        int gap=Math.Max(6,cards[0].Font.Height/3);
+        int CardWidth(int count)=>Math.Max(1,width/count-(count>1?gap:0));
+        int[] Rows(int count)=>Enumerable.Range(0,(cards.Length+count-1)/count).Select(row=>cards.Skip(row*count).Take(count).Max(c=>c.PreferredHeightForWidth(CardWidth(count)))).ToArray();
+        return Enumerable.Range(1,Math.Min(3,cards.Length))
+            .Where(n=>n==1||cards.All(c=>c.PreferredTitleWidth<=CardWidth(n)&&c.DescriptionHeight(CardWidth(n))<=Math.Max(c.Font.Height,TextRenderer.MeasureText("Ag",c.Font).Height)*2))
+            .Select(n=>new CardGridPlan(n,gap,Rows(n))).OrderBy(p=>p.Height).ThenByDescending(p=>p.Columns).First();
+    }
     private static DeviceActionButton Card(TableLayoutPanel grid,string title,string description,Action action) {
         int index=grid.Controls.Count;
-        var card=new DeviceActionButton(title,description){Dock=DockStyle.Fill,TabIndex=index,WrapDescription=grid.Tag is true};
+        var card=new DeviceActionButton(title,description){Dock=DockStyle.Fill,TabIndex=index,WrapDescription=grid.Tag is Func<int,int>};
         card.Click+=(_,_)=>action();grid.Controls.Add(card);return card;
     }
     internal static FlowLayoutPanel Row()=>new(){AutoSize=true,WrapContents=true,Margin=new Padding(0,4,0,8)};

@@ -168,6 +168,13 @@ internal static class BridgeSettingsLayoutSelfTest
                     Check(!viewport.VerticalScroll.Visible,state+" native168 idle field requires vertical scrolling");
                 }
                 foreach(var card in cards)Check(card.ContentFits,state+" field truncates card title or wrapped description: "+card.Text);
+                // Independent budget from the supplied native receipt: non-grid
+                // content plus bottom padding = 276px, viewport = 561px. Its
+                // matching font metrics must fit using the real no-gutter width.
+                if(cards[0].Font.Height==29&&cards.Single(c=>c.Text==UiText.Get("desktop.software_and_firmware")).PreferredCardWidth==425&&language=="en") {
+                    var grid=(TableLayoutPanel)cards[0].Parent!;
+                    Check(grid.Tag is Func<int,int> measure&&measure(1116)+276<=561,"Wrapped grid exceeds supplied native168 receipt height budget");
+                }
             }
             async Task ResizeClient(Size target) {
                 var actual=NativeClientSize(form);var outer=new Size(target.Width+form.Width-actual.Width,target.Height+form.Height-actual.Height);

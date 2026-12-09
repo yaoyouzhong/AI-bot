@@ -14,6 +14,13 @@ do not add an inter-row gap after the final row. This allows three readable
 columns where that is actually more compact, without forcing them or clipping
 descriptions. Keep fonts, colors, actions and the account grid unchanged.
 
+The old shared fitter also reserved a scrollbar gutter even when it was not
+needed. That loses 30px at native 168 DPI and can make a second description wrap,
+keeping the page stuck in its scrolling layout. Only these measured card pages
+evaluate the complete no-scroll width first. They use it only when the measured
+whole document fits the no-scroll height; otherwise they retain the gutter and
+vertical scrolling. Other callers keep the original fitter behavior.
+
 Device pages may need vertical scrolling for nine actions. Their scroll extent
 must include the complete last measured row, including after resize or language
 switching. Small windows keep scrolling. Verify full card text bounds and final
