@@ -5,7 +5,7 @@ enum MacDeviceAscii {
     private struct Glyph { let width: Int;let bits: [UInt8] }
     private struct Face { let height: Int;let glyphs: [Glyph] }
     private static let fonts: [Int:Face] = {
-        guard let url=Bundle.module.url(forResource:"DeviceDisplayAscii",withExtension:"json"),
+        guard let url=MacAppResources.bundle.url(forResource:"DeviceDisplayAscii",withExtension:"json"),
               let bytes=try? Data(contentsOf:url),let root=try? JSONSerialization.jsonObject(with:bytes) as? [String:Any],
               let tables=root["fonts"] as? [String:[String:Any]] else { preconditionFailure("Device ASCII font missing") }
         var result: [Int:Face]=[:]

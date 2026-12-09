@@ -4,8 +4,10 @@ import CryptoKit
 enum MacUiResourceValidation {
     // No AppDelegate or preferences. --require-app-bundle rejects a build-directory fallback.
     static func run(requireApp: Bool) throws {
-        let packaged = Bundle.main.bundleURL.pathExtension == "app"
+        let packaged = MacAppResources.isPackagedApp(.main)
         if requireApp && !packaged { throw MacTab5LocalError.invalid("Run the executable inside the accepted .app bundle.") }
+        // Validate before a static UI table can evaluate SwiftPM's fatal accessor.
+        _ = try MacAppResources.resolve { Bundle.module }
         let actual = UiText.resourceBundleURL.standardizedFileURL
         if packaged {
             guard let root = Bundle.main.resourceURL,
@@ -22,6 +24,7 @@ enum MacUiResourceValidation {
               UiText.get("common.save", language: "zh-CN") == "保存",
               UiText.get("nav.device_center", language: "en") == "Device Center"
         else { throw MacTab5LocalError.invalid("Explicit native language resource lookup failed.") }
+        guard MacDeviceAscii.width("ABC", 1) > 0 else { throw MacTab5LocalError.invalid("Packaged preview font lookup failed.") }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let result: [String: Any] = ["result":"DESKTOP_UI_APP_RESOURCES_OK", "packagedApp":packaged, "bundle":"AIBotBridge_AIBotBridge.bundle", "englishEntries":entries.count, "englishStringsSHA256":digest]
         print(String(data: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), encoding: .utf8)!)

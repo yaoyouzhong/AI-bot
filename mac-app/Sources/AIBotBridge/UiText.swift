@@ -2,7 +2,7 @@ import Foundation
 
 /// Only explicit app-owned UI text is localized. Arguments are opaque content.
 enum UiText {
-    static var resourceBundleURL: URL { Bundle.module.bundleURL }
+    static var resourceBundleURL: URL { MacAppResources.bundle.bundleURL }
     static let settingKey = "ui_language"
     private static let lock = NSLock()
     private static var selected = "zh-CN"
@@ -36,7 +36,7 @@ enum UiText {
         var result: [String: [String: String]] = [:]
         // SwiftPM normalizes localization directory casing. Read the chosen native
         // table directly so the host's preferred languages cannot change our fallback.
-        guard let root = Bundle.module.resourceURL,
+        guard let root = MacAppResources.bundle.resourceURL,
               let directories = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return result }
         for (id, directory) in [("zh-CN", "zh-Hans"), ("en", "en")] {
             if let folder = directories.first(where: { $0.lastPathComponent.caseInsensitiveCompare(directory + ".lproj") == .orderedSame }),
