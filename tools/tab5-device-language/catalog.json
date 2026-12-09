@@ -830,43 +830,43 @@
   {
     "id": 138,
     "zh": "星期日",
-    "en": "Sunday",
+    "en": "Sun",
     "ownership": "device-ui"
   },
   {
     "id": 139,
     "zh": "星期一",
-    "en": "Monday",
+    "en": "Mon",
     "ownership": "device-ui"
   },
   {
     "id": 140,
     "zh": "星期二",
-    "en": "Tuesday",
+    "en": "Tue",
     "ownership": "device-ui"
   },
   {
     "id": 141,
     "zh": "星期三",
-    "en": "Wednesday",
+    "en": "Wed",
     "ownership": "device-ui"
   },
   {
     "id": 142,
     "zh": "星期四",
-    "en": "Thursday",
+    "en": "Thu",
     "ownership": "device-ui"
   },
   {
     "id": 143,
     "zh": "星期五",
-    "en": "Friday",
+    "en": "Fri",
     "ownership": "device-ui"
   },
   {
     "id": 144,
     "zh": "星期六",
-    "en": "Saturday",
+    "en": "Sat",
     "ownership": "device-ui"
   },
   {
@@ -2102,7 +2102,7 @@
   {
     "id": 350,
     "zh": "当前版本",
-    "en": "Current version",
+    "en": "Version",
     "ownership": "device-ui"
   },
   {
@@ -2960,19 +2960,19 @@
   {
     "id": 493,
     "zh": "惊蛰",
-    "en": "Insects Awaken",
+    "en": "Insects Wake",
     "ownership": "device-ui"
   },
   {
     "id": 494,
     "zh": "春分",
-    "en": "Spring Equinox",
+    "en": "Spring Eq.",
     "ownership": "device-ui"
   },
   {
     "id": 495,
     "zh": "清明",
-    "en": "Clear and Bright",
+    "en": "Clear/Bright",
     "ownership": "device-ui"
   },
   {
@@ -2984,7 +2984,7 @@
   {
     "id": 497,
     "zh": "立夏",
-    "en": "Start of Summer",
+    "en": "Summer starts",
     "ownership": "device-ui"
   },
   {
@@ -3002,7 +3002,7 @@
   {
     "id": 500,
     "zh": "夏至",
-    "en": "Summer Solstice",
+    "en": "Summer Sol.",
     "ownership": "device-ui"
   },
   {
@@ -3020,7 +3020,7 @@
   {
     "id": 503,
     "zh": "立秋",
-    "en": "Start of Autumn",
+    "en": "Autumn starts",
     "ownership": "device-ui"
   },
   {
@@ -3038,7 +3038,7 @@
   {
     "id": 506,
     "zh": "秋分",
-    "en": "Autumn Equinox",
+    "en": "Autumn Eq.",
     "ownership": "device-ui"
   },
   {
@@ -4202,13 +4202,13 @@
   {
     "id": 700,
     "zh": "温度",
-    "en": "Temperature",
+    "en": "Temp.",
     "ownership": "device-ui"
   },
   {
     "id": 701,
     "zh": "湿度",
-    "en": "Humidity",
+    "en": "Humid.",
     "ownership": "device-ui"
   },
   {
@@ -5240,7 +5240,7 @@
   {
     "id": 873,
     "zh": "Codex 直达",
-    "en": "Codex quick access",
+    "en": "Codex access",
     "ownership": "device-ui"
   },
   {
@@ -6620,13 +6620,13 @@
   {
     "id": 1103,
     "zh": "等你确认",
-    "en": "Awaiting approval",
+    "en": "Approval",
     "ownership": "device-ui"
   },
   {
     "id": 1104,
     "zh": "等你回答",
-    "en": "Awaiting answer",
+    "en": "Answer needed",
     "ownership": "device-ui"
   },
   {
@@ -6650,13 +6650,31 @@
   {
     "id": 1108,
     "zh": "Codex 未运行",
-    "en": "Codex not running",
+    "en": "Not running",
     "ownership": "device-ui"
   },
   {
     "id": 1109,
     "zh": "状态未知",
-    "en": "Status unknown",
+    "en": "Unknown",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1110,
+    "zh": "原生终端",
+    "en": "Terminal",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1111,
+    "zh": "多端打开",
+    "en": "Multiple apps",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1112,
+    "zh": "后台会话",
+    "en": "Background",
     "ownership": "device-ui"
   }
 ]

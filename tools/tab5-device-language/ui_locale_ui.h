@@ -67,6 +67,7 @@ static const lv_font_t *locale_fitted_font(lv_obj_t *object,const lv_font_t *fon
     if(!parent||!lv_obj_check_type(parent,&lv_button_class))return font;
     int width=lv_obj_get_width(parent)-lv_obj_get_style_pad_left(parent,0)-lv_obj_get_style_pad_right(parent,0);
     if(lv_obj_get_style_align(object,0)==LV_ALIGN_LEFT_MID)width-=LV_MAX(0,lv_obj_get_x(object));
+    int own=lv_obj_get_style_width(object,0);if(own>0&&own<width)width=own;
     if(width<=0)return font;
     const lv_font_t *choices[]={font,&tab5_font_30,&tab5_font_24,&tab5_font_20,&tab5_font_18,&tab5_font_14};
     for(unsigned i=0;i<sizeof(choices)/sizeof(choices[0]);i++) {
