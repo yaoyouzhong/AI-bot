@@ -42,14 +42,33 @@ def command(args):
     return [executable(), *args]
 
 
-def run_cli(args, *, cwd=None, check=True, timeout=None):
+def _cli_environment(http_secret_name=None):
+    env = {**os.environ, 'GH_PROMPT_DISABLED': '1', 'GH_PAGER': 'cat'}
+    selected = http_secret_name if http_secret_name is not None else env.get('AIBOT_GITHUB_HTTP_SECRET_NAME')
+    if selected is not None:
+        # Explicit opt-in to a Cloud HTTP network-secret binding. The platform
+        # gives this process a placeholder and substitutes the real credential
+        # at the allowed HTTPS destination. Never inspect or persist its value.
+        if selected != 'AIBOT_GITHUB_RELEASE_TOKEN':
+            raise ValueError('Unsupported GitHub HTTP secret name')
+        if selected not in env:
+            raise ValueError('Selected GitHub HTTP secret binding is unavailable')
+        if env.get('GH_HOST', 'github.com').lower() != 'github.com':
+            raise ValueError('The release HTTP secret profile requires github.com')
+        # Scope selection to this CLI child, preserving the parent's identity,
+        # proxy, CA trust, guard variables and the original network binding.
+        env['GH_TOKEN'] = env[selected]
+    return env
+
+
+def run_cli(args, *, cwd=None, check=True, timeout=None, http_secret_name=None):
     options = {}
     if os.name == 'nt':
         startup = subprocess.STARTUPINFO()
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startup.wShowWindow = subprocess.SW_HIDE
         options = {'creationflags': subprocess.CREATE_NO_WINDOW, 'startupinfo': startup}
-    env = {**os.environ, 'GH_PROMPT_DISABLED': '1', 'GH_PAGER': 'cat'}
+    env = _cli_environment(http_secret_name)
     return subprocess.run(command(args), cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True,
                           check=check, timeout=timeout, env=env, **options)
 
