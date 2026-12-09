@@ -78,6 +78,13 @@ def main():
                 saved_webview = None
             winreg.SetValueEx(key, 'pv', 0, winreg.REG_SZ, '1.0.0.0')
         try:
+            probe = work / 'compiler-probe.ps1'
+            probe.write_text('''$ErrorActionPreference='Stop'
+Write-Output ('INSTALLER_CSC_PROBE language='+$ExecutionContext.SessionState.LanguageMode)
+Add-Type -TypeDefinition 'public static class InstallerCompilerProbe {public static int Value(){return 1;}}'
+if ([InstallerCompilerProbe]::Value() -ne 1) {throw 'Compiler probe failed'}
+''')
+            run(['powershell', '-NoProfile', '-File', probe])
             run(['powershell', '-NoProfile', '-File', ROOT / 'windows-app/installer/prepare_machine_directory.ps1'])
             old = {}
             for name in ['AIBotBridge.exe', 'AIBotBridge.dll', 'AIBotBridge.deps.json', 'AIBotBridge.runtimeconfig.json', 'LICENSE', 'runtimes/unix/lib/net8.0/retired.dll']:

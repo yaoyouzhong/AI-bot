@@ -297,4 +297,4 @@ try {
         Write-Output 'INSTALLER_TRANSACTION_COMMITTED'
     }
     exit 0
-} catch { Write-Error ('INSTALLER_TRANSACTION_FAILED mode=' + $Mode + ' error=' + $_.Exception.Message) -ErrorAction Continue; exit 1 }
+} catch { Write-Error ('INSTALLER_TRANSACTION_FAILED mode=' + $Mode + ' error=' + $_.Exception.ToString()) -ErrorAction Continue; exit 1 }
