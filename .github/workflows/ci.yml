@@ -121,6 +121,7 @@ jobs:
         shell: pwsh
         run: python scripts/test_installer_upgrade.py
       - name: Validate installer language resources without installation
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: python scripts/test_installer_language.py --output "$env:RUNNER_TEMP/installer-language"
       - name: Validate fresh-profile pages and fixture regressions

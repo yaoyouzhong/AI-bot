@@ -118,6 +118,7 @@ begin
   WizardForm.CancelButton.Visible := False;
   WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish);
   WizardForm.YesRadio.Visible := False; WizardForm.NoRadio.Visible := False;
+  WizardForm.FinishedLabel.Height := WizardForm.FinishedPage.Height - WizardForm.FinishedLabel.Top - ScaleY(16);
   WizardForm.FinishedHeadingLabel.Caption := Title; WizardForm.FinishedLabel.Caption := Body;
   CheckLabel(WizardForm.FinishedHeadingLabel,Name + '.title');CheckLabel(WizardForm.FinishedLabel,Name + '.body');
   Capture(Name);

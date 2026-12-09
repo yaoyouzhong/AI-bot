@@ -156,6 +156,7 @@ public static class InstallerLocks {
             [uint32]$needed=0; [uint32]$count=0; [uint32]$reasons=0
             $code = [InstallerLocks]::RmGetList($session,[ref]$needed,[ref]$count,[IntPtr]::Zero,[ref]$reasons)
             if ($code -notin 0,234) { throw "Cannot inspect file holders: $code" }
+            $holdersReleased = ($code -eq 0 -and $needed -eq 0)
             if ($needed -gt 4096) { throw 'Too many payload holders' }
             if ($needed -gt 0) {
                 $owners = New-Object InstallerProcessInfo[] $needed
@@ -164,8 +165,23 @@ public static class InstallerLocks {
                 if ($ownerCode -notin 0,234) { throw "Cannot read file holders: $ownerCode" }
                 $holders = (@($owners | ForEach-Object { 'pid=' + $_.Process.Id + ',status=' + $_.Status + ',name=' + $_.Application }) -join '; ')
                 if ($holders -ne $lastHolders) { Write-Output ('INSTALLER_PAYLOAD_HOLDERS ' + $holders); $lastHolders=$holders }
+                # RM retains stopped-process history in the session. Confirm
+                # PID + creation time against the kernel; never wait forever on
+                # an exited holder or mistake a reused PID for that holder.
+                $holdersReleased = ($ownerCode -eq 0)
+                foreach ($owner in $owners | Select-Object -First $capacity) {
+                    $process=$null
+                    try {
+                        $process=[Diagnostics.Process]::GetProcessById($owner.Process.Id)
+                        $created=([int64]$owner.Process.Started.dwHighDateTime -shl 32) -bor ([int64]$owner.Process.Started.dwLowDateTime -band [int64]4294967295)
+                        if (!$process.HasExited -and $process.StartTime.ToFileTimeUtc() -eq $created) { $holdersReleased=$false }
+                    } catch [ArgumentException] { } # No such process.
+                    catch [InvalidOperationException] { } # Already exited.
+                    catch [ComponentModel.Win32Exception] { $holdersReleased=$false }
+                    finally { if ($process) { $process.Dispose() } }
+                }
             }
-            if ($code -eq 0 -and $needed -eq 0) {
+            if ($holdersReleased) {
                 $released = $true
                 foreach ($path in $Paths) {
                     try { $stream = [IO.File]::Open($path,'Open','Read','None'); $stream.Dispose() }

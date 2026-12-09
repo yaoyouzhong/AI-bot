@@ -196,6 +196,8 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = DependencyPage.ID then DependencyPage.MsgLabel.Caption := DependencyStatus;
+  if CurPageID = wpFinished then
+    WizardForm.FinishedLabel.Height := WizardForm.FinishedPage.Height - WizardForm.FinishedLabel.Top - ScaleY(16);
   if (CurPageID = wpFinished) and (InstallationExitCode <> 0) and not UnlockSetupIncomplete then begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallFailedTitle');
     WizardForm.FinishedLabel.Caption := CustomMessage('InstallFailedBody');
