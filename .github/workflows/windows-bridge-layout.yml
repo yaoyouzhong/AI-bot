@@ -37,6 +37,7 @@ jobs:
           git rev-parse HEAD | Set-Content artifacts/bridge-settings-layout/SOURCE_SHA.txt
           dotnet --info | Out-File artifacts/bridge-settings-layout/environment.txt
       - name: Build Windows bridge
+        id: build
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
       - name: Validate read-only status entry point
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
@@ -45,10 +46,12 @@ jobs:
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-status-ui artifacts/bridge-settings-layout/status-ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/status.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate only English field delta and Chinese preservation
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-bridge-settings-english-field artifacts/bridge-settings-layout/english-ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/layout.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain unsigned development build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           dotnet publish windows-app/AIBotBridge/AIBotBridge.csproj -c Release --no-restore --self-contained false -o artifacts/unified-native/windows-publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
