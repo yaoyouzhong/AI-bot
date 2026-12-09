@@ -173,6 +173,10 @@ jobs:
       - name: Build macOS bridge
         working-directory: mac-app
         run: swift build -c release
+      - name: Validate release executable inside a standard unsigned app
+        run: |
+          bin=$(swift build --package-path mac-app -c release --show-bin-path)
+          python3 tools/unified-language/probe_standard_macos_app.py "$bin" "$RUNNER_TEMP/standard-app-resources"
       - name: Validate native macOS UI language switch
         run: |
           mac-app/.build/release/AIBotBridge --self-test-ui-resources
@@ -198,6 +202,7 @@ jobs:
             ${{ runner.temp }}/permission-purpose-resources/*receipt.json
             ${{ runner.temp }}/permission-purpose-resources/*lookup.json
             ${{ runner.temp }}/permission-purpose-resources/*.log
+            ${{ runner.temp }}/standard-app-resources/RESOURCE-PROBE.json
           retention-days: 7
 
   firmware:
