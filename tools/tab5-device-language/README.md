@@ -1,6 +1,6 @@
 # TAB5 independent display language / 设备独立显示语言
 
-Experimental overlay from the exact 327-R2 full source archive, producing the R3 field-fix candidate. The independently reviewable dependency is c5e3d4a (lossless font and pinyin recompression). Desktop/ESP code stays at the already tested 3b04764 ancestor; this overlay changes no bridge or wire protocol code.
+Experimental overlay from the exact 327-R2 full source archive, producing the R4 field-fix candidate. The independently reviewable dependency is c5e3d4a (lossless font and pinyin recompression). Desktop/ESP code stays at the already tested 3b04764 ancestor; this overlay changes no bridge or wire protocol code.
 
 ## Reproduce
 
@@ -14,7 +14,7 @@ python tools/tab5-device-language/verify-native.py /tmp/tab5-language-source/sou
 
 Build the actual board image with the unchanged archived build workflow and the pinned IDF/toolchain documented in the handoff. Keep the existing partitions and all features. After building, use `verify-artifact.py SOURCE BIN OUTPUT_JSON --build-source BUILD_SOURCE` against a fresh full source tree. The tool rejects an actual image with less than 65,536 B free, unexpected non-UI source/asset/protocol changes, changed raw font/dictionary data or source/build input mismatches.
 
-The generated source includes `ui_locale.c`, headers and English zlib data; original Chinese remains in flash as the allocation/decode fallback. `catalog.json` contains 1,113 slots: 1,093 device UI resources and 20 original-content exceptions. The original-content entries are never substituted into the source. Formats are validated before generation. The explicit site table and normalized review patch make ownership reviewable; user buffers are never translated by their contents.
+The generated source includes `ui_locale.c`, headers and English zlib data; original Chinese remains in flash as the allocation/decode fallback. `catalog.json` contains 1,128 slots: 1,108 device UI resources and 20 original-content exceptions. The original-content entries are never substituted into the source. Formats are validated before generation. The explicit site table and normalized review patch make ownership reviewable; user buffers are never translated by their contents.
 
 ## Offscreen renderer
 
@@ -40,3 +40,7 @@ TAB5_VECTOR_FONT_RAW=/path/to/unchanged-vector-font.raw TAB5_PREVIEW_INSTALLED_V
 ```
 
 The probe uses the real UI widgets, all 24 solar terms, the year-boundary holiday marks, known and custom session source labels, completed Storage counters, and the complete installed version. It preserves the original JSON, preferences and control-command count. It tests rendering with native LVGL and cannot establish panel appearance, device performance or OTA/reboot behavior.
+
+## R4 remaining field issues
+
+R3 physical passes are retained. Run only `TAB5_REMAINING_ONLY=1` with the same renderer/font environment to verify the uniform English sidebar, one-line Project, owned Completed receipt and standard OTA progress projections. The native probe sets only isolated preview flags; it never starts a real or simulated OTA transport. See [R4 handoff](../../docs/development/tab5-device-language/R4-HANDOFF.md), including the unresolved historical settings preservation receipt.

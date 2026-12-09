@@ -160,7 +160,7 @@ bool ui_display_language_save(int language){if(preview_language_save_fail||langu
  change(preview,'int main(void) {','#include "ui_locale_probe.h"\nint main(void) {')
  change(preview,'    lv_init(); ui_start();','    if(getenv("TAB5_LANGUAGE_BOOT_EN"))preview_display_language=1;\n    lv_init(); ui_start();\n    if(getenv("TAB5_LANGUAGE_ONLY")){locale_probe();return 0;}\n    if(getenv("TAB5_LANGUAGE_BOOT_EN")){locale_cold_probe();return 0;}')
  # Field acceptance: bounded English labels and owned bridge status projections.
- change(main/'build_revision.h','AIBOT_INTERNAL_REVISION=R2','AIBOT_INTERNAL_REVISION=R3')
+ change(main/'build_revision.h','AIBOT_INTERNAL_REVISION=R2','AIBOT_INTERNAL_REVISION=R4')
  change(main/'ui_quick_console.h','lv_obj_t *quick_heading=label(quick_layer,UI_L(873),94,21,260,false);','lv_obj_t *quick_heading=label(quick_layer,UI_L(873),94,21,260,false);\n    lv_obj_set_height(quick_heading,39);lv_label_set_long_mode(quick_heading,LV_LABEL_LONG_CLIP);')
  source_ui=main/'ui_session_source.h'
  change(source_ui,'    return s;\n}', '    cJSON *source=item(task,"source");\n    const char *id=text(source,"id"),*kind=text(source,"kind");\n    if(!strcmp(id,"unknown")&&!strcmp(kind,"unknown")&&!strcmp(s,"来源未知"))return UI_L(1014);\n    if(!strcmp(id,"claude.terminal")&&!strcmp(kind,"terminal")&&!strcmp(s,"原生终端"))return UI_L(1110);\n    if(!strcmp(id,"multiple")&&!strcmp(kind,"unknown")&&!strcmp(s,"多端打开"))return UI_L(1111);\n    if(!strcmp(id,"claude.background")&&!strcmp(kind,"harness")&&!strcmp(s,"后台会话"))return UI_L(1112);\n    return s;\n}')
@@ -184,10 +184,20 @@ bool ui_display_language_save(int language){if(preview_language_save_fail||langu
  change(ui,'gallery_storage_status(storage,sizeof(storage));','gallery_storage_status_language(storage,sizeof(storage),ui_locale_english());')
  preview_gallery=main/'ui_gallery_saver.h';needle='static gallery_guide preview_guide;'
  change(preview_gallery,needle,'static bool preview_gallery_storage_complete;\nvoid gallery_storage_status_language(char *out,size_t size,bool english){if(preview_gallery_storage_complete){snprintf(out,size,english?"Saved · Paintings %u · Calligraphy %u":"保存完成 · 名画 %u · 书法 %u",366u,366u);}else gallery_storage_status(out,size); }\n'+needle)
+ # R4 only projects owned receipt/status text; OTA worker/control code stays byte-identical.
+ change(ui,'ui_locale_state locale;ui_locale_ui_state locale_ui;','ui_locale_state locale;ui_locale_ui_state locale_ui;char ota_translation[160];')
+ change(ui,'ui_text(codex_receipt,task_running?"":receipt->valuestring);','ui_text(codex_receipt,task_running?"":locale_receipt(receipt->valuestring));')
+ change(ui,'ui_text(codex_reply_status,receipt->valuestring);','ui_text(codex_reply_status,locale_receipt(receipt->valuestring));')
+ change(ui,'ui_text(codex_reply_status,text(codex_inline_reply,"receipt"));','ui_text(codex_reply_status,locale_receipt(text(codex_inline_reply,"receipt")));')
+ change(ui,'bool running=strstr(lv_label_get_text(status_labels[i]),"运行")!=NULL;','bool running=locale_has_resource(status_labels[i],292)||strstr(lv_label_get_text(status_labels[i]),"运行")!=NULL;')
+ change(ui,'ota_update_completed()||verifying_now)ui_text(ota_progress,status);','ota_update_completed()||verifying_now)ui_text(ota_progress,locale_ota_status(status,ui_voice_work->ota_translation,sizeof(ui_voice_work->ota_translation)));')
+ change(ui,'ui_text_fmt(ota_progress,UI_L(227),status,percent);','ui_text_fmt(ota_progress,UI_L(227),locale_ota_status(status,ui_voice_work->ota_translation,sizeof(ui_voice_work->ota_translation)),percent);')
+ change(ui,'ota_feedback_set(status);','ota_feedback_set(locale_ota_status(status,ui_voice_work->ota_translation,sizeof(ui_voice_work->ota_translation)));')
+ change(ui,'?"":ota_state);','?"":locale_ota_status(ota_state,ui_voice_work->ota_translation,sizeof(ui_voice_work->ota_translation)));')
  # Extra probe is selected alone: no broad suite or device traffic.
  shutil.copyfile(tools/'ui_field_probe.h',main.parent.parent/'tests/ui-preview/ui_field_probe.h')
  change(preview,'#include "ui_locale_probe.h"','#include "ui_locale_probe.h"\n#include "ui_field_probe.h"')
- change(preview,'    if(getenv("TAB5_LANGUAGE_ONLY"))','    if(getenv("TAB5_FIELD_ONLY")){locale_field_probe();return 0;}\n    if(getenv("TAB5_LANGUAGE_ONLY"))')
+ change(preview,'    if(getenv("TAB5_LANGUAGE_ONLY"))','    if(getenv("TAB5_REMAINING_ONLY")){locale_remaining_probe();return 0;}\n    if(getenv("TAB5_FIELD_ONLY")){locale_field_probe();return 0;}\n    if(getenv("TAB5_LANGUAGE_ONLY"))')
  return manifest
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('source',type=Path);a=p.parse_args();print(json.dumps(apply(a.source),indent=2))

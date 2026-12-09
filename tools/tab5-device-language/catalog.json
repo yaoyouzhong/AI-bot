@@ -6676,5 +6676,95 @@
     "zh": "后台会话",
     "en": "Background",
     "ownership": "device-ui"
+  },
+  {
+    "id": 1113,
+    "zh": "正在准备备用分区",
+    "en": "Preparing spare slot",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1114,
+    "zh": "已接收镜像",
+    "en": "Received",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1115,
+    "zh": " 秒",
+    "en": " s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1116,
+    "zh": "下载完成",
+    "en": "Download complete",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1117,
+    "zh": "正在写入",
+    "en": "Writing",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1118,
+    "zh": "正在准备备用固件分区",
+    "en": "Preparing spare slot",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1119,
+    "zh": "等待接收固件",
+    "en": "Waiting for firmware",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1120,
+    "zh": " · 传输",
+    "en": " · Transfer",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1121,
+    "zh": "连接中断，等待重连",
+    "en": "Reconnecting",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1122,
+    "zh": "重试",
+    "en": "Retry",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1123,
+    "zh": "3 秒后自动重启",
+    "en": "Restarting in 3 s",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1124,
+    "zh": "升级完成，请手动重启 TAB5",
+    "en": "Update complete; restart TAB5",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1125,
+    "zh": "正在重启…",
+    "en": "Restarting…",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1126,
+    "zh": "正在准备固件更新",
+    "en": "Preparing update",
+    "ownership": "device-ui"
+  },
+  {
+    "id": 1127,
+    "zh": "已接收",
+    "en": "Received",
+    "ownership": "device-ui"
   }
 ]
