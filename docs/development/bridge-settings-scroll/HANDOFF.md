@@ -26,3 +26,8 @@ dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.c
 集成 `30235a1` 的 Windows Release 构建零警告/零错误，status通过；定向夹具100%正常/长错误/最小滚动/恢复均通过，中文合成175%在“正常窗口无需滚动”处失败。下载的PNG实际分别为1044×699和1044×788，但WinForms客户区缓存声称1180×660和2065×1155，175%真实容器只有925×616。故不能把该图视为1180×660逻辑客户区的缩放结果，也不能据此扩大生产修复。
 
 夹具现在显式将顶级离屏窗MaximumSize设为固定1180×660逻辑客户区与其原生边框对应的外尺寸，覆盖CI小桌面的默认Win32 MaxTrackSize限制；通过GetClientRect验证实际原生客户区精确等于目标后，继续原有无滚动/可达性断言。正常逻辑目标未放大、无滚动断言未放宽、生产代码未再改。JSON新增nativeClient/outer/workArea，避免把缓存尺寸当成真实容器。此修正仍待Windows定向CI实际运行核实。
+
+
+第二轮 `939a1a6` 原生几何预检仍失败：请求1180×660，GetClientRect仅1028×660、外窗1044×699。撤除无效MaximumSize属性方案。查明[.NET8 Form.SetBoundsCore](https://github.com/dotnet/winforms/blob/v8.0.0/src/System.Windows.Forms/src/System/Windows/Forms/Form.cs#L4690)在发出原生尺寸请求前直接按SystemInformation.MaxWindowTrackSize限制窗口，因此仅改属性或仅覆写原生消息均不足。
+
+最新夹具为该测试创建的HWND附加NativeWindow：在原WinForms消息处理之后将WM_GETMINMAXINFO的maxSize/maxTrackSize设为原固定逻辑目标对应的外尺寸，再直接对该HWND调用SetWindowPos，跳过托管SetBoundsCore的屏幕限制。真实DeviceCenterForm仍接收原WM_SIZE、执行原Layout与所有控件事件；最小外尺寸仍取原MinimumSize，客户区继续GetClientRect精确验证。范围仅夹具，无全局显示变更、生产子类、生产尺寸放宽或无滚动断言变更。等待本次原生定向运行，不把静态实现记为通过。

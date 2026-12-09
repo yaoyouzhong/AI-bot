@@ -18,6 +18,7 @@ internal static class BridgeSettingsLayoutSelfTest
                 var store=new DeviceRegistryStore(Path.Combine(directory,$"layout-{language}-{scale:0.00}-devices.json"));store.Migrate(null,false,false);
                 using var form=new DeviceCenterForm(store,_=>new(false,"离线","",""),(_,_)=>actions++,(_,_)=>{actions++;return Task.CompletedTask;},()=>actions++,_=>actions++,_=>enabled,_=>{writes++;return Task.FromException(new IOException(diagnostic+diagnostic));});
                 form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();form.ShowPage("bridge-settings");await Settle();
+                using var geometry=new OffscreenGeometry(form);
                 // Model font and geometry together. DeviceDpi remains separately recorded;
                 // this is a synthetic stress test, not a claim about the monitor's DPI.
                 if(scale!=1) {
@@ -47,7 +48,8 @@ internal static class BridgeSettingsLayoutSelfTest
                 Check(ReferenceEquals(startup,form.Controls.Find("startup-setting",true).Single())&&ReferenceEquals(feedback,form.Controls.Find("startup-feedback",true).Single()),"Language switch replaced the startup control");
                 Check(feedback.Visible&&feedback.Text.Contains(diagnostic),"Language switch lost the original error detail");
                 UiText.Apply(language);await Settle();
-                form.Size=form.MinimumSize;await Settle();
+                geometry.Resize(form.MinimumSize);await Settle();
+                Check(form.Size==form.MinimumSize,"Native minimum outer size does not match the original minimum");
                 viewport.ScrollControlIntoView(feedback);await Settle();Capture("minimum-error");CheckFeedback();
                 Check(VisibleIn(viewport,feedback),"Minimum settings cannot scroll to the complete error receipt");
                 viewport.ScrollControlIntoView(about);await Settle();Capture("minimum-about");
@@ -66,13 +68,12 @@ internal static class BridgeSettingsLayoutSelfTest
 
                 async Task SetNormalSize() {
                     var target=new Size((int)(1180*scale),(int)(660*scale));
-                    // A CI desktop can be smaller than the offscreen target. Without an
-                    // explicit maximum, Win32 clamps a top-level window to MaxTrackSize
-                    // while WinForms can retain the requested (larger) ClientSize cache.
-                    // Preserve the exact logical target, not that clamped viewport.
+                    // Form.SetBoundsCore itself clamps to SystemInformation.MaxWindowTrackSize,
+                    // before WM_GETMINMAXINFO. Resize only this fixture's HWND directly;
+                    // its normal WM_SIZE/layout route updates the real controls.
                     var actual=NativeClientSize(form);var chrome=new Size(form.Width-actual.Width,form.Height-actual.Height);
-                    form.MaximumSize=new(target.Width+chrome.Width,target.Height+chrome.Height);
-                    form.ClientSize=target;await Settle();
+                    var outer=new Size(target.Width+chrome.Width,target.Height+chrome.Height);
+                    geometry.MaximumOuter=outer;geometry.Resize(outer);await Settle();
                     Check(NativeClientSize(form)==target,$"Offscreen native client does not match requested logical geometry: requested {target}, actual {NativeClientSize(form)}, outer {form.Size}");
                 }
                 void CheckFeedback() {
@@ -88,6 +89,32 @@ internal static class BridgeSettingsLayoutSelfTest
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
         Console.WriteLine("BRIDGE_SETTINGS_LAYOUT_OK bilingual idle collapse; long error wrapping; minimum error/About scroll; restored normal no scroll; same controls; zero business actions; synthetic scale labeled");
     }
+    // This adapter is created only by the isolated test. It never subclasses a
+    // production Form or changes global display metrics, limits or settings.
+    private sealed class OffscreenGeometry : NativeWindow,IDisposable
+    {
+        internal Size MaximumOuter {get;set;}
+        internal OffscreenGeometry(Form form){AssignHandle(form.Handle);}
+        internal void Resize(Size outer) {
+            if(!SetWindowPos(Handle,IntPtr.Zero,0,0,outer.Width,outer.Height,0x0002|0x0004|0x0010))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+        protected override void WndProc(ref Message message) {
+            base.WndProc(ref message);
+            if(message.Msg==0x0024&&!MaximumOuter.IsEmpty) {
+                var limits=Marshal.PtrToStructure<MinMaxInfo>(message.LParam);
+                limits.MaxSize=new(MaximumOuter.Width,MaximumOuter.Height);
+                limits.MaxTrackSize=limits.MaxSize;
+                Marshal.StructureToPtr(limits,message.LParam,false);
+                message.Result=IntPtr.Zero;
+            }
+        }
+        public void Dispose(){if(Handle!=IntPtr.Zero)ReleaseHandle();}
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo {public Point Reserved,MaxSize,MaxPosition,MinTrackSize,MaxTrackSize;}
+    [DllImport("user32.dll",SetLastError=true)]
+    private static extern bool SetWindowPos(IntPtr window,IntPtr insertAfter,int x,int y,int width,int height,uint flags);
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect {public int Left,Top,Right,Bottom;}
     [DllImport("user32.dll",SetLastError=true)]
