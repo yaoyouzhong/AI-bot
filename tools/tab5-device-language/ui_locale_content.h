@@ -1,4 +1,8 @@
 #pragma once
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+#endif
 // Derived display projections only. Snapshot fields, provider values, IDs and
 // original names remain untouched and continue to drive icons and controls.
 static const char *locale_companion_label(codex_companion_state state) {
@@ -40,3 +44,38 @@ static void locale_clock_calendar(int year,int month,int day,const char **lunar,
     if(next_day>=0){snprintf(term_text,term_size,"%s · %d days",next,next_day-serial);*term=term_text;}
     else *term=UI_L(585);
 }
+
+// Only owned bridge receipts and OTA worker status use these projections.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize ("Os")
+#endif
+static const char *locale_receipt(const char *raw) {
+    const uint16_t ids[]={1106,292,884};
+    for(unsigned i=0;i<sizeof(ids)/sizeof(ids[0]);i++)if(!strcmp(raw,ui_locale_language_text(ids[i],0)))return UI_L(ids[i]);
+    return raw;
+}
+static const char *locale_ota_status(const char *raw,char *out,size_t size) {
+    if(!ui_locale_english()||!size)return raw;
+    const uint16_t ids[]={1123,1124,1125,1118,1113,1119,1126,1114,1116,1117,228,1120,1121,1122,1127,1115};
+    size_t used=0;
+    while(*raw&&used+1<size) {
+        const char *value=raw;size_t take=1,skip=1;
+        for(unsigned i=0;i<sizeof(ids)/sizeof(ids[0]);i++) {
+            const char *zh=ui_locale_language_text(ids[i],0);size_t length=strlen(zh);
+            if(!strncmp(raw,zh,length)){value=UI_L(ids[i]);take=strlen(value);skip=length;break;}
+        }
+        // Preserve complete UTF-8 characters for any unrecognized status text.
+        if(value==raw){unsigned char lead=(unsigned char)*raw;take=skip=lead<0x80?1:(lead&0xe0)==0xc0?2:(lead&0xf0)==0xe0?3:4;if(strlen(raw)<take)take=skip=1;}
+        if(take>=size-used)break;
+        memcpy(out+used,value,take);used+=take;raw+=skip;
+    }
+    out[used]=0;return out;
+}
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif

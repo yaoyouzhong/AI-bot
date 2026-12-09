@@ -46,5 +46,8 @@
   "firmware/main/ui_weather.h": "e0491fdc4eca46f1c5e62ac7da1a9e429a2a3109000f79ef690d8f30d5a37dec",
   "tests/ui-preview/CMakeLists.txt": "2e6e0d86e54729a8c8c8cc7669ef9e5c61326d7ed130e8433d036fe6d91cda80",
   "tests/ui-preview/preview.c": "c7c0f9de3379745b58a5b633a9be1bc2e9ffe2c88932869ba0b7bd1054b83f6d",
-  "tests/ui-preview/ui_preview_stubs.h": "0f5053766d72b6601293bdd1bfabf2eced60dd4125a335dec038d03ac23b9088"
+  "tests/ui-preview/ui_preview_stubs.h": "0f5053766d72b6601293bdd1bfabf2eced60dd4125a335dec038d03ac23b9088",
+  "firmware/main/gallery_remote.c": "a5b07f06c280cc8debddfbfdb77c3253b6b05d658b94787a0bfd083b93e5bad9",
+  "firmware/main/gallery_remote.h": "c5f0e1b547c06efd2fb3d3b7ae8a0039011afde347e0445213c76c4b5e40ec51",
+  "firmware/main/build_revision.h": "a87da3b66c5b5c5edbd9d368fbd289aeeaf20b85a8614c9f5ee66f3e7db61db6"
 }
