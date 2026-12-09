@@ -136,6 +136,7 @@ Get-ChildItem -LiteralPath $Root -Force -Recurse | ForEach-Object {$acl=$_.GetAc
                 assert (completed.returncode != 0 if expected is None else completed.returncode == expected), (label, completed.returncode, log.read_text(encoding='utf-8-sig', errors='replace')[-12000:])
                 user_data_preserved()
                 checks.append(label)
+                print(f'INSTALLER_CASE_OK {label} exit={completed.returncode}', flush=True)
 
             # A real Windows file handle holds a replaced DLL after the tray
             # mutex is absent. Bounded wait must fail before payload mutation.
@@ -255,14 +256,15 @@ if ($Operation -eq 'conflict') {
     $t=$d.Triggers.Create(9);$t.UserId=$sid
     $a=$d.Actions.Create(0);$a.Path=Join-Path $env:SystemRoot 'System32\cmd.exe';$a.Arguments='/c exit 0'
     $null=$folder.RegisterTaskDefinition($name,$d,2,$sid,$null,3)
-} elseif ($Operation -eq 'remove') {$folder.DeleteTask($name,0)}
+} elseif ($Operation -eq 'remove') {foreach ($task in $folder.GetTasks(0)) {if ($task.Name -eq $name) {$folder.DeleteTask($name,0)}}}
 elseif ($Operation -eq 'inspect') {
     $task=$folder.GetTask($name)
     @{Xml=$task.Xml;Security=$task.GetSecurityDescriptor(7)} | ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
 }
 else {
     $task=$folder.GetTask($name);$d=$task.Definition;$security=$task.GetSecurityDescriptor(7)
-    if ($Operation -eq 'short') {$d.Settings.ExecutionTimeLimit='PT1S';$d.Triggers.Item(1).Enabled=$false} else {$d.Settings.ExecutionTimeLimit='PT0S'}
+    $d.Settings.ExecutionTimeLimit='PT0S'
+    if ($Operation -eq 'deny') {$d.Settings.AllowDemandStart=$false;$d.Triggers.Item(1).Enabled=$false} else {$d.Settings.AllowDemandStart=$true}
     $updated=$folder.RegisterTaskDefinition($name,$d,6 -bor 0x10,$sid,$null,3,$security)
     $updated.SetSecurityDescriptor($security,0x10)
 }
@@ -279,20 +281,52 @@ else {
             finally:
                 run(['powershell', '-NoProfile', '-File', task_script, 'remove'])
 
-            # Register the trusted fixed-path baseline with the real entry. A
-            # one-second scheduler limit on this test's own task makes the new
-            # tray exit before the required two-second readiness observation.
+            # Register the trusted baseline with the real entry. Verify demand
+            # start failure separately from a tray that exits normally before
+            # the required readiness observation. No process is forcibly killed.
             run([real_stage / 'AIBotBridge.exe', '--install-admin-bridge'])
             try:
-                run(['powershell', '-NoProfile', '-File', task_script, 'short'])
+                run(['powershell', '-NoProfile', '-File', task_script, 'deny'])
                 original_task=work/'startup-task.json'
                 run(['powershell', '-NoProfile', '-File', task_script, 'inspect', original_task])
-                install('real-product-startup-failure', None)
+                install('real-product-demand-start-failure', 1)
                 recovered_task=work/'startup-task-recovered.json'
                 run(['powershell', '-NoProfile', '-File', task_script, 'inspect', recovered_task])
                 assert original_task.read_bytes()==recovered_task.read_bytes(), 'Trusted task XML/DACL/logon choice was not restored'
                 restored()
                 run(['powershell', '-NoProfile', '-File', task_script, 'normal'])
+                run(['powershell', '-NoProfile', '-File', task_script, 'inspect', original_task])
+                exit_script=work/'normal-early-exit.ps1'
+                exit_receipt=work/'normal-early-exit.txt'
+                exit_script.write_text(r'''param($Root,$Receipt)
+$ErrorActionPreference='Stop'
+$name='Local\AIBotBridge.Exit.'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$timer=[Diagnostics.Stopwatch]::StartNew()
+do {
+    $owned=$false
+    foreach ($process in [Diagnostics.Process]::GetProcessesByName('AIBotBridge')) {
+        try {if ($process.MainModule.FileName -eq (Join-Path $Root 'AIBotBridge.exe')) {$owned=$true}}
+        catch [InvalidOperationException] {} finally {$process.Dispose()}
+    }
+    $signal=$null
+    if ($owned -and [Threading.EventWaitHandle]::TryOpenExisting($name,[ref]$signal)) {
+        try {$null=$signal.Set()} finally {$signal.Dispose()}
+        [IO.File]::WriteAllText($Receipt,'NORMAL_EXIT_REQUESTED');exit 0
+    }
+    Start-Sleep -Milliseconds 20
+} while ($timer.ElapsedMilliseconds -lt 60000)
+throw 'Owned tray exit event not observed'
+''')
+                exit_worker=subprocess.Popen(['powershell','-NoProfile','-File',str(exit_script),str(APP),str(exit_receipt)])
+                try:
+                    install('real-product-early-normal-exit-failure', 1)
+                    assert exit_worker.wait(timeout=15)==0 and exit_receipt.read_text()=='NORMAL_EXIT_REQUESTED'
+                    run(['powershell', '-NoProfile', '-File', task_script, 'inspect', recovered_task])
+                    assert original_task.read_bytes()==recovered_task.read_bytes(), 'Early-exit task snapshot not restored'
+                    restored()
+                finally:
+                    if exit_worker.poll() is None: # Only this fixture's own watcher.
+                        exit_worker.terminate();exit_worker.wait(timeout=15)
                 install('real-product-registration-and-ready-tray', 0)
                 assert digest(APP / 'AIBotBridge.dll') == digest(real_stage / 'AIBotBridge.dll')
                 assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg']
@@ -306,6 +340,8 @@ Wait-PayloadRelease @(Get-ChildItem -LiteralPath $Root -File | ForEach-Object {$
 ''')
                 run(['powershell', '-NoProfile', '-File', wait_script, APP, ROOT / 'windows-app/installer/payload_transaction.ps1'])
             finally:
+                if (APP/'AIBotBridge.dll').exists() and digest(APP/'AIBotBridge.dll')==digest(real_stage/'AIBotBridge.dll'):
+                    subprocess.run([str(APP/'AIBotBridge.exe'),'--exit'],timeout=30,check=False)
                 run(['powershell', '-NoProfile', '-File', task_script, 'remove'])
             print(json.dumps({'result': 'INSTALLER_NATIVE_ENTRY_OK', 'checks': checks, 'productionSetup': True, 'productionTransaction': True, 'child': 'synthetic status fixture followed by real native product integrity, task and tray checks; no device I/O or dependency installers', 'compilerSHA256': TOOL_SHA}))
         finally:
