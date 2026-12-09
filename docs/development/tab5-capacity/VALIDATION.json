@@ -1,0 +1,109 @@
+{
+  "fontEquivalence": [
+    "FONT_EQUIVALENCE_OK glyphs=10410 unicodeQueries=1114112 sizes=15 allocationSizesCountsPeaksEqual=1 vertices=647488 rasterBytes=730957590",
+    "FONT_EQUIVALENCE_OK glyphs=1103 unicodeQueries=1114112 sizes=15 allocationSizesCountsPeaksEqual=1 vertices=60338 rasterBytes=81459002"
+  ],
+  "rasterBytesCompared": 812416592,
+  "pinyin": {
+    "baselineLog": "PINYIN_NATIVE_EQUIVALENCE_OK rows=55365 raw=1293559 queries=204754 immutable_allocations=12",
+    "optimizedLog": "PINYIN_NATIVE_EQUIVALENCE_OK rows=55365 raw=1293559 queries=204754 immutable_allocations=12",
+    "queryResultBytes": 64489328,
+    "queryResultsSha256": "7f8f6fa57344fb0aa89e399131ea5b67ba6e59c0918deb0c74ca3b9b8f943c5a",
+    "allResultsByteEqual": true,
+    "actualRomDecoderExecuted": false,
+    "hostDecoder": "Original project native zlib uncompress2 shim, existing tinfl contract"
+  },
+  "renders": {
+    "candidate-renders": {
+      "byteEqualImages": [
+        "language-en-settings-5.ppm",
+        "language-zh-restored.ppm",
+        "language-en-countdown-row.ppm",
+        "language-en-monthly.ppm",
+        "language-en-weather-forecast.ppm",
+        "language-en-display-language.ppm",
+        "language-en-weather-current.ppm",
+        "language-en-settings-1.ppm",
+        "language-en-settings-4.ppm",
+        "language-en-settings-0.ppm",
+        "language-en-health.ppm",
+        "language-en-display-top.ppm",
+        "language-en-weather-empty.ppm",
+        "language-en-settings-2.ppm",
+        "language-en-calendar.ppm"
+      ],
+      "differentImages": [
+        "language-en-settings-3.ppm"
+      ],
+      "expectedRevisionDifference": {
+        "image": "language-en-settings-3.ppm",
+        "bounds": [
+          1117,
+          129,
+          1133,
+          146
+        ],
+        "baselineRevision": "R4",
+        "candidateRevision": "R1",
+        "versionOverrideForComparison": "0.2.328-ui"
+      }
+    },
+    "candidate-cold-en": {
+      "byteEqualImages": [
+        "language-en-orientation-180.ppm",
+        "language-en-cold-start.ppm"
+      ],
+      "differentImages": []
+    }
+  },
+  "localeChecks": [
+    "TAB5_LOCALE_CATALOG_OK entries=1128 failures=999 cold_allocations=3 cold_decodes=1 warm_decodes=0 original_pointer_boundary=1 unknown_language_rejected=1",
+    "TAB5_LOCALE_PREFS_OK old_install_default=1 restart_roundtrip=1 unknown_values=254 storage_failures=4 independent_key=1 closes=266"
+  ],
+  "deviceOperationPerformed": false,
+  "devicePerformanceVerified": false,
+  "primaryHostTiming": {
+    "baseline": {
+      "init2000MedianCpuSeconds": 0.0016150819999999999,
+      "allShapesMedianCpuSeconds": 0.061188559
+    },
+    "candidate": {
+      "init2000MedianCpuSeconds": 0.0015723565,
+      "allShapesMedianCpuSeconds": 0.0656736835
+    }
+  },
+  "dateHostTiming": {
+    "baseline": {
+      "init2000MedianCpuSeconds": 0.001102581,
+      "allShapesMedianCpuSeconds": 0.0065474645
+    },
+    "candidate": {
+      "init2000MedianCpuSeconds": 0.00106123,
+      "allShapesMedianCpuSeconds": 0.0060433975000000004
+    }
+  },
+  "primaryQuietHostTiming": {
+    "baseline": {
+      "init2000MedianCpuSeconds": 0.001168837,
+      "allShapesMedianCpuSeconds": 0.047779255
+    },
+    "candidate": {
+      "init2000MedianCpuSeconds": 0.0010691505,
+      "allShapesMedianCpuSeconds": 0.042699415500000004
+    }
+  },
+  "dateQuietHostTiming": {
+    "baseline": {
+      "init2000MedianCpuSeconds": 0.001045675,
+      "allShapesMedianCpuSeconds": 0.0060018350000000005
+    },
+    "candidate": {
+      "init2000MedianCpuSeconds": 0.0010400689999999998,
+      "allShapesMedianCpuSeconds": 0.0051502305
+    }
+  },
+  "reproduction": {
+    "independentRepackRunsMatchingFirmwareSourceBytes": 3,
+    "finalMetadataMatchesGenerator": true
+  }
+}

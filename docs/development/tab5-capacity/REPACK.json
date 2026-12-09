@@ -1,0 +1,36 @@
+{
+  "kind": "TAB5 329-R1 CFF capacity experiment; not device accepted or released",
+  "baselineArchiveSha256": "7cf1a2db18b5974d4dbc7e8026b4c5c3365a78f421c402e7adb7c82ead2acdc2",
+  "baselineVersion": "0.2.328-ui",
+  "version": "0.2.329-ui",
+  "internalRevision": "R1",
+  "changedSourceFiles": [
+    "source/firmware/CMakeLists.txt",
+    "source/firmware/main/build_revision.h",
+    "source/firmware/main/tab5_date_serif_data.c",
+    "source/firmware/main/tab5_ui_outline.zlib"
+  ],
+  "primary": {
+    "beforeBytes": 2358560,
+    "afterBytes": 2240760
+  },
+  "date": {
+    "beforeBytes": 283828,
+    "afterBytes": 254156
+  },
+  "packRawBytes": 2401188,
+  "packRawBeforeSha256": "e8490e7da8dad53702d70b26dd693bd44766648c9c119aad0cad90778008a3a4",
+  "packRawAfterSha256": "800bcc8244016fbb91c34a20d64ba3e102cf56003c00ded5968caf45e3510c2f",
+  "faceOffsetsSizesAndCoverageUnchanged": true,
+  "outlinePackedBeforeBytes": 2042287,
+  "outlinePackedAfterBytes": 1948244,
+  "runtimeCodeAndConfigUnchanged": true,
+  "minimumOtaFreeBytes": 65536,
+  "deviceOperationPerformed": false,
+  "devicePerformanceVerified": false,
+  "dependencies": {
+    "fonttools": "4.61.1",
+    "cffsubr": "0.3.0",
+    "zopfli": "0.2.3"
+  }
+}
