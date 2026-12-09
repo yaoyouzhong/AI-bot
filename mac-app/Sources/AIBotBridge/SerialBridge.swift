@@ -259,19 +259,25 @@ final class SerialBridge {
         var nextDeviceProbeAt = Date().addingTimeInterval(handshake.deviceHost == nil ? 5 : 30)
         while !isStopped && enabled() {
             if transmissionPaused { wait(milliseconds: 100); continue }
-            if Date() >= nextDeviceProbeAt {
-                refreshDeviceHost(descriptor)
-                nextDeviceProbeAt = Date().addingTimeInterval(deviceHost == nil ? 5 : 30)
+            // This worker remains inside run(path:) for the connection lifetime.
+            // Drain temporary Foundation objects after each complete USB cycle.
+            let keepRunning = autoreleasepool { () -> Bool in
+                if Date() >= nextDeviceProbeAt {
+                    refreshDeviceHost(descriptor)
+                    nextDeviceProbeAt = Date().addingTimeInterval(deviceHost == nil ? 5 : 30)
+                }
+                for resource in resources() {
+                    _ = sendResource(kind: resource.kind, data: resource.data)
+                }
+                let snapshot = status()
+                guard let frame = Self.statusFrame(snapshot) else { noteProbe("状态消息超过 USB 长度限制，未发送"); return false }
+                let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+                let originalBytes = (try? encoder.encode(StatusEnvelope(version:1,type:"status",data:snapshot)).count).map { $0 + Self.prefix.utf8.count + 1 } ?? 0
+                noteProbe("USB 握手已确认 · 状态 \(originalBytes) → \(frame.count) 字节")
+                guard send(frame, skipWhenPaused: true) else { noteProbe("USB 写入失败，等待重新识别"); return false }
+                return true
             }
-            for resource in resources() {
-                _ = sendResource(kind: resource.kind, data: resource.data)
-            }
-            let snapshot = status()
-            guard let frame = Self.statusFrame(snapshot) else { noteProbe("状态消息超过 USB 长度限制，未发送"); return }
-            let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
-            let originalBytes = (try? encoder.encode(StatusEnvelope(version:1,type:"status",data:snapshot)).count).map { $0 + Self.prefix.utf8.count + 1 } ?? 0
-            noteProbe("USB 握手已确认 · 状态 \(originalBytes) → \(frame.count) 字节")
-            guard send(frame, skipWhenPaused: true) else { noteProbe("USB 写入失败，等待重新识别"); return }
+            guard keepRunning else { return }
             wait(milliseconds: 2_000)
         }
     }
