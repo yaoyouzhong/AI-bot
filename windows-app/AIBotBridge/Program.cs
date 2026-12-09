@@ -873,12 +873,12 @@ internal static class Program
             using var ready = new EventWaitHandle(false, EventResetMode.ManualReset,
                 InstallerCompletion.ReadyName(System.Diagnostics.Process.GetCurrentProcess()));
             EventHandler onIdle = (_, _) => { if (context.StartupReady) ready.Set(); };
-            Action onExitAccepted = () => ready.Reset();
+            Action onStartupUnavailable = () => ready.Reset();
             Application.Idle += onIdle;
-            context.ExitAccepted += onExitAccepted;
+            context.StartupUnavailable += onStartupUnavailable;
             try { Application.Run(context); }
             finally {
-                context.ExitAccepted -= onExitAccepted;
+                context.StartupUnavailable -= onStartupUnavailable;
                 Application.Idle -= onIdle;
                 ready.Reset();
             }

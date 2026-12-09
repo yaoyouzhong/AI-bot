@@ -38,8 +38,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _changingDevices;
     private bool _exiting;
     private bool _startupObserved;
-    internal bool StartupReady => _startupObserved && !_exiting;
-    internal event Action? ExitAccepted;
+    private bool _exitPending;
+    internal bool StartupReady => _startupObserved && !_exitPending && !_exiting;
+    internal event Action? StartupUnavailable;
     private DeviceDataDemand _demand=new([],[]);
     private Tab5ConnectionForm? _tab5Form;
     private string? _tab5Error;
@@ -132,8 +133,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _timer.Tick += (_, _) =>
         {
             using var timing=new Tab5UiWorkTiming("tray");
-            if(_exitSignal.WaitOne(0)){
-                if(!_changingDevices&&!_deviceOperationBusy&&!_serial.FlashBusy&&!_services.Busy)ExitThread();
+            if(_exitSignal.WaitOne(0)) {
+                _exitPending=true;
+                StartupUnavailable?.Invoke();
+            }
+            if(_exitPending) {
+                if(!_changingDevices&&!_deviceOperationBusy&&!_serial.FlashBusy&&!_services.Busy) {
+                    _exitPending=false;
+                    ExitThread(); // A cancelled close keeps the user's windows open.
+                }
                 return;
             }
             _startupObserved = true;
@@ -749,7 +757,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             catch(Exception ex){MessageBox.Show(_center,ex.Message,UiText.Get("tray.update_cancelled"));return;}
         }
         _exiting=true;
-        ExitAccepted?.Invoke();
+        StartupUnavailable?.Invoke();
         _healthGuard?.BeginExit();
         _timer.Stop();
         _timer.Dispose();
