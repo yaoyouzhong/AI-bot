@@ -172,20 +172,10 @@ try {
         }
         $old = @{}; $inventory = Join-Path $root 'FILES.sha256'
         if (Test-Path -LiteralPath $inventory) { Assert-InstallerProtected ([IO.FileInfo]$inventory); $old = Read-PayloadInventory $inventory }
-        $plan = New-PayloadPlan $root $old $next (Read-PayloadInventory $LegacyInventory)
-        if (Test-Path -LiteralPath $inventory) { $plan.Backup['FILES.sha256'] = Get-PayloadHash $inventory }
-        $plan.Next['FILES.sha256'] = Get-PayloadHash $NextInventory
-        # Include precisely the existing Inno metadata; no wildcard deletions.
-        $plan.Security = @{}
-        foreach ($name in $plan.Backup.Keys) {
-            $item=[IO.FileInfo](Resolve-PayloadPath $root $name); Assert-InstallerProtected $item
-            $plan.Security[$name]=$item.GetAccessControl().GetSecurityDescriptorSddlForm('All')
-        }
-        $plan.Metadata = @{}
-        foreach ($file in Get-ChildItem -LiteralPath $root -File) {
-            if ($file.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$') { Assert-InstallerProtected $file; $plan.Backup[$file.Name] = Get-PayloadHash $file.FullName; $plan.Metadata[$file.Name] = $plan.Backup[$file.Name]; $plan.Security[$file.Name]=$file.GetAccessControl().GetSecurityDescriptorSddlForm('All') }
-        }
-        $paths = @($plan.Backup.Keys | ForEach-Object { Resolve-PayloadPath $root $_ })
+        $legacy = Read-PayloadInventory $LegacyInventory
+        $paths = @(@($old.Keys) + @($next.Keys) + @($legacy.Keys) + @('FILES.sha256') +
+            @(Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$' } | ForEach-Object { $_.Name }) |
+            Select-Object -Unique | ForEach-Object { $path=Resolve-PayloadPath $root $_; if (Test-Path -LiteralPath $path -PathType Leaf) { $path } })
         # Tray mutex release precedes process teardown. Wait for this product's
         # installed hosts (including its guard) as well as all payload holders.
         $timer=[Diagnostics.Stopwatch]::StartNew()
@@ -204,6 +194,19 @@ try {
             Start-Sleep -Milliseconds 200
         } while ($true)
         Wait-PayloadRelease $paths
+        $plan = New-PayloadPlan $root $old $next $legacy
+        if (Test-Path -LiteralPath $inventory) { $plan.Backup['FILES.sha256'] = Get-PayloadHash $inventory }
+        $plan.Next['FILES.sha256'] = Get-PayloadHash $NextInventory
+        # Include precisely the existing Inno metadata; no wildcard deletions.
+        $plan.Security = @{}
+        foreach ($name in $plan.Backup.Keys) {
+            $item=[IO.FileInfo](Resolve-PayloadPath $root $name); Assert-InstallerProtected $item
+            $plan.Security[$name]=$item.GetAccessControl().GetSecurityDescriptorSddlForm('All')
+        }
+        $plan.Metadata = @{}
+        foreach ($file in Get-ChildItem -LiteralPath $root -File) {
+            if ($file.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$') { Assert-InstallerProtected $file; $plan.Backup[$file.Name] = Get-PayloadHash $file.FullName; $plan.Metadata[$file.Name] = $plan.Backup[$file.Name]; $plan.Security[$file.Name]=$file.GetAccessControl().GetSecurityDescriptorSddlForm('All') }
+        }
         $null = New-Item -ItemType Directory -Path $TransactionDirectory
         $directory = [IO.DirectoryInfo]$TransactionDirectory
         $acl = $directory.GetAccessControl(); $acl.SetOwner([Security.Principal.SecurityIdentifier]'S-1-5-32-544'); $directory.SetAccessControl($acl)

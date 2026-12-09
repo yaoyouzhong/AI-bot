@@ -1,7 +1,8 @@
 """Exercise the production compiled setup on a disposable Windows CI host.
 
-The child executable is an explicit fixture: these checks prove Inno + transaction
-behavior and child exit propagation, not native tray readiness or real legacy binaries.
+A synthetic child checks exact status propagation, followed by the actual native
+product for integrity, registration failure, startup failure and tray readiness.
+Real published old binaries and physical devices remain separate acceptance.
 Never run on a user's workstation. No dependency installers, tasks or devices run.
 """
 import hashlib
@@ -105,7 +106,7 @@ Get-ChildItem -LiteralPath $Root -Force -Recurse | ForEach-Object {$acl=$_.GetAc
             def install(label, expected):
                 log = work / (label + '.log')
                 completed = subprocess.run([str(setup), '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/AIBOTUPDATE=1', f'/LOG={log}'], timeout=180)
-                assert completed.returncode == expected, (label, completed.returncode, log.read_text(encoding='utf-8-sig', errors='replace')[-12000:])
+                assert (completed.returncode != 0 if expected is None else completed.returncode == expected), (label, completed.returncode, log.read_text(encoding='utf-8-sig', errors='replace')[-12000:])
                 checks.append(label)
 
             # A real Windows file handle holds a replaced DLL after the tray
@@ -124,12 +125,25 @@ try {[IO.File]::WriteAllText($Ready,'ready');Start-Sleep -Seconds 75} finally {$
                 assert ready.exists()
                 result.write_text('0')
                 install('bounded-file-lock', 7)
-                assert all(digest(APP / name) == sha for name, sha in baseline.items())
             finally:
                 # Terminate only this fixture's own test process, never a holder
                 # discovered by the product. Production code has no kill path.
                 lock.terminate()
                 lock.wait(timeout=15)
+            assert all(digest(APP / name) == sha for name, sha in baseline.items())
+
+            # A transient holder must be waited out before hashing or copying.
+            ready.unlink()
+            holder.write_text(holder.read_text().replace('Seconds 75', 'Seconds 3'))
+            lock = subprocess.Popen(['powershell', '-NoProfile', '-File', str(holder), str(APP / 'AIBotBridge.dll'), str(ready)])
+            until = time.monotonic() + 15
+            while not ready.exists() and time.monotonic() < until:
+                time.sleep(.1)
+            assert ready.exists()
+            result.write_text('17')
+            install('temporary-lock-release-then-child-failure', 17)
+            lock.wait(timeout=15)
+            assert all(digest(APP / name) == sha for name, sha in baseline.items())
 
             result.write_text('17')
             install('registration-start-child-failure', 17)
@@ -143,7 +157,117 @@ try {[IO.File]::WriteAllText($Ready,'ready');Start-Sleep -Seconds 75} finally {$
             assert all(digest(APP / name) == digest(stage / name) for name in ['AIBotBridge.exe', 'AIBotBridge.dll', 'FILES.sha256'])
             assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg'] and digest(unknown) == baseline['unknown.txt']
             checks.append('obsolete-only-cleanup-and-user-data-preserved')
-            print(json.dumps({'result': 'INSTALLER_NATIVE_ENTRY_OK', 'checks': checks, 'productionSetup': True, 'productionTransaction': True, 'child': 'explicit exit-code fixture; no real registration, tray, devices or dependency installers', 'compilerSHA256': TOOL_SHA}))
+
+            # Now compile the real native product from this checkout. The
+            # synthetic phase above does not stand in for these task/readiness
+            # checks. There is no user profile or device on this disposable host.
+            real_stage = work / 'real-stage'
+            run(['dotnet', 'publish', ROOT / 'windows-app/AIBotBridge/AIBotBridge.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', real_stage])
+            (real_stage / 'LICENSE').write_bytes((ROOT / 'LICENSE').read_bytes())
+            (real_stage / 'THIRD_PARTY_NOTICES.md').write_bytes((ROOT / 'THIRD_PARTY_NOTICES.md').read_bytes())
+            manifest(real_stage)
+            real_output = work / 'real-compiled'
+            real_output.mkdir()
+            compile_script(compiler, ['/DAppVersion=0.0.0', f'/DStageDir={real_stage}', f'/DDependencyDir={deps}', f'/DOutputDirPath={real_output}', '/DDesktopUrl=https://example.invalid/never-used', '/DDesktopSha256=' + '0' * 64, str(ROOT / 'windows-app/installer/setup.iss')])
+            setup = real_output / 'AI-bot-bridge-v0.0.0-windows-x64-setup.exe'
+            old_installed = {p.name: digest(p) for p in APP.iterdir() if p.is_file()}
+
+            # The real product must reject a wrong hash from a compiled fixture
+            # package; no integrity guard is stubbed out for this case.
+            good_setup = setup
+            good_inventory = (real_stage / 'FILES.sha256').read_bytes()
+            bad_lines = []
+            for line in good_inventory.decode('ascii').splitlines():
+                if line.endswith('  AIBotBridge.dll'):
+                    line = '0' * 64 + line[64:]
+                bad_lines.append(line)
+            (real_stage / 'FILES.sha256').write_text('\n'.join(bad_lines) + '\n', encoding='ascii')
+            bad_output = work / 'bad-hash-compiled'
+            bad_output.mkdir()
+            compile_script(compiler, ['/DAppVersion=0.0.0', f'/DStageDir={real_stage}', f'/DDependencyDir={deps}', f'/DOutputDirPath={bad_output}', '/DDesktopUrl=https://example.invalid/never-used', '/DDesktopSha256=' + '0' * 64, str(ROOT / 'windows-app/installer/setup.iss')])
+            (real_stage / 'FILES.sha256').write_bytes(good_inventory)
+            setup = bad_output / 'AI-bot-bridge-v0.0.0-windows-x64-setup.exe'
+            install('real-product-hash-failure', 1)
+            assert all(digest(APP / name) == sha for name, sha in old_installed.items())
+            setup = good_setup
+
+            def restored():
+                assert all(digest(APP / name) == sha for name, sha in old_installed.items()), 'Old installed bytes/metadata were not restored'
+                assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg'] and digest(unknown) == baseline['unknown.txt']
+
+            foreign = APP / 'foreign.dll'
+            foreign.write_bytes(b'unknown payload member must be retained')
+            run(['powershell', '-NoProfile', '-File', protect, APP])
+            install('real-product-integrity-failure', 1)
+            restored()
+            assert foreign.read_bytes() == b'unknown payload member must be retained'
+            foreign.unlink()  # This test's own file, never a product cleanup.
+
+            task_script = work / 'task.ps1'
+            task_script.write_text(r'''param($Operation,$Report)
+$ErrorActionPreference='Stop'
+$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$name='AI-bot-Logon-'+$sid
+$service=New-Object -ComObject Schedule.Service
+$service.Connect();$folder=$service.GetFolder('\')
+if ($Operation -eq 'conflict') {
+    foreach ($existing in $folder.GetTasks(0)) {if ($existing.Name -eq $name) {throw 'Existing task retained'}}
+    $d=$service.NewTask(0);$d.Principal.UserId=$sid;$d.Principal.LogonType=3;$d.Principal.RunLevel=1
+    $t=$d.Triggers.Create(9);$t.UserId=$sid
+    $a=$d.Actions.Create(0);$a.Path=Join-Path $env:SystemRoot 'System32\cmd.exe';$a.Arguments='/c exit 0'
+    $null=$folder.RegisterTaskDefinition($name,$d,2,$sid,$null,3)
+} elseif ($Operation -eq 'remove') {$folder.DeleteTask($name,0)}
+elseif ($Operation -eq 'inspect') {
+    $task=$folder.GetTask($name)
+    @{Xml=$task.Xml;Security=$task.GetSecurityDescriptor(7)} | ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
+}
+else {
+    $task=$folder.GetTask($name);$d=$task.Definition;$security=$task.GetSecurityDescriptor(7)
+    if ($Operation -eq 'short') {$d.Settings.ExecutionTimeLimit='PT1S';$d.Triggers.Item(1).Enabled=$false} else {$d.Settings.ExecutionTimeLimit='PT0S'}
+    $updated=$folder.RegisterTaskDefinition($name,$d,6 -bor 0x10,$sid,$null,3,$security)
+    $updated.SetSecurityDescriptor($security,0x10)
+}
+''')
+            run(['powershell', '-NoProfile', '-File', task_script, 'conflict'])
+            try:
+                original_task=work/'conflict-task.json'
+                run(['powershell', '-NoProfile', '-File', task_script, 'inspect', original_task])
+                install('real-product-registration-failure', 1)
+                recovered_task=work/'conflict-task-recovered.json'
+                run(['powershell', '-NoProfile', '-File', task_script, 'inspect', recovered_task])
+                assert original_task.read_bytes()==recovered_task.read_bytes(), 'Unrecognized task was changed'
+                restored()
+            finally:
+                run(['powershell', '-NoProfile', '-File', task_script, 'remove'])
+
+            # Register the trusted fixed-path baseline with the real entry. A
+            # one-second scheduler limit on this test's own task makes the new
+            # tray exit before the required two-second readiness observation.
+            run([real_stage / 'AIBotBridge.exe', '--install-admin-bridge'])
+            try:
+                run(['powershell', '-NoProfile', '-File', task_script, 'short'])
+                original_task=work/'startup-task.json'
+                run(['powershell', '-NoProfile', '-File', task_script, 'inspect', original_task])
+                install('real-product-startup-failure', None)
+                recovered_task=work/'startup-task-recovered.json'
+                run(['powershell', '-NoProfile', '-File', task_script, 'inspect', recovered_task])
+                assert original_task.read_bytes()==recovered_task.read_bytes(), 'Trusted task XML/DACL/logon choice was not restored'
+                restored()
+                run(['powershell', '-NoProfile', '-File', task_script, 'normal'])
+                install('real-product-registration-and-ready-tray', 0)
+                assert digest(APP / 'AIBotBridge.dll') == digest(real_stage / 'AIBotBridge.dll')
+                assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg']
+                run([APP / 'AIBotBridge.exe', '--exit'])
+                wait_script = work / 'wait-exit.ps1'
+                wait_script.write_text(r'''param($Root,$Helper)
+$ErrorActionPreference='Stop'
+. $Helper
+Wait-PayloadRelease @(Get-ChildItem -LiteralPath $Root -File | ForEach-Object {$_.FullName})
+''')
+                run(['powershell', '-NoProfile', '-File', wait_script, APP, ROOT / 'windows-app/installer/payload_transaction.ps1'])
+            finally:
+                run(['powershell', '-NoProfile', '-File', task_script, 'remove'])
+            print(json.dumps({'result': 'INSTALLER_NATIVE_ENTRY_OK', 'checks': checks, 'productionSetup': True, 'productionTransaction': True, 'child': 'synthetic status fixture followed by real native product integrity, task and tray checks; no device I/O or dependency installers', 'compilerSHA256': TOOL_SHA}))
         finally:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, WEBVIEW, 0, winreg.KEY_ALL_ACCESS | winreg.KEY_WOW64_32KEY) as key:
                 if saved_webview:

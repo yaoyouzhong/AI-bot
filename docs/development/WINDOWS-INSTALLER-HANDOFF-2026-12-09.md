@@ -27,7 +27,7 @@
 ## 自动验证与证据边界
 
 - `scripts/test_installer_transaction.ps1`：Cloud PowerShell 7 实际文件回归，29 项；覆盖真实旧字节恢复、旧清单迁移、旧清单已被覆盖的兼容迁移、独立修改拒绝、未知同名目标拒绝、用户/图库/未知文件保留、路径/重复清单拒绝、幂等恢复。Windows CI 另用系统 Windows PowerShell 5.1 执行。
-- `scripts/test_installer_upgrade.py`：仅允许全新、一次性 Windows Actions runner，从正式 `setup.iss` 编译实际 Setup 并安装；真实句柄锁阻止覆盖、非零子码 17 触发恢复、旧字节/FILES/卸载元数据恢复、成功清理旧库、用户数据保留。明确使用子入口夹具及 WebView 检测标记，不运行依赖安装器、真实任务、真实托盘或设备；这些结果不能冒充后文的正式旧包/真实启动验证。
+- `scripts/test_installer_upgrade.py`：仅允许全新、一次性 Windows Actions runner，从正式 `setup.iss` 编译实际 Setup 并安装；真实句柄锁阻止覆盖、非零子码 17 触发恢复、旧字节/FILES/卸载元数据恢复、成功清理旧库、用户数据保留。先使用明确标注的子入口夹具验证精确退出码，再用当前源码实际 Windows 发布程序分别测试错误哈希、未知 payload、任务冲突、任务时限导致的真实启动早退（恢复原 XML/DACL/禁用登录选择）、正常任务注册及托盘就绪。WebView 检测标记仅避免运行依赖安装器；不连接物理设备。这些结果不能冒充后文的真实旧正式包或实机设备验收。
 - Windows CI 继续执行原生 build、`--status-once`、公共回归及中英安装器渲染。Cloud 交叉编译的结果不替代这些原生检查。
 - 脱敏 ZIP、正式旧包、个人数据和候选二进制均不进入源码 PR。
 
@@ -48,4 +48,4 @@
 
 The Windows installer now waits for normal product exit and payload release, uses protected old/new inventories plus ten evidence-bound legacy hashes for precise obsolete-program cleanup, snapshots overwritten files and installer metadata, and propagates synchronous registration/start failures. Existing integrity, signing, ACL/UAC and path guards remain mandatory. Unknown/user/gallery files are retained; an unknown payload member can still cause verification to fail and trigger recovery.
 
-Portable tests execute real filesystem recovery. Disposable Windows CI compiles the production Setup and tests real locked handles and child status propagation with an explicitly synthetic child; this does not validate the real tray, legacy release binaries or devices. Windows Work must validate the exact candidate from real old releases, task/readiness failure recovery, data preservation and device continuity. No installation on the user's device, merge, tag or publication is part of this delivery.
+Portable tests execute real filesystem recovery. Disposable Windows CI compiles the production Setup and tests real locked handles and child status propagation first with a synthetic child, then with the actual current native product for hash/inventory, task failure, startup failure and ready-tray checks; real legacy release binaries and devices remain pending. Windows Work must validate the exact candidate from real old releases, task/readiness failure recovery, data preservation and device continuity. No installation on the user's device, merge, tag or publication is part of this delivery.
