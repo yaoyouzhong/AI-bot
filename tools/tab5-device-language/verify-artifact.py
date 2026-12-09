@@ -12,7 +12,11 @@ with zipfile.ZipFile(repo/'docs/development/tab5-327-source/AI-bot-tab5-0.2.327-
   if not name.startswith('source/') or name.endswith('/'):continue
   rel=name[len('source/'):];current=(source/rel).read_bytes()
   if archive.read(name)!=current:
-   if rel not in allowed:raise ValueError('Unexpected source change: '+rel)
+   if rel=='firmware/CMakeLists.txt':
+    declared=(repo/'versions/TAB5').read_text(encoding='utf-8').strip()
+    original=archive.read(name);needle=b'set(PROJECT_VER "0.2.327-ui")'
+    if original.count(needle)!=1 or current!=original.replace(needle,f'set(PROJECT_VER "{declared}")'.encode()):raise ValueError('Unexpected project metadata change')
+   elif rel not in allowed:raise ValueError('Unexpected source change: '+rel)
    changed.append(rel)
   else:unchanged+=1
 inputs={p.relative_to(source).as_posix():sha(p.read_bytes()) for p in sorted(source.rglob('*')) if p.is_file()}
@@ -23,6 +27,8 @@ parts=list(csv.reader(line for line in (source/'firmware/partitions.csv').read_t
 slots=[int(r[4].strip(),0) for r in parts if r and r[0].strip() in ('ota_0','ota_1')]
 if slots!=[0x6e0000,0x6e0000]:raise ValueError('Existing OTA partitions changed')
 image=a.binary.read_bytes();free=min(slots)-len(image)
+declared=(repo/'versions/TAB5').read_text(encoding='utf-8').strip()
+if image[48:80].split(b'\0')[0].decode('ascii')!=declared:raise ValueError('Actual application version differs from versions/TAB5')
 if free<65536:raise ValueError('Actual candidate violates 65536-byte OTA reserve')
 font=(main/'tab5_ui_outline.zlib').read_bytes();font_raw=zlib.decompress(font)
 if sha(font)!='c8a7bd110b22b075944db2767cdff70afc57262d1a76cec4bec6bda3b481193b' or sha(font_raw)!='e8490e7da8dad53702d70b26dd693bd44766648c9c119aad0cad90778008a3a4':raise ValueError('Font bytes changed')

@@ -2,6 +2,12 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.328-ui - 2026-12-09
+
+- Choose Chinese or English independently in Settings → Screen & sound; the display remembers the selection. Conversation, music, artwork text and geographic names are not translated.
+- Complete English calendar, settings, storage, completed-state and app-owned update-progress labels, with improved sidebar and Project label layouts.
+- Preserve display settings, pairing, update transports, partitions and fonts. Curated artwork remains an optional separate installation.
+
 ## 0.2.327-ui - 2026-12-03
 
 ### Cloud sessions

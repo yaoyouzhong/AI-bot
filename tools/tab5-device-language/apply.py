@@ -200,4 +200,10 @@ bool ui_display_language_save(int language){if(preview_language_save_fail||langu
  change(preview,'    if(getenv("TAB5_LANGUAGE_ONLY"))','    if(getenv("TAB5_REMAINING_ONLY")){locale_remaining_probe();return 0;}\n    if(getenv("TAB5_FIELD_ONLY")){locale_field_probe();return 0;}\n    if(getenv("TAB5_LANGUAGE_ONLY"))')
  return manifest
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('source',type=Path);a=p.parse_args();print(json.dumps(apply(a.source),indent=2))
+ p=argparse.ArgumentParser();p.add_argument('source',type=Path);p.add_argument('--release-version');a=p.parse_args();result=apply(a.source)
+ if a.release_version:
+  declared=(Path(__file__).resolve().parents[2]/'versions/TAB5').read_text(encoding='utf-8').strip()
+  if a.release_version!=declared or not re.fullmatch(r'0\.2\.(0|[1-9]\d*)-ui',declared):raise ValueError('Release version must match versions/TAB5')
+  change(a.source/'firmware/CMakeLists.txt','set(PROJECT_VER "0.2.327-ui")',f'set(PROJECT_VER "{declared}")')
+  result['releaseVersion']=declared
+ print(json.dumps(result,indent=2))
