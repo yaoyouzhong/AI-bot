@@ -320,8 +320,8 @@ internal static class Program
             try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");DeviceStatusUiSelfTest.Run(Path.GetFullPath(args[1]));}
             catch(Exception ex){Console.Error.WriteLine("DEVICE_STATUS_UI_FAILED "+ex);Environment.ExitCode=1;}return;
         }
-        if(args.Length==2&&args[0] is "--self-test-bridge-settings" or "--self-test-bridge-settings-field") {
-            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");BridgeUiSelfTest.Run(Path.GetFullPath(args[1]),settingsOnly:true,fieldOnly:args[0]=="--self-test-bridge-settings-field");}
+        if(args.Length==2&&args[0] is "--self-test-bridge-settings" or "--self-test-bridge-settings-field" or "--self-test-bridge-settings-english-field") {
+            try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");BridgeUiSelfTest.Run(Path.GetFullPath(args[1]),settingsOnly:true,fieldOnly:args[0]!="--self-test-bridge-settings",englishField:args[0]=="--self-test-bridge-settings-english-field");}
             catch(Exception ex){Console.Error.WriteLine("BRIDGE_SETTINGS_UI_FAILED "+ex);Environment.ExitCode=1;}return;
         }
         if(args.Length==2&&args[0]=="--self-test-bridge-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();BridgeUiSelfTest.Run(Path.GetFullPath(args[1]));return;}

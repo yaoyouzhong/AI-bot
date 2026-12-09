@@ -40,9 +40,13 @@ jobs:
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
       - name: Validate read-only status entry point
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
-      - name: Validate only live Device Center status language
+      - name: Validate live Device Center status language delta
         run: |
-          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-status-ui artifacts/bridge-settings-layout/ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/layout.log
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-status-ui artifacts/bridge-settings-layout/status-ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/status.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate only English field delta and Chinese preservation
+        run: |
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-bridge-settings-english-field artifacts/bridge-settings-layout/english-ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/layout.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain unsigned development build
         run: |

@@ -172,7 +172,7 @@
     },
     "desktop.check_and_repair_voice_permissions": {
       "zh-CN": "检查和补办语音授权",
-      "en": "Check and repair voice permissions"
+      "en": "Check voice permissions"
     },
     "desktop.software_and_firmware": {
       "zh-CN": "软件固件",
@@ -200,7 +200,7 @@
     },
     "desktop.quiet_hours_and_notification_history": {
       "zh-CN": "勿扰时段与提醒记录",
-      "en": "Quiet hours and notification history"
+      "en": "Quiet hours and history"
     },
     "desktop.runtime_monitoring": {
       "zh-CN": "运行监控",
@@ -216,7 +216,7 @@
     },
     "desktop.version_licenses_and_project_information": {
       "zh-CN": "版本、许可与项目信息",
-      "en": "Version, licenses and project information"
+      "en": "Version, licenses, project"
     },
     "devices.remove_title": {
       "zh-CN": "移除设备",
