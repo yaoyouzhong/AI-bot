@@ -43,3 +43,6 @@ dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.c
 
 
 现场入口缩放保护：固定目标168 DPI，以 `168 / form.DeviceDpi` 计算modelScale；CI原生96时仅补1.75，真实168时modelScale=1且完全跳过Form.Scale与字体乘法，避免重复缩放。其他原生DPI也仅补目标与实际之比。物理1180×660目标始终不变；JSON分别记录actualDpi/desiredDpi/modelScale/manualScaleApplied，文件名带实际modelScale，真实168结果不得标为synthetic175。原逻辑尺寸20图压力用例不变。
+
+
+现场补充CI的精确几何预检失败（requested1180×660、actual1180×679）来自合成模型放大的原生MinTrackSize。仅field用例显式启用NativeWindow最小跟踪限幅，将当前MinTrackSize最多限制为目标外窗尺寸，允许已观察的物理客户区；不改Form/生产MinimumSize，也不触及原20图最小尺寸断言。JSON记录合成前originalMinimumOuter、合成后modeledMinimumOuter及限幅标记；若仍不匹配，在精确断言失败前保留geometry-mismatch图与几何。固定目标未放大，生产无变更，仍待定向原生验证。

@@ -100,7 +100,8 @@ internal static class BridgeSettingsLayoutSelfTest
             var store=new DeviceRegistryStore(Path.Combine(directory,"field-devices.json"));store.Migrate(null,false,false);
             using var form=new DeviceCenterForm(store,_=>new(false,"离线","",""),(_,_)=>actions++,(_,_)=>{actions++;return Task.CompletedTask;},()=>actions++,_=>actions++,_=>enabled,_=>{writes++;return Task.FromException(new IOException(diagnostic));});
             form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();form.ShowPage("bridge-settings");await Settle();
-            using var geometry=new OffscreenGeometry(form);
+            using var geometry=new OffscreenGeometry(form){ClampMinimumToMaximum=true};
+            Size originalMinimumOuter=form.MinimumSize;
             const int desiredDpi=168;
             int actualDpi=form.DeviceDpi;
             float scale=(float)desiredDpi/actualDpi;
@@ -110,6 +111,7 @@ internal static class BridgeSettingsLayoutSelfTest
                 form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));
                 foreach(var (control,font) in fonts)control.Font=new Font(font.FontFamily,font.Size*scale,font.Style);
             }
+            Size modeledMinimumOuter=form.MinimumSize;
             var startup=(StartupSettingControl)form.Controls.Find("startup-setting",true).Single();
             var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
             var viewport=(FlowLayoutPanel)startup.Parent!;
@@ -131,6 +133,7 @@ internal static class BridgeSettingsLayoutSelfTest
             async Task ResizeClient(Size target) {
                 var actual=NativeClientSize(form);var outer=new Size(target.Width+form.Width-actual.Width,target.Height+form.Height-actual.Height);
                 geometry.MaximumOuter=outer;geometry.Resize(outer);await Settle();
+                if(NativeClientSize(form)!=target)Capture("geometry-mismatch");
                 Check(NativeClientSize(form)==target,$"Field native client geometry mismatch: requested {target}, actual {NativeClientSize(form)}");
             }
             void Capture(string state) {
@@ -138,7 +141,7 @@ internal static class BridgeSettingsLayoutSelfTest
                 using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,file));
                 var content=Descendants(viewport).Where(c=>c.Visible&&c is Label or CheckBox or ComboBox or DeviceActionButton).ToArray();
                 int lastControlBottom=content.Max(c=>viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle)).Bottom);
-                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
+                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,originalMinimumOuter,modeledMinimumOuter,fieldMinimumTrackingClamped=geometry.ClampMinimumToMaximum,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
             }
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-field-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
         Console.WriteLine("BRIDGE_SETTINGS_FIELD_LAYOUT_OK physical1180x660 desiredDpi168 actualDpi-relative model idle/error/About; native geometry and trailing blank recorded; expanded recovery; no business actions");
@@ -148,6 +151,7 @@ internal static class BridgeSettingsLayoutSelfTest
     private sealed class OffscreenGeometry : NativeWindow,IDisposable
     {
         internal Size MaximumOuter {get;set;}
+        internal bool ClampMinimumToMaximum {get;set;}
         internal OffscreenGeometry(Form form){AssignHandle(form.Handle);}
         internal void Resize(Size outer) {
             if(!SetWindowPos(Handle,IntPtr.Zero,0,0,outer.Width,outer.Height,0x0002|0x0004|0x0010))
@@ -159,6 +163,12 @@ internal static class BridgeSettingsLayoutSelfTest
                 var limits=Marshal.PtrToStructure<MinMaxInfo>(message.LParam);
                 limits.MaxSize=new(MaximumOuter.Width,MaximumOuter.Height);
                 limits.MaxTrackSize=limits.MaxSize;
+                // Opt-in only for the observed physical-size field case: its
+                // synthetic model may have enlarged the minimum beyond that
+                // real viewport. Original normal/minimum tests retain theirs.
+                if(ClampMinimumToMaximum)limits.MinTrackSize=new(
+                    Math.Min(limits.MinTrackSize.X,MaximumOuter.Width),
+                    Math.Min(limits.MinTrackSize.Y,MaximumOuter.Height));
                 Marshal.StructureToPtr(limits,message.LParam,false);
                 message.Result=IntPtr.Zero;
             }
