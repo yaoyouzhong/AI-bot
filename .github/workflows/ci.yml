@@ -128,6 +128,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-resources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-status-ui "$env:RUNNER_TEMP/device-status-windows"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-language "$env:RUNNER_TEMP/ui-language-windows"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/test_isolated_desktop_ui.py windows-app/AIBotBridge/bin/Release/net8.0-windows10.0.19041.0/AIBotBridge.exe
@@ -153,6 +155,8 @@ jobs:
             ${{ runner.temp }}/unified-native-windows/**
             ${{ runner.temp }}/device-language-windows/**
             ${{ runner.temp }}/ui-language-windows/*.png
+            ${{ runner.temp }}/device-status-windows/*.png
+            ${{ runner.temp }}/device-status-windows/device-status.json
             ${{ runner.temp }}/installer-language/*.png
             ${{ runner.temp }}/installer-language/*receipt.json
             ${{ runner.temp }}/installer-language/*compiled-resources.txt
@@ -180,6 +184,7 @@ jobs:
       - name: Validate native macOS UI language switch
         run: |
           mac-app/.build/release/AIBotBridge --self-test-ui-resources
+          mac-app/.build/release/AIBotBridge --self-test-device-status-ui "$RUNNER_TEMP/device-status-macos"
           mac-app/.build/release/AIBotBridge --self-test-ui-language "$RUNNER_TEMP/ui-language-macos"
           python3 scripts/test_isolated_desktop_ui.py mac-app/.build/release/AIBotBridge
       - name: Validate independent device language without device I/O
@@ -198,6 +203,8 @@ jobs:
             ${{ runner.temp }}/unified-native-macos/**
             ${{ runner.temp }}/device-language-macos/**
             ${{ runner.temp }}/ui-language-macos/*.png
+            ${{ runner.temp }}/device-status-macos/*.png
+            ${{ runner.temp }}/device-status-macos/device-status.json
             ${{ runner.temp }}/permission-purpose-resources/*.png
             ${{ runner.temp }}/permission-purpose-resources/*receipt.json
             ${{ runner.temp }}/permission-purpose-resources/*lookup.json

@@ -14,3 +14,7 @@ Verify only these mappings and the actual Device Center status labels, preservin
 opaque Chinese, literal placeholders, versions and the current window on switching.
 Native screenshots must be reviewed for the new English labels. No device I/O,
 pairing, settings writes, other pages, installation or firmware tests are needed.
+
+The live status-only entry point is also included in regular Windows/macOS CI
+after the existing native builds, with the three language-switch captures and
+receipt retained. It does not launch the normal services or repeat other pages.
