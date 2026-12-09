@@ -48,6 +48,9 @@ function New-PayloadPlan([string]$Root, $Old, $Next, $Legacy) {
     }
     foreach ($source in @($Old,$Legacy)) {
         foreach ($name in $source.Keys) {
+            # The protected installed inventory is authoritative. The pinned
+            # migration list is only a fallback for members it no longer lists.
+            if ([object]::ReferenceEquals($source,$Legacy) -and $Old.ContainsKey($name)) { continue }
             if ($Next.ContainsKey($name) -or !(Test-RetiredProgramFile $name)) { continue }
             $path = Resolve-PayloadPath $Root $name
             if (!(Test-Path -LiteralPath $path)) { continue }
@@ -124,27 +127,49 @@ function Wait-PayloadRelease([string[]]$Paths, [int]$TimeoutMs = 45000) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
+[StructLayout(LayoutKind.Sequential)] public struct InstallerProcess {
+ public uint Id; public System.Runtime.InteropServices.ComTypes.FILETIME Started;
+}
+[StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct InstallerProcessInfo {
+ public InstallerProcess Process;
+ [MarshalAs(UnmanagedType.ByValTStr, SizeConst=256)] public string Application;
+ [MarshalAs(UnmanagedType.ByValTStr, SizeConst=64)] public string Service;
+ public int Type; public uint Status; public uint Session;
+ [MarshalAs(UnmanagedType.Bool)] public bool Restartable;
+}
 public static class InstallerLocks {
- [DllImport("rstrtmgr.dll", CharSet=CharSet.Unicode)] public static extern int RmStartSession(out uint session, int flags, string key);
+ [DllImport("rstrtmgr.dll", CharSet=CharSet.Unicode)] public static extern int RmStartSession(out uint session, int flags, StringBuilder key);
  [DllImport("rstrtmgr.dll", CharSet=CharSet.Unicode)] public static extern int RmRegisterResources(uint session, uint count, string[] files, uint processes, IntPtr apps, uint services, IntPtr names);
  [DllImport("rstrtmgr.dll")] public static extern int RmGetList(uint session, out uint needed, ref uint count, IntPtr apps, ref uint reasons);
+ [DllImport("rstrtmgr.dll", EntryPoint="RmGetList", CharSet=CharSet.Unicode)] public static extern int ReadOwners(uint session, out uint needed, ref uint count, [Out] InstallerProcessInfo[] apps, ref uint reasons);
  [DllImport("rstrtmgr.dll")] public static extern int RmEndSession(uint session);
 }
 '@
     [uint32]$session = 0
-    if ([InstallerLocks]::RmStartSession([ref]$session,0,[guid]::NewGuid().ToString('N')) -ne 0) { throw 'Cannot inspect file holders' }
+    if ([InstallerLocks]::RmStartSession([ref]$session,0,(New-Object Text.StringBuilder 33)) -ne 0) { throw 'Cannot inspect file holders' }
     try {
         if ($Paths.Count -and [InstallerLocks]::RmRegisterResources($session,$Paths.Count,$Paths,0,[IntPtr]::Zero,0,[IntPtr]::Zero) -ne 0) { throw 'Cannot register file holders' }
         $timer = [Diagnostics.Stopwatch]::StartNew()
+        $lastHolders = ''
         do {
             [uint32]$needed=0; [uint32]$count=0; [uint32]$reasons=0
             $code = [InstallerLocks]::RmGetList($session,[ref]$needed,[ref]$count,[IntPtr]::Zero,[ref]$reasons)
             if ($code -notin 0,234) { throw "Cannot inspect file holders: $code" }
+            if ($needed -gt 4096) { throw 'Too many payload holders' }
+            if ($needed -gt 0) {
+                $owners = New-Object InstallerProcessInfo[] $needed
+                [uint32]$capacity = $needed
+                $ownerCode = [InstallerLocks]::ReadOwners($session,[ref]$needed,[ref]$capacity,$owners,[ref]$reasons)
+                if ($ownerCode -notin 0,234) { throw "Cannot read file holders: $ownerCode" }
+                $holders = (@($owners | ForEach-Object { 'pid=' + $_.Process.Id + ',status=' + $_.Status + ',name=' + $_.Application }) -join '; ')
+                if ($holders -ne $lastHolders) { Write-Output ('INSTALLER_PAYLOAD_HOLDERS ' + $holders); $lastHolders=$holders }
+            }
             if ($code -eq 0 -and $needed -eq 0) {
                 $released = $true
                 foreach ($path in $Paths) {
                     try { $stream = [IO.File]::Open($path,'Open','Read','None'); $stream.Dispose() }
-                    catch [IO.IOException] { $released = $false; break }
+                    catch [IO.IOException] { $released = $false; if ($path -ne $lastHolders) { Write-Output ('INSTALLER_PAYLOAD_LOCKED ' + $path); $lastHolders=$path }; break }
                 }
                 if ($released) { return }
             }

@@ -41,6 +41,8 @@ try {
     Check ($migration.Retire.Count -eq 1) 'Already-overlaid legacy migration not found'; $checks++
     $legacy['runtimes/unix/lib/net8.0/System.IO.Ports.dll']='0'*64
     Must-Fail { New-PayloadPlan $root $current $next $legacy } 'Legacy hash mismatch accepted'; $checks++
+    $authoritative=New-PayloadPlan $root $old $next $legacy
+    Check ($authoritative.Retire.Count -eq 1) 'Pinned migration data overrode the protected old inventory'; $checks++
     foreach ($bad in @('../outside','/absolute','a//b','a/./b','a/../b','C:/bad','a\b','name.','a /b','NUL.dll','runtimes/COM1/file','a*','a?','a|b')) {
         Must-Fail { Resolve-PayloadPath $root $bad } "Unsafe path accepted: $bad"; $checks++
     }
