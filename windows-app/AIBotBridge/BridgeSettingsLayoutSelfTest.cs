@@ -167,7 +167,7 @@ internal static class BridgeSettingsLayoutSelfTest
                     Check(cards.All(card=>VisibleIn(viewport,card)),state+" native168 field hides a settings card");
                     Check(!viewport.VerticalScroll.Visible,state+" native168 idle field requires vertical scrolling");
                 }
-                foreach(var card in cards)Check(card.Width>=card.PreferredCardWidth,state+" field truncates card title or description: "+card.Text);
+                foreach(var card in cards)Check(card.ContentFits,state+" field truncates card title or wrapped description: "+card.Text);
             }
             async Task ResizeClient(Size target) {
                 var actual=NativeClientSize(form);var outer=new Size(target.Width+form.Width-actual.Width,target.Height+form.Height-actual.Height);
@@ -180,10 +180,88 @@ internal static class BridgeSettingsLayoutSelfTest
                 using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,file));
                 var content=Descendants(viewport).Where(c=>c.Visible&&c is Label or CheckBox or ComboBox or DeviceActionButton).ToArray();
                 int lastControlBottom=content.Max(c=>viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle)).Bottom);
-                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,nativeFieldChecksRun,modelLimitations,phraseMeasurements=phraseMeasurements.ToArray(),originalMinimumOuter,modeledMinimumOuter,fieldMinimumTrackingClamped=geometry.ClampMinimumToMaximum,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),cards=Descendants(viewport).OfType<DeviceActionButton>().Select(c=>new{c.Text,c.AccessibleDescription,c.Width,c.PreferredCardWidth,bounds=viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))}).ToArray(),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
+                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,nativeFieldChecksRun,modelLimitations,phraseMeasurements=phraseMeasurements.ToArray(),originalMinimumOuter,modeledMinimumOuter,fieldMinimumTrackingClamped=geometry.ClampMinimumToMaximum,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),cards=Descendants(viewport).OfType<DeviceActionButton>().Select(c=>new{c.Text,c.AccessibleDescription,c.Width,c.PreferredCardWidth,c.ContentFits,bounds=viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))}).ToArray(),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
             }
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-field-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
         Console.WriteLine("BRIDGE_SETTINGS_FIELD_LAYOUT_OK physical1180x660 desiredDpi168 actualDpi-relative model idle/error/About; native geometry and trailing blank recorded; expanded recovery; no business actions");
+    }
+    internal static void RunDeviceCenterField(string directory)
+    {
+        Directory.CreateDirectory(directory);Exception? failure=null;
+        using var loop=new Form{ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new(-30000,-30000),Size=new(1,1)};
+        loop.Shown+=async(_,_)=>{try{await VerifyAsync();}catch(Exception ex){failure=ex;}finally{loop.Close();}};
+        Application.Run(loop);if(failure is not null)throw new InvalidOperationException("Device Center field layout validation failed",failure);
+        Console.WriteLine("DEVICE_CENTER_FIELD_LAYOUT_OK two device pages zh/en, ContentFits, native physical clients, final connection card scroll, online/transport labels, opaque name/firmware; isolated and zero actions");
+
+        async Task VerifyAsync() {
+            string original=UiText.Language;var records=new List<object>();int actions=0;
+            var store=new DeviceRegistryStore(Path.Combine(directory,"device-center-field-devices.json"));store.Migrate(null,false,false);
+            var tab=DeviceRegistryStore.Create(HardwareKind.Tab5,"演示 TAB5 {0}","001122334455");
+            var esp=DeviceRegistryStore.Create(HardwareKind.Esp8266,"客厅 ESP8266 {1}",null);store.Add(tab);store.Add(esp);
+            try {
+                foreach(string language in new[]{"zh-CN","en"}) {
+                    UiText.Apply(language);
+                    using var center=new DeviceCenterForm(store,View,(_,_)=>actions++,(_,_)=>{actions++;return Task.CompletedTask;},()=>actions++,_=>actions++,_=>false,_=>{actions++;return Task.CompletedTask;});
+                    center.ShowInTaskbar=false;center.StartPosition=FormStartPosition.Manual;center.Location=new(-30000,-30000);center.Show();await Settle();
+                    var identity=center.Handle;
+                    using var geometry=new OffscreenGeometry(center){ClampMinimumToMaximum=true};
+                    const int desiredDpi=168;int actualDpi=center.DeviceDpi;float modelScale=(float)desiredDpi/actualDpi;
+                    bool manualScaleApplied=Math.Abs(modelScale-1f)>.0001f;
+                    if(manualScaleApplied) {
+                        var fonts=Descendants(center).Append(center).Select(c=>(Control:c,Font:c.Font)).ToArray();
+                        center.AutoScaleMode=AutoScaleMode.None;center.Scale(new SizeF(modelScale,modelScale));
+                        foreach(var (control,font) in fonts)control.Font=new Font(font.FontFamily,font.Size*modelScale,font.Style);
+                    }
+                    foreach(var device in new[]{tab,esp}) {
+                        center.SelectDevice(device.Id);await Settle();
+                        var grid=Descendants(center).OfType<TableLayoutPanel>().Single(c=>c.Name=="device-actions"&&c.Visible);
+                        var viewport=(FlowLayoutPanel)grid.Parent!;
+                        var cards=grid.Controls.OfType<DeviceActionButton>().ToArray();
+                        var last=cards.Single(c=>c.Text==UiText.Get("desktop.connection_settings"));
+                        await ResizeClient(new(1180,660));viewport.AutoScrollPosition=Point.Empty;await Settle();Capture("initial");
+                        Check(cards.Length==(device.Kind==HardwareKind.Tab5?9:4),"Device page actions are missing");
+                        CheckCards("field");CheckStatus();
+                        viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);await Settle();Capture("bottom");
+                        Check(VisibleIn(viewport,last),"Final connection action cannot be reached at field size: "+device.Kind+" "+language);
+                        await ResizeClient(new(820,500));viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);await Settle();Capture("small-bottom");
+                        Check(VisibleIn(viewport,last),"Final connection action cannot be reached in small window: "+device.Kind+" "+language);
+                        CheckCards("small");CheckStatus();
+                        Check(center.Handle==identity&&actions==0,"Device field fixture replaced its window or invoked business actions");
+                        Check(store.Snapshot.Devices.Single(d=>d.Id==device.Id).Name==device.Name,"Device name was translated or changed");
+
+                        void CheckCards(string state) {
+                            Check(!viewport.HorizontalScroll.Visible,"Device page requires horizontal scrolling: "+state+" "+device.Kind+" "+language);
+                            foreach(var card in cards)Check(card.ContentFits,"Device card title/wrapped description clipped: "+state+" "+device.Kind+" "+language+" "+card.Text);
+                        }
+                        void CheckStatus() {
+                            string online=language=="en"?"Online":"在线",connected=language=="en"?"Connected":"已连接",standby=language=="en"?"Standby":"待命";
+                            var labels=Descendants(center).OfType<Label>().Where(c=>c.Visible).ToArray();
+                            Check(labels.Any(c=>c.Text==online),"Visible online state language is wrong");
+                            Check(labels.Any(c=>c.Text==device.Name),"Opaque device name is missing");
+                            Check(labels.Any(c=>c.Text==UiText.Get("desktop.firmware")+View(device).Firmware),"Opaque firmware changed");
+                            string usb=center.Controls.Find("transport-0",true).Single().Text,wifi=center.Controls.Find("transport-1",true).Single().Text;
+                            Check(usb==(device.Kind==HardwareKind.Tab5?connected:"USB · "+connected),"Visible USB state language is wrong");
+                            Check(wifi==(device.Kind==HardwareKind.Tab5?connected:"Wi-Fi · "+standby),"Visible Wi-Fi state language is wrong");
+                        }
+                        async Task ResizeClient(Size target) {
+                            var actual=NativeClientSize(center);var outer=new Size(target.Width+center.Width-actual.Width,target.Height+center.Height-actual.Height);
+                            geometry.MaximumOuter=outer;geometry.Resize(outer);await Settle();
+                            Check(NativeClientSize(center)==target,"Device field native client does not match requested physical size");
+                        }
+                        void Capture(string state) {
+                            string file=$"device-center-{device.Kind}-{language}-{state}.png";
+                            using var bitmap=new Bitmap(center.Width,center.Height);center.DrawToBitmap(bitmap,new(Point.Empty,center.Size));bitmap.Save(Path.Combine(directory,file));
+                            records.Add(new{device=device.Kind.ToString(),language,state,file,desiredDpi,actualDpi,modelScale,manualScaleApplied,nativeDpi=actualDpi==desiredDpi&&!manualScaleApplied,modelLimitations=manualScaleApplied?"Synthetic tree scaling does not prove native168 simultaneous visibility":"Native168 geometry; no device or normal installed-host actions",nativeClient=NativeClientSize(center),outer=center.Size,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,last=viewport.RectangleToClient(last.RectangleToScreen(last.ClientRectangle)),cards=cards.Select(c=>new{c.Text,c.AccessibleDescription,c.Width,c.Height,c.ContentFits,bounds=viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))}).ToArray(),status=Descendants(center).OfType<Label>().Where(c=>c.Visible).Select(c=>new{c.Name,c.Text}).ToArray(),actions});
+                        }
+                    }
+                    center.Close();
+                }
+            }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"device-center-field-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
+            Check(actions==0,"Device field fixture invoked business actions");
+            static DeviceView View(RegisteredDevice device)=>device.Kind==HardwareKind.Tab5
+                ?new(true,"在线","已连接","0.2.327-ui {0}","已连接","已联网 · 桥接正常","已连接","Wi-Fi")
+                :new(true,"在线","已连接","0.5.0 {1}","已连接","待命",null,"USB");
+        }
     }
     // This adapter is created only by the isolated test. It never subclasses a
     // production Form or changes global display metrics, limits or settings.

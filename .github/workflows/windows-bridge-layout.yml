@@ -41,14 +41,15 @@ jobs:
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
       - name: Validate read-only status entry point
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
-      - name: Validate live Device Center status language delta
-        run: |
-          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-status-ui artifacts/bridge-settings-layout/status-ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/status.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate only English field delta and Chinese preservation
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-bridge-settings-english-field artifacts/bridge-settings-layout/english-ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/layout.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate only My Devices field layout delta
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-device-center-field-layout artifacts/bridge-settings-layout/devices-ui 2>&1 | Tee-Object artifacts/bridge-settings-layout/devices-layout.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain unsigned development build
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
