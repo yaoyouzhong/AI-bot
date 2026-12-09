@@ -15,10 +15,10 @@ internal static class DeviceStatusUiSelfTest
             try {
                 const string name="用户设备 · 等待设备连接 {0}";
                 var store=new DeviceRegistryStore(Path.Combine(directory,"devices.json"));store.Migrate(null,false,false);
-                store.Add(new("tab5",HardwareKind.Tab5,name,true,null,[],[]));
+                var device=DeviceRegistryStore.Create(HardwareKind.Tab5,name,null);store.Add(device);
                 DeviceView value=new(false,"离线","原始诊断：等待设备连接 {1}","待连接读取","未连接","等待设备回报","未连接","无");
                 using var center=new DeviceCenterForm(store,_=>value,(_,_)=>actions++,(_,_)=>{actions++;return Task.CompletedTask;},()=>actions++,_=>actions++,_=>false,_=>{actions++;return Task.CompletedTask;});
-                center.ShowInTaskbar=false;center.StartPosition=FormStartPosition.Manual;center.Location=new(-30000,-30000);center.Show();center.SelectDevice("tab5");
+                center.ShowInTaskbar=false;center.StartPosition=FormStartPosition.Manual;center.Location=new(-30000,-30000);center.Show();center.SelectDevice(device.Id);
                 var identity=center.Handle;
                 foreach(string language in new[]{"zh-CN","en","zh-CN"}) {
                     UiText.Apply(language);Application.DoEvents();await Task.Delay(40);

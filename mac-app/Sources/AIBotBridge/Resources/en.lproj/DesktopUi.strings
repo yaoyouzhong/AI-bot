@@ -587,7 +587,7 @@
 "desktop.browse_companion_assets" = "Browse companion assets";
 "desktop.browse_paintings_and_calligraphy" = "Browse paintings and calligraphy";
 "desktop.calendar_and_birthdays" = "Calendar and birthdays";
-"desktop.check_and_repair_voice_permissions" = "Check and repair voice permissions";
+"desktop.check_and_repair_voice_permissions" = "Check voice permissions";
 "desktop.check_software_firmware_and_gallery_updates" = "App, firmware and gallery updates";
 "desktop.check_your_computer_for_an_action_that_needs_confirmation" = "Check your computer for an action that needs confirmation.";
 "desktop.choose_animations_and_companions" = "Choose animations and companions";
@@ -674,7 +674,7 @@
 "desktop.preview_the_device_display" = "Preview the device display";
 "desktop.previous_esp8266_settings_found" = "Previous ESP8266 settings found";
 "desktop.prioritize_pinned_tasks" = "Prioritize pinned tasks";
-"desktop.quiet_hours_and_notification_history" = "Quiet hours and notification history";
+"desktop.quiet_hours_and_notification_history" = "Quiet hours and history";
 "desktop.quit_ai_bot_bridge" = "Quit AI-bot Bridge";
 "desktop.quota_history" = "Quota history";
 "desktop.reading_tab5_display_settings" = "Reading TAB5 display settings…";
@@ -716,7 +716,7 @@
 "desktop.usb_operation_not_confirmed" = "USB operation not confirmed";
 "desktop.usb_wi_fi_fallback_and_pairing_token" = "USB, Wi-Fi and pairing";
 "desktop.version_licenses_and_help" = "Version, licenses and help";
-"desktop.version_licenses_and_project_information" = "Version, licenses and project information";
+"desktop.version_licenses_and_project_information" = "Version, licenses, project";
 "desktop.view_bridge_status_local_network_connections_and_help" = "View bridge status, local network connections and help.";
 "desktop.view_codex_quota_history" = "View Codex quota history";
 "desktop.view_status_data_updates_and_connections" = "Status, updates and connections";

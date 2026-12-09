@@ -1799,7 +1799,7 @@ Backup: {1}</value>
     <value>Calendar and birthdays</value>
   </data>
   <data xml:space="preserve" name="desktop.check_and_repair_voice_permissions">
-    <value>Check and repair voice permissions</value>
+    <value>Check voice permissions</value>
   </data>
   <data xml:space="preserve" name="desktop.check_software_firmware_and_gallery_updates">
     <value>App, firmware and gallery updates</value>
@@ -2060,7 +2060,7 @@ Backup: {1}</value>
     <value>Prioritize pinned tasks</value>
   </data>
   <data xml:space="preserve" name="desktop.quiet_hours_and_notification_history">
-    <value>Quiet hours and notification history</value>
+    <value>Quiet hours and history</value>
   </data>
   <data xml:space="preserve" name="desktop.quit_ai_bot_bridge">
     <value>Quit AI-bot Bridge</value>
@@ -2186,7 +2186,7 @@ Backup: {1}</value>
     <value>Version, licenses and help</value>
   </data>
   <data xml:space="preserve" name="desktop.version_licenses_and_project_information">
-    <value>Version, licenses and project information</value>
+    <value>Version, licenses, project</value>
   </data>
   <data xml:space="preserve" name="desktop.view_bridge_status_local_network_connections_and_help">
     <value>View bridge status, local network connections and help.</value>
