@@ -67,6 +67,7 @@ internal static class InstallerCompletion
                         {
                             // Catch an immediate failure after the first message-loop turn.
                             if (process.WaitForExit(2000)) throw new StartupExitException(process.ExitCode);
+                            if (!ready.WaitOne(0)) throw new IOException("installer_tray_exit_pending");
                             return;
                         }
                     }

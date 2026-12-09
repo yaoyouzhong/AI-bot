@@ -872,10 +872,16 @@ internal static class Program
             if (showDevices) context.OpenDevices();
             using var ready = new EventWaitHandle(false, EventResetMode.ManualReset,
                 InstallerCompletion.ReadyName(System.Diagnostics.Process.GetCurrentProcess()));
-            EventHandler onIdle = (_, _) => ready.Set();
+            EventHandler onIdle = (_, _) => { if (context.StartupReady) ready.Set(); };
+            Action onExitAccepted = () => ready.Reset();
             Application.Idle += onIdle;
+            context.ExitAccepted += onExitAccepted;
             try { Application.Run(context); }
-            finally { Application.Idle -= onIdle; }
+            finally {
+                context.ExitAccepted -= onExitAccepted;
+                Application.Idle -= onIdle;
+                ready.Reset();
+            }
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or FormatException or JsonException) {
             MessageBox.Show("设备配置未加载，原文件保持不变。请先备份 AI-bot 配置目录，检查 devices.json / devices.json.bak 和配对资料。\n"+ex.Message,"桥接启动未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;

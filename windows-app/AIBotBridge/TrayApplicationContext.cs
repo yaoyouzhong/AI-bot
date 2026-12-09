@@ -37,6 +37,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly WindowWorkspace _panels=new();
     private bool _changingDevices;
     private bool _exiting;
+    private bool _startupObserved;
+    internal bool StartupReady => _startupObserved && !_exiting;
+    internal event Action? ExitAccepted;
     private DeviceDataDemand _demand=new([],[]);
     private Tab5ConnectionForm? _tab5Form;
     private string? _tab5Error;
@@ -133,6 +136,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 if(!_changingDevices&&!_deviceOperationBusy&&!_serial.FlashBusy&&!_services.Busy)ExitThread();
                 return;
             }
+            _startupObserved = true;
             while (_flashActions.TryDequeue(out var action)) action();
             timing.Step("actions");
             _healthGuard?.Pulse(_runtime.Health.Snapshot,_runtime.MonitorExpected,_runtime.Health.Options.Enabled,_runtime.FaultedCollectors+_services.FaultedServices,_services.FaultSources|(_runtime.FaultedCollectors>0?RuntimeFaultSource.Collectors:0));
@@ -745,6 +749,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             catch(Exception ex){MessageBox.Show(_center,ex.Message,UiText.Get("tray.update_cancelled"));return;}
         }
         _exiting=true;
+        ExitAccepted?.Invoke();
         _healthGuard?.BeginExit();
         _timer.Stop();
         _timer.Dispose();
