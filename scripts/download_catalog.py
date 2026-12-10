@@ -401,6 +401,9 @@ def sync(data, check=False):
                     raise ValueError(f"Stale generated downloads: {path.name}; run sync")
             else:
                 path.write_text(content, encoding="utf-8", newline="\n")
+    if check:
+        from homepage_release import check_catalog
+        check_catalog(ROOT, data)
 
 
 def release_intro(tag=None):
@@ -500,9 +503,6 @@ def main():
             verify_gitee_mirror(data)
         else:
             sync(data, check=args.command == "check")
-    if args.command == "check":
-        from homepage_release import check_catalog
-        check_catalog(ROOT, data)
     print("DOWNLOAD_CATALOG_OK " + args.command)
 
 

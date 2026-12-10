@@ -252,6 +252,14 @@ class HomepageCloseoutTests(unittest.TestCase):
                 with self.assertRaises(ValueError): homepage_release.check_catalog(root, catalog, "owner/repo")
             with self.assertRaisesRegex(ValueError, "older product"):
                 homepage_release.update(root, "owner/repo", "v1.0.54", self.BODY)
+            for name, text in originals.items():
+                (root/name).write_text(text, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Stale homepage legacy"):
+                homepage_release.check_catalog(root, catalog, "owner/repo")
+            catalog["downloads"]["windows"]["tag"] = "v1.0.56"
+            (root/"download-catalog.json").write_text(json.dumps(catalog))
+            with self.assertRaisesRegex(ValueError, "Missing managed"):
+                homepage_release.check_catalog(root, catalog, "owner/repo")
 
     def test_public_body_requires_exact_non_draft_stable_release(self):
         release = {"tagName":"v1.0.55", "isDraft":False, "isPrerelease":False, "body":self.BODY}
