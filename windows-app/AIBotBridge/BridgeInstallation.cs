@@ -136,7 +136,7 @@ internal static class BridgeInstallation
         return Configure(previous, previous is null ? null : Read(previous,BridgeElevation.Owner));
     }
 
-    internal static string Configure(string? previous, Manifest? previousManifest){
+    internal static string Configure(string? previous, Manifest? previousManifest, Manifest? expectedMachine = null, Action<string>? timing = null){
         AppProfileGuard.EnsureDesktopProfile();if(!BridgeElevation.IsAdministrator)throw new UnauthorizedAccessException("bridge_administrator_required");
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
         string owner=BridgeElevation.Owner,source=AppContext.BaseDirectory;
@@ -144,6 +144,13 @@ internal static class BridgeInstallation
         if (File.Exists(MachineExecutable))
         {
             var installed = Read(MachineExecutable, owner) ?? throw new IOException("bridge_machine_installation_unverified");
+            if (expectedMachine is not null &&
+                (!IsMachineExecutable(previous) || installed.Owner != expectedMachine.Owner ||
+                 installed.HttpPort != expectedMachine.HttpPort || Identity(installed.Files) != Identity(expectedMachine.Files)))
+                throw new IOException("installer_machine_inventory_changed");
+            if (expectedMachine is not null && !IsMachineExecutable(StartupRegistration.InstalledExecutable()))
+                throw new IOException("installer_registration_changed");
+            timing?.Invoke("final_machine_inventory_verified");
             int? port = previousManifest?.HttpPort ?? installed.HttpPort;
             if (int.TryParse(Environment.GetEnvironmentVariable("AIBOT_HTTP_PORT"), out int configuredPort) && configuredPort is > 0 and <= 65535)
                 port = configuredPort;
@@ -157,6 +164,7 @@ internal static class BridgeInstallation
             machineFirewall.Commit();
             return MachineExecutable;
         }
+        if (expectedMachine is not null) throw new IOException("installer_machine_inventory_missing");
         var files=SourceFiles.Value;
         string directory=Path.Combine(Root,"v1-"+Identity(files)+"-"+owner),executable=Path.Combine(directory,"AIBotBridge.exe");
         DirectoryProtected(Root,owner);

@@ -90,6 +90,7 @@ begin
           if Signal <> 0 then begin
             try Requested := SignalExitEvent(Signal); finally CloseKernelHandle(Signal); end;
             if not Requested then Exit;
+            Log('INSTALLER_TIMING stage=bridge_exit_signaled');
           end else if DLLGetLastError <> 2 then Exit;
         end;
         { Let an already visible wizard repaint during a slow shutdown. }

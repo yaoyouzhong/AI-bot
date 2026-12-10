@@ -8,6 +8,7 @@ Never run on a user's workstation. No dependency installers, tasks or devices ru
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -31,6 +32,17 @@ def run(command, **kwargs):
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def timing_stages(log, token):
+    return re.findall(rf'{token} (?:mode=\w+ )?stage=([a-z_]+)', log)
+
+
+def assert_ordered_stages(actual, expected):
+    # Match a subsequence, not exact text: timings also report other phases.
+    cursor = iter(actual)
+    for item in expected:
+        assert item in cursor, (item, actual)
 
 
 def main():
@@ -137,6 +149,33 @@ Get-ChildItem -LiteralPath $Root -Force -Recurse | ForEach-Object {$acl=$_.GetAc
                 user_data_preserved()
                 checks.append(label)
                 print(f'INSTALLER_CASE_OK {label} exit={completed.returncode}', flush=True)
+                return log.read_text(encoding='utf-8-sig', errors='replace')
+
+            # A deliberately untrusted ACL on this disposable fixture must
+            # block before file mutation. Save/restore the exact descriptor.
+            acl_script = work / 'acl-refusal.ps1'
+            acl_receipt = work / 'acl-before.txt'
+            acl_script.write_text(r"""param($Mode,$File,$Receipt)
+$ErrorActionPreference='Stop'
+$item=[IO.FileInfo]$File
+$acl=$item.GetAccessControl()
+if ($Mode -eq 'weaken') {
+    [IO.File]::WriteAllText($Receipt,$acl.GetSecurityDescriptorSddlForm('All'))
+    $rule=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]'S-1-5-32-545','Write','Allow')
+    $acl.AddAccessRule($rule);$item.SetAccessControl($acl)
+} else {
+    $acl.SetSecurityDescriptorSddlForm([IO.File]::ReadAllText($Receipt));$item.SetAccessControl($acl)
+}
+""")
+            result.write_text('0')
+            try:
+                run(['powershell', '-NoProfile', '-File', acl_script, 'weaken', APP / 'AIBotBridge.dll', acl_receipt])
+                install('untrusted-file-acl-refused-before-mutation', 7)
+                assert all(digest(APP / name) == sha for name, sha in baseline.items())
+                assert not list(APP.glob('.install-*/plan.json'))
+            finally:
+                if acl_receipt.exists():
+                    run(['powershell', '-NoProfile', '-File', acl_script, 'restore', APP / 'AIBotBridge.dll', acl_receipt])
 
             # A real Windows file handle holds a replaced DLL after the tray
             # mutex is absent. Bounded wait must fail before payload mutation.
@@ -328,6 +367,27 @@ throw 'Owned tray exit event not observed'
                     if exit_worker.poll() is None: # Only this fixture's own watcher.
                         exit_worker.terminate();exit_worker.wait(timeout=15)
                 install('real-product-registration-and-ready-tray', 0)
+                # Normal overwrite through the compiled production entry with
+                # a running real tray, rather than assuming synthetic locks are
+                # an end-to-end restart test. This is a same-candidate overlay
+                # on an isolated runner, NOT a published old->new device result.
+                log = install('real-product-live-overwrite-with-timing', 0)
+                assert_ordered_stages(timing_stages(log, 'INSTALLER_TIMING'), [
+                    'prepare_begin', 'directory_prepared', 'prerequisites_checked',
+                    'transaction_inputs_extracted', 'shutdown_check_begin', 'bridge_exit_signaled',
+                    'shutdown_check_end', 'transaction_begin', 'transaction_end',
+                    'overlay_begin', 'overlay_end', 'completion_begin', 'completion_end', 'commit_end'])
+                assert_ordered_stages(timing_stages(log, 'INSTALLER_TRANSACTION_TIMING'), [
+                    'root_and_pending_checked', 'inventories_and_paths_checked',
+                    'product_processes_released', 'payload_holders_released', 'payload_plan_hashed',
+                    'metadata_acl_checked', 'registry_shortcuts_captured', 'snapshot_copied_verified',
+                    'snapshot_protected', 'retired_payload_removed', 'journal_read',
+                    'snapshot_reverified', 'snapshot_cleanup_completed'])
+                assert_ordered_stages(timing_stages(log, 'INSTALLER_COMPLETION_TIMING'), [
+                    'identity_and_gate_checked', 'machine_inventory_verified', 'registration_snapshot',
+                    'same_machine_inventory_reused', 'firewall_prepared', 'final_machine_inventory_verified', 'configured_and_verified',
+                    'task_started', 'tray_ready_observed', 'tray_survival_confirmed', 'registration_committed'])
+                checks.append('actual-live-overwrite-timing-order-and-same-machine-verification')
                 assert digest(APP / 'AIBotBridge.dll') == digest(real_stage / 'AIBotBridge.dll')
                 assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg']
                 user_data_preserved()
