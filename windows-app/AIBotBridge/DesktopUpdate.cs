@@ -41,6 +41,7 @@ internal static class DesktopUpdate
                 [System.Windows.MessageBox]::Show($message,'AI-bot') | Out-Null
             }
             $failure = '安装未完成。正在尝试重新启动 AI-bot。'
+            $installExit = 1
             try {
                 $old = Get-Process -Id ([int]$env:AIBOT_UPGRADE_PID) -ErrorAction SilentlyContinue
                 if ($old -and !$old.WaitForExit(30000)) {
@@ -48,11 +49,15 @@ internal static class DesktopUpdate
                     exit 1
                 }
                 $setup = Start-Process -FilePath $env:AIBOT_UPGRADE_SETUP -ArgumentList '{{InstallerArguments}} /SUPPRESSMSGBOXES' -PassThru
+                $null = $setup.Handle
                 $setup.WaitForExit()
-                if ($setup.ExitCode -eq 0) { exit 0 }
-                if ($setup.ExitCode -eq 3010) {
+                $setup.Refresh()
+                if ($null -eq $setup.ExitCode) { throw 'Installer exit code unavailable' }
+                $installExit = $setup.ExitCode
+                if ($installExit -eq 0) { exit 0 }
+                if ($installExit -eq 3010) {
                     Show-Status '安装完成。请重启 Windows 后打开 AI-bot。'
-                    exit
+                    exit 3010
                 }
             } catch {
                 $failure = '无法启动 AI-bot 安装程序，请从软件固件页重试。'
@@ -64,6 +69,7 @@ internal static class DesktopUpdate
             }
             Start-Process -FilePath $env:AIBOT_UPGRADE_APP
             Show-Status $failure
+            exit $installExit
             """;
         var start=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe")){
             UseShellExecute=false,CreateNoWindow=true

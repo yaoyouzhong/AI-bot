@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace AIBotBridge;
-internal enum UpdateBlock { Disabled, MissingRelease, UnknownVersion, Current, Newer, MissingTrust, OfflineLegacy }
+internal enum UpdateBlock { Disabled, MissingRelease, UnknownVersion, Current, Newer, MissingTrust, OfflineLegacy, Offline }
 
 internal sealed record PreparedUpdate(ComponentUpdate Release,string File,string Sha256,Tab5OtaPackage? Tab5=null)
 {
@@ -67,9 +67,11 @@ internal sealed class UpdateService : IDisposable
         finally{_query.Release();}
     }
     internal static string? Blocked(UpdateDevice device,ComponentUpdate? release)=>BlockReason(device,release) is {} reason?UiText.Get(BlockKey(reason),"zh-CN"):null;
-    internal static string BlockKey(UpdateBlock reason)=>"updates."+(reason switch { UpdateBlock.Disabled=>"disabled",UpdateBlock.MissingRelease=>"missing_release",UpdateBlock.UnknownVersion=>"unknown_version",UpdateBlock.Current=>"current_block",UpdateBlock.Newer=>"newer_block",UpdateBlock.OfflineLegacy=>"offline_legacy",_=>"missing_trust" });
+    internal static string BlockKey(UpdateBlock reason)=>"updates."+(reason switch { UpdateBlock.Disabled=>"disabled",UpdateBlock.MissingRelease=>"missing_release",UpdateBlock.UnknownVersion=>"unknown_version",UpdateBlock.Current=>"current_block",UpdateBlock.Newer=>"newer_block",UpdateBlock.OfflineLegacy=>"offline_legacy",UpdateBlock.Offline=>"offline_block",_=>"missing_trust" });
     internal static UpdateBlock? BlockReason(UpdateDevice device,ComponentUpdate? release) {
         if(!device.Enabled)return UpdateBlock.Disabled;
+        if(device.Component!="bridge"&&!device.Online)return UpdateBlock.Offline;
+        if(device.Component!="bridge"&&!device.FreshVersion)return UpdateBlock.UnknownVersion;
         if(release is null)return UpdateBlock.MissingRelease;
         string installedVersion = device.Version;
         // Internal bridge builds retain their full identity in the UI and handoff checks.
@@ -89,6 +91,7 @@ internal sealed class UpdateService : IDisposable
         if(!IsLegacyEsp(device))return BlockReason(device,release);
         if(!device.Enabled)return UpdateBlock.Disabled;
         if(!device.Online)return UpdateBlock.OfflineLegacy;
+        if(!device.FreshVersion)return UpdateBlock.UnknownVersion;
         if(release is null||release.Component!="esp8266")return UpdateBlock.MissingRelease;
         return release.Package is null||release.Checksums is null?UpdateBlock.MissingTrust:null;
     }

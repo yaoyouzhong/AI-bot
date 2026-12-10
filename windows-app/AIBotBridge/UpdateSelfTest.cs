@@ -104,7 +104,7 @@ internal static class UpdateSelfTest
         using var service=new UpdateService(handler);await service.CheckAsync(default);
         var release=service.Available["esp8266"];
         Check(release.Package?.Name==name&&release.Checksums?.Name==name+".sha256","Compact ESP package did not bind to its checksum");
-        var device=new UpdateDevice("esp","小屏","0.5.0","在线",true,"flash","USB");
+        var device=new UpdateDevice("esp","小屏","0.5.0","在线",true,"flash","USB",true);
         Check(UpdateService.Blocked(device,release) is null,"New ESP update unavailable");
         Check(UpdateService.Blocked(device with{Version="0.6.0"},release) is not null,"Equal version allowed");
         Check(UpdateService.Blocked(device with{Version="0.7.0"},release) is not null,"Downgrade allowed");

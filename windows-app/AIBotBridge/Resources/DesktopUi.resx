@@ -6473,6 +6473,9 @@ ESP32-P4 镜像结构和内置校验通过。
   <data xml:space="preserve" name="updates.item">
     <value>更新项</value>
   </data>
+  <data xml:space="preserve" name="updates.last_report">
+    <value>上次：{0}</value>
+  </data>
   <data xml:space="preserve" name="updates.latest">
     <value>最新发布</value>
   </data>
@@ -6541,6 +6544,9 @@ ESP32-P4 镜像结构和内置校验通过。
   </data>
   <data xml:space="preserve" name="updates.notification_mac">
     <value>{0}：{1} → {2}。点击查看更新。</value>
+  </data>
+  <data xml:space="preserve" name="updates.offline_block">
+    <value>设备离线，请连接后确认运行版本</value>
   </data>
   <data xml:space="preserve" name="updates.offline_legacy">
     <value>请先连接小屏</value>

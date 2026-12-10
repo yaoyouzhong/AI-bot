@@ -1,0 +1,370 @@
+{
+  "r1Bytes": 7019664,
+  "r2Bytes": 6914832,
+  "published328Bytes": 7143376,
+  "additionalSavedBytes": 104832,
+  "totalSavedBytes": 228544,
+  "otaFreeBytes": 294128,
+  "growthBudgetAfterReserveBytes": 228592,
+  "additionalOneMiBRemainingBytes": 943744,
+  "sourceChanges": [
+    "source/firmware/main/build_revision.h",
+    "source/firmware/main/claude_pet_data.inc",
+    "source/firmware/main/codex_pet_data.inc"
+  ],
+  "tlsPaddingBytes": 24,
+  "targetStackUsageFilesEqual": [
+    "esp-idf/main/CMakeFiles/__idf_main.dir/gallery_store.c.su",
+    "esp-idf/main/CMakeFiles/__idf_main.dir/ui_locale.c.su",
+    "esp-idf/main/CMakeFiles/__idf_main.dir/ui.c.su",
+    "esp-idf/main/CMakeFiles/__idf_main.dir/gallery_remote.c.su",
+    "esp-idf/main/CMakeFiles/__idf_main.dir/voice_remote.c.su"
+  ],
+  "partitionAndSdkconfigEqual": true,
+  "sections": {
+    "r1": {
+      ".rtc.text": {
+        "bytes": 104,
+        "address": 1343258648
+      },
+      ".rtc.force_fast": {
+        "bytes": 28,
+        "address": 1343258752
+      },
+      ".rtc.data": {
+        "bytes": 16,
+        "address": 1343258780
+      },
+      ".rtc_noinit": {
+        "bytes": 716,
+        "address": 1343258796
+      },
+      ".rtc.force_slow": {
+        "bytes": 0,
+        "address": 1343259512
+      },
+      ".rtc_reserved": {
+        "bytes": 24,
+        "address": 1343258624
+      },
+      ".tcm.text": {
+        "bytes": 44,
+        "address": 806354944
+      },
+      ".tcm.data": {
+        "bytes": 60,
+        "address": 806354988
+      },
+      ".iram0.text": {
+        "bytes": 94860,
+        "address": 1341128704
+      },
+      ".iram0.text_end": {
+        "bytes": 116,
+        "address": 1341223564
+      },
+      ".iram0.data": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".iram0.bss": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".dram0.data": {
+        "bytes": 47817,
+        "address": 1341223680
+      },
+      ".dram1.data": {
+        "bytes": 0,
+        "address": 1341390848
+      },
+      ".noinit": {
+        "bytes": 3,
+        "address": 1341271497
+      },
+      ".flash.text": {
+        "bytes": 1910880,
+        "address": 1207959584
+      },
+      ".flash_rodata_dummy": {
+        "bytes": 1966080,
+        "address": 1207959584
+      },
+      ".flash.appdesc": {
+        "bytes": 256,
+        "address": 1209925664
+      },
+      ".flash.rodata": {
+        "bytes": 4965320,
+        "address": 1209925920
+      },
+      ".flash.init_array": {
+        "bytes": 256,
+        "address": 1214891240
+      },
+      ".eh_frame_hdr": {
+        "bytes": 0,
+        "address": 1214891496
+      },
+      ".eh_frame": {
+        "bytes": 0,
+        "address": 1214891496
+      },
+      ".flash.tdata": {
+        "bytes": 24,
+        "address": 1214891496
+      },
+      ".ext_ram.dummy": {
+        "bytes": 14848,
+        "address": 1214891520
+      },
+      ".dram0.bss": {
+        "bytes": 33400,
+        "address": 1341271504
+      },
+      ".dram1.bss": {
+        "bytes": 104236,
+        "address": 1341390848
+      },
+      ".dram0.heap_start_low": {
+        "bytes": 8,
+        "address": 1341304904
+      },
+      ".dram1.heap_start_high": {
+        "bytes": 4,
+        "address": 1341495084
+      },
+      ".debug_aranges": {
+        "bytes": 116088,
+        "address": 0
+      },
+      ".debug_info": {
+        "bytes": 9787308,
+        "address": 0
+      },
+      ".debug_abbrev": {
+        "bytes": 808551,
+        "address": 0
+      },
+      ".debug_line": {
+        "bytes": 7150131,
+        "address": 0
+      },
+      ".debug_frame": {
+        "bytes": 582560,
+        "address": 0
+      },
+      ".debug_str": {
+        "bytes": 1173458,
+        "address": 0
+      },
+      ".debug_loc": {
+        "bytes": 4725896,
+        "address": 0
+      },
+      ".debug_ranges": {
+        "bytes": 759616,
+        "address": 0
+      },
+      ".debug_line_str": {
+        "bytes": 16142,
+        "address": 0
+      },
+      ".debug_loclists": {
+        "bytes": 97754,
+        "address": 0
+      },
+      ".debug_rnglists": {
+        "bytes": 4196,
+        "address": 0
+      },
+      ".comment": {
+        "bytes": 94,
+        "address": 0
+      },
+      ".riscv.attributes": {
+        "bytes": 112,
+        "address": 0
+      }
+    },
+    "r2": {
+      ".rtc.text": {
+        "bytes": 104,
+        "address": 1343258648
+      },
+      ".rtc.force_fast": {
+        "bytes": 28,
+        "address": 1343258752
+      },
+      ".rtc.data": {
+        "bytes": 16,
+        "address": 1343258780
+      },
+      ".rtc_noinit": {
+        "bytes": 716,
+        "address": 1343258796
+      },
+      ".rtc.force_slow": {
+        "bytes": 0,
+        "address": 1343259512
+      },
+      ".rtc_reserved": {
+        "bytes": 24,
+        "address": 1343258624
+      },
+      ".tcm.text": {
+        "bytes": 44,
+        "address": 806354944
+      },
+      ".tcm.data": {
+        "bytes": 60,
+        "address": 806354988
+      },
+      ".iram0.text": {
+        "bytes": 94860,
+        "address": 1341128704
+      },
+      ".iram0.text_end": {
+        "bytes": 116,
+        "address": 1341223564
+      },
+      ".iram0.data": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".iram0.bss": {
+        "bytes": 0,
+        "address": 1341223680
+      },
+      ".dram0.data": {
+        "bytes": 47817,
+        "address": 1341223680
+      },
+      ".dram1.data": {
+        "bytes": 0,
+        "address": 1341390848
+      },
+      ".noinit": {
+        "bytes": 3,
+        "address": 1341271497
+      },
+      ".flash.text": {
+        "bytes": 1910880,
+        "address": 1207959584
+      },
+      ".flash_rodata_dummy": {
+        "bytes": 1966080,
+        "address": 1207959584
+      },
+      ".flash.appdesc": {
+        "bytes": 256,
+        "address": 1209925664
+      },
+      ".flash.rodata": {
+        "bytes": 4860488,
+        "address": 1209925920
+      },
+      ".flash.init_array": {
+        "bytes": 256,
+        "address": 1214786408
+      },
+      ".eh_frame_hdr": {
+        "bytes": 0,
+        "address": 1214786664
+      },
+      ".eh_frame": {
+        "bytes": 0,
+        "address": 1214786664
+      },
+      ".flash.tdata": {
+        "bytes": 24,
+        "address": 1214786664
+      },
+      ".ext_ram.dummy": {
+        "bytes": 54144,
+        "address": 1214786688
+      },
+      ".dram0.bss": {
+        "bytes": 33400,
+        "address": 1341271504
+      },
+      ".dram1.bss": {
+        "bytes": 104236,
+        "address": 1341390848
+      },
+      ".dram0.heap_start_low": {
+        "bytes": 8,
+        "address": 1341304904
+      },
+      ".dram1.heap_start_high": {
+        "bytes": 4,
+        "address": 1341495084
+      },
+      ".debug_aranges": {
+        "bytes": 116088,
+        "address": 0
+      },
+      ".debug_info": {
+        "bytes": 9787306,
+        "address": 0
+      },
+      ".debug_abbrev": {
+        "bytes": 808542,
+        "address": 0
+      },
+      ".debug_line": {
+        "bytes": 7136054,
+        "address": 0
+      },
+      ".debug_frame": {
+        "bytes": 582560,
+        "address": 0
+      },
+      ".debug_str": {
+        "bytes": 1171477,
+        "address": 0
+      },
+      ".debug_loc": {
+        "bytes": 4725896,
+        "address": 0
+      },
+      ".debug_ranges": {
+        "bytes": 759616,
+        "address": 0
+      },
+      ".debug_line_str": {
+        "bytes": 16142,
+        "address": 0
+      },
+      ".debug_loclists": {
+        "bytes": 97754,
+        "address": 0
+      },
+      ".debug_rnglists": {
+        "bytes": 4196,
+        "address": 0
+      },
+      ".comment": {
+        "bytes": 94,
+        "address": 0
+      },
+      ".riscv.attributes": {
+        "bytes": 112,
+        "address": 0
+      }
+    }
+  },
+  "artifacts": {
+    "r1": {
+      "aibot_tab5.bin": "f88ece9b4d6f8fa5b8b895df1a2e398b32e4f0f3492c3893521e415d660dbae8",
+      "aibot_tab5.elf": "1cd2087110096f0289099c6fc1e1f818ddf51872ea47a482770427f1ac27c65c",
+      "aibot_tab5.map": "2a9766c82c3df6d963888fe3d2d913f3718d8608765594c916124a2b6e23c5c5"
+    },
+    "r2": {
+      "aibot_tab5.bin": "edb7a34fc6d7a02118c12f17369adbdf36f248212fc518dd0e20728af8365d09",
+      "aibot_tab5.elf": "375d105de3ad6735d4df871f322b96b49811068343efe92d989a139be197449e",
+      "aibot_tab5.map": "9bb7ed0d164ae5872df927167ee246bfb906c68cde37723c3c3ca5812e38b461"
+    }
+  }
+}

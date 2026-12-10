@@ -1,0 +1,10 @@
+a04fc19af6b09349a9dc0a7b4b3ebf41ce3727510fe5b7dc96dcfbbf63e3a8cc  runtimes/linux-arm/native/libSystem.IO.Ports.Native.so
+30eb0be5b1727a908cb5f430a1fd23c44f13ac8bceb852334563370abee8fab6  runtimes/linux-arm64/native/libSystem.IO.Ports.Native.so
+2d22114a6ad3abac9df4212548561cf829e0563c1425c6f669a379d1a61d5f06  runtimes/linux-x64/native/libSystem.IO.Ports.Native.so
+2be4c0ec11f6aad5591c1b84f2a003976a88b0d87562e31b406ba1a72ca808ff  runtimes/osx-arm64/native/libSystem.IO.Ports.Native.dylib
+31c5d5bb7c612a17b4dd01fa62dba8f2101efde016c128597e6ffb5b8ffa6b20  runtimes/osx-x64/native/libSystem.IO.Ports.Native.dylib
+2a8a1494ac8afdd670b96674abf2d71af4177414301a426595ba9699d543a718  runtimes/unix/lib/net8.0/System.IO.Ports.dll
+eef3eba85d4c28eebddf966f016b1b43df1ee584573210c5a6eb9483387467c4  runtimes/win-arm64/native/WebView2Loader.dll
+5388b73b5ca00f1faf2a569cd923fdff00e316a254ef6df9fba240e3839a2c45  runtimes/win-x86/native/WebView2Loader.dll
+8d6c9b2bffe01741d1b4915fe26c93ba8c2382b00ee4cf88a312a789619ef503  runtimes/win/lib/net8.0/System.IO.Ports.dll
+d156c5349bce411159affaa1369ee2bbac3d4cba7793bcedaf9c85f9c9fb5839  runtimes/win/lib/net8.0/System.Speech.dll

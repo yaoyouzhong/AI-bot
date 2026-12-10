@@ -43,7 +43,49 @@ internal static class EspUpdateSelfTest
         manager.Serial.ObserveLanFirmware(null);Check(UpdateService.IsLegacyEsp(Capture()),"Legacy Wi-Fi missing header not handled");
         manager.Serial.SetPairing(null);Check(Capture().Version=="待连接读取","Pairing reset retained firmware");
         Set(manager,"_legacyLanAt",0);Check(!Capture().Online&&UpdateService.PreparationBlocked(Capture(),release) is not null,"Disconnected identity reused");
+        VerifyTab5Report();
         Console.WriteLine("ESP_UPDATE_OK production pong/view/selection, legacy manual-only, known/equal/newer/invalid/offline/changed versions, Wi-Fi and identity reset");
+    }
+
+    private static void VerifyTab5Report() {
+        var directory=Path.Combine(Path.GetTempPath(),"aibot-firmware-report-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try {
+            var store=new Tab5PairingStore(Path.Combine(directory,"pair.dat"));
+            var pair=store.Pair("001122334455",@"USB\UPDATE_TEST");
+            using var tasks=new Tab5CodexTasks((_,_,_)=>Task.FromResult(default(JsonElement)),()=>[]);
+            using var service=new Tab5Service(store,tasks);
+            var device=DeviceRegistryStore.Create(HardwareKind.Tab5,"Test TAB5",null);
+            UpdateDevice Capture()=>UpdateDevice.From(device,service.DeviceView);
+            var package=new UpdateAsset("TAB5-upgrade-0.2.328-ui.zip",new Uri("https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/TAB5-upgrade-0.2.328-ui.zip"),1);
+            var release=new ComponentUpdate("tab5","0.2.328-ui",new Version(0,2,328),"",package,package);
+            var catalog=new Dictionary<string,ComponentUpdate>{{"tab5",release}};
+            var now=DateTimeOffset.UtcNow;
+            service.Publish(new StatusSnapshot(1,"12:00",now.ToUnixTimeSeconds(),0,now,new("idle",0),new("idle",0)));
+            var key=Convert.FromBase64String(pair.Key);
+            void Report(string? version,bool signed=true) {
+                string nonce=Guid.NewGuid().ToString("N");
+                Check(service.Respond(pair.DeviceId,nonce,Tab5Protocol.Proof(key,"GET|"+pair.DeviceId+"|"+nonce),firmware:version,
+                    firmwareProof:version is null||!signed?null:Tab5Protocol.Proof(key,"FIRMWARE|"+nonce+"|"+version)) is not null,"Fixture Wi-Fi status failed");
+            }
+            void Count(int expected) {
+                var view=Capture();
+                Check(UpdateReminder.AvailableDevices([view],catalog).Length==expected&&UpdateReminder.Pending([view],catalog,new()).Length==expected,
+                    "TAB5 availability and notification disagree with live report");
+            }
+            Report("0.2.327-ui");Count(1);
+            Set(service,"_wifiRequestAt",0L);Count(0);
+            Check(!Capture().Online&&Capture().Version=="0.2.327-ui"&&!Capture().FreshVersion,"Cache was cleared or treated as current");
+            Report(null);Count(0);
+            Check(Capture().Online&&!Capture().FreshVersion,"Reconnect without version revived cache");
+            Report("0.2.327-ui",false);Count(0);
+            Report("0.2.329-ui");Count(0);
+            Check(UpdateService.BlockReason(Capture(),release)==UpdateBlock.Newer,"Candidate would downgrade");
+            Report("0.2.328-ui");Count(0);
+            Report("0.2.327-ui");Count(1);
+            Check(!UpdateService.SameTarget(Capture(),Capture() with {Online=false},release),"Disconnect during download allowed");
+            Console.WriteLine("TAB5_UPDATE_REPORT_OK signed Wi-Fi, offline cache, reconnect unknown, newer/equal/older, reminder");
+        } finally {Directory.Delete(directory,true);}
     }
 
     // Read-only physical acceptance: the normal bridge lease releases USB first.

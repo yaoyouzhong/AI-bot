@@ -97,6 +97,7 @@ jobs:
           python scripts/test_artifact_names.py
           python scripts/test_desktop_ui_resources.py
           python scripts/test_desktop_package_ui.py
+          python tools/tab5-capacity/experiments/test-notice-playback.py
 
   windows:
     needs: changes
@@ -114,7 +115,14 @@ jobs:
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
       - name: Validate Windows status snapshot
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
+      - name: Validate installer transaction core
+        shell: powershell
+        run: ./scripts/test_installer_transaction.ps1
+      - name: Validate compiled setup upgrade and rollback on disposable runner
+        shell: pwsh
+        run: python scripts/test_installer_upgrade.py
       - name: Validate installer language resources without installation
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: python scripts/test_installer_language.py --output "$env:RUNNER_TEMP/installer-language"
       - name: Validate fresh-profile pages and fixture regressions
@@ -134,6 +142,13 @@ jobs:
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-ui-language "$env:RUNNER_TEMP/ui-language-windows"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/test_isolated_desktop_ui.py windows-app/AIBotBridge/bin/Release/net8.0-windows10.0.19041.0/AIBotBridge.exe
+      - name: Validate firmware update center with offline and reconnect fixtures
+        shell: pwsh
+        run: |
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-esp-updates
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-offline-device-update-ui "$env:RUNNER_TEMP/firmware-update-windows"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate independent device language without device I/O
         shell: pwsh
         run: |
@@ -158,6 +173,8 @@ jobs:
             ${{ runner.temp }}/ui-language-windows/*.png
             ${{ runner.temp }}/device-status-windows/*.png
             ${{ runner.temp }}/device-status-windows/device-status.json
+            ${{ runner.temp }}/firmware-update-windows/*.png
+            ${{ runner.temp }}/installer-upgrade/*.log
             ${{ runner.temp }}/installer-language/*.png
             ${{ runner.temp }}/installer-language/*receipt.json
             ${{ runner.temp }}/installer-language/*compiled-resources.txt
@@ -206,6 +223,7 @@ jobs:
             ${{ runner.temp }}/ui-language-macos/*.png
             ${{ runner.temp }}/device-status-macos/*.png
             ${{ runner.temp }}/device-status-macos/device-status.json
+            ${{ runner.temp }}/firmware-update-macos/*.png
             ${{ runner.temp }}/permission-purpose-resources/*.png
             ${{ runner.temp }}/permission-purpose-resources/*receipt.json
             ${{ runner.temp }}/permission-purpose-resources/*lookup.json

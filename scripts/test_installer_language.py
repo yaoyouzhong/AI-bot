@@ -45,7 +45,7 @@ def run(output: Path, compiler=None):
         for key,value in defaults['CustomMessages'].items():assert placeholders(value)==placeholders(c['standardCustomChinese'][key]),key
         stage=work/'stage';deps=work/'deps';stage.mkdir();deps.mkdir()
         (stage/'LICENSE').write_text('Compiler fixture only; never installed.\n')
-        (stage/'AIBotBridge.exe').write_bytes(PAYLOAD);(deps/'webview2-bootstrapper.exe').write_bytes(PAYLOAD)
+        (stage/'FILES.sha256').write_text(hashlib.sha256(PAYLOAD).hexdigest()+'  AIBotBridge.exe\n');(stage/'AIBotBridge.exe').write_bytes(PAYLOAD);(deps/'webview2-bootstrapper.exe').write_bytes(PAYLOAD)
         full_out=work/'production-compiled';full_out.mkdir()
         compile_script(compiler,['/DAppVersion=0.0.0',f'/DStageDir={stage}',f'/DDependencyDir={deps}',f'/DOutputDirPath={full_out}',
           '/DDesktopUrl=https://example.invalid/runtime',f'/DDesktopSha256={hashlib.sha256(PAYLOAD).hexdigest()}',str(ROOT/'windows-app/installer/setup.iss')])
@@ -85,7 +85,7 @@ def run(output: Path, compiler=None):
                     if prefix=='standard' and key=='ButtonNext':value=value.replace(' >','')
                     # The compiler expands message line breaks; macro arguments stay opaque.
                     assert actual==value.replace('%n','\r\n'),(lang,key,actual,value)
-            images=list(output.glob(lang+'-*.png'));assert len(images)==10
+            images=list(output.glob(lang+'-*.png'));assert len(images)==12
             receipts.append({'language':lang,'standardMessages':len(expected_standard),'customMessages':len(expected_custom),'nativeRenders':len(images),'compiledValuesMatch':True,'productionReadOnlyTests':True})
         report={'result':'INSTALLER_LANGUAGE_NATIVE_OK','languages':receipts,'compiler':'6.4.3','compilerPackageSHA256':TOOL_SHA,'productionSetupCompiled':True,'installed':False,'uninstalled':False,'signed':False,'productionExecutions':'SELFTEST/CHECKONLY only; both return before wizard','preview':'Separate action-free lowest-privilege VCL resource fixture; aborted in InitializeWizard'}
         (output/'installer-language-receipt.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print(json.dumps(report))

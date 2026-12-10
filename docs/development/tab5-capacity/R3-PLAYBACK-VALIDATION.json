@@ -1,0 +1,29 @@
+{
+  "sourceIdentity": "actual R2 and R3 production inventories",
+  "originalVoiceSha256": "cd9f08c31d3943f067878b21dd3c7f19e220132dac4c6e56aa828f3e2249c5d8",
+  "candidateVoiceSha256": "0119febc5d840997e6b901049459211f9be127fa792ef7bf934af4d508cbf73c",
+  "decoderSha256": "463c50caa2d1a05b7e94a185f922f2000288132c533235360ba6bdbdf7906b0a",
+  "assets": {
+    "reply_notice": {
+      "originalBytes": 76872,
+      "originalSha256": "51543d528f906319cca99982197ebb5708a696175a3570498ddd11cfddc0c513",
+      "deltaBytes": 36378,
+      "deltaSha256": "10654bfed68bcc6cd1ad2a271522d15b02671be86ebcfcb5f87e307c5e78a270"
+    },
+    "claude_notice": {
+      "originalBytes": 84488,
+      "originalSha256": "0b2aa1bc16d5a8c76c3e79b6c3deec80447b6ddcae6d91a4dfca8044297b75d6",
+      "deltaBytes": 35731,
+      "deltaSha256": "6a91ac889708672aab2abd250f6f8b2325a95737996d42b18c392582bb27eda5"
+    },
+    "health_notice": {
+      "originalBytes": 64000,
+      "originalSha256": "7a1baadc9c2ba63787ab39dd81a15a23ef11bb0489d0d8cdbae120ec6ebc3d8b",
+      "deltaBytes": 32400,
+      "deltaSha256": "7a79f01edad2ca71678eab2432ff1747eaeeafd4859865839f89fb31ab6f78c5"
+    }
+  },
+  "workerAndRecordingReadyFunctionsUnchanged": true,
+  "result": "PRODUCTION_NOTICE_PLAYBACK_OK differentialCases=1624 corruptCases=3 PCM_and_control_trace_byte_equal",
+  "hardwareMeasured": false
+}

@@ -680,7 +680,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
                     guard attempts < 15 else { throw MacTab5Error.unconfirmed }
                     self.queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.confirmFrame(pair, nonce: nonce, sequence: sequence, generation: generation, attempts: attempts + 1, resources: resources, full: full, diagnostic: diagnostic) }; return
                 }
-                self.service.observeBLEInfo(root, nonce: nonce)
+                self.service.observeBLEInfo(root, nonce: nonce, statusConfirmed: true)
                 self.packedStatus = MacTab5BLEStatus.supports(root, pair: pair, nonce: nonce)
                 self.deltaStatus = MacTab5BLEDelta.supports(root, pair: pair, nonce: nonce)
                 self.service.bleDiagnostics.finish(diagnostic, success: true)

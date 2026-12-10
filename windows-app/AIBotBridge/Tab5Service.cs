@@ -211,13 +211,24 @@ internal sealed partial class Tab5Service : IDisposable
     private volatile string _usbRpcFirstFailure="无";
     private readonly Tab5CrashDiagnostics _crashes=new();
     private long _wifiRequestAt,_wifiReportAt,_usbAckAt,_bleAckAt;
+    // Dashboard/upgrade diagnostics retain the last observed version. Update
+    // comparison uses only a report from a currently confirmed transport.
+    private sealed record UpdateFirmwareReport(Tab5Pairing Pair,string? Version,long At);
+    private volatile UpdateFirmwareReport? _usbUpdateReport,_wifiUpdateReport,_bleUpdateReport;
+    private string? CurrentUpdateFirmware(long now,bool usb,bool wifi,bool ble) {
+        var pair=_store.Current;
+        var reports=new[]{usb&&!_usbAuthenticationRejected?_usbUpdateReport:null,wifi?_wifiUpdateReport:null,ble?_bleUpdateReport:null};
+        // Wi-Fi has already passed its 8-second gate; USB/BLE use their existing 15-second gate.
+        return reports.Where(r=>r is not null&&r.Pair==pair&&now-r.At is >=0 and <15000)
+            .OrderByDescending(r=>r!.At).FirstOrDefault()?.Version;
+    }
     private volatile string _usbDataActive="";
     internal long LastCommunicationAt=>Math.Max(Interlocked.Read(ref _wifiRequestAt),Math.Max(Interlocked.Read(ref _usbAckAt),Interlocked.Read(ref _bleAckAt)));
     private int _installBusy;
     private bool BusyExceptOtaLease=>Volatile.Read(ref _benchmarkRunning)>0||Volatile.Read(ref _rpcRequests)>0||Volatile.Read(ref _voiceRequests)>0||Volatile.Read(ref _otaTransfers)>0||Volatile.Read(ref _installBusy)>0||(_voice as Tab5VoiceHost)?.Busy==true;
     internal bool Busy=>BusyExceptOtaLease||Environment.TickCount64<Interlocked.Read(ref _rpcOtaUntil);
     internal string? PairedId=>_store.Current?.DeviceId;
-    internal DeviceView DeviceView { get {long now=Environment.TickCount64;bool Recent(long at)=>at>0&&now-at<15000;bool usb=Recent(Interlocked.Read(ref _usbAckAt)),wifi=WifiBridgeReady(now,Interlocked.Read(ref _wifiRequestAt)),ble=Recent(Interlocked.Read(ref _bleAckAt));string wifiStatus=WifiConnectionStatus;return new(usb||wifi||ble,Busy?"正在处理":usb||wifi||ble?"在线":"离线",$"USB：{(usb?"已连接":"未连接")}  Wi-Fi：{wifiStatus}  蓝牙：{(ble?"已连接":"未连接")}\n当前通道：{(usb?"USB":wifi?"Wi-Fi":ble?"蓝牙":"无")}",_firmware.LastVersion(PairedId),usb?"已连接":"未连接",wifiStatus,ble?"已连接":"未连接",usb?"USB":wifi?"Wi-Fi":ble?"蓝牙":"无");}}
+    internal DeviceView DeviceView { get {long now=Environment.TickCount64;bool Recent(long at)=>at>0&&now-at<15000;bool usb=Recent(Interlocked.Read(ref _usbAckAt)),wifi=WifiBridgeReady(now,Interlocked.Read(ref _wifiRequestAt)),ble=Recent(Interlocked.Read(ref _bleAckAt));string wifiStatus=WifiConnectionStatus;return new(usb||wifi||ble,Busy?"正在处理":usb||wifi||ble?"在线":"离线",$"USB：{(usb?"已连接":"未连接")}  Wi-Fi：{wifiStatus}  蓝牙：{(ble?"已连接":"未连接")}\n当前通道：{(usb?"USB":wifi?"Wi-Fi":ble?"蓝牙":"无")}",_firmware.LastVersion(PairedId),usb?"已连接":"未连接",wifiStatus,ble?"已连接":"未连接",usb?"USB":wifi?"Wi-Fi":ble?"蓝牙":"无",CurrentUpdateFirmware(now,usb,wifi,ble));}}
     private volatile bool _wifiReportedConnected;
     private static bool WifiBridgeReady(long now,long request)=>request>0&&now>=request&&now-request<8000;
     internal static string DescribeWifi(long now,long request,long report,bool connected)=>WifiBridgeReady(now,request)?"已联网 · 桥接正常":
@@ -239,6 +250,7 @@ internal sealed partial class Tab5Service : IDisposable
         _usbHostBinding=_usbHostClaimed=false;_usbHostNonce=_usbHostEndpoint="";
         _usbHostFullStatusAt=_usbHostClaimAt=_usbHostRecoveryAt=0;
         Interlocked.Increment(ref _usbGeneration);
+        _usbUpdateReport=null;
         Interlocked.Exchange(ref _usbAckAt,0);
         _usbOnComputerControlPage=false;
         _usbDataActive="";
@@ -442,7 +454,9 @@ internal sealed partial class Tab5Service : IDisposable
         if(verifiedFirmware&&Version.TryParse(firmware!.Split('-')[0],out var version)&&version>=new Version(0,2,40)) {
             frame=SelectTelemetryFrame(frame,1,true,version>=new Version(0,2,42),false,false,maximum)!;
         }
-        Interlocked.Exchange(ref _wifiRequestAt,Environment.TickCount64);
+        long updateAt=Environment.TickCount64;
+        _wifiUpdateReport=new(pairing,verifiedFirmware?firmware:null,updateAt);
+        Interlocked.Exchange(ref _wifiRequestAt,updateAt);
         if(Tab5Assets.ValidIds(assets)&&Tab5Protocol.Verify(key,"ASSETS|"+nonce+"|"+assets,assetsProof))_assets.Acknowledge(assets);
         return Tab5Protocol.Encrypt(key,nonce,frame,maximum);
     }
@@ -789,7 +803,10 @@ internal sealed partial class Tab5Service : IDisposable
                             _usbTelemetryVersion=ack.RootElement.TryGetProperty("telemetryVersion",out var telemetryVersion)&&telemetryVersion.TryGetInt32(out var tv)?tv:0;
                             _usbOnComputerControlPage=ack.RootElement.TryGetProperty("uiPage",out var page)&&
                                 page.ValueKind==JsonValueKind.Number&&page.TryGetInt32(out int pageId)&&pageId==UsbComputerControlPage;
-                            _usbStatus="已连接 · "+device.Port;Interlocked.Exchange(ref _usbAckAt,Environment.TickCount64);
+                            long updateAt=Environment.TickCount64;
+                            string? updateVersion=ack.RootElement.TryGetProperty("firmware",out var updateField)&&updateField.ValueKind==JsonValueKind.String?updateField.GetString():null;
+                            _usbUpdateReport=new(pairing,updateVersion,updateAt);
+                            _usbStatus="已连接 · "+device.Port;Interlocked.Exchange(ref _usbAckAt,updateAt);
                             _usbDataActive=ack.RootElement.TryGetProperty("active",out var activeLink)&&activeLink.ValueKind==JsonValueKind.String?activeLink.GetString()??"":"";
                             Stage("connected");
                             if(connecting||_usbConnectionDiagnostic=="尚无连接采样"||Environment.TickCount64-began>=1000)
@@ -841,11 +858,11 @@ internal sealed partial class Tab5Service : IDisposable
             await Task.Delay(pendingResources?40:FreshPublication()?.MusicActive==true?500:2000,token);
         }
     }
-    internal Task RunBleAsync(CancellationToken token) => new Tab5BleClient(_store,maximum=>Volatile.Read(ref _otaTransfers)>0?null:CurrentFrameForMaximum(maximum),s=>{_bleStatus=s;if(s is "已连接 · 数据已确认" or "已连接 · USB 优先待命")Interlocked.Exchange(ref _bleAckAt,Environment.TickCount64);},_assets.Acknowledge,s=>{_bleDiagnostic=s;if(s.StartsWith("FAILED "))_bleLastFailure=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s;},
+    internal Task RunBleAsync(CancellationToken token) => new Tab5BleClient(_store,maximum=>Volatile.Read(ref _otaTransfers)>0?null:CurrentFrameForMaximum(maximum),s=>{_bleStatus=s;if(s is "已连接 · 数据已确认" or "已连接 · USB 优先待命")Interlocked.Exchange(ref _bleAckAt,Environment.TickCount64);else{_bleUpdateReport=null;Interlocked.Exchange(ref _bleAckAt,0);}},_assets.Acknowledge,s=>{_bleDiagnostic=s;if(s.StartsWith("FAILED "))_bleLastFailure=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s;},
         (nonce,proof,packet,ct)=>VoiceAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,compact:true,transport:"BLE"),
         (nonce,proof,packet,ct)=>RpcAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,transport:"BLE"),
         (capability,interactive,maximum)=>Volatile.Read(ref _otaTransfers)>0?null:TelemetryFrame(2,capability>0,capability>=2,interactive,capability>=3,maximum),
-        s=>_bleRpcDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,()=>ResetTelemetryChannel(2),()=>ImageUploadActive||BleGalleryTransferActive,s=>_bleVoiceDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,seq=>AcknowledgeTelemetry(2,seq),version=>ObserveFirmware(_store.Current?.DeviceId??"",version),probeTrace:_bleProbeTrace,nativeLimit:()=>_bleQueueComparison.NativeLimit,bulkWriteLimit:()=>_bleQueueComparison.WriteWindow,bulkWriteSupported:n=>Volatile.Write(ref _bleWriteWindowSupported,n),standby:()=>Tab5BleClient.UsbOwnsActiveState(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),_usbDataActive),queueComparisonActive:()=>_bleQueueComparison.Active).RunAsync(token);
+        s=>_bleRpcDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,()=>ResetTelemetryChannel(2),()=>ImageUploadActive||BleGalleryTransferActive,s=>_bleVoiceDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,seq=>AcknowledgeTelemetry(2,seq),version=>ObserveFirmware(_store.Current?.DeviceId??"",version),probeTrace:_bleProbeTrace,nativeLimit:()=>_bleQueueComparison.NativeLimit,bulkWriteLimit:()=>_bleQueueComparison.WriteWindow,bulkWriteSupported:n=>Volatile.Write(ref _bleWriteWindowSupported,n),standby:()=>Tab5BleClient.UsbOwnsActiveState(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),_usbDataActive),queueComparisonActive:()=>_bleQueueComparison.Active,updateFirmwareObserved:(pair,version)=>_bleUpdateReport=new(pair,version,Environment.TickCount64)).RunAsync(token);
     private static SerialPort Open(string name) {
         var port=new SerialPort(name,460800) {NewLine="\n",ReadTimeout=500,WriteTimeout=2500,DtrEnable=true,RtsEnable=false,Encoding=Encoding.UTF8};
         // Separate short transfer drains any old bulk DMA completion after

@@ -1,0 +1,56 @@
+{
+  "status": "PR_REVIEW_REQUESTED_NOT_RELEASE_ACCEPTANCE",
+  "integrationBase": "d99fa2a55d8de32e76267b4b87dc5dbfdd2443f0",
+  "sourceCommit": "94806d46d81451b42e24813bbb221be94caf10a0",
+  "frozenCandidateHandoffCommit": "93f5f269d8428ed6b05d85b1e5a71e6c99b20e1b",
+  "version": "0.2.329-ui",
+  "revision": "R3",
+  "appBytes": 6794384,
+  "appSha256": "e11cf16322ce8e7e0115e84fdd43c5cf62196d4d1581f26ae508f2ade1866778",
+  "elfSha256": "4326fdc12ad0acb7913bc83ccb6400d02bdd8bb54bbdc8f6ae2bbc714e837426",
+  "otaSlotBytes": 7208960,
+  "otaFreeBytes": 414576,
+  "minimumReserveBytes": 65536,
+  "growthAfterReserveBytes": 349040,
+  "frozenUpgradeZipSha256": "58e4a3d53bec4b307ef0527c58f9e7234b7767fbe26e7b0511c8f3a334ed02f2",
+  "frozenSourceZipSha256": "feafc6759d77aee099004d3402dc07f8e4257912cefe507185c69cce2631e61a",
+  "receiptZipSha256": "1f85c3ad9aee24e2ceb760eff44904254eb475ae75d6d37bc97cdbc463d7fc10",
+  "actualOta": {
+    "startedUtc": "2026-12-09T13:49:09.4381726Z",
+    "finishedUtc": "2026-12-09T13:50:31.2037108Z",
+    "beforeVersion": "0.2.328-ui",
+    "afterVersion": "0.2.329-ui",
+    "transport": "Wi-Fi compressed blocks",
+    "rawImageBytes": 6794384,
+    "transferredBytes": 5409448,
+    "transferElapsedMs": 16219,
+    "verifiedPartition": "ota_0",
+    "productionBootVerification": true,
+    "validStateAndElfCheck": "Production VerifyUpgradeDiagnostic requires state=2, stateError=0, exact ELF, firmware and partition/address.",
+    "priorPartition": "Prior 328 formal acceptance ota_1; initial live verifiedPartition null; not independently queried immediately before OTA.",
+    "settingsPreservedCount": 11,
+    "postVerifySampleCount": 141,
+    "postVerifyObservedSeconds": 300.5194987,
+    "uptimeResets": 0,
+    "usbMountedSamples": 141
+  },
+  "userObservedAcceptance": [
+    {
+      "utc": "2026-12-10T01:18:43.512150Z",
+      "scope": "prompt chime, recording preemption and mute perceptual check",
+      "confirmation": "没问题"
+    },
+    {
+      "utc": "2026-12-10T01:19:05.908141Z",
+      "scope": "general practical use, in response to cold start/touch question",
+      "confirmation": "看不出有什么异样"
+    }
+  ],
+  "remainingHardwareChecks": [
+    "independent USB OTA",
+    "fault injection/first block interruption or rollback",
+    "physical I2S/DMA underrun/candidate decoder timing and dynamic task stack headroom"
+  ],
+  "releaseAllowedByThisRecord": false,
+  "newDeviceOperationForThisPR": false
+}

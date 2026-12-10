@@ -65,6 +65,29 @@ final class MacTab5Service {
     private var lastBLE: TimeInterval = -.infinity
     private var bleNote = "尚未启用"
     private var firmware: String?
+    // Keep the diagnostic cache, but compare only a fresh confirmed report.
+    private struct UpdateFirmwareReport {
+        let pair: MacTab5Pairing
+        let version: String?
+        let tick: TimeInterval
+    }
+    private var usbUpdateReport: UpdateFirmwareReport?, bleUpdateReport: UpdateFirmwareReport?
+    private var wifiUpdateReport: UpdateFirmwareReport? // protected by wifiLock
+    var updateFirmwareStatus: (online: Bool, current: String?, last: String?) {
+        lock.lock(); defer { lock.unlock() }
+        let now = ProcessInfo.processInfo.systemUptime
+        func recent(_ tick: TimeInterval) -> Bool { now >= tick && now - tick < 8 }
+        wifiLock.lock()
+        let wifi = lanReady && recent(wifiSeen)
+        let wifiReport = wifiUpdateReport
+        wifiLock.unlock()
+        let usb = !usbAuthenticationRejected && recent(lastUSB), ble = recent(lastBLE)
+        let online = deviceEnabled() && !stopped && !maintenance && pairing?.confirmed == true && (usb || wifi || ble)
+        let reports = [usb ? usbUpdateReport : nil, wifi ? wifiReport : nil, ble ? bleUpdateReport : nil]
+            .compactMap { $0 }.filter { $0.pair == pairing && recent($0.tick) }
+        return (online, online ? reports.max(by: { $0.tick < $1.tick })?.version : nil,
+                firmwareDevice == pairing?.deviceId ? firmware : nil)
+    }
     private var firmwareDevice: String?
     private var usbNote = "尚未连接"
     private var usbAuthenticationRejected = false
@@ -145,7 +168,7 @@ final class MacTab5Service {
     func setMaintenance(_ value: Bool) -> Bool {
         lock.lock()
         if value && (benchmarkMode != 0 || activeOperations > 0 || displayCompletion != nil || firmwareControl.busy) { lock.unlock(); return false }
-        if maintenance != value { maintenance = value; resetWiFiLocked() }
+        if maintenance != value { maintenance = value; usbUpdateReport = nil; bleUpdateReport = nil; resetWiFiLocked() }
         lock.unlock()
         if value { voice.stop(); deviceDiagnostics.cancel(); screenPreview.stop(); unlock.cancel() }
         else { requestWiFiPublication() }
@@ -233,7 +256,7 @@ final class MacTab5Service {
         if usbAuthenticationRejected { return "此 Mac 未通过设备配对认证，请通过 USB 验证配对。" }
         return ProcessInfo.processInfo.systemUptime - lastUSB < 8 ? "当前电脑：\(MacTab5HostBinding.name(ProcessInfo.processInfo.hostName))（USB 已确认）":"电脑归属：由设备选择；其他电脑无线待命。"
     }
-    func rejectUSBHost() { lock.lock(); usbAuthenticationRejected = true; lock.unlock() }
+    func rejectUSBHost() { lock.lock(); usbAuthenticationRejected = true; usbUpdateReport = nil; lock.unlock() }
     var screenPreviewContext: MacTab5ScreenPreview.Context? {
         lock.lock(); defer { lock.unlock() }
         guard let pair = pairing, pair.confirmed else { return nil }
@@ -283,18 +306,20 @@ final class MacTab5Service {
     }
     func setDiscoveryState(_ note: String) { lock.lock(); discoveryNote = note; lock.unlock() }
     func bleState(_ note: String, confirmed: Bool = false) {
-        lock.lock(); bleNote = note; lastBLE = confirmed ? ProcessInfo.processInfo.systemUptime : -.infinity; lock.unlock()
+        lock.lock(); bleNote = note; lastBLE = confirmed ? ProcessInfo.processInfo.systemUptime : -.infinity; if !confirmed { bleUpdateReport = nil }; lock.unlock()
         if !confirmed { unlock.cancel(transport:"BLE") }
     }
-    func observeBLEInfo(_ root: [String: Any], nonce: String) {
+    func observeBLEInfo(_ root: [String: Any], nonce: String, statusConfirmed: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         guard let pair = pairing else { return }
         if let ids = root["assetIds"] as? String, let proof = root["assetProof"] as? String,
            MacTab5Protocol.verify(key: pair.key, message: "ASSETS|\(nonce)|\(ids)", proof: proof) { assets.acknowledge(ids) }
+        if statusConfirmed { bleUpdateReport = .init(pair: pair, version: nil, tick: ProcessInfo.processInfo.systemUptime) }
         guard let version = root["firmware"] as? String, version.utf8.count <= 40,
               let proof = root["firmwareProof"] as? String,
               MacTab5Protocol.verify(key: pair.key, message: "FIRMWARE|\(nonce)|\(version)", proof: proof) else { return }
         firmware = version; firmwareDevice = pair.deviceId
+        if statusConfirmed { bleUpdateReport = .init(pair: pair, version: version, tick: ProcessInfo.processInfo.systemUptime) }
         firmwareControl.observeVersion(version)
     }
     func observeUSBInfo(_ root: [String: Any], requestStarted: TimeInterval? = nil, sequence: Int64? = nil) {
@@ -306,6 +331,8 @@ final class MacTab5Service {
         if let ids = root["assetIds"] as? String { assets.acknowledge(ids) }
         if let version = root["firmware"] as? String, version.utf8.count <= 40 { firmware = version; firmwareDevice = pairing?.deviceId; firmwareControl.observeVersion(version) }
         if let pair = pairing, pair.confirmed, let requestStarted, let sequence {
+            let version = (root["firmware"] as? String).flatMap { $0.utf8.count <= 40 ? $0 : nil }
+            usbUpdateReport = .init(pair: pair, version: version, tick: ProcessInfo.processInfo.systemUptime)
             firmwareControl.observeUSBRestart(root, device:pair.deviceId, host:MacTab5HostBinding.id(pair), sequence:sequence,
                                               started:requestStarted, finished:ProcessInfo.processInfo.systemUptime, activeOperations:activeOperations)
         }
@@ -320,6 +347,7 @@ final class MacTab5Service {
     func usbState(_ note: String, confirmed: Bool = false) {
         lock.lock()
         if confirmed, !lastUSB.isFinite { usbConfirmedSessions += 1 }
+        if confirmed, ProcessInfo.processInfo.systemUptime - lastUSB >= 8 { usbUpdateReport = nil }
         if !confirmed, lastUSB.isFinite { usbInterruptions += 1 }
         if !confirmed, note.hasPrefix("USB 未确认"), note != usbNote {
             localDiagnostics?.transport(note)
@@ -328,7 +356,7 @@ final class MacTab5Service {
         }
         usbNote = note
         lastUSB = confirmed ? ProcessInfo.processInfo.systemUptime : -.infinity
-        if !confirmed { usbReportedActive = nil }
+        if !confirmed { usbReportedActive = nil; usbUpdateReport = nil }
         if confirmed { usbAuthenticationRejected = false }
         lock.unlock()
         if !confirmed { unlock.cancel(transport:"USB") }
@@ -369,7 +397,7 @@ final class MacTab5Service {
         }
         let record = MacTab5Pairing(deviceId: device, usbPath: path, key: key, confirmed: false)
         try record.validate(); try savePairing(record)
-        pairing = record; lastUSB = -.infinity; resetWiFiLocked()
+        pairing = record; lastUSB = -.infinity; usbUpdateReport = nil; bleUpdateReport = nil; resetWiFiLocked()
         return record
     }
     func confirmPairing(_ record: MacTab5Pairing) throws {
@@ -526,7 +554,7 @@ final class MacTab5Service {
         lock.lock()
         let callback = displayCompletion; displayCompletion = nil; display.cancel()
         stopped = true
-        lastUSB = -.infinity; lastBLE = -.infinity; lanReady = false; resetWiFiLocked()
+        lastUSB = -.infinity; lastBLE = -.infinity; usbUpdateReport = nil; bleUpdateReport = nil; lanReady = false; resetWiFiLocked()
         lock.unlock(); callback?(.failure(MacTab5Error.unconfirmed)); deviceDiagnostics.cancel(); screenPreview.stop(); uiAutomation.cancel(); codex.stop(); claude.stop(); claudeReplies.invalidate(); voice.stop(); unlock.stop()
     }
 
@@ -536,7 +564,7 @@ final class MacTab5Service {
         invalidateWiFiPublicationLocked()
     }
     private func invalidateWiFiPublicationLocked() {
-        wifiGeneration &+= 1; wifiFrame = nil; wifiSeen = -.infinity
+        wifiGeneration &+= 1; wifiFrame = nil; wifiSeen = -.infinity; wifiUpdateReport = nil
         wifiPendingAssets = nil; wifiPendingFirmware = nil; wifiAcknowledgedAssets = []; uiAutomation.resetWiFi()
         wifiRefreshRequested = false; wifiResourceRequested = false
     }
@@ -649,6 +677,7 @@ final class MacTab5Service {
                   !includeResource || publication.resource == nil || (!wifiBenchmark && !publication.resourceAcknowledged(wifiAcknowledgedAssets))
             else { return (503, Data()) }
             wifiSeen = ProcessInfo.processInfo.systemUptime
+            wifiUpdateReport = .init(pair: pair, version: version, tick: wifiSeen)
             if let automation { uiAutomation.observeWiFi(automation, owner: pair, tick: wifiSeen) }
             return (200, packet)
         } catch { return (503, Data()) }

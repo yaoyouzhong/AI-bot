@@ -1,0 +1,58 @@
+{
+  "status": "FROZEN_AWAITING_HARDWARE_ACCEPTANCE",
+  "sourceCommit": "94806d46d81451b42e24813bbb221be94caf10a0",
+  "integrationBase": "d99fa2a55d8de32e76267b4b87dc5dbfdd2443f0",
+  "version": "0.2.329-ui",
+  "revision": "R3",
+  "appSha256": "e11cf16322ce8e7e0115e84fdd43c5cf62196d4d1581f26ae508f2ade1866778",
+  "elfSha256": "4326fdc12ad0acb7913bc83ccb6400d02bdd8bb54bbdc8f6ae2bbc714e837426",
+  "notesSha256": "d365bf84af13505fe45db1b7b33625a6fc2ec931c793a2adc1333c1362961dd1",
+  "sourceInventorySha256": "53b27955dfe278ca937ea9eb1a993f3b8e9c54e15c1fb5129d79a11adc28f722",
+  "appBytes": 6794384,
+  "otaSlotBytes": 7208960,
+  "otaFreeBytes": 414576,
+  "reserveBytes": 65536,
+  "growthAfterReserveBytes": 349040,
+  "deviceOperationPerformed": false,
+  "deploymentAllowed": false,
+  "fallbackR2Sha256": "edb7a34fc6d7a02118c12f17369adbdf36f248212fc518dd0e20728af8365d09",
+  "acceptanceRequired": [
+    "physical audio real-time/recording-priority/stack",
+    "cold start/functional",
+    "USB, Wi-Fi and fault OTA/rollback"
+  ],
+  "artifacts": {
+    "AI-bot-tab5-0.2.329-ui-R3-acceptance-upgrade.zip.sha256": {
+      "bytes": 115,
+      "sha256": "33cbd372d7d05bca5bd3e5c089d25885e5264f85e581556f5158863bcd421579"
+    },
+    "AI-bot-tab5-0.2.329-ui-R3-acceptance-source.zip": {
+      "bytes": 26616022,
+      "sha256": "feafc6759d77aee099004d3402dc07f8e4257912cefe507185c69cce2631e61a"
+    },
+    "aibot_tab5.map": {
+      "bytes": 8946328,
+      "sha256": "687b0f6f5dd23d8c5a3d0d05b2a34d0de79f77a738aeea44b812564ee955706f"
+    },
+    "aibot_tab5.elf": {
+      "bytes": 34676236,
+      "sha256": "4326fdc12ad0acb7913bc83ccb6400d02bdd8bb54bbdc8f6ae2bbc714e837426"
+    },
+    "aibot_tab5.bin": {
+      "bytes": 6794384,
+      "sha256": "e11cf16322ce8e7e0115e84fdd43c5cf62196d4d1581f26ae508f2ade1866778"
+    },
+    "AI-bot-tab5-0.2.329-ui-R3-acceptance-upgrade.zip": {
+      "bytes": 5510054,
+      "sha256": "58e4a3d53bec4b307ef0527c58f9e7234b7767fbe26e7b0511c8f3a334ed02f2"
+    },
+    "AI-bot-tab5-0.2.329-ui-R3-acceptance-source.zip.sha256": {
+      "bytes": 114,
+      "sha256": "9bc906aee600d3778fdb052d0d69fb6265376563a1eefef3b267a758b9cf9a37"
+    },
+    "aibot_tab5.bin.notes.json": {
+      "bytes": 484,
+      "sha256": "d4c9a74a1d4b10e849ccf4c04cb44439d84afd92332a3067fe4a8f7a603fe255"
+    }
+  }
+}

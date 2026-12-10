@@ -1,10 +1,10 @@
 using System.Diagnostics;
 namespace AIBotBridge;
-internal sealed record UpdateDevice(string Id,string Name,string Version,string Status,bool Enabled,string Action,string Requirement,bool Online=false)
+internal sealed record UpdateDevice(string Id,string Name,string Version,string Status,bool Enabled,string Action,string Requirement,bool Online=false,bool FreshVersion=true)
 {
     internal string Component=>Action=="bridge"?"bridge":Action=="upgrade-tab5"?"tab5":"esp8266";
-    internal static UpdateDevice From(RegisteredDevice device,DeviceView view)=>new(device.Id,device.Name,view.Firmware,view.Status,device.Enabled,
-        device.Kind==HardwareKind.Tab5?"upgrade-tab5":"flash",device.Kind==HardwareKind.Tab5?"在 TAB5 上确认安装":"连接 USB，先备份再升级",view.Online);
+    internal static UpdateDevice From(RegisteredDevice device,DeviceView view)=>new(device.Id,device.Name,device.Kind==HardwareKind.Tab5?view.UpdateFirmware??view.Firmware:view.Firmware,view.Status,device.Enabled,
+        device.Kind==HardwareKind.Tab5?"upgrade-tab5":"flash",device.Kind==HardwareKind.Tab5?"在 TAB5 上确认安装":"连接 USB，先备份再升级",view.Online,device.Kind!=HardwareKind.Tab5||view.UpdateFirmware is not null);
 }
 internal sealed record UpdatePreferences(bool Automatic=true,string[]? Notified=null);
 internal sealed class UpdateCenterForm : Form
@@ -123,7 +123,7 @@ internal sealed class UpdateCenterForm : Form
             UpdateBlock.Newer=>"updates.newer_status",
             UpdateBlock.Disabled=>"updates.disabled_status",
             UpdateBlock.UnknownVersion=>"updates.unknown_status",
-            UpdateBlock.OfflineLegacy=>"updates.offline_status",
+            UpdateBlock.Offline or UpdateBlock.OfflineLegacy=>"updates.offline_status",
             _=>u is null?(service.CheckedAt is null?"updates.unchecked":"updates.no_info"):"updates.unavailable"};
         void RefreshRows(){
             if(refreshing)return;
@@ -138,6 +138,8 @@ internal sealed class UpdateCenterForm : Form
                 var next=capture().Select(d=>{
                     var release=Release(d);
                     string version=d.Version==EspFirmwareVersion.Legacy?UiText.Get("updates.not_reported"):d.Version==EspFirmwareVersion.Invalid?UiText.Get("updates.invalid_report"):d.Version;
+                    if(d.Component!="bridge"&&(!d.Online||!d.FreshVersion))
+                        version=ComponentUpdateCatalog.TryNumber(d.Version,d.Component=="tab5",out _)?UiText.Format("updates.last_report",d.Version):UiText.Get(d.Online?"updates.unknown_status":"updates.waiting_device");
                     return new Row(d.Id,d.Name,version,release?.Version??UiText.Get("updates.query"),Summary(d,release,UpdateService.PreparationReason(d,release)),d);
                 }).Append(new Row(GalleryId,UiText.Get("updates.gallery"),gallery.Installed>0?UiText.Format("updates.installed",gallery.Installed):UiText.Get("updates.not_installed"),
                     gallery.Available>0?UiText.Format("updates.new_packs",gallery.Available):service.CheckedAt is null?UiText.Get("updates.query"):"—",

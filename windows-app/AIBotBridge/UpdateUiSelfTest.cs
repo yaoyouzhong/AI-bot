@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace AIBotBridge;
 internal static class UpdateUiSelfTest
 {
-    internal static void Run(string directory) {
+    internal static void Run(string directory,bool offlineOnly=false) {
         Directory.CreateDirectory(directory);byte[] firmware=new byte[2048];firmware[0]=0xe9;
         byte[] package=UpdateSelfTest.Zip(new(){["VERSION"]="0.6.0"u8.ToArray(),["firmware.bin"]=firmware});
         string name="AI-bot-0.6.0-firmware-materials.zip",hash=Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant();
@@ -37,7 +37,7 @@ internal static class UpdateUiSelfTest
         var clock=new UpdateSelfTest.Clock();
         using var service=new UpdateService(handler,clock);
         var (manager,esp)=EspUpdateSelfTest.Fixture();EspUpdateSelfTest.Usb(manager,"0.5.0");
-        UpdateDevice[] devices=[new("bridge","电脑端 AI-bot",releasedBridge,"运行中",true,"bridge","安装程序"),new("tab","M5Stack TAB5","0.2.131-ui","在线",true,"upgrade-tab5","在设备上确认安装"),UpdateDevice.From(esp,manager.View(esp))];
+        UpdateDevice[] devices=[new("bridge","电脑端 AI-bot",releasedBridge,"运行中",true,"bridge","安装程序"),new("tab","M5Stack TAB5","0.2.131-ui","在线",true,"upgrade-tab5","在设备上确认安装",true),UpdateDevice.From(esp,manager.View(esp))];
         int handoffs=0;string? target=null;
         using var form=new UpdateCenterForm(()=>devices,(d,p)=>{p.VerifyUnchanged();target=d.Id;if(d.Component=="bridge")return Task.FromResult(false);handoffs++;return Task.FromResult(true);},service);
         form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.ShowInTaskbar=false;
@@ -49,6 +49,54 @@ internal static class UpdateUiSelfTest
         // pumping can uninstall the WinForms synchronization context between awaits.
         form.Shown+=async(_,_)=>{try {
         await Wait(()=>service.CheckedAt is not null);
+        // Use row identities from here on: available rows can move as the device reconnects.
+        void Select(string name){
+            var row=grid.Rows.Cast<DataGridViewRow>().Single(r=>r.Cells[0].Value?.ToString()==name);
+            grid.CurrentCell=row.Cells[0];
+        }
+        // Exercise the real update-center row, reminder and count projections with a cached catalog.
+        void AssertCount(int count) {
+            if(UpdateReminder.AvailableDevices(devices,service.Available).Length!=count||
+               UpdateReminder.Pending(devices,service.Available,new()).Length!=count)
+                throw new Exception("Firmware badge and reminder disagree with current connections");
+        }
+        int firmwareCatalogRequests=Volatile.Read(ref catalogRequests);
+        AssertCount(2);
+        devices[1]=devices[1] with {Online=false,FreshVersion=false};
+        devices[2]=devices[2] with {Online=false};
+        AssertCount(0);
+        var existingPreferences=new UpdatePreferences(true,["another-device:0.1.0"]);
+        if(UpdateReminder.Pending(devices,service.Available,existingPreferences).Length!=0||
+           !existingPreferences.Notified!.SequenceEqual(["another-device:0.1.0"]))
+            throw new Exception("Offline check changed the existing notification history");
+        Select(devices[1].Name);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="等待连接"&&!action.Enabled);
+        if(grid.CurrentRow?.Cells[1].Value?.ToString()!="上次：0.2.131-ui")throw new Exception("Offline history is not labelled");
+        foreach(var language in new[]{"zh-CN","en"}) {
+            UiText.Apply(language);
+            if(grid.CurrentRow?.Cells[3].Value?.ToString()!=UiText.Get("updates.offline_status"))throw new Exception("Offline row not localized");
+            using var capture=new Bitmap(form.Width,form.Height);form.DrawToBitmap(capture,new(Point.Empty,form.Size));capture.Save(Path.Combine(directory,$"firmware-offline-{language}.png"));
+        }
+        UiText.Apply("zh-CN");
+        devices[1]=devices[1] with {Online=true};
+        AssertCount(0);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="版本待确认");
+        devices[1]=devices[1] with {FreshVersion=true,Version="0.2.134-ui"};
+        AssertCount(0);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="版本较新");
+        devices[1]=devices[1] with {Version="0.2.131-ui"};
+        devices[2]=devices[2] with {Online=true};
+        AssertCount(2);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="有更新"&&action.Enabled);
+        if(Volatile.Read(ref catalogRequests)!=firmwareCatalogRequests||
+           !UpdateReminder.Pending(devices,service.Available,existingPreferences).Contains("tab:0.2.133-ui")||
+           UpdateReminder.Pending(devices,service.Available,existingPreferences with {Notified=["tab:0.2.133-ui"]}).Contains("tab:0.2.133-ui"))
+            throw new Exception("Reconnect did not reuse catalog and preserve device-version reminder deduplication");
+        if(grid.Rows.Cast<DataGridViewRow>().Single(r=>r.Cells[0].Value?.ToString()=="屏保图库").Cells[3].Value?.ToString()!="有更新")
+            throw new Exception("Firmware availability changed the gallery update row");
+        Console.WriteLine("FIRMWARE_UPDATE_UI_OK offline history, en/zh, two-device count and cached reconnect reminder");
+        if(offlineOnly)return;
+
         var checkButton=(Button)form.Controls.Find("check",true).Single();
         int requestsBeforeFocus=Volatile.Read(ref catalogRequests);
         form.FocusUpdate(null);
@@ -177,11 +225,6 @@ internal static class UpdateUiSelfTest
         Console.WriteLine("ALIGNMENT-PASS WinUpgradeVerifiedCacheReuse");
         using(var capture=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(capture,new(Point.Empty,form.Size));capture.Save(Path.Combine(directory,"installer-cancelled.png"));}
         devices[0]=devices[0] with {Version=releasedBridge};
-        // Use row identities from here on: available rows can move as the device reconnects.
-        void Select(string name){
-            var row=grid.Rows.Cast<DataGridViewRow>().Single(r=>r.Cells[0].Value?.ToString()==name);
-            grid.CurrentCell=row.Cells[0];
-        }
         Select(esp.Name);await Wait(()=>action.Enabled);
         action.PerformClick();await Wait(()=>handoffs==1);
         if(target!=esp.Id)throw new Exception("Wrong device handoff");
@@ -212,7 +255,7 @@ internal static class UpdateUiSelfTest
                     await Wait(()=>source.Enabled);
                     var displayed=(UpdateNotesForm.Source)source.SelectedItem!;
                     var expected=offline?UpdateNotesForm.Bundled("bridge").Notes:service.Available["bridge"].Notes;
-                    if(displayed.Notes!=expected||displayed.Caption.EndsWith("已发布版本说明")!=!offline||
+                    if(displayed.Notes!=expected||(displayed.Presentation?.Key=="notes.published_source")!=!offline||
                         Volatile.Read(ref catalogRequests)!=before+1)
                         throw new Exception("The notes link did not refresh GitHub or fall back to the bundled body when offline");
                 }catch(Exception ex){notesFailure=ex;}
@@ -259,6 +302,7 @@ internal static class UpdateUiSelfTest
         }catch(Exception ex){failure=ex;}finally{form.Close();}};
         Application.Run(form);
         if(failure is not null)throw new InvalidOperationException("Update UI regression failed",failure);
+        if(offlineOnly)return;
         Console.WriteLine("UPDATE_UI_OK notification focus, gallery row, catalog reuse, install exit protection, available-first ordering, cancelled installer, production ESP view, known and legacy downloads, changed/removed target blocked, equal/newer versions hide upgrade and repeated status, aggregate notes, content-height window, 1x/1.5x/2x captures; no real installation");
     }
     private static void CheckConfirmationSpacing(DesktopUpgradeConfirmation dialog) {

@@ -37,6 +37,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly WindowWorkspace _panels=new();
     private bool _changingDevices;
     private bool _exiting;
+    private bool _startupObserved;
+    private bool _exitPending;
+    internal bool StartupReady => _startupObserved && !_exitPending && !_exiting;
+    internal event Action? StartupUnavailable;
     private DeviceDataDemand _demand=new([],[]);
     private Tab5ConnectionForm? _tab5Form;
     private string? _tab5Error;
@@ -129,10 +133,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _timer.Tick += (_, _) =>
         {
             using var timing=new Tab5UiWorkTiming("tray");
-            if(_exitSignal.WaitOne(0)){
-                if(!_changingDevices&&!_deviceOperationBusy&&!_serial.FlashBusy&&!_services.Busy)ExitThread();
+            if(_exitSignal.WaitOne(0)) {
+                _exitPending=true;
+                StartupUnavailable?.Invoke();
+            }
+            if(_exitPending) {
+                if(!_changingDevices&&!_deviceOperationBusy&&!_serial.FlashBusy&&!_services.Busy) {
+                    _exitPending=false;
+                    ExitThread(); // A cancelled close keeps the user's windows open.
+                }
                 return;
             }
+            _startupObserved = true;
             while (_flashActions.TryDequeue(out var action)) action();
             timing.Step("actions");
             _healthGuard?.Pulse(_runtime.Health.Snapshot,_runtime.MonitorExpected,_runtime.Health.Options.Enabled,_runtime.FaultedCollectors+_services.FaultedServices,_services.FaultSources|(_runtime.FaultedCollectors>0?RuntimeFaultSource.Collectors:0));
@@ -153,6 +165,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
             _services.ObserveConnections(_devices.Snapshot);
             timing.Step("connections");
+            RefreshUpdateEntry();
             PollUpdates();
             timing.Step("updates");
             var codexForeground = ForegroundObserver.CodexVisible();
@@ -243,9 +256,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _center?.Reload();
     }
 
+    private IReadOnlyDictionary<string,GalleryUpdate>? _badgeGalleryCatalog;
+    private long _badgeGalleryRevision=-1;
+    private int _badgeGalleryCount;
     private int AvailableUpdateCount() {
         int devices=_updates.Available.Count==0?0:UpdateReminder.AvailableDevices(UpdateDevices(),_updates.Available).Length;
-        return devices+(_updates.Galleries.Count>0&&GalleryUpdateCatalog.Overview(_updates.Galleries).Available>0?1:0);
+        // Refresh device reports on the UI tick without rereading unchanged gallery manifests.
+        long revision=GalleryPack.Revision;
+        if(!ReferenceEquals(_badgeGalleryCatalog,_updates.Galleries)||_badgeGalleryRevision!=revision) {
+            _badgeGalleryCount=_updates.Galleries.Count>0&&GalleryUpdateCatalog.Overview(_updates.Galleries).Available>0?1:0;
+            _badgeGalleryCatalog=_updates.Galleries;_badgeGalleryRevision=revision;
+        }
+        return devices+_badgeGalleryCount;
     }
 
     private void RefreshUpdateEntry() {
@@ -567,7 +589,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private async void PollUpdates() {
         if(_checkingUpdates||_exiting||DateTimeOffset.UtcNow<_nextUpdateNotice)return;
         _nextUpdateNotice=DateTimeOffset.UtcNow.AddSeconds(30);
-        RefreshUpdateEntry();
         var preference=UpdateReminder.Read();if(!preference.Automatic)return;
         _checkingUpdates=true;
         try {
@@ -745,6 +766,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             catch(Exception ex){MessageBox.Show(_center,ex.Message,UiText.Get("tray.update_cancelled"));return;}
         }
         _exiting=true;
+        StartupUnavailable?.Invoke();
         _healthGuard?.BeginExit();
         _timer.Stop();
         _timer.Dispose();

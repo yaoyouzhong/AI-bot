@@ -1,0 +1,423 @@
+{
+  "codec": {
+    "outline": {
+      "currentPackedBytes": 1948244,
+      "rawBytes": 2401188,
+      "zlibHostDecodeSeconds": 0.017833044000000076,
+      "xz": [
+        {
+          "dictionaryBytes": 32768,
+          "encodedBytes": 1764208,
+          "gain": 184036,
+          "hostDecodeSeconds": 0.08661713900000012,
+          "ratioToZlib": 4.857114635056122
+        },
+        {
+          "dictionaryBytes": 65536,
+          "encodedBytes": 1749064,
+          "gain": 199180,
+          "hostDecodeSeconds": 0.10468489199999986,
+          "ratioToZlib": 5.87027610092811
+        },
+        {
+          "dictionaryBytes": 131072,
+          "encodedBytes": 1727080,
+          "gain": 221164,
+          "hostDecodeSeconds": 0.10134430899999991,
+          "ratioToZlib": 5.68295065048903
+        },
+        {
+          "dictionaryBytes": 262144,
+          "encodedBytes": 1701008,
+          "gain": 247236,
+          "hostDecodeSeconds": 0.08439593800000011,
+          "ratioToZlib": 4.732559287130103
+        },
+        {
+          "dictionaryBytes": 524288,
+          "encodedBytes": 1667860,
+          "gain": 280384,
+          "hostDecodeSeconds": 0.08391529900000005,
+          "ratioToZlib": 4.705607130224077
+        },
+        {
+          "dictionaryBytes": 1048576,
+          "encodedBytes": 1638912,
+          "gain": 309332,
+          "hostDecodeSeconds": 0.09967653800000065,
+          "ratioToZlib": 5.589429264011249
+        },
+        {
+          "dictionaryBytes": 2097152,
+          "encodedBytes": 1624628,
+          "gain": 323616,
+          "hostDecodeSeconds": 0.1007408139999999,
+          "ratioToZlib": 5.649109260314699
+        }
+      ]
+    },
+    "pinyin": {
+      "currentPackedBytes": 637183,
+      "rawBytes": 1293559,
+      "zlibHostDecodeSeconds": 0.009570595999999654,
+      "xz": [
+        {
+          "dictionaryBytes": 32768,
+          "encodedBytes": 537952,
+          "gain": 99231,
+          "hostDecodeSeconds": 0.03267169500000122,
+          "ratioToZlib": 3.4137576176031676
+        },
+        {
+          "dictionaryBytes": 65536,
+          "encodedBytes": 536240,
+          "gain": 100943,
+          "hostDecodeSeconds": 0.03946144000000018,
+          "ratioToZlib": 4.12319567140872
+        },
+        {
+          "dictionaryBytes": 131072,
+          "encodedBytes": 535680,
+          "gain": 101503,
+          "hostDecodeSeconds": 0.03286128200000071,
+          "ratioToZlib": 3.43356693773323
+        },
+        {
+          "dictionaryBytes": 262144,
+          "encodedBytes": 535832,
+          "gain": 101351,
+          "hostDecodeSeconds": 0.03319655399999988,
+          "ratioToZlib": 3.4685984028582
+        },
+        {
+          "dictionaryBytes": 524288,
+          "encodedBytes": 535248,
+          "gain": 101935,
+          "hostDecodeSeconds": 0.03196375599999968,
+          "ratioToZlib": 3.3397874071793265
+        },
+        {
+          "dictionaryBytes": 1048576,
+          "encodedBytes": 535248,
+          "gain": 101935,
+          "hostDecodeSeconds": 0.03039200799999975,
+          "ratioToZlib": 3.175560644290162
+        },
+        {
+          "dictionaryBytes": 2097152,
+          "encodedBytes": 535248,
+          "gain": 101935,
+          "hostDecodeSeconds": 0.042643457000000495,
+          "ratioToZlib": 4.4556741293856765
+        }
+      ]
+    },
+    "date": {
+      "currentBytes": 254156,
+      "xzBytes": 194572,
+      "gain": 59584,
+      "extraFullFontBufferBytesIfDecodedInRam": 254156
+    }
+  },
+  "lz4Images": {
+    "calendar_flowers.h": {
+      "images": 12,
+      "grossPotentialGain": 24533,
+      "details": [
+        {
+          "symbol": "calendar_flower_01_plum",
+          "existingBytes": 15086,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 13758,
+          "potentialGain": 1328
+        },
+        {
+          "symbol": "calendar_flower_02_apricot",
+          "existingBytes": 15913,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 14476,
+          "potentialGain": 1437
+        },
+        {
+          "symbol": "calendar_flower_03_peach",
+          "existingBytes": 17644,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 16098,
+          "potentialGain": 1546
+        },
+        {
+          "symbol": "calendar_flower_04_peony",
+          "existingBytes": 23684,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 20415,
+          "potentialGain": 3269
+        },
+        {
+          "symbol": "calendar_flower_05_paeonia",
+          "existingBytes": 17260,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 15136,
+          "potentialGain": 2124
+        },
+        {
+          "symbol": "calendar_flower_06_gardenia",
+          "existingBytes": 18254,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 15956,
+          "potentialGain": 2298
+        },
+        {
+          "symbol": "calendar_flower_07_lotus",
+          "existingBytes": 13335,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 11696,
+          "potentialGain": 1639
+        },
+        {
+          "symbol": "calendar_flower_08_lily",
+          "existingBytes": 16897,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 14941,
+          "potentialGain": 1956
+        },
+        {
+          "symbol": "calendar_flower_09_osmanthus",
+          "existingBytes": 18265,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 16411,
+          "potentialGain": 1854
+        },
+        {
+          "symbol": "calendar_flower_10_chrysanthemum",
+          "existingBytes": 22539,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 19186,
+          "potentialGain": 3353
+        },
+        {
+          "symbol": "calendar_flower_11_camellia",
+          "existingBytes": 18278,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 16145,
+          "potentialGain": 2133
+        },
+        {
+          "symbol": "calendar_flower_12_narcissus",
+          "existingBytes": 14228,
+          "rawBytes": 71584,
+          "zlibBytesIncludingHeader": 12632,
+          "potentialGain": 1596
+        }
+      ]
+    },
+    "brand_logos.h": {
+      "images": 15,
+      "grossPotentialGain": 14959,
+      "details": [
+        {
+          "symbol": "brand_openai_pixels",
+          "existingBytes": 1221,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 891,
+          "potentialGain": 330
+        },
+        {
+          "symbol": "brand_deepseek_pixels",
+          "existingBytes": 2020,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 1577,
+          "potentialGain": 443
+        },
+        {
+          "symbol": "brand_zhipu_pixels",
+          "existingBytes": 940,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 732,
+          "potentialGain": 208
+        },
+        {
+          "symbol": "brand_codex_pixels",
+          "existingBytes": 3257,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 2512,
+          "potentialGain": 745
+        },
+        {
+          "symbol": "brand_codex_key_pixels",
+          "existingBytes": 22883,
+          "rawBytes": 65536,
+          "zlibBytesIncludingHeader": 18614,
+          "potentialGain": 4269
+        },
+        {
+          "symbol": "brand_doubao_pixels",
+          "existingBytes": 36544,
+          "rawBytes": 82944,
+          "zlibBytesIncludingHeader": 31052,
+          "potentialGain": 5492
+        },
+        {
+          "symbol": "brand_claude_pixels",
+          "existingBytes": 2798,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 2285,
+          "potentialGain": 513
+        },
+        {
+          "symbol": "brand_alibaba_pixels",
+          "existingBytes": 2384,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 1941,
+          "potentialGain": 443
+        },
+        {
+          "symbol": "brand_kimi_pixels",
+          "existingBytes": 1904,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 1512,
+          "potentialGain": 392
+        },
+        {
+          "symbol": "brand_minimax_pixels",
+          "existingBytes": 2807,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 2408,
+          "potentialGain": 399
+        },
+        {
+          "symbol": "brand_stepfun_pixels",
+          "existingBytes": 1507,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 1157,
+          "potentialGain": 350
+        },
+        {
+          "symbol": "brand_baidu_pixels",
+          "existingBytes": 2062,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 1709,
+          "potentialGain": 353
+        },
+        {
+          "symbol": "brand_xiaomi_pixels",
+          "existingBytes": 1042,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 816,
+          "potentialGain": 226
+        },
+        {
+          "symbol": "brand_volcengine_pixels",
+          "existingBytes": 1624,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 1219,
+          "potentialGain": 405
+        },
+        {
+          "symbol": "brand_openai_option_pixels",
+          "existingBytes": 1448,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 1057,
+          "potentialGain": 391
+        }
+      ]
+    },
+    "mechanical_keycaps.h": {
+      "images": 5,
+      "grossPotentialGain": 16601,
+      "details": [
+        {
+          "symbol": "quick_collar_pixels",
+          "existingBytes": 38669,
+          "rawBytes": 199584,
+          "zlibBytesIncludingHeader": 32236,
+          "potentialGain": 6433
+        },
+        {
+          "symbol": "quick_graphite_cap_pixels",
+          "existingBytes": 22003,
+          "rawBytes": 127200,
+          "zlibBytesIncludingHeader": 18377,
+          "potentialGain": 3626
+        },
+        {
+          "symbol": "quick_red_cap_pixels",
+          "existingBytes": 24756,
+          "rawBytes": 127200,
+          "zlibBytesIncludingHeader": 20448,
+          "potentialGain": 4308
+        },
+        {
+          "symbol": "quick_blue_cap_pixels",
+          "existingBytes": 13440,
+          "rawBytes": 127200,
+          "zlibBytesIncludingHeader": 11294,
+          "potentialGain": 2146
+        },
+        {
+          "symbol": "quick_broom_pixels",
+          "existingBytes": 466,
+          "rawBytes": 1728,
+          "zlibBytesIncludingHeader": 378,
+          "potentialGain": 88
+        }
+      ]
+    },
+    "workspace_brand_scaled.h": {
+      "images": 4,
+      "grossPotentialGain": 3293,
+      "details": [
+        {
+          "symbol": "workspace_codex_narrow_pixels",
+          "existingBytes": 3192,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 2638,
+          "potentialGain": 554
+        },
+        {
+          "symbol": "workspace_codex_wide_pixels",
+          "existingBytes": 6477,
+          "rawBytes": 9216,
+          "zlibBytesIncludingHeader": 5197,
+          "potentialGain": 1280
+        },
+        {
+          "symbol": "workspace_claude_narrow_pixels",
+          "existingBytes": 3072,
+          "rawBytes": 5184,
+          "zlibBytesIncludingHeader": 2628,
+          "potentialGain": 444
+        },
+        {
+          "symbol": "workspace_claude_wide_pixels",
+          "existingBytes": 6143,
+          "rawBytes": 9216,
+          "zlibBytesIncludingHeader": 5128,
+          "potentialGain": 1015
+        }
+      ]
+    }
+  },
+  "internalStorage": {
+    "partitionBytes": 2097152,
+    "legacyBankBytes": 524288,
+    "legacyMaxValidSectorRoundedPerBank": 466944,
+    "legacyGuaranteedTailBytesTotal": 229376,
+    "rawCacheMaxSectorRoundedPerBank": 237568,
+    "rawCacheFourBanksBytes": 950272,
+    "postMigrationNominalAvailableBytes": 1146880,
+    "proposedImmutablePackPayloads": {
+      "pinyin": 637183,
+      "date": 254156,
+      "codex_pet": 166610,
+      "claude_pet": 40950
+    },
+    "proposedPackPayloadBytes": 1098899,
+    "sectorAlignedPackWithOneHeaderBytes": 1110016,
+    "spaceAfterPackBytes": 36864,
+    "twoPackCopiesFit": false,
+    "oldFirmwareMayOverwriteProposedPack": true,
+    "needsStagedMigration": true
+  },
+  "deviceTested": false,
+  "runtimeChangeApproved": false
+}
