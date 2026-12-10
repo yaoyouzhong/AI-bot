@@ -188,10 +188,15 @@ internal static class UpdateUiSelfTest
                UpdateReminder.Pending(devices,service.Available,new()).Length!=count)
                 throw new Exception("Firmware badge and reminder disagree with current connections");
         }
+        int firmwareCatalogRequests=Volatile.Read(ref catalogRequests);
         AssertCount(2);
         devices[1]=devices[1] with {Online=false,FreshVersion=false};
         devices[2]=devices[2] with {Online=false};
         AssertCount(0);
+        var existingPreferences=new UpdatePreferences(true,["another-device:0.1.0"]);
+        if(UpdateReminder.Pending(devices,service.Available,existingPreferences).Length!=0||
+           !existingPreferences.Notified!.SequenceEqual(["another-device:0.1.0"]))
+            throw new Exception("Offline check changed the existing notification history");
         Select(devices[1].Name);
         await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="等待连接"&&!action.Enabled);
         if(grid.CurrentRow?.Cells[1].Value?.ToString()!="上次：0.2.131-ui")throw new Exception("Offline history is not labelled");
@@ -210,6 +215,11 @@ internal static class UpdateUiSelfTest
         devices[1]=devices[1] with {Version="0.2.131-ui"};
         devices[2]=devices[2] with {Online=true};
         AssertCount(2);
+        if(Volatile.Read(ref catalogRequests)!=firmwareCatalogRequests||
+           !UpdateReminder.Pending(devices,service.Available,existingPreferences).Contains("tab:0.2.133-ui")||
+           UpdateReminder.Pending(devices,service.Available,existingPreferences with {Notified=["tab:0.2.133-ui"]}).Contains("tab:0.2.133-ui"))
+            throw new Exception("Reconnect did not reuse catalog and preserve device-version reminder deduplication");
+        Console.WriteLine("FIRMWARE_UPDATE_UI_OK offline history, en/zh, two-device count and cached reconnect reminder");
         Select(esp.Name);await Wait(()=>action.Enabled);
         action.PerformClick();await Wait(()=>handoffs==1);
         if(target!=esp.Id)throw new Exception("Wrong device handoff");
@@ -240,7 +250,7 @@ internal static class UpdateUiSelfTest
                     await Wait(()=>source.Enabled);
                     var displayed=(UpdateNotesForm.Source)source.SelectedItem!;
                     var expected=offline?UpdateNotesForm.Bundled("bridge").Notes:service.Available["bridge"].Notes;
-                    if(displayed.Notes!=expected||displayed.Caption.EndsWith("已发布版本说明")!=!offline||
+                    if(displayed.Notes!=expected||(displayed.Presentation?.Key=="notes.published_source")!=!offline||
                         Volatile.Read(ref catalogRequests)!=before+1)
                         throw new Exception("The notes link did not refresh GitHub or fall back to the bundled body when offline");
                 }catch(Exception ex){notesFailure=ex;}

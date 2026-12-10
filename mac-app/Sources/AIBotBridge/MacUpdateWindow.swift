@@ -184,6 +184,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     }
     private let session: URLSession
     private let catalogPage: ((Int) async throws -> Data)?
+    private let notificationSender: ((UNNotificationRequest, @escaping (Error?) -> Void) -> Void)?
     private let now: () -> Date
     private var checkCadence = MacUpdateCheckCadence()
     private(set) var busy = false
@@ -200,10 +201,11 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
          installDesktop: @escaping (URL, String) throws -> Void,
          now: @escaping () -> Date = Date.init,
          catalogPage: ((Int) async throws -> Data)? = nil,
-         downloadPackage: ((MacGalleryRelease, @escaping (Double) -> Void) async throws -> URL)? = nil) {
+         downloadPackage: ((MacGalleryRelease, @escaping (Double) -> Void) async throws -> URL)? = nil,
+         notificationSender: ((UNNotificationRequest, @escaping (Error?) -> Void) -> Void)? = nil) {
         self.tab5 = tab5; self.registry = registry; self.defaults = defaults; self.espConnection = espConnection
         self.upgradeTools = upgradeTools; self.espTools = espTools; self.installDesktop = installDesktop; self.catalogPage = catalogPage
-        self.now = now
+        self.now = now; self.notificationSender = notificationSender
         if let downloadPackage { self.downloadPackage = downloadPackage }
         else {
             let downloader = MacGalleryDownloader()
@@ -426,8 +428,9 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
             return !notifyingComponents.contains(component) && defaults.string(forKey: "update_notified_" + component) != release.version
         }
     }
-    private func notifyAvailableUpdates() {
-        guard catalogPage == nil, defaults.bool(forKey: Self.automaticKey), Bundle.main.bundleIdentifier != nil else { return }
+    func notifyAvailableUpdates() {
+        guard defaults.bool(forKey: Self.automaticKey),
+              notificationSender != nil || (catalogPage == nil && Bundle.main.bundleIdentifier != nil) else { return }
         for component in pendingUpdateComponents {
             guard let release = releases[component] else { continue }
             let key = "update_notified_" + component
@@ -440,13 +443,16 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
             notice.title = UiText.get("tray.updates_available")
             notice.body = UiText.text("updates.notification_mac",UiText.text("updates."+(component=="bridge" ? "bridge_mac":component=="esp8266" ? "esp":"tab5")),version,release.version).text
             notifyingComponents.insert(component)
-            UNUserNotificationCenter.current().add(.init(identifier: key, content: notice, trigger: nil)) { [weak self] error in
+            let request = UNNotificationRequest(identifier: key, content: notice, trigger: nil)
+            let completed: (Error?) -> Void = { [weak self] error in
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.notifyingComponents.remove(component)
                     if error == nil { self.defaults.set(release.version, forKey: key) }
                 }
             }
+            if let notificationSender { notificationSender(request, completed) }
+            else { UNUserNotificationCenter.current().add(request, withCompletionHandler: completed) }
         }
     }
     private func download() {

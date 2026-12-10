@@ -1,4 +1,5 @@
 import AppKit
+import UserNotifications
 import XCTest
 @testable import AIBotBridge
 
@@ -30,9 +31,13 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
             ["name": $0, "size": 100, "browser_download_url": "https://github.com/yaoyouzhong/AI-bot/releases/download/\(tag)/\($0)"] as [String: Any]
         }
         let catalog = try JSONSerialization.data(withJSONObject: [["tag_name": tag, "draft": false, "prerelease": false, "assets": assets]])
+        var catalogRequests = 0, notifications: [String] = []
+        defaults.set(true, forKey: MacUpdateWindow.automaticKey)
+        defaults.set("0.1.0", forKey: "update_notified_bridge")
         let updates = MacUpdateWindow(tab5: service, registry: registry, defaults: defaults, espConnection: { esp },
                                       upgradeTools: { XCTFail("Unexpected upgrade") }, espTools: { _, _, _ in XCTFail("Unexpected upgrade") },
-                                      installDesktop: { _, _ in XCTFail("Unexpected install") }, catalogPage: { _ in catalog })
+                                      installDesktop: { _, _ in XCTFail("Unexpected install") }, catalogPage: { _ in catalogRequests += 1; return catalog },
+                                      notificationSender: { request, completed in notifications.append(request.identifier); completed(nil) })
         defer { updates.window?.close() }
         let content = try XCTUnwrap(updates.window?.contentView)
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
@@ -62,6 +67,11 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
         service.usbState("disconnected")
         esp = .init(firmware: "0.5.8")
         check(0, [])
+        updates.notifyAvailableUpdates()
+        XCTAssertTrue(notifications.isEmpty)
+        XCTAssertNil(defaults.string(forKey: "update_notified_tab5"))
+        XCTAssertNil(defaults.string(forKey: "update_notified_esp8266"))
+        XCTAssertEqual(defaults.string(forKey: "update_notified_bridge"), "0.1.0")
         XCTAssertEqual(service.connectionStatus.reportedFirmware, "0.2.327-ui")
         for language in ["zh-CN", "en"] {
             UiText.apply(language)
@@ -98,9 +108,18 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
         service.observeBLEInfo(signed, nonce: nonce, statusConfirmed: true)
         esp = .init(firmware: "0.5.8", lanOnline: true)
         check(2, ["esp8266", "tab5"])
-        defaults.set("0.2.328-ui", forKey: "update_notified_tab5")
-        check(2, ["esp8266"])
+        XCTAssertEqual(catalogRequests, 1, "Reconnect must reuse the successful release catalog")
+        updates.notifyAvailableUpdates()
+        XCTAssertEqual(notifications, ["update_notified_esp8266", "update_notified_tab5"])
+        for _ in 0..<100 where defaults.string(forKey: "update_notified_tab5") == nil {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(defaults.string(forKey: "update_notified_tab5"), "0.2.328-ui")
+        XCTAssertEqual(defaults.string(forKey: "update_notified_esp8266"), "0.5.9")
+        check(2, [])
+        updates.notifyAvailableUpdates()
+        XCTAssertEqual(notifications.count, 2, "Do not repeat a component/version notice")
         service.bleState("disconnected")
-        check(1, ["esp8266"])
+        check(1, [])
     }
 }
