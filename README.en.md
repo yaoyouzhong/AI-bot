@@ -141,13 +141,19 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 ## Recent updates
 
-**Windows bridge 0.6.43 / Artwork edition 2026.3.** Restore paragraphs and metadata line breaks in normal and full-screen artwork introductions. Both calligraphy editions contain 366 reviewed readings with 63 works changed; curated painting adds 48 original-script readings labelled as complete poems/colophons, titles or partial readings. Mac remains at 0.6.42 and TAB5 at 327; no firmware update is needed. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52)
+**v1.0.55 · Windows / Mac bridge 0.6.46.** Improve bilingual settings, Device Center, computer controls, display settings, common tasks and artwork browser layouts. Fix loss of selection, focus and scroll position during service status refresh, and Mac header alignment. Existing firmware and artwork collections remain unchanged; no reflashing is needed. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55)
 
-**Windows and Mac bridge 0.6.36**　Use the official API or web sign-in to check Xiaomi MiMo personal Token Plan credits in Model Accounts → Xiaomi MiMo. Windows Update Center now recognizes internal build suffixes and verifies the public installer before showing the upgrade confirmation. [Bridge release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
+**v1.0.54 · Windows / Mac bridge 0.6.45, TAB5 329.** Fix Windows in-place upgrade failures and false firmware update indications for disconnected devices. Losslessly optimize TAB5 font data, animations and notification sounds to increase OTA headroom. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.54)
+
+**v1.0.53 · Windows / Mac bridge 0.6.44, TAB5 328, ESP8266 0.5.9.** Add Chinese/English interface switching to both desktop bridges and displays, and fix Mac bridge memory growth during long-running use. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.53)
+
+**v1.0.52 · Windows bridge 0.6.43 / Artwork edition 2026.3.** Restore paragraphs and metadata line breaks in normal and full-screen artwork introductions. Both calligraphy editions contain 366 reviewed readings with 63 works changed; curated painting adds 48 original-script readings labelled as complete poems/colophons, titles or partial readings. That release did not update Mac or firmware. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52)
+
+**Earlier update · Windows and Mac bridge 0.6.36**　Use the official API or web sign-in to check Xiaomi MiMo personal Token Plan credits in Model Accounts → Xiaomi MiMo. Windows Update Center now recognizes internal build suffixes and verifies the public installer before showing the upgrade confirmation. [Bridge release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 
 MiMo keeps the last successful result for each source. The API reports credits for the actual billing period, including annual plans. Simulated quota checks passed. Live subscription and device checks are pending. [Plan setup](docs/DOMESTIC_QUOTA_SETUP.md)
 
-**TAB5 0.2.324-ui**　The overview updates the calendar, weather and model cards. See remaining Codex weekly quota and time to reset. Long weather locations take priority, and gold badges mark solar terms in the monthly screensaver. [Firmware release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
+**Earlier update · TAB5 0.2.324-ui**　The overview updates the calendar, weather and model cards. See remaining Codex weekly quota and time to reset. Long weather locations take priority, and gold badges mark solar terms in the monthly screensaver. [Firmware release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
 
 With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather provider supplies the matching sub-index. The three-hour pressure trend appears after enough readings from the same location, source and pressure reference. [See the TAB5 screens](docs/FEATURES.zh.md#tab5)
 
@@ -182,7 +188,7 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 [Artwork downloads and import](docs/GALLERY-PACKS.md#english)
 
-- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. This edition uses Windows bridge 0.6.43; Mac remains at 0.6.42 and TAB5 at 327, without reflashing.
+- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. Artwork edition 2026.3 was released with v1.0.52; current bridges are both 0.6.46, TAB5 is 329, and ESP8266 is 0.5.9. Updating collections does not require reflashing.
 - **Choose an edition**: choose standard or complete HD for each collection. HD includes standard previews and guides, so a separate standard import is unnecessary. The computer displays HD originals; TAB5 uses device previews. Follow the HD size links in the table to download, merge and import. Both standard collections are updated.
 
 ## Setup and future updates

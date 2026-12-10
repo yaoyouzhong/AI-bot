@@ -141,13 +141,19 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 ## 最新更新
 
-**Windows 桥接 0.6.43 / 精选图库 2026.3**　修复普通窗口和全屏作品简介的段落、年代与材质换行。书法精品各版均为 366 件已核实原文，调整 63 件作品；名画精品加入 48 件已核实原文字形并标明完整诗文题跋、题名或部分释文。Mac 保持 0.6.42，TAB5 保持 327，无需更新固件。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52)
+**v1.0.55 · Windows / Mac 桥接 0.6.46**　优化双端中英文设置界面、设备中心、电脑控制、显示设置、常用任务及作品浏览布局；修复服务状态刷新时选择、焦点和滚动位置丢失及 Mac 表头偏移。本次固件及图库沿用原正式版本，无需刷机。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55)
 
-**Windows 和 Mac 桥接 0.6.36**　小米 MiMo 个人 Token Plan 新增官方 API 额度查询，在「模型账号 → 小米 MiMo」中可选择官方 API 或网页登录。Windows 更新中心也能识别内部测试版的版本后缀，完成正式安装包校验后进入升级确认。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
+**v1.0.54 · Windows / Mac 桥接 0.6.45、TAB5 329**　修复 Windows 覆盖升级失败及双端离线固件更新误报；TAB5 无损优化字库、动画和提示音，增加 OTA 升级空间。[更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.54)
+
+**v1.0.53 · Windows / Mac 桥接 0.6.44、TAB5 328、ESP8266 0.5.9**　新增电脑桥接及两种屏幕的中英文界面切换，修复 Mac 桥接长时间运行内存持续增长。[更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.53)
+
+**v1.0.52 · Windows 桥接 0.6.43 / 精选图库 2026.3**　修复普通窗口和全屏作品简介的段落、年代与材质换行。书法精品各版均为 366 件已核实原文，调整 63 件作品；名画精品加入 48 件已核实原文字形并标明完整诗文题跋、题名或部分释文。该次发布未更新 Mac 或固件。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52)
+
+**较早更新 · Windows 和 Mac 桥接 0.6.36**　小米 MiMo 个人 Token Plan 新增官方 API 额度查询，在「模型账号 → 小米 MiMo」中可选择官方 API 或网页登录。Windows 更新中心也能识别内部测试版的版本后缀，完成正式安装包校验后进入升级确认。[桥接更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.45)
 
 MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费周期显示额度，包含年付套餐。额度查询已通过模拟测试，真实订阅和设备显示待有账号后核验。[套餐设置](docs/DOMESTIC_QUOTA_SETUP.md)
 
-**TAB5 0.2.324-ui**　首页更新日历、天气和模型卡，Codex 可看周额度剩余和重置进度。天气地点过长时优先显示地名，十二月历用金底红字标出节气。[固件更新](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
+**较早更新 · TAB5 0.2.324-ui**　首页更新日历、天气和模型卡，Codex 可看周额度剩余和重置进度。天气地点过长时优先显示地名，十二月历用金底红字标出节气。[固件更新](https://github.com/yaoyouzhong/AI-bot/releases/tag/v0.6.35)
 
 搭配桥接 0.6.35 或更高版本，TAB5 可以在气象来源提供相应分指数时显示 PM2.5 等级。积累同地点、同来源、同口径的观测后，可显示近 3 小时气压变化。[查看 TAB5 界面](docs/FEATURES.zh.md#tab5)
 
@@ -182,7 +188,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 [图库下载与导入](docs/GALLERY-PACKS.md)
 
-- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。本版使用 Windows 桥接 0.6.43；Mac 保持 0.6.42，TAB5 保持 327，无需刷机。
+- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。图库 2026.3 随 v1.0.52 发布，当前桥接均为 0.6.46，TAB5 为 329，ESP8266 为 0.5.9。更新图库无需刷机。
 - **图库版本选择**：同一类别选择标准版或高清完整版即可。高清版含对应标准图和导读，无需重复安装；电脑可浏览高清原作，TAB5 使用适配展示图。点击上表高清版的大小链接，按说明下载、合并后导入；普通版与高清版均可从上表选择。
 
 ## 安装与后续更新
