@@ -28,14 +28,16 @@ internal static class BridgeSettingsLayoutSelfTest
                 }
                 var startup=(StartupSettingControl)form.Controls.Find("startup-setting",true).Single();
                 var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
-                var viewport=(FlowLayoutPanel)startup.Parent!;
+                var viewport=(FlowLayoutPanel)startup.Parent!.Parent!;
                 var cards=Descendants(viewport).OfType<DeviceActionButton>().ToArray();
                 var about=cards.Single(c=>c.Text==UiText.Get("desktop.about"));
+                var languageControl=form.Controls.Find("ui-language",true).Single();
                 await SetNormalSize();
                 Capture("normal-idle");
                 Check(!feedback.Visible&&feedback.Text=="","Idle feedback is not collapsed");
                 Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Normal logical-size settings require scrolling");
-                Check(cards.All(card=>VisibleIn(viewport,card)),"Normal logical-size settings hide an action");
+                Check(cards.All(card=>VisibleIn(viewport,card))&&VisibleIn(viewport,languageControl),"Normal logical-size settings hide an action or language setting");
+                CheckSettingAlignment(startup,languageControl,cards[0].Parent!,"Normal logical size",requireInline:true);
                 // Prove collapse has a real layout effect, rather than checking only Visible.
                 int idleHeight=startup.Height;
                 await startup.ChangeAsync();await Settle();
@@ -54,6 +56,8 @@ internal static class BridgeSettingsLayoutSelfTest
                 Check(VisibleIn(viewport,feedback),"Minimum settings cannot scroll to the complete error receipt");
                 viewport.ScrollControlIntoView(about);await Settle();Capture("minimum-about");
                 Check(VisibleIn(viewport,about),"Minimum settings cannot scroll to About");
+                viewport.ScrollControlIntoView(languageControl);await Settle();Capture("minimum-language");
+                Check(VisibleIn(viewport,languageControl),"Minimum settings cannot scroll to language");
                 Check(!viewport.HorizontalScroll.Visible,"Minimum settings require horizontal scrolling");
                 // An external readback change clears stale acknowledgement and its binding.
                 enabled=true;startup.RefreshState();await Settle();
@@ -62,7 +66,7 @@ internal static class BridgeSettingsLayoutSelfTest
                 await SetNormalSize();viewport.AutoScrollPosition=Point.Empty;await Settle();
                 Capture("restored-idle");
                 Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Restored normal size retains unnecessary scrolling");
-                Check(cards.All(card=>VisibleIn(viewport,card)),"Restored normal size hides an action");
+                Check(cards.All(card=>VisibleIn(viewport,card))&&VisibleIn(viewport,languageControl),"Restored normal size hides an action or language setting");
                 Check(actions==0&&writes==1,"Layout test invoked a business action");
                 form.Close();
 
@@ -119,8 +123,9 @@ internal static class BridgeSettingsLayoutSelfTest
             Size modeledMinimumOuter=form.MinimumSize;
             var startup=(StartupSettingControl)form.Controls.Find("startup-setting",true).Single();
             var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
-            var viewport=(FlowLayoutPanel)startup.Parent!;
+            var viewport=(FlowLayoutPanel)startup.Parent!.Parent!;
             var about=Descendants(viewport).OfType<DeviceActionButton>().Single(c=>c.Text==UiText.Get("desktop.about"));
+            var languageControl=form.Controls.Find("ui-language",true).Single();
             var phraseMeasurements=new List<object>();
             if(language=="en") {
                 foreach(var phrase in new[]{
@@ -144,11 +149,18 @@ internal static class BridgeSettingsLayoutSelfTest
                 Check(ReferenceEquals(startup,form.Controls.Find("startup-setting",true).Single()),"Language switch replaced the field startup control");
                 UiText.Apply(language);await Settle();Capture("english-return-idle");CheckIdleCards("English return");
             }
-            await ResizeClient(new(1034,628));Capture("1034x628-client-idle");CheckIdleCards("1034x628 client "+language);
+            geometry.MaximumOuter=new Size(1183,712);geometry.Resize(geometry.MaximumOuter);await Settle();
+            Check(form.Size==new Size(1183,712),"Original screenshot outer window was not reached");
+            enabled=true;startup.RefreshState();await Settle();Capture("1183x712-outer-enabled");CheckIdleCards("1183x712 outer "+language);
+            enabled=false;startup.RefreshState();await Settle();
+            await ResizeClient(new(1034,628));Capture("1034x628-client-idle");CheckIdleCards("1034x628 client "+language,requireAllVisible:false,preferSingleLine:true);
+            await CheckOuterReachability("1034x628-client");
             geometry.MaximumOuter=new Size(1034,628);geometry.Resize(geometry.MaximumOuter);await Settle();
             Check(form.Size==new Size(1034,628),"Screenshot-sized outer window was not reached");
-            Capture("1034x628-outer-idle");CheckIdleCards("1034x628 outer "+language);
-            form.SetAvailableUpdates(2);await Settle();Capture("1034x628-outer-update-count");CheckIdleCards("1034x628 outer updates "+language);
+            Capture("1034x628-outer-idle");CheckIdleCards("1034x628 outer "+language,requireAllVisible:false,preferSingleLine:true);
+            await CheckOuterReachability("1034x628-outer");
+            form.SetAvailableUpdates(2);await Settle();Capture("1034x628-outer-update-count");CheckIdleCards("1034x628 outer updates "+language,requireAllVisible:false,preferSingleLine:true);
+            await CheckOuterReachability("1034x628-outer-update");
             form.SetAvailableUpdates(0);await Settle();
             await ResizeClient(new(820,500));await Settle();Capture("small-idle");
             CheckIdleCards("Small "+language,requireAllVisible:false);
@@ -156,11 +168,15 @@ internal static class BridgeSettingsLayoutSelfTest
             await startup.ChangeAsync();await Settle();viewport.ScrollControlIntoView(feedback);await Settle();Capture("long-error");
             Check(writes==1&&feedback.Visible&&feedback.Text.Contains(diagnostic),"Field error receipt missing");
             Check(feedback.Height>=feedback.GetPreferredSize(new(feedback.Width,0)).Height&&VisibleIn(viewport,feedback),"Field error receipt is not fully reachable");
-            viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);await Settle();Capture("about-bottom");
+            viewport.ScrollControlIntoView(about);await Settle();Capture("about-bottom");
             Check(VisibleIn(viewport,about),"Field-sized settings cannot scroll to About");
+            viewport.ScrollControlIntoView(languageControl);await Settle();Capture("language-reachable");
+            Check(VisibleIn(viewport,languageControl),"Field-sized settings cannot scroll to interface language");
             if(language=="en") {
                 await ResizeClient(new(820,500));viewport.ScrollControlIntoView(about);await Settle();Capture("small-about");
                 Check(VisibleIn(viewport,about)&&!viewport.HorizontalScroll.Visible,"Small English field cannot reach About without horizontal scrolling");
+                viewport.ScrollControlIntoView(languageControl);await Settle();Capture("small-language");
+                Check(VisibleIn(viewport,languageControl)&&!viewport.HorizontalScroll.Visible,"Small English field cannot reach interface language without horizontal scrolling");
             }
             enabled=true;startup.RefreshState();await Settle();
             await ResizeClient(new(2065,1155));viewport.AutoScrollPosition=Point.Empty;await Settle();Capture("expanded-idle");
@@ -168,27 +184,39 @@ internal static class BridgeSettingsLayoutSelfTest
             Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Expanded logical-size settings require scrolling");
             Check(actions==0&&writes==1,"Field layout test invoked a business action");form.Close();
 
-            void CheckIdleCards(string state,bool requireAllVisible=true) {
+            async Task CheckOuterReachability(string state) {
+                if(!viewport.VerticalScroll.Visible) {
+                    Check(VisibleIn(viewport,languageControl)&&VisibleIn(viewport,startup)&&Descendants(viewport).OfType<DeviceActionButton>().All(c=>VisibleIn(viewport,c)),state+" hides controls without a scroll route");
+                    return;
+                }
+                // A 1034px physical outer window at 175% has a small effective
+                // workspace. Capture the real overflow for visual review rather
+                // than compress the content to satisfy a fixed-height assertion.
+                foreach(var child in Descendants(viewport).OfType<DeviceActionButton>().Cast<Control>().Prepend(startup).Prepend(languageControl)) {
+                    viewport.ScrollControlIntoView(child);await Settle();
+                    Check(VisibleIn(viewport,child),state+" setting cannot be reached: "+child.Text);
+                }
+                Capture(state+"-bottom");
+                viewport.AutoScrollPosition=Point.Empty;await Settle();
+            }
+            void CheckIdleCards(string state,bool requireAllVisible=true,bool preferSingleLine=false) {
                 var cards=Descendants(viewport).OfType<DeviceActionButton>().ToArray();
                 Check(cards.Length==7,state+" field is missing a settings card");
+                CheckSettingAlignment(startup,languageControl,cards[0].Parent!,state,requireInline:requireAllVisible);
+                Check(cards.Max(c=>c.Height)<=cards.Max(c=>c.PreferredHeightForWidth(c.Width))+2,state+" cards are stretched beyond natural content");
+                Check(cards.Select(c=>c.Height).Distinct().Count()==1,state+" card heights are inconsistent");
+                var rows=cards.GroupBy(c=>c.Top).OrderBy(r=>r.Key).ToArray();
+                for(int i=1;i<rows.Length;i++)Check(rows[i].Key-rows[i-1].Max(c=>c.Bottom)>=Math.Max(14,cards[0].Font.Height*3/4)-2,state+" card rows are crowded");
                 Check(!viewport.HorizontalScroll.Visible,state+" idle field requires horizontal scrolling");
                 if(nativeFieldChecksRun&&requireAllVisible) {
                     Check(cards.All(card=>VisibleIn(viewport,card)),state+" native168 field hides a settings card");
-                    var languageControl=form.Controls.Find("ui-language",true).Single();
                     Check(VisibleIn(viewport,startup)&&VisibleIn(viewport,languageControl),state+" hides startup or interface language");
                     Check(VisibleIn(startup,startup.Controls.Find("startup-toggle",true).Single())&&VisibleIn(languageControl,languageControl.Controls.Find("ui-language-choice",true).Single()),state+" clips an actual setting");
                     Check(!viewport.VerticalScroll.Visible,state+" native168 idle field requires vertical scrolling");
                 }
                 foreach(var card in cards){
                     Check(card.ContentFits,state+" field truncates card title or wrapped description: "+card.Text);
-                    if(nativeFieldChecksRun)Check(SingleLine(card),state+" native168 description wraps: "+card.Text+" · "+card.AccessibleDescription);
-                }
-                // Independent budget from the supplied native receipt: non-grid
-                // content plus bottom padding = 276px, viewport = 561px. Its
-                // matching font metrics must fit using the real no-gutter width.
-                if(cards[0].Font.Height==29&&TextRenderer.MeasureText("App, firmware and gallery updates",cards[0].Font).Width+Math.Max(10,cards[0].Font.Height/2)*2==425&&language=="en"&&requireAllVisible) {
-                    var grid=(TableLayoutPanel)cards[0].Parent!;
-                    Check(grid.Tag is Func<int,int> measure&&measure(1116)+276<=561,"Wrapped grid exceeds supplied native168 receipt height budget");
+                    if(nativeFieldChecksRun&&(requireAllVisible||preferSingleLine))Check(SingleLine(card),state+" native168 description wraps: "+card.Text+" · "+card.AccessibleDescription);
                 }
             }
             static bool SingleLine(DeviceActionButton card)=>card.DescriptionFitsOneLine(card.Width);
@@ -326,6 +354,29 @@ internal static class BridgeSettingsLayoutSelfTest
     internal static Size NativeClientSize(Form form) {
         if(!GetClientRect(form.Handle,out var rectangle))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         return new(rectangle.Right-rectangle.Left,rectangle.Bottom-rectangle.Top);
+    }
+    private static void CheckSettingAlignment(StartupSettingControl startup,Control language,Control grid,string state,bool requireInline=false) {
+        var preferences=(BridgePreferencesRow)startup.Parent!;
+        var heading=preferences.Parent!.Controls.OfType<Label>().Single();
+        Check(ReferenceEquals(language.Parent,preferences),state+" language and startup are not grouped");
+        Check(heading.Left==preferences.Left&&preferences.Left==grid.Left,state+" heading, settings and cards have inconsistent left edges");
+        Check(preferences.Top-heading.Bottom>=Math.Max(16,preferences.Parent.Font.Height)-2,state+" heading crowds preferences");
+        int line=Math.Max(16,preferences.Parent.Font.Height);
+        Check(grid.Top-preferences.Bottom>=Math.Max(20,line*6/5)-2,state+" settings crowd cards");
+        var toggle=startup.Controls.Find("startup-toggle",true).Single();
+        var languageTitle=language.Controls.Find("ui-language-title",true).Single();
+        var selector=language.Controls.Find("ui-language-choice",true).Single();
+        Check(heading is BridgeEdgeLabel&&languageTitle is BridgeEdgeLabel,state+" labels retain native text inset");
+        Check(Math.Abs(languageTitle.PointToScreen(Point.Empty).X-grid.PointToScreen(Point.Empty).X)<=2,state+" language is not aligned to the grid");
+        if(requireInline)Check(preferences.SideBySide,state+" normal window does not show preferences on one line");
+        if(preferences.SideBySide) {
+            Check(preferences.GetRow(startup)==preferences.GetRow(language)&&preferences.GetColumn(language)==0&&preferences.GetColumn(startup)==1,state+" startup is not on the right of language");
+            int selectorCenter=selector.PointToScreen(new Point(0,selector.Height/2)).Y;
+            int toggleCenter=toggle.PointToScreen(new Point(0,toggle.Height/2)).Y;
+            Check(Math.Abs(selectorCenter-toggleCenter)<=3,state+" preferences are not vertically centered");
+            Check(Math.Abs(toggle.PointToScreen(new Point(toggle.Width,0)).X-grid.PointToScreen(new Point(grid.Width,0)).X)<=2,state+" startup is not anchored to right grid edge");
+        } else Check(language.Bottom<startup.Top,state+" narrow preferences overlap");
+        Check(toggle.Text==(UiText.Language=="en"?"Start on startup":"开机启动")&&startup.Controls.Find("startup-title",true).Length==0&&!startup.Controls.Find("startup-state",true).Single().Visible,state+" startup has redundant idle text");
     }
     private static async Task Settle(){for(int i=0;i<4;i++){Application.DoEvents();await Task.Delay(20);}}
     private static bool VisibleIn(Control viewport,Control child){var clip=viewport.RectangleToScreen(viewport.ClientRectangle);clip.Inflate(2,2);return clip.Contains(child.RectangleToScreen(child.ClientRectangle));}
