@@ -2122,6 +2122,7 @@
 "updates.invalid_report" = "Invalid version report";
 "updates.invalid_version" = "Invalid reported version";
 "updates.item" = "Component";
+"updates.last_report" = "Last: {0}";
 "updates.latest" = "Latest release";
 "updates.legacy_note" = "The old firmware reports no version, so versions cannot be compared. Connect USB, create a full backup, then confirm flashing manually.";
 "updates.legacy_note_mac" = "The old firmware version cannot be compared. Confirm the target in the flashing window before starting.";
@@ -2145,6 +2146,7 @@
 "updates.not_reported" = "Not reported";
 "updates.notes" = "View release notes";
 "updates.notification_mac" = "{0}: {1} → {2}. Click to view updates.";
+"updates.offline_block" = "Device offline. Connect to confirm its running version.";
 "updates.offline_legacy" = "Connect the small display first";
 "updates.offline_status" = "Waiting for connection";
 "updates.operation_cancelled" = "Operation cancelled. Verified downloads are kept.";

@@ -2122,6 +2122,7 @@
 "updates.invalid_report" = "上报无效";
 "updates.invalid_version" = "版本上报无效";
 "updates.item" = "更新项";
+"updates.last_report" = "上次：{0}";
 "updates.latest" = "最新发布";
 "updates.legacy_note" = "旧固件未提供版本号，无法比较版本。连接 USB 后先完整备份，再手动确认刷机。";
 "updates.legacy_note_mac" = "无法比较旧固件版本。请在刷机窗口确认目标后开始。";
@@ -2145,6 +2146,7 @@
 "updates.not_reported" = "未上报";
 "updates.notes" = "查看更新说明";
 "updates.notification_mac" = "{0}：{1} → {2}。点击查看更新。";
+"updates.offline_block" = "设备离线，请连接后确认运行版本";
 "updates.offline_legacy" = "请先连接小屏";
 "updates.offline_status" = "等待连接";
 "updates.operation_cancelled" = "操作已取消，已校验的下载文件保留。";

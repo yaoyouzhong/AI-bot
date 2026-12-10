@@ -29,10 +29,15 @@ final class HTTPStatusServer {
         statusDiagnosticLock.lock(); defer { statusDiagnosticLock.unlock() }
         return "Mac LAN 监听：\(listenerDiagnostic)\nMac Wi-Fi 状态回包：请求 \(statusRequests)，响应 \(statusResponses)，发送完成 \(statusSends)，发送失败 \(statusSendErrors)\nHTTP \(statusCode)，响应字节 \(statusBytes)，生成 \(statusResponseMS) ms，最大生成 \(statusMaximumMS) ms，发送 \(statusSendMS) ms，错误码 \(statusSendError)\n发送完成只表示本机网络栈已接收，不等于设备已收到。"
     }
-    var espFirmwareVersion: String? {
+    var espUpdateStatus: (online: Bool, firmware: String?) {
+        guard espEnabled() else { invalidateESPUpdateStatus(); return (false, nil) }
         observationLock.lock(); defer { observationLock.unlock() }
-        guard let lastESP, Date().timeIntervalSince(lastESP) < 8 else { return nil }
-        return reportedESPVersion
+        guard let lastESP, Date().timeIntervalSince(lastESP) >= 0, Date().timeIntervalSince(lastESP) < 8 else { return (false, nil) }
+        return (true, reportedESPVersion)
+    }
+    func invalidateESPUpdateStatus() {
+        observationLock.lock(); defer { observationLock.unlock() }
+        lastESP = nil
     }
     var reportedESPLanguage: String? {
         observationLock.lock();defer{observationLock.unlock()}
@@ -73,9 +78,9 @@ final class HTTPStatusServer {
             case .ready: self.listening = true; self.listenerNote("已就绪"); self.tab5?.setLANReady(true)
             case .failed(let error):
                 if self.listening { self.listenerRecovery.begin(ProcessInfo.processInfo.systemUptime) }
-                self.listening=false; self.tab5?.setLANReady(false); self.listener=nil
+                self.listening=false; self.invalidateESPUpdateStatus(); self.tab5?.setLANReady(false); self.listener=nil
                 listener.cancel(); self.retryListener(error)
-            case .cancelled: self.listening=false; self.tab5?.setLANReady(false)
+            case .cancelled: self.listening=false; self.invalidateESPUpdateStatus(); self.tab5?.setLANReady(false)
             default: break
             }
         }
@@ -103,6 +108,7 @@ final class HTTPStatusServer {
     func stop() {
         queue.sync {
             wanted=false; listenerGeneration &+= 1; listening=false
+            invalidateESPUpdateStatus()
             tab5?.setLANReady(false); listener?.cancel(); listener=nil; listenerNote("已停止")
         }
     }
