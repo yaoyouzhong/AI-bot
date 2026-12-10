@@ -221,3 +221,13 @@ Windows实际入口 DeviceCenter → TAB5 屏保图库，或软件固件 → 屏
 原生增量：Windows **--self-test-display-list-layout**（同时含之前初始化回归）和 **--self-test-bridge-status**；另在665×954外窗重跑原有独立状态 fixture/截图，两语检查行状态、警告、滚动和3 timer，680×580可达完整警告且实际行高>0。无需重复已通过的桥接/电脑控制/任务/作品/麦克风等不相关功能。若发现最小窗英文表头必须水平滚动，记录是否是实际可用空间不足；本轮不修改原有网格列策略。Mac 仅同步资源，按照 Dot 安排做必要构建/资源快速核验，不重新执行旧原生布局测试；图库警告明确保留边界。
 
 第三轮 Cloud：中英文资源生成同步、三项资源测试通过；Windows Release 交叉编译 0 warning / 0 error。Git preflight、bundle 精确导入及文件 SHA256 随冻结包交接；无法在 Linux 执行 WinForms 或 AppKit 原生 UI，不标记通过。
+
+## 第四轮：ac400e7a 服务状态构造空引用修复（仅此页）
+
+- 第三轮 Windows 原生回执 Library `libfile_fde3_f-b742794e77488191b1c21d6cd33178a5_e7441d288f20819193e3827b6d2324cb`；SHA256 `a3d2ebcc3c8a465b44687367f241566be07deb601647354ff13faa3fa24dcde4`，已下载验 SHA 并逐行核对日志。候选 `ac400e7aa9456e3d8243a47e4f85e6d414868cc1` 在168 DPI下 --self-test-display-list-layout exit0，8/16项均完整，820×500实际 column/client 宽及末行高度相符，返回正常宽也通过；不重复此项。
+- 同一候选 --self-test-bridge-status exit1，实际堆栈为 `FitStatusContent()` line188 ← `FitDeviceRows()` line148 ← 构造器 UiText.Bind lambda line98。该同步绑定在首个布局前调用测量；`GetControlFromPosition(0,i)!` 可能不返回尚未布局或隐藏控件，尤其是空错误行。确切触发的行未被原生日志记录；之前英文/timer/重连/最小窗断言均未执行。
+- **最小修复**：服务状态表在构造时直接保存六个非网格行的行号/控件引用，完整安装后才允许 Fit；网格仍沿用原高度计算，不再依赖 TableLayoutPanel 已布局或隐藏可见性的位置查找。测量空错误/健康行时以实际文本为空决定高度0；设置局部 Visible 不再用祖先隐藏时为 false 的有效 Visible 作为判断，确保隐窗时清除后重开不留空白。FitDeviceRows、FitStatusContent、QueueFit 同样检查初始化完成与释放生命周期；原有同步绑定/尺寸/字体/标签/定时刷新/重连调用均通过同一保护。原有状态内容、颜色、行布局、回调、字体不改。
+- 审查同类 Fit 路径：服务状态其余测量使用直接字段；共享显示列表 helper 已通过真实生命周期，电脑控制唯一另一个位置查找针对始终可见的编号标签且原生构造/宽窄调整已通过，本轮不改其页面。无 Mac 源码或资源改动。
+- 增加真实 UI 回归 `STATUS_INITIALIZATION_OK`：双语构造未显示、隐藏下切换语言和窗口尺寸、显示空状态、错误和健康行显现及测量、隐藏窗口后清空再显示、关闭。保留原 `STATUS_RECONNECT_SUCCESS_OK`、`STATUS_RECONNECT_FAILURE_OK`、`STATUS_MINIMUM_WARNING_OK` 和 timer/语言/选中/滚动全部断言，不降低既有要求。
+- 新候选为本交接所在精确提交，仅需 Windows 原生隔离执行 `--self-test-bridge-status <output>`；核对构造修复及之前被阻断的断言，必要时原生665×954/680×580截图。此前通过的显示列表/其他页面未改，无需重复。Linux 不可运行 WinForms 原生，云端仅交叉编译，验收前不安装、不合并、不发布。
+- Cloud Windows Release 交叉编译本轮精确源码成功（0 warning / 0 error），未重跑未变化的资源或其他页面测试。Git preflight 和 bundle 精确导入随冻结文件回执。

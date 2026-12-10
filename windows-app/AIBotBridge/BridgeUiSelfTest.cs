@@ -7,7 +7,7 @@ internal static class BridgeUiSelfTest
     {
         Directory.CreateDirectory(directory);Exception? failure=null;
         using var loop=new Form{ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new(-30000,-30000),Size=new(1,1)};
-        loop.Shown+=async(_,_)=>{try{if(statusOnly){await StatusRefreshAsync();StatusLayout();}else if(fieldOnly)await BridgeSettingsLayoutSelfTest.RunFieldAsync(directory,englishField?"en":"zh-CN");else{await StartupAsync();if(settingsOnly)await BridgeSettingsLayoutSelfTest.RunAsync(directory);else{StatusLayout();await StatusRefreshAsync();}}}catch(Exception ex){failure=ex;}finally{loop.Close();}};
+        loop.Shown+=async(_,_)=>{try{if(statusOnly){StatusInitialization();await StatusRefreshAsync();StatusLayout();}else if(fieldOnly)await BridgeSettingsLayoutSelfTest.RunFieldAsync(directory,englishField?"en":"zh-CN");else{await StartupAsync();if(settingsOnly)await BridgeSettingsLayoutSelfTest.RunAsync(directory);else{StatusInitialization();StatusLayout();await StatusRefreshAsync();}}}catch(Exception ex){failure=ex;}finally{loop.Close();}};
         Application.Run(loop);if(failure is not null)throw new InvalidOperationException("Bridge UI validation failed",failure);
         Console.WriteLine(statusOnly?"BRIDGE_STATUS_UI_OK status layout, bilingual cells, real timer and reconnect success/failure":fieldOnly?"BRIDGE_SETTINGS_FIELD_UI_OK only added 1180x660 physical/synthetic175 layout, isolated callbacks":settingsOnly?"BRIDGE_SETTINGS_UI_OK startup idle/pending/reentry/verified enable/disable/failure/readback; bilingual normal/minimum/synthetic175 layouts; isolated callbacks only":"BRIDGE_UI_OK startup pending/reentry/reload/verified enable/disable/failure/readback; status default shows at least eight complete rows; minimum/scaled layouts and footer checked; synthetic settings only");
 
@@ -43,6 +43,45 @@ internal static class BridgeUiSelfTest
             enabled=true;control.RefreshState();Check(state.Text=="已开启"&&toggle.Checked&&feedback.Text=="","External state was not refreshed or retained a stale acknowledgement");
             foreach(float scale in new[]{1.5f,2f}){form.Scale(new SizeF(scale/(scale==2?1.5f:1f),scale/(scale==2?1.5f:1f)));form.Size=form.MinimumSize;Application.DoEvents();Save(form,$"startup-on-{scale:0.0}-minimum");}
             form.Close();
+        }
+
+        void StatusInitialization()
+        {
+            string original=UiText.Language;
+            try{
+                foreach(string locale in new[]{"zh-CN","en"}){
+                    UiText.Apply(locale);
+                    var view=new BridgeStatusView([],[],0,null);
+                    using var form=new BridgeStatusForm(()=>view);
+                    var content=(TableLayoutPanel)form.Controls.Find("status-content",true).Single();
+                    var error=(Label)form.Controls.Find("status-error",true).Single();
+                    var health=(Label)form.Controls.Find("status-health",true).Single();
+                    Check(!form.Visible&&content.RowStyles[5].Height==0&&content.RowStyles[7].Height==0,"Status constructor reserved empty optional rows");
+                    // The immediate UiText binding also runs before the form's
+                    // first layout; exercise language and geometry while hidden.
+                    UiText.Apply(locale=="en"?"zh-CN":"en");UiText.Apply(locale);
+                    form.Size=form.MinimumSize;
+                    Show(form);
+                    Check(!error.Visible&&!health.Visible&&content.RowStyles[5].Height==0&&content.RowStyles[7].Height==0,"Empty status rows became visible");
+                    view=view with{Error="Fixture capture error with a longer message to measure."};
+                    form.RefreshStatus();Application.DoEvents();
+                    Check(error.Visible&&error.Height>0&&content.RowStyles[5].Height>=error.GetPreferredSize(new Size(error.Width,0)).Height+error.Margin.Vertical,"Visible error row was not measured");
+                    view=view with{Devices=[new("Fixture","在线","USB","v1","fixture",true,new ConnectionObservation(DateTimeOffset.Now,null,"",0,0),Advice:ConnectionAdvice.Healthy)],Enabled=1};
+                    form.RefreshStatus();
+                    var devices=(DataGridView)form.Controls.Find("status-devices",true).Single();
+                    devices.CurrentCell=devices[0,0];Application.DoEvents();
+                    Check(health.Visible&&health.Height>0&&content.RowStyles[7].Height>=health.GetPreferredSize(new Size(health.Width,0)).Height+health.Margin.Vertical,"Visible health row was not measured");
+                    // Both labels had local Visible=true; clearing while the
+                    // parent is hidden must not leave an invisible-state trap.
+                    form.Hide();
+                    view=new BridgeStatusView([],[],0,null);
+                    form.RefreshStatus();UiText.Apply(locale);Application.DoEvents();
+                    form.Show();Application.DoEvents();
+                    Check(!error.Visible&&!health.Visible&&content.RowStyles[5].Height==0&&content.RowStyles[7].Height==0,"Cleared hidden rows retained space/visibility on reopen");
+                    form.Close();Application.DoEvents();
+                }
+            }finally{UiText.Apply(original);}
+            Console.WriteLine("STATUS_INITIALIZATION_OK both languages constructor/hidden rows/show/reopen/close");
         }
 
         async Task StatusRefreshAsync()

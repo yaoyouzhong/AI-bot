@@ -35,7 +35,8 @@ internal sealed class BridgeStatusForm : Form
     private readonly DataGridView _devices=Grid();
     private readonly DataGridView _data=Grid();
     private readonly TableLayoutPanel _layout;
-    private readonly Label _health=new(){Name="status-health",AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,3)};
+    private readonly (int Row,Control Control)[] _measuredRows=[];
+    private readonly Label _health=new(){Name="status-health",AutoSize=true,Dock=DockStyle.Fill,Visible=false,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,3)};
     private readonly Button _reconnect=new(){Name="status-reconnect",Text="重新连接",AutoSize=true};
     private readonly Panel _viewport;
     private BridgeDeviceStatus[] _rows=[];
@@ -55,9 +56,14 @@ internal sealed class BridgeStatusForm : Form
         root.ColumnStyles.Add(new(SizeType.Percent,100));
         foreach(var style in new[]{new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,200),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize)})root.RowStyles.Add(style);
         var heading=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};heading.ColumnStyles.Add(new(SizeType.Percent,100));heading.Controls.Add(UiText.Localize(SettingsWindow.Title(""),"service_status.title"),0,0);heading.Controls.Add(_summary,0,1);
-        root.Controls.Add(heading,0,0);root.Controls.Add(Title("service_status.devices"),0,1);root.Controls.Add(_devices,0,2);
-        root.Controls.Add(Title("service_status.data"),0,3);root.Controls.Add(_data,0,4);root.Controls.Add(_error,0,5);root.Controls.Add(_updated,0,6);
+        var deviceHeading=Title("service_status.devices");var dataHeading=Title("service_status.data");
+        root.Controls.Add(heading,0,0);root.Controls.Add(deviceHeading,0,1);root.Controls.Add(_devices,0,2);
+        root.Controls.Add(dataHeading,0,3);root.Controls.Add(_data,0,4);root.Controls.Add(_error,0,5);root.Controls.Add(_updated,0,6);
         root.RowStyles.Add(new(SizeType.AutoSize));root.Controls.Add(_health,0,7);
+        // The table's position lookup can omit hidden controls or return null
+        // before its first layout. Bind the actual controls once, before any
+        // synchronous language callback or resize can request measurement.
+        _measuredRows=[(0,heading),(1,deviceHeading),(3,dataHeading),(5,_error),(6,_updated),(7,_health)];
         var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(16,4,16,12),Margin=Padding.Empty};
         var exportButton=UiText.Localize(new Button{Name="status-export",AutoSize=true,Enabled=export is not null},"service_status.export");
         UiText.SetText(_reconnect,"service_status.reconnect");
@@ -139,11 +145,11 @@ internal sealed class BridgeStatusForm : Form
     private static void SetLocalized(Label label,UiText.Value value){
         if(label.Text!=UiText.Format(value.Key,value.Arguments))UiText.SetText(label,value);
     }
-    private void ShowError(string text){if(_error.Text!=text)UiText.SetRawText(_error,text);if(_error.Visible!=(text.Length>0))_error.Visible=text.Length>0;FitStatusContent();}
-    private void ShowError(UiText.Value value){SetLocalized(_error,value);if(!_error.Visible)_error.Visible=true;FitStatusContent();}
+    private void ShowError(string text){if(_error.Text!=text)UiText.SetRawText(_error,text);_error.Visible=text.Length>0;FitStatusContent();}
+    private void ShowError(UiText.Value value){SetLocalized(_error,value);_error.Visible=true;FitStatusContent();}
     private BridgeDeviceStatus? Selected(){int index=_devices.CurrentCell?.RowIndex??-1;return index>=0&&index<_rows.Length?_rows[index]:null;}
     private void FitDeviceRows() {
-        if(_fitting)return;_fitting=true;
+        if(_fitting||_measuredRows.Length==0||IsDisposed||Disposing)return;_fitting=true;
         try {
             FitStatusContent();
             float scale=DeviceDpi/96f;
@@ -160,7 +166,7 @@ internal sealed class BridgeStatusForm : Form
     }
     private void QueueFit()
     {
-        if(_fitQueued||!IsHandleCreated||IsDisposed||Disposing)return;
+        if(_fitQueued||_measuredRows.Length==0||!IsHandleCreated||IsDisposed||Disposing)return;
         _fitQueued=true;
         try{BeginInvoke((Action)(()=>{_fitQueued=false;if(!IsDisposed&&!Disposing)FitDeviceRows();}));}
         catch(InvalidOperationException){_fitQueued=false;}
@@ -170,7 +176,7 @@ internal sealed class BridgeStatusForm : Form
     // zero or report a scroll extent shorter than its last wrapped line.
     private void FitStatusContent()
     {
-        if(_measuring||IsDisposed||Disposing||_viewport.Width<=SystemInformation.VerticalScrollBarWidth)return;
+        if(_measuring||_measuredRows.Length==0||IsDisposed||Disposing||_viewport.Width<=SystemInformation.VerticalScrollBarWidth)return;
         _measuring=true;
         Point scroll=_viewport.AutoScrollPosition;
         _layout.SuspendLayout();
@@ -182,12 +188,12 @@ internal sealed class BridgeStatusForm : Form
                 var maximum=new Size(Math.Max(1,inner-label.Margin.Horizontal),0);
                 if(label.MaximumSize!=maximum)label.MaximumSize=maximum;
             }
-            for(int i=0;i<_layout.RowCount;i++){
-                if(i is 2 or 4)continue; // grid heights are measured in FitDeviceRows
-                var control=_layout.GetControlFromPosition(0,i)!;
+            foreach(var (row,control) in _measuredRows){
+                // Optional rows reserve space only for actual text; effective
+                // Visible is false for every child while its form is hidden.
                 int height=(control==_error||control==_health)&&control.Text.Length==0?0:
                     control.GetPreferredSize(new Size(Math.Max(1,inner-control.Margin.Horizontal),0)).Height+control.Margin.Vertical;
-                var style=_layout.RowStyles[i];
+                var style=_layout.RowStyles[row];
                 if(style.SizeType!=SizeType.Absolute)style.SizeType=SizeType.Absolute;
                 if(style.Height!=height)style.Height=height;
             }
@@ -221,7 +227,7 @@ internal sealed class BridgeStatusForm : Form
         if(row?.Advice==ConnectionAdvice.Healthy)text+=(text.Length>0?" · ":"")+UiText.Get("service_status.healthy_short");
         else if(!string.IsNullOrWhiteSpace(row?.Advice))text+=(text.Length>0?"\n":"")+row.Advice;
         if(_health.Text!=text)_health.Text=text;
-        if(_health.Visible!=(text.Length>0))_health.Visible=text.Length>0;
+        _health.Visible=text.Length>0;
         FitStatusContent();
     }
     private static Label Title(string key)=>UiText.Localize(new Label{AutoSize=true,Margin=new Padding(0,12,0,6)},key);
