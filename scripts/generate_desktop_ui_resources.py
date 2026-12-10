@@ -14,6 +14,15 @@ def outputs():
     assert catalog["defaultLanguage"] == "zh-CN"
     assert catalog["supportedLanguages"] == ["zh-CN", "en"]
     entries = catalog["entries"]
+    # Platform-only copy is reviewed separately, so native Windows wording
+    # can evolve without changing the accepted macOS interface resources.
+    windows_overrides = json.loads((ROOT / "scripts/desktop_ui_windows_overrides.json").read_text(encoding="utf-8"))
+    for key, translations in windows_overrides.items():
+        assert key in entries, key
+        assert translations and set(translations) <= set(catalog["supportedLanguages"]), key
+        for language, value in translations.items():
+            assert isinstance(value, str) and value, key
+            assert sorted(re.findall(r"\{\d+\}", value)) == sorted(re.findall(r"\{\d+\}", entries[key][language])), key
     generated = {}
     for language, suffix, mac_language in [("zh-CN", "", "zh-Hans"), ("en", ".en", "en")]:
         root = ET.Element("root")
@@ -28,7 +37,7 @@ def outputs():
             placeholders = [sorted(re.findall(r"\{\d+\}", v)) for v in values.values()]
             assert placeholders[0] == placeholders[1], key
             data = ET.SubElement(root, "data", name=key, attrib={"{http://www.w3.org/XML/1998/namespace}space": "preserve"})
-            ET.SubElement(data, "value").text = values[language]
+            ET.SubElement(data, "value").text = windows_overrides.get(key, {}).get(language, values[language])
             strings.append(f"{json.dumps(key)} = {json.dumps(values[language], ensure_ascii=False)};")
         ET.indent(root, space="  ")
         generated[ROOT / f"windows-app/AIBotBridge/Resources/DesktopUi{suffix}.resx"] = ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"

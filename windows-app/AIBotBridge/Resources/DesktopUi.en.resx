@@ -1985,7 +1985,7 @@ Backup: {1}</value>
     <value>Keep editing</value>
   </data>
   <data xml:space="preserve" name="desktop.launch_at_login">
-    <value>Launch at login</value>
+    <value>Start on startup</value>
   </data>
   <data xml:space="preserve" name="desktop.location_voice_notifications_and_automation">
     <value>Location, voice, alerts, automation</value>

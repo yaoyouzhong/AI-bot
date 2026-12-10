@@ -1,5 +1,6 @@
-param([switch]$Firmware, [string]$OutputDirectory, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$PreflightOnly)
+param([switch]$Firmware, [string]$OutputDirectory, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$PreflightOnly, [switch]$InstallerOnly)
 $ErrorActionPreference = 'Stop'
+if ($InstallerOnly -and $Firmware) { throw 'InstallerOnly is for bridge-only direct release packaging' }
 $repoPath = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'release_scratch.ps1')
 if ($ScratchWorker) { Enter-ReleaseScratchWorker $ScratchDirectory }
@@ -15,6 +16,7 @@ if ($OutputDirectory) {
 if (!$ScratchWorker) {
     $workerArguments = @()
     if ($Firmware) { $workerArguments += '-Firmware' }
+    if ($InstallerOnly) { $workerArguments += '-InstallerOnly' }
     if ($OutputDirectory) { $workerArguments += @('-OutputDirectory', $OutputDirectory) }
     if ($PreflightOnly) { $workerArguments += '-PreflightOnly' }
     $successMarker = if ($PreflightOnly) { 'LOCAL_WINDOWS_PREFLIGHT_OK' } else { 'LOCAL_WINDOWS_PACKAGE_OK' }
@@ -39,8 +41,9 @@ try {
     # preflight-only receipt never skips rechecking the current scratch/cache.
     Write-Output "LOCAL_WINDOWS_PREFLIGHT_OK source=$sourceCommit; buildStarted=false; nativeAcceptance=false"
     if ($PreflightOnly) { return }
-    # The verified source copy is also the source of the publish operation.
-    $verifyArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'verify_release_local.ps1'), '-ScratchDirectory', $ScratchDirectory)
+    # Copy and audit source without compiling a second pre-publish app.
+    # Only the final published payload receives the isolated public self-test.
+    $verifyArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'verify_release_local.ps1'), '-ScratchDirectory', $ScratchDirectory, '-SnapshotOnly')
     if ($Firmware) { $verifyArguments += '-Firmware' }
     & powershell @verifyArguments
     if ($LASTEXITCODE -ne 0) { throw 'Local verification failed' }
@@ -60,8 +63,6 @@ try {
     python (Join-Path $sourceRoot 'scripts\collect_distribution_materials.py') windows --stage $stage
     if ($LASTEXITCODE -ne 0) { throw 'Distribution materials failed validation' }
     & (Join-Path $sourceRoot 'scripts\build_windows_installer.ps1') -StageDirectory $stage -OutputDirectory $deliverableStage -CacheDirectory (Join-Path $repoPath 'artifacts\installer-tools') -ScratchDirectory $ScratchDirectory
-    python -c "import pathlib,sys; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import manifest; manifest(pathlib.Path(sys.argv[2]))" $PSScriptRoot $stage
-    if ($LASTEXITCODE -ne 0) { throw 'Windows file manifest failed' }
     $version = (Get-Content (Join-Path $sourceRoot 'VERSION') -Raw).Trim()
     $firmwareVersion = (Get-Content (Join-Path $sourceRoot 'esp8266\VERSION') -Raw).Trim()
     $zip = Join-Path $deliverableStage (ArtifactName 'windows-zip' $version)
@@ -73,7 +74,7 @@ try {
     $extracted = Join-Path $ScratchDirectory 'zip'
     python -c "import pathlib,sys,zipfile; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import filesystem_path; archive=zipfile.ZipFile(filesystem_path(pathlib.Path(sys.argv[2]))); archive.extractall(filesystem_path(pathlib.Path(sys.argv[3]))); archive.close()" $PSScriptRoot $zip $extracted
     if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP extraction failed' }
-    python -c "import hashlib,pathlib,sys; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import filesystem_path; root=filesystem_path(pathlib.Path(sys.argv[2])); entries=[line.split('  ',1) for line in (root/'FILES.sha256').read_text(encoding='ascii').splitlines()]; assert all(hashlib.sha256((root/name).read_bytes()).hexdigest()==expected for expected,name in entries), 'Extracted archive mismatch'; print('WINDOWS_ARCHIVE_BYTES_OK',len(entries))" $PSScriptRoot $extracted
+    python -c "import pathlib,sys; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import verify_manifest; print('WINDOWS_ARCHIVE_BYTES_OK',verify_manifest(pathlib.Path(sys.argv[2])))" $PSScriptRoot $extracted
     if ($LASTEXITCODE -ne 0) { throw 'Windows extracted archive verification failed' }
     Push-Location $extracted
     try {
@@ -83,17 +84,25 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Offline bundled flashing tool failed' }
     } finally { Pop-Location }
     Write-Output 'UNPACKED_CHECK_OK'
-    python (Join-Path $sourceRoot 'scripts\collect_distribution_materials.py') source --stage (Join-Path $deliverableStage (ArtifactName 'bridge-source' $version))
-    if ($LASTEXITCODE -ne 0) { throw 'Source archive failed validation' }
+    if (!$InstallerOnly) {
+        python (Join-Path $sourceRoot 'scripts\collect_distribution_materials.py') source --stage (Join-Path $deliverableStage (ArtifactName 'bridge-source' $version))
+        if ($LASTEXITCODE -ne 0) { throw 'Source archive failed validation' }
+    }
     if ($Firmware) {
         python (Join-Path $sourceRoot 'scripts\collect_distribution_materials.py') firmware --stage (Join-Path $deliverableStage ([IO.Path]::GetFileNameWithoutExtension((ArtifactName 'esp8266' $firmwareVersion))))
         if ($LASTEXITCODE -ne 0) { throw 'Firmware materials failed validation' }
     }
-    $deliverables = @($zip, ($zip + '.sha256'),
-        (Join-Path $deliverableStage (ArtifactName 'windows' $version)),
-        (Join-Path $deliverableStage ((ArtifactName 'windows' $version) + '.sha256')),
-        (Join-Path $deliverableStage (ArtifactName 'bridge-source' $version)),
-        (Join-Path $deliverableStage ((ArtifactName 'bridge-source' $version) + '.sha256')))
+    $setup = Join-Path $deliverableStage (ArtifactName 'windows' $version)
+    $deliverables = @($setup, ($setup + '.sha256'))
+    if ($InstallerOnly) {
+        # Keep exact payload/source inventories for native acceptance and handoff.
+        # They are internal evidence, not additional public release assets.
+        $deliverables += (Join-Path $stage 'FILES.sha256'), (Join-Path $sourceRoot 'SOURCE_FILES.sha256')
+    } else {
+        $deliverables += $zip, ($zip + '.sha256'),
+            (Join-Path $deliverableStage (ArtifactName 'bridge-source' $version)),
+            (Join-Path $deliverableStage ((ArtifactName 'bridge-source' $version) + '.sha256'))
+    }
     if ($Firmware) {
         $deliverables += (Join-Path $deliverableStage (ArtifactName 'esp8266' $firmwareVersion)),
             (Join-Path $deliverableStage ((ArtifactName 'esp8266' $firmwareVersion) + '.sha256'))
@@ -107,6 +116,11 @@ try {
         }
     }
     $manifestCount = @(Get-Content -LiteralPath (Join-Path $stage 'FILES.sha256') -Encoding ascii).Count
-    $packageZip = Join-Path $OutputDirectory (Split-Path $zip -Leaf)
+    $packageSetup = Join-Path $OutputDirectory (Split-Path $setup -Leaf)
+    if (!$InstallerOnly) { $packageZip = Join-Path $OutputDirectory (Split-Path $zip -Leaf) }
 } finally { Pop-Location }
-Write-Output "LOCAL_WINDOWS_PACKAGE_OK zip=$packageZip files=$manifestCount"
+if ($InstallerOnly) {
+    Write-Output "LOCAL_WINDOWS_PACKAGE_OK setup=$packageSetup files=$manifestCount; internal inventories retained; nativeAcceptance=false"
+} else {
+    Write-Output "LOCAL_WINDOWS_PACKAGE_OK zip=$packageZip files=$manifestCount"
+}

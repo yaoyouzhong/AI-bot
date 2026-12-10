@@ -1,7 +1,8 @@
-param([switch]$Firmware, [string]$ScratchDirectory, [switch]$ScratchWorker)
+param([switch]$Firmware, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$SnapshotOnly)
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'release_scratch.ps1')
+if ($SnapshotOnly -and (!$ScratchDirectory -or $ScratchWorker)) { throw 'SnapshotOnly is for the isolated package worker only' }
 if ($ScratchWorker) { Enter-ReleaseScratchWorker $ScratchDirectory }
 if (!$ScratchDirectory) {
     $workerArguments = @()
@@ -52,11 +53,13 @@ try {
     }
     Push-Location $auditPath
     try {
-        dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release --nologo --disable-build-servers
-        if ($LASTEXITCODE -ne 0) { throw 'Isolated Windows build failed' }
-        # Use the console host so PowerShell waits and preserves output/exit codes.
-        powershell -NoProfile -File scripts/run_public_self_test.ps1 -BridgeDll .\windows-app\AIBotBridge\bin\Release\net8.0-windows10.0.19041.0\AIBotBridge.dll
-        if ($LASTEXITCODE -ne 0) { throw 'Public self-test failed' }
+        if (!$SnapshotOnly) {
+            dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release --nologo --disable-build-servers
+            if ($LASTEXITCODE -ne 0) { throw 'Isolated Windows build failed' }
+            # Use the console host so PowerShell waits and preserves output/exit codes.
+            powershell -NoProfile -File scripts/run_public_self_test.ps1 -BridgeDll .\windows-app\AIBotBridge\bin\Release\net8.0-windows10.0.19041.0\AIBotBridge.dll
+            if ($LASTEXITCODE -ne 0) { throw 'Public self-test failed' }
+        }
         if ($Firmware) {
             python -m platformio run -d esp8266
             if ($LASTEXITCODE -ne 0) { throw 'Isolated firmware build failed' }
@@ -77,6 +80,8 @@ try {
 } finally { Pop-Location }
 if ($ScratchWorker) {
     Write-Output "LOCAL_RELEASE_CHECK_OK evidence=$evidence firmware=$Firmware"
+} elseif ($SnapshotOnly) {
+    Write-Output "LOCAL_RELEASE_SNAPSHOT_OK snapshot=$auditPath firmware=$Firmware; nativeAcceptance=false"
 } else {
     Write-Output "LOCAL_RELEASE_CHECK_OK snapshot=$auditPath firmware=$Firmware"
 }

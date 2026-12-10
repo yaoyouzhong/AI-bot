@@ -3,11 +3,18 @@ using System.Text.Json;
 using AIBotBridge;
 
 static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
-var catalog = JsonDocument.Parse(File.ReadAllText(args[0]));
+using var catalog = JsonDocument.Parse(File.ReadAllText(args[0]));
+// This portable test embeds the Windows native resource files, so use the
+// same reviewed Windows-only overrides as the resource generator.
+string root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[0]))!, ".."));
+using var windowsOverrides = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "scripts", "desktop_ui_windows_overrides.json")));
 int checkedKeys = 0;
 foreach (var entry in catalog.RootElement.GetProperty("entries").EnumerateObject())
     foreach (string language in new[] { "zh-CN", "en" }) {
-        Check(UiText.Get(entry.Name, language) == entry.Value.GetProperty(language).GetString(), "Native resource differs: " + entry.Name + "/" + language);
+        var expected = entry.Value.GetProperty(language);
+        if (windowsOverrides.RootElement.TryGetProperty(entry.Name, out var translations) && translations.TryGetProperty(language, out var platformValue))
+            expected = platformValue;
+        Check(UiText.Get(entry.Name, language) == expected.GetString(), "Native resource differs: " + entry.Name + "/" + language);
         checkedKeys++;
     }
 Check(UiText.Normalize(null) == "zh-CN" && UiText.Normalize("fr") == "zh-CN", "Old/unknown setting fallback");

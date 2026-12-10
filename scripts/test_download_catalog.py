@@ -39,6 +39,28 @@ class DownloadCatalogTests(unittest.TestCase):
                 release['assets'].append({'name': catalog.checksum_name(entry)})
         return list(releases.values())
 
+    def test_gitee_latest_programs_and_firmware_only_with_original_sha256(self):
+        from homepage_release import latest_tag
+        tag = latest_tag(self.data)
+        base = "https://gitee.com/yaoyouzhong/ai-bot"
+        expected = {self.data["downloads"][key]["file"]: self.data["downloads"][key]["sha256"]
+                    for key in catalog.INSTALL_DOWNLOADS}
+        assets = [{"name":n, "browser_download_url":f"{base}/releases/download/{tag}/{n}"}
+                  for n in [*expected, "SHA256SUMS.txt"]]
+        assets.append({"name":tag+".zip","browser_download_url":f"{base}/archive/refs/tags/{tag}.zip"})
+        rows = [{"tag_name":tag,"prerelease":False,"assets":assets}]
+        checksums = "".join(f"{digest}  {name}\n" for name,digest in expected.items()).encode()
+        def check(releases=rows, manifest=checksums):
+            with patch.object(catalog,"request",side_effect=[io.BytesIO(json.dumps(releases).encode()),io.BytesIO(manifest)]):
+                catalog.verify_gitee_mirror(self.data)
+        check()
+        for bad in (assets[:-2], assets + [{"name":"gallery-hd.zip","browser_download_url":f"{base}/releases/download/{tag}/gallery-hd.zip"}],
+                    assets + [assets[0]]):
+            with self.assertRaises(ValueError):
+                check([dict(rows[0],assets=bad)])
+        with self.assertRaises(ValueError): check(manifest=checksums.replace(next(iter(expected.values())).encode(),b"0"*64,1))
+        with self.assertRaises(ValueError): check([dict(rows[0],prerelease=True)])
+
     def test_independent_gallery_tag_updates_only_calligraphy_and_never_draft(self):
         version = self.next_gallery_version()
         tag = "gallery-" + version

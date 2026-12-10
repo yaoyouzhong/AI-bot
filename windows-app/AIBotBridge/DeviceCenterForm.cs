@@ -35,7 +35,7 @@ internal sealed class DeviceCenterForm : Form
     private readonly List<(Button Button,string Action)> _actions=[];
     private readonly ContextMenuStrip _manage=new();
     private readonly Button _addButton;
-    private bool _reloading;
+    private bool _reloading,_fittingBridgeSpacing;
     private RegisteredDevice? Selected=>_list.SelectedItem as RegisteredDevice;
     private TabPage PageKey(string key,string name) => UiTextBind(Page(UiText.Get(key),name),key);
     private static T UiTextBind<T>(T control,string key) where T:Control { UiText.Bind(control,c=>c.Text=UiText.Get(key));return control; }
@@ -70,6 +70,7 @@ internal sealed class DeviceCenterForm : Form
         _legacy.Dock=DockStyle.Top;_legacy.AutoSize=true;_legacy.AutoScroll=false;_legacy.Padding=new Padding(12,8,12,8);_legacy.Margin=new Padding(0,4,0,0);_legacy.BackColor=Color.FromArgb(242,246,252);body.Controls.Add(_legacy,0,1);
         devicesPage.Controls.Add(body);Controls.Add(_pages);
         _list.DrawItem+=DrawDevice;_list.SizeChanged+=(_,_)=>FitDeviceNames();_list.FontChanged+=(_,_)=>FitDeviceNames();_list.SelectedIndexChanged+=(_,_)=>{if(!_reloading)Render();};
+        _bridge.Layout+=(_,_)=>FitBridgeSpacing();
         _timer.Tick+=(_,_)=>RefreshStatus();_timer.Start();Reload();SettingsWindow.FitScreen(this);
         UiText.Bind(this,form=>{
             form.Text=UiText.Get("desktop.ai_bot_device_center");
@@ -164,11 +165,18 @@ internal sealed class DeviceCenterForm : Form
         CardKeys(accounts,"desktop.weather_location","desktop.city_location_and_weather_source",()=>_common("weather-settings"));
         CardKeys(accounts,"desktop.watchlist","desktop.manage_stocks_you_follow",()=>_common("stocks-settings"));
         CardKeys(accounts,"desktop.quota_history","desktop.view_codex_quota_history",()=>_common("quota-trend"));
-        _bridge.Controls.Remove(_startup);Clear(_bridge);HeadingKey(_bridge,"nav.bridge_settings",17,Padding.Empty);
-        _startup.Padding=new Padding(16,2,16,2);_startup.Margin=new Padding(0,1,0,0);
-        _startup.RefreshState();_bridge.Controls.Add(_startup);
-        _bridge.Controls.Add(new UiLanguageControl{Padding=new Padding(16,2,16,2),Margin=new Padding(0,1,0,1)});
-        var bridge=ActionGrid(_bridge,wrapDetails:true);
+        _bridge.SuspendLayout();
+        // Preserve the live startup control (and its pending action) when the
+        // device center reloads; the preferences row itself is presentation.
+        _startup.Parent?.Controls.Remove(_startup);Clear(_bridge);
+        _bridge.Padding=new Padding(8,12,8,12);
+        var heading=new BridgeEdgeLabel{AutoSize=true,Font=new Font(Font.FontFamily,13,FontStyle.Bold),Margin=new Padding(0,0,0,18)};
+        _bridge.Controls.Add(UiTextBind(heading,"nav.bridge_settings"));
+        _startup.Padding=new Padding(0,6,0,6);_startup.BackColor=Color.White;
+        _startup.RefreshState();
+        var language=new UiLanguageControl{Padding=new Padding(0,6,0,6),BackColor=Color.White};
+        _bridge.Controls.Add(new BridgePreferencesRow(language,_startup){Margin=new Padding(0,0,0,22)});
+        var bridge=ActionGrid(_bridge,wrapDetails:true,balancedBridge:true);
         CardKeys(bridge,"desktop.microphone_permission","desktop.check_and_repair_voice_permissions",()=>_common("microphone-permission"),compactVertical:true);
         _updateCard=Card(bridge,UiText.Get("desktop.software_and_firmware"),UpdateDescription,()=>_common("updates"),compactVertical:true);
         _updateCard.SetUpgradeAvailable(_availableUpdates>0);
@@ -177,6 +185,25 @@ internal sealed class DeviceCenterForm : Form
         CardKeys(bridge,"desktop.notifications","desktop.quiet_hours_and_notification_history",()=>_common("notifications"),compactVertical:true);
         CardKeys(bridge,"desktop.runtime_monitoring","desktop.vpn_pac_and_computer_performance",()=>_common("runtime-health"),compactVertical:true);
         CardKeys(bridge,"desktop.about","desktop.version_licenses_and_project_information",()=>_common("about"),compactVertical:true);
+        FitBridgeSpacing();
+        _bridge.ResumeLayout(true);
+    }
+    private void FitBridgeSpacing() {
+        if(_fittingBridgeSpacing||_bridge.Controls.Count!=3||
+            _bridge.Controls[0] is not Label title||_bridge.Controls[1] is not BridgePreferencesRow preferences)return;
+        // The approved native density remains in the cards. Both global
+        // preferences now share a single line, with whitespace between groups.
+        int line=Math.Max(16,_bridge.Font.Height);
+        int edge=Math.Max(8,line/3),verticalEdge=Math.Max(12,line*3/5);
+        var padding=new Padding(edge,verticalEdge,edge,verticalEdge);
+        var headingMargin=new Padding(0,0,0,line);
+        var groupMargin=new Padding(0,0,0,Math.Max(20,line*6/5));
+        if(_bridge.Padding==padding&&title.Margin==headingMargin&&preferences.Margin==groupMargin)return;
+        _fittingBridgeSpacing=true;_bridge.SuspendLayout();
+        try {
+            _bridge.Padding=padding;
+            title.Margin=headingMargin;preferences.Margin=groupMargin;
+        }finally{_bridge.ResumeLayout(true);_fittingBridgeSpacing=false;}
     }
     private async Task Change(RegisteredDevice d,bool remove) {
         if(remove&&MessageBox.Show(this,UiText.Format("devices.remove_confirm",d.Name),UiText.Get("devices.remove_title"),MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
@@ -266,9 +293,9 @@ internal sealed class DeviceCenterForm : Form
     }
     private void Heading(Control parent,string text,float size=14)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,Font=new Font(Font.FontFamily,size,FontStyle.Bold),Margin=new Padding(0,4,0,10)});
     private static void Note(Control parent,string text)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,12)});
-    private static TableLayoutPanel ActionGrid(Control parent,bool compact=false,bool wrapDetails=false) {
+    private static TableLayoutPanel ActionGrid(Control parent,bool compact=false,bool wrapDetails=false,bool balancedBridge=false) {
         var grid=new TableLayoutPanel{Name="device-actions",AutoSize=!wrapDetails,ColumnCount=2,Margin=wrapDetails?Padding.Empty:new Padding(0,4,0,0)};
-        if(wrapDetails)grid.Tag=(Func<int,int>)(width=>MeasureCardGrid(grid.Controls.OfType<DeviceActionButton>().ToArray(),width).Height);
+        if(wrapDetails)grid.Tag=(Func<int,int>)(width=>MeasureCardGrid(grid.Controls.OfType<DeviceActionButton>().ToArray(),width,balancedBridge).Height);
         bool arranging=false;
         void Arrange() {
             if(arranging||grid.IsDisposed||grid.Controls.Count==0)return;
@@ -278,8 +305,12 @@ internal sealed class DeviceCenterForm : Form
                 int gap=Math.Max(6,grid.Font.Height/3);
                 int minimum=cards.Max(c=>c.PreferredCardWidth)+gap;
                 int columns=cards.Length>=6&&grid.ClientSize.Width>=minimum*3?3:2;
-                var plan=wrapDetails?MeasureCardGrid(cards,grid.ClientSize.Width):null;
+                var plan=wrapDetails?MeasureCardGrid(cards,grid.ClientSize.Width,balancedBridge):null;
                 if(plan is not null){columns=plan.Columns;gap=plan.Gap;}
+                int rowGap=plan?.VerticalGap??gap;
+                if(balancedBridge&&plan is not null&&grid.ColumnCount==columns&&grid.RowCount==plan.Rows.Length&&grid.Height==plan.Height&&
+                    grid.RowStyles.Count==plan.Rows.Length&&Enumerable.Range(0,plan.Rows.Length).All(i=>grid.RowStyles[i].Height==plan.Rows[i]+(i<plan.Rows.Length-1?rowGap:0))&&
+                    cards.Select((c,i)=>(c,i)).All(x=>grid.GetColumn(x.c)==x.i%columns&&grid.GetRow(x.c)==x.i/columns&&x.c.Height==plan.Rows[x.i/columns]))return;
                 grid.ColumnCount=columns+(compact?1:0);grid.RowCount=(cards.Length+columns-1)/columns;
                 grid.ColumnStyles.Clear();grid.RowStyles.Clear();
                 int compactWidth=Math.Min(grid.ClientSize.Width/columns,minimum+grid.Font.Height*2);
@@ -287,9 +318,9 @@ internal sealed class DeviceCenterForm : Form
                     ?new(SizeType.Absolute,compactWidth):new(SizeType.Percent,100f/columns));
                 if(compact)grid.ColumnStyles.Add(new(SizeType.Percent,100));
                 int[]? heights=plan?.Rows;
-                for(int i=0;i<grid.RowCount;i++)grid.RowStyles.Add(heights is null?new(SizeType.AutoSize):new(SizeType.Absolute,heights[i]+(i<grid.RowCount-1?gap:0)));
+                for(int i=0;i<grid.RowCount;i++)grid.RowStyles.Add(heights is null?new(SizeType.AutoSize):new(SizeType.Absolute,heights[i]+(i<grid.RowCount-1?rowGap:0)));
                 for(int i=0;i<cards.Length;i++) {
-                    cards[i].Margin=new Padding(i%columns==0?0:gap/2,0,i%columns==columns-1?0:gap-gap/2,wrapDetails&&i/columns==grid.RowCount-1?0:gap);
+                    cards[i].Margin=new Padding(i%columns==0?0:gap/2,0,i%columns==columns-1?0:gap-gap/2,wrapDetails&&i/columns==grid.RowCount-1?0:rowGap);
                     cards[i].Height=wrapDetails?heights![i/columns]:cards[i].PreferredCardHeight;
                     grid.SetCellPosition(cards[i],new(i%columns,i/columns));
                 }
@@ -314,21 +345,25 @@ internal sealed class DeviceCenterForm : Form
         }
         parent.Controls.Add(grid);return grid;
     }
-    private sealed record CardGridPlan(int Columns,int Gap,int[] Rows) {
-        internal int Height=>Rows.Sum()+Gap*Math.Max(0,Rows.Length-1);
+    private sealed record CardGridPlan(int Columns,int Gap,int[] Rows,int VerticalGap) {
+        internal int Height=>Rows.Sum()+VerticalGap*Math.Max(0,Rows.Length-1);
     }
-    private static CardGridPlan MeasureCardGrid(DeviceActionButton[] cards,int width) {
-        if(cards.Length==0)return new(1,0,[]);
-        int gap=cards[0].CompactVertical?Math.Max(6,cards[0].Font.Height/5):Math.Max(6,cards[0].Font.Height/3);
+    private static CardGridPlan MeasureCardGrid(DeviceActionButton[] cards,int width,bool balancedBridge=false) {
+        if(cards.Length==0)return new(1,0,[],0);
+        int gap=balancedBridge?Math.Max(10,cards[0].Font.Height/2):Math.Max(6,cards[0].Font.Height/3);
+        int rowGap=balancedBridge?Math.Max(14,cards[0].Font.Height*3/4):gap;
         int CardWidth(int count)=>Math.Max(1,width/count-(count>1?gap:0));
         int[] Rows(int count)=>Enumerable.Range(0,(cards.Length+count-1)/count).Select(row=>cards.Skip(row*count).Take(count).Max(c=>c.PreferredHeightForWidth(CardWidth(count)))).ToArray();
         var candidates=Enumerable.Range(1,Math.Min(3,cards.Length))
             .Where(n=>n==1||cards.All(c=>c.PreferredTitleWidth<=CardWidth(n)&&c.DescriptionHeight(CardWidth(n))<=Math.Max(c.Font.Height,TextRenderer.MeasureText("Ag",c.Font).Height)*2))
-            .Select(n=>new CardGridPlan(n,gap,Rows(n))).ToArray();
+            .Select(n=>new CardGridPlan(n,gap,Rows(n),rowGap)).ToArray();
         // Bridge settings prefer a readable single-line description at two or
         // three columns. At genuinely narrow widths retain the wrapped fallback.
-        var singleLine=cards[0].CompactVertical?candidates.Where(p=>p.Columns>=2&&cards.All(c=>c.DescriptionFitsOneLine(CardWidth(p.Columns)))).ToArray():[];
-        return (singleLine.Length>0?singleLine:candidates).OrderBy(p=>p.Height).ThenByDescending(p=>p.Columns).First();
+        var singleLine=balancedBridge?candidates.Where(p=>p.Columns>=2&&cards.All(c=>c.DescriptionFitsOneLine(CardWidth(p.Columns)))).ToArray():[];
+        var plan=(singleLine.Length>0?singleLine:candidates).OrderBy(p=>p.Height).ThenByDescending(p=>p.Columns).First();
+        // Match the compact native Mac rhythm: use the largest natural row,
+        // not the viewport height, for all seven cards.
+        return balancedBridge?plan with {Rows=Enumerable.Repeat(plan.Rows.Max(),plan.Rows.Length).ToArray()}:plan;
     }
     private static DeviceActionButton Card(TableLayoutPanel grid,string title,string description,Action action,bool compactVertical=false) {
         int index=grid.Controls.Count;
