@@ -142,15 +142,31 @@ internal static class SettingsWindow
     // Bind both display editors to the same safe height lifecycle. Handle/font
     // events can occur before WinForms inserts the native items. Defer the real
     // measurement until the UI message loop, and remeasure once data is loaded.
-    internal static Action BindListContentHeight(ListView list,Func<int> count,Action<int>? fitRow=null)
+    [System.Runtime.InteropServices.DllImport("user32.dll",ExactSpelling=true)]
+    private static extern bool GetClientRect(IntPtr window,out Rectangle rectangle);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW",ExactSpelling=true)]
+    private static extern int WindowStyle(IntPtr window,int index);
+    internal static bool ListHorizontalScrollVisible(ListView list)=>list.IsHandleCreated&&(WindowStyle(list.Handle,-16)&0x00100000)!=0;
+
+    internal static Action BindListContentHeight(ListView list,Func<int> count,Action<int>? fitRow=null,bool fitColumn=false)
     {
-        int epoch=0,queuedEpoch=-1;
+        int epoch=0,queuedEpoch=-1;bool fitting=false;
         bool available()=>!list.IsDisposed&&!list.Disposing;
         void Fit(bool measureNative){
-            if(!available())return;
-            int height=ListContentHeight(list,count(),measureNative);
-            if(list.MinimumSize.Height!=height)list.MinimumSize=new(list.MinimumSize.Width,height);
-            fitRow?.Invoke(height);
+            if(!available()||fitting)return;
+            fitting=true;
+            try {
+                // Width first: a stale column after a DPI/viewport resize can
+                // create a native horizontal bar and steal a whole item row.
+                // Read the final common-control client rect, not its parent width.
+                if(fitColumn&&list.IsHandleCreated&&list.Columns.Count==1&&GetClientRect(list.Handle,out var client)&&client.Width>0){
+                    int width=Math.Max(1,client.Width-Math.Max(2,list.LogicalToDeviceUnits(2)));
+                    if(list.Columns[0].Width!=width)list.Columns[0].Width=width;
+                }
+                int height=ListContentHeight(list,count(),measureNative);
+                if(list.MinimumSize.Height!=height)list.MinimumSize=new(list.MinimumSize.Width,height);
+                fitRow?.Invoke(height);
+            }finally{fitting=false;}
         }
         void Queue(){
             if(!available()||!list.IsHandleCreated||queuedEpoch==epoch)return;
@@ -165,6 +181,12 @@ internal static class SettingsWindow
         list.HandleCreated+=(_,_)=>Queue();
         list.HandleDestroyed+=(_,_)=>{epoch++;queuedEpoch=-1;};
         list.FontChanged+=(_,_)=>{Fit(false);Queue();};
+        if(fitColumn){
+            list.SizeChanged+=(_,_)=>Queue();
+            list.ClientSizeChanged+=(_,_)=>Queue();
+            // Native column widths can also be scaled after managed Resize.
+            list.ColumnWidthChanged+=(_,_)=>Queue();
+        }
         Fit(false);
         return ()=>{Fit(true);Queue();};
     }

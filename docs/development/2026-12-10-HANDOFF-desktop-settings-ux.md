@@ -202,3 +202,22 @@ Windows实际入口 DeviceCenter → TAB5 屏保图库，或软件固件 → 屏
 ### 新候选云端验收与边界
 - 资源生成同步，新增语言键仅缓存提示，三项共享资源校验通过；Win Release 交叉编译（Windows apphost 目标）通过 0 warning / 0 error。命令：`dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release --no-restore -p:EnableWindowsTargeting=true -p:DefaultAppHostRuntimeIdentifier=win-x64`。macOS AppKit 与 Windows 窗口控件生命周期不能在 Linux 执行；未把模拟、静态判断或旧原生截图记作当前提交通过。
 - 不重复已通过且源码未变的全量测试；两端先补以上实际失败入口及受到共享 helper 影响的页面初开/缩小/滚底。由 Dot 在隔离路径分派相应原生测试；不连实体设备、不改变正常安装、不使用正常 profile 运行 status-once。
+
+## 第三轮：9108de7a 原生验收后的小范围收口
+
+新候选为本交接所在提交，原生回执绑定旧候选 `9108de7a9e6ac6ffe4b118d237e11cb12cee238f`；不将旧原生结果改写为新候选通过。继续沿用同一独立分支、同一主干基线；先完整隔离验收，未授权合入/安装/发布。
+
+**Windows 证据**：Library `libfile_fde3_f-09e2793fc4f0819186ae3c4d59a70a7c_e7441d288f20819193e3827b6d2324cb`，SHA256 `1c9b2e98fecaaab40d00f97464d7bf27bd6a511df342cbb5d0c959411be745ab`；实际168 DPI。已通过：桥接中英7卡在1034×628外窗和1180×660客户区完整无滚动，ListView 初始化/清空重填/句柄重建/延迟读，电脑控制、常用任务、作品初开实际2310×1540客户区；状态在665×954外窗3次timer控件句柄、焦点、选中、滚动稳定、暗琥珀、选中后即时更新底部。只改余下问题，已通过页面不改。
+
+**Mac 证据**：Library 回执 `libfile_fde3_f-1705c5e734dc81918582b26e3dff51c1_e7441d288f20819193e3827b6d2324cb` SHA256 `40a16b8e6ec59c2c62ce4f8c97d9fa2565e7e3b06926641cbfe3bd7d18b5f2ed`；证据包 `libfile_fde3_f-9f83764100788191acfc2ac9c1bbff35_e7441d288f20819193e3827b6d2324cb`。TAB5英文八页、空发布说明、综合 --self-test-tab5-ui exit0、首行/表头交叠0pt（clip origin -28pt）四项原生均通过，既有布局保持。图库首张图异步加载可重复约束警告，隐藏 reader 三个 scroll 顶部不满足44pt，预置600×200仍警告；真实截图正常，具体被打破的约束被系统标记为 private，**根因未确证**。不推测性修改图库。第三轮无 Mac 功能源码变动，仅共享语言目录新增四个 Windows 服务状态资源键，自动生成的 Mac strings 同步。此前 Mac 原生结果仍归属旧 SHA，不宣称新候选已实机验收。
+
+| Windows 实际剩余问题 | 第三轮增量及验收门槛 |
+|---|---|
+| 820×500客户区 TAB5/ESP 列表内横滚、末行裁30px | 统一单列宽度和高度生命周期，仅两个显示编辑器启用：在真实 common-control 客户区宽度确定后，先收敛列宽再测高；监听宽/客户区/列宽调整，并保留安全的 HandleCreated 延迟、native row count 检查。此前 8 行 276/272px、16 行548/544px；窄窗内横滚分别变成242/514px有效客户区。新增真实 WS_HSCROLL 检查、实际列宽、可见最后一行断言；宽→窄→宽中英复验，JSON提供列表几何；外层必要纵滚和底部操作保留。 |
+| 服务状态680×580外窗警告下沿裁17px，独立诊断有高度0 | 服务状态专属内容表改为实测绝对行高和显式虚拟高度，不依赖滚动 viewport 的 Dock.Top/AutoSize 重新缩表；警告/错误按实际可用宽度求自然行高，正确计入末行、边距及滚动范围。保持既有网格容量、固定底部按钮、字号、回调和状态颜色。共享 FitScrollTable 未改，避免影响已验收的其他页面。 |
+| 英文状态表格状态仍中文 | 设备使用已有 DeviceStatusText 受控状态映射；四类数据状态显式本地化 Available/Cached/No data/Not enabled，仅展示值改动，原始诊断状态、未知原文、设备ID及语义颜色/tooltip不动。 |
+| 模拟重连完成未证实恢复 | 原生独立 probe 仅以 Application.DoEvents/200ms 等待，得到 recovered=false，不能断言正式程序故障；生产 UI 完成回执显式切回本窗口所属 UI 线程，关闭/销毁时跳过控件访问，按当前实际选中设备可用性恢复按钮；不改重连业务。新增有真实 Application.Run 的独立 --self-test-bridge-status：两 timer tick，模拟成功与失败、等待期间切换设备、真正禁用行，并输出独立结果，避免先被旧最小窗断言阻断。 |
+
+原生增量：Windows **--self-test-display-list-layout**（同时含之前初始化回归）和 **--self-test-bridge-status**；另在665×954外窗重跑原有独立状态 fixture/截图，两语检查行状态、警告、滚动和3 timer，680×580可达完整警告且实际行高>0。无需重复已通过的桥接/电脑控制/任务/作品/麦克风等不相关功能。若发现最小窗英文表头必须水平滚动，记录是否是实际可用空间不足；本轮不修改原有网格列策略。Mac 仅同步资源，按照 Dot 安排做必要构建/资源快速核验，不重新执行旧原生布局测试；图库警告明确保留边界。
+
+第三轮 Cloud：中英文资源生成同步、三项资源测试通过；Windows Release 交叉编译 0 warning / 0 error。Git preflight、bundle 精确导入及文件 SHA256 随冻结包交接；无法在 Linux 执行 WinForms 或 AppKit 原生 UI，不标记通过。

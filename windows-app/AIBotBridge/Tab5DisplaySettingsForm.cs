@@ -26,7 +26,7 @@ internal sealed class Tab5DisplaySettingsForm : Form
         UiText.Options(_mode,"display.auto","display.tab5.0","display.tab5.1","display.tab5.2","display.tab5.3","display.tab5.4","display.tab5.5","display.tab5.6","display.tab5.7");_mode.Width=150;Row(2,"display.pages",_mode,_cycle);
         _interval.Format+=(_,e)=>e.Value=UiText.Format("display.seconds",e.ListItem);_saver.Format+=(_,e)=>e.Value=e.ListItem is 0?UiText.Get("common.close"):UiText.Format("display.minutes",e.ListItem);
         Row(3,"display.spacing",_interval,UiText.Localize(new Label{Text="",AutoSize=true,Margin=new(12,8,3,0)},"display.screensaver"),_saver);Row(4,"display.alert",_alerts);
-        _pages.Columns.Add(UiText.Get("display.cycle_pages"),300);_pages.Dock=DockStyle.Fill;_pages.SizeChanged+=(_,_)=>_pages.Columns[0].Width=Math.Max(80,_pages.ClientSize.Width-24);
+        _pages.Columns.Add(UiText.Get("display.cycle_pages"),300);_pages.Dock=DockStyle.Fill;
         var up=UiText.Localize(new Button{Text="",AutoSize=true},"display.up");var down=UiText.Localize(new Button{Text="",AutoSize=true},"display.down");
         void Move(int step){if(_pages.SelectedIndices.Count!=1)return;int from=_pages.SelectedIndices[0],to=from+step;if(to<0||to>=8)return;var item=_pages.Items[from];_pages.Items.RemoveAt(from);_pages.Items.Insert(to,item);item.Selected=true;}
         up.Click+=(_,_)=>Move(-1);down.Click+=(_,_)=>Move(1);
@@ -40,7 +40,7 @@ internal sealed class Tab5DisplaySettingsForm : Form
         _fitPages=SettingsWindow.BindListContentHeight(_pages,()=>8,height=>{
             var style=_body.RowStyles[5];int rowHeight=Math.Max(height+_pages.Margin.Vertical,order.GetPreferredSize(Size.Empty).Height);
             if(style.SizeType!=SizeType.Absolute||style.Height!=rowHeight){style.SizeType=SizeType.Absolute;style.Height=rowHeight;_body.PerformLayout();}
-        });
+        },fitColumn:true);
         SettingsWindow.FitScrollTable(viewport,_body);
         UiText.Bind(_interval,c=>c.Relabel(),"options");UiText.Bind(_saver,c=>c.Relabel(),"options");
         UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.tab5."+(int)item.Tag!);},"pages");Shown+=async(_,_)=>{_fitPages();await ExchangeAsync(false);};FormClosing+=(_,e)=>{if(_busy){e.Cancel=true;UiText.SetText(_status,"display.wait_close");}};FormClosed+=(_,_)=>_stop.Cancel();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>_body.Height);_save.Enabled=false;

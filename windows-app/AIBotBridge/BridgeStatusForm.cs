@@ -31,7 +31,7 @@ internal sealed class BridgeStatusForm : Form
     private readonly Func<BridgeStatusView> _capture;
     private readonly Label _summary=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray};
     private readonly Label _updated=new(){Name="status-updated",AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray,Margin=new Padding(0,3,0,2)};
-    private readonly Label _error=new(){AutoSize=true,ForeColor=Color.Firebrick,Visible=false};
+    private readonly Label _error=new(){Name="status-error",AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.Firebrick,Visible=false};
     private readonly DataGridView _devices=Grid();
     private readonly DataGridView _data=Grid();
     private readonly TableLayoutPanel _layout;
@@ -41,7 +41,7 @@ internal sealed class BridgeStatusForm : Form
     private BridgeDeviceStatus[] _rows=[];
     private BridgeStatusView? _latest;
     private DateTime _latestRead;
-    private bool _busy,_fitting,_presenting,_readFailed;
+    private bool _busy,_fitting,_measuring,_fitQueued,_presenting,_readFailed;
     private readonly bool _canReconnect;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
     internal BridgeStatusForm(Func<BridgeStatusView> capture,Func<string,Task>? reconnect=null,Action<string>? export=null)
@@ -51,7 +51,7 @@ internal sealed class BridgeStatusForm : Form
         _devices.Name="status-devices";_data.Name="status-data";
         var shell=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};shell.ColumnStyles.Add(new(SizeType.Percent,100));shell.RowStyles.Add(new(SizeType.Percent,100));shell.RowStyles.Add(new(SizeType.AutoSize));Controls.Add(shell);
         var viewport=_viewport=new Panel{Name="status-viewport",Dock=DockStyle.Fill,AutoScroll=true,Margin=Padding.Empty};shell.Controls.Add(viewport,0,0);
-        var root=_layout=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,RowCount=8,Padding=new Padding(16,16,16,8),Margin=Padding.Empty};viewport.Controls.Add(root);
+        var root=_layout=new TableLayoutPanel{Name="status-content",Anchor=AnchorStyles.Top|AnchorStyles.Left,AutoSize=false,ColumnCount=1,RowCount=8,Padding=new Padding(16,16,16,8),Margin=Padding.Empty};viewport.Controls.Add(root);
         root.ColumnStyles.Add(new(SizeType.Percent,100));
         foreach(var style in new[]{new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,200),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize)})root.RowStyles.Add(style);
         var heading=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};heading.ColumnStyles.Add(new(SizeType.Percent,100));heading.Controls.Add(UiText.Localize(SettingsWindow.Title(""),"service_status.title"),0,0);heading.Controls.Add(_summary,0,1);
@@ -61,13 +61,25 @@ internal sealed class BridgeStatusForm : Form
         var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Padding=new Padding(16,4,16,12),Margin=Padding.Empty};
         var exportButton=UiText.Localize(new Button{Name="status-export",AutoSize=true,Enabled=export is not null},"service_status.export");
         UiText.SetText(_reconnect,"service_status.reconnect");
-        actions.Controls.Add(_reconnect);actions.Controls.Add(exportButton);shell.Controls.Add(actions,0,1);SettingsWindow.FitScrollTable(viewport,root);
+        actions.Controls.Add(_reconnect);actions.Controls.Add(exportButton);shell.Controls.Add(actions,0,1);
         _reconnect.Click+=async(_,_)=>{
-            var row=Selected();if(_busy||row is null||reconnect is null)return;
+            var row=Selected();if(_busy||row?.Enabled!=true||reconnect is null)return;
             _busy=true;_reconnect.Enabled=false;
-            try{await reconnect(row.Id);ShowError(UiText.Message("service_status.restarted"));}
-            catch(Exception ex){ShowError(ex.Message);}
-            finally{_busy=false;if(!IsDisposed)UpdateHealth(reconnect is not null);}
+            Exception? failure=null;
+            try{await reconnect(row.Id).ConfigureAwait(false);}
+            catch(Exception ex){failure=ex;}
+            // A reconnect may complete on a worker (or in a host without an
+            // ambient WinForms synchronization context). Complete on this
+            // window's own UI thread before touching the receipt or button.
+            void Complete(){
+                if(IsDisposed||Disposing)return;
+                _busy=false;
+                try{if(failure is null)ShowError(UiText.Message("service_status.restarted"));else ShowError(failure.Message);}
+                finally{UpdateHealth(_canReconnect);}
+            }
+            if(IsDisposed||Disposing||!IsHandleCreated)return;
+            try{if(InvokeRequired)BeginInvoke((Action)Complete);else Complete();}
+            catch(InvalidOperationException) when(IsDisposed||Disposing||!IsHandleCreated){}
         };
         exportButton.Click+=(_,_)=>{
             using var pick=new SaveFileDialog{Filter=UiText.Get("service_status.zip_filter"),FileName="AI-bot-diagnostics-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".zip"};
@@ -78,7 +90,11 @@ internal sealed class BridgeStatusForm : Form
         _devices.CurrentCellChanged+=(_,_)=>{if(!_presenting)UpdateHealth(reconnect is not null);};
         AddColumns(_devices,["service_status.device","service_status.state","service_status.transport","service_status.firmware"],[32,18,18,32]);
         AddColumns(_data,["service_status.source","service_status.state","service_status.last_update"],[32,24,44]);
-        root.SizeChanged+=(_,_)=>{foreach(var label in new[]{_summary,_error,_updated,_health}){var maximum=new Size(Math.Max(1,root.ClientSize.Width-root.Padding.Horizontal-label.Margin.Horizontal),0);if(label.MaximumSize!=maximum)label.MaximumSize=maximum;}FitDeviceRows();};
+        viewport.SizeChanged+=(_,_)=>{FitDeviceRows();QueueFit();};
+        foreach(var grid in new[]{_devices,_data}){
+            grid.RowHeightChanged+=(_,_)=>QueueFit();grid.ColumnHeadersHeightChanged+=(_,_)=>QueueFit();
+        }
+        foreach(var label in new[]{_summary,_updated,_health,_error})label.TextChanged+=(_,_)=>FitStatusContent();
         UiText.Bind(this,form=>{if(form._latest is {} value)form.PresentSnapshot(value);form.FitDeviceRows();},"snapshot");FontChanged+=(_,_)=>FitDeviceRows();
         _timer.Tick+=(_,_)=>RefreshStatus();Shown+=(_,_)=>{RefreshStatus();SizeForDataRows();_timer.Start();};SettingsWindow.FitScreen(this);
     }
@@ -104,7 +120,7 @@ internal sealed class BridgeStatusForm : Form
         _presenting=true;
         try {
             _rows=snapshot.Devices;
-            changed=SetRows(_devices,snapshot.Devices.Length==0?[[UiText.Get("service_status.no_devices"),"—","—","—"]]:snapshot.Devices.Select(d=>new[]{d.Name,d.Status,d.Transport,d.Firmware}).ToArray());
+            changed=SetRows(_devices,snapshot.Devices.Length==0?[[UiText.Get("service_status.no_devices"),"—","—","—"]]:snapshot.Devices.Select(d=>new[]{d.Name,d.Status,d.Transport,d.Firmware}).ToArray(),true);
             changed|=SetRows(_data,snapshot.Data.Select(d=>new[]{d.Name,d.Status,d.Updated}).ToArray());
             if(!string.IsNullOrEmpty(selectedId)){
                 int index=Array.FindIndex(_rows,r=>r.Id==selectedId);
@@ -123,12 +139,13 @@ internal sealed class BridgeStatusForm : Form
     private static void SetLocalized(Label label,UiText.Value value){
         if(label.Text!=UiText.Format(value.Key,value.Arguments))UiText.SetText(label,value);
     }
-    private void ShowError(string text){if(_error.Text!=text)UiText.SetRawText(_error,text);if(_error.Visible!=(text.Length>0))_error.Visible=text.Length>0;}
-    private void ShowError(UiText.Value value){SetLocalized(_error,value);if(!_error.Visible)_error.Visible=true;}
+    private void ShowError(string text){if(_error.Text!=text)UiText.SetRawText(_error,text);if(_error.Visible!=(text.Length>0))_error.Visible=text.Length>0;FitStatusContent();}
+    private void ShowError(UiText.Value value){SetLocalized(_error,value);if(!_error.Visible)_error.Visible=true;FitStatusContent();}
     private BridgeDeviceStatus? Selected(){int index=_devices.CurrentCell?.RowIndex??-1;return index>=0&&index<_rows.Length?_rows[index]:null;}
     private void FitDeviceRows() {
         if(_fitting)return;_fitting=true;
         try {
+            FitStatusContent();
             float scale=DeviceDpi/96f;
             void Fit(DataGridView grid,int row,int capacity,int maximum) {
                 foreach(DataGridViewColumn column in grid.Columns){int minimum=Math.Max((int)(60*scale),TextRenderer.MeasureText(column.HeaderText,grid.ColumnHeadersDefaultCellStyle.Font??grid.Font).Width+(int)(24*scale));if(column.MinimumWidth!=minimum)column.MinimumWidth=minimum;}
@@ -139,6 +156,47 @@ internal sealed class BridgeStatusForm : Form
             }
             Fit(_devices,2,4,220);Fit(_data,4,8,640);
         } finally {_fitting=false;}
+        FitStatusContent();
+    }
+    private void QueueFit()
+    {
+        if(_fitQueued||!IsHandleCreated||IsDisposed||Disposing)return;
+        _fitQueued=true;
+        try{BeginInvoke((Action)(()=>{_fitQueued=false;if(!IsDisposed&&!Disposing)FitDeviceRows();}));}
+        catch(InvalidOperationException){_fitQueued=false;}
+    }
+    // Keep the virtual content at its measured height independently of the
+    // scrolled viewport. Dock.Top + AutoSize could shrink the final label to
+    // zero or report a scroll extent shorter than its last wrapped line.
+    private void FitStatusContent()
+    {
+        if(_measuring||IsDisposed||Disposing||_viewport.Width<=SystemInformation.VerticalScrollBarWidth)return;
+        _measuring=true;
+        Point scroll=_viewport.AutoScrollPosition;
+        _layout.SuspendLayout();
+        try{
+            int width=Math.Max(1,_viewport.Width-_viewport.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth);
+            if(_layout.Width!=width)_layout.Width=width;
+            int inner=Math.Max(1,width-_layout.Padding.Horizontal);
+            foreach(var label in new[]{_summary,_error,_updated,_health}){
+                var maximum=new Size(Math.Max(1,inner-label.Margin.Horizontal),0);
+                if(label.MaximumSize!=maximum)label.MaximumSize=maximum;
+            }
+            for(int i=0;i<_layout.RowCount;i++){
+                if(i is 2 or 4)continue; // grid heights are measured in FitDeviceRows
+                var control=_layout.GetControlFromPosition(0,i)!;
+                int height=(control==_error||control==_health)&&control.Text.Length==0?0:
+                    control.GetPreferredSize(new Size(Math.Max(1,inner-control.Margin.Horizontal),0)).Height+control.Margin.Vertical;
+                var style=_layout.RowStyles[i];
+                if(style.SizeType!=SizeType.Absolute)style.SizeType=SizeType.Absolute;
+                if(style.Height!=height)style.Height=height;
+            }
+            int total=_layout.Padding.Vertical+_layout.RowStyles.Cast<RowStyle>().Sum(row=>(int)Math.Ceiling(row.Height));
+            if(_layout.Height!=total)_layout.Height=total;
+            int extent=total+_viewport.Padding.Vertical;
+            if(_viewport.AutoScrollMinSize.Height!=extent)_viewport.AutoScrollMinSize=new(0,extent);
+        }finally{_layout.ResumeLayout(true);_measuring=false;}
+        if(_viewport.AutoScrollPosition!=scroll)_viewport.AutoScrollPosition=new(-scroll.X,-scroll.Y);
     }
     private void SizeForDataRows() {
         FitDeviceRows();_layout.PerformLayout();
@@ -164,6 +222,7 @@ internal sealed class BridgeStatusForm : Form
         else if(!string.IsNullOrWhiteSpace(row?.Advice))text+=(text.Length>0?"\n":"")+row.Advice;
         if(_health.Text!=text)_health.Text=text;
         if(_health.Visible!=(text.Length>0))_health.Visible=text.Length>0;
+        FitStatusContent();
     }
     private static Label Title(string key)=>UiText.Localize(new Label{AutoSize=true,Margin=new Padding(0,12,0,6)},key);
     private static DataGridView Grid()=>new(){Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,RowHeadersVisible=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells,BackgroundColor=Color.White,BorderStyle=BorderStyle.None,CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.AutoSize};
@@ -173,14 +232,18 @@ internal sealed class BridgeStatusForm : Form
         grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(244,247,250);grid.DefaultCellStyle.SelectionForeColor=Color.Black;
         for(int i=0;i<names.Length;i++){var column=new DataGridViewTextBoxColumn{FillWeight=widths[i],SortMode=DataGridViewColumnSortMode.NotSortable};grid.Columns.Add(column);UiText.Column(column,names[i]);}
     }
-    private static bool SetRows(DataGridView grid,string[][] values)
+    private static bool SetRows(DataGridView grid,string[][] values,bool device=false)
     {
         bool changed=grid.Rows.Count!=values.Length;
         while(grid.Rows.Count>values.Length)grid.Rows.RemoveAt(grid.Rows.Count-1);
         while(grid.Rows.Count<values.Length)grid.Rows.Add();
-        for(int r=0;r<values.Length;r++)for(int c=0;c<values[r].Length;c++)if(!Equals(grid[c,r].Value,values[r][c])){grid[c,r].Value=values[r][c];changed=true;}
+        for(int r=0;r<values.Length;r++)for(int c=0;c<values[r].Length;c++){
+            string raw=values[r][c],display=c==1?(device?DeviceStatusText.Status(raw):DataStatusText(raw)):raw;
+            if(!Equals(grid[c,r].Value,display)){grid[c,r].Value=display;changed=true;}
+        }
         foreach(DataGridViewRow row in grid.Rows){
-            var cell=row.Cells[1];string status=cell.Value?.ToString()??"";
+            // Colour and tooltip follow the raw semantic status, never the localized cell.
+            var cell=row.Cells[1];string status=values[row.Index][1];
             Color color=status is "在线" or "数据可用"?Color.FromArgb(24,123,72):status is "旧缓存" or "连接异常"?Color.FromArgb(146,88,0):Color.DimGray;
             string tip=status=="旧缓存"?UiText.Get("service_status.cached_tip"):"";
             if(cell.Style.ForeColor!=color)cell.Style.ForeColor=color;
@@ -189,5 +252,12 @@ internal sealed class BridgeStatusForm : Form
         }
         return changed;
     }
+    private static string DataStatusText(string raw)=>raw switch{
+        "数据可用"=>UiText.Get("service_status.data_available"),
+        "旧缓存"=>UiText.Get("service_status.data_cached"),
+        "暂无数据"=>UiText.Get("service_status.data_empty"),
+        "未启用"=>UiText.Get("service_status.data_disabled"),
+        _=>raw
+    };
     protected override void Dispose(bool disposing){if(disposing){_timer.Stop();_timer.Dispose();}base.Dispose(disposing);}
 }

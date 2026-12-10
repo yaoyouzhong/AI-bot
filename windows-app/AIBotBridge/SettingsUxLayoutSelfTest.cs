@@ -33,19 +33,21 @@ internal static class SettingsUxLayoutSelfTest
                         foreach(var (control,font) in fonts)control.Font=new Font(font.FontFamily,font.Size*scale,font.Style);
                     }
                     using var geometry=new BridgeSettingsLayoutSelfTest.OffscreenGeometry(form){ClampMinimumToMaximum=true};
-                    foreach(var target in new[]{new Size(1180,660),new Size(820,500)}) {
+                    bool narrowVisited=false;
+                    foreach(var target in (displayOnly?new[]{new Size(1180,660),new Size(820,500),new Size(1180,660)}:new[]{new Size(1180,660),new Size(820,500)})) {
                         var actual=BridgeSettingsLayoutSelfTest.NativeClientSize(form);
                         var outer=new Size(target.Width+form.Width-actual.Width,target.Height+form.Height-actual.Height);
                         geometry.MaximumOuter=outer;geometry.Resize(outer);Settle();
                         Check(BridgeSettingsLayoutSelfTest.NativeClientSize(form)==target,"Actual native client does not match field fixture");
-                        Capture(target.Width+"x"+target.Height,Math.Abs(scale-1)>.0001f);
+                        Capture(target.Width+"x"+target.Height+(displayOnly&&target.Width==1180&&narrowVisited?"-return":""),Math.Abs(scale-1)>.0001f);
+                        if(displayOnly&&target.Width==820)narrowVisited=true;
                         if(launcherDraft is not null)Check(ReferenceEquals(launcherDraft,form.Controls.Find("launcher-name-0",true).Single())&&launcherDraft.Text=="Draft 保留","Responsive launcher layout replaced or lost the draft");
                     }
                     if(launcherDraft is not null)launcherDraft.Text=originalName!;
                     form.Close();
 
                     void Capture(string state,bool synthetic) {
-                        var all=All(form).ToArray();
+                        var all=All(form).ToArray();var rotation=all.OfType<ListView>().SingleOrDefault();
                         var footer=all.OfType<Button>().Where(b=>b.Visible&&(b.Text==UiText.Get("common.save")||b.Text==UiText.Get("common.cancel")||b.Text==UiText.Get("common.close")||b.Text==UiText.Get("display.save_device")||b.Text==UiText.Get("display.read"))).ToArray();
                         Check(footer.Length>0&&footer.All(b=>Inside(form,b)),editor.Name+": bottom action clipped");
                         var viewport=all.OfType<Panel>().FirstOrDefault(p=>p.Name is "launcher-viewport" or "display-scroll" or "tab5-display-scroll");
@@ -58,6 +60,7 @@ internal static class SettingsUxLayoutSelfTest
                                 var pin=all.Single(c=>c.Name=="pin-settings");Check(Inside(form,pin),"Unlock settings not reachable");
                             }else{
                                 var list=all.OfType<ListView>().Single();
+                                Check(!SettingsWindow.ListHorizontalScrollVisible(list)&&list.Columns[0].Width<=list.ClientSize.Width,editor.Name+": unnecessary inner horizontal scroll");
                                 Check(list.Height>=SettingsWindow.ListContentHeight(list,list.Items.Count),editor.Name+": rotation rows are cramped");
                                 viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);Settle();
                                 var last=list.Items[list.Items.Count-1].Bounds;
@@ -74,7 +77,7 @@ internal static class SettingsUxLayoutSelfTest
                         }
                         string file=$"{editor.Name}-{language}-{state}.png";
                         using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new(Point.Empty,form.Size));image.Save(Path.Combine(directory,file));
-                        records.Add(new{editor=editor.Name,language,state,deviceDpi=dpi,synthetic,file,client=BridgeSettingsLayoutSelfTest.NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport?.ClientSize,verticalScroll=viewport?.VerticalScroll.Visible,footer=footer.Select(b=>new{b.Text,rect=form.RectangleToClient(b.RectangleToScreen(b.ClientRectangle))}).ToArray()});
+                        records.Add(new{editor=editor.Name,language,state,deviceDpi=dpi,synthetic,file,client=BridgeSettingsLayoutSelfTest.NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport?.ClientSize,verticalScroll=viewport?.VerticalScroll.Visible,rotation=rotation is null?null:new{height=rotation.Height,minimum=rotation.MinimumSize.Height,client=rotation.ClientSize,required=SettingsWindow.ListContentHeight(rotation,rotation.Items.Count),columnWidth=rotation.Columns[0].Width,horizontal=SettingsWindow.ListHorizontalScrollVisible(rotation),last=rotation.Items[^1].Bounds,rows=rotation.Items.Count},footer=footer.Select(b=>new{b.Text,rect=form.RectangleToClient(b.RectangleToScreen(b.ClientRectangle))}).ToArray()});
                     }
                 }
             }

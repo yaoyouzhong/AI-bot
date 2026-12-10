@@ -1640,6 +1640,10 @@
 "service_status.connection_error" = "Connection issue: {0}";
 "service_status.counts" = "Recoveries {0} · Reconnects {1}";
 "service_status.data" = "Data updates";
+"service_status.data_available" = "Available";
+"service_status.data_cached" = "Cached";
+"service_status.data_disabled" = "Not enabled";
+"service_status.data_empty" = "No data";
 "service_status.device" = "Device";
 "service_status.devices" = "Device connections";
 "service_status.disconnected" = "\nDisconnected {0} · {1}";

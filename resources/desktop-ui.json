@@ -9598,6 +9598,22 @@
       "zh-CN": "连接服务遇到错误，请在服务状态中选择本设备并点击“重新连接”。",
       "en": "Connection service error. Select this device in Service status and choose Reconnect."
     },
+    "service_status.data_available": {
+      "zh-CN": "数据可用",
+      "en": "Available"
+    },
+    "service_status.data_cached": {
+      "zh-CN": "旧缓存",
+      "en": "Cached"
+    },
+    "service_status.data_empty": {
+      "zh-CN": "暂无数据",
+      "en": "No data"
+    },
+    "service_status.data_disabled": {
+      "zh-CN": "未启用",
+      "en": "Not enabled"
+    },
     "service_status.cached_tip": {
       "zh-CN": "尚未取得最新数据，保留上次成功结果。",
       "en": "Latest data unavailable; showing the last successful result."

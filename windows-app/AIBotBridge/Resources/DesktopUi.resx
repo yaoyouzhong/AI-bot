@@ -4994,6 +4994,18 @@ PAC 路由：{2}</value>
   <data xml:space="preserve" name="service_status.data">
     <value>数据更新</value>
   </data>
+  <data xml:space="preserve" name="service_status.data_available">
+    <value>数据可用</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_cached">
+    <value>旧缓存</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_disabled">
+    <value>未启用</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_empty">
+    <value>暂无数据</value>
+  </data>
   <data xml:space="preserve" name="service_status.device">
     <value>设备</value>
   </data>

@@ -51,7 +51,7 @@ internal sealed class CycleSettingsForm : Form
         _fitPages=SettingsWindow.BindListContentHeight(_pages,()=>_pages.Items.Count,height=>{
             var style=body.RowStyles[0];int rowHeight=Math.Max(height+_pages.Margin.Vertical,moves.GetPreferredSize(Size.Empty).Height);
             if(style.SizeType!=SizeType.Absolute||style.Height!=rowHeight){style.SizeType=SizeType.Absolute;style.Height=rowHeight;body.PerformLayout();}
-        });
+        },fitColumn:true);
         SettingsWindow.FitScrollTable(viewport,root);
         UiText.Bind(_mode,combo=>combo.Relabel(),"options");
         UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.mode."+(string)item.Tag!);},"pages");
@@ -60,7 +60,6 @@ internal sealed class CycleSettingsForm : Form
         _pages.SelectedIndexChanged+=(_,_)=>UpdateState();
         _pages.ItemCheck+=(_,e)=>{if(_ready&&!_loading&&e.NewValue==CheckState.Unchecked&&_pages.CheckedItems.Count==1){e.NewValue=CheckState.Checked;UiText.SetText(_hint,"display.one_page");}};
         _pages.ItemChecked+=(_,_)=>{if(!_loading){UpdateState();Save();}};
-        _pages.Resize+=(_,_)=>_pages.Columns[0].Width=Math.Max(80,_pages.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4);
         _pages.KeyDown+=(_,e)=>{if(e.Alt&&(e.KeyCode==Keys.Up||e.KeyCode==Keys.Down)){MovePage(e.KeyCode==Keys.Up?-1:1);e.Handled=true;e.SuppressKeyPress=true;}};
         Shown+=async(_,_)=>{_fitPages?.Invoke();if(_pages.Items.Count>0)_pages.Items[0].Selected=true;UpdateState();_ready=true;await _brightness.ReadAsync();};
         FormClosing+=(_,_)=>{_ = _brightness.SendPendingBrightnessAsync();};SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>root.Height);ResumeLayout(true);UpdateState();

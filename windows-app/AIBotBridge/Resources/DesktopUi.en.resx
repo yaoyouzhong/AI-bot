@@ -4994,6 +4994,18 @@ Disk: {4}</value>
   <data xml:space="preserve" name="service_status.data">
     <value>Data updates</value>
   </data>
+  <data xml:space="preserve" name="service_status.data_available">
+    <value>Available</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_cached">
+    <value>Cached</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_disabled">
+    <value>Not enabled</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_empty">
+    <value>No data</value>
+  </data>
   <data xml:space="preserve" name="service_status.device">
     <value>Device</value>
   </data>
