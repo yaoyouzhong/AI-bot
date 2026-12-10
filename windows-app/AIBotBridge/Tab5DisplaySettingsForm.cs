@@ -13,6 +13,7 @@ internal sealed class Tab5DisplaySettingsForm : Form
     private readonly Button _read=UiText.Localize(new Button(){Text="",AutoSize=true},"display.read"),_save=UiText.Localize(new Button(){Text="",AutoSize=true},"display.save_device");
     private readonly TableLayoutPanel _body=new(){Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,RowCount=6,Padding=Padding.Empty};
     private bool _busy,_disposed;
+    private readonly Action _fitPages;
     private static UiTextComboBox Options(int[] values){var box=new UiTextComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=105,FormattingEnabled=true};foreach(int value in values)box.Items.Add(value);return box;}
     private static NumericUpDown Number(int min,int max)=>new(){Minimum=min,Maximum=max,Width=82};
     internal Tab5DisplaySettingsForm(Func<Tab5DisplaySettings?,CancellationToken,Task<Tab5DisplaySettings>> exchange) {
@@ -36,11 +37,13 @@ internal sealed class Tab5DisplaySettingsForm : Form
         _read.Click+=async(_,_)=>await ExchangeAsync(false);_save.Click+=async(_,_)=>await ExchangeAsync(true);
         _cycle.CheckedChanged+=(_,_)=>{if(_cycle.Checked)_mode.SelectedIndex=0;};_mode.SelectedIndexChanged+=(_,_)=>{if(_mode.SelectedIndex>0)_cycle.Checked=false;};
         SettingsWindow.AddTitleKey(root,"display.title");
-        void FitPages(){int height=SettingsWindow.ListContentHeight(_pages,8);if(_pages.MinimumSize.Height!=height)_pages.MinimumSize=new(0,height);}
-        _pages.FontChanged+=(_,_)=>FitPages();_pages.HandleCreated+=(_,_)=>FitPages();FitPages();
+        _fitPages=SettingsWindow.BindListContentHeight(_pages,()=>8,height=>{
+            var style=_body.RowStyles[5];int rowHeight=Math.Max(height+_pages.Margin.Vertical,order.GetPreferredSize(Size.Empty).Height);
+            if(style.SizeType!=SizeType.Absolute||style.Height!=rowHeight){style.SizeType=SizeType.Absolute;style.Height=rowHeight;_body.PerformLayout();}
+        });
         SettingsWindow.FitScrollTable(viewport,_body);
         UiText.Bind(_interval,c=>c.Relabel(),"options");UiText.Bind(_saver,c=>c.Relabel(),"options");
-        UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.tab5."+(int)item.Tag!);},"pages");Shown+=async(_,_)=>await ExchangeAsync(false);FormClosing+=(_,e)=>{if(_busy){e.Cancel=true;UiText.SetText(_status,"display.wait_close");}};FormClosed+=(_,_)=>_stop.Cancel();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>_body.Height);_save.Enabled=false;
+        UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.tab5."+(int)item.Tag!);},"pages");Shown+=async(_,_)=>{_fitPages();await ExchangeAsync(false);};FormClosing+=(_,e)=>{if(_busy){e.Cancel=true;UiText.SetText(_status,"display.wait_close");}};FormClosed+=(_,_)=>_stop.Cancel();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>_body.Height);_save.Enabled=false;
     }
     private async Task ExchangeAsync(bool save) {
         if(_busy)return;
@@ -57,7 +60,7 @@ internal sealed class Tab5DisplaySettingsForm : Form
     private void LoadSettings(Tab5DisplaySettings value) {
         value.Validate();_loaded=value;_brightness.Value=value.Brightness;_volume.Value=value.Volume;_muted.Checked=value.Muted;_mode.SelectedIndex=value.Selected+1;_cycle.Checked=value.Cycle;_interval.SelectedItem=value.Interval;_saver.SelectedItem=value.SaverMinutes;_alerts.Checked=value.Alerts;
         _pages.Items.Clear();foreach(int index in value.Order)_pages.Items.Add(new ListViewItem(UiText.Get("display.tab5."+index)){Tag=index,Checked=value.Enabled[index]==1});
-        UnsavedChanges.MarkSaved(this);
+        _fitPages();UnsavedChanges.MarkSaved(this);
     }
     protected override void Dispose(bool disposing){if(disposing&&!_disposed){_disposed=true;_stop.Cancel();_stop.Dispose();}base.Dispose(disposing);}
 }

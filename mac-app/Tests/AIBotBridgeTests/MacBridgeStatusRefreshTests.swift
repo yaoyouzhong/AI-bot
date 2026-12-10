@@ -25,6 +25,13 @@ final class MacBridgeStatusRefreshTests: XCTestCase {
         let tables=descendants(content).compactMap { $0 as? MacSettingsTable }
         XCTAssertEqual(tables.count,2)
         let devices=tables[0], data=tables[1]
+        content.layoutSubtreeIfNeeded()
+        // In actual AppKit coordinates the first data row must not overlap the header.
+        if let header=data.table.headerView {
+            let first=data.table.convert(data.table.rect(ofRow:0),to:nil)
+            let headerRect=header.convert(header.bounds,to:nil)
+            XCTAssertLessThanOrEqual(first.intersection(headerRect).height, 1)
+        }
         devices.select(1)
         let buttons=descendants(content).compactMap { $0 as? MacSettingsButton }
         let reconnect=try XCTUnwrap(buttons.first { $0.title==UiText.get("service_status.reconnect") })
@@ -43,6 +50,11 @@ final class MacBridgeStatusRefreshTests: XCTestCase {
         XCTAssertEqual(actions,0)
         value.data[0][2]="12:35:00";controller.refresh()
         XCTAssertEqual(data.rows[0][2],"12:35:00")
+        content.layoutSubtreeIfNeeded()
+        if let header=data.table.headerView {
+            let first=data.table.convert(data.table.rect(ofRow:0),to:nil)
+            XCTAssertLessThanOrEqual(first.intersection(header.convert(header.bounds,to:nil)).height,1)
+        }
         XCTAssertEqual(devices.selectedRow,1)
         XCTAssertTrue(window.firstResponder === responder)
         reconnect.performClick(nil)

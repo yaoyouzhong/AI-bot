@@ -31,7 +31,7 @@ enum MacUpdateNotes {
         }
         let matching = sections[component + ":" + version] ?? (sections.isEmpty ? lines : [])
         let result = matching.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return result.isEmpty ? "暂无更新说明。" : result
+        return result.isEmpty ? UiText.get("updates.no_notes") : result
     }
 }
 

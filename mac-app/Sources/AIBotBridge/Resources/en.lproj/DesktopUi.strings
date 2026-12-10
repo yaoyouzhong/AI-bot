@@ -1635,6 +1635,7 @@
 "runtime.waiting" = "Waiting for checks";
 "runtime.warning" = "Slow";
 "runtime.window" = "AI-bot · Runtime monitoring";
+"service_status.cached_tip" = "Latest data unavailable; showing the last successful result.";
 "service_status.communication" = "Last communication {0} · Recoveries {1} · Reconnects {2}";
 "service_status.connection_error" = "Connection issue: {0}";
 "service_status.counts" = "Recoveries {0} · Reconnects {1}";

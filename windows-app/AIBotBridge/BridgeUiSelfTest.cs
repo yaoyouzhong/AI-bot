@@ -63,6 +63,7 @@ internal static class BridgeUiSelfTest
             foreach(var grid in new[]{devices,data})foreach(DataGridViewRow row in grid.Rows) {
                 var cell=row.Cells[1];Check(cell.Style.ForeColor==cell.Style.SelectionForeColor,"Status colour changed with row selection");
             }
+            Check(data[1,10].Style.ForeColor==Color.FromArgb(146,88,0),"Cached data warning lacks readable dark amber");
             Check(devices[1,0].Style.ForeColor==data[1,0].Style.ForeColor&&data[1,10].Style.ForeColor!=data[1,0].Style.ForeColor&&data[1,11].Style.ForeColor!=data[1,0].Style.ForeColor,"Status categories lost semantic colour");
             var updated=form.Controls.Find("status-updated",true).Single();
             var note=form.Controls.Find("status-health",true).Single();
@@ -70,6 +71,7 @@ internal static class BridgeUiSelfTest
             try {
                 foreach(string locale in new[]{"zh-CN","en"}){
                     UiText.Apply(locale);
+                    Check(data[1,10].ToolTipText==UiText.Get("service_status.cached_tip"),"Cached status tooltip did not relabel");
                     Check(updated.Text.Contains(UiText.Format("service_status.times_communication","00:00:00",health.LastCommunication!.Value.ToString("HH:mm:ss")).Split(" · ")[1])&&
                         note.Text==UiText.Format("service_status.counts",0,0)+" · "+UiText.Get("service_status.healthy_short")&&!note.Text.Contains('\n'),"Compact normal status receipt is incomplete");
                 }
@@ -97,6 +99,12 @@ internal static class BridgeUiSelfTest
             form.RefreshStatus();Check(!reconnect.Enabled,"Actual selected device availability did not refresh");
             view=view with{Devices=view.Devices.Select(row=>row.Id=="b"?row with{Health=health with{LastDisconnected=DateTimeOffset.Now,Reason="Fixture failure"},Advice="保留异常处理建议。"}:row).ToArray()};
             form.RefreshStatus();Check(note.Text.Contains("Fixture failure")&&note.Text.Contains("保留异常处理建议。"),"Compact receipt hid disconnect reason or advice");
+            devices.CurrentCell=devices[0,0];
+            Check(!note.Text.Contains("Fixture failure"),"Selected device receipt retained previous warning until next tick");
+            devices.CurrentCell=devices[0,1];
+            Check(note.Text.Contains("Fixture failure")&&note.Text.Contains("保留异常处理建议。"),"Selected device warning was delayed");
+            await Task.Delay(100);viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);await Task.Delay(100);
+            Check(viewport.ClientRectangle.Contains(viewport.RectangleToClient(note.RectangleToScreen(note.ClientRectangle))),"Minimum status viewport clips the warning even at scroll bottom");
             form.Close();Console.WriteLine("STATUS_REFRESH_STABLE_OK timer2 changed row focus scroll controls pending action and availability");
         }
 
@@ -125,7 +133,12 @@ internal static class BridgeUiSelfTest
                 // through that actual route rather than requiring an unbounded minimum window.
                 if(form is BridgeStatusForm) {
                     for(Control? parent=control.Parent;parent is not null;parent=parent.Parent)
-                        if(parent is ScrollableControl {AutoScroll:true} scroll)scroll.ScrollControlIntoView(control);
+                        if(parent is ScrollableControl {AutoScroll:true} scroll){
+                            // WinForms may only partially scroll a nested auto-sized label.
+                            // At the bottom use the actual scroll extent, not label focus.
+                            if(control.Name=="status-health")scroll.AutoScrollPosition=new Point(0,scroll.VerticalScroll.Maximum);
+                            else scroll.ScrollControlIntoView(control);
+                        }
                     Application.DoEvents();
                 }
                 var bounds=control.RectangleToScreen(control.ClientRectangle);

@@ -37,10 +37,16 @@ final class MacSettingsTable: NSScrollView, NSTableViewDataSource, NSTableViewDe
         } else {
             table.reloadData()
         }
-        let maximumY = max(0, table.bounds.height - contentView.bounds.height)
-        let target = NSPoint(x: position.x, y: min(max(0, position.y), maximumY))
-        if contentView.bounds.origin != target {
-            contentView.scroll(to: target); reflectScrolledClipView(contentView)
+        // The clip view can have a negative top origin for its table header.
+        // Clamping manually to zero hides the first row underneath that header.
+        if !previous.isEmpty {
+            var proposed = contentView.bounds; proposed.origin = position
+            let target = contentView.constrainBoundsRect(proposed).origin
+            if contentView.bounds.origin != target {
+                contentView.scroll(to: target); reflectScrolledClipView(contentView)
+            }
+        } else if !values.isEmpty {
+            table.scrollRowToVisible(0)
         }
     }
     var selected: ((Int) -> Void)?

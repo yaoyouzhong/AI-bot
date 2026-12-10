@@ -6,12 +6,13 @@ namespace AIBotBridge;
 // device write, permission, launcher, installer, or account operation.
 internal static class SettingsUxLayoutSelfTest
 {
-    internal static void Run(string directory)
+    internal static void Run(string directory,bool displayOnly=false)
     {
         Directory.CreateDirectory(directory);string original=UiText.Language;
         var records=new List<object>();int actions=0;
         var display=new Tab5DisplaySettings("12345678",75,35,false,-1,true,15,5,true,[1,1,1,1,1,1,1,1],[0,1,2,3,4,5,6,7]);
         try {
+            if(displayOnly)ListContentHeightSelfTest.Run(display);
             foreach(string language in new[]{"zh-CN","en"}) {
                 UiText.Apply(language);
                 (string Name,Func<Form> Open)[] editors=[
@@ -19,10 +20,13 @@ internal static class SettingsUxLayoutSelfTest
                     ("tab5-display",()=>new Tab5DisplaySettingsForm((desired,_)=>{if(desired is not null)actions++;return Task.FromResult(display);})),
                     ("esp-display",()=>new CycleSettingsForm(()=>Task.FromResult(new UsbDeviceInfo("esp8266",1,"","auto",50,true,true,0,0,0)),_=>{actions++;return false;},_=>actions++)),
                     ("task-pins",()=>new Tab5TaskPinsForm(Enumerable.Range(0,18).Select(i=>new Tab5CodexTask("fixture-"+i,"Fixture task "+i+": 中英文说明和任务名称","Fixture",i)).ToArray()))];
-                foreach(var editor in editors)using(var form=editor.Open()) {
+                foreach(var editor in editors.Where(e=>!displayOnly||e.Name is "tab5-display" or "esp-display"))using(var form=editor.Open()) {
                     form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();Settle();
                     int dpi=form.DeviceDpi;float scale=168f/dpi;
                     Capture("native-default",false);
+                    var launcherDraft=editor.Name=="computer"?(TextBox)form.Controls.Find("launcher-name-0",true).Single():null;
+                    string? originalName=launcherDraft?.Text;
+                    if(launcherDraft is not null)launcherDraft.Text="Draft 保留";
                     if(Math.Abs(scale-1)>.0001f){
                         var fonts=All(form).Append(form).Select(c=>(Control:c,Font:c.Font)).ToArray();
                         form.AutoScaleMode=AutoScaleMode.None;form.Scale(new SizeF(scale,scale));
@@ -35,7 +39,9 @@ internal static class SettingsUxLayoutSelfTest
                         geometry.MaximumOuter=outer;geometry.Resize(outer);Settle();
                         Check(BridgeSettingsLayoutSelfTest.NativeClientSize(form)==target,"Actual native client does not match field fixture");
                         Capture(target.Width+"x"+target.Height,Math.Abs(scale-1)>.0001f);
+                        if(launcherDraft is not null)Check(ReferenceEquals(launcherDraft,form.Controls.Find("launcher-name-0",true).Single())&&launcherDraft.Text=="Draft 保留","Responsive launcher layout replaced or lost the draft");
                     }
+                    if(launcherDraft is not null)launcherDraft.Text=originalName!;
                     form.Close();
 
                     void Capture(string state,bool synthetic) {
@@ -46,13 +52,16 @@ internal static class SettingsUxLayoutSelfTest
                         if(viewport is not null){
                             Check(!viewport.HorizontalScroll.Visible,editor.Name+": horizontal form scrolling");
                             if(editor.Name=="computer"){
-                                var last=all.Single(c=>c.Name=="launcher-remove-3");viewport.ScrollControlIntoView(last);Settle();Check(Inside(viewport,last),"Last launcher remove not reachable");
+                                var last=all.Single(c=>c.Name=="launcher-remove-3");
+                                if(state=="1180x660")Check(!viewport.VerticalScroll.Visible&&Inside(viewport,last),"Normal launcher window should show all four entries without scrolling");
+                                viewport.ScrollControlIntoView(last);Settle();Check(Inside(viewport,last),"Last launcher remove not reachable");
                                 var pin=all.Single(c=>c.Name=="pin-settings");Check(Inside(form,pin),"Unlock settings not reachable");
                             }else{
                                 var list=all.OfType<ListView>().Single();
                                 Check(list.Height>=SettingsWindow.ListContentHeight(list,list.Items.Count),editor.Name+": rotation rows are cramped");
                                 viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);Settle();
                                 var last=list.Items[list.Items.Count-1].Bounds;
+                                Check(last.Bottom<=list.ClientSize.Height,editor.Name+": native list clips final row / requires inner scrolling");
                                 int bottom=viewport.PointToClient(list.PointToScreen(new Point(0,last.Bottom))).Y;
                                 Check(bottom>=0&&bottom<=viewport.ClientSize.Height+2,editor.Name+": last rotation page not reachable");
                             }
@@ -71,7 +80,7 @@ internal static class SettingsUxLayoutSelfTest
             }
             Check(actions==0,"Layout fixture invoked a device/UI business action");
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"settings-ux-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
-        Console.WriteLine("SETTINGS_UX_LAYOUT_OK bilingual launcher/display/pins native-default and fixed physical 1180x660/820x500; scroll and footer; isolated read-only callbacks");
+        Console.WriteLine(displayOnly?"DISPLAY_LIST_LAYOUT_OK bilingual TAB5/ESP display native-default and fixed physical 1180x660/820x500; scroll and footer; isolated read-only callbacks":"SETTINGS_UX_LAYOUT_OK bilingual launcher/display/pins native-default and fixed physical 1180x660/820x500; scroll and footer; isolated read-only callbacks");
     }
     private static bool Inside(Control parent,Control child){var clip=parent.RectangleToScreen(parent.ClientRectangle);clip.Inflate(2,2);return clip.Contains(child.RectangleToScreen(child.ClientRectangle));}
     private static IEnumerable<Control> All(Control parent)=>parent.Controls.Cast<Control>().SelectMany(c=>new[]{c}.Concat(All(c)));

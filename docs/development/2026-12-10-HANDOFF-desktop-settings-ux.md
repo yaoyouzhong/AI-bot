@@ -168,3 +168,37 @@ Windows实际入口 DeviceCenter → TAB5 屏保图库，或软件固件 → 屏
 待验收：Windows / macOS｜浏览作品两个实际入口首次打开大窗；100%及175%真实工作区，上述默认值有余量时实际落实，较小屏工作区容得下；手动缩放后未被自动改回，作品/目录/导读在最小和正常窗仍可访问，不重复业务作品内容验证。Win既有 --self-test-gallery-browser 增加首开大小断言；Mac gallery-loaded采用实际默认大小并记录可见区。
 
 增量云端结果：受影响 Windows 源码最终 Release 交叉编译成功（0 warning / 0 error），共享资源生成同步；只做新增增量编译、静态检查与交接验证，原有 Cloud 测试没有重复运行。WinForms 真 DPI 和 AppKit 两端原生测试仍待验。
+
+## 2026-12-10 Windows 原生 QA 阻断修复：显示设置列表初始化
+
+- Windows 用户实际 QA 探针（候选 09aa261f781141ec92696f84b16152d94cc40146）报未处理 ArgumentOutOfRangeException。已读取完整错误顶部及程序路径，Library libfile_fde3_f-5e07b1b39fc48191a0eddd1e678e5dd2_e7441d288f20819193e3827b6d2324cb。链路：ListView.GetItemRect(0) → SettingsWindow.ListContentHeight:119 → CycleSettingsForm.FitPages:50 → HandleCreated:51；Probe.dll 与 AIBotBridge.dll 均在隔离 QA 目录，不是已安装正式程序。
+- 根因：HandleCreated 时 IsHandleCreated 为 true，托管 Items.Count 可为正，但 native common control 尚未插入行，索引 0 不是有效 native 行。不能以托管数量或句柄单独判断可测量。两个实际生产调用页 ESP8266 CycleSettingsForm、TAB5 Tab5DisplaySettingsForm 均有同类时序；TAB5 初读还会暂时为空、预留8行。
+- 最小修复共用 ListContentHeight/BindListContentHeight：创建前、字体变化、空列表使用 DPI 感知的字体/行距估算；HandleCreated 仅排队，不同步测量，直到 UI 消息循环；实际测量同时要求控件已创建、句柄有效、托管非空且 native LVM_GETITEMCOUNT>0，个别原生行仍未完成时仅就测量异常回退估算。句柄重建用 epoch 防旧回调，关闭后回调不操作。两个编辑器 Shown/真实数据填充后安全重测，空列表高度可清零，TAB5 初读保留8行。内外滚动、固定 footer、正常首开高度、原数据/选择/保存/读回逻辑不改；未改其他设置页或 Mac 源码。
+- 原生新增专用入口：--self-test-display-list-layout <out>。真实 WinForms list 测预填充后 HandleCreated（直接重现旧调用边界）、空 native list/计划8行、清空/重填、字体变化、重建句柄、关闭时待运行回调、实际 TAB5 延迟读取后8行；等待消息循环后按真实 GetItemRect 行高核对最低高度。随后只打开双语 ESP8266/TAB5 实际显示设置构造，常规客户端及1180×660/820×500几何、最后行及固定底部操作可达，无设备写入。验收标记 LIST_CONTENT_HEIGHT_LIFECYCLE_OK 与 DISPLAY_LIST_LAYOUT_OK，并保留 DPI/几何 JSON、PNG。此入口不重复电脑控制/常用任务等既有测试。
+- 云端只能交叉编译 WinForms 源码；Windows 原生结果尚待补验。不把 Probe 崩溃后的旧候选记录算通过。下一步 Windows 使用新精确 SHA 重新构建隔离 Probe，仅复核两个受影响显示设置入口及新测试，真实175%与普通DPI各一遍；不要安装/合并/发布。Mac 不涉及本次代码，可沿用旧候选 Mac 对齐证据。
+
+## 第二轮：依据 09aa261f 双端原生回执收口
+
+旧候选 `09aa261f781141ec92696f84b16152d94cc40146` 的原生回执仅代表该候选。新候选为本交接所在提交；之前的 bundle/patch 已被替代，不能作为第二轮验收输入。未合并、安装、发布。
+
+### 真实证据（已读取）
+- Windows 原生隔离证据 `libfile_fde3_f-7f73477fa7e481918af7f116c2e4b5fa_e7441d288f20819193e3827b6d2324cb`，SHA256 `6ba1040c55d7dd3614e697426f6bf3bd9aea2e52ef180af31c93a97b84189615`。168 DPI；中文桥接无滚动、麦克风权限及离线更新通过。英文 1034×628 **外窗**为 1010×564 客户区、465px 视口高度、七卡下沿486px，约21px溢出。电脑控制1180×660客户区照片只有2/4组、每组下方约100px无用空白。TAB5显示列表被裁且内外双滚。旧 status minimum 警告裁切，选设备后提示落后一拍，#FF8C00 对比约2.33:1。作品首次打开尺寸低于声明。用户追加的原生 .NET 堆栈确认 Cycle 的 HandleCreated 初始化越界，不是已安装程序。
+- Mac 原生回执 `libfile_fde3_f-88063d6d241c819184476721c72475fc_e7441d288f20819193e3827b6d2324cb` SHA256 `6cf2bb14179c72100aa4dd41ba744faa80156419a8170a2a342f2e9004fff8b0`；截图和日志包 `libfile_fde3_f-a08aa6c871c08191a66588e006d47ad4_e7441d288f20819193e3827b6d2324cb`。旧候选七项原生检查通过，双语主布局、四启动项、显示/任务、作品1180×800、真实timer及依赖状态、离线版本正确。英文TAB5八个固定页名仍中文，英文无说明空态中文；综合 --self-test-tab5-ui 退出1，日志最后生成 quota-history 的图，源码以固定旧文案查找当前已缩短文案的 popup。查看英文服务图确见 Source 0 在表头下淡显；约束冲突日志只有 <private>，未给具体冲突约束。
+
+### 第二轮设计与代码
+| 实际失败入口 | 最小针对性修复 | 新候选测试条件 |
+|---|---|---|
+| Win 英文桥接设置 1034×628 外窗 | 保持原文本、标题/字号、点击区域和栅格；减少标题边距、开机启动/语言容器空白、栅格上间距。当前测量过量约21px；本轮回收约29px以上（按原始物理间距估算，非实机结果）。不改其他页的启动/语言控件默认。 | zh/en 原生168 DPI，1180×660和1034×628分别实测外框/客户区；无纵横滚、七卡全显示单行；820×500允许可达必要纵滚并复核启动状态变更和语言选择。 |
+| Win TAB5、ESP 显示 | 防 HandleCreated native row 尚未插入的越界；按安全估算及消息循环实际行高/边框更新，显式给 ListView 所在行足高，保留外层滚动和固定操作区。共享滚动容器在最终布局后重测可见内容下沿。 | --self-test-display-list-layout 覆盖 native list 预填/空列表、清空重填、改字体、重建句柄及延迟读；各实际编辑器全8项/ESP全项最后一行在 ListView 客户区内，1180×660/820×500可滚至完整最后一行，零写入。 |
+| Win 电脑控制 | 修复自适应卡片高度受嵌套 AutoSize/流容器影响留出巨量空白；按姓名/路径/动作实际首选高度给各行显式尺寸，足够宽时两列，否则一列，保持四组原控件身份与顺序/草稿，窄窗按钮必要时换行、保存取消固定。 | --self-test-settings-ux-layout 两语言1180×660全四组含最后按钮、无纵横滚；820×500能滚到最后项，跨宽度保持同一文本控件/草稿；不调用启动、权限或设备动作。 |
+| Win 服务状态 | 选中 CurrentCellChanged（而非先于 CurrentCell 更新的 SelectionChanged）即时同步底部；警告暗琥珀 #925800，相对白/浅蓝/灰约5.80/5.14/5.46:1；选中同色，缓存 tooltip 本地化；略收页边距和 footer 留白，最终 auto-scroll extent 包含异常长说明，保留错误全文、稳定操作按钮。 | --self-test-bridge-ui，原生最小窗实际拖到滚底完整警告，选择两行无需等 tick；至少2个真实 timer tick、焦点/按钮/滚动/忙碌稳定，切换语言验证缓存 tooltip。另复验665×954现场尺寸，异常及健康两种截图。 |
+| Win 浏览作品 | 首次 Shown 按实际 DPI 将1320×880逻辑客户区转换为物理尺寸并受工作区和边框约束；手动测试尺寸、后续更改不覆盖。 | --self-test-gallery-browser 从图库管理真实入口验证实际 client，不仅构造属性；另设备中心入口、缩到最小后依然可达读图/导读。 |
+| Mac TAB5 英文稿 | 使用既有 display.tab5.0…7 本地化标签；选项/checkbox同源，保留现有设备序号、勾选、排序、实际协议；语言切换保持选择及勾选。 | DesktopUiLanguageTests 指定新增 test；实际英文/中文 TAB5 modal 8 项，英文纯英文并保留原尺寸。 |
+| Mac 软件固件英文空态 | 缺 body 保留为空字符串、解析结果为空显示 updates.no_notes；真实发布说明原文不翻译，不改分类、检查或更新。 | 拟定新增双语测试；实际同版本及离线有无历史的空说明行保持正确。 |
+| Mac 综合 UI 自测 | 以 history.range7/range30 当前资源匹配 popup，不再硬编码“最近 7 天/最近 30 天”；若找不到输出明确失败原因。 | 新候选完整 --self-test-tab5-ui 重跑；原泛化错误无法实证确认唯一故障，继续定位任何新失败。 |
+| Mac 服务状态 | NSClipView 合法顶部原点可能为负，旧手工 max(0,y) 将第一行推到表头下；使用 AppKit constrainBoundsRect 保持合法偏移，首填 scrollRowToVisible(0)，保留动态刷新选择。 | MacBridgeStatusRefreshTests 新增第一行与 header 无重叠断言；实际可见窗口首行、电源连接和12数据行、至少2 timer 验证。 |
+| Mac 约束警告 | 原生记录仅有 AppKit <private>，无法定位具体冲突。没有推测性改动已通过的 Mac 窗口。 | 使用原生 harness 捕获具体 view/constraint 标识，区分测试置窗/正常窗口；若可重复真实布局问题，回填精确证据再作最小修补。 |
+
+### 新候选云端验收与边界
+- 资源生成同步，新增语言键仅缓存提示，三项共享资源校验通过；Win Release 交叉编译（Windows apphost 目标）通过 0 warning / 0 error。命令：`dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release --no-restore -p:EnableWindowsTargeting=true -p:DefaultAppHostRuntimeIdentifier=win-x64`。macOS AppKit 与 Windows 窗口控件生命周期不能在 Linux 执行；未把模拟、静态判断或旧原生截图记作当前提交通过。
+- 不重复已通过且源码未变的全量测试；两端先补以上实际失败入口及受到共享 helper 影响的页面初开/缩小/滚底。由 Dot 在隔离路径分派相应原生测试；不连实体设备、不改变正常安装、不使用正常 profile 运行 status-once。

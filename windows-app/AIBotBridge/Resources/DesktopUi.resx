@@ -4979,6 +4979,9 @@ PAC 路由：{2}</value>
   <data xml:space="preserve" name="runtime.window">
     <value>AI-bot · 运行监控</value>
   </data>
+  <data xml:space="preserve" name="service_status.cached_tip">
+    <value>尚未取得最新数据，保留上次成功结果。</value>
+  </data>
   <data xml:space="preserve" name="service_status.communication">
     <value>最近通信 {0} · 本次恢复 {1} · 重连 {2}</value>
   </data>

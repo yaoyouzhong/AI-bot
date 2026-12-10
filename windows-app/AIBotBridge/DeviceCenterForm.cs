@@ -164,9 +164,10 @@ internal sealed class DeviceCenterForm : Form
         CardKeys(accounts,"desktop.weather_location","desktop.city_location_and_weather_source",()=>_common("weather-settings"));
         CardKeys(accounts,"desktop.watchlist","desktop.manage_stocks_you_follow",()=>_common("stocks-settings"));
         CardKeys(accounts,"desktop.quota_history","desktop.view_codex_quota_history",()=>_common("quota-trend"));
-        _bridge.Controls.Remove(_startup);Clear(_bridge);HeadingKey(_bridge,"nav.bridge_settings",17,new Padding(0,0,0,4));
+        _bridge.Controls.Remove(_startup);Clear(_bridge);HeadingKey(_bridge,"nav.bridge_settings",17,Padding.Empty);
+        _startup.Padding=new Padding(16,2,16,2);_startup.Margin=new Padding(0,1,0,0);
         _startup.RefreshState();_bridge.Controls.Add(_startup);
-        _bridge.Controls.Add(new UiLanguageControl());
+        _bridge.Controls.Add(new UiLanguageControl{Padding=new Padding(16,2,16,2),Margin=new Padding(0,1,0,1)});
         var bridge=ActionGrid(_bridge,wrapDetails:true);
         CardKeys(bridge,"desktop.microphone_permission","desktop.check_and_repair_voice_permissions",()=>_common("microphone-permission"),compactVertical:true);
         _updateCard=Card(bridge,UiText.Get("desktop.software_and_firmware"),UpdateDescription,()=>_common("updates"),compactVertical:true);
@@ -266,7 +267,7 @@ internal sealed class DeviceCenterForm : Form
     private void Heading(Control parent,string text,float size=14)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,Font=new Font(Font.FontFamily,size,FontStyle.Bold),Margin=new Padding(0,4,0,10)});
     private static void Note(Control parent,string text)=>parent.Controls.Add(new Label{Text=text,AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,12)});
     private static TableLayoutPanel ActionGrid(Control parent,bool compact=false,bool wrapDetails=false) {
-        var grid=new TableLayoutPanel{Name="device-actions",AutoSize=!wrapDetails,ColumnCount=2,Margin=new Padding(0,4,0,0)};
+        var grid=new TableLayoutPanel{Name="device-actions",AutoSize=!wrapDetails,ColumnCount=2,Margin=wrapDetails?Padding.Empty:new Padding(0,4,0,0)};
         if(wrapDetails)grid.Tag=(Func<int,int>)(width=>MeasureCardGrid(grid.Controls.OfType<DeviceActionButton>().ToArray(),width).Height);
         bool arranging=false;
         void Arrange() {

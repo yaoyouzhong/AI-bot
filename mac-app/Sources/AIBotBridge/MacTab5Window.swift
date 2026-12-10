@@ -507,7 +507,13 @@ final class MacTab5SettingsForm: NSObject {
             check.state = current.enabled[index] == 1 ? .on : .off
             check.setContentHuggingPriority(.defaultLow, for: .horizontal); pageChecks.append(check)
         }
-        cycleChanged(); rebuildPages()
+        cycleChanged()
+        UiText.bind(self, slot: "tab5-page-labels") { form in
+            let labels = [UiText.get("display.auto")] + MacTab5DisplaySettings.pages
+            for (index, label) in labels.enumerated() { form.selected.item(at: index)?.title = label }
+            for (index, check) in form.pageChecks.enumerated() { check.title = labels[index + 1] }
+            form.rebuildPages()
+        }
     }
     static func edit(_ current: MacTab5DisplaySettings) -> MacTab5DisplaySettings? {
         let form = MacTab5SettingsForm(current)

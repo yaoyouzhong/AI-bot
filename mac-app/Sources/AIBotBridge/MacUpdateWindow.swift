@@ -43,7 +43,7 @@ enum MacReleaseCatalog {
                               let sidecar, sidecar.size <= 256 * 1024 else { continue }
                     }
                     let checksum = sidecar ?? files.first { $0.name == "SHA256SUMS.txt" }
-                    releases.append(.init(component:component,version:text,notes:row["body"] as? String ?? "暂无更新说明。",tag:tag,asset:file,checksum:checksum))
+                    releases.append(.init(component:component,version:text,notes:row["body"] as? String ?? "",tag:tag,asset:file,checksum:checksum))
                 }
             }
         }

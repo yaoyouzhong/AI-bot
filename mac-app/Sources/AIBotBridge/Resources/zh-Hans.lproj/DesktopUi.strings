@@ -1635,6 +1635,7 @@
 "runtime.waiting" = "等待检测";
 "runtime.warning" = "偏慢";
 "runtime.window" = "AI-bot · 运行监控";
+"service_status.cached_tip" = "尚未取得最新数据，保留上次成功结果。";
 "service_status.communication" = "最近通信 {0} · 本次恢复 {1} · 重连 {2}";
 "service_status.connection_error" = "连接异常：{0}";
 "service_status.counts" = "恢复 {0} · 重连 {1}";

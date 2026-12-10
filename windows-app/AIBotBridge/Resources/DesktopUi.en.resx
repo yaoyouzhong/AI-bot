@@ -4979,6 +4979,9 @@ Disk: {4}</value>
   <data xml:space="preserve" name="runtime.window">
     <value>AI-bot · Runtime monitoring</value>
   </data>
+  <data xml:space="preserve" name="service_status.cached_tip">
+    <value>Latest data unavailable; showing the last successful result.</value>
+  </data>
   <data xml:space="preserve" name="service_status.communication">
     <value>Last communication {0} · Recoveries {1} · Reconnects {2}</value>
   </data>

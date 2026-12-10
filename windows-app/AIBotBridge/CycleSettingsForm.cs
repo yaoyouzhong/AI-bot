@@ -14,6 +14,7 @@ internal sealed class CycleSettingsForm : Form
     private readonly Action<DisplayPolicy>? _apply;
     private DisplayPolicy _saved;
     private bool _loading,_ready;
+    private Action? _fitPages;
 
     internal CycleSettingsForm(SerialPublisher? serial=null,Action<DisplayPolicy>? apply=null)
         :this(()=>serial is null?Task.FromException<UsbDeviceInfo>(new IOException("USB 未连接")):serial.ReadDisplayInfoAsync(),level=>serial?.SendBrightness(level)==true,apply,serial is null?null:serial.SetDisplayLanguageAsync) { }
@@ -47,8 +48,10 @@ internal sealed class CycleSettingsForm : Form
         var footer=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0,12,0,0)};footer.ColumnStyles.Add(new(SizeType.Percent,100));footer.ColumnStyles.Add(new(SizeType.AutoSize));footer.RowStyles.Add(new(SizeType.AutoSize));footer.Controls.Add(_count,0,0);
         var close=UiText.Localize(new Button{Text="",AutoSize=true,DialogResult=DialogResult.Cancel},"common.close");close.Click+=(_,_)=>Close();footer.Controls.Add(close,1,0);shell.Controls.Add(footer,0,1);CancelButton=close;AcceptButton=close;
         SettingsWindow.AddTitleKey(root,"display.title");
-        void FitPages(){int height=SettingsWindow.ListContentHeight(_pages,_pages.Items.Count);if(height>0&&_pages.MinimumSize.Height!=height)_pages.MinimumSize=new(0,height);}
-        _pages.FontChanged+=(_,_)=>FitPages();_pages.HandleCreated+=(_,_)=>FitPages();FitPages();
+        _fitPages=SettingsWindow.BindListContentHeight(_pages,()=>_pages.Items.Count,height=>{
+            var style=body.RowStyles[0];int rowHeight=Math.Max(height+_pages.Margin.Vertical,moves.GetPreferredSize(Size.Empty).Height);
+            if(style.SizeType!=SizeType.Absolute||style.Height!=rowHeight){style.SizeType=SizeType.Absolute;style.Height=rowHeight;body.PerformLayout();}
+        });
         SettingsWindow.FitScrollTable(viewport,root);
         UiText.Bind(_mode,combo=>combo.Relabel(),"options");
         UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.mode."+(string)item.Tag!);},"pages");
@@ -59,7 +62,7 @@ internal sealed class CycleSettingsForm : Form
         _pages.ItemChecked+=(_,_)=>{if(!_loading){UpdateState();Save();}};
         _pages.Resize+=(_,_)=>_pages.Columns[0].Width=Math.Max(80,_pages.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4);
         _pages.KeyDown+=(_,e)=>{if(e.Alt&&(e.KeyCode==Keys.Up||e.KeyCode==Keys.Down)){MovePage(e.KeyCode==Keys.Up?-1:1);e.Handled=true;e.SuppressKeyPress=true;}};
-        Shown+=async(_,_)=>{if(_pages.Items.Count>0)_pages.Items[0].Selected=true;UpdateState();_ready=true;await _brightness.ReadAsync();};
+        Shown+=async(_,_)=>{_fitPages?.Invoke();if(_pages.Items.Count>0)_pages.Items[0].Selected=true;UpdateState();_ready=true;await _brightness.ReadAsync();};
         FormClosing+=(_,_)=>{_ = _brightness.SendPendingBrightnessAsync();};SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>root.Height);ResumeLayout(true);UpdateState();
     }
     private void LoadPolicy(DisplayPolicy policy)
@@ -71,6 +74,7 @@ internal sealed class CycleSettingsForm : Form
             _interval.SelectedItem=policy.IntervalSeconds;_pages.Items.Clear();
             foreach(string mode in policy.Pages.Concat(DisplayModes.Pages.Select(p=>p.Mode)).Distinct())_pages.Items.Add(new ListViewItem(UiText.Get("display.mode."+mode)){Tag=mode,Checked=policy.Pages.Contains(mode)});
         }finally{_loading=false;}
+        _fitPages?.Invoke();
     }
     private void UpdateState()
     {

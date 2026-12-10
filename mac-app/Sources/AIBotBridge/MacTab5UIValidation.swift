@@ -273,8 +273,8 @@ enum MacTab5UIValidation {
             }
             if name == "quota-history" {
                 guard let range = descendants(content).compactMap({ $0 as? NSPopUpButton })
-                    .first(where: { $0.itemTitles == ["最近 7 天", "最近 30 天"] }),
-                      let action = range.action else { throw MacTab5Error.invalidPacket }
+                    .first(where: { $0.itemTitles == [UiText.get("history.range7"), UiText.get("history.range30")] }),
+                      let action = range.action else { throw MacTab5LocalError.invalid("Quota history range selector missing localized options or action") }
                 range.selectItem(at: 1)
                 range.sendAction(action, to: range.target)
                 try validateSettings(window, name: "quota-history-30", output: output)

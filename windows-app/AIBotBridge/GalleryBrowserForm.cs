@@ -82,7 +82,7 @@ internal sealed class GalleryBrowserForm : Form
         void Fit(){int width=Math.Max(80,details.ClientSize.Width-details.Padding.Horizontal);_title.MaximumSize=_metadata.MaximumSize=new(width,0);_summary.MaximumSize=new(Math.Max(100,root.ClientSize.Width-root.Padding.Horizontal),0);_summary.MinimumSize=new(0,(int)Math.Ceiling(_summary.Font.GetHeight()+4));_list.ItemHeight=(int)Math.Ceiling(Font.GetHeight()*4.8);}
         FontChanged+=(_,_)=>Fit();
         details.SizeChanged+=(_,_)=>Fit();root.SizeChanged+=(_,_)=>Fit();Shown+=async(_,_)=>{Fit();await ReloadAsync();};
-        ClearDetail(UiText.Message("gallery.loading_catalog"));UpdateNavigation();UiText.Bind(this,t=>t.UpdateNavigation(),"navigation");SettingsWindow.FitScreen(this);
+        ClearDetail(UiText.Message("gallery.loading_catalog"));UpdateNavigation();UiText.Bind(this,t=>t.UpdateNavigation(),"navigation");SettingsWindow.FitScreen(this,new Size(1320,880));
     }
     private static FlowLayoutPanel Flow()=>new(){AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,WrapContents=true,Margin=Padding.Empty};
     private static Label Caption(string text)=>new(){Text=text,AutoSize=true,Margin=new(0,6,6,0)};

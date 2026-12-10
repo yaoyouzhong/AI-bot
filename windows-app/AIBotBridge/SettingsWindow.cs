@@ -80,7 +80,7 @@ internal static class SettingsWindow
         }
     }
 
-    internal static void FitScreen(Form form)
+    internal static void FitScreen(Form form,Size? initialLogicalClientSize=null)
     {
         if(form is not MirrorForm) {form.BackColor=Color.White;form.ForeColor=Ink;}
         StyleControls(form);
@@ -91,6 +91,10 @@ internal static class SettingsWindow
             var area = (form.StartPosition==FormStartPosition.Manual?Screen.FromControl(form):Screen.FromPoint(Cursor.Position)).WorkingArea;
             int width = Math.Max(320, area.Width - 32), height = Math.Max(240, area.Height - 32);
             form.MinimumSize = new Size(Math.Min(form.MinimumSize.Width,width), Math.Min(form.MinimumSize.Height,height));
+            if(initialLogicalClientSize is Size logical&&form.StartPosition!=FormStartPosition.Manual&&form.WindowState==FormWindowState.Normal){
+                int chromeWidth=form.Width-form.ClientSize.Width,chromeHeight=form.Height-form.ClientSize.Height;
+                form.ClientSize=new Size(Math.Max(1,Math.Min(form.LogicalToDeviceUnits(logical.Width),width-chromeWidth)),Math.Max(1,Math.Min(form.LogicalToDeviceUnits(logical.Height),height-chromeHeight)));
+            }
             form.Size = new Size(Math.Min(form.Width,width),Math.Min(form.Height,height));
             if(form.StartPosition!=FormStartPosition.Manual)
                 form.Location=new Point(area.Left+(area.Width-form.Width)/2,area.Top+(area.Height-form.Height)/2);
@@ -113,18 +117,63 @@ internal static class SettingsWindow
         };
     }
 
-    internal static int ListContentHeight(ListView list,int count)
+    private const int LvmGetItemCount=0x1004;
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW",ExactSpelling=true)]
+    private static extern IntPtr ListViewMessage(IntPtr window,int message,IntPtr wParam,IntPtr lParam);
+
+    internal static int ListContentHeight(ListView list,int count,bool measureNative=true)
     {
-        if(count==0)return 0;
-        int row=list.IsHandleCreated&&list.Items.Count>0?Math.Max(list.Font.Height,list.GetItemRect(0).Height):list.Font.Height+4;
-        return row*count+4;
+        if(count<=0||list.IsDisposed||list.Disposing)return 0;
+        // Managed Items can already contain rows during OnHandleCreated, while
+        // the native common control still has none. Reserve a DPI-aware row
+        // estimate without creating a handle or querying missing native rows.
+        int row=list.Font.Height+Math.Max(4,list.LogicalToDeviceUnits(4)), top=0;
+        if(measureNative&&list.IsHandleCreated&&list.Created&&list.Items.Count>0
+            &&ListViewMessage(list.Handle,LvmGetItemCount,IntPtr.Zero,IntPtr.Zero).ToInt64()>0) {
+            try {
+                var rect=list.GetItemRect(0);
+                if(rect.Height>0){row=Math.Max(list.Font.Height,rect.Height);top=Math.Max(0,rect.Top);}
+            }catch(ArgumentException){ /* Native row may still be rebuilding; keep estimate. */ }
+             catch(InvalidOperationException){ /* Handle/layout no longer ready. */ }
+        }
+        return row*count+top+Math.Max(4,list.Height-list.ClientSize.Height);
+    }
+
+    // Bind both display editors to the same safe height lifecycle. Handle/font
+    // events can occur before WinForms inserts the native items. Defer the real
+    // measurement until the UI message loop, and remeasure once data is loaded.
+    internal static Action BindListContentHeight(ListView list,Func<int> count,Action<int>? fitRow=null)
+    {
+        int epoch=0,queuedEpoch=-1;
+        bool available()=>!list.IsDisposed&&!list.Disposing;
+        void Fit(bool measureNative){
+            if(!available())return;
+            int height=ListContentHeight(list,count(),measureNative);
+            if(list.MinimumSize.Height!=height)list.MinimumSize=new(list.MinimumSize.Width,height);
+            fitRow?.Invoke(height);
+        }
+        void Queue(){
+            if(!available()||!list.IsHandleCreated||queuedEpoch==epoch)return;
+            int scheduled=epoch;queuedEpoch=scheduled;
+            try {
+                list.BeginInvoke((Action)(()=>{
+                    if(queuedEpoch==scheduled)queuedEpoch=-1;
+                    if(available()&&scheduled==epoch&&list.IsHandleCreated)Fit(true);
+                }));
+            }catch(InvalidOperationException){if(queuedEpoch==scheduled)queuedEpoch=-1;}
+        }
+        list.HandleCreated+=(_,_)=>Queue();
+        list.HandleDestroyed+=(_,_)=>{epoch++;queuedEpoch=-1;};
+        list.FontChanged+=(_,_)=>{Fit(false);Queue();};
+        Fit(false);
+        return ()=>{Fit(true);Queue();};
     }
 
     // Auto-sized table editors share a single bounded scrolling viewport.
     // The action footer belongs outside this viewport.
     internal static void FitScrollTable(Panel viewport,TableLayoutPanel content)
     {
-        bool arranging=false;
+        bool arranging=false,queued=false;
         void Fit(){
             if(arranging||viewport.IsDisposed||viewport.Width<=viewport.Padding.Horizontal+SystemInformation.VerticalScrollBarWidth)return;arranging=true;
             try {
@@ -133,11 +182,16 @@ internal static class SettingsWindow
                 if(content.MinimumSize!=fixedWidth)content.MinimumSize=fixedWidth;
                 if(content.MaximumSize!=fixedWidth)content.MaximumSize=fixedWidth;
                 if(content.Width!=width)content.Width=width;
-                int height=content.Height+viewport.Padding.Vertical;
+                int height=Math.Max(content.Height,content.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom+c.Margin.Bottom+content.Padding.Bottom).DefaultIfEmpty(0).Max())+viewport.Padding.Vertical;
                 if(viewport.AutoScrollMinSize.Height!=height)viewport.AutoScrollMinSize=new(0,height);
             }finally{arranging=false;}
         }
+        void Queue(){
+            if(arranging||queued||!viewport.IsHandleCreated||viewport.IsDisposed||viewport.Disposing)return;queued=true;
+            try{viewport.BeginInvoke((Action)(()=>{queued=false;if(!viewport.IsDisposed&&!viewport.Disposing)Fit();}));}catch(InvalidOperationException){queued=false;}
+        }
         viewport.SizeChanged+=(_,_)=>Fit();content.SizeChanged+=(_,_)=>Fit();viewport.HandleCreated+=(_,_)=>Fit();
+        content.Layout+=(_,_)=>Queue();viewport.Layout+=(_,_)=>Queue();
         Fit();
     }
 
