@@ -42,7 +42,13 @@ python3 scripts/collect_distribution_materials.py verify
 # authorize signing or bypass the normal build and exact signature verification.
 echo "MAC_PACKAGE_PREFLIGHT_OK source=$source_commit; fixedSignatureMode=$sign_mode; buildStarted=false; nativeAcceptance=false"
 if [[ "$preflight_only" == --preflight-only ]]; then exit 0; fi
-swift test --package-path mac-app --scratch-path "$scratch/swift"
+# Reuse only a recent protected and exact-tree native CI receipt. When the
+# receipt is missing, stale, failed, or does not cover this source, test locally.
+if python3 scripts/ci_scope.py --native-receipt macos --head "$source_commit"; then
+    echo "MAC_SWIFT_TEST_CI_REUSED source=$source_commit"
+else
+    swift test --package-path mac-app --scratch-path "$scratch/swift"
+fi
 stage="$scratch/stage"
 bash scripts/build_macos_app.sh --scratch-task "$scratch" "$stage/AIBotBridge.app"
 signature="$(codesign --display --verbose=4 "$stage/AIBotBridge.app" 2>&1)"

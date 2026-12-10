@@ -30,12 +30,19 @@ def refresh_downloads(script_root, checkout, product_tag):
         path = checkout / name
         if path.is_symlink() or not path.is_file():
             raise ValueError("Expected a regular download document: " + name)
-    for step in ("refresh", "sync", "check"):
+    for step in ("refresh", "sync"):
         subprocess.run([sys.executable, str(script_root / "scripts/download_catalog.py"),
                         step, "--root", str(checkout)], cwd=checkout, check=True)
     catalog = json.loads((checkout / "download-catalog.json").read_text(encoding="utf-8"))
     if not any(item["tag"] == product_tag for item in catalog["downloads"].values()):
         raise ValueError("Refreshed public catalog has no download from " + product_tag)
+    # Both bilingual homepage blocks must reflect the same latest *public*
+    # product, while preserving historic prose, images, and install instructions.
+    for mode in ("sync", "check"):
+        subprocess.run([sys.executable, str(script_root / "scripts/homepage_release.py"),
+                        mode, "--root", str(checkout), "--tag", product_tag], cwd=checkout, check=True)
+    subprocess.run([sys.executable, str(script_root / "scripts/download_catalog.py"),
+                    "check", "--root", str(checkout)], cwd=checkout, check=True)
 
 
 def closeout_pr(root, repository, tag):
@@ -92,7 +99,7 @@ def closeout_pr(root, repository, tag):
             git(checkout, "-c", "core.hooksPath=" + hooks,
                 "-c", "user.name=" + author_name,
                 "-c", "user.email=" + author_email,
-                "commit", "-m", "Sync published downloads for " + tag, "-m", marker)
+                "commit", "-m", "Sync published downloads and homepage summary for " + tag, "-m", marker)
         elif not remote_branch:
             return {"state": "already-current"}
         head = git(checkout, "rev-parse", "HEAD")
@@ -102,7 +109,12 @@ def closeout_pr(root, repository, tag):
             git(checkout, "push", "origin", "HEAD:" + ref)
         if not existing:
             body = Path(temporary) / "pr.md"
-            body.write_text(f"同步 {tag} 已公开附件的下载目录及中英文入口。请在本 PR 补齐受影响的安装说明、素材与验收记录。\n",
+            body.write_text(f"同步 {tag} 已公开附件的下载目录及中英文最新更新摘要。\n\n"
+                            "发布收尾仍待以下记录（不能以自动摘要检查代替）：\n"
+                            "- [ ] GitHub / Gitee 各自中英文主页：版本、摘要、功能、下载、安装与升级说明核对，提供链接及结果。\n"
+                            "- [ ] 截图与宣传视频逐项评估：受影响部分更新，未变内容复用并说明原因；记录来源/许可/摘要。\n"
+                            "- [ ] 两站中英文公开页访客实际渲染、下载链接、截图显示及视频播放起步；阻塞（含 TLS）记为待验。\n"
+                            "- [ ] 本次安装、设备和其他未验边界及原包摘要。\n",
                             encoding="utf-8")
             created = run_cli(["pr", "create", "--repo", repository, "--base", "main", "--head", branch,
                                "--title", "同步 " + tag + " 下载与发布收尾", "--body-file", str(body)],

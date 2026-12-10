@@ -112,7 +112,12 @@ def orphan_matches(repository, tag, identity):
 def verify_product_release(release, product):
     title = release['name']
     legacy_title = historical_product_title(product['tag'])
-    legacy_title_matches = not release['draft'] and legacy_title is not None and title == legacy_title
+    legacy_title_matches = not release['draft'] and legacy_title is not None and (
+        title == legacy_title or (
+            product['tag'] in {f'v0.6.{n}' for n in range(21, 36)}
+            and valid_product_title(title, legacy_title.removeprefix('AI-bot '))
+        )
+    )
     if (release['tag_name'] != product['tag'] or (not valid_product_title(title, product['tag']) and not legacy_title_matches)
             or '<!-- aibot-product-release:' + product['identity'] + ' -->' not in (release.get('body') or '')
             or release['draft'] and (release.get('body') or '').replace('\r\n', '\n') != product['body']

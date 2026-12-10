@@ -1,3 +1,26 @@
+# TAB5 0.2.329-ui R3 公开源码基线 / Published source baseline
+
+v1.0.54 已发布的 [329-R3 source ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-source.zip) 与 [公开 SHA256SUMS](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) 是后续增量对应源码的固定基线；不得删除或替换历史附件。
+
+| 身份 / Identity | 值 / Value |
+| --- | --- |
+| Public ZIP SHA-256 | `0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3` |
+| Firmware build commit | `94806d46d81451b42e24813bbb221be94caf10a0` |
+| Integrated release commit | `f4c541cdb72651706be916bc6d0aaa2fbd9374d4` |
+| Frozen candidate handoff | `93f5f269d8428ed6b05d85b1e5a71e6c99b20e1b` |
+| Application SHA-256 | `e11cf16322ce8e7e0115e84fdd43c5cf62196d4d1581f26ae508f2ade1866778` |
+| ESP-IDF | `f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0` |
+| NimBLE | `0225775e49669cd4f070400908f73718bddce83b` |
+| Generation inventory SHA-256 (manifest) | `53b27955dfe278ca937ea9eb1a993f3b8e9c54e15c1fb5129d79a11adc28f722` |
+
+2026-12-10 云端从真实公开附件下载并核对 ZIP SHA-256、ZIP CRC、全部 1159 项 `FILES.sha256` 成员的内容；1160 个 ZIP 文件（清单自身为唯一未列成员），无缺失、额外或摘要不符。包含 `source/firmware/dependencies.lock`、`sdkconfig`、`sdkconfig.defaults`、ESP-IDF/NimBLE patch、许可证与字体/素材来源。包 README 保留开发阶段措辞；最终身份及已验收范围以 `SOURCE-MANIFEST.json` 为准。此验证不是独立完整重编、不是未来版本对应源码验证。
+
+**后续发布门禁**：仅当下一个版本明确记录上述不可变基线、准确公开 commit 与有序 overlay（含生成器、命令、原始输入及 SHA-256）、SDK/依赖锁、配置、补丁和许可证，并在干净环境仅用公开材料重建源树、与实际构建源树完整清单逐项匹配、核对目标镜像身份及记录二进制重建结果/差异时，才可考虑不再附单独完整源码 ZIP。缺任一输入、公开 commit 不可获取、清单不符或许可要求尚未验证，继续提供必要对应源码 ZIP；不删除历史 ZIP。不能单凭 GitHub 自动源码归档或应用 SHA 宣称对应源码完整。
+
+The published 329-R3 ZIP is the immutable baseline. All 1159 inventory hashes, exact ZIP checksum and CRC were checked from the public asset. Future omission of a separate complete source archive requires public reconstruction of the matching source tree using the exact commits, ordered overlays, generators and input hashes, SDK/dependencies, config, patches and licenses, with actual build-tree comparison and recorded rebuild/image evidence. Until that proof exists, retain the corresponding-source archive and all historical assets.
+
+---
+
 # 0.2.327-ui R2 对应源码 / Corresponding source
 
 [327-R2 完整源码与 SHA-256](tab5-327-source/README.md)。基于已公开并固定哈希的 325-R9 源码，回放仓库 326-R1/326-R3/327-R1/327-R2 覆盖层；全部重放源码与原构建树逐字节相同。新归档的 1135 个清单成员全部核验；相对公开基线无成员删除、仅 17 个文本成员变化（含清单和说明），其余二进制字节不变，变化文本经过公共内容检查。原应用 SHA256 `0559ef1cbeb7f574e9aa0c37c1a19b00863bc60a855f16a1d82a8e6a4f58c266` 不变。归档仅登记精确路径和 SHA-256，不放宽其他素材门禁；独立重编逐位复现及新包装实机验收未宣称完成。

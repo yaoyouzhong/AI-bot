@@ -562,8 +562,16 @@ def closeout(*, repository=None, tags=(), commit=False, product_tag=None):
         if not repository or not target:
             raise ValueError("Creating a closeout PR requires the repository and public product tag")
         return closeout_pr(ROOT, repository, target)
-    for step in ("refresh", "sync", "check"):
+    for step in ("refresh", "sync"):
         subprocess.run([sys.executable, str(ROOT / "scripts/download_catalog.py"), step], cwd=ROOT, check=True)
+    if product_tag:
+        if not repository:
+            raise ValueError("Repository required for homepage product summary")
+        from homepage_release import public_body, update
+        body = public_body(repository, product_tag)
+        update(ROOT, repository, product_tag, body)
+        update(ROOT, repository, product_tag, body, check=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts/download_catalog.py"), "check"], cwd=ROOT, check=True)
     if tags:
         if not repository:
             raise ValueError("Repository required to refresh Release download links")
@@ -583,7 +591,9 @@ def closeout(*, repository=None, tags=(), commit=False, product_tag=None):
                     notes.write_text(updated, encoding="utf-8")
                     run_cli(["release", "edit", tag, "--repo", repository, "--notes-file", str(notes)], timeout=120)
     return {"downloads": "updated and verified", "downloadMetadataCommitted": False,
-            "remainingEditorialReview": ["affected release highlights and installation prose", "media reuse or changed scenes"]}
+            "homepageSummary": "updated and verified" if product_tag else "not a product closeout",
+            "remainingEditorialReview": ["GitHub and Gitee bilingual homepages, features, download/install/upgrade prose",
+                                          "media reuse or changed scenes and public rendering/playback evidence"]}
 
 
 def main():
