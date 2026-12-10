@@ -7,7 +7,7 @@ internal static class BridgeUiSelfTest
     {
         Directory.CreateDirectory(directory);Exception? failure=null;
         using var loop=new Form{ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new(-30000,-30000),Size=new(1,1)};
-        loop.Shown+=async(_,_)=>{try{if(fieldOnly)await BridgeSettingsLayoutSelfTest.RunFieldAsync(directory,englishField?"en":"zh-CN");else{await StartupAsync();if(settingsOnly)await BridgeSettingsLayoutSelfTest.RunAsync(directory);else StatusLayout();}}catch(Exception ex){failure=ex;}finally{loop.Close();}};
+        loop.Shown+=async(_,_)=>{try{if(fieldOnly)await BridgeSettingsLayoutSelfTest.RunFieldAsync(directory,englishField?"en":"zh-CN");else{await StartupAsync();if(settingsOnly)await BridgeSettingsLayoutSelfTest.RunAsync(directory);else{StatusLayout();await StatusRefreshAsync();}}}catch(Exception ex){failure=ex;}finally{loop.Close();}};
         Application.Run(loop);if(failure is not null)throw new InvalidOperationException("Bridge UI validation failed",failure);
         Console.WriteLine(fieldOnly?"BRIDGE_SETTINGS_FIELD_UI_OK only added 1180x660 physical/synthetic175 layout, isolated callbacks":settingsOnly?"BRIDGE_SETTINGS_UI_OK startup idle/pending/reentry/verified enable/disable/failure/readback; bilingual normal/minimum/synthetic175 layouts; isolated callbacks only":"BRIDGE_UI_OK startup pending/reentry/reload/verified enable/disable/failure/readback; status default shows at least eight complete rows; minimum/scaled layouts and footer checked; synthetic settings only");
 
@@ -43,6 +43,41 @@ internal static class BridgeUiSelfTest
             enabled=true;control.RefreshState();Check(state.Text=="已开启"&&toggle.Checked&&feedback.Text=="","External state was not refreshed or retained a stale acknowledgement");
             foreach(float scale in new[]{1.5f,2f}){form.Scale(new SizeF(scale/(scale==2?1.5f:1f),scale/(scale==2?1.5f:1f)));form.Size=form.MinimumSize;Application.DoEvents();Save(form,$"startup-on-{scale:0.0}-minimum");}
             form.Close();
+        }
+
+        async Task StatusRefreshAsync()
+        {
+            int captures=0,actions=0;var gate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var view=new BridgeStatusView([new("Device A","在线","USB","v1","a",true),new("Device B","在线","Wi-Fi","v2","b",true)],
+                Enumerable.Range(0,12).Select(i=>new BridgeDataStatus("Source "+i,"数据可用","10-08 14:23:21")).ToArray(),2,null);
+            using var form=new BridgeStatusForm(()=>{captures++;return view;},async _=>{actions++;await gate.Task;},_=>actions++);
+            Show(form);form.Size=form.MinimumSize;Application.DoEvents();
+            var reconnect=(Button)form.Controls.Find("status-reconnect",true).Single();
+            var export=(Button)form.Controls.Find("status-export",true).Single();
+            var viewport=(Panel)form.Controls.Find("status-viewport",true).Single();
+            var devices=(DataGridView)form.Controls.Find("status-devices",true).Single();
+            var data=(DataGridView)form.Controls.Find("status-data",true).Single();
+            devices.CurrentCell=devices[0,1];viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);form.ActiveControl=export;Application.DoEvents();
+            var pos=viewport.AutoScrollPosition;var bounds=export.Bounds;var handle=export.Handle;
+            int first=data.FirstDisplayedScrollingRowIndex;int changes=0;
+            reconnect.EnabledChanged+=(_,_)=>changes++;
+            int before=captures;
+            // Exercise the actual 2s timer and allow two ticks without user actions.
+            long deadline=Environment.TickCount64+6500;
+            while(captures<before+2&&Environment.TickCount64<deadline)await Task.Delay(25);
+            Check(captures>=before+2,"Status timer did not run twice");
+            Check(export.Handle==handle&&export.Bounds==bounds&&form.ActiveControl==export&&viewport.AutoScrollPosition==pos&&data.FirstDisplayedScrollingRowIndex==first&&devices.CurrentCell?.RowIndex==1&&changes==0&&actions==0,"Idle status refresh disturbed controls, focus, selection, or scroll");
+            view=view with {Data=view.Data.Select((row,i)=>i==0?row with {Updated="10-08 14:23:23"}:row).ToArray()};
+            form.RefreshStatus();Application.DoEvents();
+            Check((string)data[2,0].Value=="10-08 14:23:23"&&viewport.AutoScrollPosition==pos&&form.ActiveControl==export,"Changed row was not updated or scroll/focus moved");
+            reconnect.PerformClick();Check(actions==1&&!reconnect.Enabled,"Reconnect click did not disable while pending");
+            form.RefreshStatus();Check(!reconnect.Enabled&&actions==1,"Status timer disturbed pending action");
+            gate.SetResult();deadline=Environment.TickCount64+4000;
+            while(!reconnect.Enabled&&Environment.TickCount64<deadline)await Task.Delay(20);
+            Check(reconnect.Enabled&&actions==1,"Reconnect did not recover after completion");
+            view=view with{Devices=view.Devices.Select(row=>row.Id=="b"?row with{Enabled=false}:row).ToArray(),Enabled=1};
+            form.RefreshStatus();Check(!reconnect.Enabled,"Actual selected device availability did not refresh");
+            form.Close();Console.WriteLine("STATUS_REFRESH_STABLE_OK timer2 changed row focus scroll controls pending action and availability");
         }
 
         void StatusLayout()

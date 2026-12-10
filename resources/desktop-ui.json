@@ -131,8 +131,8 @@
       "en": "Do not show again"
     },
     "desktop.check_software_firmware_and_gallery_updates": {
-      "zh-CN": "查看软件、固件和图库更新",
-      "en": "App, firmware and gallery updates"
+      "zh-CN": "软件固件及图库更新",
+      "en": "App/FW & gallery updates"
     },
     "desktop.model_accounts": {
       "zh-CN": "模型账号",
@@ -140,7 +140,7 @@
     },
     "desktop.sign_in_and_authorize_model_accounts": {
       "zh-CN": "登录与授权模型账号",
-      "en": "Sign in and authorize model accounts"
+      "en": "Sign in & authorize accounts"
     },
     "desktop.weather_location": {
       "zh-CN": "天气定位",
@@ -171,8 +171,8 @@
       "en": "Microphone permission"
     },
     "desktop.check_and_repair_voice_permissions": {
-      "zh-CN": "检查和补办语音授权",
-      "en": "Check voice permissions"
+      "zh-CN": "管理麦克风授权",
+      "en": "Manage microphone access"
     },
     "desktop.software_and_firmware": {
       "zh-CN": "软件固件",
@@ -183,23 +183,23 @@
       "en": "Service status"
     },
     "desktop.connections_and_data_updates": {
-      "zh-CN": "连接状态与数据更新",
-      "en": "Connections and data updates"
+      "zh-CN": "连接与数据更新",
+      "en": "Connections & data updates"
     },
     "desktop.configuration_backup": {
       "zh-CN": "配置迁移",
       "en": "Configuration backup"
     },
     "desktop.back_up_preview_and_restore_selected_settings": {
-      "zh-CN": "备份、预览与选择恢复",
-      "en": "Back up and restore settings"
+      "zh-CN": "备份、预览及恢复",
+      "en": "Back up & restore settings"
     },
     "desktop.notifications": {
       "zh-CN": "提醒管理",
       "en": "Notifications"
     },
     "desktop.quiet_hours_and_notification_history": {
-      "zh-CN": "勿扰时段与提醒记录",
+      "zh-CN": "勿扰时段与记录",
       "en": "Quiet hours and history"
     },
     "desktop.runtime_monitoring": {
@@ -207,15 +207,15 @@
       "en": "Runtime monitoring"
     },
     "desktop.vpn_pac_and_computer_performance": {
-      "zh-CN": "VPN / PAC 与电脑流畅度",
-      "en": "VPN / PAC and performance"
+      "zh-CN": "VPN/PAC 与性能",
+      "en": "VPN/PAC and performance"
     },
     "desktop.about": {
       "zh-CN": "关于应用",
       "en": "About"
     },
     "desktop.version_licenses_and_project_information": {
-      "zh-CN": "版本、许可与项目信息",
+      "zh-CN": "版本、许可及项目",
       "en": "Version, licenses, project"
     },
     "devices.remove_title": {
@@ -280,11 +280,11 @@
     },
     "desktop.manage_events_and_reminders": {
       "zh-CN": "管理事项与提醒",
-      "en": "Manage events and reminders"
+      "en": "Events and reminders"
     },
     "desktop.browse_paintings_and_calligraphy": {
       "zh-CN": "浏览名画与书法",
-      "en": "Browse paintings and calligraphy"
+      "en": "Paintings and calligraphy"
     },
     "desktop.wi_fi_and_usb": {
       "zh-CN": "Wi-Fi 与 USB",
@@ -292,15 +292,15 @@
     },
     "desktop.adjust_brightness_and_sound": {
       "zh-CN": "调节亮度与声音",
-      "en": "Adjust brightness and sound"
+      "en": "Brightness and sound"
     },
     "desktop.configure_voice_and_microphone": {
       "zh-CN": "设置语音与麦克风",
-      "en": "Configure voice and microphone"
+      "en": "Voice and microphone"
     },
     "desktop.configure_calendar_and_reminders": {
       "zh-CN": "设置日历与提醒",
-      "en": "Configure calendar and reminders"
+      "en": "Calendar and reminders"
     },
     "desktop.prioritize_pinned_tasks": {
       "zh-CN": "优先显示常用任务",
@@ -316,11 +316,11 @@
     },
     "desktop.configure_connection_and_screensaver": {
       "zh-CN": "设置连接与屏保",
-      "en": "Configure connection and screensaver"
+      "en": "Connection & screensaver"
     },
     "desktop.configure_brightness_and_rotation": {
       "zh-CN": "设置亮度与轮播",
-      "en": "Configure brightness and rotation"
+      "en": "Brightness and rotation"
     },
     "desktop.preview_the_device_display": {
       "zh-CN": "查看显示内容预览",
@@ -431,7 +431,7 @@
       "en": "Brightness, sound, page and rotation show the device settings. Saving waits for device confirmation."
     },
     "desktop.choose_rotation_pages_order_and_interval": {
-      "zh-CN": "选择循环页面、顺序与间隔",
+      "zh-CN": "轮播页面、顺序与间隔",
       "en": "Pages, order and timing"
     },
     "desktop.weather_companion_and_character_animations": {
@@ -443,8 +443,8 @@
       "en": "USB, Wi-Fi and pairing"
     },
     "desktop.manage_weather_stocks_and_model_quotas_provided_by_this_mac": {
-      "zh-CN": "管理这台 Mac 提供的天气、股票与模型额度。",
-      "en": "Manage weather, stocks and model quotas provided by this Mac."
+      "zh-CN": "管理天气、股票与模型额度。",
+      "en": "Manage weather, stocks and model quotas."
     },
     "desktop.authorization_for_claude_codex_and_other_model_providers": {
       "zh-CN": "Claude、Codex 与国产模型授权",
@@ -463,15 +463,15 @@
       "en": "Data updates"
     },
     "desktop.view_bridge_status_local_network_connections_and_help": {
-      "zh-CN": "查看本机运行状态，管理局域网连接与使用说明。",
-      "en": "View bridge status, local network connections and help."
+      "zh-CN": "管理桥接服务与应用设置。",
+      "en": "Manage bridge and app settings."
     },
     "desktop.view_status_data_updates_and_connections": {
-      "zh-CN": "查看状态、数据更新与连接",
-      "en": "Status, updates and connections"
+      "zh-CN": "连接与数据更新",
+      "en": "Connections & data updates"
     },
     "desktop.task_quota_and_runtime_notifications_and_quiet_hours": {
-      "zh-CN": "任务、额度、运行提醒与勿扰",
+      "zh-CN": "各类提醒与勿扰时段",
       "en": "Alerts and quiet hours"
     },
     "desktop.system_permissions": {
@@ -480,11 +480,11 @@
     },
     "desktop.location_voice_notifications_and_automation": {
       "zh-CN": "定位、语音、通知与自动化",
-      "en": "Review system permissions"
+      "en": "Location, voice, alerts, automation"
     },
     "desktop.system_sampling_connections_and_network_diagnostics": {
-      "zh-CN": "系统采样、连接与网络诊断",
-      "en": "System and network diagnostics"
+      "zh-CN": "系统与网络诊断",
+      "en": "System & network diagnostics"
     },
     "desktop.version_licenses_and_help": {
       "zh-CN": "版本、许可与使用说明",
@@ -1855,8 +1855,8 @@
       "en": "AI-bot settings"
     },
     "stocks.subtitle_search": {
-      "zh-CN": "搜索代码、名称、拼音及指数、ETF；所有设备共用此列表。",
-      "en": "Search symbols, names, pinyin, indices and ETFs. All devices share this list."
+      "zh-CN": "按代码、名称、拼音搜索股票、指数和 ETF；所有设备共用列表。",
+      "en": "Search stocks, indices and ETFs by symbol, name or pinyin. All devices share this list."
     },
     "stocks.watchlist": {
       "zh-CN": "自选列表",
@@ -2751,8 +2751,8 @@
       "en": "Software and firmware"
     },
     "updates.subtitle": {
-      "zh-CN": "查看电脑软件、设备固件和屏保图库更新。",
-      "en": "Updates for the desktop app, device firmware and screensaver galleries."
+      "zh-CN": "电脑软件、设备固件及屏保图库更新。",
+      "en": "App, firmware and screensaver gallery updates."
     },
     "updates.check": {
       "zh-CN": "检查更新",
@@ -4651,8 +4651,8 @@
       "en": "Entry {0}"
     },
     "computer.mac_note": {
-      "zh-CN": "最多四个入口，按顺序显示在 TAB5。",
-      "en": "Up to four shortcuts, shown in order on TAB5."
+      "zh-CN": "按顺序显示在 TAB5。",
+      "en": "Shown in order on TAB5."
     },
     "computer.enable_mac": {
       "zh-CN": "允许 TAB5 调节音量、静音、锁屏和打开常用入口",
@@ -5691,8 +5691,8 @@
       "en": "Screensaver galleries"
     },
     "gallery.description": {
-      "zh-CN": "选择喜欢的作品集，在电脑欣赏，也可用于 TAB5 屏保。",
-      "en": "Choose a collection to enjoy on your computer or use as a TAB5 screensaver."
+      "zh-CN": "浏览作品集，也可用作 TAB5 屏保。",
+      "en": "Browse collections or use them as TAB5 screensavers."
     },
     "gallery.annual": {
       "zh-CN": "年度版",

@@ -154,6 +154,7 @@ final class MacTaskPinsWindow: NSWindowController {
     init(codex: MacTab5Codex, store: MacTaskPins = .shared, confirmDiscard: (() -> Bool)? = nil, permissions: @escaping () -> Void) {
         self.codex = codex; self.store = store
         super.init(window: MacBridgeSettingsStyle.window(UiText.text("pins.title"), width: 600, height: 470))
+        page.stack.spacing = 8
         page.heading(UiText.text("pins.title"), subtitle: UiText.text("pins.note"))
         count.identifier = .init("task-pin-count"); page.add(count)
         func add(_ id: String, _ title: String, selected: Bool, placeholder: Bool = false) {
@@ -170,8 +171,8 @@ final class MacTaskPinsWindow: NSWindowController {
                 button.leadingAnchor.constraint(equalTo: row.leadingAnchor), button.widthAnchor.constraint(equalToConstant: 28),
                 button.heightAnchor.constraint(equalToConstant: 28), button.centerYAnchor.constraint(equalTo: row.centerYAnchor),
                 label.leadingAnchor.constraint(equalTo: button.trailingAnchor, constant: 8), label.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-                label.topAnchor.constraint(equalTo: row.topAnchor, constant: 6), label.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -6),
-                row.heightAnchor.constraint(greaterThanOrEqualToConstant: 40)])
+                label.topAnchor.constraint(equalTo: row.topAnchor, constant: 4), label.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -4),
+                row.heightAnchor.constraint(greaterThanOrEqualToConstant: 34)])
             page.add(row); choices.append((id, button))
         }
         do {
@@ -188,7 +189,7 @@ final class MacTaskPinsWindow: NSWindowController {
         draftGuard = MacSettingsDraft(window) { [weak self] in self?.selectedIDs().joined(separator: "|") ?? "" }; draftGuard?.confirmDiscard = confirmDiscard
     }
     required init?(coder: NSCoder) { fatalError() }
-    func open() { MacSettingsControls.open(self) }
+    func open() { MacSettingsControls.open(self, fitInitialHeight: true) }
     private func selectedIDs() -> [String] {
         let selected = choices.filter { $0.1.state == .on }.map(\.0)
         return original.filter { selected.contains($0) } + selected.filter { !original.contains($0) }

@@ -6,6 +6,7 @@ final class MacBridgeSettingsPage: NSScrollView {
     let stack = NSStackView()
     private let document = MacBridgeSettingsDocument()
     private var cardGrids: [MacBridgeCardGrid] = []
+    private var fittedInitialHeight = false
 
     init() {
         super.init(frame: .zero)
@@ -59,6 +60,22 @@ final class MacBridgeSettingsPage: NSScrollView {
         stack.layoutSubtreeIfNeeded()
         let height = max(contentSize.height, stack.fittingSize.height + 48)
         if abs(document.frame.height - height) > 0.5 { document.setFrameSize(NSSize(width: width, height: height)) }
+    }
+
+    // Use the measured document overflow at the intended width. Grow only
+    // on first presentation and only within the current screen's visible frame.
+    func fitInitialHeight(in window: NSWindow) {
+        guard !fittedInitialHeight else { return }
+        fittedInitialHeight = true
+        guard let frame = (window.screen ?? NSScreen.main)?.visibleFrame,
+              let content = window.contentView else { return }
+        content.layoutSubtreeIfNeeded(); fitDocument()
+        let overflow = max(0, document.frame.height - contentSize.height)
+        let extra = min(overflow, max(0, frame.height - 20 - window.frame.height))
+        guard extra > 1 else { return }
+        window.setContentSize(NSSize(width: content.bounds.width, height: content.bounds.height + extra))
+        window.center()
+        content.layoutSubtreeIfNeeded(); fitDocument()
     }
 
     override func layout() { super.layout(); fitDocument() }
@@ -316,6 +333,7 @@ final class MacBridgeSettingsTabs: NSView {
 final class MacBridgeSettingsForm: NSWindowController, NSWindowDelegate {
     let page = MacBridgeSettingsPage()
     let status = MacBridgeSettingsStyle.note("")
+    var fitInitialPageHeight = false
     private var validate: (() -> String?)?
     private var draftGuard: MacSettingsDraft?
     var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
@@ -341,7 +359,7 @@ final class MacBridgeSettingsForm: NSWindowController, NSWindowDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     func run(validating: (() -> String?)? = nil) -> Bool {
         guard let window else { return false }; prepare(validating: validating)
-        window.center(); window.makeKeyAndOrderFront(nil)
+        window.center(); if fitInitialPageHeight { page.fitInitialHeight(in: window) }; window.makeKeyAndOrderFront(nil)
         let result = NSApp.runModal(for: window); window.orderOut(nil); validate = nil
         return result == .OK
     }

@@ -97,6 +97,50 @@ internal static class SettingsWindow
         };
     }
 
+    // Opt in only for settings with a measurable scrollable content area.
+    // Fit once on normal opening; never override a user's subsequent resize or
+    // the explicit geometry of an offscreen fixture. Preserve required scroll.
+    internal static void FitInitialContentHeight(Form form,Control viewport,Func<int> contentHeight)
+    {
+        form.Shown+=(_,_)=>{
+            if(form.StartPosition==FormStartPosition.Manual||form.WindowState!=FormWindowState.Normal)return;
+            form.PerformLayout();viewport.PerformLayout();
+            var area=Screen.FromControl(form).WorkingArea;
+            int height=SettingsContentSizing.InitialHeight(form.Height,Math.Max(240,area.Height-32),viewport.ClientSize.Height,contentHeight());
+            if(height<=form.Height)return;
+            form.Height=height;
+            form.Top=Math.Max(area.Top,Math.Min(area.Bottom-form.Height,area.Top+(area.Height-form.Height)/2));
+        };
+    }
+
+    internal static int ListContentHeight(ListView list,int count)
+    {
+        if(count==0)return 0;
+        int row=list.IsHandleCreated&&list.Items.Count>0?Math.Max(list.Font.Height,list.GetItemRect(0).Height):list.Font.Height+4;
+        return row*count+4;
+    }
+
+    // Auto-sized table editors share a single bounded scrolling viewport.
+    // The action footer belongs outside this viewport.
+    internal static void FitScrollTable(Panel viewport,TableLayoutPanel content)
+    {
+        bool arranging=false;
+        void Fit(){
+            if(arranging||viewport.IsDisposed||viewport.Width<=viewport.Padding.Horizontal+SystemInformation.VerticalScrollBarWidth)return;arranging=true;
+            try {
+                int width=Math.Max(1,viewport.Width-viewport.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth);
+                var fixedWidth=new Size(width,0);
+                if(content.MinimumSize!=fixedWidth)content.MinimumSize=fixedWidth;
+                if(content.MaximumSize!=fixedWidth)content.MaximumSize=fixedWidth;
+                if(content.Width!=width)content.Width=width;
+                int height=content.Height+viewport.Padding.Vertical;
+                if(viewport.AutoScrollMinSize.Height!=height)viewport.AutoScrollMinSize=new(0,height);
+            }finally{arranging=false;}
+        }
+        viewport.SizeChanged+=(_,_)=>Fit();content.SizeChanged+=(_,_)=>Fit();viewport.HandleCreated+=(_,_)=>Fit();
+        Fit();
+    }
+
     // A vertical, scrollable layout must follow the viewport, not its virtual
     // scroll extent. Reserve the scrollbar gutter even before it appears.
     internal static void FitFlow(FlowLayoutPanel panel,Func<int,bool>? fitsWithoutScroll=null)

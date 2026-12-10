@@ -27,20 +27,28 @@ final class MacBridgeStatusWindow: NSWindowController {
     required init?(coder:NSCoder) { fatalError() }
     deinit { timer?.invalidate() }
     func open() { refresh(); MacSettingsControls.open(self) }
-    private func refresh() {
-        let value = capture(); current = value;present(value)
-    }
+    func refresh() { present(capture()) }
     private func present(_ value:MacBridgeStatusView) {
         let kind = selected()?.kind
+        current = value
         let handler = devices.selected; devices.selected = nil
-        devices.translatedRows(value.devices.map { [$0.name,$0.state,$0.transport,$0.firmware] })
-        devices.select(value.devices.firstIndex { $0.kind == kind } ?? (value.devices.isEmpty ? -1:0)); devices.selected = handler
-        data.translatedRows(value.data)
-        summary.stringValue = UiText.format("service_status.summary",value.devices.filter(\.enabled).count,value.devices.count)+(value.listener.isEmpty ? "":" · "+value.listener)+"\n"+UiText.format("service_status.updated",DateFormatter.localizedString(from:value.updatedAt,dateStyle:.none,timeStyle:.medium))
+        devices.updateLiveRows(value.devices.map { [$0.name,$0.state,$0.transport,$0.firmware] })
+        let index = value.devices.firstIndex { $0.kind == kind } ?? (value.devices.isEmpty ? -1:0)
+        if devices.selectedRow != index { devices.select(index) }
+        devices.selected = handler
+        data.updateLiveRows(value.data)
+        let text = UiText.format("service_status.summary",value.devices.filter(\.enabled).count,value.devices.count)+(value.listener.isEmpty ? "":" · "+value.listener)+"\n"+UiText.format("service_status.updated",DateFormatter.localizedString(from:value.updatedAt,dateStyle:.none,timeStyle:.medium))
+        if summary.stringValue != text { summary.stringValue = text }
         selection()
     }
     private func selected() -> MacBridgeStatusView.Device? { guard let current,current.devices.indices.contains(devices.selectedRow) else { return nil }; return current.devices[devices.selectedRow] }
-    private func selection() { if let row=selected() { UiText.raw(detail,row.detail) } else { UiText.set(detail,UiText.text("service_status.no_devices")) }; reconnectButton?.isEnabled = !busy && selected()?.enabled == true }
+    private func selection() {
+        if let row=selected() {
+            if detail.stringValue != row.detail { UiText.raw(detail,row.detail) }
+        } else if detail.stringValue != UiText.get("service_status.no_devices") { UiText.set(detail,UiText.text("service_status.no_devices")) }
+        let enabled = !busy && selected()?.enabled == true
+        if reconnectButton?.isEnabled != enabled { reconnectButton?.isEnabled = enabled }
+    }
     private func restart() {
         guard !busy,let row = selected(),row.enabled else { return }; busy = true; selection(); UiText.set(receipt,UiText.text("service_status.restarting"))
         reconnect(row.kind) { [weak self] result in DispatchQueue.main.async { guard let self else { return }; self.busy = false

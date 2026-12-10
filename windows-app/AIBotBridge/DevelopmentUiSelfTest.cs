@@ -3,6 +3,8 @@ internal static class DevelopmentUiSelfTest
 {
     internal static void Run(string directory) {
         AppPaths.BeginPublicSelfTest();Directory.CreateDirectory(directory);
+        foreach(var (current,available,viewport,content,expected) in new[]{(540,900,400,500,640),(540,600,400,500,600),(540,900,400,300,540),(600,600,300,1000,600)})
+            if(SettingsContentSizing.InitialHeight(current,available,viewport,content)!=expected)throw new InvalidOperationException("Initial settings height policy failed.");
         var value=new Tab5DisplaySettings("12345678",75,35,false,-1,true,15,5,true,[1,1,1,1,1,1,1,0],[0,1,2,3,4,5,6,7]);
         foreach(float scale in new[]{1f,1.5f,2f}) {
             using var display=new Tab5DisplaySettingsForm((_,_)=>Task.FromResult(value));Capture(display,"tab5-display",scale);
@@ -21,6 +23,7 @@ internal static class DevelopmentUiSelfTest
             form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.ShowInTaskbar=false;form.Show();Application.DoEvents();
             if(scale!=1)form.Scale(new SizeF(scale,scale));form.PerformLayout();Application.DoEvents();
             if(form is Tab5DisplaySettingsForm)foreach(var control in Descendants(form).Where(c=>c.Visible&&c is Button or CheckBox or Label or ComboBox or NumericUpDown)) {
+                foreach(var parent in Ancestors(control).OfType<ScrollableControl>().Where(p=>p.AutoScroll))parent.ScrollControlIntoView(control);Application.DoEvents();
                 var bounds=control.RectangleToScreen(control.ClientRectangle);
                 for(Control? parent=control.Parent;parent is not null;parent=parent.Parent) {
                     var clip=parent.RectangleToScreen(parent.ClientRectangle);clip.Inflate(2,2);
@@ -31,5 +34,6 @@ internal static class DevelopmentUiSelfTest
         }
         Console.WriteLine("DEVELOPMENT_UI_OK settings, update center and connection history captured at 100/150/200 percent");
     }
+    private static IEnumerable<Control> Ancestors(Control control){for(var parent=control.Parent;parent is not null;parent=parent.Parent)yield return parent;}
     private static IEnumerable<Control> Descendants(Control parent){foreach(Control child in parent.Controls){yield return child;foreach(var next in Descendants(child))yield return next;}}
 }

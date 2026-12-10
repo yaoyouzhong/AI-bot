@@ -66,6 +66,14 @@ internal static class Tab5VoicePermissionSelfTest
             Check(form.Controls.Find("doubao-permission-help",true).Length==0,"Windows local recognition has no third-party instruction");
             Primary(form).PerformClick();Check(settings==2&&requested==2,"manual fallback opens settings without requesting unknown access");
         }
+        string originalLanguage=UiText.Language;
+        try {
+            UiText.Apply("en");
+            foreach(var state in new[]{State.Allowed,State.Denied,State.SystemBlocked,State.PromptRequired,State.Unknown}){
+                using var form=Create(state);
+                Capture(form,directory,"en-"+state);
+            }
+        }finally{UiText.Apply(originalLanguage);}
         Tab5VoiceSelfTest.CheckPermissionGateOnUi(task=>{Complete(task);return task.Result;});
         Console.WriteLine("TAB5_VOICE_PERMISSION_OK startup routing, direct consent, denied, defer, reentry, native layout; actual API check="+Tab5VoicePermission.Check());
     }
@@ -78,8 +86,11 @@ internal static class Tab5VoicePermissionSelfTest
         using var shot=new Bitmap(form.Width,form.Height);
         form.DrawToBitmap(shot,new Rectangle(Point.Empty,form.Size));
         shot.Save(Path.Combine(directory,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
+        var body=(FlowLayoutPanel)form.Controls.Find("microphone-content",true).Single();
+        if(!compact)Check(!body.VerticalScroll.Visible,"Normal permission content needs vertical scroll");
         foreach(string id in new[]{"page-title","microphone-status","microphone-primary","microphone-later","doubao-permission-help"}){
             var item=form.Controls.Find(id,true).SingleOrDefault();if(item is not {Visible:true})continue;
+            if(compact&&ReferenceEquals(item.Parent,body)){body.ScrollControlIntoView(item);Application.DoEvents();}
             Check(item.Left>=0&&item.Right<=item.Parent!.ClientSize.Width&&item.Top>=0&&item.Bottom<=item.Parent.ClientSize.Height,
                 $"{name} clips {id}: {item.Bounds} in {item.Parent?.ClientSize}");
             if(item is Button){

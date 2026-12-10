@@ -11,15 +11,33 @@ internal sealed class ComputerControlForm : Form
         ClientSize=new(720,700);MinimumSize=new(640,560);StartPosition=FormStartPosition.CenterParent;BackColor=Color.White;ForeColor=SettingsWindow.Ink;
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new(24),ColumnCount=1,RowCount=4};layout.ColumnStyles.Add(new(SizeType.Percent,100));
         layout.RowStyles.Add(new(SizeType.AutoSize));layout.RowStyles.Add(new(SizeType.AutoSize));layout.RowStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.AutoSize));Controls.Add(layout);
-        var header=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Top,ColumnCount=1,RowCount=2,Margin=new(0,0,0,12)};header.ColumnStyles.Add(new(SizeType.Percent,100));header.RowStyles.Add(new(SizeType.AutoSize));header.RowStyles.Add(new(SizeType.AutoSize));layout.Controls.Add(header,0,0);
-        var title=UiText.Localize(SettingsWindow.Title(""),"computer.title");title.Margin=new(0,0,0,8);header.Controls.Add(title,0,0);header.SizeChanged+=(_,_)=>title.MaximumSize=new(Math.Max(1,header.ClientSize.Width),0);
-        var pinSettings=UiText.Localize(new Button{Name="pin-settings",Text="",Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=Padding.Empty},"computer.unlock");SettingsWindow.StyleButton(pinSettings);pinSettings.MinimumSize=new(140,34);pinSettings.Click+=(_,_)=>{using var form=new Tab5PinForm();form.ShowDialog(this);};header.Controls.Add(pinSettings,0,1);
+        var header=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Top,ColumnCount=2,RowCount=2,Margin=new(0,0,0,12)};
+        header.ColumnStyles.Add(new(SizeType.Percent,100));header.ColumnStyles.Add(new(SizeType.AutoSize));header.RowStyles.Add(new(SizeType.AutoSize));header.RowStyles.Add(new(SizeType.AutoSize));layout.Controls.Add(header,0,0);
+        var title=UiText.Localize(SettingsWindow.Title(""),"computer.title");title.Margin=new(0,0,12,0);title.Anchor=AnchorStyles.Left;header.Controls.Add(title,0,0);
+        var pinSettings=UiText.Localize(new Button{Name="pin-settings",Text="",Anchor=AnchorStyles.Right,Margin=Padding.Empty},"computer.unlock");SettingsWindow.StyleButton(pinSettings);pinSettings.MinimumSize=new(140,34);pinSettings.Click+=(_,_)=>{using var form=new Tab5PinForm();form.ShowDialog(this);};header.Controls.Add(pinSettings,1,1);
+        bool fittingHeader=false;
+        void FitHeader() {
+            if(fittingHeader||header.ClientSize.Width<1)return;fittingHeader=true;header.SuspendLayout();
+            try {
+                int buttonWidth=pinSettings.GetPreferredSize(Size.Empty).Width+pinSettings.Margin.Horizontal;
+                int titleWidth=TextRenderer.MeasureText(title.Text,title.Font).Width+title.Margin.Horizontal;
+                bool inline=header.ClientSize.Width>=titleWidth+buttonWidth;
+                if(!inline&&header.GetRow(pinSettings)!=1)header.SetRow(pinSettings,1);
+                if(header.GetColumnSpan(title)!=(inline?1:2))header.SetColumnSpan(title,inline?1:2);
+                if(inline&&header.GetRow(pinSettings)!=0)header.SetRow(pinSettings,0);
+                var maximum=new Size(Math.Max(1,header.ClientSize.Width-title.Margin.Horizontal-(inline?buttonWidth:0)),0);
+                if(title.MaximumSize!=maximum)title.MaximumSize=maximum;
+            }finally{header.ResumeLayout(true);fittingHeader=false;}
+        }
+        header.SizeChanged+=(_,_)=>FitHeader();title.TextChanged+=(_,_)=>FitHeader();title.FontChanged+=(_,_)=>FitHeader();pinSettings.TextChanged+=(_,_)=>FitHeader();pinSettings.FontChanged+=(_,_)=>FitHeader();
         UiText.SetText(_message,"computer.shortcuts");_message.Margin=new(0,0,0,12);layout.Controls.Add(_message,0,1);
+        layout.SizeChanged+=(_,_)=>_message.MaximumSize=new(Math.Max(1,layout.ClientSize.Width-layout.Padding.Horizontal-_message.Margin.Horizontal),0);
         var viewport=new Panel{Name="launcher-viewport",Dock=DockStyle.Fill,AutoScroll=true,Margin=Padding.Empty};layout.Controls.Add(viewport,0,2);
         var list=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,ColumnCount=1,RowCount=4,Margin=Padding.Empty};list.ColumnStyles.Add(new(SizeType.Percent,100));viewport.Controls.Add(list);
+        SettingsWindow.FitScrollTable(viewport,list);
         ComputerLauncher[] items=[];try{items=_store.Load();}catch(Exception ex) when(ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException){UiText.SetText(_message,"computer.read_failed");}
         for(int index=0;index<4;index++) {
-            int slot=index;var item=items.ElementAtOrDefault(index);var row=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,Padding=new(14,12,14,10),BackColor=SettingsWindow.Surface,ColumnCount=2,RowCount=3,Margin=new(0,0,0,10)};
+            int slot=index;var item=items.ElementAtOrDefault(index);var row=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,Padding=new(12,10,12,8),BackColor=SettingsWindow.Surface,ColumnCount=2,RowCount=3,Margin=new(0,0,0,index==3?0:8)};
             row.ColumnStyles.Add(new(SizeType.AutoSize));row.ColumnStyles.Add(new(SizeType.Percent,100));for(int i=0;i<3;i++)row.RowStyles.Add(new(SizeType.AutoSize));
             var name=new TextBox{Name="launcher-name-"+index,Text=item?.Name??"",MaxLength=16,Dock=DockStyle.Fill,PlaceholderText=UiText.Get("computer.name_placeholder"),Margin=Padding.Empty};
             var path=new TextBox{Name="launcher-path-"+index,Text=item?.Path??"",ReadOnly=true,Dock=DockStyle.Fill,TabStop=false,BorderStyle=BorderStyle.None,BackColor=SettingsWindow.Surface,ForeColor=SettingsWindow.Muted,PlaceholderText=UiText.Get("computer.path_placeholder"),Margin=new(0,4,0,4)};
@@ -38,8 +56,8 @@ internal sealed class ComputerControlForm : Form
         cancel.CausesValidation=false;cancel.Click+=(_,_)=>Close();
         footer.Controls.SetChildIndex(cancel,0); // Right-to-left flow: Save, Cancel visually.
         save.Click+=(_,_)=>{try{_store.Save(_rows.Where(x=>x.Path.Text.Length>0).Select(x=>new ComputerLauncher(x.Id,x.Name.Text.Trim(),x.Path.Text)).ToArray());DialogResult=DialogResult.OK;Close();}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException){UiText.SetRawText(_message,ex.Message);_message.ForeColor=Color.Firebrick;}};
-        layout.Controls.Add(footer,0,3);SettingsWindow.FitScreen(this);
-        UiText.Bind(this,_=>{header.PerformLayout();list.PerformLayout();},"launcher-layout");UnsavedChanges.Track(this);
+        layout.Controls.Add(footer,0,3);SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>list.Height);
+        UiText.Bind(this,_=>{FitHeader();header.PerformLayout();list.PerformLayout();},"launcher-layout");UnsavedChanges.Track(this);
     }
     private void Choose(int index,string path) {
         var row=_rows[index];row.Path.Text=path;if(string.IsNullOrWhiteSpace(row.Name.Text))row.Name.Text=Path.GetFileNameWithoutExtension(path.TrimEnd(Path.DirectorySeparatorChar))[..Math.Min(16,Path.GetFileNameWithoutExtension(path.TrimEnd(Path.DirectorySeparatorChar)).Length)];

@@ -94,6 +94,6 @@ internal sealed class DeviceDataForm : Form
             }catch(Exception ex){MessageBox.Show(this,ex.Message,UiText.Get("data.unsaved"));}
         },true);save.Name="save-data";
         footer.Controls.Add(cancel);footer.Controls.Add(save);root.Controls.Add(footer,0,1);Controls.Add(root);
-        SettingsWindow.AddTitle(root,UiText.Get("data.title"));UiText.Bind(root.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),target=>target.Text=UiText.Get("data.title"));AcceptButton=save;CancelButton=cancel;SettingsWindow.FitFlow(body);SettingsWindow.FitScreen(this);ResumeLayout(true);
+        SettingsWindow.AddTitle(root,UiText.Get("data.title"));UiText.Bind(root.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),target=>target.Text=UiText.Get("data.title"));AcceptButton=save;CancelButton=cancel;SettingsWindow.FitFlow(body);SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,body,()=>body.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom+c.Margin.Bottom-body.AutoScrollPosition.Y).DefaultIfEmpty(0).Max()+body.Padding.Bottom);ResumeLayout(true);
     }
 }

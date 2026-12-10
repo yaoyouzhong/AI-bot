@@ -101,19 +101,20 @@ internal sealed class Tab5VoicePermissionForm : Form
     private readonly Label _status=new(){Name="microphone-status",AutoSize=true,Margin=new(0,0,0,10)};
     private readonly Label _instruction=new(){AutoSize=true,Margin=new(0,0,0,8),ForeColor=SettingsWindow.Muted};
     private readonly Button _primary=new(){Name="microphone-primary"},_later=new(){Name="microphone-later"};
-    private readonly FlowLayoutPanel _footer;
+    private readonly FlowLayoutPanel _footer,_body;
     internal Tab5VoicePermissionForm(Tab5VoicePermission.State state,bool doubao,Func<Tab5VoicePermission.State> check,
         Action settings,Action? defer=null,bool preview=false) {
         _state=state;_check=check;_settings=settings;_defer=defer;_preview=preview;
         UiText.SetText(this,"microphone.window");Font=SettingsWindow.BodyFont();
         AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(488,228);MinimumSize=new Size(420,250);MinimizeBox=MaximizeBox=false;
-        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty};
+        ClientSize=new Size(488,180);MinimumSize=new Size(420,170);MinimizeBox=MaximizeBox=false;
+        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty,Padding=new(16,14,16,0)};
         layout.RowStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.Absolute,1));layout.RowStyles.Add(new(SizeType.AutoSize));
         Controls.Add(layout);
-        var body=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Margin=new(24,20,12,8)};
+        var body=_body=new FlowLayoutPanel{Name="microphone-content",Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Margin=new(0,0,0,8)};
         layout.Controls.Add(body,0,0);SettingsWindow.FitFlow(body);
-        var title=UiText.Localize(SettingsWindow.Title(""),"microphone.title");title.Margin=new(0,0,0,12);
+        var title=UiText.Localize(SettingsWindow.Title(""),"microphone.title");title.Font=new Font(Font.FontFamily,14,FontStyle.Bold);title.Margin=new(0,0,0,10);
+        _status.Font=SettingsWindow.SectionFont();
         body.Controls.Add(title);
         body.Controls.Add(_status);
         body.Controls.Add(_instruction);
@@ -121,9 +122,9 @@ internal sealed class Tab5VoicePermissionForm : Form
             Text="",Margin=Padding.Empty},"microphone.doubao"));
         layout.Controls.Add(new Panel{Dock=DockStyle.Fill,BackColor=SettingsWindow.Border,Margin=Padding.Empty},0,1);
         _footer=new FlowLayoutPanel{Name="microphone-actions",AutoSize=true,WrapContents=true,Dock=DockStyle.Fill,
-            FlowDirection=FlowDirection.RightToLeft,Padding=new(24,14,24,22),BackColor=SettingsWindow.Surface,Margin=Padding.Empty};
+            FlowDirection=FlowDirection.RightToLeft,Padding=new(0,8,0,20),BackColor=Color.White,Margin=Padding.Empty};
         _primary.Margin=Padding.Empty;_footer.Controls.AddRange([_primary,_later]);layout.Controls.Add(_footer,0,2);
-        SettingsWindow.StyleButton(_primary,true);SettingsWindow.StyleButton(_later);SettingsWindow.FitScreen(this);
+        SettingsWindow.StyleButton(_primary,true);SettingsWindow.StyleButton(_later);SettingsWindow.FitScreen(this);Shown+=(_,_)=>FitContentHeight();
         _primary.Click+=(_,_)=>Primary();_later.Click+=(_,_)=>Close();
         AcceptButton=_primary;CancelButton=_later;
         Activated+=(_,_)=>{if(_openedSettings){_state=_check();_openedSettings=_state!=Tab5VoicePermission.State.Allowed;Render();}};
@@ -133,19 +134,29 @@ internal sealed class Tab5VoicePermissionForm : Form
     protected override bool ShowWithoutActivation=>_preview;
     protected override void OnLoad(EventArgs e){
         base.OnLoad(e);float scale=DeviceDpi/96f;
-        ClientSize=new Size((int)(488*scale),(int)(228*scale));
-        MinimumSize=new Size((int)(420*scale),(int)(250*scale));
+        ClientSize=new Size((int)(488*scale),(int)(180*scale));
+        MinimumSize=new Size((int)(420*scale),(int)(170*scale));
         SizeActions(DeviceDpi);
     }
     protected override void OnDpiChanged(DpiChangedEventArgs e){
         base.OnDpiChanged(e);
         SizeActions(e.DeviceDpiNew);
+        if(Visible)BeginInvoke((Action)FitContentHeight);
     }
     private void SizeActions(int dpi){
         int Scale(int dip)=>dip*dpi/96;
-        _footer.Padding=new Padding(Scale(24),Scale(14),Scale(24),Scale(22));
+        _footer.Padding=new Padding(0,Scale(8),0,Scale(20));
         _primary.MinimumSize=_later.MinimumSize=new Size(Scale(64),Scale(36));
         _later.Margin=new Padding(0,0,Scale(8),0);
+    }
+    private void FitContentHeight(){
+        if(IsDisposed||!Visible)return;
+        PerformLayout();_body.PerformLayout();
+        int content=_body.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom+c.Margin.Bottom-_body.AutoScrollPosition.Y).DefaultIfEmpty(0).Max()+_body.Padding.Bottom;
+        int desired=Height-_body.ClientSize.Height+content;
+        int available=Math.Max(1,Screen.FromControl(this).WorkingArea.Height-32);
+        int height=Math.Min(available,Math.Max(MinimumSize.Height,desired));
+        if(height!=Height){Height=height;if(StartPosition!=FormStartPosition.Manual){var area=Screen.FromControl(this).WorkingArea;Top=Math.Clamp(Top,area.Top,Math.Max(area.Top,area.Bottom-Height));}}
     }
     private void Primary(){
         if(_state==Tab5VoicePermission.State.Allowed){Close();return;}
@@ -165,6 +176,8 @@ internal sealed class Tab5VoicePermissionForm : Form
             Tab5VoicePermission.State.PromptRequired=>UiText.Get("microphone.prompt"),
             _=>UiText.Get("microphone.unknown")
         };
+        _status.ForeColor=allowed?Color.FromArgb(24,123,72):_state==Tab5VoicePermission.State.SystemBlocked?Color.Firebrick:SettingsWindow.Ink;
         _instruction.Text=allowed?UiText.Get("microphone.retry"):UiText.Get("microphone.allow_retry");
+        if(Visible&&IsHandleCreated)BeginInvoke((Action)FitContentHeight);
     }
 }

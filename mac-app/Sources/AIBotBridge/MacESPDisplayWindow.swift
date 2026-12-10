@@ -17,7 +17,7 @@ final class MacESPDisplayWindow: NSWindowController {
         self.languageWrite=languageWrite; self.readInfo=read; self.policy = policy; self.apply = apply; sendBrightness = brightness; order = policy.pages + MacDisplayPolicy.modes.filter { !policy.pages.contains($0) }
         super.init(window: MacBridgeSettingsStyle.window(UiText.text("display.esp_window"),width:580,height:640))
         window?.contentMinSize = NSSize(width:520,height:480)
-        let page = MacBridgeSettingsPage(); page.heading(UiText.text("display.title"),subtitle:UiText.text("display.esp_note"))
+        let page = MacBridgeSettingsPage(); page.stack.spacing = 10; page.heading(UiText.text("display.title"),subtitle:UiText.text("display.esp_note"))
         language.addItems(withTitles:["简体中文","English"]);language.select(nil);language.isEnabled=false
         language.target=self;language.action=#selector(changeLanguage)
         page.field(UiText.text("device_language.title"),language);page.add(languageReceipt)
@@ -31,7 +31,7 @@ final class MacESPDisplayWindow: NSWindowController {
         UiText.bind(mode,slot:"options") { popup in for (index,choice) in Self.selections.enumerated() { popup.item(at:index)?.title=Self.title(choice) } };mode.target = self; mode.action = #selector(change); interval.target = self; interval.action = #selector(change)
         page.field(UiText.text("display.mode"),mode); page.field(UiText.text("display.interval"),interval)
         for id in order { let b = NSButton(checkboxWithTitle:UiText.get("display.mode."+id),target:self,action:#selector(change)); b.state = policy.pages.contains(id) ? .on:.off; checks[id] = b;UiText.bind(b) { $0.title=UiText.get("display.mode."+id) } }
-        rows.orientation = .vertical; rows.alignment = .leading; rows.spacing = 6; page.add(rows)
+        rows.orientation = .vertical; rows.alignment = .leading; rows.spacing = 4; page.add(rows)
         window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[MacSettingsButton(key: "common.close", role: .utility) { [weak self] in self?.close() }]); rebuild()
         readBrightness(read)
     }
@@ -43,7 +43,7 @@ final class MacESPDisplayWindow: NSWindowController {
         return UiText.get("display."+value.1)
     }
     required init?(coder:NSCoder) { fatalError() }
-    func open() { MacSettingsControls.open(self) }
+    func open() { MacSettingsControls.open(self, fitInitialHeight: true) }
     private func readBrightness(_ read: (@escaping (Result<DeviceInfo,Error>) -> Void) -> Void) {
         UiText.set(lightLabel,UiText.text("display.reading_brightness"))
         read { [weak self] result in DispatchQueue.main.async {

@@ -202,7 +202,7 @@ internal sealed class GalleryPackForm : Form
             if(_service.CheckedAt is null)await CheckAsync();
             else if(!GalleryPreferences.Full)ShowCatalogStatus();
         };
-        FormClosing+=(_,_)=>_stop.Cancel();RefreshStatus();SettingsWindow.FitScreen(this);
+        FormClosing+=(_,_)=>_stop.Cancel();RefreshStatus();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,this,()=>root.Height);
     }
     protected override void Dispose(bool disposing){if(disposing&&!_disposed){_disposed=true;_stop.Cancel();_stop.Dispose();_moreMenu.Dispose();if(_ownsService)_service.Dispose();}base.Dispose(disposing);}
 }
