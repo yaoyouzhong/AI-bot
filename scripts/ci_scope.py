@@ -245,13 +245,22 @@ def ancestor_native_jobs(repo, source, required):
     return True
 
 
-def registration_receipt(repo, base, head, required):
+def registration_receipt(repo, base, head, required, *, event=None):
     """Bound ancestry to consecutive exact version registrations only."""
     try:
         if not required or git("rev-parse", head + "^1") != git("rev-parse", base) or not registration_only(base, head):
             return False
         if "esp8266/VERSION" in git("diff", "--name-only", base, head).splitlines():
             return False  # Firmware version is compiled into its image; retain build.
+        if event == "push":
+            # On main the registration PR has itself finished. Its exact
+            # protected merge may already have run native CI (e.g. the base
+            # changed workflow); reuse that stronger evidence directly.
+            registration = ancestor_native_jobs(repo, head, required)
+            if registration is True:
+                return True
+            if registration != "skipped":
+                return False  # Never ignore a failed/missing registration run.
         if native_receipt(repo, base, required):
             return True
         print("Version registration has no recent exact protected native receipt; running normal CI", file=sys.stderr)
@@ -305,7 +314,7 @@ def main():
         result = changed(args.base, target)
         repo = os.environ.get("GITHUB_REPOSITORY")
         required = {key for key in ("windows", "macos") if result[key]}
-        if repo and registration_receipt(repo, args.base, target, required):
+        if repo and registration_receipt(repo, args.base, target, required, event=os.environ.get("GITHUB_EVENT_NAME")):
             for key in required:
                 result[key] = False
     if os.environ.get("GITHUB_OUTPUT"):

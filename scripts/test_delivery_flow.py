@@ -118,6 +118,21 @@ class RegistrationCITests(unittest.TestCase):
                     self.assertIn("macos=" + str(not receipt).lower(), result)
                     (self.repo / "scope.txt").unlink()
 
+    def test_push_requires_the_registration_pr_receipt_or_its_proven_ancestor(self):
+        with chdir(self.repo):
+            for receipt, expected, fallback_calls in ((True, True, 0), ("skipped", True, 1), (False, False, 0)):
+                with patch.object(ci_scope, "ancestor_native_jobs", return_value=receipt), \
+                        patch.object(ci_scope, "native_receipt", return_value=True) as fallback:
+                    self.assertEqual(ci_scope.registration_receipt("owner/repo", self.base, self.head,
+                        {"windows", "macos"}, event="push"), expected)
+                    self.assertEqual(fallback.call_count, fallback_calls)
+            self.write("mac-app/Sources/Main.swift", "mixed")
+            mixed = self.commit("not just registration")
+            with patch.object(ci_scope, "ancestor_native_jobs") as query:
+                self.assertFalse(ci_scope.registration_receipt("owner/repo", self.base, mixed,
+                    {"windows", "macos"}, event="push"))
+                query.assert_not_called()
+
     def test_receipt_requires_exact_tree_protected_run_and_both_native_jobs(self):
         parents = ["a"*40, "b"*40]
         merge = "c"*40
