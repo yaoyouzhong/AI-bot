@@ -85,6 +85,7 @@ jobs:
           python docs/development/tab5-279-source/verify.py
           python scripts/test_release_pipeline.py
           python scripts/test_release_fastpath.py
+          python scripts/test_snapshot_release_source.py
           python scripts/test_delivery_flow.py
           python scripts/test_product_release.py
           python scripts/test_product_promotion.py

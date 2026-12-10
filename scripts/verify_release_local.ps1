@@ -11,6 +11,14 @@ if (!$ScratchDirectory) {
     return
 }
 $auditPath = Join-Path $ScratchDirectory 'src'
+if ($SnapshotOnly -and !$Firmware) {
+    # Clean bridge package worker: same audits, one batched snapshot/manifest.
+    # No package can proceed until every parallel check actually exits 0.
+    python (Join-Path $PSScriptRoot 'snapshot_release_source.py') --repo $repoPath --output $auditPath
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated source audit or snapshot failed' }
+    Write-Output "LOCAL_RELEASE_SNAPSHOT_OK snapshot=$auditPath firmware=$Firmware; nativeAcceptance=false"
+    return
+}
 
 # Never build over the resident bridge's files or send it an exit signal.
 Push-Location $repoPath
