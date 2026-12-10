@@ -2,6 +2,10 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.329-ui - 2026-12-10
+
+- Losslessly optimize built-in font data, companion animation frames and notification audio, increasing free OTA image space while preserving the existing partitions and update mechanism.
+
 ## 0.2.328-ui - 2026-12-09
 
 - Choose Chinese or English independently in Settings → Screen & sound; the display remembers the selection. Conversation, music, artwork text and geographic names are not translated.

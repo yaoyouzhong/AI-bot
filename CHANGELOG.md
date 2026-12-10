@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.45 - 2026-12-10
+
+### Windows and Apple Silicon Mac
+
+- Fix firmware update indicators for disconnected devices. Historical reported versions remain visible, but only a current confirmed device version can trigger an update reminder.
+
+### Windows
+
+- Improve in-place upgrades: wait for the running bridge to exit, remove verified obsolete runtime files, and restore the previous installation if registration or startup fails. Preserve settings and artwork collections.
+
 ## 0.6.44 - 2026-12-09
 
 ### Windows and Apple Silicon Mac
