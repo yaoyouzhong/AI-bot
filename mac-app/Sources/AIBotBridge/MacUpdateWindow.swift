@@ -277,7 +277,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text(canCancel ? "updates.busy":"updates.preparing_install")) }; return !busy }
     private func validESPVersion(_ version: String) -> Bool {
         guard version.utf8.count <= 32, !version.hasSuffix("-ui"), let parts = MacReleaseCatalog.version(version) else { return false }
-        return parts.allSatisfy { $0 <= Int(Int32.max) } && parts.map(String.init).joined(separator: ".") == version
+        return parts.allSatisfy { $0 <= Int(Int32.max) } && parts.map { String($0) }.joined(separator: ".") == version
     }
     private func current(_ key: String) -> String {
         // Stable identity for comparisons and in-flight target validation.

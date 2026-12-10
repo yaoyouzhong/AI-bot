@@ -218,7 +218,8 @@ internal sealed partial class Tab5Service : IDisposable
     private string? CurrentUpdateFirmware(long now,bool usb,bool wifi,bool ble) {
         var pair=_store.Current;
         var reports=new[]{usb&&!_usbAuthenticationRejected?_usbUpdateReport:null,wifi?_wifiUpdateReport:null,ble?_bleUpdateReport:null};
-        return reports.Where(r=>r is not null&&r.Pair==pair&&now-r.At is >=0 and <8000)
+        // Wi-Fi has already passed its 8-second gate; USB/BLE use their existing 15-second gate.
+        return reports.Where(r=>r is not null&&r.Pair==pair&&now-r.At is >=0 and <15000)
             .OrderByDescending(r=>r!.At).FirstOrDefault()?.Version;
     }
     private volatile string _usbDataActive="";
