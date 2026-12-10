@@ -146,7 +146,7 @@ jobs:
         run: |
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-esp-updates
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-update-ui "$env:RUNNER_TEMP/firmware-update-windows"
+          dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-offline-device-update-ui "$env:RUNNER_TEMP/firmware-update-windows"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate independent device language without device I/O
         shell: pwsh
