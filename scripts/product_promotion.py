@@ -11,7 +11,7 @@ import tempfile
 import release_pipeline as pipeline
 from artifact_names import ESP_FLASH_TEMPLATE, UPDATE_ALIASES, names
 from product_release import (PRODUCT_ONLY_MARKER, historical_product_title, next_product_version,
-                             plan_identity, render_product, valid_product_tag)
+                             plan_identity, render_product, valid_product_tag, valid_product_title)
 
 LABELS = {'windows': 'Windows 安装器', 'macos': 'Mac 应用', 'esp8266': 'ESP8266 固件',
           'tab5-first': 'TAB5 首次安装', 'tab5-upgrade': 'TAB5 升级'}
@@ -113,7 +113,7 @@ def verify_product_release(release, product):
     title = release['name']
     legacy_title = historical_product_title(product['tag'])
     legacy_title_matches = not release['draft'] and legacy_title is not None and title == legacy_title
-    if (release['tag_name'] != product['tag'] or (title != product['title'] and not legacy_title_matches)
+    if (release['tag_name'] != product['tag'] or (not valid_product_title(title, product['tag']) and not legacy_title_matches)
             or '<!-- aibot-product-release:' + product['identity'] + ' -->' not in (release.get('body') or '')
             or release['draft'] and (release.get('body') or '').replace('\r\n', '\n') != product['body']
             or release.get('prerelease')):

@@ -30,6 +30,20 @@ def valid_product_tag(tag):
     return bool(_PRODUCT_TAG.fullmatch(tag))
 
 
+def valid_product_title(title, tag):
+    """Keep the exact product version while allowing a short user-facing summary."""
+    if not valid_product_tag(tag) or not isinstance(title, str) or title != title.strip():
+        return False
+    if len(title.splitlines()) != 1 or any(ord(char) < 32 or ord(char) == 127 for char in title):
+        return False
+    for prefix in ('AI-bot ' + tag, tag):
+        if title == prefix:
+            return True
+        if title.startswith((prefix + ' ', prefix + '｜')):
+            return bool(title[len(prefix):].strip(' ｜'))
+    return False
+
+
 def next_product_version(tags):
     """Choose the next product patch version, including reserved product tags."""
     versions = [tuple(map(int, match.groups())) for tag in tags if (match := _PRODUCT_TAG.fullmatch(tag))]

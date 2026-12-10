@@ -205,6 +205,19 @@ class ProductPromotionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'accepted component scope'):
                     promotion.verify_product_release(dict(release, **changes), product)
 
+    def test_short_summary_title_preserves_all_other_scope_checks(self):
+        product = render_product('owner/repo', '1.0.53', [self.tab5])
+        release = {'tag_name': product['tag'], 'name': 'v1.0.53 双语·Mac内存修复',
+                   'body': product['body'], 'draft': False, 'prerelease': False}
+        promotion.verify_product_release(release, product)
+        promotion.verify_product_release(dict(release, draft=True), product)
+        for changes in ({'tag_name': 'v1.0.54'}, {'name': 'v1.0.530 双语'},
+                        {'body': 'Unrelated release'}, {'prerelease': True},
+                        {'draft': True, 'body': product['body'] + 'changed draft'}):
+            with self.subTest(changes=changes):
+                with self.assertRaisesRegex(ValueError, 'accepted component scope'):
+                    promotion.verify_product_release(dict(release, **changes), product)
+
     def test_interrupted_or_retried_promotion_reuses_one_product_release(self):
         product = render_product('owner/repo', '1.0.44', [self.tab5])
         manifest = {'fixture.zip': {'bytes': 10, 'sha256': 'a' * 64}}
