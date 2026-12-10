@@ -136,6 +136,7 @@ REVIEWED_DOC_NAMES = frozenset({
     'device-center-esp8266.png',
     'device-center-accounts.png',
     'device-center-bridge.png',
+    'device-center-bridge-en.png',
     'add-device.png',
     'first-device-start.png',
     'first-device-added.png',

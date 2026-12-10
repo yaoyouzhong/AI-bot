@@ -1,5 +1,11 @@
 # 当前截图来源 / Screenshot provenance
 
+## 2026-12-10 · Windows 0.6.47 桥接设置 / Bridge Settings
+
+`device-center-bridge.png` 和 `device-center-bridge-en.png` 来自正式冻结源码 `7177c02eab329a48b9b92d4350ad965f3d48407e` 对应的原生隔离 WinForms 截图，使用合成设置、不包含用户资料。1183×712 窗口中，界面语言在左、开机启动在右，七张功能卡片完整。项目原创，随项目 MIT 许可；原始 PNG SHA-256 见 `licenses/materials.json`。
+
+The native isolated WinForms captures use synthetic settings from the exact frozen Windows 0.6.47 source, with no personal data. The 1183×712 window shows language at left, startup at right, and all seven action cards. Original project media, MIT; exact PNG digests are recorded in `licenses/materials.json`.
+
 ## 2026-12-08 · TAB5 0.2.327-ui 首页总览 / Homepage overview
 
 中英文首页首图、功能表和功能说明现使用 `tab5-overview-0327-working.gif`，取自正式 327-R2 原生 LVGL 连续帧。另保留 `tab5-overview-0324.png` 作为同画面静态图和兼容地址；文件名中的 0324 不再表示当前 PNG 的版本。原生 1280×720 画面清楚显示任务卡内工作中的 Codex 萌宠、查看对话按钮、周额度、余额、日历与天气，未重画、拼接、覆盖或缩放像素。PPM 转 PNG 后逐像素相等，摘要为 `3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d`。

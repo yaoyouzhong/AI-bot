@@ -102,7 +102,7 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 </tbody>
 </table>
 
-<sub>Native interface examples with fixed demo data; desktop management captures predate the 0.6.46 layout improvements. The small display uses its computer mirror renderer. <a href="docs/FEATURES.zh.md">Complete feature gallery</a></sub>
+<sub>Native interface examples with fixed demo data; desktop management captures include historical views; the feature gallery shows the updated Windows 0.6.47 Bridge Settings layout. The small display uses its computer mirror renderer. <a href="docs/FEATURES.zh.md">Complete feature gallery</a></sub>
 
 [Native Mac gallery](docs/FEATURES.zh.md#mac-native): 0.6.15 authorization guide examples plus management-window captures retaining their historical provenance, all using native controls and isolated demo data.
 
@@ -141,6 +141,18 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 ## Recent updates
 
+<!-- latest-product:start -->
+
+**v1.0.56** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56)
+
+Current public versions: Windows 0.6.47 · Mac 0.6.46 · TAB5 0.2.329-ui · ESP8266 0.5.9
+
+- **Windows bridge 0.6.47 · Improvements:** Refined Device Center → Bridge Settings with language and startup on one row, seven clearly arranged action cards, and better narrow-window and high-DPI layouts.
+
+<!-- latest-product:end -->
+
+It also reduces the wait during in-place Windows upgrades and improves tray startup after upgrading. Mac, firmware and artwork collections remain on their published versions.
+
 **v1.0.55 · Windows / Mac bridge 0.6.46.** Improve bilingual settings, Device Center, computer controls, display settings, common tasks and artwork browser layouts. Fix loss of selection, focus and scroll position during service status refresh, and Mac header alignment. Existing firmware and artwork collections remain unchanged; no reflashing is needed. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55)
 
 **v1.0.54 · Windows / Mac bridge 0.6.45, TAB5 329.** Fix Windows in-place upgrade failures and false firmware update indications for disconnected devices. Losslessly optimize TAB5 font data, animations and notification sounds to increase OTA headroom. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.54)
@@ -168,7 +180,7 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.46 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.47 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/AI-bot-bridge-v0.6.47-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/SHA256SUMS.txt) |
 | Mac bridge · macOS 13+ / Apple Silicon | 0.6.46 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.9 | [Download · 386 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip.sha256) |
 | TAB5 · first install from factory system | 0.2.329-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
@@ -188,12 +200,12 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 [Artwork downloads and import](docs/GALLERY-PACKS.md#english)
 
-- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. Artwork edition 2026.3 was released with v1.0.52; current bridges are both 0.6.46, TAB5 is 329, and ESP8266 is 0.5.9. Updating collections does not require reflashing.
+- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. Artwork edition 2026.3 was released with v1.0.52; current bridges are Windows 0.6.47 and Mac 0.6.46, TAB5 is 329, and ESP8266 is 0.5.9. Updating collections does not require reflashing.
 - **Choose an edition**: choose standard or complete HD for each collection. HD includes standard previews and guides, so a separate standard import is unnecessary. The computer displays HD originals; TAB5 uses device previews. Follow the HD size links in the table to download, merge and import. Both standard collections are updated.
 
 ## Setup and future updates
 
-1. **Install and open the computer app.** On Windows, right-click the tray icon and open Device Center. Existing users should exit the bridge and install to the original location.
+1. **Install and open the computer app.** On Windows, right-click the tray icon and open Device Center. Windows Setup closes and restarts the tray app during an in-place upgrade; Mac users should quit the bridge before replacing the app.
 2. **Add your device.** Use a USB data cable and follow the [English quick start](docs/QUICKSTART.en.md) for initial flashing, registration and pairing. Devices already running AI-bot can be verified and added directly.
 3. **Choose what to display.** Configure accounts, everyday information and cycling pages. Import a collection before using its TAB5 art screensaver; keep the computer and bridge running during initial synchronization. Completed TF libraries remain available offline.
 
@@ -203,7 +215,7 @@ On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware 
 
 **Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 source and builds](tab5/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)
