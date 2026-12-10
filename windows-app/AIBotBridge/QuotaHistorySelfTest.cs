@@ -331,14 +331,17 @@ internal static class QuotaHistorySelfTest
                 if (result?.WeeklyPercent != 42 || result.Stale || new QuotaHistory(Path.Combine(directory,failure)).Read().Length != 1)
                     throw new InvalidOperationException("Optional credit failure lost valid usage: " + failure);
             }
-            const string creditJson="""
+            // CollectCodexAsync timestamps usage with UtcNow. Keep the synthetic redemption
+            // safely within its 90-day retention window regardless of the test date.
+            var redeemedAt = DateTimeOffset.UtcNow.AddDays(-1);
+            var creditJson=$$"""
                 {"events":[
-                {"id":"used-private-id","kind":"redeemed","occurred_at":"2026-09-10T10:00:00Z"},
-                {"id":"used-private-id","kind":"redeemed","occurred_at":"2026-09-10T10:00:00Z"},
-                {"id":"not-use","kind":"granted","occurred_at":"2026-09-10T10:01:00Z"},
-                {"id":"expiry-is-not-use","kind":"expired","occurred_at":"2026-09-10T10:01:00Z"},
+                {"id":"used-private-id","kind":"redeemed","occurred_at":"{{redeemedAt:O}}"},
+                {"id":"used-private-id","kind":"redeemed","occurred_at":"{{redeemedAt:O}}"},
+                {"id":"not-use","kind":"granted","occurred_at":"{{redeemedAt.AddMinutes(1):O}}"},
+                {"id":"expiry-is-not-use","kind":"expired","occurred_at":"{{redeemedAt.AddMinutes(1):O}}"},
                 {"id":"no-time","kind":"redeemed"},
-                {"id":"wrong-kind","kind":"unknown","occurred_at":"2026-09-10T10:00:00Z"}
+                {"id":"wrong-kind","kind":"unknown","occurred_at":"{{redeemedAt:O}}"}
                 ],"next_cursor":"next /?"}
                 """;
             var evidenceHistory=new QuotaHistory(Path.Combine(directory,"evidence"));
@@ -354,7 +357,7 @@ internal static class QuotaHistorySelfTest
             }
             await QuotaService.CollectCodexAsync(CreditSend,"PRO","synthetic-account",evidenceHistory,CancellationToken.None);
             var first=evidenceHistory.Read().Single();
-            if(first.ResetCredits?.Length!=1||first.ResetCredits[0].RedeemedAt!=DateTimeOffset.Parse("2026-09-10T10:00:00Z"))
+            if(first.ResetCredits?.Length!=1||first.ResetCredits[0].RedeemedAt!=redeemedAt)
                 throw new InvalidOperationException("Provider redemption evidence was not retained once.");
             var detailed=QuotaService.ParseCodex(usage) with{UpdatedAt=first.At.AddMinutes(1),ResetCreditRedemptions=QuotaService.ParseCodexResetHistory(creditJson).Events};
             evidenceHistory.Record(detailed,"synthetic-account");evidenceHistory.RecordResetEvidence(detailed,"synthetic-account");
@@ -368,6 +371,30 @@ internal static class QuotaHistorySelfTest
                 historyStatus.RootElement.GetProperty("complete").GetBoolean()||
                 historyStatus.RootElement.GetProperty("error").GetString()!="timeout_or_cancelled")
                 throw new InvalidOperationException("Repeated credit polling duplicated events or exposed opaque identifiers.");
+            // Independently pin the exact production evidence-retention boundaries to a
+            // fixed observation clock. Reject the cutoff itself, older and future events.
+            var boundaryAt = new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+            var cutoff = boundaryAt.AddDays(-90);
+            var inside = new QuotaResetEvidence(new string('A', 64), cutoff.AddSeconds(1));
+            var current = new QuotaResetEvidence(new string('B', 64), boundaryAt);
+            var boundarySample = QuotaService.ParseCodex(usage) with
+            {
+                UpdatedAt = boundaryAt,
+                ResetCreditRedemptions = [inside, current,
+                    new(new string('C', 64), cutoff),
+                    new(new string('D', 64), cutoff.AddSeconds(-1)),
+                    new(new string('E', 64), boundaryAt.AddSeconds(1))]
+            };
+            var boundaryFolder = Path.Combine(directory, "retention-boundary");
+            var boundaryHistory = new QuotaHistory(boundaryFolder);
+            boundaryHistory.Record(boundarySample, "synthetic-account");
+            boundaryHistory.RecordResetEvidence(boundarySample, "synthetic-account");
+            foreach (var checkedHistory in new[] { boundaryHistory, new QuotaHistory(boundaryFolder) })
+            {
+                var retained = checkedHistory.Read().Single().ResetCredits;
+                if (retained is not { Length: 2 } || !retained.Contains(inside) || !retained.Contains(current))
+                    throw new InvalidOperationException("Reset evidence retention did not enforce the exact 90-day cutoff and observation-time upper bound.");
+            }
             var emptyHistory=new QuotaHistory(Path.Combine(directory,"empty-history"));
             await QuotaService.CollectCodexAsync((endpoint,_)=>Task.FromResult<string?>(endpoint=="usage"?usage:
                 endpoint.EndsWith("/history",StringComparison.Ordinal)?"{\"events\":[],\"next_cursor\":null}":null),
