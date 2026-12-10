@@ -113,6 +113,29 @@ class PackagingTests(unittest.TestCase):
             finally:
                 shutil.rmtree(filesystem_path(stage / 'licenses'))
 
+    def test_extracted_package_manifest_requires_every_exact_file(self):
+        from collect_distribution_materials import manifest, verify_manifest
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            payload = stage / "AIBotBridge.dll"
+            payload.write_bytes(b"candidate bytes")
+            manifest(stage)
+            self.assertEqual(verify_manifest(stage), 1)
+            for case in ("extra", "missing", "changed", "duplicate"):
+                with self.subTest(case=case):
+                    payload.write_bytes(b"candidate bytes")
+                    manifest(stage)
+                    extra = stage / "unexpected.dll"
+                    if case == "extra": extra.write_bytes(b"extra")
+                    if case == "missing": payload.unlink()
+                    if case == "changed": payload.write_bytes(b"corrupt")
+                    if case == "duplicate":
+                        inventory = stage / "FILES.sha256"
+                        inventory.write_text(inventory.read_text()*2)
+                    with self.assertRaises(ValueError):
+                        verify_manifest(stage)
+                    extra.unlink(missing_ok=True)
+
     def test_standard_source_excludes_in_progress_artwork_text(self):
         import xml.etree.ElementTree as ET
         project = ET.parse(ROOT / 'windows-app/AIBotBridge/AIBotBridge.csproj')

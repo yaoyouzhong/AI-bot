@@ -254,7 +254,7 @@ class NativeReleasePreflightTests(unittest.TestCase):
                 shutil.copyfile(root/"scripts"/name,scripts/name)
             bin_dir=folder/"bin"; bin_dir.mkdir()
             for name, contents in {"uname":"echo arm64",
-                "python3":'case "$1" in *macos_release_scratch.py) exec "$FIXTURE_PYTHON" "$@";; *native_release_preflight.py) case "$2" in native-probe) echo PROBE_OK;; macos-signing) if [[ "$FIXTURE_BLOCK_SIGN" == 1 ]]; then exit 75; fi; echo SIGN_STATUS_OK;; *) exit 99;; esac;; *check_version.py|*check_public_content.py|*collect_distribution_materials.py) echo PREBUILD_CHECK_OK;; *) exit 99;; esac',
+                "python3":'case "$1" in *macos_release_scratch.py) exec "$FIXTURE_PYTHON" "$@";; *native_release_preflight.py) case "$2" in native-probe) echo PROBE_OK;; macos-signing) if [[ "$FIXTURE_BLOCK_SIGN" == 1 ]]; then exit 75; fi; echo SIGN_STATUS_OK;; *) exit 99;; esac;; *check_version.py|*check_public_content.py|*collect_distribution_materials.py) echo PREBUILD_CHECK_OK;; *ci_scope.py) exit "${FIXTURE_CI_RECEIPT:-1}";; *) exit 99;; esac',
                 "swift":"echo UNEXPECTED_SWIFT >&2; exit 99"}.items():
                 target=bin_dir/name
                 target.write_text("#!/usr/bin/env bash\n"+contents+"\n");target.chmod(0o755)
@@ -281,6 +281,15 @@ class NativeReleasePreflightTests(unittest.TestCase):
             self.assertIn("UNEXPECTED_SWIFT",full.stderr)
             self.assertNotIn("MAC_PACKAGE_OK output=",full.stdout)
             self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
+            (scripts/"build_macos_app.sh").write_text("#!/usr/bin/env bash\necho EXPECTED_NATIVE_BUILD >&2; exit 93\n")
+            reused=subprocess.run(["bash",str(scripts/"package_macos.sh"),str(folder/"unused")],
+                                  env={**env,"FIXTURE_CI_RECEIPT":"0"},capture_output=True,text=True,timeout=30)
+            self.assertEqual(reused.returncode,93,reused.stdout+reused.stderr)
+            self.assertIn("MAC_SWIFT_TEST_CI_REUSED",reused.stdout)
+            self.assertIn("EXPECTED_NATIVE_BUILD",reused.stderr)
+            self.assertNotIn("UNEXPECTED_SWIFT",reused.stderr)
+            self.assertNotIn("MAC_PACKAGE_OK output=",reused.stdout)
+            self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
 
     @unittest.skipUnless(sys.platform == "win32", "Windows native PowerShell scratch worker")
     def test_windows_formal_entry_preflight_only_and_failure(self):
@@ -296,7 +305,10 @@ class NativeReleasePreflightTests(unittest.TestCase):
             (scripts/"native_release_preflight.py").write_text("import sys; print(sys.argv[1] + '_OK')\n",encoding="ascii")
             (scripts/"prepare_tightvnc_component.ps1").write_text(
                 "param([string]$StageDirectory,[string]$CacheDirectory)\nif ($env:FIXTURE_BLOCK_DEP -eq '1') { throw 'fixture dependency failed' }\nWrite-Output 'TIGHTVNC_OFFLINE_COMPONENT_OK fixture'\n",encoding="ascii")
-            (scripts/"verify_release_local.ps1").write_text("throw 'UNEXPECTED_BUILD'\n",encoding="ascii")
+            (scripts/"verify_release_local.ps1").write_text(
+                "param([string]$ScratchDirectory,[switch]$SnapshotOnly)\n"
+                "if (!$SnapshotOnly) { throw 'UNEXPECTED_FULL_VERIFICATION' }\n"
+                "throw 'UNEXPECTED_BUILD'\n",encoding="ascii")
             env={**os.environ,"AIBOT_RELEASE_SOURCE":"a"*40}
             for blocked in (False,True):
                 command=["powershell","-NoProfile","-NonInteractive","-File",str(scripts/"package_windows_local.ps1"),
@@ -316,6 +328,17 @@ class NativeReleasePreflightTests(unittest.TestCase):
             self.assertIn("UNEXPECTED_BUILD",full.stdout+full.stderr)
             self.assertNotIn("LOCAL_WINDOWS_PACKAGE_OK",full.stdout)
             self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
+            installer_only = subprocess.run([arg for arg in command if arg!="-PreflightOnly"] + ["-InstallerOnly"],
+                                env={**env,"FIXTURE_BLOCK_DEP":"0"},capture_output=True,text=True,timeout=60)
+            self.assertNotEqual(installer_only.returncode,0)
+            self.assertIn("UNEXPECTED_BUILD",installer_only.stdout+installer_only.stderr)
+            self.assertNotIn("UNEXPECTED_FULL_VERIFICATION",installer_only.stdout+installer_only.stderr)
+            self.assertNotIn("LOCAL_WINDOWS_PACKAGE_OK",installer_only.stdout)
+            self.assertEqual(list((folder/"artifacts"/"scratch").iterdir()),[])
+            conflict=subprocess.run([arg for arg in command if arg!="-PreflightOnly"]+["-Firmware","-InstallerOnly"],
+                                    env=env,capture_output=True,text=True,timeout=60)
+            self.assertNotEqual(conflict.returncode,0)
+            self.assertIn("InstallerOnly is for bridge-only",conflict.stdout+conflict.stderr)
 
     def test_actual_native_probe_executes_in_clean_synthetic_repo(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -205,6 +205,24 @@ class ProductPromotionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'accepted component scope'):
                     promotion.verify_product_release(dict(release, **changes), product)
 
+    def test_only_public_mapped_display_versions_accept_descriptive_titles(self):
+        for patch in range(21, 36):
+            with self.subTest(patch=patch):
+                product = render_product('owner/repo', f'0.6.{patch}', [self.tab5])
+                mapped = patch + 8
+                release = {'tag_name': product['tag'], 'name': f'v1.0.{mapped} 实际更新',
+                           'body': product['body'], 'draft': False, 'prerelease': False}
+                promotion.verify_product_release(release, product)
+                for changes in ({'name': f'v1.0.{mapped}0 错误'}, {'name': f'v1.0.{mapped-1} 更新'},
+                                {'tag_name': f'v1.0.{mapped}'}, {'draft': True}, {'prerelease': True},
+                                {'body': 'missing identity'}):
+                    with self.assertRaises(ValueError):
+                        promotion.verify_product_release(dict(release, **changes), product)
+        old = render_product('owner/repo', '0.6.20', [self.tab5])
+        with self.assertRaises(ValueError):
+            promotion.verify_product_release({'tag_name': old['tag'], 'name':'v1.0.28 旧版本',
+                'body':old['body'], 'draft':False, 'prerelease':False}, old)
+
     def test_short_summary_title_preserves_all_other_scope_checks(self):
         product = render_product('owner/repo', '1.0.53', [self.tab5])
         release = {'tag_name': product['tag'], 'name': 'v1.0.53 双语·Mac内存修复',

@@ -76,12 +76,29 @@ final class MacTab5VoiceTests: XCTestCase {
     }
     func testStopReplyCannotExposeReplacementTakeAfterCancellation() {
         var callback: ((String, Bool, MacTab5SpeechFailure?) -> Void)?, onFinish: (() -> Void)?
-        let backend = MacTab5SpeechBackend(start: { _, next in callback = next }, feed: { _ in }, finish: { onFinish?() }, cancel: {})
-        let voice = MacTab5Voice(enabled: { true }, backend: backend), first = start(voice)
+        var now: TimeInterval = 0, finishes = 0
+        let clockLock = NSLock()
+        let backend = MacTab5SpeechBackend(start: { _, next in callback = next }, feed: { _ in }, finish: {
+            finishes += 1; onFinish?()
+        }, cancel: {})
+        let voice = MacTab5Voice(enabled: { true }, clock: {
+            clockLock.lock(); defer { clockLock.unlock() }; return now
+        }, backend: backend), first = start(voice)
+        // This test installs a one-shot callback for the original take only.
+        // Break its strong capture of voice, and leave no live replacement
+        // capture for the real background timeout timer after the test ends.
+        defer { onFinish = nil; voice.stop() }
         let oldCallback = callback; var replacement = ""
         onFinish = {
-            _ = voice.handle(self.request("cancel", first), device: "A")
-            replacement = self.start(voice)
+            onFinish = nil
+            XCTAssertEqual(voice.handle(self.request("cancel", first), device: "A").status, 200)
+            let started = voice.handle(["op": "start", "taskId": self.task, "session": self.session, "source": "tab5"], device: "A")
+            XCTAssertEqual(started.status, 200)
+            guard let next = started.body["voiceId"] as? String, !next.isEmpty else {
+                XCTFail("Replacement start did not return a voice ID")
+                return
+            }
+            replacement = next
             oldCallback?("cancelled old fixture", true, nil)
         }
         let stale = voice.handle(request("stop", first), device: "A", waitForFinal: true)
@@ -89,6 +106,17 @@ final class MacTab5VoiceTests: XCTestCase {
         let current = voice.handle(request("poll", replacement), device: "A")
         XCTAssertEqual(current.body["state"] as? String, "recording")
         XCTAssertEqual(current.body["text"] as? String, "")
+        XCTAssertEqual(finishes, 1)
+
+        // Reproduce the later timeout deterministically instead of letting a
+        // leaked fixture re-enter the original callback on a dispatch timer.
+        clockLock.lock(); now = 9; clockLock.unlock()
+        let timedOut = voice.handle(request("poll", replacement), device: "A")
+        XCTAssertEqual(timedOut.status, 200)
+        XCTAssertEqual(timedOut.body["state"] as? String, "recognizing")
+        XCTAssertEqual(timedOut.body["voiceId"] as? String, replacement)
+        XCTAssertEqual(finishes, 2)
+        XCTAssertNil(onFinish)
     }
     func testStopGraceRechecksConsentAndRejectsWrongOwnerBeforeFinishing() {
         var enabled = true, onFinish: (() -> Void)?

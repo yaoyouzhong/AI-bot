@@ -1,5 +1,11 @@
 # 发布自动化 / Release automation
 
+
+### 发布登记证据复用和原生包优化
+
+见 [v1.0.54/55 实际耗时与原生交接](development/RELEASE-FLOW-OPTIMIZATION-1055.md)。严格的版本登记可复用同一已验源码树的最近有效 CI；仅限明确版本字段及双语日志的提交，保留 tooling 与 alignment-check，缺失证据、混合变更或过期自动恢复对应 CI。最终 native 包仍实际构建和验证，不能用普通 CI 二进制替代。Windows 直接发布路径新增 `-InstallerOnly`（保留内部清单；已有候选 assemble 仍用默认完整产物），Mac 仅在实时 exact-tree receipt 通过时复用 Swift tests，不改变签名要求。各端先只读前置检查再并行构建与直传同一草稿，正式发布仍由唯一发布人控制。收尾先同步 catalog，再按当次公开正文与实际公开组件版本生成双语主页最新摘要；查阅 [完整收尾清单](RELEASE-CHECKLIST.md)。Gitee 发布后执行只读 `python scripts/download_catalog.py verify-gitee`，媒体与安装说明仍单独核验。
+
+
 ### 用户明确授权延期验收
 
 通常仍须完成候选要求的全部验收。若用户明确授权特定候选在个别验收前发布，可用 `record --result deferred --evidence <授权记录> --reason <延期原因>` 将该项记录在本地验收文件，再在 `promote` 或 `promote-set` 显式加 `--allow-deferred`。延期项仍显示为待验收，不会改记为通过；缺失、失败或没有授权依据和原因的项目仍阻止发布。含延期项时验收文件保留在内部，不放入公开附件；候选身份与文件摘要仍逐项校验。用户授权只覆盖其明确同意的候选和范围。
