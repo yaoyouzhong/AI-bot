@@ -28,15 +28,15 @@ internal static class BridgeUiSelfTest
             var state=(Label)form.Controls.Find("startup-state",true).Single();
             var feedback=(Label)form.Controls.Find("startup-feedback",true).Single();
             Check(!feedback.Visible,"Idle startup reserves an empty feedback row");
-            Check(state.Text=="已关闭"&&!toggle.Checked,"Initial startup state/action are unclear");
+            Check(state.Text=="已关闭"&&!state.Visible&&!toggle.Checked,"Initial startup state/action are unclear");
             toggle.AccessibilityObject.DoDefaultAction();Application.DoEvents();
             Check(!feedback.Visible,"Pending startup reserves an empty feedback row");
-            Check(requested==true&&writes==1&&!toggle.Enabled&&toggle.Checked&&state.Text=="正在开启…","No immediate pending feedback");
+            Check(requested==true&&writes==1&&!toggle.Enabled&&toggle.Checked&&state.Visible&&state.Text=="正在开启…","No immediate pending feedback");
             await control.ChangeAsync();Check(writes==1,"Repeated click changed startup while pending");
             form.Reload();Application.DoEvents();Check(ReferenceEquals(control,form.Controls.Find("startup-setting",true).Single())&&!toggle.Enabled,"Reload lost the pending startup action");
             Save(form,"startup-pending");gate.SetResult();
             var deadline=DateTime.UtcNow.AddSeconds(5);while(!toggle.Enabled){if(DateTime.UtcNow>deadline)throw new TimeoutException("Startup acknowledgement timed out");await Task.Delay(10);}
-            Check(enabled&&state.Text=="已开启"&&toggle.Checked&&feedback.Text.StartsWith("已开启"),"Enable did not acknowledge its verified result");Save(form,"startup-on");
+            Check(enabled&&state.Text=="已开启"&&!state.Visible&&toggle.Checked&&feedback.Text.StartsWith("已开启"),"Enable did not acknowledge its verified result");Save(form,"startup-on");
             await control.ChangeAsync();Check(requested==false&&!enabled&&feedback.Text.StartsWith("已关闭"),"Disable did not use an explicit target/acknowledgement");Save(form,"startup-disabled");
             fail=true;await control.ChangeAsync();Check(!enabled&&!toggle.Checked&&state.Text=="已关闭"&&toggle.Enabled&&feedback.Text.StartsWith("未能开启"),"Failure appeared successful or left the checkbox stuck");Save(form,"startup-error");
             fail=false;mismatch=true;await control.ChangeAsync();Check(!enabled&&feedback.Text.Contains("未生效"),"Unchanged system state appeared successful");

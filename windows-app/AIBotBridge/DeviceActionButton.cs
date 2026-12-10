@@ -11,14 +11,23 @@ internal sealed class DeviceActionButton : Button
     internal int PreferredTitleWidth {
         get { using var title=new Font(Font,FontStyle.Bold);return TextRenderer.MeasureText(Text,title,Size.Empty,TitleFlags).Width+HorizontalInset*2+BadgeSpace; }
     }
-    internal int DescriptionHeight(int width)=>Math.Max(Font.Height,TextRenderer.MeasureText(_description,Font,new Size(Math.Max(1,width-HorizontalInset*2),int.MaxValue),WrappedFlags).Height);
-    internal bool DescriptionFitsOneLine(int width)=>DescriptionHeight(width)<=Math.Max(Font.Height,TextRenderer.MeasureText(_description,Font,Size.Empty,TitleFlags).Height);
+    // Like the native Mac card (14pt title / 12pt detail), the bridge
+    // description is slightly smaller than the title. Other device cards retain their font.
+    private Font? CreateDetailFont()=>CompactVertical?new Font(Font.FontFamily,Font.Size*12f/14f,FontStyle.Regular,Font.Unit):null;
+    internal int DescriptionHeight(int width) {
+        using var detail=CreateDetailFont();var font=detail??Font;
+        return Math.Max(font.Height,TextRenderer.MeasureText(_description,font,new Size(Math.Max(1,width-HorizontalInset*2),int.MaxValue),WrappedFlags).Height);
+    }
+    internal bool DescriptionFitsOneLine(int width) {
+        using var detail=CreateDetailFont();var font=detail??Font;
+        return DescriptionHeight(width)<=Math.Max(font.Height,TextRenderer.MeasureText(_description,font,Size.Empty,TitleFlags).Height);
+    }
     private int TitleHeight(int width) {
         if(width>=PreferredTitleWidth)return Font.Height;
         using var title=new Font(Font,FontStyle.Bold);
         return Math.Max(Font.Height,TextRenderer.MeasureText(Text,title,new Size(Math.Max(1,width-HorizontalInset*2-BadgeSpace),int.MaxValue),WrappedFlags).Height);
     }
-    private int ContentTop=>Math.Max(6,(PreferredCardHeight-Font.Height*2-4)/2);
+    private int ContentTop=>CompactVertical?Math.Max(10,Font.Height/2):Math.Max(6,(PreferredCardHeight-Font.Height*2-4)/2);
     internal int PreferredHeightForWidth(int width)=>WrapDescription?ContentTop*2+TitleHeight(width)+4+DescriptionHeight(width):PreferredCardHeight;
     internal bool ContentFits=>WrapDescription?Width>HorizontalInset*2+BadgeSpace&&Height>=PreferredHeightForWidth(Width):Width>=PreferredCardWidth&&Height>=PreferredCardHeight;
     internal bool ShowsUpgradeArrow { get; private set; }
@@ -27,11 +36,17 @@ internal sealed class DeviceActionButton : Button
         ShowsUpgradeArrow=value;
         Invalidate();Parent?.PerformLayout();
     }
-    internal int PreferredCardHeight=>Font.Height*2+(CompactVertical?Math.Max(16,Font.Height/2):Math.Max(20,Font.Height*2/3));
+    internal int PreferredCardHeight {
+        get {
+            if(!CompactVertical)return Font.Height*2+Math.Max(20,Font.Height*2/3);
+            using var detail=CreateDetailFont();
+            return ContentTop*2+Font.Height+4+(detail??Font).Height;
+        }
+    }
     internal int PreferredCardWidth {
         get {
-            using var title=new Font(Font,FontStyle.Bold);
-            return Math.Max(TextRenderer.MeasureText(Text,title).Width,TextRenderer.MeasureText(_description,Font).Width)+HorizontalInset*2;
+            using var title=new Font(Font,FontStyle.Bold);using var detail=CreateDetailFont();
+            return Math.Max(TextRenderer.MeasureText(Text,title).Width,TextRenderer.MeasureText(_description,detail??Font).Width)+HorizontalInset*2;
         }
     }
     private int HorizontalInset=>Math.Max(10,Font.Height/2);
@@ -48,7 +63,11 @@ internal sealed class DeviceActionButton : Button
         using var border=new Pen(Focused?SettingsWindow.Accent:SettingsWindow.Border);
         e.Graphics.DrawRectangle(border,0,0,Math.Max(0,Width-1),Math.Max(0,Height-1));
         using var title=new Font(Font,FontStyle.Bold);
-        int inset=HorizontalInset,top=WrapDescription?ContentTop:Math.Max(6,(Height-Font.Height*2-4)/2),width=Math.Max(1,Width-inset*2);
+        int inset=HorizontalInset,width=Math.Max(1,Width-inset*2);
+        int titleHeight=WrapDescription?TitleHeight(Width):Font.Height;
+        int detailHeight=WrapDescription?DescriptionHeight(Width):Font.Height+2;
+        int top=CompactVertical?Math.Max(ContentTop,(Height-titleHeight-4-detailHeight)/2):
+            WrapDescription?ContentTop:Math.Max(6,(Height-Font.Height*2-4)/2);
         const TextFormatFlags textFlags=TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis;
         int titleWidth=width;
         if(ShowsUpgradeArrow) {
@@ -66,8 +85,8 @@ internal sealed class DeviceActionButton : Button
                 titleWidth=Math.Min(width,available);
             }
         }
-        int titleHeight=WrapDescription?TitleHeight(Width):Font.Height;
         TextRenderer.DrawText(e.Graphics,Text,title,new Rectangle(inset,top,titleWidth,titleHeight+2),Enabled?SettingsWindow.Ink:Color.Gray,WrapDescription&&Width<PreferredTitleWidth?WrappedFlags:textFlags|TextFormatFlags.NoPrefix);
-        TextRenderer.DrawText(e.Graphics,_description,Font,new Rectangle(inset,top+titleHeight+4,width,WrapDescription?DescriptionHeight(Width):Font.Height+2),SettingsWindow.Muted,WrapDescription?WrappedFlags:textFlags);
+        using var detail=CreateDetailFont();
+        TextRenderer.DrawText(e.Graphics,_description,detail??Font,new Rectangle(inset,top+titleHeight+4,width,detailHeight),SettingsWindow.Muted,WrapDescription?WrappedFlags:textFlags);
     }
 }

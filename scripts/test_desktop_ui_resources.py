@@ -16,6 +16,11 @@ class DesktopUiResources(unittest.TestCase):
         for path, content in generator.outputs().items():
             self.assertEqual(path.read_text(encoding="utf-8"), content, str(path))
 
+    def test_windows_copy_override_keeps_macos_source(self):
+        generated = generator.outputs()
+        self.assertIn('<value>Start on startup</value>', generated[ROOT / "windows-app/AIBotBridge/Resources/DesktopUi.en.resx"])
+        self.assertIn('"desktop.launch_at_login" = "Launch at login";', generated[ROOT / "mac-app/Sources/AIBotBridge/Resources/en.lproj/DesktopUi.strings"])
+
     def test_explicit_lookups_use_known_keys(self):
         entries = json.loads((ROOT / "resources/desktop-ui.json").read_text(encoding="utf-8"))["entries"]
         for directory in ["windows-app/AIBotBridge", "mac-app/Sources/AIBotBridge"]:
