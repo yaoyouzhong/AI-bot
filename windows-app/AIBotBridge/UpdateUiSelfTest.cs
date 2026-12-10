@@ -37,7 +37,7 @@ internal static class UpdateUiSelfTest
         var clock=new UpdateSelfTest.Clock();
         using var service=new UpdateService(handler,clock);
         var (manager,esp)=EspUpdateSelfTest.Fixture();EspUpdateSelfTest.Usb(manager,"0.5.0");
-        UpdateDevice[] devices=[new("bridge","电脑端 AI-bot",releasedBridge,"运行中",true,"bridge","安装程序"),new("tab","M5Stack TAB5","0.2.131-ui","在线",true,"upgrade-tab5","在设备上确认安装"),UpdateDevice.From(esp,manager.View(esp))];
+        UpdateDevice[] devices=[new("bridge","电脑端 AI-bot",releasedBridge,"运行中",true,"bridge","安装程序"),new("tab","M5Stack TAB5","0.2.131-ui","在线",true,"upgrade-tab5","在设备上确认安装",true),UpdateDevice.From(esp,manager.View(esp))];
         int handoffs=0;string? target=null;
         using var form=new UpdateCenterForm(()=>devices,(d,p)=>{p.VerifyUnchanged();target=d.Id;if(d.Component=="bridge")return Task.FromResult(false);handoffs++;return Task.FromResult(true);},service);
         form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.ShowInTaskbar=false;
@@ -182,6 +182,34 @@ internal static class UpdateUiSelfTest
             var row=grid.Rows.Cast<DataGridViewRow>().Single(r=>r.Cells[0].Value?.ToString()==name);
             grid.CurrentCell=row.Cells[0];
         }
+        // Exercise the real update-center row, reminder and count projections with a cached catalog.
+        void AssertCount(int count) {
+            if(UpdateReminder.AvailableDevices(devices,service.Available).Length!=count||
+               UpdateReminder.Pending(devices,service.Available,new()).Length!=count)
+                throw new Exception("Firmware badge and reminder disagree with current connections");
+        }
+        AssertCount(2);
+        devices[1]=devices[1] with {Online=false,FreshVersion=false};
+        devices[2]=devices[2] with {Online=false};
+        AssertCount(0);
+        Select(devices[1].Name);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="等待连接"&&!action.Enabled);
+        if(grid.CurrentRow?.Cells[1].Value?.ToString()!="上次：0.2.131-ui")throw new Exception("Offline history is not labelled");
+        foreach(var language in new[]{"zh-CN","en"}) {
+            UiText.Apply(language);
+            if(grid.CurrentRow?.Cells[3].Value?.ToString()!=UiText.Get("updates.offline_status"))throw new Exception("Offline row not localized");
+            using var capture=new Bitmap(form.Width,form.Height);form.DrawToBitmap(capture,new(Point.Empty,form.Size));capture.Save(Path.Combine(directory,$"firmware-offline-{language}.png"));
+        }
+        UiText.Apply("zh-CN");
+        devices[1]=devices[1] with {Online=true};
+        AssertCount(0);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="版本待确认");
+        devices[1]=devices[1] with {FreshVersion=true,Version="0.2.134-ui"};
+        AssertCount(0);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="版本较新");
+        devices[1]=devices[1] with {Version="0.2.131-ui"};
+        devices[2]=devices[2] with {Online=true};
+        AssertCount(2);
         Select(esp.Name);await Wait(()=>action.Enabled);
         action.PerformClick();await Wait(()=>handoffs==1);
         if(target!=esp.Id)throw new Exception("Wrong device handoff");

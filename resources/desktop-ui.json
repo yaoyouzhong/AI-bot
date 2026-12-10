@@ -3022,6 +3022,14 @@
       "zh-CN": "发布包缺少可信下载或校验信息",
       "en": "The release lacks a trusted download or checksum"
     },
+    "updates.last_report": {
+      "zh-CN": "上次：{0}",
+      "en": "Last: {0}"
+    },
+    "updates.offline_block": {
+      "zh-CN": "设备离线，请连接后确认运行版本",
+      "en": "Device offline. Connect to confirm its running version."
+    },
     "updates.offline_legacy": {
       "zh-CN": "请先连接小屏",
       "en": "Connect the small display first"

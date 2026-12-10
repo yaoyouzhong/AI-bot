@@ -12,7 +12,7 @@ namespace AIBotBridge;
 internal sealed class Tab5BleClient(Tab5PairingStore store,Func<int,byte[]?> capture,Action<string> status,Action<string> assets,Action<string>? diagnostic=null,
     Func<string,string,byte[],CancellationToken,Task<(int Status,byte[]? Packet)>>? voiceHandler=null,
     Func<string,string,byte[],CancellationToken,Task<(int Status,byte[]? Packet)>>? rpcHandler=null,
-    Func<int,bool,int,byte[]?>? telemetryCapture=null,Action<string>? rpcDiagnostic=null,Action? resetTelemetry=null,Func<bool>? imageUploadActive=null,Action<string>? voiceDiagnostic=null,Action<long>? telemetryAcknowledged=null,Action<string>? firmwareObserved=null,Tab5BleProbeTrace? probeTrace=null,Func<int>? nativeLimit=null,Func<int>? bulkWriteLimit=null,Action<int>? bulkWriteSupported=null,Func<bool>? standby=null,Func<bool>? queueComparisonActive=null)
+    Func<int,bool,int,byte[]?>? telemetryCapture=null,Action<string>? rpcDiagnostic=null,Action? resetTelemetry=null,Func<bool>? imageUploadActive=null,Action<string>? voiceDiagnostic=null,Action<long>? telemetryAcknowledged=null,Action<string>? firmwareObserved=null,Tab5BleProbeTrace? probeTrace=null,Func<int>? nativeLimit=null,Func<int>? bulkWriteLimit=null,Action<int>? bulkWriteSupported=null,Func<bool>? standby=null,Func<bool>? queueComparisonActive=null,Action<Tab5Pairing,string?>? updateFirmwareObserved=null)
 {
     // Read-only acceptance probe: no status write, pairing change or key event.
     internal static async Task<object> ProbePairedAsync() {
@@ -243,7 +243,7 @@ internal sealed class Tab5BleClient(Tab5PairingStore store,Func<int,byte[]?> cap
                                                 if(acknowledged!=seq){stage=$"整帧确认尚未匹配，frame={frameType}，期望 {seq}，收到 {acknowledged}，{sent}/{bytes.Length} 字节";candidate.Dispose();return false;}
                                                 confirmed=candidate;return true;
                                             },token,statusMaximum);
-                                        int nextMaximum=ReadAssets(confirmed!.RootElement,pairing,nonce);
+                                        int nextMaximum=ReadAssets(confirmed!.RootElement,pairing,nonce,confirmed:true);
                                         if(nextMaximum!=statusMaximum)resetTelemetry?.Invoke();
                                         statusMaximum=nextMaximum;
                                         telemetryAcknowledged?.Invoke(seq);
@@ -402,10 +402,12 @@ internal sealed class Tab5BleClient(Tab5PairingStore store,Func<int,byte[]?> cap
             throw new IOException(name+" "+voice.Progress+"; "+ex.GetType().Name+"/0x"+ex.HResult.ToString("X8")+(ex is IOException?"; "+ex.Message:""),ex);
         }
     }
-    private int ReadAssets(JsonElement info,Tab5Pairing pairing,string nonce) {
+    private int ReadAssets(JsonElement info,Tab5Pairing pairing,string nonce,bool confirmed=false) {
+        string? reported=null;
         if(info.TryGetProperty("firmware",out var fw)&&fw.ValueKind==JsonValueKind.String&&
             info.TryGetProperty("firmwareProof",out var fp)&&fp.ValueKind==JsonValueKind.String&&
-            Tab5Protocol.Verify(Convert.FromBase64String(pairing.Key),"FIRMWARE|"+nonce+"|"+fw.GetString(),fp.GetString()))firmwareObserved?.Invoke(fw.GetString()!);
+            Tab5Protocol.Verify(Convert.FromBase64String(pairing.Key),"FIRMWARE|"+nonce+"|"+fw.GetString(),fp.GetString())){reported=fw.GetString();firmwareObserved?.Invoke(reported!);}
+        if(confirmed)updateFirmwareObserved?.Invoke(pairing,reported);
         if(info.TryGetProperty("assetIds",out var ids)&&ids.ValueKind==JsonValueKind.String&&
             info.TryGetProperty("assetProof",out var proof)&&proof.ValueKind==JsonValueKind.String&&Tab5Assets.ValidIds(ids.GetString())&&
             Tab5Protocol.Verify(Convert.FromBase64String(pairing.Key),"ASSETS|"+nonce+"|"+ids.GetString(),proof.GetString()))assets(ids.GetString()!);
