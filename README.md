@@ -102,9 +102,9 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 </tbody>
 </table>
 
-<sub>以上为当前原生界面与固定演示数据；小屏画面来自电脑端镜像。<a href="docs/FEATURES.zh.md">完整功能图鉴</a></sub>
+<sub>以上为原生界面示例与固定演示数据；电脑端管理窗口沿用历史截图，0.6.46 设置布局有所优化；小屏画面来自电脑端镜像。<a href="docs/FEATURES.zh.md">完整功能图鉴</a></sub>
 
-[Mac 原生界面图集](docs/FEATURES.zh.md#mac-native)：新增 0.6.15 授权引导，管理窗口保留标注来源的历史截图，均采用原生控件及隔离演示数据。
+[Mac 原生界面图集](docs/FEATURES.zh.md#mac-native)：包含 0.6.15 授权引导示例，管理窗口保留标注来源的历史截图，均采用原生控件及隔离演示数据。
 
 <details>
 <summary><strong>查看 TAB5 特色：双客户端对话、Codex 直达与日历</strong></summary>
@@ -197,7 +197,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 2. **添加自己的设备。** 准备 USB 数据线，按[首次安装图文](docs/FIRST-INSTALL.zh.md)完成首次刷机、添加和配对；已经安装 AI-bot 的设备可直接验证并添加。
 3. **选择想看的内容。** 配置账号、日常信息和轮播页面；TAB5 艺术屏保需先导入对应图库，图片同步时保持电脑与桥接运行。
 
-Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查看版本和更新说明。选中项目，点「一键升级」下载并校验。更新桥接时，点「安装并重启」继续，或点「稍后」留待下次安装。图库按需单独下载与导入。[完整更新步骤](docs/UPDATES.md)
+Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查看版本和更新说明。选中项目，点「一键升级」下载并校验。更新桥接时，Windows 点「立即安装」，Mac 点「安装并重启」继续，或点「稍后」留待下次安装。图库按需单独下载与导入。[完整更新步骤](docs/UPDATES.md)
 
 [首次添加设备短片](docs/ONBOARDING_VIDEO.md)：Windows 接入入口与 Mac USB 配对路径。
 
@@ -205,7 +205,7 @@ Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查
 
 **源码：** [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
 
-- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **数据与隐私：** [数据来源](docs/DATA_SOURCES.md) · [额度趋势统计边界](docs/QUOTA_TRENDS.md)。活动统计提取本地状态与 Token 元数据，账户额度来自厂商接口，两者分开统计。
 - **开发与源码：** [开发说明](docs/DEVELOPMENT.md) · [协议](docs/PROTOCOL.md) · [TAB5 源码与构建](tab5/) · [组件独立版本](docs/COMPONENT-VERSIONS.md)
 - **素材与许可：** [来源记录](PROVENANCE.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [截图与作品署名](docs/SCREENSHOTS.md) · [可选桌宠动画包](docs/assets/pet/README.md)

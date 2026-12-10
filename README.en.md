@@ -102,9 +102,9 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 </tbody>
 </table>
 
-<sub>Current native interfaces with fixed demo data; the small display uses its computer mirror renderer. <a href="docs/FEATURES.zh.md">Complete feature gallery</a></sub>
+<sub>Native interface examples with fixed demo data; desktop management captures predate the 0.6.46 layout improvements. The small display uses its computer mirror renderer. <a href="docs/FEATURES.zh.md">Complete feature gallery</a></sub>
 
-[Native Mac gallery](docs/FEATURES.zh.md#mac-native): new 0.6.15 authorization guides plus management-window captures retaining their historical provenance, all using native controls and isolated demo data.
+[Native Mac gallery](docs/FEATURES.zh.md#mac-native): 0.6.15 authorization guide examples plus management-window captures retaining their historical provenance, all using native controls and isolated demo data.
 
 <details>
 <summary><strong>Explore TAB5 highlights: shared dialogue, Codex Direct and calendars</strong></summary>
@@ -197,13 +197,13 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 2. **Add your device.** Use a USB data cable and follow the [English quick start](docs/QUICKSTART.en.md) for initial flashing, registration and pairing. Devices already running AI-bot can be verified and added directly.
 3. **Choose what to display.** Configure accounts, everyday information and cycling pages. Import a collection before using its TAB5 art screensaver; keep the computer and bridge running during initial synchronization. Completed TF libraries remain available offline.
 
-On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware to see versions and release notes. Select an item and click One-Click Update to download and verify the package. For a bridge update, choose Install and restart or Later. Enable automatic checks for new-version notifications. Download and import artwork collections separately as needed. [Full update steps](docs/UPDATES.md)
+On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware to see versions and release notes. Select an item and click One-Click Update to download and verify the package. For a bridge update, choose Install now on Windows or Install and restart on Mac, or choose Later. Enable automatic checks for new-version notifications. Download and import artwork collections separately as needed. [Full update steps](docs/UPDATES.md)
 
 ## Further reading
 
 **Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.52) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 source and builds](tab5/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)
