@@ -162,8 +162,8 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.45 | [下载 · 30 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-bridge-v0.6.45-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
-| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.45 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-bridge-v0.6.45-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.46 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
+| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.46 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
 | ESP8266 小屏 · 首刷／升级通用 | 0.5.9 | [下载 · 386 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip.sha256) |
 | TAB5 · 出厂系统首次安装 | 0.2.329-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
 | TAB5 · 已有 AI-bot 升级 | 0.2.329-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
