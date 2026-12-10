@@ -80,6 +80,7 @@ internal static class InstallerCompletion
         timing("task_started");
         var timer = Stopwatch.StartNew();
         Process? child = null;
+        bool readyEventObserved = false;
         try
         {
             while (timer.Elapsed < TimeSpan.FromSeconds(45))
@@ -92,8 +93,18 @@ internal static class InstallerCompletion
                         if (process.Id == Environment.ProcessId || process.StartTime.ToUniversalTime() < began.AddSeconds(-1) ||
                             !BridgeInstallation.IsMachineExecutable(process.MainModule?.FileName) || BridgeElevation.ProcessSid(process) != BridgeElevation.Owner)
                             continue;
-                        if (child is null) { child = process; keep = true; }
+                        if (child is null)
+                        {
+                            child = process;
+                            keep = true;
+                            timing("tray_process_observed");
+                        }
                         using var ready = EventWaitHandle.OpenExisting(ReadyName(process));
+                        if (!readyEventObserved)
+                        {
+                            readyEventObserved = true;
+                            timing("tray_ready_event_opened");
+                        }
                         if (ready.WaitOne(0))
                         {
                             timing("tray_ready_observed");
