@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.46 - 2026-12-10
+
+### Windows and Apple Silicon Mac
+
+- Improve bilingual settings layouts, use available window space more effectively, and simplify scrolling in display settings and common tasks. Refine device-center cards, computer controls and the initial artwork browser layout.
+- Clarify installed and available versions and offline firmware status.
+
+### Windows
+
+- Keep controls, selection, focus and scroll position stable while service status refreshes. Improve status colors, warning visibility and reconnect feedback.
+- Improve narrow-window display lists and microphone permission dialogs.
+
+### Apple Silicon Mac
+
+- Complete bilingual TAB5 carousel and empty update-note labels, and correct initial service status header alignment.
+
 ## 0.6.45 - 2026-12-10
 
 ### Windows and Apple Silicon Mac
