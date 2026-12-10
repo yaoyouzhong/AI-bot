@@ -102,7 +102,7 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 </tbody>
 </table>
 
-<sub>以上为原生界面示例与固定演示数据；电脑端管理窗口沿用历史截图，0.6.46 设置布局有所优化；小屏画面来自电脑端镜像。<a href="docs/FEATURES.zh.md">完整功能图鉴</a></sub>
+<sub>以上为原生界面示例与固定演示数据；电脑端管理窗口保留原生历史截图，Windows 0.6.47 的桥接设置新布局见完整功能图鉴；小屏画面来自电脑端镜像。<a href="docs/FEATURES.zh.md">完整功能图鉴</a></sub>
 
 [Mac 原生界面图集](docs/FEATURES.zh.md#mac-native)：包含 0.6.15 授权引导示例，管理窗口保留标注来源的历史截图，均采用原生控件及隔离演示数据。
 
@@ -141,6 +141,18 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 ## 最新更新
 
+<!-- latest-product:start -->
+
+**v1.0.56** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56)
+
+当前公开版本：Windows 0.6.47 · Mac 0.6.46 · TAB5 0.2.329-ui · ESP8266 0.5.9
+
+- **Windows 桥接 0.6.47 · 优化**：优化「设备中心 → 桥接设置」布局，界面语言与开机启动同一行，七张功能卡片排列清晰，改善窄窗口和高缩放下的显示效果。
+
+<!-- latest-product:end -->
+
+本次同时缩短 Windows 覆盖升级的等待时间，加快升级后托盘程序重新启动；Mac、固件与图库保持原正式版本，无需重复更新。
+
 **v1.0.55 · Windows / Mac 桥接 0.6.46**　优化双端中英文设置界面、设备中心、电脑控制、显示设置、常用任务及作品浏览布局；修复服务状态刷新时选择、焦点和滚动位置丢失及 Mac 表头偏移。本次固件及图库沿用原正式版本，无需刷机。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55)
 
 **v1.0.54 · Windows / Mac 桥接 0.6.45、TAB5 329**　修复 Windows 覆盖升级失败及双端离线固件更新误报；TAB5 无损优化字库、动画和提示音，增加 OTA 升级空间。[更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.54)
@@ -168,7 +180,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.46 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.47 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/AI-bot-bridge-v0.6.47-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/SHA256SUMS.txt) |
 | Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.46 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
 | ESP8266 小屏 · 首刷／升级通用 | 0.5.9 | [下载 · 386 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip.sha256) |
 | TAB5 · 出厂系统首次安装 | 0.2.329-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
@@ -188,12 +200,12 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 [图库下载与导入](docs/GALLERY-PACKS.md)
 
-- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。图库 2026.3 随 v1.0.52 发布，当前桥接均为 0.6.46，TAB5 为 329，ESP8266 为 0.5.9。更新图库无需刷机。
+- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。图库 2026.3 随 v1.0.52 发布，当前 Windows 桥接为 0.6.47、Mac 桥接为 0.6.46，TAB5 为 329，ESP8266 为 0.5.9。更新图库无需刷机。
 - **图库版本选择**：同一类别选择标准版或高清完整版即可。高清版含对应标准图和导读，无需重复安装；电脑可浏览高清原作，TAB5 使用适配展示图。点击上表高清版的大小链接，按说明下载、合并后导入；普通版与高清版均可从上表选择。
 
 ## 安装与后续更新
 
-1. **安装并打开电脑端。** Windows 用户从托盘右键进入「设备中心」。已有用户退出桥接后覆盖安装到原位置。
+1. **安装并打开电脑端。** Windows 用户从托盘右键进入「设备中心」。Windows 覆盖安装会正常退出并重启托盘程序；Mac 用户替换应用前先退出桥接。
 2. **添加自己的设备。** 准备 USB 数据线，按[首次安装图文](docs/FIRST-INSTALL.zh.md)完成首次刷机、添加和配对；已经安装 AI-bot 的设备可直接验证并添加。
 3. **选择想看的内容。** 配置账号、日常信息和轮播页面；TAB5 艺术屏保需先导入对应图库，图片同步时保持电脑与桥接运行。
 
@@ -205,7 +217,7 @@ Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查
 
 **源码：** [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
 
-- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **数据与隐私：** [数据来源](docs/DATA_SOURCES.md) · [额度趋势统计边界](docs/QUOTA_TRENDS.md)。活动统计提取本地状态与 Token 元数据，账户额度来自厂商接口，两者分开统计。
 - **开发与源码：** [开发说明](docs/DEVELOPMENT.md) · [协议](docs/PROTOCOL.md) · [TAB5 源码与构建](tab5/) · [组件独立版本](docs/COMPONENT-VERSIONS.md)
 - **素材与许可：** [来源记录](PROVENANCE.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [截图与作品署名](docs/SCREENSHOTS.md) · [可选桌宠动画包](docs/assets/pet/README.md)

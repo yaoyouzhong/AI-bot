@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.46",
-      "tag": "v1.0.55",
-      "file": "AI-bot-bridge-v0.6.46-windows-x64-setup.exe",
-      "size": 32624624,
-      "sha256": "40ceb607ed4d908a886e6b956f880404045df4f95fac6dd2c2eae0714d40546e"
+      "version": "0.6.47",
+      "tag": "v1.0.56",
+      "file": "AI-bot-bridge-v0.6.47-windows-x64-setup.exe",
+      "size": 32761341,
+      "sha256": "febf0020e0c667e356f08ab101b940b4ed2be32830f64910865544699bf5937d"
     },
     "macos": {
       "version": "0.6.46",

@@ -330,13 +330,15 @@ Windows 右键托盘打开菜单：**设备中心**是统一入口，**设备预
 | --- | --- |
 | **我的设备** | 添加 ESP8266 / TAB5，查看连接和固件版本；选择设备后进入该设备的设置。每种型号最多一台。 |
 | **账号数据** | 模型账号、天气定位、自选股票、额度历史；公共数据源在电脑上配置，各设备按各自的数据设置使用。 |
-| **桥接设置** | 开机启动、服务状态、软件固件、配置迁移、提醒管理、关于应用。 |
+| **桥接设置** | 界面语言（左）与开机启动（右）同一行；七张功能卡片提供麦克风权限、软件固件、服务状态、配置迁移、提醒管理、运行监控及关于应用。 |
 
 <details>
 <summary>查看账号数据与桥接设置页面</summary>
 
 <p><a href="assets/screens/device-center-accounts.png"><img src="assets/screens/device-center-accounts.png" width="720" alt="账号数据"></a></p>
-<p><a href="assets/screens/device-center-bridge.png"><img src="assets/screens/device-center-bridge.png" width="720" alt="桥接设置"></a></p>
+<p><a href="assets/screens/device-center-bridge.png"><img src="assets/screens/device-center-bridge.png" width="720" alt="Windows 0.6.47 桥接设置：语言在左、开机启动在右、七张功能卡片"></a></p>
+<p><a href="assets/screens/device-center-bridge-en.png"><img src="assets/screens/device-center-bridge-en.png" width="720" alt="Windows 0.6.47 Bridge Settings: language on the left, startup on the right, seven action cards"></a></p>
+<p>Windows 0.6.47 原生隔离截图，使用演示数据。/ Native isolated Windows 0.6.47 captures using demonstration data.</p>
 
 </details>
 
