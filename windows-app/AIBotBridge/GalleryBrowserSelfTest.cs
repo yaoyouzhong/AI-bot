@@ -71,7 +71,14 @@ internal static class GalleryBrowserSelfTest
                 using var detect=new System.Windows.Forms.Timer{Interval=25};
                 detect.Tick+=async(_,_)=>{
                     var browser=Application.OpenForms.OfType<GalleryBrowserForm>().FirstOrDefault();if(browser is null)return;detect.Stop();entered=true;
-                    try{browser.Location=new(-30000,-30000);browser.ShowInTaskbar=false;await Interact(browser);}
+                    try{
+                        var area=Screen.FromPoint(Cursor.Position).WorkingArea;
+                        int horizontalChrome=browser.Width-browser.ClientSize.Width,verticalChrome=browser.Height-browser.ClientSize.Height;
+                        Check(browser.Width<=area.Width&&browser.Height<=area.Height,"First browser window exceeds monitor work area");
+                        Check(browser.ClientSize.Width>=Math.Min(browser.LogicalToDeviceUnits(1320),area.Width-32-horizontalChrome)-2&&
+                            browser.ClientSize.Height>=Math.Min(browser.LogicalToDeviceUnits(880),area.Height-32-verticalChrome)-2,"First browser did not use its roomier default/work area");
+                        browser.Location=new(-30000,-30000);browser.ShowInTaskbar=false;await Interact(browser);
+                    }
                     catch(Exception ex){failure=ex;}finally{browser.Close();}
                 };
                 detect.Start();((Button)manager.Controls.Find("gallery-browse",true).Single()).PerformClick();Check(entered,"Gallery manager browse entry did not open browser");

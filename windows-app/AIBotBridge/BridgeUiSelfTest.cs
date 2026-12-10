@@ -48,8 +48,10 @@ internal static class BridgeUiSelfTest
         async Task StatusRefreshAsync()
         {
             int captures=0,actions=0;var gate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var view=new BridgeStatusView([new("Device A","在线","USB","v1","a",true),new("Device B","在线","Wi-Fi","v2","b",true)],
-                Enumerable.Range(0,12).Select(i=>new BridgeDataStatus("Source "+i,"数据可用","10-08 14:23:21")).ToArray(),2,null);
+            var health=new ConnectionObservation(DateTimeOffset.Now,null,"",0,0);
+            var view=new BridgeStatusView([new("Device A","在线","USB","v1","a",true,health,HostWriteOnly:true,Advice:ConnectionAdvice.Healthy),
+                    new("Device B","在线","Wi-Fi","v2","b",true,health,Advice:ConnectionAdvice.Healthy)],
+                Enumerable.Range(0,12).Select(i=>new BridgeDataStatus("Source "+i,i==10?"旧缓存":i==11?"暂无数据":"数据可用","10-08 14:23:21")).ToArray(),2,null);
             using var form=new BridgeStatusForm(()=>{captures++;return view;},async _=>{actions++;await gate.Task;},_=>actions++);
             Show(form);form.Size=form.MinimumSize;Application.DoEvents();
             var reconnect=(Button)form.Controls.Find("status-reconnect",true).Single();
@@ -57,6 +59,22 @@ internal static class BridgeUiSelfTest
             var viewport=(Panel)form.Controls.Find("status-viewport",true).Single();
             var devices=(DataGridView)form.Controls.Find("status-devices",true).Single();
             var data=(DataGridView)form.Controls.Find("status-data",true).Single();
+            devices.CurrentCell=devices[0,1];viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);form.ActiveControl=export;Application.DoEvents();
+            foreach(var grid in new[]{devices,data})foreach(DataGridViewRow row in grid.Rows) {
+                var cell=row.Cells[1];Check(cell.Style.ForeColor==cell.Style.SelectionForeColor,"Status colour changed with row selection");
+            }
+            Check(devices[1,0].Style.ForeColor==data[1,0].Style.ForeColor&&data[1,10].Style.ForeColor!=data[1,0].Style.ForeColor&&data[1,11].Style.ForeColor!=data[1,0].Style.ForeColor,"Status categories lost semantic colour");
+            var updated=form.Controls.Find("status-updated",true).Single();
+            var note=form.Controls.Find("status-health",true).Single();
+            string language=UiText.Language;
+            try {
+                foreach(string locale in new[]{"zh-CN","en"}){
+                    UiText.Apply(locale);
+                    Check(updated.Text.Contains(UiText.Format("service_status.times_communication","00:00:00",health.LastCommunication!.Value.ToString("HH:mm:ss")).Split(" · ")[1])&&
+                        note.Text==UiText.Format("service_status.counts",0,0)+" · "+UiText.Get("service_status.healthy_short")&&!note.Text.Contains('\n'),"Compact normal status receipt is incomplete");
+                }
+            }finally{UiText.Apply(language);}
+            devices.CurrentCell=devices[0,0];Check(updated.Text.Contains(UiText.Get("service_status.times_sent").Split("{1}")[0].Split("{0}")[1]),"Write-only connection lost last-sent wording");
             devices.CurrentCell=devices[0,1];viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);form.ActiveControl=export;Application.DoEvents();
             var pos=viewport.AutoScrollPosition;var bounds=export.Bounds;var handle=export.Handle;
             int first=data.FirstDisplayedScrollingRowIndex;int changes=0;
@@ -77,6 +95,8 @@ internal static class BridgeUiSelfTest
             Check(reconnect.Enabled&&actions==1,"Reconnect did not recover after completion");
             view=view with{Devices=view.Devices.Select(row=>row.Id=="b"?row with{Enabled=false}:row).ToArray(),Enabled=1};
             form.RefreshStatus();Check(!reconnect.Enabled,"Actual selected device availability did not refresh");
+            view=view with{Devices=view.Devices.Select(row=>row.Id=="b"?row with{Health=health with{LastDisconnected=DateTimeOffset.Now,Reason="Fixture failure"},Advice="保留异常处理建议。"}:row).ToArray()};
+            form.RefreshStatus();Check(note.Text.Contains("Fixture failure")&&note.Text.Contains("保留异常处理建议。"),"Compact receipt hid disconnect reason or advice");
             form.Close();Console.WriteLine("STATUS_REFRESH_STABLE_OK timer2 changed row focus scroll controls pending action and availability");
         }
 

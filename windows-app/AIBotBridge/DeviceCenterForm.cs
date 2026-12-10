@@ -39,11 +39,11 @@ internal sealed class DeviceCenterForm : Form
     private RegisteredDevice? Selected=>_list.SelectedItem as RegisteredDevice;
     private TabPage PageKey(string key,string name) => UiTextBind(Page(UiText.Get(key),name),key);
     private static T UiTextBind<T>(T control,string key) where T:Control { UiText.Bind(control,c=>c.Text=UiText.Get(key));return control; }
-    private void HeadingKey(Control parent,string key,float size=14) { var label=new Label{AutoSize=true,Font=new Font(Font.FontFamily,size,FontStyle.Bold),Margin=new Padding(0,4,0,10)};parent.Controls.Add(UiTextBind(label,key)); }
+    private void HeadingKey(Control parent,string key,float size=14,Padding? margin=null) { var label=new Label{AutoSize=true,Font=new Font(Font.FontFamily,size,FontStyle.Bold),Margin=margin??new Padding(0,4,0,10)};parent.Controls.Add(UiTextBind(label,key)); }
     private static void NoteKey(Control parent,string key) { parent.Controls.Add(UiTextBind(new Label{AutoSize=true,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,12)},key)); }
     internal static Button ButtonKey(string key,Action click,bool primary=false) => UiTextBind(Button(UiText.Get(key),click,primary),key);
-    private static DeviceActionButton CardKeys(TableLayoutPanel grid,string title,string detail,Action action) {
-        var card=Card(grid,UiText.Get(title),UiText.Get(detail),action);
+    private static DeviceActionButton CardKeys(TableLayoutPanel grid,string title,string detail,Action action,bool compactVertical=false) {
+        var card=Card(grid,UiText.Get(title),UiText.Get(detail),action,compactVertical);
         UiText.Bind(card,c=>{c.Text=UiText.Get(title);c.AccessibleName=c.Text;c.SetDescription(UiText.Get(detail));c.Parent?.PerformLayout();});return card;
     }
 
@@ -164,18 +164,18 @@ internal sealed class DeviceCenterForm : Form
         CardKeys(accounts,"desktop.weather_location","desktop.city_location_and_weather_source",()=>_common("weather-settings"));
         CardKeys(accounts,"desktop.watchlist","desktop.manage_stocks_you_follow",()=>_common("stocks-settings"));
         CardKeys(accounts,"desktop.quota_history","desktop.view_codex_quota_history",()=>_common("quota-trend"));
-        _bridge.Controls.Remove(_startup);Clear(_bridge);HeadingKey(_bridge,"nav.bridge_settings",17);
+        _bridge.Controls.Remove(_startup);Clear(_bridge);HeadingKey(_bridge,"nav.bridge_settings",17,new Padding(0,0,0,4));
         _startup.RefreshState();_bridge.Controls.Add(_startup);
         _bridge.Controls.Add(new UiLanguageControl());
         var bridge=ActionGrid(_bridge,wrapDetails:true);
-        CardKeys(bridge,"desktop.microphone_permission","desktop.check_and_repair_voice_permissions",()=>_common("microphone-permission"));
-        _updateCard=Card(bridge,UiText.Get("desktop.software_and_firmware"),UpdateDescription,()=>_common("updates"));
+        CardKeys(bridge,"desktop.microphone_permission","desktop.check_and_repair_voice_permissions",()=>_common("microphone-permission"),compactVertical:true);
+        _updateCard=Card(bridge,UiText.Get("desktop.software_and_firmware"),UpdateDescription,()=>_common("updates"),compactVertical:true);
         _updateCard.SetUpgradeAvailable(_availableUpdates>0);
-        CardKeys(bridge,"desktop.service_status","desktop.connections_and_data_updates",()=>_common("status"));
-        CardKeys(bridge,"desktop.configuration_backup","desktop.back_up_preview_and_restore_selected_settings",()=>_common("configuration-backup"));
-        CardKeys(bridge,"desktop.notifications","desktop.quiet_hours_and_notification_history",()=>_common("notifications"));
-        CardKeys(bridge,"desktop.runtime_monitoring","desktop.vpn_pac_and_computer_performance",()=>_common("runtime-health"));
-        CardKeys(bridge,"desktop.about","desktop.version_licenses_and_project_information",()=>_common("about"));
+        CardKeys(bridge,"desktop.service_status","desktop.connections_and_data_updates",()=>_common("status"),compactVertical:true);
+        CardKeys(bridge,"desktop.configuration_backup","desktop.back_up_preview_and_restore_selected_settings",()=>_common("configuration-backup"),compactVertical:true);
+        CardKeys(bridge,"desktop.notifications","desktop.quiet_hours_and_notification_history",()=>_common("notifications"),compactVertical:true);
+        CardKeys(bridge,"desktop.runtime_monitoring","desktop.vpn_pac_and_computer_performance",()=>_common("runtime-health"),compactVertical:true);
+        CardKeys(bridge,"desktop.about","desktop.version_licenses_and_project_information",()=>_common("about"),compactVertical:true);
     }
     private async Task Change(RegisteredDevice d,bool remove) {
         if(remove&&MessageBox.Show(this,UiText.Format("devices.remove_confirm",d.Name),UiText.Get("devices.remove_title"),MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return;
@@ -278,7 +278,7 @@ internal sealed class DeviceCenterForm : Form
                 int minimum=cards.Max(c=>c.PreferredCardWidth)+gap;
                 int columns=cards.Length>=6&&grid.ClientSize.Width>=minimum*3?3:2;
                 var plan=wrapDetails?MeasureCardGrid(cards,grid.ClientSize.Width):null;
-                if(plan is not null)columns=plan.Columns;
+                if(plan is not null){columns=plan.Columns;gap=plan.Gap;}
                 grid.ColumnCount=columns+(compact?1:0);grid.RowCount=(cards.Length+columns-1)/columns;
                 grid.ColumnStyles.Clear();grid.RowStyles.Clear();
                 int compactWidth=Math.Min(grid.ClientSize.Width/columns,minimum+grid.Font.Height*2);
@@ -318,16 +318,20 @@ internal sealed class DeviceCenterForm : Form
     }
     private static CardGridPlan MeasureCardGrid(DeviceActionButton[] cards,int width) {
         if(cards.Length==0)return new(1,0,[]);
-        int gap=Math.Max(6,cards[0].Font.Height/3);
+        int gap=cards[0].CompactVertical?Math.Max(6,cards[0].Font.Height/5):Math.Max(6,cards[0].Font.Height/3);
         int CardWidth(int count)=>Math.Max(1,width/count-(count>1?gap:0));
         int[] Rows(int count)=>Enumerable.Range(0,(cards.Length+count-1)/count).Select(row=>cards.Skip(row*count).Take(count).Max(c=>c.PreferredHeightForWidth(CardWidth(count)))).ToArray();
-        return Enumerable.Range(1,Math.Min(3,cards.Length))
+        var candidates=Enumerable.Range(1,Math.Min(3,cards.Length))
             .Where(n=>n==1||cards.All(c=>c.PreferredTitleWidth<=CardWidth(n)&&c.DescriptionHeight(CardWidth(n))<=Math.Max(c.Font.Height,TextRenderer.MeasureText("Ag",c.Font).Height)*2))
-            .Select(n=>new CardGridPlan(n,gap,Rows(n))).OrderBy(p=>p.Height).ThenByDescending(p=>p.Columns).First();
+            .Select(n=>new CardGridPlan(n,gap,Rows(n))).ToArray();
+        // Bridge settings prefer a readable single-line description at two or
+        // three columns. At genuinely narrow widths retain the wrapped fallback.
+        var singleLine=cards[0].CompactVertical?candidates.Where(p=>p.Columns>=2&&cards.All(c=>c.DescriptionFitsOneLine(CardWidth(p.Columns)))).ToArray():[];
+        return (singleLine.Length>0?singleLine:candidates).OrderBy(p=>p.Height).ThenByDescending(p=>p.Columns).First();
     }
-    private static DeviceActionButton Card(TableLayoutPanel grid,string title,string description,Action action) {
+    private static DeviceActionButton Card(TableLayoutPanel grid,string title,string description,Action action,bool compactVertical=false) {
         int index=grid.Controls.Count;
-        var card=new DeviceActionButton(title,description){Dock=DockStyle.Fill,TabIndex=index,WrapDescription=grid.Tag is Func<int,int>};
+        var card=new DeviceActionButton(title,description){Dock=DockStyle.Fill,TabIndex=index,WrapDescription=grid.Tag is Func<int,int>,CompactVertical=compactVertical};
         card.Click+=(_,_)=>action();grid.Controls.Add(card);return card;
     }
     internal static FlowLayoutPanel Row()=>new(){AutoSize=true,WrapContents=true,Margin=new Padding(0,4,0,8)};

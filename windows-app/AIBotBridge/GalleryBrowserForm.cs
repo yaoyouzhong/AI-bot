@@ -35,7 +35,7 @@ internal sealed class GalleryBrowserForm : Form
 
     internal GalleryBrowserForm(Tab5Gallery? gallery=null,DateOnly? today=null,GalleryDesktopImages? desktop=null) {
         _gallery=gallery??new();_desktop=desktop??new();UiText.SetText(this,"window.title",UiText.Message("gallery.browser"));Font=SettingsWindow.BodyFont();
-        AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(1160,780);MinimumSize=new(960,680);
+        AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(1320,880);MinimumSize=new(960,680);
         _date.Value=(today??DateOnly.FromDateTime(DateTime.Today)).ToDateTime(TimeOnly.MinValue);
         UiText.Options(_category,"gallery.painting","gallery.calligraphy");UiText.FitOptions(_category,136);UiText.BindPlaceholder(_search,"gallery.query");_category.SelectedIndex=1;
         var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new(20),ColumnCount=1,RowCount=3};Controls.Add(root);

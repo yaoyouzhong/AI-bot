@@ -12,20 +12,37 @@ internal sealed class StartupSettingControl : TableLayoutPanel
 
     internal StartupSettingControl(Func<bool> read,Func<bool,Task> change)
     {
-        _read=read;_change=change;Name="startup-setting";AutoSize=true;ColumnCount=2;RowCount=3;Font=new Font("Microsoft YaHei UI",9F);
-        Padding=new Padding(16);Margin=new Padding(0,8,0,0);BackColor=Color.FromArgb(247,249,252);
-        ColumnStyles.Add(new(SizeType.Percent,100));ColumnStyles.Add(new(SizeType.AutoSize));
+        _read=read;_change=change;Name="startup-setting";AutoSize=true;ColumnCount=3;RowCount=3;Font=new Font("Microsoft YaHei UI",9F);
+        Padding=new Padding(16,6,16,6);Margin=new Padding(0,4,0,0);BackColor=Color.FromArgb(247,249,252);
+        ColumnStyles.Add(new(SizeType.AutoSize));ColumnStyles.Add(new(SizeType.Percent,100));ColumnStyles.Add(new(SizeType.AutoSize));
         for(int i=0;i<3;i++)RowStyles.Add(new(SizeType.AutoSize));
-        var title=new Label{Text=UiText.Get("desktop.launch_at_login"),AutoSize=true,Margin=Padding.Empty};
+        var title=new Label{Text=UiText.Get("desktop.launch_at_login"),AutoSize=true,Anchor=AnchorStyles.Left,Margin=Padding.Empty};
         title.Font=new Font(title.Font,FontStyle.Bold);
-        Controls.Add(title,0,0);Controls.Add(_state,1,0);
+        Controls.Add(title,0,0);Controls.Add(_state,2,0);
         UiText.Bind(title,label=>label.Text=UiText.Get("desktop.launch_at_login"));
         UiText.Bind(_toggle,toggle=>toggle.Text=UiText.Get("desktop.run_ai_bot_when_you_sign_in_to_windows"));
-        Controls.Add(_toggle,0,1);SetColumnSpan(_toggle,2);
-        Controls.Add(_feedback,0,2);SetColumnSpan(_feedback,2);
-        SizeChanged+=(_,_)=>{int width=Math.Max(1,ClientSize.Width-Padding.Horizontal);if(_feedback.MaximumSize.Width!=width)_feedback.MaximumSize=new(width,0);};
+        Controls.Add(_toggle,0,1);SetColumnSpan(_toggle,3);
+        Controls.Add(_feedback,0,2);SetColumnSpan(_feedback,3);
+        bool arranging=false;
+        void Fit(){
+            if(arranging||ClientSize.Width<=Padding.Horizontal)return;
+            arranging=true;SuspendLayout();
+            try{
+                int width=ClientSize.Width-Padding.Horizontal;
+                int gap=Math.Max(4,Font.Height/2);
+                bool inline=title.GetPreferredSize(Size.Empty).Width+_state.GetPreferredSize(Size.Empty).Width+_state.Margin.Horizontal+
+                    _toggle.GetPreferredSize(Size.Empty).Width+gap*2<=width;
+                if(inline&&GetRow(_toggle)!=0){SetColumnSpan(_toggle,1);SetCellPosition(_toggle,new(1,0));}
+                if(!inline&&GetRow(_toggle)==0){SetCellPosition(_toggle,new(0,1));SetColumnSpan(_toggle,3);}
+                var margin=inline?new Padding(gap,0,gap,0):new Padding(0,Math.Max(2,gap/2),0,0);
+                if(_toggle.Margin!=margin)_toggle.Margin=margin;
+                if(_feedback.MaximumSize.Width!=width)_feedback.MaximumSize=new(width,0);
+            }finally{ResumeLayout(true);arranging=false;}
+        }
+        _toggle.Anchor=AnchorStyles.Left;
+        SizeChanged+=(_,_)=>Fit();FontChanged+=(_,_)=>Fit();title.TextChanged+=(_,_)=>Fit();_toggle.TextChanged+=(_,_)=>Fit();_state.TextChanged+=(_,_)=>Fit();
         _toggle.Click+=async(_,_)=>await ChangeAsync();RefreshState();
-        UiText.Bind(this,control=>{if(!control._busy)control.RefreshState();});
+        UiText.Bind(this,control=>{if(!control._busy)control.RefreshState();Fit();});
     }
 
     internal void RefreshState()

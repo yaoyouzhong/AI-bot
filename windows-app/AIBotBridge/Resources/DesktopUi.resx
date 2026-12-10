@@ -4985,6 +4985,9 @@ PAC 路由：{2}</value>
   <data xml:space="preserve" name="service_status.connection_error">
     <value>连接异常：{0}</value>
   </data>
+  <data xml:space="preserve" name="service_status.counts">
+    <value>恢复 {0} · 重连 {1}</value>
+  </data>
   <data xml:space="preserve" name="service_status.data">
     <value>数据更新</value>
   </data>
@@ -5009,6 +5012,9 @@ PAC 路由：{2}</value>
   </data>
   <data xml:space="preserve" name="service_status.firmware">
     <value>固件</value>
+  </data>
+  <data xml:space="preserve" name="service_status.healthy_short">
+    <value>通信正常</value>
   </data>
   <data xml:space="preserve" name="service_status.last_update">
     <value>最近成功更新</value>
@@ -5042,6 +5048,12 @@ PAC 路由：{2}</value>
   </data>
   <data xml:space="preserve" name="service_status.summary">
     <value>已启用 {0} / {1} 台</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_communication">
+    <value>刷新 {0} · 最近通信 {1}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_sent">
+    <value>刷新 {0} · 最近发送 {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.title">
     <value>服务状态</value>
@@ -6399,7 +6411,7 @@ ESP32-P4 镜像结构和内置校验通过。
     <value>已是最新版本</value>
   </data>
   <data xml:space="preserve" name="updates.current_status">
-    <value>已是最新</value>
+    <value>已是最新版本</value>
   </data>
   <data xml:space="preserve" name="updates.development">
     <value>开发版</value>

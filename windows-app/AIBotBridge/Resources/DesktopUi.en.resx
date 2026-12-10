@@ -4985,6 +4985,9 @@ Disk: {4}</value>
   <data xml:space="preserve" name="service_status.connection_error">
     <value>Connection issue: {0}</value>
   </data>
+  <data xml:space="preserve" name="service_status.counts">
+    <value>Recoveries {0} · Reconnects {1}</value>
+  </data>
   <data xml:space="preserve" name="service_status.data">
     <value>Data updates</value>
   </data>
@@ -5009,6 +5012,9 @@ Disconnected {0} · {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.firmware">
     <value>Firmware</value>
+  </data>
+  <data xml:space="preserve" name="service_status.healthy_short">
+    <value>Connection healthy</value>
   </data>
   <data xml:space="preserve" name="service_status.last_update">
     <value>Last successful update</value>
@@ -5042,6 +5048,12 @@ Disconnected {0} · {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.summary">
     <value>Enabled {0} / {1} devices</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_communication">
+    <value>Refreshed {0} · Last communication {1}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_sent">
+    <value>Refreshed {0} · Last sent {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.title">
     <value>Service status</value>

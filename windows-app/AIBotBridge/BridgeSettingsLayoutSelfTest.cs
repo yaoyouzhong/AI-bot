@@ -144,6 +144,12 @@ internal static class BridgeSettingsLayoutSelfTest
                 Check(ReferenceEquals(startup,form.Controls.Find("startup-setting",true).Single()),"Language switch replaced the field startup control");
                 UiText.Apply(language);await Settle();Capture("english-return-idle");CheckIdleCards("English return");
             }
+            await ResizeClient(new(1034,628));Capture("1034x628-client-idle");CheckIdleCards("1034x628 client "+language);
+            geometry.MaximumOuter=new Size(1034,628);geometry.Resize(geometry.MaximumOuter);await Settle();
+            Check(form.Size==new Size(1034,628),"Screenshot-sized outer window was not reached");
+            Capture("1034x628-outer-idle");CheckIdleCards("1034x628 outer "+language);
+            form.SetAvailableUpdates(2);await Settle();Capture("1034x628-outer-update-count");CheckIdleCards("1034x628 outer updates "+language);
+            form.SetAvailableUpdates(0);await Settle();
             await ResizeClient(new(820,500));await Settle();Capture("small-idle");
             CheckIdleCards("Small "+language,requireAllVisible:false);
             await ResizeClient(new(1180,660));await Settle();
@@ -168,6 +174,9 @@ internal static class BridgeSettingsLayoutSelfTest
                 Check(!viewport.HorizontalScroll.Visible,state+" idle field requires horizontal scrolling");
                 if(nativeFieldChecksRun&&requireAllVisible) {
                     Check(cards.All(card=>VisibleIn(viewport,card)),state+" native168 field hides a settings card");
+                    var languageControl=form.Controls.Find("ui-language",true).Single();
+                    Check(VisibleIn(viewport,startup)&&VisibleIn(viewport,languageControl),state+" hides startup or interface language");
+                    Check(VisibleIn(startup,startup.Controls.Find("startup-toggle",true).Single())&&VisibleIn(languageControl,languageControl.Controls.Find("ui-language-choice",true).Single()),state+" clips an actual setting");
                     Check(!viewport.VerticalScroll.Visible,state+" native168 idle field requires vertical scrolling");
                 }
                 foreach(var card in cards){
@@ -182,8 +191,7 @@ internal static class BridgeSettingsLayoutSelfTest
                     Check(grid.Tag is Func<int,int> measure&&measure(1116)+276<=561,"Wrapped grid exceeds supplied native168 receipt height budget");
                 }
             }
-            static bool SingleLine(DeviceActionButton card)=>card.DescriptionHeight(card.Width)<=Math.Max(card.Font.Height,
-                TextRenderer.MeasureText(card.AccessibleDescription??"",card.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Height);
+            static bool SingleLine(DeviceActionButton card)=>card.DescriptionFitsOneLine(card.Width);
             async Task ResizeClient(Size target) {
                 var actual=NativeClientSize(form);var outer=new Size(target.Width+form.Width-actual.Width,target.Height+form.Height-actual.Height);
                 geometry.MaximumOuter=outer;geometry.Resize(outer);await Settle();

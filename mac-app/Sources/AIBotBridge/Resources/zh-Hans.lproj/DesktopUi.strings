@@ -1637,6 +1637,7 @@
 "runtime.window" = "AI-bot · 运行监控";
 "service_status.communication" = "最近通信 {0} · 本次恢复 {1} · 重连 {2}";
 "service_status.connection_error" = "连接异常：{0}";
+"service_status.counts" = "恢复 {0} · 重连 {1}";
 "service_status.data" = "数据更新";
 "service_status.device" = "设备";
 "service_status.devices" = "设备连接";
@@ -1645,6 +1646,7 @@
 "service_status.export_failed" = "导出失败：{0}";
 "service_status.exported" = "诊断包已保存。";
 "service_status.firmware" = "固件";
+"service_status.healthy_short" = "通信正常";
 "service_status.last_update" = "最近成功更新";
 "service_status.no_devices" = "尚未添加设备";
 "service_status.read_failed" = "状态读取失败：{0}";
@@ -1656,6 +1658,8 @@
 "service_status.source" = "数据来源";
 "service_status.state" = "状态";
 "service_status.summary" = "已启用 {0} / {1} 台";
+"service_status.times_communication" = "刷新 {0} · 最近通信 {1}";
+"service_status.times_sent" = "刷新 {0} · 最近发送 {1}";
 "service_status.title" = "服务状态";
 "service_status.transport" = "当前通道";
 "service_status.updated" = "更新于 {0}";
@@ -2097,7 +2101,7 @@
 "updates.connect_version" = "连接设备后查看";
 "updates.current" = "当前版本 / 安装";
 "updates.current_block" = "已是最新版本";
-"updates.current_status" = "已是最新";
+"updates.current_status" = "已是最新版本";
 "updates.development" = "开发版";
 "updates.disabled" = "设备未启用";
 "updates.disabled_status" = "未启用";

@@ -30,18 +30,18 @@ internal sealed class BridgeStatusForm : Form
 {
     private readonly Func<BridgeStatusView> _capture;
     private readonly Label _summary=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray};
-    private readonly Label _updated=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray};
+    private readonly Label _updated=new(){Name="status-updated",AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray,Margin=new Padding(0,3,0,2)};
     private readonly Label _error=new(){AutoSize=true,ForeColor=Color.Firebrick,Visible=false};
     private readonly DataGridView _devices=Grid();
     private readonly DataGridView _data=Grid();
     private readonly TableLayoutPanel _layout;
-    private readonly Label _health=new(){AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray};
+    private readonly Label _health=new(){Name="status-health",AutoSize=true,Dock=DockStyle.Fill,ForeColor=Color.DimGray,Margin=new Padding(0,0,0,3)};
     private readonly Button _reconnect=new(){Name="status-reconnect",Text="重新连接",AutoSize=true};
     private readonly Panel _viewport;
     private BridgeDeviceStatus[] _rows=[];
     private BridgeStatusView? _latest;
     private DateTime _latestRead;
-    private bool _busy,_fitting,_presenting;
+    private bool _busy,_fitting,_presenting,_readFailed;
     private readonly bool _canReconnect;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
     internal BridgeStatusForm(Func<BridgeStatusView> capture,Func<string,Task>? reconnect=null,Action<string>? export=null)
@@ -86,10 +86,9 @@ internal sealed class BridgeStatusForm : Form
     {
         Point scroll=_viewport.AutoScrollPosition;
         try{
-            _latest=_capture();_latestRead=DateTime.Now;PresentSnapshot(_latest);
+            _latest=_capture();_latestRead=DateTime.Now;_readFailed=false;PresentSnapshot(_latest);
             if(_latest.Error is null)ShowError("");else ShowError(UiText.Message("service_status.connection_error",_latest.Error));
-            SetLocalized(_updated,UiText.Message("service_status.updated",_latestRead.ToString("HH:mm:ss")));
-        }catch(Exception ex){ShowError(UiText.Message("service_status.read_failed",ex.Message));SetLocalized(_updated,UiText.Message("service_status.retry"));}
+        }catch(Exception ex){_readFailed=true;ShowError(UiText.Message("service_status.read_failed",ex.Message));UpdateHealth(_canReconnect);}
         finally{if(_viewport.AutoScrollPosition!=scroll)_viewport.AutoScrollPosition=new(-scroll.X,-scroll.Y);}
     }
     private void PresentSnapshot(BridgeStatusView snapshot)
@@ -149,9 +148,20 @@ internal sealed class BridgeStatusForm : Form
     private void UpdateHealth(bool canReconnect) {
         var row=Selected();bool enabled=canReconnect&&!_busy&&row?.Enabled==true;
         if(_reconnect.Enabled!=enabled)_reconnect.Enabled=enabled;
-        string text=row?.Health is {} h?UiText.Format(row.HostWriteOnly?"service_status.sent":"service_status.communication",h.LastCommunication?.ToString("HH:mm:ss")??"—",h.Recoveries,h.ManualRestarts)+
-            (h.LastDisconnected is {} at?UiText.Format("service_status.disconnected",at.ToString("MM-dd HH:mm:ss"),h.Reason):""):"";
-        if(!string.IsNullOrWhiteSpace(row?.Advice))text+=(text.Length>0?"\n":"")+row.Advice;
+        var health=row?.Health;
+        string time=health?.LastCommunication?.ToString("HH:mm:ss")??"—";
+        string text="";
+        if(_readFailed)SetLocalized(_updated,UiText.Message("service_status.retry"));
+        else if(_latest is not null)SetLocalized(_updated,health is null
+            ?UiText.Message("service_status.updated",_latestRead.ToString("HH:mm:ss"))
+            :UiText.Message(row!.HostWriteOnly?"service_status.times_sent":"service_status.times_communication",_latestRead.ToString("HH:mm:ss"),time));
+        if(health is {} h) {
+            text=_readFailed?UiText.Format(row!.HostWriteOnly?"service_status.sent":"service_status.communication",time,h.Recoveries,h.ManualRestarts)
+                :UiText.Format("service_status.counts",h.Recoveries,h.ManualRestarts);
+            if(h.LastDisconnected is {} at)text+=UiText.Format("service_status.disconnected",at.ToString("MM-dd HH:mm:ss"),h.Reason);
+        }
+        if(row?.Advice==ConnectionAdvice.Healthy)text+=(text.Length>0?" · ":"")+UiText.Get("service_status.healthy_short");
+        else if(!string.IsNullOrWhiteSpace(row?.Advice))text+=(text.Length>0?"\n":"")+row.Advice;
         if(_health.Text!=text)_health.Text=text;
         if(_health.Visible!=(text.Length>0))_health.Visible=text.Length>0;
     }
@@ -174,6 +184,7 @@ internal sealed class BridgeStatusForm : Form
             Color color=status is "在线" or "数据可用"?Color.FromArgb(24,123,72):status is "旧缓存" or "连接异常"?Color.DarkOrange:Color.DimGray;
             string tip=status=="旧缓存"?"尚未取得最新数据，保留上次成功结果。":"";
             if(cell.Style.ForeColor!=color)cell.Style.ForeColor=color;
+            if(cell.Style.SelectionForeColor!=color)cell.Style.SelectionForeColor=color;
             if(cell.ToolTipText!=tip)cell.ToolTipText=tip;
         }
         return changed;

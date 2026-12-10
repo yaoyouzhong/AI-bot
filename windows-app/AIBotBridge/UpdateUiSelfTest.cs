@@ -60,6 +60,8 @@ internal static class UpdateUiSelfTest
                UpdateReminder.Pending(devices,service.Available,new()).Length!=count)
                 throw new Exception("Firmware badge and reminder disagree with current connections");
         }
+        Select(devices[0].Name);
+        await Wait(()=>grid.CurrentRow?.Cells[3].Value?.ToString()=="已是最新版本");
         int firmwareCatalogRequests=Volatile.Read(ref catalogRequests);
         AssertCount(2);
         devices[1]=devices[1] with {Online=false,FreshVersion=false};
@@ -77,6 +79,15 @@ internal static class UpdateUiSelfTest
             if(grid.CurrentRow?.Cells[3].Value?.ToString()!=UiText.Get("updates.offline_status"))throw new Exception("Offline row not localized");
             using var capture=new Bitmap(form.Width,form.Height);form.DrawToBitmap(capture,new(Point.Empty,form.Size));capture.Save(Path.Combine(directory,$"firmware-offline-{language}.png"));
         }
+        // Missing versions on either offline hardware have identical wording;
+        // a valid cached version remains explicitly historical.
+        var cachedTab=devices[1];var cachedEsp=devices[2];
+        devices[1]=cachedTab with{Version="—"};devices[2]=cachedEsp with{Version="—",FreshVersion=false};
+        foreach(var language in new[]{"zh-CN","en"}){
+            UiText.Apply(language);
+            await Wait(()=>grid.Rows.Cast<DataGridViewRow>().Where(r=>new[]{cachedTab.Name,cachedEsp.Name}.Contains(r.Cells[0].Value?.ToString())).All(r=>r.Cells[1].Value?.ToString()==UiText.Get("updates.connect_version")&&r.Cells[3].Value?.ToString()==UiText.Get("updates.offline_status")));
+        }
+        devices[1]=cachedTab;devices[2]=cachedEsp;
         UiText.Apply("zh-CN");
         devices[1]=devices[1] with {Online=true};
         AssertCount(0);

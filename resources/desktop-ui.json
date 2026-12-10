@@ -2855,7 +2855,7 @@
       "en": "Update available"
     },
     "updates.current_status": {
-      "zh-CN": "已是最新",
+      "zh-CN": "已是最新版本",
       "en": "Up to date"
     },
     "updates.newer_status": {
@@ -9597,6 +9597,22 @@
     "device_status.service_error": {
       "zh-CN": "连接服务遇到错误，请在服务状态中选择本设备并点击“重新连接”。",
       "en": "Connection service error. Select this device in Service status and choose Reconnect."
+    },
+    "service_status.times_communication": {
+      "zh-CN": "刷新 {0} · 最近通信 {1}",
+      "en": "Refreshed {0} · Last communication {1}"
+    },
+    "service_status.times_sent": {
+      "zh-CN": "刷新 {0} · 最近发送 {1}",
+      "en": "Refreshed {0} · Last sent {1}"
+    },
+    "service_status.counts": {
+      "zh-CN": "恢复 {0} · 重连 {1}",
+      "en": "Recoveries {0} · Reconnects {1}"
+    },
+    "service_status.healthy_short": {
+      "zh-CN": "通信正常",
+      "en": "Connection healthy"
     }
   }
 }

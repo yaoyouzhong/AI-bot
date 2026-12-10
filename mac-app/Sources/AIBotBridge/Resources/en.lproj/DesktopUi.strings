@@ -1637,6 +1637,7 @@
 "runtime.window" = "AI-bot · Runtime monitoring";
 "service_status.communication" = "Last communication {0} · Recoveries {1} · Reconnects {2}";
 "service_status.connection_error" = "Connection issue: {0}";
+"service_status.counts" = "Recoveries {0} · Reconnects {1}";
 "service_status.data" = "Data updates";
 "service_status.device" = "Device";
 "service_status.devices" = "Device connections";
@@ -1645,6 +1646,7 @@
 "service_status.export_failed" = "Export failed: {0}";
 "service_status.exported" = "Diagnostics saved.";
 "service_status.firmware" = "Firmware";
+"service_status.healthy_short" = "Connection healthy";
 "service_status.last_update" = "Last successful update";
 "service_status.no_devices" = "No devices added";
 "service_status.read_failed" = "Could not read status: {0}";
@@ -1656,6 +1658,8 @@
 "service_status.source" = "Data source";
 "service_status.state" = "Status";
 "service_status.summary" = "Enabled {0} / {1} devices";
+"service_status.times_communication" = "Refreshed {0} · Last communication {1}";
+"service_status.times_sent" = "Refreshed {0} · Last sent {1}";
 "service_status.title" = "Service status";
 "service_status.transport" = "Current transport";
 "service_status.updated" = "Updated at {0}";

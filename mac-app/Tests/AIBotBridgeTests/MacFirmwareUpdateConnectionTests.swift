@@ -26,7 +26,7 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
         try registry.add("tab5"); try registry.add("esp8266")
         var esp = MacUpdateWindow.ESPConnection()
         let tag = "v1.0.53"
-        let names = ["AI-bot-tab5-0.2.328-ui-upgrade.zip", "AI-bot-esp8266-0.5.9-firmware.zip"]
+        let names = ["AI-bot-tab5-0.2.328-ui-upgrade.zip", "AI-bot-esp8266-0.5.9-firmware.zip", "AI-bot-bridge-v0.6.45-macos-arm64.zip"]
         let assets = names.flatMap { [$0, $0 + ".sha256"] }.map {
             ["name": $0, "size": 100, "browser_download_url": "https://github.com/yaoyouzhong/AI-bot/releases/download/\(tag)/\($0)"] as [String: Any]
         }
@@ -37,7 +37,7 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
         let updates = MacUpdateWindow(tab5: service, registry: registry, defaults: defaults, espConnection: { esp },
                                       upgradeTools: { XCTFail("Unexpected upgrade") }, espTools: { _, _, _ in XCTFail("Unexpected upgrade") },
                                       installDesktop: { _, _ in XCTFail("Unexpected install") }, catalogPage: { _ in catalogRequests += 1; return catalog },
-                                      notificationSender: { request, completed in notifications.append(request.identifier); completed(nil) })
+                                      notificationSender: { request, completed in notifications.append(request.identifier); completed(nil) }, installedBridgeVersion: { "0.6.45" })
         defer { updates.window?.close() }
         let content = try XCTUnwrap(updates.window?.contentView)
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
@@ -60,6 +60,13 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
         for _ in 0..<100 where updates.busy { try await Task.sleep(nanoseconds: 20_000_000) }
         XCTAssertFalse(updates.busy)
         check(0, [])
+        for language in ["zh-CN","en"] {
+            UiText.apply(language)
+            XCTAssertEqual(try row("updates.bridge_mac").last,UiText.get("updates.current_status"))
+            XCTAssertEqual(try row("updates.tab5")[1],UiText.get("updates.connect_version"))
+            XCTAssertEqual(try row("updates.esp")[1],UiText.get("updates.connect_version"))
+        }
+        UiText.apply("zh-CN")
         usb("0.2.327-ui")
         esp = .init(port: "/dev/cu.esp", id: "esp8266-001122334455", firmware: "0.5.8")
         check(2, ["esp8266", "tab5"])
@@ -78,6 +85,7 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
             XCTAssertEqual(try row("updates.tab5")[1], UiText.format("updates.last_report", "0.2.327-ui"))
             XCTAssertEqual(try row("updates.tab5").last, UiText.get("updates.offline_status"))
             XCTAssertEqual(try row("updates.esp").last, UiText.get("updates.offline_status"))
+            XCTAssertEqual(try row("updates.esp")[1], UiText.format("updates.last_report", "0.5.8"))
             let preview = ProcessInfo.processInfo.environment["RUNNER_TEMP"].map { URL(fileURLWithPath: $0).appendingPathComponent("firmware-update-macos") } ?? root
             try FileManager.default.createDirectory(at: preview, withIntermediateDirectories: true)
             content.layoutSubtreeIfNeeded()

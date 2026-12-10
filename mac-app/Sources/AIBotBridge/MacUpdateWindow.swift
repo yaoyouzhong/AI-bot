@@ -115,6 +115,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private let tab5: MacTab5Service?, registry: MacDeviceRegistry
     private let defaults: UserDefaults
     private let espConnection: () -> ESPConnection
+    private let installedBridgeVersion: () -> String?
     private let upgradeTools: () throws -> Void
     private let espTools: (URL, String, String?) throws -> Void
     private let installDesktop: (URL, String) throws -> Void
@@ -202,10 +203,11 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
          now: @escaping () -> Date = Date.init,
          catalogPage: ((Int) async throws -> Data)? = nil,
          downloadPackage: ((MacGalleryRelease, @escaping (Double) -> Void) async throws -> URL)? = nil,
-         notificationSender: ((UNNotificationRequest, @escaping (Error?) -> Void) -> Void)? = nil) {
+         notificationSender: ((UNNotificationRequest, @escaping (Error?) -> Void) -> Void)? = nil,
+         installedBridgeVersion: @escaping () -> String? = { Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String }) {
         self.tab5 = tab5; self.registry = registry; self.defaults = defaults; self.espConnection = espConnection
         self.upgradeTools = upgradeTools; self.espTools = espTools; self.installDesktop = installDesktop; self.catalogPage = catalogPage
-        self.now = now; self.notificationSender = notificationSender
+        self.now = now; self.notificationSender = notificationSender; self.installedBridgeVersion = installedBridgeVersion
         if let downloadPackage { self.downloadPackage = downloadPackage }
         else {
             let downloader = MacGalleryDownloader()
@@ -284,7 +286,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private func current(_ key: String) -> String {
         // Stable identity for comparisons and in-flight target validation.
         switch key {
-        case "bridge": return Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "开发版"
+        case "bridge": return installedBridgeVersion() ?? "开发版"
         case "tab5": return tab5?.updateFirmwareStatus.current ?? "待连接"
         default:
             let esp=espConnection()
@@ -294,25 +296,25 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     }
     private func displayedCurrent(_ key: String) -> String {
         switch key {
-        case "bridge": return Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? UiText.get("updates.development")
+        case "bridge": return installedBridgeVersion() ?? UiText.get("updates.development")
         case "tab5":
             let report = tab5?.updateFirmwareStatus
             if let version = report?.current { return MacReleaseCatalog.version(version) == nil ? UiText.get("updates.invalid_version") : version }
             if let last = report?.last, MacReleaseCatalog.version(last) != nil { return UiText.format("updates.last_report", last) }
-            return UiText.get(report?.online == true ? "updates.unknown_status" : "updates.waiting_device")
+            return UiText.get(report?.online == true ? "updates.unknown_status" : "updates.connect_version")
         default:
             let esp = espConnection()
             if let version = esp.firmware {
-                if !esp.online { return validESPVersion(version) ? UiText.format("updates.last_report", version) : UiText.get("updates.waiting_device") }
+                if !esp.online { return validESPVersion(version) ? UiText.format("updates.last_report", version) : UiText.get("updates.connect_version") }
                 return validESPVersion(version) ? version : UiText.get("updates.invalid_version")
             }
             return esp.port != nil ? UiText.get("updates.legacy_version") : UiText.get(esp.online ? "updates.unknown_status" : "updates.connect_version")
         }
     }
-    private func firmwareRowStatus(_ key: String) -> String? {
-        guard key == "tab5" || key == "esp8266" else { return nil }
+    private func componentRowStatus(_ key: String) -> String? {
+        guard key == "bridge" || key == "tab5" || key == "esp8266" else { return nil }
         guard isEnabled(key) else { return UiText.get("updates.disabled_status") }
-        let online = key == "tab5" ? tab5?.updateFirmwareStatus.online == true : espConnection().online
+        let online = key == "bridge" || (key == "tab5" ? tab5?.updateFirmwareStatus.online == true : espConnection().online)
         guard online else { return UiText.get("updates.offline_status") }
         guard let installed = MacReleaseCatalog.version(current(key)) else {
             if key == "esp8266", espConnection().port != nil, espConnection().firmware == nil,
@@ -343,7 +345,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                         gallery.updates.isEmpty ? (checked ? UiText.get("updates.manageable") : UiText.get("updates.unchecked")) : UiText.get("updates.available_status")]
             }
             return [UiText.get("updates."+(key=="bridge" ? "bridge_mac":key=="esp8266" ? "esp":"tab5")), displayedCurrent(key), releases[key]?.version ?? UiText.get("updates.query"),
-                    available.contains(key) ? UiText.get("updates.available_status") : firmwareRowStatus(key) ?? (releases[key] == nil ? (checked ? UiText.get("updates.no_release") : UiText.get("updates.unchecked")) : "—")]
+                    available.contains(key) ? UiText.get("updates.available_status") : componentRowStatus(key) ?? (releases[key] == nil ? (checked ? UiText.get("updates.no_release") : UiText.get("updates.unchecked")) : "—")]
         }
         let index = selected.flatMap { ordered.firstIndex(of: $0) } ?? 0
         if table.rows != rows || table.selectedRow != index {

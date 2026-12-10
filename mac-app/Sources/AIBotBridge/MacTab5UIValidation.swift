@@ -517,7 +517,15 @@ enum MacTab5UIValidation {
         let page = MacGalleryPage(work:work,frame:0,image:NSImage(data:data.0)!,hd:false,guide:data.1)
         let fullscreen = MacGalleryFullscreen(page:page,screen:nil,navigate:{ _ in })
         guard let full = fullscreen.window else { throw MacTab5Error.invalidPacket }
-        for (label,w,size) in [("gallery-loaded",window,NSSize(width:1020,height:720)),("gallery-minimum",window,NSSize(width:960,height:580)),("gallery-fullscreen",full,NSSize(width:1440,height:900)),("gallery-fullscreen-narrow",full,NSSize(width:860,height:650))] {
+        let defaultSize=window.contentView!.bounds.size
+        if let area=NSScreen.main?.visibleFrame {
+            guard window.frame.width<=area.width+1,window.frame.height<=area.height+1,
+                  defaultSize.width>=min(1180,area.width-32)-1,
+                  defaultSize.height>=min(800,area.height-32-(window.frame.height-defaultSize.height))-1 else {
+                throw MacTab5LocalError.invalid("Gallery default window did not respect the roomier work-area size")
+            }
+        }
+        for (label,w,size) in [("gallery-loaded",window,defaultSize),("gallery-minimum",window,NSSize(width:960,height:580)),("gallery-fullscreen",full,NSSize(width:1440,height:900)),("gallery-fullscreen-narrow",full,NSSize(width:860,height:650))] {
             w.setContentSize(size)
             let stage = w === window ? browser.stage:fullscreen.stage
             for reading in [false,true] {

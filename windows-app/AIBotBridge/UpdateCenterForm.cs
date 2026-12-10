@@ -139,7 +139,7 @@ internal sealed class UpdateCenterForm : Form
                     var release=Release(d);
                     string version=d.Version==EspFirmwareVersion.Legacy?UiText.Get("updates.not_reported"):d.Version==EspFirmwareVersion.Invalid?UiText.Get("updates.invalid_report"):d.Version;
                     if(d.Component!="bridge"&&(!d.Online||!d.FreshVersion))
-                        version=ComponentUpdateCatalog.TryNumber(d.Version,d.Component=="tab5",out _)?UiText.Format("updates.last_report",d.Version):UiText.Get(d.Online?"updates.unknown_status":"updates.waiting_device");
+                        version=ComponentUpdateCatalog.TryNumber(d.Version,d.Component=="tab5",out _)?UiText.Format("updates.last_report",d.Version):UiText.Get(d.Online?"updates.unknown_status":"updates.connect_version");
                     return new Row(d.Id,d.Name,version,release?.Version??UiText.Get("updates.query"),Summary(d,release,UpdateService.PreparationReason(d,release)),d);
                 }).Append(new Row(GalleryId,UiText.Get("updates.gallery"),gallery.Installed>0?UiText.Format("updates.installed",gallery.Installed):UiText.Get("updates.not_installed"),
                     gallery.Available>0?UiText.Format("updates.new_packs",gallery.Available):service.CheckedAt is null?UiText.Get("updates.query"):"—",
