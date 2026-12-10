@@ -239,3 +239,9 @@ Windows实际入口 DeviceCenter → TAB5 屏保图库，或软件固件 → 屏
 - 更新范围测量时同步限制实际 ClientSize 与纵滚 gutter，同批布局提交明确纵向范围；监听 ClientSizeChanged 在系统滚动条改变时排队重测，处理停止/恢复 Layout 的顺序，保留原纵向滚动位置、确保无水平偏移。保留数据网格自身必要滚动（不改列、行容量、固定底部按钮、警告文案/颜色、业务回调）。
 - 原有所有断言保留，新增全部正常/最小窗外层无横滚、内容实际宽度不超过 client，2设备场景正常→最小→恢复→再次最小（上一次已滚底），最小滚底后再次检查横滚；输出 `STATUS_RESIZE_GEOMETRY_OK` 的 client/root/extent/vertical 数据，原有 Save 仍检查完整警告文本、每个可见控件及祖先矩形。原生复验仅本页 `--self-test-bridge-status`，其余已通过的 Windows/Mac 功能不重复。未安装、未合并、未发布。
 - Cloud 本轮 Windows Release 交叉编译0 warning/0 error，Git preflight 与独立 bundle 精确导入随冻结包回执。无变化的资源、其他页面或 Mac 未重复测试；Linux 无 WinForms 原生窗口，尚待上述实际 resize 验收。
+
+## PR #129：原生验收结论与 CI 测试契约补齐
+
+- 用户明确接受已知边界并授权准备合入：`c9317d7d74cec759b62c53fe58ba79938e129963` 实际175% Windows 0/2/8设备正常/最小/恢复/再缩窄、构造/隐藏、双语、timer、重连成功/失败均通过。人工叠加 Scale(1.5f) 警告最后14px不可达（测试容差后12px），综合 exit1、人工2.0未执行，真实100/150/200%未验；Mac 图库首图加载约束警告未确证根因但原生显示正常。原生 Windows 回执 ZIP SHA256 `5f8117a2ecdef0d5aebd4a102380f55a3d45eb9dcdbbd3bd70ae5185baab22b2`；既有未通过项不删减、不改成通过。PR 保持完整来源链和原生证据。
+- [CI 48495433709](https://github.com/yaoyouzhong/AI-bot/actions/runs/48495433709)：changes/tooling/firmware/macos 全部通过；Windows Release、status-once、安装事务及隔离安装夹具、公开数据夹具通过；桌面 UI 资源和 DeviceCenter status 亦通过，止于既有 `--self-test-ui-language` 内 `UiLanguageSupportValidation.ValidateMinimumLayouts` line68，错误 `Minimum status actions cannot be reached by scrolling`。[Windows failure job](https://github.com/yaoyouzhong/AI-bot/actions/runs/48495433709/job/148976533089)。不是之前人工 Scale1.5 失败；旧测试使用 viewport 的客户区衡量当前已经固定在外部的底部按钮。Alignment check [log](https://github.com/yaoyouzhong/AI-bot/actions/runs/48495433709/job/148981928405) 明示 WINDOWS_RESULT=failure，其余 success，故系联锁故障而非独立问题，不改 CI 工作流。
+- 最小增量仅更新原生支持页测试：仍检查网格完整首行及表头、原有合成比例；明确选择模拟启用设备、提供隔离零副作用回调，分别对两个真实 footer 按钮验证不属于滚动区域、位于其下方、完整在所有祖先可见客户区内、文本测量足够、可选择、句柄及实际坐标不随顶/网格滚动/底/回顶变化；确认确实有纵向滚动及未触发任何回调。原 `BridgeUiSelfTest` 警告/人工缩放断言和全部业务源码均未修改。Linux 交叉编译不替代 GitHub 原生 CI；以更新 PR 的全量实际结果决定保护状态，不自动合并/发布。
