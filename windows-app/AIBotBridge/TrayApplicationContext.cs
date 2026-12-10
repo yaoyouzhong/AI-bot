@@ -165,6 +165,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
             _services.ObserveConnections(_devices.Snapshot);
             timing.Step("connections");
+            RefreshUpdateEntry();
             PollUpdates();
             timing.Step("updates");
             var codexForeground = ForegroundObserver.CodexVisible();
@@ -255,9 +256,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _center?.Reload();
     }
 
+    private IReadOnlyDictionary<string,GalleryUpdate>? _badgeGalleryCatalog;
+    private long _badgeGalleryRevision=-1;
+    private int _badgeGalleryCount;
     private int AvailableUpdateCount() {
         int devices=_updates.Available.Count==0?0:UpdateReminder.AvailableDevices(UpdateDevices(),_updates.Available).Length;
-        return devices+(_updates.Galleries.Count>0&&GalleryUpdateCatalog.Overview(_updates.Galleries).Available>0?1:0);
+        // Refresh device reports on the UI tick without rereading unchanged gallery manifests.
+        long revision=GalleryPack.Revision;
+        if(!ReferenceEquals(_badgeGalleryCatalog,_updates.Galleries)||_badgeGalleryRevision!=revision) {
+            _badgeGalleryCount=_updates.Galleries.Count>0&&GalleryUpdateCatalog.Overview(_updates.Galleries).Available>0?1:0;
+            _badgeGalleryCatalog=_updates.Galleries;_badgeGalleryRevision=revision;
+        }
+        return devices+_badgeGalleryCount;
     }
 
     private void RefreshUpdateEntry() {
@@ -579,7 +589,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private async void PollUpdates() {
         if(_checkingUpdates||_exiting||DateTimeOffset.UtcNow<_nextUpdateNotice)return;
         _nextUpdateNotice=DateTimeOffset.UtcNow.AddSeconds(30);
-        RefreshUpdateEntry();
         var preference=UpdateReminder.Read();if(!preference.Automatic)return;
         _checkingUpdates=true;
         try {

@@ -181,7 +181,7 @@ enum MacTab5UIValidation {
                       catalogRequests == 1,
                       table.rows.count == 4,
                       table.rows.first == ["屏保图库", "已安装 2 套", "2 套新版", "有更新"], updates.availableUpdateCount == 1,
-                      table.rows.indices.contains(table.selectedRow), table.rows[table.selectedRow] == ["ESP8266 小屏", "连接设备后查看", "9.0.0", "—"] else {
+                      table.rows.indices.contains(table.selectedRow), table.rows[table.selectedRow] == ["ESP8266 小屏", "连接设备后查看", "9.0.0", "等待连接"] else {
                     throw MacTab5LocalError.invalid("Two newer galleries must count once and explicit selection must survive the first check")
                 }
                 espUpdate = .init(port: targetPort, id: targetID, firmware: "0.5.8")

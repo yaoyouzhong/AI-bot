@@ -24,7 +24,7 @@ internal static class DeviceCenterStyleSelfTest
             var notifications=new BridgeNotifications();notifications.Evaluate("completion","fixture","任务完成",DateTimeOffset.Now);
             var sources=new[]{"天气","股票","Codex 额度","Claude 额度","DeepSeek 额度","智谱额度","通义千问额度","Kimi 额度"};
             using var updates=new UpdateService(new UpdateSelfTest.Handler{Reply=(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("[]")})});
-            UpdateDevice[] devices=[new("bridge","电脑端 AI-bot","0.6.3","运行中",true,"bridge","安装程序"),new("tab5","M5Stack TAB5","0.2.156-ui","在线",true,"upgrade-tab5","在设备上确认")];
+            UpdateDevice[] devices=[new("bridge","电脑端 AI-bot","0.6.3","运行中",true,"bridge","安装程序"),new("tab5","M5Stack TAB5","0.2.156-ui","在线",true,"upgrade-tab5","在设备上确认",true)];
             var pages=new List<(string Name,Func<Form> Create,Action<Form>? Prepare)> {
                 ("devices",Center,f=>((DeviceCenterForm)f).ShowPage("devices")),
                 ("devices-work-area",Center,f=>((DeviceCenterForm)f).ShowPage("devices")),

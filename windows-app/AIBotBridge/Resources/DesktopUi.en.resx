@@ -6473,6 +6473,9 @@ Keyboard-only checks disconnect without unlocking.</value>
   <data xml:space="preserve" name="updates.item">
     <value>Component</value>
   </data>
+  <data xml:space="preserve" name="updates.last_report">
+    <value>Last: {0}</value>
+  </data>
   <data xml:space="preserve" name="updates.latest">
     <value>Latest release</value>
   </data>
@@ -6541,6 +6544,9 @@ Keyboard-only checks disconnect without unlocking.</value>
   </data>
   <data xml:space="preserve" name="updates.notification_mac">
     <value>{0}: {1} → {2}. Click to view updates.</value>
+  </data>
+  <data xml:space="preserve" name="updates.offline_block">
+    <value>Device offline. Connect to confirm its running version.</value>
   </data>
   <data xml:space="preserve" name="updates.offline_legacy">
     <value>Connect the small display first</value>

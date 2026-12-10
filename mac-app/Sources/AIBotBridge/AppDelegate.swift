@@ -600,10 +600,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private func prepareUpdateWindow() {
         guard updatesWindow == nil else { return }
         updatesWindow = MacUpdateWindow(tab5: tab5, registry: devices, espConnection: { [weak self] in
-            if let usb = self?.serial?.espUpdate, usb.port != nil {
+            if let usb = self?.serial?.espUpdate, usb.port != nil, self?.devices.device("esp8266")?.connection != "wifi" {
                 return .init(port: usb.port, id: usb.id, firmware: usb.firmware)
             }
-            return .init(firmware: self?.server?.espFirmwareVersion)
+            let lan = self?.server?.espUpdateStatus
+            return .init(firmware: lan?.firmware, lanOnline: lan?.online == true)
         }, upgradeTools: { [weak self] in
             guard let self, !self.deviceOperationBusy, !self.tab5ToolsBusy else { throw MacTab5Error.busy }
             self.openTab5(); self.tab5Window?.showUpgradeTools()

@@ -55,8 +55,11 @@ internal sealed class UpdateNotesForm : Form
         Action<IReadOnlyDictionary<string,ComponentUpdate>?>? showNotes=null;
         foreach(var (component,title) in new[]{("bridge","notes.bridge"),("tab5","notes.tab5"),("esp8266","notes.esp")}) {
             var local=ReadBundled(component);
-            string? current=devices.FirstOrDefault(d=>d.Component==component)?.Version;
-            object currentCaption=current is null?UiText.Message("notes.not_connected"):current;
+            var device=devices.FirstOrDefault(d=>d.Component==component);
+            bool live=device is not null&&(component=="bridge"||device.Online&&device.FreshVersion);
+            string? current=live?device!.Version:null;
+            object currentCaption=live?current!:device is not null&&ComponentUpdateCatalog.TryNumber(device.Version,component=="tab5",out _)
+                ?UiText.Message("updates.last_report",device.Version):UiText.Message("notes.not_connected");
             object localCaption=local.Failure==BundledFailure.None?local.Version:UiText.Message("notes.unknown");
             var tab=UiText.Localize(new TabPage(){Name=component,BackColor=Color.White,Padding=new(12)},title);tabs.TabPages.Add(tab);
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};layout.ColumnStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.AutoSize));layout.RowStyles.Add(new(SizeType.AutoSize));layout.RowStyles.Add(new(SizeType.Percent,100));tab.Controls.Add(layout);
