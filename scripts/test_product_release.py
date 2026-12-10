@@ -48,6 +48,33 @@ class ProductReleaseTests(unittest.TestCase):
         self.assertNotIn('桌面桥接', product['body'])
         self.assertIn('English update', product['body'])
 
+    def test_explicit_populated_category_and_platform_notes_keep_markers(self):
+        bridge = component('bridge', '0.6.46', 'bridge-v0.6.46', 'b',
+                           ['AI-bot-bridge-v0.6.46-windows-x64-setup.exe'])
+        bridge['notes'] = ('## 桌面桥接 0.6.46\n\n### Windows\n\n**修复**\n- 刷新状态\n'
+                           '\n## English\n\n### Windows\n\n**Fixes**\n- Status refresh\n')
+        page = render_product('owner/repo', '1.0.56', [bridge])
+        self.assertIn('### Windows\n\n**修复**', page['body'])
+        self.assertIn('#### Windows\n\n**Fixes**', page['body'])
+        self.assertNotIn('**新增**', page['body'])
+        self.assertNotIn('**Other**', page['body'])
+        self.assertNotIn('Mac 应用', page['body'])
+        self.assertIn('<!-- aibot-product-only -->', page['body'])
+        self.assertIn('<!-- aibot-product-release:' + page['identity'] + ' -->', page['body'])
+
+        # User-impacting limitations remain welcome. Internal acceptance logs,
+        # simulated DPI boundaries and test coverage belong in separate evidence.
+        permitted = dict(bridge, notes=bridge['notes'].replace('- Status refresh',
+            '- Status refresh\n\nKnown limitation: Narrow windows may require scrolling.'))
+        self.assertIn('Known limitation', render_product('owner/repo', '1.0.56', [permitted])['body'])
+        for notes in (bridge['notes'] + '\nValidation boundary: simulated scale\n',
+                      bridge['notes'].replace('**Fixes**', '**Other**'),
+                      bridge['notes'].replace('- Status refresh', ''),
+                      bridge['notes'].replace('**修复**', '**修复**\n\n**优化**')):
+            with self.assertRaises(ValueError):
+                render_product('owner/repo', '1.0.56', [dict(bridge, notes=notes)])
+
+
     def test_bridge_and_combined_product_follow_actual_scope(self):
         bridge = component('bridge', '0.6.20', 'bridge-v0.6.20', 'b', ['AI-bot-bridge-v0.6.20-macos-arm64.zip'])
         tab = component('tab5', '0.2.321-ui', 'tab5-v0.2.321-ui', 'a', ['AI-bot-tab5-0.2.321-ui-upgrade.zip'])

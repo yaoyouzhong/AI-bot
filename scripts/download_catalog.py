@@ -428,11 +428,61 @@ def release_intro(tag=None):
     return "**推荐下载 / Recommended downloads**\n\n" + "\n".join(links) + "\n\n" + center
 
 
+def verify_gitee_mirror(data):
+    """Read-only mirror inventory/checksum gate, not a binary download proof."""
+    from homepage_release import latest_tag
+    tag = latest_tag(data)
+    base = "https://gitee.com/yaoyouzhong/ai-bot"
+    releases = []
+    for page in range(1, 11):
+        url = f"https://gitee.com/api/v5/repos/yaoyouzhong/ai-bot/releases?page={page}&per_page=100"
+        with request(url) as response:
+            rows = json.load(response)
+        if not isinstance(rows, list):
+            raise ValueError("Invalid Gitee public release response")
+        releases.extend(rows)
+        if len(rows) < 100:
+            break
+    else:
+        raise ValueError("Gitee release list exceeds verification bound")
+    stable = [r for r in releases if valid_product_tag(r["tag_name"]) and not r.get("prerelease") and not r.get("draft")]
+    if not stable or max((r["tag_name"] for r in stable), key=lambda v: tuple(map(int, v[1:].split(".")))) != tag:
+        raise ValueError("Gitee latest public product does not match the GitHub catalog")
+    matches = [r for r in stable if r["tag_name"] == tag]
+    if len(matches) != 1:
+        raise ValueError("Gitee product release identity is ambiguous")
+    expected = {data["downloads"][key]["file"]: data["downloads"][key]["sha256"] for key in INSTALL_DOWNLOADS}
+    prefix = f"{base}/releases/download/{tag}/"
+    attachments = {}
+    for asset in matches[0]["assets"]:
+        name, url = asset["name"], asset["browser_download_url"]
+        if url in (f"{base}/archive/refs/tags/{tag}.zip", f"{base}/archive/refs/tags/{tag}.tar.gz") and name in (tag + ".zip", tag + ".tar.gz"):
+            continue  # Gitee-generated Git archives, not uploaded payloads.
+        if name in attachments or url != prefix + name:
+            raise ValueError("Unexpected Gitee asset identity")
+        attachments[name] = url
+    if set(attachments) != set(expected) | {"SHA256SUMS.txt"}:
+        raise ValueError("Gitee must contain only the current required app/firmware originals and SHA256SUMS")
+    with request(attachments["SHA256SUMS.txt"]) as response:
+        checksum = response.read(16385)
+    if len(checksum) > 16384:
+        raise ValueError("Unexpectedly large Gitee checksum manifest")
+    records = {}
+    for entry in checksum.decode("ascii").splitlines():
+        digest, name = entry.split("  ", 1)
+        if name in records or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("Invalid Gitee checksum manifest")
+        records[name] = digest
+    if records != expected:
+        raise ValueError("Gitee checksum manifest differs from the GitHub catalog")
+    print(f"GITEE_MIRROR_METADATA_OK {tag} files={len(expected)}; asset bytes and public rendering not verified")
+
+
 def main():
     global ROOT, CATALOG, HD_CATALOG
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, help="checkout containing the download documents")
-    parser.add_argument("command", choices=("refresh", "sync", "check", "verify-online"))
+    parser.add_argument("command", choices=("refresh", "sync", "check", "verify-online", "verify-gitee"))
     args = parser.parse_args()
     if args.root:
         ROOT = args.root.resolve()
@@ -446,8 +496,13 @@ def main():
         data = load()
         if args.command == "verify-online":
             verify_online(data)
+        elif args.command == "verify-gitee":
+            verify_gitee_mirror(data)
         else:
             sync(data, check=args.command == "check")
+    if args.command == "check":
+        from homepage_release import check_catalog
+        check_catalog(ROOT, data)
     print("DOWNLOAD_CATALOG_OK " + args.command)
 
 

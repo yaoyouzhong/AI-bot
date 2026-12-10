@@ -92,6 +92,43 @@ def split_notes(notes, candidate):
     return chinese, english
 
 
+# Future authored notes must keep internal verification in PRs/receipts.
+# Preserve historical draft/public retry compatibility, rather than rewriting
+# prior accepted bodies or guessing a category from arbitrary prose.
+_PUBLIC_CATEGORIES = (("新增", "优化", "修复", "其他"), ("Added", "Improvements", "Fixes", "Other"))
+_INTERNAL_NOTES = re.compile(
+    r"(?im)^\s*(?:#{2,6}\s+|\*\*)?(?:内部验收|验收边界|验收记录|验收说明|测试过程|测试覆盖|测试日志|"
+    r"internal acceptance|validation boundary|acceptance note|acceptance record|validation details|test coverage|test logs)"
+    r"(?:\*\*)?(?:\s*$|\s*[:：])"
+)
+
+
+def validate_future_notes(chinese, english):
+    signatures = []
+    for text, categories in zip((chinese, english), _PUBLIC_CATEGORIES):
+        if _INTERNAL_NOTES.search(text):
+            raise ValueError("Keep internal validation and testing details in PR/acceptance records, not public notes")
+        labels = []
+        for match in re.finditer(r"(?m)^(?:#{3,6} (.+)|\*\*(.+)\*\*)\s*$", text):
+            label = match[1] or match[2]
+            if label not in categories:
+                continue
+            # A category must have at least one actual change before the next
+            # heading/category; never emit empty placeholders.
+            rest = text[match.end():]
+            next_section = re.search(r"(?m)^(?:#{2,6} |\*\*[^\n]+\*\*\s*$)", rest)
+            items = rest[:next_section.start()] if next_section else rest
+            if not re.search(r"(?m)^(?:[-*]|[0-9]+\.) .+", items):
+                raise ValueError("Public change categories must contain actual items")
+            labels.append(categories.index(label))
+        if not labels:
+            raise ValueError("New product notes require explicit populated change categories")
+        signatures.append(labels)
+    if signatures[0] != signatures[1]:
+        raise ValueError("Chinese and English public change categories disagree")
+
+
+
 def render_product(repository, version, components):
     if not _REPOSITORY.fullmatch(repository) or not _PRODUCT_TAG.fullmatch('v' + version):
         raise ValueError('Invalid repository or product version')
@@ -115,6 +152,8 @@ def render_product(repository, version, components):
         display_version = tab5_version[1] if tab5_version else component_version
         downloads.append(f"- {labels[component][0]} {display_version}：{links}")
         chinese, english = split_notes(item['notes'], candidate)
+        if tuple(map(int, version.split("."))) >= (1, 0, 56):
+            validate_future_notes(chinese, english)
         if tab5_version:
             _, heading_end, details = chinese.partition('\n')
             chinese = f"## {labels[component][0]} {display_version}{heading_end}{details}"

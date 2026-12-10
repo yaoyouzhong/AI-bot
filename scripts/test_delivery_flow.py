@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 import ci_scope
+import homepage_release
 import pr_preflight
 import release_closeout
 import release_handoff
@@ -41,6 +42,210 @@ class MetadataCITests(unittest.TestCase):
                 verify({"workflow_runs": [dict(run, conclusion=result)]})
         with self.assertRaisesRegex(ValueError, "no successful required check"):
             verify({"workflow_runs": [run]}, {"jobs": [{"name": "alignment-check", "conclusion": "skipped"}]})
+
+
+class RegistrationCITests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name)
+        git(self.repo, "init", "-qb", "main")
+        git(self.repo, "config", "user.name", "Fixture")
+        git(self.repo, "config", "user.email", "fixture@example.org")
+        self.files = {
+            "VERSION": "0.6.45\n",
+            "windows-app/AIBotBridge/AIBotBridge.csproj": "<Project><Version>0.6.45</Version></Project>\n",
+            "mac-app/Info.plist": "<key>CFBundleShortVersionString</key>\n<string>0.6.45</string>\n",
+            "CHANGELOG.md": "# Changelog\n\n## 0.6.45 - 2026-12-10\n\n- Prior\n",
+            "CHANGELOG.zh.md": "# 更新\n\n## 0.6.45 - 2026-12-10\n\n- 旧内容\n",
+            "windows-app/Program.cs": "original",
+            "mac-app/Sources/Main.swift": "original",
+        }
+        for path, value in self.files.items():
+            self.write(path, value)
+        self.base = self.commit("base")
+        for path, value in self.files.items():
+            if path.startswith("CHANGELOG"):
+                self.write(path, value.replace("## 0.6.45", "## 0.6.46 - 2026-12-10\n\n- New\n\n## 0.6.45"))
+            elif path in {"VERSION", *ci_scope.BRIDGE_MIRRORS}:
+                self.write(path, value.replace("0.6.45", "0.6.46"))
+        self.head = self.commit("register version")
+
+    def write(self, path, data):
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(data, encoding="utf-8", newline="\n")
+
+    def commit(self, subject):
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-qm", subject)
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def test_only_exact_registration_is_eligible(self):
+        with chdir(self.repo):
+            self.assertTrue(ci_scope.registration_only(self.base, self.head))
+            for path, value in [
+                ("windows-app/Program.cs", "changed"),
+                ("mac-app/Sources/Main.swift", "changed"),
+                ("windows-app/AIBotBridge/AIBotBridge.csproj", "<Project><Version>0.6.46</Version><Other>changed</Other></Project>\n"),
+                ("mac-app/Info.plist", "<key>CFBundleShortVersionString</key>\n<string>0.6.46</string>\n<key>Other</key>"),
+                ("CHANGELOG.md", "# rewritten history\n\n## 0.6.46 - 2026-12-10\n- New\n"),
+                ("VERSION", "0.6.44\n"),
+                (".github/workflows/ci.yml", "changed"),
+                ("scripts/build.py", "changed"),
+                ("release-manifest.json", "{}"),
+            ]:
+                with self.subTest(path=path):
+                    git(self.repo, "reset", "--hard", self.head)
+                    self.write(path, value)
+                    self.assertFalse(ci_scope.registration_only(self.base, self.commit("mixed")))
+            git(self.repo, "reset", "--hard", self.head)
+            git(self.repo, "update-index", "--chmod=+x", "mac-app/Info.plist")
+            git(self.repo, "commit", "-qm", "mode")
+            self.assertFalse(ci_scope.registration_only(self.base, "HEAD"))
+
+    def test_entry_point_selects_tools_and_falls_back_on_missing_evidence(self):
+        with chdir(self.repo):
+            for receipt in (True, False):
+                with patch.object(ci_scope, "native_receipt", return_value=receipt), patch.dict(os.environ, {
+                    "GITHUB_REPOSITORY": "owner/repo", "GITHUB_SHA": self.head,
+                    "METADATA_PR": "", "GITHUB_OUTPUT": str(self.repo / "scope.txt")
+                }), patch.object(sys, "argv", ["ci_scope.py", "--base", self.base, "--head", self.head]):
+                    ci_scope.main()
+                    result = (self.repo / "scope.txt").read_text()
+                    self.assertIn("tools=true", result)
+                    self.assertIn("windows=" + str(not receipt).lower(), result)
+                    self.assertIn("macos=" + str(not receipt).lower(), result)
+                    (self.repo / "scope.txt").unlink()
+
+    def test_receipt_requires_exact_tree_protected_run_and_both_native_jobs(self):
+        parents = ["a"*40, "b"*40]
+        merge = "c"*40
+        tree = "d"*40
+        run = {"id": 1, "head_sha": parents[1], "display_title": f"PR 90 {merge} code",
+               "event": "pull_request", "status": "completed", "conclusion": "success",
+               "updated_at": "2026-12-10T07:00:00Z", "run_attempt": 1}
+        commit = {"sha": merge, "parents": [{"sha": p} for p in parents], "commit": {"tree": {"sha": tree}}}
+        jobs = [{"name": n, "status": "completed", "conclusion": "success"}
+                for n in ("changes", "tooling", "alignment-check", "windows", "macos")]
+        def receipt(r=run, c=commit, j=jobs, age=1):
+            instant = ci_scope.datetime.fromisoformat(run["updated_at"].replace("Z", "+00:00")).timestamp()
+            with patch.object(ci_scope, "git", side_effect=[" ".join(parents), "Merge pull request #90 from owner/branch", tree]), \
+                    patch.object(ci_scope, "actions_api", side_effect=[{"workflow_runs":[r]}, c, {"jobs":j}]), \
+                    patch.object(ci_scope.time, "time", return_value=instant+age):
+                return ci_scope.ancestor_native_jobs("owner/repo", self.base, {"macos", "windows"})
+        self.assertIs(receipt(), True)
+        self.assertFalse(receipt(r=dict(run, conclusion="failure")))
+        self.assertFalse(receipt(r=dict(run, status="in_progress")))
+        self.assertFalse(receipt(age=24*3600+1))
+        self.assertFalse(receipt(c=dict(commit, commit={"tree":{"sha":"e"*40}})))
+        self.assertFalse(receipt(c=dict(commit, parents=[{"sha":"e"*40}, {"sha":parents[1]}])))
+        self.assertFalse(receipt(j=[j for j in jobs if j["name"] != "alignment-check"]))
+        self.assertFalse(receipt(j=[dict(j, conclusion="failure") if j["name"]=="macos" else j for j in jobs]))
+        self.assertEqual(receipt(j=[dict(j, conclusion="skipped") if j["name"]=="macos" else j for j in jobs]), "skipped")
+
+    def test_only_protected_registration_chain_can_reach_earlier_receipt(self):
+        with chdir(self.repo):
+            with patch.object(ci_scope, "ancestor_native_jobs", side_effect=["skipped", True]):
+                self.assertTrue(ci_scope.native_receipt("owner/repo", self.head, {"macos"}))
+            with patch.object(ci_scope, "ancestor_native_jobs", side_effect=FileNotFoundError):
+                self.assertFalse(ci_scope.native_receipt("owner/repo", self.head, {"macos"}))
+            with patch.object(ci_scope, "ancestor_native_jobs", return_value=False) as query:
+                self.assertFalse(ci_scope.native_receipt("owner/repo", self.head, {"macos"}))
+                query.assert_called_once()
+            self.write("mac-app/Sources/Main.swift", "mixed")
+            mixed = self.commit("mixed")
+            with patch.object(ci_scope, "ancestor_native_jobs", side_effect=["skipped", True]) as query:
+                self.assertFalse(ci_scope.native_receipt("owner/repo", mixed, {"macos"}))
+                query.assert_called_once()
+
+
+class HomepageCloseoutTests(unittest.TestCase):
+    BODY = """## 下载
+
+- 下载信息不是功能
+
+## 本次更新
+
+### Windows 桥接 0.6.46
+
+**优化**
+- 设置布局
+- More detail
+
+**修复**
+- 刷新状态
+
+### 沿用组件（无需更新）
+- 固件沿用
+
+## English
+
+### Windows bridge 0.6.46
+
+**Improvements**
+- Settings layout
+- More detail
+
+**Fixes**
+- Status refresh
+
+### Unchanged components
+- Firmware retained
+
+<!-- aibot-product-release:abc -->
+"""
+
+    def test_bilingual_closeout_only_replaces_managed_block_and_checks_staleness(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            catalog = {"downloads": {
+                "windows":{"tag":"v1.0.55","version":"0.6.46"},
+                "macos":{"tag":"v1.0.54","version":"0.6.45"},
+                "tab5-upgrade":{"tag":"v1.0.54","version":"0.2.329-ui"},
+                "esp8266":{"tag":"v1.0.53","version":"0.5.9"}
+            }}
+            (root / "download-catalog.json").write_text(json.dumps(catalog))
+            originals = {}
+            for name, heading in homepage_release.HEADINGS.items():
+                originals[name] = "Media and original content\n\n" + heading + "\n\nOld history\n\n## Guide\n"
+                (root/name).write_text(originals[name], encoding="utf-8")
+            apply = lambda **kw: homepage_release.update(root, "owner/repo", "v1.0.55", self.BODY, **kw)
+            with self.assertRaisesRegex(ValueError, "Stale homepage"):
+                apply(check=True)
+            apply()
+            apply(check=True)
+            homepage_release.check_catalog(root, catalog, "owner/repo")
+            first = {name:(root/name).read_text() for name in originals}
+            apply()
+            self.assertEqual(first, {name:(root/name).read_text() for name in originals})
+            for name, text in first.items():
+                self.assertIn("Media and original content", text)
+                self.assertIn("Old history\n\n## Guide", text)
+                self.assertIn("Windows 0.6.46 · Mac 0.6.45 · TAB5 0.2.329-ui · ESP8266 0.5.9", text)
+                self.assertIn("/releases/tag/v1.0.55", text)
+                self.assertNotIn("aibot-product-release", text)
+                self.assertNotIn("More detail", text)
+            self.assertIn("优化**：设置布局", first["README.md"])
+            self.assertIn("Fixes:** Status refresh", first["README.en.md"])
+            self.assertNotIn("下载信息不是功能", first["README.md"])
+            self.assertNotIn("固件沿用", first["README.md"])
+            for bad_text in (first["README.en.md"].replace("0.6.46", "0.6.43"),
+                             first["README.en.md"].replace(homepage_release.END, "")):
+                (root/"README.en.md").write_text(bad_text)
+                with self.assertRaises(ValueError): apply(check=True)
+                with self.assertRaises(ValueError): homepage_release.check_catalog(root, catalog, "owner/repo")
+            with self.assertRaisesRegex(ValueError, "older product"):
+                homepage_release.update(root, "owner/repo", "v1.0.54", self.BODY)
+
+    def test_public_body_requires_exact_non_draft_stable_release(self):
+        release = {"tagName":"v1.0.55", "isDraft":False, "isPrerelease":False, "body":self.BODY}
+        for changes in ({}, {"tagName":"v1.0.54"}, {"isDraft":True}, {"isPrerelease":True}):
+            with patch.object(homepage_release, "run_cli", return_value=SimpleNamespace(stdout=json.dumps(dict(release, **changes)))):
+                if changes:
+                    with self.assertRaises(ValueError): homepage_release.public_body("owner/repo", "v1.0.55")
+                else:
+                    self.assertEqual(homepage_release.public_body("owner/repo", "v1.0.55"), self.BODY)
 
 
 class DeliveryTests(unittest.TestCase):

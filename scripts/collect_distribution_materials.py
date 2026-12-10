@@ -204,6 +204,27 @@ def manifest(stage: Path):
     (stage / "FILES.sha256").write_text("\n".join(lines) + "\n", encoding="ascii")
 
 
+def verify_manifest(stage: Path):
+    stage = filesystem_path(stage)
+    entries = {}
+    for line in (stage / "FILES.sha256").read_text(encoding="ascii").splitlines():
+        expected, name = line.split("  ", 1)
+        if (not re.fullmatch(r"[0-9a-f]{64}", expected) or name in entries
+                or any(part in ("", ".", "..") or ":" in part or "\\" in part for part in name.split("/"))
+                or name == "FILES.sha256"):
+            raise ValueError("Invalid or duplicate package manifest member")
+        entries[name] = expected
+    actual = {}
+    for path in stage.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("Linked package member")
+        if path.is_file() and path != stage / "FILES.sha256":
+            actual[path.relative_to(stage).as_posix()] = digest(path)
+    if not entries or actual != entries:
+        raise ValueError("Extracted archive inventory/bytes mismatch")
+    return len(entries)
+
+
 def collect_firmware(stage: Path, core: Path):
     stage = filesystem_path(stage)
     evidence = verify_evidence()
