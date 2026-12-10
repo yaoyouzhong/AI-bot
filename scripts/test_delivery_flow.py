@@ -109,6 +109,7 @@ class RegistrationCITests(unittest.TestCase):
             for receipt in (True, False):
                 with patch.object(ci_scope, "native_receipt", return_value=receipt), patch.dict(os.environ, {
                     "GITHUB_REPOSITORY": "owner/repo", "GITHUB_SHA": self.head,
+                    "GITHUB_EVENT_NAME": "pull_request",
                     "METADATA_PR": "", "GITHUB_OUTPUT": str(self.repo / "scope.txt")
                 }), patch.object(sys, "argv", ["ci_scope.py", "--base", self.base, "--head", self.head]):
                     ci_scope.main()
