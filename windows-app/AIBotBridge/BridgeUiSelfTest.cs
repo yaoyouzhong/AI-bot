@@ -172,10 +172,28 @@ internal static class BridgeUiSelfTest
                 var view=new BridgeStatusView(Enumerable.Range(0,count).Select(i=>devices[i%2] with{Name=i<2?devices[i].Name:$"演示设备 {i+1}"}).ToArray(),sources.Select(s=>new BridgeDataStatus(s,"数据可用","10-08 14:23:21")).ToArray(),count,null);
                 using var form=new BridgeStatusForm(()=>view);Show(form);if(scale!=1)form.Scale(new SizeF(scale,scale));form.RefreshStatus();Application.DoEvents();
                 var data=(DataGridView)form.Controls.Find("status-data",true).Single();
+                var viewport=(Panel)form.Controls.Find("status-viewport",true).Single();
+                var content=(TableLayoutPanel)form.Controls.Find("status-content",true).Single();
+                var normalSize=form.Size;
+                CheckViewport("normal");
                 Save(form,$"status-{count}-devices-{scale:0.0}");
                 Check(data.DisplayedRowCount(false)>=8,$"Default status window shows only {data.DisplayedRowCount(false)} whole rows at scale {scale}, devices {count}");
                 form.Size=form.MinimumSize;form.RefreshStatus();Application.DoEvents();
-                Save(form,$"status-{count}-devices-{scale:0.0}-minimum");Check(data.DisplayedRowCount(false)>=3,$"Minimum status window shows {data.DisplayedRowCount(false)} rows at scale {scale}, devices {count}");form.Close();
+                CheckViewport("minimum");
+                Save(form,$"status-{count}-devices-{scale:0.0}-minimum");CheckViewport("minimum-after-scroll");Check(data.DisplayedRowCount(false)>=3,$"Minimum status window shows {data.DisplayedRowCount(false)} rows at scale {scale}, devices {count}");
+                if(count==2){
+                    // Repeat the exact resize while the previous Save has
+                    // scrolled to the bottom. Both directions must reflow.
+                    form.Size=normalSize;form.RefreshStatus();Application.DoEvents();CheckViewport("return");
+                    form.Size=form.MinimumSize;form.RefreshStatus();Application.DoEvents();CheckViewport("minimum-again");
+                    Save(form,$"status-{count}-devices-{scale:0.0}-minimum-again");CheckViewport("minimum-again-after-scroll");
+                }
+                form.Close();
+                void CheckViewport(string state){
+                    Check(!viewport.HorizontalScroll.Visible&&content.Width<=viewport.ClientSize.Width,
+                        $"Status outer horizontal scroll {state} scale={scale} devices={count} root={content.Bounds} client={viewport.ClientSize} extent={viewport.AutoScrollMinSize} display={viewport.DisplayRectangle}");
+                    Console.WriteLine($"STATUS_RESIZE_GEOMETRY_OK {state} scale={scale} devices={count} client={viewport.ClientSize} root={content.Bounds} extent={viewport.AutoScrollMinSize} vertical={viewport.VerticalScroll.Visible}");
+                }
             }
         }
         void Save(Form form,string name)

@@ -52,7 +52,7 @@ internal sealed class BridgeStatusForm : Form
         _devices.Name="status-devices";_data.Name="status-data";
         var shell=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};shell.ColumnStyles.Add(new(SizeType.Percent,100));shell.RowStyles.Add(new(SizeType.Percent,100));shell.RowStyles.Add(new(SizeType.AutoSize));Controls.Add(shell);
         var viewport=_viewport=new Panel{Name="status-viewport",Dock=DockStyle.Fill,AutoScroll=true,Margin=Padding.Empty};shell.Controls.Add(viewport,0,0);
-        var root=_layout=new TableLayoutPanel{Name="status-content",Anchor=AnchorStyles.Top|AnchorStyles.Left,AutoSize=false,ColumnCount=1,RowCount=8,Padding=new Padding(16,16,16,8),Margin=Padding.Empty};viewport.Controls.Add(root);
+        var root=_layout=new TableLayoutPanel{Name="status-content",Dock=DockStyle.Top,AutoSize=false,ColumnCount=1,RowCount=8,Padding=new Padding(16,16,16,8),Margin=Padding.Empty};viewport.Controls.Add(root);
         root.ColumnStyles.Add(new(SizeType.Percent,100));
         foreach(var style in new[]{new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,100),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.Absolute,200),new RowStyle(SizeType.AutoSize),new RowStyle(SizeType.AutoSize)})root.RowStyles.Add(style);
         var heading=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};heading.ColumnStyles.Add(new(SizeType.Percent,100));heading.Controls.Add(UiText.Localize(SettingsWindow.Title(""),"service_status.title"),0,0);heading.Controls.Add(_summary,0,1);
@@ -97,6 +97,9 @@ internal sealed class BridgeStatusForm : Form
         AddColumns(_devices,["service_status.device","service_status.state","service_status.transport","service_status.firmware"],[32,18,18,32]);
         AddColumns(_data,["service_status.source","service_status.state","service_status.last_update"],[32,24,44]);
         viewport.SizeChanged+=(_,_)=>{FitDeviceRows();QueueFit();};
+        // The vertical gutter can change the native client rectangle without
+        // changing the outer Panel.Size. Finish measurement after that layout.
+        viewport.ClientSizeChanged+=(_,_)=>QueueFit();
         foreach(var grid in new[]{_devices,_data}){
             grid.RowHeightChanged+=(_,_)=>QueueFit();grid.ColumnHeadersHeightChanged+=(_,_)=>QueueFit();
         }
@@ -171,18 +174,22 @@ internal sealed class BridgeStatusForm : Form
         try{BeginInvoke((Action)(()=>{_fitQueued=false;if(!IsDisposed&&!Disposing)FitDeviceRows();}));}
         catch(InvalidOperationException){_fitQueued=false;}
     }
-    // Keep the virtual content at its measured height independently of the
-    // scrolled viewport. Dock.Top + AutoSize could shrink the final label to
-    // zero or report a scroll extent shorter than its last wrapped line.
+    // Dock.Top follows the real viewport width and is excluded from
+    // ScrollableControl's horizontal extent calculation. Unlike the old
+    // AutoSize table, its height is explicit, so wrapped warnings remain
+    // part of the vertical scroll extent after the window is narrowed.
     private void FitStatusContent()
     {
-        if(_measuring||_measuredRows.Length==0||IsDisposed||Disposing||_viewport.Width<=SystemInformation.VerticalScrollBarWidth)return;
+        if(_measuring||_measuredRows.Length==0||IsDisposed||Disposing||_viewport.Width<=SystemInformation.VerticalScrollBarWidth||_viewport.ClientSize.Width<=0)return;
         _measuring=true;
         Point scroll=_viewport.AutoScrollPosition;
+        bool extentChanged=false;
+        _viewport.SuspendLayout();
         _layout.SuspendLayout();
         try{
-            int width=Math.Max(1,_viewport.Width-_viewport.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth);
-            if(_layout.Width!=width)_layout.Width=width;
+            // Reserve a vertical gutter even during the resize pass before
+            // Windows updates the scrollbar; also respect the actual client.
+            int width=Math.Max(1,Math.Min(_viewport.ClientSize.Width,_viewport.Width-SystemInformation.VerticalScrollBarWidth)-_viewport.Padding.Horizontal);
             int inner=Math.Max(1,width-_layout.Padding.Horizontal);
             foreach(var label in new[]{_summary,_error,_updated,_health}){
                 var maximum=new Size(Math.Max(1,inner-label.Margin.Horizontal),0);
@@ -198,11 +205,22 @@ internal sealed class BridgeStatusForm : Form
                 if(style.Height!=height)style.Height=height;
             }
             int total=_layout.Padding.Vertical+_layout.RowStyles.Cast<RowStyle>().Sum(row=>(int)Math.Ceiling(row.Height));
-            if(_layout.Height!=total)_layout.Height=total;
-            int extent=total+_viewport.Padding.Vertical;
-            if(_viewport.AutoScrollMinSize.Height!=extent)_viewport.AutoScrollMinSize=new(0,extent);
-        }finally{_layout.ResumeLayout(true);_measuring=false;}
-        if(_viewport.AutoScrollPosition!=scroll)_viewport.AutoScrollPosition=new(-scroll.X,-scroll.Y);
+            if(_layout.Height!=total){_layout.Height=total;extentChanged=true;}
+            // Commit the complete height and docked bounds in one viewport
+            // layout; never carry a pre-resize horizontal virtual extent.
+            var extent=new Size(0,total+_viewport.Padding.Vertical);
+            if(_viewport.AutoScrollMinSize!=extent){_viewport.AutoScrollMinSize=extent;extentChanged=true;}
+        }finally{
+            try{_layout.ResumeLayout(true);}
+            finally{
+                try{
+                    _viewport.ResumeLayout(true);
+                    if(extentChanged||_viewport.HorizontalScroll.Visible)_viewport.PerformLayout();
+                }finally{_measuring=false;}
+            }
+        }
+        var position=_viewport.AutoScrollPosition;
+        if(position.X!=0||position.Y!=scroll.Y)_viewport.AutoScrollPosition=new(0,-scroll.Y);
     }
     private void SizeForDataRows() {
         FitDeviceRows();_layout.PerformLayout();

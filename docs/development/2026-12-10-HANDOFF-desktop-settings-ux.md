@@ -231,3 +231,11 @@ Windows实际入口 DeviceCenter → TAB5 屏保图库，或软件固件 → 屏
 - 增加真实 UI 回归 `STATUS_INITIALIZATION_OK`：双语构造未显示、隐藏下切换语言和窗口尺寸、显示空状态、错误和健康行显现及测量、隐藏窗口后清空再显示、关闭。保留原 `STATUS_RECONNECT_SUCCESS_OK`、`STATUS_RECONNECT_FAILURE_OK`、`STATUS_MINIMUM_WARNING_OK` 和 timer/语言/选中/滚动全部断言，不降低既有要求。
 - 新候选为本交接所在精确提交，仅需 Windows 原生隔离执行 `--self-test-bridge-status <output>`；核对构造修复及之前被阻断的断言，必要时原生665×954/680×580截图。此前通过的显示列表/其他页面未改，无需重复。Linux 不可运行 WinForms 原生，云端仅交叉编译，验收前不安装、不合并、不发布。
 - Cloud Windows Release 交叉编译本轮精确源码成功（0 warning / 0 error），未重跑未变化的资源或其他页面测试。Git preflight 和 bundle 精确导入随冻结文件回执。
+
+## 第五轮：4a821541 服务状态从正常窗口缩窄时的横滚/警告裁切（仅布局）
+
+- 原生回执 `libfile_fde3_f-acd26d54a2dc819185c492b50ab450c6_e7441d288f20819193e3827b6d2324cb`，SHA256 `bb65ead059a80222a4463e65973a5d5cb70a03fd7bf363a62464f4f986335844`，已下载核对。旧精确 SHA `4a8215414a842aa712b2d44cdf38992c02ed32c8` 的构造、隐藏/重开、双语状态/tooltip、timer焦点、成功/失败模拟重连、初始最小窗警告全部通过；初始最小窗实测客户端有效视口626×452，警告90px，滚动范围1326、当前位置-874。唯一剩余失败是正常窗缩至680×580外窗，`status-2-devices-1.0-minimum` 截图实见外层横滚占了一整条高度，异常文本90px的底部超出17px。此轮不改已经通过的状态逻辑或其他页面。
+- 参考 [.NET 8 ScrollableControl.ApplyScrollbarChanges 源码](https://github.com/dotnet/winforms/blob/v8.0.0/src/System.Windows.Forms/src/System/Windows/Forms/ScrollableControl.cs)：左上锚定子项的显式宽度/相对偏移参与横向虚拟范围计算；Dock.Top 子项不参与该横向范围计算，但仍按实际内容边界计入纵向。因此本页仅将内容表从左上锚定改为顶部 dock，让真实 viewport 控制宽度，**保持 AutoSize=false 和上轮实测绝对行高**，不重新启用曾裁切警告的自动高度，不直接隐藏滚动条。修复针对实际表现；旧候选确切的原生虚拟宽度未被日志记录，不能称已运行时证实根因。
+- 更新范围测量时同步限制实际 ClientSize 与纵滚 gutter，同批布局提交明确纵向范围；监听 ClientSizeChanged 在系统滚动条改变时排队重测，处理停止/恢复 Layout 的顺序，保留原纵向滚动位置、确保无水平偏移。保留数据网格自身必要滚动（不改列、行容量、固定底部按钮、警告文案/颜色、业务回调）。
+- 原有所有断言保留，新增全部正常/最小窗外层无横滚、内容实际宽度不超过 client，2设备场景正常→最小→恢复→再次最小（上一次已滚底），最小滚底后再次检查横滚；输出 `STATUS_RESIZE_GEOMETRY_OK` 的 client/root/extent/vertical 数据，原有 Save 仍检查完整警告文本、每个可见控件及祖先矩形。原生复验仅本页 `--self-test-bridge-status`，其余已通过的 Windows/Mac 功能不重复。未安装、未合并、未发布。
+- Cloud 本轮 Windows Release 交叉编译0 warning/0 error，Git preflight 与独立 bundle 精确导入随冻结包回执。无变化的资源、其他页面或 Mac 未重复测试；Linux 无 WinForms 原生窗口，尚待上述实际 resize 验收。
