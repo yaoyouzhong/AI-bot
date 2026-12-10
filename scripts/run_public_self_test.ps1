@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$BridgeDll)
+param([Parameter(Mandatory=$true)][string]$BridgeDll, [ValidateRange(1,1800)][int]$TimeoutSeconds = 900)
 $ErrorActionPreference = 'Stop'
 $BridgeDll = (Resolve-Path -LiteralPath $BridgeDll).Path
 $dotnetExecutable = (Get-Command dotnet -ErrorAction Stop).Source
@@ -8,6 +8,7 @@ $testLog = Join-Path (Split-Path $BridgeDll) ('public-self-test-' + [Guid]::NewG
 Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -30,10 +31,13 @@ public static class AIBotHiddenTestProcess {
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle,uint milliseconds);
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process,out uint code);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
-    public static int Run(string dotnet,string dll,string log) {
+    [DllImport("kernel32.dll",SetLastError=true)] static extern bool TerminateProcess(IntPtr process,uint code);
+    public static int Run(string dotnet,string dll,string log,uint timeoutMilliseconds) {
+        var phase=Stopwatch.StartNew();
         string name="AIBot-self-test-"+Guid.NewGuid().ToString("N");
         IntPtr desktop=CreateDesktopW(name,IntPtr.Zero,IntPtr.Zero,0,0x10000000,IntPtr.Zero);
         if(desktop==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastWin32Error());
+        Console.Error.WriteLine("PUBLIC_SELF_TEST_PHASE desktop-created elapsedMs="+phase.ElapsedMilliseconds);
         ProcessInfo process=new ProcessInfo();
         try {
             using(var output=new FileStream(log,FileMode.CreateNew,FileAccess.Write,FileShare.ReadWrite)) {
@@ -45,21 +49,49 @@ public static class AIBotHiddenTestProcess {
                 if(!CreateProcessW(dotnet,command,IntPtr.Zero,IntPtr.Zero,true,0x08000000,IntPtr.Zero,
                     Environment.CurrentDirectory,ref startup,out process))
                     throw new Win32Exception(Marshal.GetLastWin32Error());
-                if(WaitForSingleObject(process.Process,0xffffffff)!=0)
-                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                Console.Error.WriteLine("PUBLIC_SELF_TEST_PHASE process-started elapsedMs="+phase.ElapsedMilliseconds);
+                phase.Restart();
+                uint wait=WaitForSingleObject(process.Process,timeoutMilliseconds);
+                if(wait==0x102) {
+                    Console.Error.WriteLine("PUBLIC_SELF_TEST_TIMEOUT elapsedMs="+phase.ElapsedMilliseconds);
+                    // Only our newly created isolated process handle. Never find
+                    // or terminate another instance, and never treat timeout as success.
+                    if(!TerminateProcess(process.Process,124))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                    if(WaitForSingleObject(process.Process,10000)!=0)
+                        throw new TimeoutException("Timed-out isolated self-test process did not exit");
+                    return 124;
+                }
+                if(wait!=0) throw new Win32Exception(Marshal.GetLastWin32Error());
                 uint code;
                 if(!GetExitCodeProcess(process.Process,out code))throw new Win32Exception(Marshal.GetLastWin32Error());
+                Console.Error.WriteLine("PUBLIC_SELF_TEST_PHASE process-exited elapsedMs="+phase.ElapsedMilliseconds+" exitCode="+code);
                 return unchecked((int)code);
             }
         } finally {
-            if(process.Thread!=IntPtr.Zero)CloseHandle(process.Thread);
-            if(process.Process!=IntPtr.Zero)CloseHandle(process.Process);
-            CloseDesktop(desktop);
+            phase.Restart();
+            bool threadClosed=process.Thread==IntPtr.Zero || CloseHandle(process.Thread);
+            bool processClosed=process.Process==IntPtr.Zero || CloseHandle(process.Process);
+            bool desktopClosed=CloseDesktop(desktop);
+            Console.Error.WriteLine("PUBLIC_SELF_TEST_PHASE teardown elapsedMs="+phase.ElapsedMilliseconds+
+                " threadClosed="+threadClosed+" processClosed="+processClosed+" desktopClosed="+desktopClosed);
+            if(!threadClosed || !processClosed || !desktopClosed)
+                throw new InvalidOperationException("Isolated public self-test cleanup failed");
         }
     }
 }
 '@
-$testExitCode = [AIBotHiddenTestProcess]::Run($dotnetExecutable, $BridgeDll, $testLog)
-Get-Content -LiteralPath $testLog -Encoding UTF8 | Write-Output
+$testExitCode = $null
+try {
+    $testExitCode = [AIBotHiddenTestProcess]::Run($dotnetExecutable, $BridgeDll, $testLog, [uint32]($TimeoutSeconds * 1000))
+} finally {
+    if (Test-Path -LiteralPath $testLog) { Get-Content -LiteralPath $testLog -Encoding UTF8 | Write-Output }
+}
 if ($testExitCode -ne 0) { throw "Public self-test failed: exit=$testExitCode log=$testLog" }
+$testLines = @(Get-Content -LiteralPath $testLog -Encoding UTF8)
+if (@($testLines | Where-Object { $_ -like 'PUBLIC_SELF_TEST_OK *' }).Count -ne 1 -or
+    @($testLines | Where-Object { $_ -like 'PUBLIC_SELF_TEST_FAILED:*' }).Count -ne 0) {
+    throw "Public self-test missing/ambiguous suite result: log=$testLog"
+}
+# This is the only complete process/teardown success marker.
 Write-Output 'PUBLIC_SELF_TEST_DESKTOP_OK separate invisible desktop; input desktop unchanged'

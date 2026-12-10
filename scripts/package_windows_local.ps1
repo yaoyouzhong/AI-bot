@@ -1,4 +1,4 @@
-param([switch]$Firmware, [string]$OutputDirectory, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$PreflightOnly, [switch]$InstallerOnly)
+param([switch]$Firmware, [string]$OutputDirectory, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$PreflightOnly, [switch]$InstallerOnly, [string]$DependencyCacheDirectory)
 $ErrorActionPreference = 'Stop'
 if ($InstallerOnly -and $Firmware) { throw 'InstallerOnly is for bridge-only direct release packaging' }
 $repoPath = Split-Path $PSScriptRoot
@@ -19,9 +19,19 @@ if (!$ScratchWorker) {
     if ($InstallerOnly) { $workerArguments += '-InstallerOnly' }
     if ($OutputDirectory) { $workerArguments += @('-OutputDirectory', $OutputDirectory) }
     if ($PreflightOnly) { $workerArguments += '-PreflightOnly' }
+    if ($DependencyCacheDirectory) { $workerArguments += @('-DependencyCacheDirectory', [IO.Path]::GetFullPath($DependencyCacheDirectory)) }
     $successMarker = if ($PreflightOnly) { 'LOCAL_WINDOWS_PREFLIGHT_OK' } else { 'LOCAL_WINDOWS_PACKAGE_OK' }
     Invoke-ReleaseScratchTask $repoPath $PSCommandPath $workerArguments $successMarker
     return
+}
+$cacheDirectory = if ($DependencyCacheDirectory) { [IO.Path]::GetFullPath($DependencyCacheDirectory) } else { Join-Path $repoPath 'artifacts\installer-tools' }
+if ($cacheDirectory.TrimEnd('\') -eq $scratchRoot -or $cacheDirectory.StartsWith($scratchRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Dependency cache must be outside release scratch'
+}
+$phaseClock = [Diagnostics.Stopwatch]::StartNew()
+function Complete-ReleasePhase([string]$Name) {
+    Write-Output "WINDOWS_RELEASE_PHASE phase=$Name elapsedMs=$($phaseClock.ElapsedMilliseconds)"
+    $phaseClock.Restart()
 }
 Push-Location $repoPath
 try {
@@ -34,9 +44,11 @@ try {
     # Fail before the long native build on known launch-path/dependency blockers.
     python (Join-Path $PSScriptRoot 'native_release_preflight.py') windows-path --scratch $ScratchDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Native path budget exceeded; use a shorter isolated checkout' }
+    Complete-ReleasePhase 'checkout-path-preflight'
     # Use the existing official pinned/hash/signature checks. This prepares only
     # task scratch/cache; the installer reuses/revalidates the same cache bytes.
-    & (Join-Path $PSScriptRoot 'prepare_tightvnc_component.ps1') -StageDirectory (Join-Path $ScratchDirectory 'dependency-preflight') -CacheDirectory (Join-Path $repoPath 'artifacts/installer-tools/tightvnc')
+    & (Join-Path $PSScriptRoot 'prepare_tightvnc_component.ps1') -StageDirectory (Join-Path $ScratchDirectory 'dependency-preflight') -CacheDirectory (Join-Path $cacheDirectory 'tightvnc')
+    Complete-ReleasePhase 'tightvnc-verified-cache-preflight'
     # Both modes consume the fresh checks in this same worker. An earlier
     # preflight-only receipt never skips rechecking the current scratch/cache.
     Write-Output "LOCAL_WINDOWS_PREFLIGHT_OK source=$sourceCommit; buildStarted=false; nativeAcceptance=false"
@@ -47,6 +59,7 @@ try {
     if ($Firmware) { $verifyArguments += '-Firmware' }
     & powershell @verifyArguments
     if ($LASTEXITCODE -ne 0) { throw 'Local verification failed' }
+    Complete-ReleasePhase 'snapshot-and-source-audit'
     $sourceRoot = Join-Path $ScratchDirectory 'src'
     $deliverableStage = Join-Path $ScratchDirectory 'out'
     function ArtifactName([string]$key,[string]$componentVersion) {
@@ -57,12 +70,14 @@ try {
     $stage = Join-Path $ScratchDirectory 'stage'
     dotnet publish (Join-Path $sourceRoot 'windows-app\AIBotBridge\AIBotBridge.csproj') -c Release -r win-x64 --self-contained false --disable-build-servers -o $stage
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
+    Complete-ReleasePhase 'dotnet-publish'
     if (Test-Path -LiteralPath (Join-Path $stage 'Assets/DailyArt')) { throw 'Public package must not contain local artwork resources' }
     @{edition='standard';optionalArt=$true;bundledArt=$false;version=(Get-Content (Join-Path $sourceRoot 'VERSION') -Raw).Trim()} |
         ConvertTo-Json | Set-Content (Join-Path $stage 'EDITION.json') -Encoding utf8
     python (Join-Path $sourceRoot 'scripts\collect_distribution_materials.py') windows --stage $stage
     if ($LASTEXITCODE -ne 0) { throw 'Distribution materials failed validation' }
-    & (Join-Path $sourceRoot 'scripts\build_windows_installer.ps1') -StageDirectory $stage -OutputDirectory $deliverableStage -CacheDirectory (Join-Path $repoPath 'artifacts\installer-tools') -ScratchDirectory $ScratchDirectory
+    & (Join-Path $sourceRoot 'scripts\build_windows_installer.ps1') -StageDirectory $stage -OutputDirectory $deliverableStage -CacheDirectory $cacheDirectory -ScratchDirectory $ScratchDirectory
+    Complete-ReleasePhase 'installer-and-distribution'
     $version = (Get-Content (Join-Path $sourceRoot 'VERSION') -Raw).Trim()
     $firmwareVersion = (Get-Content (Join-Path $sourceRoot 'esp8266\VERSION') -Raw).Trim()
     $zip = Join-Path $deliverableStage (ArtifactName 'windows-zip' $version)
@@ -76,6 +91,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP extraction failed' }
     python -c "import pathlib,sys; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import verify_manifest; print('WINDOWS_ARCHIVE_BYTES_OK',verify_manifest(pathlib.Path(sys.argv[2])))" $PSScriptRoot $extracted
     if ($LASTEXITCODE -ne 0) { throw 'Windows extracted archive verification failed' }
+    Complete-ReleasePhase 'zip-extract-manifest'
     Push-Location $extracted
     try {
         powershell -NoProfile -File (Join-Path $sourceRoot 'scripts\run_public_self_test.ps1') -BridgeDll .\AIBotBridge.dll
@@ -84,6 +100,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Offline bundled flashing tool failed' }
     } finally { Pop-Location }
     Write-Output 'UNPACKED_CHECK_OK'
+    Complete-ReleasePhase 'public-and-flash-self-tests'
     if (!$InstallerOnly) {
         python (Join-Path $sourceRoot 'scripts\collect_distribution_materials.py') source --stage (Join-Path $deliverableStage (ArtifactName 'bridge-source' $version))
         if ($LASTEXITCODE -ne 0) { throw 'Source archive failed validation' }
@@ -115,6 +132,7 @@ try {
             throw "Windows package output byte mismatch: $outputFile"
         }
     }
+    Complete-ReleasePhase 'archive-and-output-copy'
     $manifestCount = @(Get-Content -LiteralPath (Join-Path $stage 'FILES.sha256') -Encoding ascii).Count
     $packageSetup = Join-Path $OutputDirectory (Split-Path $setup -Leaf)
     if (!$InstallerOnly) { $packageZip = Join-Path $OutputDirectory (Split-Path $zip -Leaf) }

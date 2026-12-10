@@ -221,7 +221,15 @@ def record(directory, acceptance, check, result, evidence, *, baseline=None, rea
     data = read(path) if path.exists() else {"schemaVersion": 1, "candidateId": candidate["candidateId"], "sourceCommit": candidate["sourceCommit"], "checks": {}}
     if data.get("candidateId") != candidate["candidateId"] or data.get("sourceCommit") != candidate["sourceCommit"]:
         raise ValueError("Acceptance belongs to a different candidate")
-    data["checks"][check] = {"result": result, "evidence": evidence, "baselineSource": baseline, "reason": reason}
+    item = {"result": result, "evidence": evidence, "baselineSource": baseline, "reason": reason}
+    previous = data["checks"].get(check, {})
+    from datetime import datetime, timezone
+    # Record the actual evidence-entry time, not an invented observation time.
+    # Idempotent recording preserves the original stamp.
+    item["recordedAt"] = (previous.get("recordedAt") if
+                          all(previous.get(k) == v for k,v in item.items()) and previous.get("recordedAt")
+                          else datetime.now(timezone.utc).isoformat())
+    data["checks"][check] = item
     from check_public_content import findings
     if list(findings("release-acceptance.json", json.dumps(data).encode())):
         raise ValueError("Acceptance contains disallowed public content")
@@ -351,7 +359,7 @@ def remote_identity(repository, tag):
 
 def verify_remote(release, manifest):
     assets = {asset["name"]: asset for asset in release["assets"]}
-    if set(assets) != set(manifest):
+    if len(assets) != len(release["assets"]) or set(assets) != set(manifest):
         raise ValueError("Remote asset inventory mismatch")
     for name, item in manifest.items():
         if assets[name]["size"] != item["bytes"] or assets[name].get("digest") != "sha256:" + item["sha256"]:
@@ -629,6 +637,7 @@ def main():
     p.add_argument("--product-tag", help="public product tag used for the closeout PR")
     p = sub.add_parser("promote-set"); p.add_argument("plan", type=Path)
     p.add_argument("--handoff-pr", type=int)
+    p.add_argument("--confirmed-at", help="Actual UTC user confirmation timestamp for an opt-in fast-path plan")
     p.add_argument("--local-closeout", action="store_true")
     p.add_argument("--execute", action="store_true"); p.add_argument("--publish", action="store_true"); p.add_argument("--commit-closeout", action="store_true"); p.add_argument("--allow-deferred", action="store_true")
     p.add_argument("--scope-reason", help="record why the user explicitly selected a narrower release")
@@ -679,7 +688,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
         # External command errors may contain signed URLs or auth headers.
         print("RELEASE_PIPELINE_FAILED: " + (str(error) if isinstance(error, ValueError) else type(error).__name__), file=sys.stderr)
         raise SystemExit(1)

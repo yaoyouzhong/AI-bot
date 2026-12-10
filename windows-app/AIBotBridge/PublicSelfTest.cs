@@ -4,6 +4,7 @@ internal static class PublicSelfTest
 {
     internal static void Run()
     {
+        var suiteClock=System.Diagnostics.Stopwatch.StartNew();
         if (!AppPaths.IsPublicSelfTest) throw new InvalidOperationException("Fresh profile required.");
         ClaudeSessionIndexSelfTest.Run();ClaudeHistorySelfTest.Run();ClaudeNativeReceiptSelfTest.Run();Tab5UIAutomationSelfTest.Run();
         ClaudeNativeSendSelfTest.RunAsync().GetAwaiter().GetResult();
@@ -42,7 +43,6 @@ internal static class PublicSelfTest
             _ = runtime.Resources();
         }
         WindowWorkspaceSelfTest.Run(Path.Combine(Path.GetTempPath(),"aibot-window-test-"+Guid.NewGuid().ToString("N")));
-        ComputerControlSelfTest.Run(Path.Combine(Path.GetTempPath(),"aibot-computer-test-"+Guid.NewGuid().ToString("N")));
         DataSourceSelfTest.Run();
         MediaPlayerSelfTest.RunAsync().GetAwaiter().GetResult();
         Task.Run(SerialDisconnectSelfTest.RunAsync).GetAwaiter().GetResult();
@@ -79,9 +79,14 @@ internal static class PublicSelfTest
         TightVncSelfTest.Run(Path.Combine(Environment.CurrentDirectory,"artifacts","public-tightvnc"));
         Task.Run(()=>WifiUnlockSelfTest.RunAsync(Path.Combine(Environment.CurrentDirectory,"artifacts","public-wifi-unlock"))).GetAwaiter().GetResult();
         Tab5PinSelfTest.Run(Path.Combine(Environment.CurrentDirectory,"artifacts","public-tab5-pin"));
-        ComputerControlSelfTest.Run(Path.Combine(Environment.CurrentDirectory,"artifacts","public-computer-control"));
+        // The former temp and artifacts invocations executed the same fixture
+        // method with no distinct coverage. Keep one fresh, retained evidence directory.
+        var computerClock=System.Diagnostics.Stopwatch.StartNew();
+        ComputerControlSelfTest.Run(Path.Combine(Environment.CurrentDirectory,"artifacts","public-computer-control-"+Guid.NewGuid().ToString("N")));
+        Console.WriteLine("PUBLIC_SELF_TEST_PHASE computer-control elapsedMs="+computerClock.ElapsedMilliseconds);
         Task.Run(Tab5Service.WirelessBootSelfTestAsync).GetAwaiter().GetResult();
         Task.Run(XiaomiPlanApiSelfTest.RunAsync).GetAwaiter().GetResult();
+        Console.WriteLine("PUBLIC_SELF_TEST_PHASE suite elapsedMs="+suiteClock.ElapsedMilliseconds);
         Console.WriteLine("PUBLIC_SELF_TEST_OK fresh profile, empty pages, fixture regressions; no real credentials, USB or production bridge");
     }
 }

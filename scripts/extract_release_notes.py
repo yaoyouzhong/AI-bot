@@ -69,7 +69,7 @@ def main() -> None:
     downloads = ("## 下载\n\n从本页 Assets 或[下载中心](" + CENTER + ")获取本次发布的安装包。"
                  "[首次安装图文](" + FIRST_INSTALL_GUIDE + ") · "
                  "[All downloads](" + REPO + "/blob/main/DOWNLOADS.en.md)\n\n")
-    args.output.write_text(downloads + notes, encoding="utf-8")
+    args.output.write_text(downloads + notes, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

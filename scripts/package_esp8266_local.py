@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from component_versions import ROOT, versions
 from check_public_content import findings
@@ -14,12 +15,14 @@ from prepare_esp8266_flash import prepare as prepare_flash
 
 
 def run(command, cwd):
+    start = time.monotonic()
     result = subprocess.run(command, cwd=cwd, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if cwd != ROOT:
         log = cwd / f"build-check-{len(list(cwd.glob('build-check-*.log')))+1}.log"
         log.write_bytes(result.stdout+result.stderr)
     output = (result.stdout+result.stderr).decode("utf-8", errors="replace")
     print(output[-6000:] if result.returncode else "\n".join(output.splitlines()[-8:]), flush=True)
+    print(f"ESP8266_RELEASE_PHASE command={Path(command[1]).name} elapsedSeconds={time.monotonic()-start:.3f} exit={result.returncode}", flush=True)
     result.check_returncode()
 
 
