@@ -330,7 +330,7 @@ internal static class Program
             try{AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();UiText.Initialize("zh-CN");BridgeUiSelfTest.Run(Path.GetFullPath(args[1]),settingsOnly:true,fieldOnly:args[0]!="--self-test-bridge-settings",englishField:args[0]=="--self-test-bridge-settings-english-field");}
             catch(Exception ex){Console.Error.WriteLine("BRIDGE_SETTINGS_UI_FAILED "+ex);Environment.ExitCode=1;}return;
         }
-        if(args.Length==2&&args[0]=="--self-test-bridge-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();BridgeUiSelfTest.Run(Path.GetFullPath(args[1]));return;}
+        if(args.Length==2&&args[0] is "--self-test-bridge-ui" or "--self-test-bridge-status"){AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();BridgeUiSelfTest.Run(Path.GetFullPath(args[1]),statusOnly:args[0]=="--self-test-bridge-status");return;}
         if(args.Length==1&&args[0]=="--self-test-netease-music"){AppPaths.BeginPublicSelfTest();NeteaseMusicSelfTest.Run();MusicLifecycleSelfTest.Run();return;}
         if(args.Length==1&&args[0]=="--self-test-weather-free"){MigratedWeatherTest.FreeAsync().GetAwaiter().GetResult();return;}
         if(args.Length==2&&args[0]=="--self-test-netease-live"){NeteaseMusicSelfTest.LiveAsync(Path.GetFullPath(args[1])).GetAwaiter().GetResult();return;}
@@ -364,6 +364,7 @@ internal static class Program
         if(args.Length==1&&args[0]=="--self-test-tab5-remote-ota"){Tab5RemoteOtaSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args.Length==1&&args[0]=="--self-test-tab5-display-settings"){Tab5DisplaySettingsSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args.Length is 1 or 2&&args[0]=="--self-test-upgrade"){UpgradeSelfTest.Run(args.Length==2?Path.GetFullPath(args[1]):null);return;}
+        if(args.Length==2&&args[0] is "--self-test-settings-ux-layout" or "--self-test-display-list-layout"){AppPaths.BeginPublicSelfTest();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);ApplicationConfiguration.Initialize();SettingsUxLayoutSelfTest.Run(Path.GetFullPath(args[1]),displayOnly:args[0]=="--self-test-display-list-layout");return;}
         if(args.Length==2&&args[0]=="--self-test-development-ui"){ApplicationConfiguration.Initialize();DevelopmentUiSelfTest.Run(args[1]);return;}
         if(args.Length==1&&args[0]=="--self-test-display-settings"){ApplicationConfiguration.Initialize();DisplaySettingsSelfTest.Run();return;}
         if(args.Length==2&&args[0]=="--test-esp-display"){ApplicationConfiguration.Initialize();DisplaySettingsSelfTest.RunHardware(int.Parse(args[1]));return;}

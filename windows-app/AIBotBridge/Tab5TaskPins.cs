@@ -43,7 +43,7 @@ internal sealed class Tab5TaskPinsForm : Form
         _list.RowHeadersVisible=false;_list.ScrollBars=ScrollBars.Vertical;_list.MultiSelect=false;
         _list.SelectionMode=DataGridViewSelectionMode.FullRowSelect;
         _list.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells;
-        _list.DefaultCellStyle.WrapMode=DataGridViewTriState.True;_list.DefaultCellStyle.Padding=new Padding(6,5,6,5);
+        _list.DefaultCellStyle.WrapMode=DataGridViewTriState.True;_list.DefaultCellStyle.Padding=new Padding(6,3,6,3);
         _list.DefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleLeft;
         _list.ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.AutoSize;
         _list.Columns.Add(new DataGridViewCheckBoxColumn{Name="pinned",HeaderText="",Width=36,FlatStyle=FlatStyle.Flat,DefaultCellStyle=new DataGridViewCellStyle{Padding=Padding.Empty,Alignment=DataGridViewContentAlignment.MiddleCenter},AutoSizeMode=DataGridViewAutoSizeColumnMode.None,Resizable=DataGridViewTriState.False});
@@ -53,7 +53,7 @@ internal sealed class Tab5TaskPinsForm : Form
         foreach(DataGridViewColumn column in _list.Columns)column.SortMode=DataGridViewColumnSortMode.NotSortable;
         foreach(var task in tasks){int index=_list.Rows.Add(pins.Contains(task.Id),task.Folder,task.Title);_list.Rows[index].Tag=task.Id;_list.Rows[index].Cells[2].ToolTipText=task.Title;}
         layout.Controls.Add(_list,0,1);
-        var footer=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=2,Margin=new(0,16,0,0)};
+        var footer=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=2,Margin=new(0,10,0,0)};
         footer.ColumnStyles.Add(new(SizeType.Percent,100));footer.ColumnStyles.Add(new(SizeType.AutoSize));
         var count=new Label{AutoSize=true,Anchor=AnchorStyles.Left,ForeColor=SettingsWindow.Muted,Margin=Padding.Empty};footer.Controls.Add(count,0,0);
         void UpdateCount(){int total=retained.Length+_list.Rows.Cast<DataGridViewRow>().Count(r=>r.Cells[0].Value is true);UiText.SetText(count,"pins.count",total);}
@@ -64,6 +64,6 @@ internal sealed class Tab5TaskPinsForm : Form
         SettingsWindow.StyleButton(save,true);SettingsWindow.StyleButton(cancel);actions.Controls.AddRange([save,cancel]);footer.Controls.Add(actions,1,0);layout.Controls.Add(footer,0,2);
         cancel.Click+=(_,_)=>Close();CancelButton=cancel;
         save.Click+=(_,_)=>{try{_list.EndEdit();var selected=retained.Concat(_list.Rows.Cast<DataGridViewRow>().Where(r=>r.Cells[0].Value is true).Select(r=>(string)r.Tag!)).ToArray();Tab5TaskPins.Save(selected);DialogResult=DialogResult.OK;Close();}catch(Exception ex){MessageBox.Show(this,ex.Message,UiText.Get("common.save_failed"));}};
-        SettingsWindow.AddTitle(layout,UiText.Get("pins.title"));UiText.Bind(layout.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),target=>target.Text=UiText.Get("pins.title"));SettingsWindow.FitScreen(this);UnsavedChanges.Track(this);
+        SettingsWindow.AddTitle(layout,UiText.Get("pins.title"));UiText.Bind(layout.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),target=>target.Text=UiText.Get("pins.title"));SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,_list,()=>_list.ColumnHeadersHeight+_list.Rows.GetRowsHeight(DataGridViewElementStates.Visible)+4);UnsavedChanges.Track(this);
     }
 }

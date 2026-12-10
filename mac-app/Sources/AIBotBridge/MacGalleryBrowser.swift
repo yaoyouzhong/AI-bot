@@ -56,8 +56,16 @@ final class MacGalleryBrowser: NSWindowController, NSTextFieldDelegate, NSTableV
     private var displayed: MacGalleryPage?, fullscreen: MacGalleryFullscreen?
     init(gallery:MacTab5Gallery) {
         self.gallery = gallery; loader.maxConcurrentOperationCount = 1
-        let window = MacGalleryWindow(contentRect:NSRect(x:0,y:0,width:1020,height:720),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
-        super.init(window:window); UiText.set(window,UiText.text("window.title",UiText.text("gallery.browser"))); window.contentMinSize = NSSize(width:960,height:580); window.isReleasedWhenClosed = false; window.center()
+        let style: NSWindow.StyleMask = [.titled,.closable,.resizable]
+        let preferred = NSRect(x:0,y:0,width:1180,height:800)
+        var initial = preferred.size
+        if let area = NSScreen.main?.visibleFrame {
+            let chrome = NSWindow.frameRect(forContentRect:preferred,styleMask:style).height - preferred.height
+            initial.width = min(initial.width,max(1,area.width-32))
+            initial.height = min(initial.height,max(1,area.height-chrome-32))
+        }
+        let window = MacGalleryWindow(contentRect:NSRect(origin:.zero,size:initial),styleMask:style,backing:.buffered,defer:false)
+        super.init(window:window); UiText.set(window,UiText.text("window.title",UiText.text("gallery.browser"))); window.contentMinSize = NSSize(width:min(960,initial.width),height:min(580,initial.height)); window.isReleasedWhenClosed = false; window.center()
         let root = NSView(), filters = NSStackView(); filters.orientation = .vertical; filters.alignment = .leading; filters.spacing = 10
         category.target = self; category.action = #selector(reload)
         UiText.placeholder(query,"gallery.query"); query.delegate = self; UiText.bind(query,slot:"accessibility") { $0.setAccessibilityLabel(UiText.get("gallery.query")) }

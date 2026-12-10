@@ -4,6 +4,7 @@ internal sealed class DeviceActionButton : Button
 {
     private string _description;
     internal bool WrapDescription { get; init; }
+    internal bool CompactVertical { get; init; }
     private const TextFormatFlags WrappedFlags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
     private const TextFormatFlags TitleFlags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
     private int BadgeSpace=>ShowsUpgradeArrow?(int)Math.Ceiling(26*DeviceDpi/96f):0;
@@ -11,6 +12,7 @@ internal sealed class DeviceActionButton : Button
         get { using var title=new Font(Font,FontStyle.Bold);return TextRenderer.MeasureText(Text,title,Size.Empty,TitleFlags).Width+HorizontalInset*2+BadgeSpace; }
     }
     internal int DescriptionHeight(int width)=>Math.Max(Font.Height,TextRenderer.MeasureText(_description,Font,new Size(Math.Max(1,width-HorizontalInset*2),int.MaxValue),WrappedFlags).Height);
+    internal bool DescriptionFitsOneLine(int width)=>DescriptionHeight(width)<=Math.Max(Font.Height,TextRenderer.MeasureText(_description,Font,Size.Empty,TitleFlags).Height);
     private int TitleHeight(int width) {
         if(width>=PreferredTitleWidth)return Font.Height;
         using var title=new Font(Font,FontStyle.Bold);
@@ -25,7 +27,7 @@ internal sealed class DeviceActionButton : Button
         ShowsUpgradeArrow=value;
         Invalidate();Parent?.PerformLayout();
     }
-    internal int PreferredCardHeight=>Font.Height*2+Math.Max(20,Font.Height*2/3);
+    internal int PreferredCardHeight=>Font.Height*2+(CompactVertical?Math.Max(16,Font.Height/2):Math.Max(20,Font.Height*2/3));
     internal int PreferredCardWidth {
         get {
             using var title=new Font(Font,FontStyle.Bold);

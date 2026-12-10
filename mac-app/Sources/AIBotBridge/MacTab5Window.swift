@@ -507,7 +507,13 @@ final class MacTab5SettingsForm: NSObject {
             check.state = current.enabled[index] == 1 ? .on : .off
             check.setContentHuggingPriority(.defaultLow, for: .horizontal); pageChecks.append(check)
         }
-        cycleChanged(); rebuildPages()
+        cycleChanged()
+        UiText.bind(self, slot: "tab5-page-labels") { form in
+            let labels = [UiText.get("display.auto")] + MacTab5DisplaySettings.pages
+            for (index, label) in labels.enumerated() { form.selected.item(at: index)?.title = label }
+            for (index, check) in form.pageChecks.enumerated() { check.title = labels[index + 1] }
+            form.rebuildPages()
+        }
     }
     static func edit(_ current: MacTab5DisplaySettings) -> MacTab5DisplaySettings? {
         let form = MacTab5SettingsForm(current)
@@ -525,16 +531,16 @@ final class MacTab5SettingsForm: NSObject {
     private func makeEditor() -> MacBridgeSettingsForm {
         if let editor { return editor }
         let editor = MacBridgeSettingsForm(UiText.get("desktop.tab5_display_settings"), subtitle: UiText.get("desktop.these_are_the_device_settings_saving_waits_for_device_confirmation"), height: 700, confirm: UiText.get("desktop.save_to_tab5"))
-        self.editor = editor
-        let page = editor.page
+        self.editor = editor; editor.fitInitialPageHeight = true
+        let page = editor.page; page.stack.spacing = 10
         page.section(UiText.get("desktop.display_and_sound"))
         let media = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.brightness_10_100")), brightness], [MacBridgeSettingsStyle.label(UiText.get("desktop.volume_0_100")), volume]])
-        media.rowSpacing = 12; media.columnSpacing = 16; page.add(media)
+        media.rowSpacing = 8; media.columnSpacing = 16; page.add(media)
         page.add(MacBridgeSettingsStyle.row([muted, alerts]))
         page.section(UiText.get("desktop.page_and_rotation"))
         page.add(cycle)
         let display = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.fixed_page")), selected], [MacBridgeSettingsStyle.label(UiText.get("desktop.rotation_interval")), interval], [MacBridgeSettingsStyle.label(UiText.get("desktop.screensaver_delay")), saver]])
-        display.rowSpacing = 12; display.columnSpacing = 16; page.add(display)
+        display.rowSpacing = 8; display.columnSpacing = 16; page.add(display)
         page.add(MacBridgeSettingsStyle.noteKey("desktop.select_pages_for_rotation_use_the_up_and_down_buttons_to_change_their_order"))
         page.add(pageRows)
         return editor

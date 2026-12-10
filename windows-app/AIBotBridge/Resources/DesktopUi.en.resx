@@ -1541,7 +1541,7 @@ Backup: {1}</value>
     <value>Choose a folder to open from TAB5</value>
   </data>
   <data xml:space="preserve" name="computer.mac_note">
-    <value>Up to four shortcuts, shown in order on TAB5.</value>
+    <value>Shown in order on TAB5.</value>
   </data>
   <data xml:space="preserve" name="computer.music_permissions">
     <value>Music and permissions…</value>
@@ -1757,7 +1757,7 @@ Backup: {1}</value>
     <value>Add your first device</value>
   </data>
   <data xml:space="preserve" name="desktop.adjust_brightness_and_sound">
-    <value>Adjust brightness and sound</value>
+    <value>Brightness and sound</value>
   </data>
   <data xml:space="preserve" name="desktop.ai_bot_device_center">
     <value>AI-bot · Device Center</value>
@@ -1772,7 +1772,7 @@ Backup: {1}</value>
     <value>Automatic</value>
   </data>
   <data xml:space="preserve" name="desktop.back_up_preview_and_restore_selected_settings">
-    <value>Back up and restore settings</value>
+    <value>Back up &amp; restore settings</value>
   </data>
   <data xml:space="preserve" name="desktop.bluetooth">
     <value>Bluetooth</value>
@@ -1793,16 +1793,16 @@ Backup: {1}</value>
     <value>Browse companion assets</value>
   </data>
   <data xml:space="preserve" name="desktop.browse_paintings_and_calligraphy">
-    <value>Browse paintings and calligraphy</value>
+    <value>Paintings and calligraphy</value>
   </data>
   <data xml:space="preserve" name="desktop.calendar_and_birthdays">
     <value>Calendar and birthdays</value>
   </data>
   <data xml:space="preserve" name="desktop.check_and_repair_voice_permissions">
-    <value>Check voice permissions</value>
+    <value>Manage microphone access</value>
   </data>
   <data xml:space="preserve" name="desktop.check_software_firmware_and_gallery_updates">
-    <value>App, firmware and gallery updates</value>
+    <value>App/FW &amp; gallery updates</value>
   </data>
   <data xml:space="preserve" name="desktop.check_your_computer_for_an_action_that_needs_confirmation">
     <value>Check your computer for an action that needs confirmation.</value>
@@ -1826,16 +1826,16 @@ Backup: {1}</value>
     <value>Configuration backup</value>
   </data>
   <data xml:space="preserve" name="desktop.configure_brightness_and_rotation">
-    <value>Configure brightness and rotation</value>
+    <value>Brightness and rotation</value>
   </data>
   <data xml:space="preserve" name="desktop.configure_calendar_and_reminders">
-    <value>Configure calendar and reminders</value>
+    <value>Calendar and reminders</value>
   </data>
   <data xml:space="preserve" name="desktop.configure_connection_and_screensaver">
-    <value>Configure connection and screensaver</value>
+    <value>Connection &amp; screensaver</value>
   </data>
   <data xml:space="preserve" name="desktop.configure_voice_and_microphone">
-    <value>Configure voice and microphone</value>
+    <value>Voice and microphone</value>
   </data>
   <data xml:space="preserve" name="desktop.connect_a_tab5_or_esp8266_display_with_a_usb_data_cable">
     <value>Connect a TAB5 or ESP8266 display with a USB data cable.</value>
@@ -1859,7 +1859,7 @@ Backup: {1}</value>
     <value>Connection settings</value>
   </data>
   <data xml:space="preserve" name="desktop.connections_and_data_updates">
-    <value>Connections and data updates</value>
+    <value>Connections &amp; data updates</value>
   </data>
   <data xml:space="preserve" name="desktop.copy">
     <value>Copy</value>
@@ -1988,13 +1988,13 @@ Backup: {1}</value>
     <value>Launch at login</value>
   </data>
   <data xml:space="preserve" name="desktop.location_voice_notifications_and_automation">
-    <value>Review system permissions</value>
+    <value>Location, voice, alerts, automation</value>
   </data>
   <data xml:space="preserve" name="desktop.manage">
     <value>Manage ▾</value>
   </data>
   <data xml:space="preserve" name="desktop.manage_events_and_reminders">
-    <value>Manage events and reminders</value>
+    <value>Events and reminders</value>
   </data>
   <data xml:space="preserve" name="desktop.manage_stocks_and_indices_you_follow">
     <value>Stocks and indices</value>
@@ -2003,7 +2003,7 @@ Backup: {1}</value>
     <value>Manage stocks you follow</value>
   </data>
   <data xml:space="preserve" name="desktop.manage_weather_stocks_and_model_quotas_provided_by_this_mac">
-    <value>Manage weather, stocks and model quotas provided by this Mac.</value>
+    <value>Manage weather, stocks and model quotas.</value>
   </data>
   <data xml:space="preserve" name="desktop.microphone_permission">
     <value>Microphone permission</value>
@@ -2120,7 +2120,7 @@ Backup: {1}</value>
     <value>Show notifications</value>
   </data>
   <data xml:space="preserve" name="desktop.sign_in_and_authorize_model_accounts">
-    <value>Sign in and authorize model accounts</value>
+    <value>Sign in &amp; authorize accounts</value>
   </data>
   <data xml:space="preserve" name="desktop.software_and_firmware">
     <value>Software and firmware</value>
@@ -2132,7 +2132,7 @@ Backup: {1}</value>
     <value>System permissions</value>
   </data>
   <data xml:space="preserve" name="desktop.system_sampling_connections_and_network_diagnostics">
-    <value>System and network diagnostics</value>
+    <value>System &amp; network diagnostics</value>
   </data>
   <data xml:space="preserve" name="desktop.tab5_confirmed_that_display_settings_were_saved">
     <value>TAB5 confirmed that display settings were saved.</value>
@@ -2189,13 +2189,13 @@ Backup: {1}</value>
     <value>Version, licenses, project</value>
   </data>
   <data xml:space="preserve" name="desktop.view_bridge_status_local_network_connections_and_help">
-    <value>View bridge status, local network connections and help.</value>
+    <value>Manage bridge and app settings.</value>
   </data>
   <data xml:space="preserve" name="desktop.view_codex_quota_history">
     <value>View Codex quota history</value>
   </data>
   <data xml:space="preserve" name="desktop.view_status_data_updates_and_connections">
-    <value>Status, updates and connections</value>
+    <value>Connections &amp; data updates</value>
   </data>
   <data xml:space="preserve" name="desktop.voice_settings">
     <value>Voice settings</value>
@@ -2204,7 +2204,7 @@ Backup: {1}</value>
     <value>Volume (0–100)</value>
   </data>
   <data xml:space="preserve" name="desktop.vpn_pac_and_computer_performance">
-    <value>VPN / PAC and performance</value>
+    <value>VPN/PAC and performance</value>
   </data>
   <data xml:space="preserve" name="desktop.waiting_for_device_confirmation_complete_the_operation_before_closing">
     <value>Waiting for device confirmation. Complete the operation before closing.</value>
@@ -3205,7 +3205,7 @@ Recent session requests (local diagnostics; excludes transfer time):
     <value>Up to date</value>
   </data>
   <data xml:space="preserve" name="gallery.description">
-    <value>Choose a collection to enjoy on your computer or use as a TAB5 screensaver.</value>
+    <value>Browse collections or use them as TAB5 screensavers.</value>
   </data>
   <data xml:space="preserve" name="gallery.details">
     <value>Artwork details (I)</value>
@@ -4979,14 +4979,32 @@ Disk: {4}</value>
   <data xml:space="preserve" name="runtime.window">
     <value>AI-bot · Runtime monitoring</value>
   </data>
+  <data xml:space="preserve" name="service_status.cached_tip">
+    <value>Latest data unavailable; showing the last successful result.</value>
+  </data>
   <data xml:space="preserve" name="service_status.communication">
     <value>Last communication {0} · Recoveries {1} · Reconnects {2}</value>
   </data>
   <data xml:space="preserve" name="service_status.connection_error">
     <value>Connection issue: {0}</value>
   </data>
+  <data xml:space="preserve" name="service_status.counts">
+    <value>Recoveries {0} · Reconnects {1}</value>
+  </data>
   <data xml:space="preserve" name="service_status.data">
     <value>Data updates</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_available">
+    <value>Available</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_cached">
+    <value>Cached</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_disabled">
+    <value>Not enabled</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_empty">
+    <value>No data</value>
   </data>
   <data xml:space="preserve" name="service_status.device">
     <value>Device</value>
@@ -5009,6 +5027,9 @@ Disconnected {0} · {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.firmware">
     <value>Firmware</value>
+  </data>
+  <data xml:space="preserve" name="service_status.healthy_short">
+    <value>Connection healthy</value>
   </data>
   <data xml:space="preserve" name="service_status.last_update">
     <value>Last successful update</value>
@@ -5042,6 +5063,12 @@ Disconnected {0} · {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.summary">
     <value>Enabled {0} / {1} devices</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_communication">
+    <value>Refreshed {0} · Last communication {1}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_sent">
+    <value>Refreshed {0} · Last sent {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.title">
     <value>Service status</value>
@@ -5299,7 +5326,7 @@ Examples: 000001, 平安, payh / pinganyinhang.</value>
     <value>Manage stocks and indices. Save to refresh and sync.</value>
   </data>
   <data xml:space="preserve" name="stocks.subtitle_search">
-    <value>Search symbols, names, pinyin, indices and ETFs. All devices share this list.</value>
+    <value>Search stocks, indices and ETFs by symbol, name or pinyin. All devices share this list.</value>
   </data>
   <data xml:space="preserve" name="stocks.symbol">
     <value>Symbol</value>
@@ -6591,7 +6618,7 @@ Keyboard-only checks disconnect without unlocking.</value>
     <value>Status</value>
   </data>
   <data xml:space="preserve" name="updates.subtitle">
-    <value>Updates for the desktop app, device firmware and screensaver galleries.</value>
+    <value>App, firmware and screensaver gallery updates.</value>
   </data>
   <data xml:space="preserve" name="updates.tab5">
     <value>M5Stack TAB5</value>

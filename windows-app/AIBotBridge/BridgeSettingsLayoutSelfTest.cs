@@ -138,12 +138,21 @@ internal static class BridgeSettingsLayoutSelfTest
             await ResizeClient(new(1180,660));Capture("idle");
             Check(!feedback.Visible&&feedback.Text=="","Field idle feedback is not collapsed");
             Check(!viewport.HorizontalScroll.Visible,"Field-sized settings require horizontal scrolling");
+            CheckIdleCards(language);
             if(language=="en") {
-                CheckIdleCards("English");
                 UiText.Apply("zh-CN");await Settle();Capture("chinese-idle");CheckIdleCards("Chinese switch");
                 Check(ReferenceEquals(startup,form.Controls.Find("startup-setting",true).Single()),"Language switch replaced the field startup control");
                 UiText.Apply(language);await Settle();Capture("english-return-idle");CheckIdleCards("English return");
             }
+            await ResizeClient(new(1034,628));Capture("1034x628-client-idle");CheckIdleCards("1034x628 client "+language);
+            geometry.MaximumOuter=new Size(1034,628);geometry.Resize(geometry.MaximumOuter);await Settle();
+            Check(form.Size==new Size(1034,628),"Screenshot-sized outer window was not reached");
+            Capture("1034x628-outer-idle");CheckIdleCards("1034x628 outer "+language);
+            form.SetAvailableUpdates(2);await Settle();Capture("1034x628-outer-update-count");CheckIdleCards("1034x628 outer updates "+language);
+            form.SetAvailableUpdates(0);await Settle();
+            await ResizeClient(new(820,500));await Settle();Capture("small-idle");
+            CheckIdleCards("Small "+language,requireAllVisible:false);
+            await ResizeClient(new(1180,660));await Settle();
             await startup.ChangeAsync();await Settle();viewport.ScrollControlIntoView(feedback);await Settle();Capture("long-error");
             Check(writes==1&&feedback.Visible&&feedback.Text.Contains(diagnostic),"Field error receipt missing");
             Check(feedback.Height>=feedback.GetPreferredSize(new(feedback.Width,0)).Height&&VisibleIn(viewport,feedback),"Field error receipt is not fully reachable");
@@ -159,23 +168,30 @@ internal static class BridgeSettingsLayoutSelfTest
             Check(!viewport.VerticalScroll.Visible&&!viewport.HorizontalScroll.Visible,"Expanded logical-size settings require scrolling");
             Check(actions==0&&writes==1,"Field layout test invoked a business action");form.Close();
 
-            void CheckIdleCards(string state) {
+            void CheckIdleCards(string state,bool requireAllVisible=true) {
                 var cards=Descendants(viewport).OfType<DeviceActionButton>().ToArray();
                 Check(cards.Length==7,state+" field is missing a settings card");
                 Check(!viewport.HorizontalScroll.Visible,state+" idle field requires horizontal scrolling");
-                if(nativeFieldChecksRun) {
+                if(nativeFieldChecksRun&&requireAllVisible) {
                     Check(cards.All(card=>VisibleIn(viewport,card)),state+" native168 field hides a settings card");
+                    var languageControl=form.Controls.Find("ui-language",true).Single();
+                    Check(VisibleIn(viewport,startup)&&VisibleIn(viewport,languageControl),state+" hides startup or interface language");
+                    Check(VisibleIn(startup,startup.Controls.Find("startup-toggle",true).Single())&&VisibleIn(languageControl,languageControl.Controls.Find("ui-language-choice",true).Single()),state+" clips an actual setting");
                     Check(!viewport.VerticalScroll.Visible,state+" native168 idle field requires vertical scrolling");
                 }
-                foreach(var card in cards)Check(card.ContentFits,state+" field truncates card title or wrapped description: "+card.Text);
+                foreach(var card in cards){
+                    Check(card.ContentFits,state+" field truncates card title or wrapped description: "+card.Text);
+                    if(nativeFieldChecksRun)Check(SingleLine(card),state+" native168 description wraps: "+card.Text+" · "+card.AccessibleDescription);
+                }
                 // Independent budget from the supplied native receipt: non-grid
                 // content plus bottom padding = 276px, viewport = 561px. Its
                 // matching font metrics must fit using the real no-gutter width.
-                if(cards[0].Font.Height==29&&cards.Single(c=>c.Text==UiText.Get("desktop.software_and_firmware")).PreferredCardWidth==425&&language=="en") {
+                if(cards[0].Font.Height==29&&TextRenderer.MeasureText("App, firmware and gallery updates",cards[0].Font).Width+Math.Max(10,cards[0].Font.Height/2)*2==425&&language=="en"&&requireAllVisible) {
                     var grid=(TableLayoutPanel)cards[0].Parent!;
                     Check(grid.Tag is Func<int,int> measure&&measure(1116)+276<=561,"Wrapped grid exceeds supplied native168 receipt height budget");
                 }
             }
+            static bool SingleLine(DeviceActionButton card)=>card.DescriptionFitsOneLine(card.Width);
             async Task ResizeClient(Size target) {
                 var actual=NativeClientSize(form);var outer=new Size(target.Width+form.Width-actual.Width,target.Height+form.Height-actual.Height);
                 geometry.MaximumOuter=outer;geometry.Resize(outer);await Settle();
@@ -187,7 +203,7 @@ internal static class BridgeSettingsLayoutSelfTest
                 using var bitmap=new Bitmap(form.Width,form.Height);form.DrawToBitmap(bitmap,new(Point.Empty,form.Size));bitmap.Save(Path.Combine(directory,file));
                 var content=Descendants(viewport).Where(c=>c.Visible&&c is Label or CheckBox or ComboBox or DeviceActionButton).ToArray();
                 int lastControlBottom=content.Max(c=>viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle)).Bottom);
-                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,nativeFieldChecksRun,modelLimitations,phraseMeasurements=phraseMeasurements.ToArray(),originalMinimumOuter,modeledMinimumOuter,fieldMinimumTrackingClamped=geometry.ClampMinimumToMaximum,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),cards=Descendants(viewport).OfType<DeviceActionButton>().Select(c=>new{c.Text,c.AccessibleDescription,c.Width,c.PreferredCardWidth,c.ContentFits,bounds=viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))}).ToArray(),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
+                records.Add(new{caseName="field-physical-1180x660",language=UiText.Language,modelScale=scale,manualScaleApplied,desiredDpi,actualDpi,nativeFieldChecksRun,modelLimitations,phraseMeasurements=phraseMeasurements.ToArray(),originalMinimumOuter,modeledMinimumOuter,fieldMinimumTrackingClamped=geometry.ClampMinimumToMaximum,deviceDpi=form.DeviceDpi,fieldObservationDpi=168,state,file,nativeClient=NativeClientSize(form),outer=form.Size,workArea=Screen.FromControl(form).WorkingArea,viewport=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,verticalScroll=viewport.VerticalScroll.Visible,horizontalScroll=viewport.HorizontalScroll.Visible,scrollMaximum=viewport.VerticalScroll.Maximum,scrollLargeChange=viewport.VerticalScroll.LargeChange,viewport.AutoScrollMinSize,viewport.AutoScrollMargin,feedback=feedback.Bounds,feedbackVisible=feedback.Visible,startupRows=startup.GetRowHeights(),lastControlBottom,trailingDisplayBlank=viewport.DisplayRectangle.Bottom-lastControlBottom,about=viewport.RectangleToClient(about.RectangleToScreen(about.ClientRectangle)),cards=Descendants(viewport).OfType<DeviceActionButton>().Select(c=>new{c.Text,c.AccessibleDescription,c.Width,c.PreferredCardWidth,c.ContentFits,singleLine=SingleLine(c),descriptionHeight=c.DescriptionHeight(c.Width),bounds=viewport.RectangleToClient(c.RectangleToScreen(c.ClientRectangle))}).ToArray(),children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Name,c.Visible,c.Bounds,c.Margin,c.MinimumSize,c.MaximumSize}).ToArray()});
             }
         }finally{UiText.Apply(original);File.WriteAllText(Path.Combine(directory,"bridge-settings-field-layout.json"),JsonSerializer.Serialize(records,new JsonSerializerOptions{WriteIndented=true}));}
         Console.WriteLine("BRIDGE_SETTINGS_FIELD_LAYOUT_OK physical1180x660 desiredDpi168 actualDpi-relative model idle/error/About; native geometry and trailing blank recorded; expanded recovery; no business actions");
@@ -272,7 +288,7 @@ internal static class BridgeSettingsLayoutSelfTest
     }
     // This adapter is created only by the isolated test. It never subclasses a
     // production Form or changes global display metrics, limits or settings.
-    private sealed class OffscreenGeometry : NativeWindow,IDisposable
+    internal sealed class OffscreenGeometry : NativeWindow,IDisposable
     {
         internal Size MaximumOuter {get;set;}
         internal bool ClampMinimumToMaximum {get;set;}
@@ -307,7 +323,7 @@ internal static class BridgeSettingsLayoutSelfTest
     private struct NativeRect {public int Left,Top,Right,Bottom;}
     [DllImport("user32.dll",SetLastError=true)]
     private static extern bool GetClientRect(IntPtr window,out NativeRect rectangle);
-    private static Size NativeClientSize(Form form) {
+    internal static Size NativeClientSize(Form form) {
         if(!GetClientRect(form.Handle,out var rectangle))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         return new(rectangle.Right-rectangle.Left,rectangle.Bottom-rectangle.Top);
     }

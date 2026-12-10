@@ -10,7 +10,7 @@ import AppKit
         self.output=output;let counters=Counters();self.counters=counters
         let about=MacAboutWindow.make(version:"原版本 {0}{1}",system:"原系统 System {0}",open:{ _ in counters.actions += 1 })
         let appearance=MacAppearanceWindow(animation:"plant",selectAnimation:{ _ in counters.actions += 1 },importAnimation:{ _,_ in counters.actions += 1 },restore:{ _ in counters.actions += 1 },action:{ _ in counters.actions += 1 })
-        let value=MacBridgeStatusView(devices:[
+        var value=MacBridgeStatusView(devices:[
             .init(kind:"esp8266",name:"设备 Device {0}",enabled:false,state:"原始状态 {1}",transport:"USB",firmware:"原始版本 {0}",detail:"原始诊断 {0}{1}"),
             .init(kind:"tab5",name:"第二设备 {1}",enabled:false,state:"后端正文 {0}",transport:"Wi-Fi",firmware:"v0.raw",detail:"原始诊断 {1}")
         ],data:[["原始来源 {0}","原始诊断 {1}","12:34:56"]],listener:"原始监听说明 {0}")
@@ -24,7 +24,20 @@ import AppKit
         contents.forEach { $0.layoutSubtreeIfNeeded() }
         guard let animation=Self.descendants(contents[1]).compactMap({ $0 as? NSPopUpButton }).first(where:{ $0.identifier?.rawValue=="appearance-animation" }),
               let devices=Self.descendants(contents[2]).compactMap({ $0 as? MacSettingsTable }).first else { throw MacTab5Error.unavailable }
-        self.animation=animation;self.devices=devices;devices.select(1);try check()
+        self.animation=animation;self.devices=devices;devices.select(1)
+        let buttons=Self.descendants(contents[2]).compactMap { $0 as? MacSettingsButton }
+        guard let reconnect=buttons.first(where:{ $0.title==UiText.get("service_status.reconnect") }),
+              let export=buttons.first(where:{ $0.title==UiText.get("service_status.export") }) else { throw MacTab5Error.unavailable }
+        _ = windows[2].makeFirstResponder(export)
+        let responder=windows[2].firstResponder, scroll=devices.contentView.bounds.origin, bounds=export.frame
+        for _ in 0..<3 { status.refresh() }
+        guard devices.selectedRow==1, devices.contentView.bounds.origin==scroll, export.frame==bounds,
+              windows[2].firstResponder === responder, !reconnect.isEnabled else { throw MacTab5LocalError.invalid("Status idle refresh moved controls, selection, focus, or scroll") }
+        let original=value
+        value.data[0][2]="12:35:00"; status.refresh()
+        let tables=Self.descendants(contents[2]).compactMap { $0 as? MacSettingsTable }
+        guard tables.last?.rows.first?.last=="12:35:00",devices.selectedRow==1, windows[2].firstResponder === responder else { throw MacTab5LocalError.invalid("Live status row did not update without moving selection/focus") }
+        value=original; status.refresh();try check()
     }
     func check() throws {
         guard counters.actions==0,animation.indexOfSelectedItem==2,devices.selectedRow==1,

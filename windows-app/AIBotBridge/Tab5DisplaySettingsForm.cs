@@ -8,24 +8,25 @@ internal sealed class Tab5DisplaySettingsForm : Form
     private readonly UiTextComboBox _interval=Options([10,15,30,60]),_saver=Options([0,1,5,10,30,60]);
     private readonly CheckBox _muted=UiText.Localize(new CheckBox(){Text="",AutoSize=true},"display.muted"),_cycle=UiText.Localize(new CheckBox(){Text="",AutoSize=true},"display.cycle"),_alerts=UiText.Localize(new CheckBox(){Text="",AutoSize=true},"display.alerts");
     private readonly UiTextComboBox _mode=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=190};
-    private readonly ListView _pages=new(){View=View.Details,CheckBoxes=true,FullRowSelect=true,MultiSelect=false,HideSelection=false,HeaderStyle=ColumnHeaderStyle.None,Height=200,Width=400};
+    private readonly ListView _pages=new(){Name="tab5-display-pages",View=View.Details,CheckBoxes=true,FullRowSelect=true,MultiSelect=false,HideSelection=false,HeaderStyle=ColumnHeaderStyle.None,Height=200,Width=400};
     private readonly Label _status=new(){AutoSize=true,MaximumSize=new(460,0)};
     private readonly Button _read=UiText.Localize(new Button(){Text="",AutoSize=true},"display.read"),_save=UiText.Localize(new Button(){Text="",AutoSize=true},"display.save_device");
-    private readonly TableLayoutPanel _body=new(){Dock=DockStyle.Fill,ColumnCount=2,RowCount=6,Padding=Padding.Empty,AutoScroll=true};
+    private readonly TableLayoutPanel _body=new(){Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,RowCount=6,Padding=Padding.Empty};
     private bool _busy,_disposed;
+    private readonly Action _fitPages;
     private static UiTextComboBox Options(int[] values){var box=new UiTextComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=105,FormattingEnabled=true};foreach(int value in values)box.Items.Add(value);return box;}
     private static NumericUpDown Number(int min,int max)=>new(){Minimum=min,Maximum=max,Width=82};
     internal Tab5DisplaySettingsForm(Func<Tab5DisplaySettings?,CancellationToken,Task<Tab5DisplaySettings>> exchange) {
         _exchange=exchange;UiText.SetText(this,"display.tab5_window");Font=SettingsWindow.BodyFont();AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new(96,96);ClientSize=new(560,610);MinimumSize=new(530,620);
-        var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new(24)};root.ColumnStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.AutoSize));Controls.Add(root);root.Controls.Add(_body,0,0);
+        var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new(24)};root.ColumnStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.Percent,100));root.RowStyles.Add(new(SizeType.AutoSize));Controls.Add(root);var viewport=new Panel{Name="tab5-display-scroll",Dock=DockStyle.Fill,AutoScroll=true,Margin=Padding.Empty};root.Controls.Add(viewport,0,0);viewport.Controls.Add(_body);
         _body.ColumnStyles.Add(new(SizeType.AutoSize));_body.ColumnStyles.Add(new(SizeType.Percent,100));
-        for(int i=0;i<6;i++)_body.RowStyles.Add(new(i==5?SizeType.Percent:SizeType.AutoSize,i==5?100:0));
+        for(int i=0;i<6;i++)_body.RowStyles.Add(new(SizeType.AutoSize));
         void Row(int index,string title,params Control[] controls){var row=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,WrapContents=true,Margin=new(0,2,0,2)};row.Controls.AddRange(controls);_body.Controls.Add(UiText.Localize(new Label{AutoSize=true,Anchor=AnchorStyles.Left,Margin=new(0,4,12,4)},title),0,index);_body.Controls.Add(row,1,index);}
         Row(0,"display.brightness_percent",_brightness);Row(1,"display.volume_percent",_volume,_muted);
         UiText.Options(_mode,"display.auto","display.tab5.0","display.tab5.1","display.tab5.2","display.tab5.3","display.tab5.4","display.tab5.5","display.tab5.6","display.tab5.7");_mode.Width=150;Row(2,"display.pages",_mode,_cycle);
         _interval.Format+=(_,e)=>e.Value=UiText.Format("display.seconds",e.ListItem);_saver.Format+=(_,e)=>e.Value=e.ListItem is 0?UiText.Get("common.close"):UiText.Format("display.minutes",e.ListItem);
         Row(3,"display.spacing",_interval,UiText.Localize(new Label{Text="",AutoSize=true,Margin=new(12,8,3,0)},"display.screensaver"),_saver);Row(4,"display.alert",_alerts);
-        _pages.Columns.Add(UiText.Get("display.cycle_pages"),300);_pages.Dock=DockStyle.Fill;_pages.SizeChanged+=(_,_)=>_pages.Columns[0].Width=Math.Max(80,_pages.ClientSize.Width-24);
+        _pages.Columns.Add(UiText.Get("display.cycle_pages"),300);_pages.Dock=DockStyle.Fill;
         var up=UiText.Localize(new Button{Text="",AutoSize=true},"display.up");var down=UiText.Localize(new Button{Text="",AutoSize=true},"display.down");
         void Move(int step){if(_pages.SelectedIndices.Count!=1)return;int from=_pages.SelectedIndices[0],to=from+step;if(to<0||to>=8)return;var item=_pages.Items[from];_pages.Items.RemoveAt(from);_pages.Items.Insert(to,item);item.Selected=true;}
         up.Click+=(_,_)=>Move(-1);down.Click+=(_,_)=>Move(1);
@@ -36,8 +37,13 @@ internal sealed class Tab5DisplaySettingsForm : Form
         _read.Click+=async(_,_)=>await ExchangeAsync(false);_save.Click+=async(_,_)=>await ExchangeAsync(true);
         _cycle.CheckedChanged+=(_,_)=>{if(_cycle.Checked)_mode.SelectedIndex=0;};_mode.SelectedIndexChanged+=(_,_)=>{if(_mode.SelectedIndex>0)_cycle.Checked=false;};
         SettingsWindow.AddTitleKey(root,"display.title");
+        _fitPages=SettingsWindow.BindListContentHeight(_pages,()=>8,height=>{
+            var style=_body.RowStyles[5];int rowHeight=Math.Max(height+_pages.Margin.Vertical,order.GetPreferredSize(Size.Empty).Height);
+            if(style.SizeType!=SizeType.Absolute||style.Height!=rowHeight){style.SizeType=SizeType.Absolute;style.Height=rowHeight;_body.PerformLayout();}
+        },fitColumn:true);
+        SettingsWindow.FitScrollTable(viewport,_body);
         UiText.Bind(_interval,c=>c.Relabel(),"options");UiText.Bind(_saver,c=>c.Relabel(),"options");
-        UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.tab5."+(int)item.Tag!);},"pages");Shown+=async(_,_)=>await ExchangeAsync(false);FormClosing+=(_,e)=>{if(_busy){e.Cancel=true;UiText.SetText(_status,"display.wait_close");}};FormClosed+=(_,_)=>_stop.Cancel();SettingsWindow.FitScreen(this);_save.Enabled=false;
+        UiText.Bind(this,form=>{foreach(ListViewItem item in form._pages.Items)item.Text=UiText.Get("display.tab5."+(int)item.Tag!);},"pages");Shown+=async(_,_)=>{_fitPages();await ExchangeAsync(false);};FormClosing+=(_,e)=>{if(_busy){e.Cancel=true;UiText.SetText(_status,"display.wait_close");}};FormClosed+=(_,_)=>_stop.Cancel();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>_body.Height);_save.Enabled=false;
     }
     private async Task ExchangeAsync(bool save) {
         if(_busy)return;
@@ -54,7 +60,7 @@ internal sealed class Tab5DisplaySettingsForm : Form
     private void LoadSettings(Tab5DisplaySettings value) {
         value.Validate();_loaded=value;_brightness.Value=value.Brightness;_volume.Value=value.Volume;_muted.Checked=value.Muted;_mode.SelectedIndex=value.Selected+1;_cycle.Checked=value.Cycle;_interval.SelectedItem=value.Interval;_saver.SelectedItem=value.SaverMinutes;_alerts.Checked=value.Alerts;
         _pages.Items.Clear();foreach(int index in value.Order)_pages.Items.Add(new ListViewItem(UiText.Get("display.tab5."+index)){Tag=index,Checked=value.Enabled[index]==1});
-        UnsavedChanges.MarkSaved(this);
+        _fitPages();UnsavedChanges.MarkSaved(this);
     }
     protected override void Dispose(bool disposing){if(disposing&&!_disposed){_disposed=true;_stop.Cancel();_stop.Dispose();}base.Dispose(disposing);}
 }

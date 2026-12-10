@@ -37,6 +37,6 @@ internal sealed class DeviceAppearanceForm : Form
         if(browse is not null)body.Controls.Add(DeviceCenterForm.ButtonKey("appearance.gallery",()=>browse(this)));
         body.Controls.Add(feedback);var close=DeviceCenterForm.ButtonKey("common.close",Close);close.Anchor=AnchorStyles.Right;close.Margin=new(0,12,0,0);root.Controls.Add(close,0,1);CancelButton=close;
         SettingsWindow.AddTitle(root,UiText.Get("appearance.title"));
-        foreach(var title in root.Controls.OfType<Label>())UiText.SetText(title,"appearance.title");SettingsWindow.FitFlow(body);SettingsWindow.FitScreen(this);ResumeLayout(true);
+        foreach(var title in root.Controls.OfType<Label>())UiText.SetText(title,"appearance.title");SettingsWindow.FitFlow(body);SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,body,()=>body.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom+c.Margin.Bottom-body.AutoScrollPosition.Y).DefaultIfEmpty(0).Max()+body.Padding.Bottom);ResumeLayout(true);
     }
 }

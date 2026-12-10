@@ -14,7 +14,9 @@ struct MacTab5DisplaySettings: Codable, Equatable {
     var enabled: [Int]
     var order: [Int]
 
-    static let pages = ["总览", "模型额度", "天气", "行情", "电脑状态", "音乐", "桌宠", "时钟"]
+    // Display labels only; indices 0...7 remain the firmware protocol IDs.
+    static let pageKeys = ["display.tab5.0", "display.tab5.1", "display.tab5.2", "display.tab5.3", "display.tab5.4", "display.tab5.5", "display.tab5.6", "display.tab5.7"]
+    static var pages: [String] { pageKeys.map { UiText.get($0) } }
 
     func validate() throws {
         guard MacTab5Protocol.isHex(revision, count: 8), (10...100).contains(brightness), (0...100).contains(volume),

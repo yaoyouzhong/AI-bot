@@ -52,6 +52,32 @@ final class MacDeviceCenterAlignmentTests: XCTestCase {
         }
     }
 
+    @MainActor func testBridgeCardDetailsFitSingleLineAtNativeWidths() async throws {
+        let original = UiText.language
+        defer { UiText.apply(original) }
+        try withCenter { center, actions in
+            let window = try XCTUnwrap(center.window), content = try XCTUnwrap(window.contentView)
+            let tabs = try XCTUnwrap(content.subviews.compactMap { $0 as? NSTabView }.first)
+            let page = try XCTUnwrap(tabs.selectedTabViewItem?.view as? MacBridgeSettingsPage)
+            let ids = Set(["bridge-status","updates","configuration-backup","notifications","system-permissions","runtime-health","about"])
+            for language in ["zh-CN","en"] {
+                UiText.apply(language); center.setAvailableUpdates(0)
+                for width in [CGFloat(820),920] {
+                    window.setContentSize(NSSize(width: width,height: 620))
+                    content.layoutSubtreeIfNeeded();page.fitDocument();content.layoutSubtreeIfNeeded()
+                    let cards = descendants(page).compactMap { $0 as? MacBridgeActionCard }.filter { ids.contains($0.identifier?.rawValue ?? "") }
+                    XCTAssertEqual(cards.count,7)
+                    for card in cards {
+                        let detail = try XCTUnwrap(card.toolTip)
+                        let measured = (detail as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize:12)]).width
+                        XCTAssertLessThanOrEqual(ceil(measured),card.bounds.width-32,"\(language) \(width) \(card.title): \(detail)")
+                    }
+                }
+            }
+            XCTAssertTrue(actions().isEmpty)
+        }
+    }
+
     @MainActor func testUpgradeCardRendersCompactBadgeAndRetainsClickAcrossColumns() async throws {
         try withCenter { center, actions in
             let window = try XCTUnwrap(center.window)
@@ -109,7 +135,7 @@ final class MacDeviceCenterAlignmentTests: XCTestCase {
                 XCTAssertGreaterThan(card.bounds.width, 150)
                 center.setAvailableUpdates(0)
                 XCTAssertEqual(card.title, "软件固件")
-                XCTAssertEqual(card.toolTip, "查看软件、固件和图库更新")
+                XCTAssertEqual(card.toolTip, "软件固件及图库更新")
                 let normal = try bitmap()
                 XCTAssertTrue(greenBounds(normal).isNull)
                 XCTAssertTrue(region(normal, y: 12..<34).contains {
@@ -133,7 +159,7 @@ final class MacDeviceCenterAlignmentTests: XCTestCase {
                 try MacTab5UIValidation.render(content, to: preview.appendingPathComponent("\(columns)-columns-update.png"))
                 center.setAvailableUpdates(0)
                 XCTAssertFalse(card.showsUpgradeArrow)
-                XCTAssertEqual(card.toolTip, "查看软件、固件和图库更新")
+                XCTAssertEqual(card.toolTip, "软件固件及图库更新")
                 let cleared = try bitmap()
                 XCTAssertTrue(greenBounds(cleared).isNull)
                 XCTAssertTrue(region(normal, y: 38..<58) == region(cleared, y: 38..<58))

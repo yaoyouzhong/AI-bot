@@ -9,7 +9,7 @@ internal sealed class UiLanguageControl : TableLayoutPanel
     internal UiLanguageControl(Func<string, (bool Saved, string Error)>? save = null, string? initial = null)
     {
         Name = "ui-language"; AutoSize = true; ColumnCount = 2; RowCount = 2;
-        Padding = new Padding(16); Margin = new Padding(0, 12, 0, 8); BackColor = Color.FromArgb(247, 249, 252);
+        Padding = new Padding(16, 6, 16, 6); Margin = new Padding(0, 4, 0, 4); BackColor = Color.FromArgb(247, 249, 252);
         ColumnStyles.Add(new(SizeType.AutoSize)); ColumnStyles.Add(new(SizeType.Percent, 100));
         RowStyles.Add(new(SizeType.AutoSize)); RowStyles.Add(new(SizeType.AutoSize));
         var title = new Label { Text = UiText.Get("language.title"), AutoSize = true, Font = SettingsWindow.SectionFont(), Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 20, 0) };

@@ -3,6 +3,30 @@ import XCTest
 @testable import AIBotBridge
 
 final class DesktopUiLanguageTests: XCTestCase {
+    @MainActor func testTab5DisplayPagesAndEmptyReleaseNotesAreLocalized() throws {
+        _ = NSApplication.shared
+        let original = UiText.language
+        defer { UiText.apply(original) }
+        UiText.apply("zh-CN")
+        let (owner, content) = MacTab5SettingsForm.fixture()
+        defer { content.window?.close(); withExtendedLifetime(owner) {} }
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        let popup = try XCTUnwrap(descendants(content).compactMap { $0 as? NSPopUpButton }.first { $0.numberOfItems == 9 })
+        let checks = descendants(content).compactMap { $0 as? NSButton }.filter { MacTab5DisplaySettings.pages.contains($0.title) }
+        XCTAssertEqual(checks.count, 8)
+        popup.selectItem(at: 3)
+        checks[0].state = .off
+        UiText.apply("en")
+        XCTAssertEqual(popup.itemTitles, ["Automatic"] + MacTab5DisplaySettings.pageKeys.map { UiText.get($0) })
+        XCTAssertEqual(popup.indexOfSelectedItem, 3)
+        XCTAssertEqual(Set(checks.map(\.title)), Set(MacTab5DisplaySettings.pages))
+        XCTAssertEqual(checks[0].state, .off)
+        XCTAssertEqual(MacUpdateNotes.selected("",component:"tab5",version:"1.2.3"),UiText.get("updates.no_notes"))
+        XCTAssertEqual(MacUpdateNotes.selected("原始发布说明",component:"tab5",version:"1.2.3"),"原始发布说明")
+        UiText.apply("zh-CN")
+        XCTAssertEqual(MacUpdateNotes.selected("",component:"tab5",version:"1.2.3"),UiText.get("updates.no_notes"))
+    }
+
     func testExplicitResourcesAndOpaqueContent() {
         XCTAssertEqual(UiText.normalize(nil), "zh-CN")
         XCTAssertEqual(UiText.normalize("de"), "zh-CN")

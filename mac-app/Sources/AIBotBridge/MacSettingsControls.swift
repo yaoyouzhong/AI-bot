@@ -19,7 +19,36 @@ final class MacSettingsButton: NSButton {
 
 final class MacSettingsTable: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     let table = NSTableView()
-    var rows: [[String]] = [] { didSet { table.reloadData() } }
+    private var rowStorage: [[String]] = []
+    var rows: [[String]] {
+        get { rowStorage }
+        set { rowStorage = newValue; table.reloadData() }
+    }
+    // Live status tables update only changed rows. Other editors retain their
+    // existing full-reload semantics when assigning rows.
+    func updateLiveRows(_ values: [[String]]) {
+        guard values != rowStorage else { return }
+        let position = contentView.bounds.origin
+        let previous = rowStorage
+        rowStorage = values
+        if previous.count == values.count {
+            let changed = IndexSet(values.indices.filter { values[$0] != previous[$0] })
+            table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integersIn: 0..<table.numberOfColumns))
+        } else {
+            table.reloadData()
+        }
+        // The clip view can have a negative top origin for its table header.
+        // Clamping manually to zero hides the first row underneath that header.
+        if !previous.isEmpty {
+            var proposed = contentView.bounds; proposed.origin = position
+            let target = contentView.constrainBoundsRect(proposed).origin
+            if contentView.bounds.origin != target {
+                contentView.scroll(to: target); reflectScrolledClipView(contentView)
+            }
+        } else if !values.isEmpty {
+            table.scrollRowToVisible(0)
+        }
+    }
     var selected: ((Int) -> Void)?
     init(_ titles: [String], minimumHeight: CGFloat = 180) {
         super.init(frame: .zero)
@@ -59,5 +88,14 @@ enum MacSettingsControls {
         let p = NSDatePicker(); p.datePickerStyle = .textFieldAndStepper; p.datePickerElements = [.yearMonthDay, .hourMinute]; p.dateValue = Date().addingTimeInterval(3600)
         return p
     }
-    static func open(_ controller: NSWindowController) { controller.showWindow(nil); controller.window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+    static func open(_ controller: NSWindowController, fitInitialHeight: Bool = false) {
+        if fitInitialHeight, let window = controller.window, let content = window.contentView {
+            func page(_ view: NSView) -> MacBridgeSettingsPage? {
+                if let page = view as? MacBridgeSettingsPage { return page }
+                return view.subviews.lazy.compactMap { page($0) }.first
+            }
+            page(content)?.fitInitialHeight(in: window)
+        }
+        controller.showWindow(nil); controller.window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+    }
 }

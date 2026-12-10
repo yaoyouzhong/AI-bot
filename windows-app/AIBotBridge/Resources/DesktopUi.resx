@@ -1541,7 +1541,7 @@ Claude：{1}</value>
     <value>选择要从 TAB5 打开的文件夹</value>
   </data>
   <data xml:space="preserve" name="computer.mac_note">
-    <value>最多四个入口，按顺序显示在 TAB5。</value>
+    <value>按顺序显示在 TAB5。</value>
   </data>
   <data xml:space="preserve" name="computer.music_permissions">
     <value>音乐与权限…</value>
@@ -1772,7 +1772,7 @@ Claude：{1}</value>
     <value>自动</value>
   </data>
   <data xml:space="preserve" name="desktop.back_up_preview_and_restore_selected_settings">
-    <value>备份、预览与选择恢复</value>
+    <value>备份、预览及恢复</value>
   </data>
   <data xml:space="preserve" name="desktop.bluetooth">
     <value>蓝牙</value>
@@ -1799,10 +1799,10 @@ Claude：{1}</value>
     <value>日历生日</value>
   </data>
   <data xml:space="preserve" name="desktop.check_and_repair_voice_permissions">
-    <value>检查和补办语音授权</value>
+    <value>管理麦克风授权</value>
   </data>
   <data xml:space="preserve" name="desktop.check_software_firmware_and_gallery_updates">
-    <value>查看软件、固件和图库更新</value>
+    <value>软件固件及图库更新</value>
   </data>
   <data xml:space="preserve" name="desktop.check_your_computer_for_an_action_that_needs_confirmation">
     <value>请在电脑上检查需要确认的操作。</value>
@@ -1814,7 +1814,7 @@ Claude：{1}</value>
     <value>选择需要的数据</value>
   </data>
   <data xml:space="preserve" name="desktop.choose_rotation_pages_order_and_interval">
-    <value>选择循环页面、顺序与间隔</value>
+    <value>轮播页面、顺序与间隔</value>
   </data>
   <data xml:space="preserve" name="desktop.city_location_and_weather_source">
     <value>城市、定位与天气来源</value>
@@ -1859,7 +1859,7 @@ Claude：{1}</value>
     <value>连接设置</value>
   </data>
   <data xml:space="preserve" name="desktop.connections_and_data_updates">
-    <value>连接状态与数据更新</value>
+    <value>连接与数据更新</value>
   </data>
   <data xml:space="preserve" name="desktop.copy">
     <value>复制</value>
@@ -2003,7 +2003,7 @@ Claude：{1}</value>
     <value>管理关注的股票</value>
   </data>
   <data xml:space="preserve" name="desktop.manage_weather_stocks_and_model_quotas_provided_by_this_mac">
-    <value>管理这台 Mac 提供的天气、股票与模型额度。</value>
+    <value>管理天气、股票与模型额度。</value>
   </data>
   <data xml:space="preserve" name="desktop.microphone_permission">
     <value>麦克风权限</value>
@@ -2060,7 +2060,7 @@ Claude：{1}</value>
     <value>优先显示常用任务</value>
   </data>
   <data xml:space="preserve" name="desktop.quiet_hours_and_notification_history">
-    <value>勿扰时段与提醒记录</value>
+    <value>勿扰时段与记录</value>
   </data>
   <data xml:space="preserve" name="desktop.quit_ai_bot_bridge">
     <value>退出 AI-bot Bridge</value>
@@ -2132,7 +2132,7 @@ Claude：{1}</value>
     <value>系统授权</value>
   </data>
   <data xml:space="preserve" name="desktop.system_sampling_connections_and_network_diagnostics">
-    <value>系统采样、连接与网络诊断</value>
+    <value>系统与网络诊断</value>
   </data>
   <data xml:space="preserve" name="desktop.tab5_confirmed_that_display_settings_were_saved">
     <value>TAB5 已确认保存显示设置。</value>
@@ -2150,7 +2150,7 @@ Claude：{1}</value>
     <value>任务等待操作</value>
   </data>
   <data xml:space="preserve" name="desktop.task_quota_and_runtime_notifications_and_quiet_hours">
-    <value>任务、额度、运行提醒与勿扰</value>
+    <value>各类提醒与勿扰时段</value>
   </data>
   <data xml:space="preserve" name="desktop.the_codex_task_has_completed_view_the_reply_on_your_computer_or_tab5">
     <value>Codex 任务已完成，可在电脑或 TAB5 查看回复。</value>
@@ -2186,16 +2186,16 @@ Claude：{1}</value>
     <value>版本、许可与使用说明</value>
   </data>
   <data xml:space="preserve" name="desktop.version_licenses_and_project_information">
-    <value>版本、许可与项目信息</value>
+    <value>版本、许可及项目</value>
   </data>
   <data xml:space="preserve" name="desktop.view_bridge_status_local_network_connections_and_help">
-    <value>查看本机运行状态，管理局域网连接与使用说明。</value>
+    <value>管理桥接服务与应用设置。</value>
   </data>
   <data xml:space="preserve" name="desktop.view_codex_quota_history">
     <value>查看 Codex 额度记录</value>
   </data>
   <data xml:space="preserve" name="desktop.view_status_data_updates_and_connections">
-    <value>查看状态、数据更新与连接</value>
+    <value>连接与数据更新</value>
   </data>
   <data xml:space="preserve" name="desktop.voice_settings">
     <value>语音设置</value>
@@ -2204,7 +2204,7 @@ Claude：{1}</value>
     <value>音量（0–100）</value>
   </data>
   <data xml:space="preserve" name="desktop.vpn_pac_and_computer_performance">
-    <value>VPN / PAC 与电脑流畅度</value>
+    <value>VPN/PAC 与性能</value>
   </data>
   <data xml:space="preserve" name="desktop.waiting_for_device_confirmation_complete_the_operation_before_closing">
     <value>正在等待设备确认，请完成后再关闭。</value>
@@ -3205,7 +3205,7 @@ USB 配对结果未确认，请重新配对。</value>
     <value>已是最新</value>
   </data>
   <data xml:space="preserve" name="gallery.description">
-    <value>选择喜欢的作品集，在电脑欣赏，也可用于 TAB5 屏保。</value>
+    <value>浏览作品集，也可用作 TAB5 屏保。</value>
   </data>
   <data xml:space="preserve" name="gallery.details">
     <value>作品详情 (I)</value>
@@ -4979,14 +4979,32 @@ PAC 路由：{2}</value>
   <data xml:space="preserve" name="runtime.window">
     <value>AI-bot · 运行监控</value>
   </data>
+  <data xml:space="preserve" name="service_status.cached_tip">
+    <value>尚未取得最新数据，保留上次成功结果。</value>
+  </data>
   <data xml:space="preserve" name="service_status.communication">
     <value>最近通信 {0} · 本次恢复 {1} · 重连 {2}</value>
   </data>
   <data xml:space="preserve" name="service_status.connection_error">
     <value>连接异常：{0}</value>
   </data>
+  <data xml:space="preserve" name="service_status.counts">
+    <value>恢复 {0} · 重连 {1}</value>
+  </data>
   <data xml:space="preserve" name="service_status.data">
     <value>数据更新</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_available">
+    <value>数据可用</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_cached">
+    <value>旧缓存</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_disabled">
+    <value>未启用</value>
+  </data>
+  <data xml:space="preserve" name="service_status.data_empty">
+    <value>暂无数据</value>
   </data>
   <data xml:space="preserve" name="service_status.device">
     <value>设备</value>
@@ -5009,6 +5027,9 @@ PAC 路由：{2}</value>
   </data>
   <data xml:space="preserve" name="service_status.firmware">
     <value>固件</value>
+  </data>
+  <data xml:space="preserve" name="service_status.healthy_short">
+    <value>通信正常</value>
   </data>
   <data xml:space="preserve" name="service_status.last_update">
     <value>最近成功更新</value>
@@ -5042,6 +5063,12 @@ PAC 路由：{2}</value>
   </data>
   <data xml:space="preserve" name="service_status.summary">
     <value>已启用 {0} / {1} 台</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_communication">
+    <value>刷新 {0} · 最近通信 {1}</value>
+  </data>
+  <data xml:space="preserve" name="service_status.times_sent">
+    <value>刷新 {0} · 最近发送 {1}</value>
   </data>
   <data xml:space="preserve" name="service_status.title">
     <value>服务状态</value>
@@ -5299,7 +5326,7 @@ PAC 路由：{2}</value>
     <value>管理股票与指数，保存后同步刷新。</value>
   </data>
   <data xml:space="preserve" name="stocks.subtitle_search">
-    <value>搜索代码、名称、拼音及指数、ETF；所有设备共用此列表。</value>
+    <value>按代码、名称、拼音搜索股票、指数和 ETF；所有设备共用列表。</value>
   </data>
   <data xml:space="preserve" name="stocks.symbol">
     <value>代码</value>
@@ -6399,7 +6426,7 @@ ESP32-P4 镜像结构和内置校验通过。
     <value>已是最新版本</value>
   </data>
   <data xml:space="preserve" name="updates.current_status">
-    <value>已是最新</value>
+    <value>已是最新版本</value>
   </data>
   <data xml:space="preserve" name="updates.development">
     <value>开发版</value>
@@ -6591,7 +6618,7 @@ ESP32-P4 镜像结构和内置校验通过。
     <value>状态</value>
   </data>
   <data xml:space="preserve" name="updates.subtitle">
-    <value>查看电脑软件、设备固件和屏保图库更新。</value>
+    <value>电脑软件、设备固件及屏保图库更新。</value>
   </data>
   <data xml:space="preserve" name="updates.tab5">
     <value>M5Stack TAB5</value>
