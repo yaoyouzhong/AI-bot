@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.47 - 2026-12-10
+
+### Windows
+
+**Improvements**
+- Refine Device Center → Bridge Settings with language and startup on one row, seven clearly arranged action cards, and better narrow-window and high-DPI layouts.
+- Reduce the wait during in-place Windows upgrades and improve tray startup after upgrading, while preserving settings and upgrade recovery.
+
 ## 0.6.46 - 2026-12-10
 
 ### Windows and Apple Silicon Mac
