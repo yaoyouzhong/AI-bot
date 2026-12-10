@@ -6,17 +6,39 @@ param([ValidateSet('Library','Begin','Rollback','Commit')][string]$Mode = 'Libra
 $ErrorActionPreference = 'Stop'
 
 function Resolve-PayloadPath([string]$Root, [string]$Name) {
-    if (!$Name -or $Name -match '[:\\<>"|?*\x00-\x1f]' -or $Name.StartsWith('/') -or
-        @($Name.Split('/') | Where-Object { $_ -in '', '.', '..' -or $_.EndsWith('.') -or $_.EndsWith(' ') -or $_ -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)' }).Count) {
+    if (!$Name -or $Name -match '[:\\<>"|?*\x00-\x1f]' -or $Name.StartsWith('/')) {
         throw 'Invalid payload path'
     }
-    $path = [IO.Path]::GetFullPath((Join-Path $Root $Name))
+    foreach ($part in $Name.Split('/')) {
+        if ($part -in '', '.', '..' -or $part.EndsWith('.') -or $part.EndsWith(' ') -or $part -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') {
+            throw 'Invalid payload path'
+        }
+    }
+    $path = [IO.Path]::GetFullPath([IO.Path]::Combine($Root,$Name))
+    # Avoid provider/pipeline setup for each ancestor, but still inspect every
+    # component on every call. Only a genuinely missing component is allowed;
+    # a link (even a dangling one), access denial or other IO error fails closed.
     $parent = $path
     while ($parent -and $parent -ne $Root) {
-        if ((Test-Path -LiteralPath $parent) -and ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Payload link refused' }
-        $parent = Split-Path $parent -Parent
+        try { $attributes = [IO.File]::GetAttributes($parent) }
+        catch [IO.FileNotFoundException] { $parent = [IO.Path]::GetDirectoryName($parent); continue }
+        catch [IO.DirectoryNotFoundException] { $parent = [IO.Path]::GetDirectoryName($parent); continue }
+        if ($attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Payload link refused' }
+        $parent = [IO.Path]::GetDirectoryName($parent)
     }
+    if ($parent -ne $Root) { throw 'Payload path escaped root' }
     return $path
+}
+# Use a fresh native attribute query *after* Resolve-PayloadPath. This retains
+# the independent existence/type check without PowerShell provider setup or
+# caching any verdict between transaction stages. Unexpected IO errors fail.
+function Get-PayloadPathKind([string]$Path) {
+    try { $attributes = [IO.File]::GetAttributes($Path) }
+    catch [IO.FileNotFoundException] { return 'Missing' }
+    catch [IO.DirectoryNotFoundException] { return 'Missing' }
+    if ($attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Payload link refused' }
+    if ($attributes -band [IO.FileAttributes]::Directory) { return 'Directory' }
+    return 'File'
 }
 function Read-PayloadInventory([string]$Path) {
     $files = @{}
@@ -49,8 +71,9 @@ function New-PayloadPlan([string]$Root, $Old, $Next, $Legacy) {
     $backup = @{}; $retire = @{}
     foreach ($name in $Next.Keys) {
         $path = Resolve-PayloadPath $Root $name
-        if (Test-Path -LiteralPath $path) {
-            if (!(Test-Path -LiteralPath $path -PathType Leaf) -or !$Old.ContainsKey($name) -or (Get-PayloadHash $path) -ne $Old[$name]) { throw "Unrecognized destination retained: $name" }
+        $kind = Get-PayloadPathKind $path
+        if ($kind -ne 'Missing') {
+            if ($kind -ne 'File' -or !$Old.ContainsKey($name) -or (Get-PayloadHash $path) -ne $Old[$name]) { throw "Unrecognized destination retained: $name" }
             $backup[$name] = $Old[$name]
         }
     }
@@ -61,8 +84,9 @@ function New-PayloadPlan([string]$Root, $Old, $Next, $Legacy) {
             if ([object]::ReferenceEquals($source,$Legacy) -and $Old.ContainsKey($name)) { continue }
             if ($Next.ContainsKey($name) -or !(Test-RetiredProgramFile $name)) { continue }
             $path = Resolve-PayloadPath $Root $name
-            if (!(Test-Path -LiteralPath $path)) { continue }
-            if ((Get-PayloadHash $path) -ne $source[$name]) { throw "Changed obsolete candidate retained: $name" }
+            $kind = Get-PayloadPathKind $path
+            if ($kind -eq 'Missing') { continue }
+            if ($kind -ne 'File' -or (Get-PayloadHash $path) -ne $source[$name]) { throw "Changed obsolete candidate retained: $name" }
             $backup[$name] = $source[$name]; $retire[$name] = $source[$name]
         }
     }
@@ -73,7 +97,7 @@ function Save-PayloadSnapshot([string]$Root, [string]$Backup, $Plan) {
     $null = New-Item -ItemType Directory -Path $payload
     foreach ($name in $Plan.Backup.Keys) {
         $from = Resolve-PayloadPath $Root $name; $to = Resolve-PayloadPath $payload $name
-        $null = New-Item -ItemType Directory -Force -Path (Split-Path $to -Parent)
+        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
         [IO.File]::Copy($from,$to,$false)
         if ((Get-PayloadHash $to) -ne $Plan.Backup[$name]) { throw 'Snapshot hash mismatch' }
     }
@@ -107,14 +131,12 @@ function Restore-PayloadSnapshot([string]$Root, [string]$Backup, $Plan) {
     }
     foreach ($name in $Plan.Backup.Keys) {
         $to = Resolve-PayloadPath $Root $name
-        $null = New-Item -ItemType Directory -Force -Path (Split-Path $to -Parent)
+        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
         [IO.File]::Copy((Resolve-PayloadPath (Join-Path $Backup 'payload') $name),$to,$true)
         if ((Get-PayloadHash $to) -ne $Plan.Backup[$name]) { throw 'Recovery verification failed' }
     }
 }
-function Assert-InstallerProtected($Item) {
-    if (!$Item.Exists -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Untrusted installer path' }
-    $acl = $Item.GetAccessControl()
+function Assert-InstallerAcl($Acl) {
     $admins = @('S-1-5-18','S-1-5-32-544')
     if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $admins) { throw 'Untrusted installer owner' }
     $write = [Security.AccessControl.FileSystemRights]'Write,Delete,DeleteSubdirectoriesAndFiles,ChangePermissions,TakeOwnership'
@@ -122,16 +144,43 @@ function Assert-InstallerProtected($Item) {
         if ($rule.AccessControlType -eq 'Allow' -and ($rule.FileSystemRights -band $write) -and $rule.IdentityReference.Value -notin $admins) { throw 'Untrusted installer ACL' }
     }
 }
+function Get-InstallerProtectedAcl($Item) {
+    if (!$Item.Exists -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Untrusted installer path' }
+    $acl = $Item.GetAccessControl()
+    Assert-InstallerAcl $acl
+    return $acl
+}
+function Assert-InstallerProtected($Item) {
+    $null = Get-InstallerProtectedAcl $Item
+}
 function Protect-InstallerSnapshot([string]$Directory) {
-    foreach ($item in @((Get-Item -LiteralPath $Directory)) + @(Get-ChildItem -LiteralPath $Directory -Force -Recurse)) {
-        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Snapshot link refused' }
-        $acl=$item.GetAccessControl(); $acl.SetOwner([Security.Principal.SecurityIdentifier]'S-1-5-32-544'); $item.SetAccessControl($acl)
-        Assert-InstallerProtected $item
+    $admins=[Security.Principal.SecurityIdentifier]'S-1-5-32-544'
+    # Inspect and protect each directory before enumerating its children; do
+    # not recursively walk an unverified link. The fresh ACL descriptor is
+    # checked against the same full owner/write policy in both branches.
+    $pending = New-Object 'System.Collections.Generic.Stack[System.IO.FileSystemInfo]'
+    $pending.Push([IO.DirectoryInfo]$Directory)
+    while ($pending.Count) {
+        $item = $pending.Pop()
+        if (!$item.Exists -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Snapshot link refused' }
+        $acl = $item.GetAccessControl()
+        if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -eq $admins) {
+            # No ACL write took place: validate the actual descriptor we just
+            # read instead of taking another unrelated descriptor snapshot.
+            Assert-InstallerAcl $acl
+        } else {
+            $acl.SetOwner($admins); $item.SetAccessControl($acl)
+            # After any mutation always read back and verify the full policy.
+            Assert-InstallerProtected $item
+        }
+        if ($item -is [IO.DirectoryInfo]) {
+            foreach ($child in $item.GetFileSystemInfos()) { $pending.Push($child) }
+        }
     }
 }
-function Wait-PayloadRelease([string[]]$Paths, [int]$TimeoutMs = 45000) {
-    # Restart Manager observes DLL image mappings too. Never call RmShutdown:
-    # holders may be unrelated applications and must not be terminated.
+function Initialize-PayloadLockInspection {
+    # Compile this read-only interop while the old process/guard may still be
+    # releasing resources. The actual RM session is opened only afterwards.
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -154,6 +203,11 @@ public static class InstallerLocks {
  [DllImport("rstrtmgr.dll")] public static extern int RmEndSession(uint session);
 }
 '@
+}
+function Wait-PayloadRelease([string[]]$Paths, [int]$TimeoutMs = 45000, [switch]$InspectionInitialized) {
+    # Restart Manager observes DLL image mappings too. Never call RmShutdown:
+    # holders may be unrelated applications and must not be terminated.
+    if (!$InspectionInitialized) { Initialize-PayloadLockInspection }
     [uint32]$session = 0
     if ([InstallerLocks]::RmStartSession([ref]$session,0,(New-Object Text.StringBuilder 33)) -ne 0) { throw 'Cannot inspect file holders' }
     try {
@@ -204,6 +258,13 @@ public static class InstallerLocks {
 }
 
 if ($Mode -eq 'Library') { return }
+$transactionClock = [Diagnostics.Stopwatch]::StartNew()
+$lastStageMs = 0
+function Write-TransactionTiming([string]$Stage) {
+    $elapsed = $transactionClock.ElapsedMilliseconds
+    Write-Output ("INSTALLER_TRANSACTION_TIMING mode=$Mode stage=$Stage elapsedMs=$elapsed durationMs=" + ($elapsed - $script:lastStageMs) + " utc=" + [DateTime]::UtcNow.ToString('O'))
+    $script:lastStageMs = $elapsed
+}
 try {
     $root = [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'AI-bot'))
     Assert-InstallerProtected ([IO.DirectoryInfo]$root)
@@ -215,6 +276,7 @@ try {
         foreach ($pending in Get-ChildItem -LiteralPath $root -Directory -Filter '.install-*') {
             if (Test-Path -LiteralPath (Join-Path $pending.FullName 'plan.json')) { throw 'Pending installer recovery requires attention' }
         }
+        Write-TransactionTiming 'root_and_pending_checked'
         $next = Read-PayloadInventory $NextInventory
         foreach ($required in @('AIBotBridge.exe','AIBotBridge.dll','AIBotBridge.deps.json','AIBotBridge.runtimeconfig.json')) {
             if (!$next.ContainsKey($required)) { throw 'Incomplete next inventory' }
@@ -224,7 +286,10 @@ try {
         $legacy = Read-PayloadInventory $LegacyInventory
         $paths = @(@($old.Keys) + @($next.Keys) + @($legacy.Keys) + @('FILES.sha256') +
             @(Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$' } | ForEach-Object { $_.Name }) |
-            Select-Object -Unique | ForEach-Object { $path=Resolve-PayloadPath $root $_; if (Test-Path -LiteralPath $path -PathType Leaf) { $path } })
+            Select-Object -Unique | ForEach-Object { $path=Resolve-PayloadPath $root $_; if ((Get-PayloadPathKind $path) -eq 'File') { $path } })
+        Write-TransactionTiming 'inventories_and_paths_checked'
+        Initialize-PayloadLockInspection
+        Write-TransactionTiming 'lock_inspection_initialized'
         # Tray mutex release precedes process teardown. Wait for this product's
         # installed hosts (including its guard) as well as all payload holders.
         $timer=[Diagnostics.Stopwatch]::StartNew()
@@ -242,20 +307,31 @@ try {
             if ($timer.ElapsedMilliseconds -ge 45000) { throw 'Installed product process is still exiting' }
             Start-Sleep -Milliseconds 200
         } while ($true)
-        Wait-PayloadRelease $paths
+        Write-TransactionTiming 'product_processes_released'
+        Wait-PayloadRelease $paths -InspectionInitialized
+        Write-TransactionTiming 'payload_holders_released'
         $plan = New-PayloadPlan $root $old $next $legacy
         if (Test-Path -LiteralPath $inventory) { $plan.Backup['FILES.sha256'] = Get-PayloadHash $inventory }
         $plan.Next['FILES.sha256'] = Get-PayloadHash $NextInventory
+        Write-TransactionTiming 'payload_plan_hashed'
         # Include precisely the existing Inno metadata; no wildcard deletions.
         $plan.Security = @{}
         foreach ($name in $plan.Backup.Keys) {
-            $item=[IO.FileInfo](Resolve-PayloadPath $root $name); Assert-InstallerProtected $item
-            $plan.Security[$name]=$item.GetAccessControl().GetSecurityDescriptorSddlForm('All')
+            $item=[IO.FileInfo](Resolve-PayloadPath $root $name)
+            # Capture exactly the descriptor whose owner and permissions were
+            # just validated, rather than taking a second unrelated ACL reading.
+            $plan.Security[$name]=(Get-InstallerProtectedAcl $item).GetSecurityDescriptorSddlForm('All')
         }
         $plan.Metadata = @{}
         foreach ($file in Get-ChildItem -LiteralPath $root -File) {
-            if ($file.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$') { Assert-InstallerProtected $file; $plan.Backup[$file.Name] = Get-PayloadHash $file.FullName; $plan.Metadata[$file.Name] = $plan.Backup[$file.Name]; $plan.Security[$file.Name]=$file.GetAccessControl().GetSecurityDescriptorSddlForm('All') }
+            if ($file.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$') {
+                $descriptor=Get-InstallerProtectedAcl $file
+                $plan.Backup[$file.Name] = Get-PayloadHash $file.FullName
+                $plan.Metadata[$file.Name] = $plan.Backup[$file.Name]
+                $plan.Security[$file.Name]=$descriptor.GetSecurityDescriptorSddlForm('All')
+            }
         }
+        Write-TransactionTiming 'metadata_acl_checked'
         $null = New-Item -ItemType Directory -Path $TransactionDirectory
         $directory = [IO.DirectoryInfo]$TransactionDirectory
         $acl = $directory.GetAccessControl(); $acl.SetOwner([Security.Principal.SecurityIdentifier]'S-1-5-32-544'); $directory.SetAccessControl($acl)
@@ -273,9 +349,13 @@ try {
             }
             $plan.Shortcuts += $entry
         }
+        Write-TransactionTiming 'registry_shortcuts_captured'
         Save-PayloadSnapshot $root $TransactionDirectory $plan
+        Write-TransactionTiming 'snapshot_copied_verified'
         Protect-InstallerSnapshot $TransactionDirectory
+        Write-TransactionTiming 'snapshot_protected'
         Remove-RetiredPayload $root $plan
+        Write-TransactionTiming 'retired_payload_removed'
         Write-Output 'INSTALLER_TRANSACTION_PREPARED'
     } else {
         Assert-InstallerProtected ([IO.DirectoryInfo]$TransactionDirectory)
@@ -288,10 +368,11 @@ try {
             return $Value
         }
         $plan = Convert-Map (Get-Content -LiteralPath $journal -Raw | ConvertFrom-Json)
+        Write-TransactionTiming 'journal_read'
         if ($Mode -eq 'Rollback') {
             $paths=@(@($plan.Next.Keys) + @($plan.Retire.Keys) + @($plan.Metadata.Keys) | Select-Object -Unique | ForEach-Object {
                 $path=Resolve-PayloadPath $root $_
-                if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+                if ((Get-PayloadPathKind $path) -eq 'File') { $path }
             })
             Wait-PayloadRelease $paths
             # Inno identifies its own newly-created uninstall file. Do not infer
@@ -337,6 +418,7 @@ try {
                     [IO.File]::Delete($entry.Path)
                 }
             }
+            Write-TransactionTiming 'snapshot_restored'
             Write-Output 'INSTALLER_TRANSACTION_ROLLED_BACK'
         }
         # Keep recovery bytes after rollback for diagnostics, or unexpected files.
@@ -345,6 +427,7 @@ try {
                 $path=Resolve-PayloadPath (Join-Path $TransactionDirectory 'payload') $name
                 if ((Get-PayloadHash $path) -ne $plan.Backup[$name]) { throw 'Changed snapshot retained' }
             }
+            Write-TransactionTiming 'snapshot_reverified'
             foreach ($name in $plan.Backup.Keys) { [IO.File]::Delete((Resolve-PayloadPath (Join-Path $TransactionDirectory 'payload') $name)) }
         }
         # Retained rollback evidence is named separately and never automatically removed.
@@ -353,7 +436,8 @@ try {
         # Remove only empty directories; never recursively delete unknown contents.
         Get-ChildItem -LiteralPath $TransactionDirectory -Directory -Recurse | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { [IO.Directory]::Delete($_.FullName,$false) }
         [IO.Directory]::Delete($TransactionDirectory,$false)
+        Write-TransactionTiming 'snapshot_cleanup_completed'
         Write-Output 'INSTALLER_TRANSACTION_COMMITTED'
     }
     exit 0
-} catch { Write-Error ('INSTALLER_TRANSACTION_FAILED mode=' + $Mode + ' error=' + $_.Exception.ToString()) -ErrorAction Continue; exit 1 }
+} catch { Write-TransactionTiming 'failed'; Write-Error ('INSTALLER_TRANSACTION_FAILED mode=' + $Mode + ' error=' + $_.Exception.ToString()) -ErrorAction Continue; exit 1 }

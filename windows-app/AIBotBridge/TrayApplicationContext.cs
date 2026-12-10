@@ -76,7 +76,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
 
-    internal TrayApplicationContext()
+    internal TrayApplicationContext(Action<string>? startupTiming = null)
     {
         _settings = BridgeSettings.Load();
         UiText.Initialize(_settings.Get(UiText.SettingKey));
@@ -129,9 +129,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _updates.Changed+=RefreshUpdateEntry;
         _icon.BalloonTipShown+=(_,_)=>_notifications.BalloonShown();
 
-        _timer = new System.Windows.Forms.Timer { Interval = 2000 };
+        // The first refresh need not wait a complete recurring two-second
+        // period. Run the same Tick work on the UI thread, then restore the
+        // existing cadence. Start only after service initialization below.
+        const int recurringInterval = 2000;
+        _timer = new System.Windows.Forms.Timer { Interval = 100 };
+        bool firstTick = true;
         _timer.Tick += (_, _) =>
         {
+            if (firstTick)
+            {
+                firstTick = false;
+                _timer.Interval = recurringInterval;
+                startupTiming?.Invoke("first_tick");
+            }
             using var timing=new Tab5UiWorkTiming("tray");
             if(_exitSignal.WaitOne(0)) {
                 _exitPending=true;
@@ -144,6 +155,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 }
                 return;
             }
+            bool firstRefresh = !_startupObserved;
+            if (firstRefresh) startupTiming?.Invoke("first_refresh_entered");
             _startupObserved = true;
             while (_flashActions.TryDequeue(out var action)) action();
             timing.Step("actions");
@@ -195,8 +208,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 Notify("quota",warning,UiText.Get("desktop.could_not_update_model_quotas"),warning,ToolTipIcon.Warning);
             }
             timing.Step("warning");
+            if (firstRefresh) startupTiming?.Invoke("first_refresh_completed");
         };
-        _timer.Start();
 
         _ = Task.Run(() => FlashUsbLease.ServeAsync(_serial.PauseForFlashAsync,
             _serial.ResumeAfterFlash, token =>
@@ -217,6 +230,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
             await RequestStartupWeatherLocationAsync();
             Tab5VoicePermission.OfferAtStartup(Tab5VoicePermission.RelevantAtStartup(_devices.Snapshot),_center,token);
         });
+        // No first Tick before ApplyAsync/UpdateDemand and the startup queue
+        // have been installed. The original readiness and exit checks remain
+        // in the Tick/Idle handshake, not in this timer start.
+        startupTiming?.Invoke("service_initialization_returned");
+        _timer.Start();
     }
 
     private Task UpdateDemandAsync() {

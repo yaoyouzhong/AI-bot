@@ -28,6 +28,12 @@ try {
     Check (!(Test-Path (Join-Path $root 'New.dll'))) 'New-only file survived rollback'; $checks++
     Check ((Get-PayloadHash (Join-Path $root 'user/settings.json')) -eq $unknown -and (Get-PayloadHash (Join-Path $root 'runtimes/unknown.bin')) -eq $extra -and (Get-PayloadHash (Join-Path $root 'Assets/gallery/image.jpg')) -eq $old['Assets/gallery/image.jpg']) 'User or unknown data changed'; $checks++
     Restore-PayloadSnapshot $root $backup $plan; $checks++ # Recovery is idempotent.
+    # Damaged recovery bytes must be rejected before touching any destination.
+    $saved = Resolve-PayloadPath (Join-Path $backup 'payload') 'AIBotBridge.dll'
+    [IO.File]::WriteAllText($saved,'corrupted snapshot')
+    Must-Fail { Restore-PayloadSnapshot $root $backup $plan } 'Corrupted snapshot accepted'; $checks++
+    Check ((Get-PayloadHash (Join-Path $root 'AIBotBridge.dll')) -eq $old['AIBotBridge.dll']) 'Destination changed on snapshot failure'; $checks++
+    [IO.File]::WriteAllText($saved,'old')
     $null=Put 'AIBotBridge.dll' 'unrecognized edit'
     Must-Fail { New-PayloadPlan $root $old $next @{} } 'Changed old file accepted'; $checks++
     Must-Fail { Restore-PayloadSnapshot $root $backup $plan } 'Independent file overwritten during rollback'; $checks++
@@ -51,16 +57,37 @@ try {
     Must-Fail { Read-PayloadInventory $inventory } 'Case duplicate accepted'; $checks++
     [IO.File]::WriteAllText($inventory,"bad  file`n")
     Must-Fail { Read-PayloadInventory $inventory } 'Invalid hash accepted'; $checks++
+    Check ((Resolve-PayloadPath $root 'absent/child/file.dll') -eq (Join-Path $root 'absent/child/file.dll')) 'Missing legitimate destination rejected'; $checks++
+    Check ((Get-PayloadPathKind (Resolve-PayloadPath $root 'AIBotBridge.dll')) -eq 'File') 'Existing payload not recognized'; $checks++
+    Check ((Get-PayloadPathKind (Resolve-PayloadPath $root 'absent/child/file.dll')) -eq 'Missing') 'Missing payload not recognized'; $checks++
+    $null=[IO.Directory]::CreateDirectory((Join-Path $root 'New.dll'))
+    Check ((Get-PayloadPathKind (Resolve-PayloadPath $root 'New.dll')) -eq 'Directory') 'Directory destination not recognized'; $checks++
+    Must-Fail { New-PayloadPlan $root $old $next @{} } 'Directory accepted as a new payload file'; $checks++
+    [IO.Directory]::Delete((Join-Path $root 'New.dll'),$false)
+
+    $null = Resolve-PayloadPath $root 'swap/file.dll' # No cached path verdict.
     # Retain unknowns but reject links when a planned destination traverses one.
     if ($IsLinux -or $IsMacOS) {
         $null=New-Item -ItemType SymbolicLink -Path (Join-Path $root 'link') -Target $work
         Must-Fail { Resolve-PayloadPath $root 'link/outside' } 'Link traversal accepted'; $checks++
+        $null=New-Item -ItemType SymbolicLink -Path (Join-Path $root 'swap') -Target (Join-Path $work 'missing-target')
+        Must-Fail { Resolve-PayloadPath $root 'swap/file.dll' } 'Dangling link accepted after prior path check'; $checks++
+        Must-Fail { Get-PayloadPathKind (Join-Path $root 'swap') } 'Fresh attribute query accepted dangling link'; $checks++
     }
     if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         $outside=Join-Path $work 'outside'; $null=New-Item -ItemType Directory $outside
         $link=Join-Path $root 'junction'; $null=New-Item -ItemType Junction -Path $link -Target $outside
         Must-Fail { Resolve-PayloadPath $root 'junction/file' } 'Windows junction traversal accepted'; $checks++
+        $swapped=Join-Path $root 'swap'
+        $null=New-Item -ItemType Junction -Path $swapped -Target $outside
+        Must-Fail { Resolve-PayloadPath $root 'swap/file.dll' } 'Windows junction accepted after prior path check'; $checks++
+        Must-Fail { Get-PayloadPathKind $swapped } 'Fresh attribute query accepted junction'; $checks++
+        [IO.Directory]::Delete($swapped,$false)
         [IO.Directory]::Delete($link,$false)
     }
+    # Compiles the unchanged native interop declaration without invoking
+    # any Windows API on Linux; the actual RM behavior remains native-only.
+    Initialize-PayloadLockInspection
+    Check ($null -ne ('InstallerLocks' -as [type])) 'Lock inspection declaration unavailable'; $checks++
     Write-Output "INSTALLER_TRANSACTION_CORE_OK checks=$checks; real bytes, rollback, old and already-overlaid migration, user/unknown preservation, tamper and path rejection"
 } finally { Remove-Item -LiteralPath $work -Recurse -Force }

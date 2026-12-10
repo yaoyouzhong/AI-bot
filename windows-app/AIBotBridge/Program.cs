@@ -845,10 +845,29 @@ internal static class Program
 
     private static void RunTray(bool authorizeZhipu = false, bool showTab5 = false, string? otaPath = null,bool showDevices=false)
     {
+        var startupClock = System.Diagnostics.Stopwatch.StartNew();
+        var startupPhases = new List<(string Phase, long ElapsedMs)>();
+        bool startupTimingWritten = false;
+        // One bounded summary after setting the real readiness event; no
+        // additional synchronous file I/O on the path to that event.
+        void StartupPhase(string phase)
+        {
+            if (!startupTimingWritten) startupPhases.Add((phase, startupClock.ElapsedMilliseconds));
+        }
+        void StartupTiming(string result)
+        {
+            if (startupTimingWritten) return;
+            StartupPhase(result);
+            startupTimingWritten = true;
+            Tab5LocalDiagnostics.Write("INSTALLER_TRAY_TIMING result=" + result + " " +
+                string.Join(" ", startupPhases.Select(p => p.Phase + "Ms=" + p.ElapsedMs)));
+        }
+        StartupPhase("entry");
         try{if(!BridgeElevation.EnsureTray())return;}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException){
             Console.Error.WriteLine("BRIDGE_ADMIN_START_FAILED "+ex.GetType().Name+": "+ex.Message);Environment.ExitCode=1;return;
         }
+        StartupPhase("protected_entry_verified");
         using var instance = new Mutex(false, @"Local\AIBotBridge.Instance." +
             System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value);
         bool acquired;
@@ -862,22 +881,31 @@ internal static class Program
                 MessageBox.Show("桥接已在运行，请从托盘菜单打开智谱授权。", "AI-bot");
             return;
         }
+        StartupPhase("instance_acquired");
         try
         {
             ApplicationConfiguration.Initialize();
             using var pointerVisibility=new PointerVisibility();
-            var context = new TrayApplicationContext();
+            var context = new TrayApplicationContext(StartupPhase);
+            StartupPhase("context_constructed");
             if(otaPath is not null)context.OfferTab5Ota(otaPath);
             if (authorizeZhipu) context.OpenZhipuAuthorization();
             if (showTab5) context.OpenTab5Connection();
             if (showDevices) context.OpenDevices();
             using var ready = new EventWaitHandle(false, EventResetMode.ManualReset,
                 InstallerCompletion.ReadyName(System.Diagnostics.Process.GetCurrentProcess()));
-            EventHandler onIdle = (_, _) => { if (context.StartupReady) ready.Set(); };
+            EventHandler onIdle = (_, _) =>
+            {
+                if (context.StartupReady)
+                {
+                    ready.Set();
+                    StartupTiming("ready_idle");
+                }
+            };
             Action onStartupUnavailable = () => ready.Reset();
             Application.Idle += onIdle;
             context.StartupUnavailable += onStartupUnavailable;
-            try { Application.Run(context); }
+            try { StartupPhase("message_loop_entered"); Application.Run(context); }
             finally {
                 context.StartupUnavailable -= onStartupUnavailable;
                 Application.Idle -= onIdle;
@@ -887,6 +915,10 @@ internal static class Program
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or FormatException or JsonException) {
             MessageBox.Show("设备配置未加载，原文件保持不变。请先备份 AI-bot 配置目录，检查 devices.json / devices.json.bak 和配对资料。\n"+ex.Message,"桥接启动未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;
         }
-        finally { instance.ReleaseMutex(); }
+        finally
+        {
+            try { StartupTiming("closed_before_ready"); }
+            finally { instance.ReleaseMutex(); }
+        }
     }
 }

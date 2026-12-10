@@ -267,9 +267,12 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var Code: Integer; Started: Boolean; Args: String;
 begin
-  if CurStep = ssInstall then
+  if CurStep = ssInstall then begin
+    Log('INSTALLER_TIMING stage=overlay_begin');
     PreserveUnlockSettings := BridgeStoppedForInstall or BridgeUpdateRequested or ExistingBridgeInstallation;
+  end;
   if CurStep = ssPostInstall then begin
+    Log('INSTALLER_TIMING stage=overlay_end');
     InstalledUninstaller := ExpandConstant('{uninstallexe}');
     if PreserveUnlockSettings then
       Log('Preserving existing computer unlock configuration during bridge upgrade.')
@@ -289,8 +292,10 @@ begin
     if not RuntimeRestartRequired then
       Args := '--complete-installer start';
     Code := 1;
+    Log('INSTALLER_TIMING stage=completion_begin');
     Started := ExecAndLogOutput(ExpandConstant('{app}\AIBotBridge.exe'), Args,
       ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code, nil);
+    Log('INSTALLER_TIMING stage=completion_end');
     Log('Installer completion started=' + IntToStr(Ord(Started)) + ' exit=' + IntToStr(Code));
     if not Started or (Code <> 0) then begin
       if Started and (Code <> 0) then InstallationExitCode := Code;
@@ -304,6 +309,7 @@ begin
     if UnlockSetupIncomplete then InstallationExitCode := 1 else InstallationExitCode := 0;
     if not RunPayloadTransaction('Commit') then
       Log('Installation verified; snapshot cleanup retained for inspection: ' + TransactionDirectory);
+    Log('INSTALLER_TIMING stage=commit_end');
 
   end;
 end;
@@ -311,6 +317,7 @@ end;
 procedure DeinitializeSetup;
 begin
   if not InstallationCompleted then RollbackPayload;
+  Log('INSTALLER_TIMING stage=setup_deinitialize');
 end;
 
 function GetCustomSetupExitCode: Integer;
@@ -374,8 +381,10 @@ var Code: Integer;
 begin
   Result := '';
   WizardForm.StatusLabel.Caption := CustomMessage('CheckingBridge');
+  Log('INSTALLER_TIMING stage=shutdown_check_begin');
   Log('Checking for an active bridge or flash operation.');
   Code := RequestBridgeShutdown;
+  Log('INSTALLER_TIMING stage=shutdown_check_end');
   Log('Bridge shutdown check returned ' + IntToStr(Code) + '.');
   case Code of
     0: ;
@@ -391,6 +400,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code, ShowMode: Integer; RuntimeArgs: String;
 begin
   Result := '';
+  Log('INSTALLER_TIMING stage=prepare_begin');
   if CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), ExpandConstant('{commonpf64}\AI-bot')) <> 0 then begin
     Result := CustomMessage('FixedPathRequired'); Exit;
   end;
@@ -400,6 +410,7 @@ begin
       '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then begin
     Result := CustomMessage('DirectoryCheckFailed'); Exit;
   end;
+  Log('INSTALLER_TIMING stage=directory_prepared');
   if not DesktopInstalled then begin
     Result := DownloadDesktop;
     if Result <> '' then Exit;
@@ -434,16 +445,22 @@ begin
       Result := FmtMessage(CustomMessage('WebViewFailure'), [IntToStr(Code)]); Exit;
     end;
   end;
-  Result := PrepareBridgeUpgrade;
-  if Result <> '' then Exit;
+  Log('INSTALLER_TIMING stage=prerequisites_checked');
+  { Extract and prepare the immutable installer inputs before requesting exit.
+    Begin still rechecks destination identity, permissions, inventory and locks. }
   ExtractTemporaryFile('payload_transaction.ps1');
   ExtractTemporaryFile('legacy-0.6.43.sha256');
   ExtractTemporaryFile('next-files.sha256');
+  Log('INSTALLER_TIMING stage=transaction_inputs_extracted');
+  Result := PrepareBridgeUpgrade;
+  if Result <> '' then Exit;
   TransactionDirectory := ExpandConstant('{app}\.install-') + Lowercase(GetSHA256OfString(ExpandConstant('{tmp}')));
   { Temp directory is unique to this setup instance; use a bounded safe name. }
   TransactionDirectory := Copy(TransactionDirectory, 1, Length(ExpandConstant('{app}\.install-')) + 32);
+  Log('INSTALLER_TIMING stage=transaction_begin');
   if not RunPayloadTransaction('Begin') then begin
     Result := CustomMessage('DirectoryCheckFailed');
     RollbackPayload;
   end;
+  Log('INSTALLER_TIMING stage=transaction_end');
 end;

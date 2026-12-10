@@ -8,6 +8,7 @@ Never run on a user's workstation. No dependency installers, tasks or devices ru
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -31,6 +32,17 @@ def run(command, **kwargs):
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def timing_stages(log, token):
+    return re.findall(rf'{token} (?:mode=\w+ )?stage=([a-z_]+)', log)
+
+
+def assert_ordered_stages(actual, expected):
+    # Match a subsequence, not exact text: timings also report other phases.
+    cursor = iter(actual)
+    for item in expected:
+        assert item in cursor, (item, actual)
 
 
 def main():
@@ -137,6 +149,67 @@ Get-ChildItem -LiteralPath $Root -Force -Recurse | ForEach-Object {$acl=$_.GetAc
                 user_data_preserved()
                 checks.append(label)
                 print(f'INSTALLER_CASE_OK {label} exit={completed.returncode}', flush=True)
+                return log.read_text(encoding='utf-8-sig', errors='replace')
+
+            # A deliberately untrusted ACL on this disposable fixture must
+            # block before file mutation. Save/restore the exact descriptor.
+            acl_script = work / 'acl-refusal.ps1'
+            acl_receipt = work / 'acl-before.txt'
+            acl_script.write_text(r"""param($Mode,$File,$Receipt)
+$ErrorActionPreference='Stop'
+$item=[IO.FileInfo]$File
+$acl=$item.GetAccessControl()
+if ($Mode -eq 'weaken') {
+    [IO.File]::WriteAllText($Receipt,$acl.GetSecurityDescriptorSddlForm('All'))
+    $rule=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]'S-1-5-32-545','Write','Allow')
+    $acl.AddAccessRule($rule);$item.SetAccessControl($acl)
+} else {
+    $acl.SetSecurityDescriptorSddlForm([IO.File]::ReadAllText($Receipt));$item.SetAccessControl($acl)
+}
+""")
+            result.write_text('0')
+            try:
+                run(['powershell', '-NoProfile', '-File', acl_script, 'weaken', APP / 'AIBotBridge.dll', acl_receipt])
+                install('untrusted-file-acl-refused-before-mutation', 7)
+                assert all(digest(APP / name) == sha for name, sha in baseline.items())
+                assert not list(APP.glob('.install-*/plan.json'))
+            finally:
+                if acl_receipt.exists():
+                    run(['powershell', '-NoProfile', '-File', acl_script, 'restore', APP / 'AIBotBridge.dll', acl_receipt])
+
+            # The snapshot fast path must still reject a writable ACL even
+            # when its owner already is Administrators. Use a fresh fixture,
+            # not the real payload or any user data.
+            snapshot_probe = work / 'snapshot-acl.ps1'
+            snapshot_probe.write_text(r"""param($Root,$Helper)
+$ErrorActionPreference='Stop'
+. $Helper
+$fixture = Join-Path $Root ('.install-' + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $fixture
+$file = Join-Path $fixture 'fixture.bin'
+try {
+    [IO.File]::WriteAllText($file,'isolated snapshot')
+    Protect-InstallerSnapshot $fixture
+    $item=[IO.FileInfo]$file
+    $acl=$item.GetAccessControl()
+    if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-32-544') { throw 'Snapshot owner not protected' }
+    $before=$acl.GetSecurityDescriptorSddlForm('All')
+    try {
+        $rule=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]'S-1-5-32-545','Write','Allow')
+        $acl.AddAccessRule($rule);$item.SetAccessControl($acl)
+        $refused=$false
+        try { Protect-InstallerSnapshot $fixture } catch { $refused=$true }
+        if (!$refused) {throw 'Correct owner concealed untrusted ACL'}
+    } finally {
+        $acl=$item.GetAccessControl();$acl.SetSecurityDescriptorSddlForm($before);$item.SetAccessControl($acl)
+    }
+    Protect-InstallerSnapshot $fixture
+} finally {
+    [IO.File]::Delete($file);[IO.Directory]::Delete($fixture,$false)
+}
+""")
+            run(['powershell', '-NoProfile', '-File', snapshot_probe, APP, ROOT / 'windows-app/installer/payload_transaction.ps1'])
+            checks.append('snapshot-correct-owner-still-rejects-untrusted-acl')
 
             # A real Windows file handle holds a replaced DLL after the tray
             # mutex is absent. Bounded wait must fail before payload mutation.
@@ -328,6 +401,51 @@ throw 'Owned tray exit event not observed'
                     if exit_worker.poll() is None: # Only this fixture's own watcher.
                         exit_worker.terminate();exit_worker.wait(timeout=15)
                 install('real-product-registration-and-ready-tray', 0)
+                tray_diag = Path(os.environ['LOCALAPPDATA']) / 'AI-bot/diagnostics/tab5.log'
+
+                def latest_ready_timing():
+                    return next((line for line in reversed(tray_diag.read_text(encoding='utf-8-sig', errors='replace').splitlines())
+                                 if 'INSTALLER_TRAY_TIMING result=ready_idle ' in line), '') if tray_diag.exists() else ''
+
+                previous_ready_timing = latest_ready_timing()
+                # Normal overwrite through the compiled production entry with
+                # a running real tray, rather than assuming synthetic locks are
+                # an end-to-end restart test. This is a same-candidate overlay
+                # on an isolated runner, NOT a published old->new device result.
+                log = install('real-product-live-overwrite-with-timing', 0)
+                assert_ordered_stages(timing_stages(log, 'INSTALLER_TIMING'), [
+                    'prepare_begin', 'directory_prepared', 'prerequisites_checked',
+                    'transaction_inputs_extracted', 'shutdown_check_begin', 'bridge_exit_signaled',
+                    'shutdown_check_end', 'transaction_begin', 'transaction_end',
+                    'overlay_begin', 'overlay_end', 'completion_begin', 'completion_end', 'commit_end'])
+                assert_ordered_stages(timing_stages(log, 'INSTALLER_TRANSACTION_TIMING'), [
+                    'root_and_pending_checked', 'inventories_and_paths_checked', 'lock_inspection_initialized',
+                    'product_processes_released', 'payload_holders_released', 'payload_plan_hashed',
+                    'metadata_acl_checked', 'registry_shortcuts_captured', 'snapshot_copied_verified',
+                    'snapshot_protected', 'retired_payload_removed', 'journal_read',
+                    'snapshot_reverified', 'snapshot_cleanup_completed'])
+                assert_ordered_stages(timing_stages(log, 'INSTALLER_COMPLETION_TIMING'), [
+                    'identity_and_gate_checked', 'machine_inventory_verified', 'registration_snapshot',
+                    'same_machine_inventory_reused', 'firewall_prepared', 'final_machine_inventory_verified', 'configured_and_verified',
+                    'task_started', 'tray_process_observed', 'tray_ready_event_opened',
+                    'tray_ready_observed', 'tray_survival_confirmed', 'registration_committed'])
+                # The first tick is expedited, not replaced by an artificial
+                # ready flag. Check phases from the actual newly started tray.
+                tray_timing = latest_ready_timing()
+                assert tray_timing and tray_timing != previous_ready_timing, 'New tray timing record not found'
+                phases = {key: int(value) for key, value in re.findall(r'([a-z_]+)Ms=(\d+)', tray_timing)}
+                phase_order = ['entry', 'protected_entry_verified', 'instance_acquired', 'service_initialization_returned',
+                               'context_constructed', 'message_loop_entered', 'first_tick',
+                               'first_refresh_entered', 'first_refresh_completed', 'ready_idle']
+                actual = [phases[key] for key in phase_order]
+                assert actual == sorted(actual), (phase_order, actual)
+                # Allow small elapsed-clock measurement jitter; the production
+                # WaitForExit(2000) and second ready observation are unchanged.
+                survival = re.search(r'INSTALLER_COMPLETION_TIMING stage=tray_survival_confirmed elapsedMs=\d+ durationMs=(\d+)', log)
+                assert survival and int(survival[1]) >= 1950, 'Two-second tray observation not preserved'
+                print('INSTALLER_ACTUAL_TRAY_TIMING ' + tray_timing, flush=True)
+                checks.append('actual-live-overwrite-timing-order-and-same-machine-verification')
+                checks.append('expedited-first-refresh-real-tray-and-survival-confirmed')
                 assert digest(APP / 'AIBotBridge.dll') == digest(real_stage / 'AIBotBridge.dll')
                 assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg']
                 user_data_preserved()
@@ -357,6 +475,11 @@ Wait-PayloadRelease @(Get-ChildItem -LiteralPath $Root -File | ForEach-Object {$
             import shutil
             for log in work.glob('*.log'):
                 shutil.copyfile(log, evidence / log.name)
+            tray_diag = Path(os.environ['LOCALAPPDATA']) / 'AI-bot/diagnostics/tab5.log'
+            if tray_diag.exists():
+                entries = [line for line in tray_diag.read_text(encoding='utf-8-sig', errors='replace').splitlines()
+                           if 'INSTALLER_TRAY_TIMING ' in line]
+                (evidence / 'tray-startup-timing.log').write_text('\n'.join(entries) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':
