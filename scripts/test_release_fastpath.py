@@ -52,8 +52,9 @@ class FastPathTests(unittest.TestCase):
         self.receipt["receiptId"]=fast.identity(self.receipt,"receiptId")
         self.receipt_path=self.root/"native.json";pipeline.write(self.receipt_path,self.receipt)
         self.plan=self.root/"plan.json"
+        publisher_platform={"win32":"windows","darwin":"macos"}.get(sys.platform,"cloud")
         self.plan_data={"schemaVersion":1,"repository":"owner/repo","releasePr":1,
-                       "publisher":{"platform":"cloud","account":"fixture"},
+                       "publisher":{"platform":publisher_platform,"account":"fixture"},
                        "candidates":[{"directory":str(self.folder),"acceptance":str(self.acceptance),
                                       "minimalBridgeAssets":True}],
                        "fastPath":{"lock":"lock.json","nativeReceipts":["native.json"],"binding":"binding.json","timing":"timing.json"}}
