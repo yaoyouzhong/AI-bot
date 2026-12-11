@@ -17,7 +17,7 @@ internal static class AntigravityPageRenderer
             g.DrawString(text,font,brush,new RectangleF(x,y,width,height),format);
         }
         var quota=status.Quotas?.Antigravity;
-        Text("Google / Antigravity",12,8,216,27,18,Color.Cyan,true);
+        Text("Gemini",12,8,216,27,18,Color.Cyan,true);
         Text(L("订阅额度 · 剩余","Subscription · remaining"),12,36,216,20,13,Color.LightGray);
         string Label(string id)=>id switch {"gemini"=>"Gemini", "claude_gpt"=>"Claude / GPT", "gemini_argon"=>"Gemini Argon",_=>""};
         string Value(AntigravityQuotaWindow? w) => w?.Disabled==true?L("禁用","Disabled"):

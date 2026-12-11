@@ -5131,8 +5131,8 @@
       "en": "Windows Hello PIN"
     },
     "display.mode.antigravity": {
-      "zh-CN": "Google 额度",
-      "en": "Google quotas"
+      "zh-CN": "Gemini",
+      "en": "Gemini"
     },
     "display.mode.claude": {
       "zh-CN": "Claude",
