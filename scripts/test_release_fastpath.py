@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import unittest
 from unittest.mock import patch
@@ -109,7 +110,29 @@ class FastPathTests(unittest.TestCase):
     def test_actual_cli_dry_run_then_changed_acceptance_fails(self):
         binding=fast.bind(self.plan)
         self.assertEqual(fast.bind(self.plan),binding)
-        cmd=[sys.executable,str(pipeline.ROOT/"scripts/release_pipeline.py"),"promote-set",str(self.plan)]
+        # Exercise the real CLI and its complete-scope gate against a private
+        # fixture repository, not the mutable published catalog/version lines
+        # of the checkout running the test. All nonselected slots are already
+        # current in this synthetic release scenario; never edit live metadata.
+        from artifact_names import names
+        from component_versions import components
+        fixture_root=self.root/"cli-fixture-repo"
+        fixture_root.mkdir()
+        shutil.copytree(pipeline.ROOT/"scripts",fixture_root/"scripts",ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(pipeline.ROOT/"release-manifest.json",fixture_root/"release-manifest.json")
+        (fixture_root/"licenses").mkdir()
+        shutil.copyfile(pipeline.ROOT/"licenses/materials.json",fixture_root/"licenses/materials.json")
+        for component,record in components().items():
+            version_path=fixture_root/record["versionFile"]
+            version_path.parent.mkdir(parents=True,exist_ok=True)
+            version_path.write_text(self.lock["versions"][component]+"\n",encoding="utf-8")
+        catalog=pipeline.read(pipeline.ROOT/"download-catalog.json")
+        for slot,component in (("macos","bridge"),("esp8266","esp8266"),("tab5-first","tab5"),("tab5-upgrade","tab5")):
+            version=self.lock["versions"][component]
+            catalog["downloads"][slot].update(version=version,tag=components()[component]["tagPrefix"]+version,
+                                                file=names(slot,version)[0],size=1,sha256="f"*64)
+        pipeline.write(fixture_root/"download-catalog.json",catalog)
+        cmd=[sys.executable,str(fixture_root/"scripts/release_pipeline.py"),"promote-set",str(self.plan)]
         p=subprocess.run(cmd,capture_output=True,text=True)
         self.assertEqual(p.returncode,0,p.stderr)
         self.assertFalse(json.loads(p.stdout)["fastPath"]["liveVerified"])

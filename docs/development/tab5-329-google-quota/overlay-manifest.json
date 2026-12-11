@@ -8,7 +8,7 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "ed808cd2e9d3fd57ec5394913d663b3d682451152560cb8df838c6ca3b21021f",
+    "sha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
@@ -19,7 +19,7 @@
       {
         "path": "firmware/main/ui_dashboard.h",
         "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-        "afterSha256": "ac39e1b9751796145587a1fb7e958b8a17f2244cef7acdd6c5150de4e682cb81"
+        "afterSha256": "0d6c80f4419c40a165e46b49f77953b820a8092f5d8a09e95b7d44fa892f3a89"
       },
       {
         "path": "firmware/main/ui_google_quota.h",
@@ -39,7 +39,7 @@
       {
         "path": "tests/ui-preview/google_quota_test.h",
         "beforeSha256": null,
-        "afterSha256": "19ab838133a1d1dcf648145e331ce2a81b669a6e04b14b7cd14f957cfa9fce12"
+        "afterSha256": "d947ab36fa6d5bb51885ebe734a17f230f15163ff65cf890d45da2c603c7f738"
       },
       {
         "path": "tests/ui-preview/saver_prefs_test.c",
@@ -109,7 +109,7 @@
       {
         "path": "firmware/main/build_revision.h",
         "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
-        "afterSha256": "e1bc4a3ac3114e5d3f24fccdb62015f55be88b04b6628ca88e72c4dedb1f40dd"
+        "afterSha256": "a87da3b66c5b5c5edbd9d368fbd289aeeaf20b85a8614c9f5ee66f3e7db61db6"
       }
     ]
   },
@@ -126,8 +126,9 @@
   },
   "target": {
     "publicVersion": "0.2.330-ui",
-    "internalRevision": "R1",
+    "internalRevision": "R2",
     "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
-    "previousCandidateCommit": "a0ea7686e4571e70d070af8a7942e73d0b5c28a7"
+    "previousCandidateCommit": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
+    "validatedR2FunctionalPatchSha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8"
   }
 }

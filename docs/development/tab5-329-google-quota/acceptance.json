@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "cloud_offline_pass_native_pending",
+  "status": "source_and_host_preview_pass_committed_candidate_firmware_pending_native_pending",
   "mainBaseSha": "f205ffc02219d6159dbc49805b0e0d6b249e7034",
   "source": {
     "basis": {
@@ -12,7 +12,7 @@
     },
     "overlay": {
       "path": "google-quota.patch",
-      "sha256": "ed808cd2e9d3fd57ec5394913d663b3d682451152560cb8df838c6ca3b21021f",
+      "sha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
       "applyWorkingDirectory": "archive/source",
       "files": [
         {
@@ -23,7 +23,7 @@
         {
           "path": "firmware/main/ui_dashboard.h",
           "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-          "afterSha256": "ac39e1b9751796145587a1fb7e958b8a17f2244cef7acdd6c5150de4e682cb81"
+          "afterSha256": "0d6c80f4419c40a165e46b49f77953b820a8092f5d8a09e95b7d44fa892f3a89"
         },
         {
           "path": "firmware/main/ui_google_quota.h",
@@ -43,7 +43,7 @@
         {
           "path": "tests/ui-preview/google_quota_test.h",
           "beforeSha256": null,
-          "afterSha256": "19ab838133a1d1dcf648145e331ce2a81b669a6e04b14b7cd14f957cfa9fce12"
+          "afterSha256": "d947ab36fa6d5bb51885ebe734a17f230f15163ff65cf890d45da2c603c7f738"
         },
         {
           "path": "tests/ui-preview/saver_prefs_test.c",
@@ -113,7 +113,7 @@
         {
           "path": "firmware/main/build_revision.h",
           "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
-          "afterSha256": "e1bc4a3ac3114e5d3f24fccdb62015f55be88b04b6628ca88e72c4dedb1f40dd"
+          "afterSha256": "a87da3b66c5b5c5edbd9d368fbd289aeeaf20b85a8614c9f5ee66f3e7db61db6"
         }
       ]
     },
@@ -130,57 +130,46 @@
     },
     "target": {
       "publicVersion": "0.2.330-ui",
-      "internalRevision": "R1",
+      "internalRevision": "R2",
       "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
-      "previousCandidateCommit": "a0ea7686e4571e70d070af8a7942e73d0b5c28a7"
+      "previousCandidateCommit": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
+      "validatedR2FunctionalPatchSha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8"
     }
   },
   "replay": {
     "status": "passed",
     "baselineMembers": 1159,
     "postimagesVerified": 1168,
-    "geminiAssetRegeneration": "R9 --check from exact replay passed; asset and generator bytes unchanged in version-only increment"
+    "geminiAssetRegeneration": "previous verified R9 generator and exact mark bytes unchanged"
   },
   "firmware": {
-    "status": "passed",
-    "buildKind": "ESP-IDF Linux cross-build of identical R9 functional source under new 0.2.330-ui R1 identity, actual rebuild; local validation candidate, not release/install",
     "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
     "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
     "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
     "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
     "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
-    "applicationSha256": "d5f071c8078b77512efdc0c914d805f818bc71812c02e73e3a00b2956bfef19b",
-    "elfSha256": "d624bb2f6f6654f8eb518b4a7ef7177631c7daa5baf0591f3e3eb301d5df0e43",
     "publishedBaselineBytes": 6794384,
-    "applicationBytes": 6817712,
-    "deltaBytes": 23328,
     "otaSlotBytes": 7208960,
-    "freeBytes": 391248,
     "minimumFreeBytes": 65536,
-    "capacityPass": true,
-    "cameraSramLow": "0x4ff2b050",
-    "cameraSramHigh": "0x4ff59710",
-    "cameraSramPass": true,
-    "galleryStackPass": true,
-    "drawBackendPass": true,
-    "flashSafeElfPass": true,
-    "deltaFromR4Bytes": 17760,
-    "cameraSramHighSpareToLimitBytes": 32,
-    "deltaFromR5Bytes": 16112,
-    "deltaFromR6Bytes": 16096,
-    "deltaFromR7LabelOnlyBytes": 16112,
-    "deltaFromR7GatedBytes": 16112,
-    "deltaFromR8Bytes": 16096,
-    "publicVersion": "0.2.330-ui",
-    "internalRevision": "R1",
     "immutableBaselineVersion": "0.2.329-ui",
     "immutableBaselineRevision": "R3",
-    "deltaFromR9Bytes": 0,
-    "embeddedAppDescriptorVerified": true,
-    "NulTerminatedRevisionMarkerVerified": true,
-    "revisionMarkerOffset": 696736,
-    "embeddedElfSha256Verified": true,
-    "esptoolImageChecksumAndValidationHashPass": true
+    "status": "pending_unique_build_after_exact_source_commit",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R2",
+    "applicationSha256": null,
+    "elfSha256": null,
+    "applicationBytes": null,
+    "freeBytes": null,
+    "capacityPass": null,
+    "cameraSramPass": null,
+    "galleryStackPass": null,
+    "drawBackendPass": null,
+    "flashSafeElfPass": null,
+    "embeddedAppDescriptorVerified": null,
+    "NulTerminatedRevisionMarkerVerified": null,
+    "firmwareBuildAuthorized": true,
+    "priorR1NotCurrent": true,
+    "buildReceipt": "separate post-commit exact image artifact; no firmware gate result is claimed by this prebuild receipt"
   },
   "tests": [
     {
@@ -204,10 +193,8 @@
       "name": "TAB5_GOOGLE_OVERVIEW_ONLY",
       "status": "passed",
       "entry": "actual LVGL settings checkbox pointer and overview card pointer",
-      "coverage": "Actual zh/en all 12 names/grid coordinates and shared Gemini mark, real pointer/bit ordering and cap/save rollback, old priority and auto Gemini eligibility weekly only; actual two rows Claude five_hour/seven_day used and Gemini 18000/604800 remaining (exact group only), correct labels and independent percentages/bars, explicit zero, absent/unknown/disabled/malformed, counts no track and maximum count font fit, both cache headers with real marks and muted tracks, Claude explicit wrong duration rejected and legacy missing metadata accepted; exact unchanged Codex weekly gauge and other renamed provider screenshots byte-identical R8; actual Claude/Gemini detail click and old companion ownership; other dual widgets hidden when old provider restored",
-      "reusedPriorUnaffected": true,
-      "priorOverlaySha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc",
-      "reusedBecause": "All functional and test postimages byte-identical to R9; identity-only rebuild changes only CMake version and build_revision.h; avoid repeating successful checks."
+      "coverage": "Actual R2 source scratch preview passes preferred order Codex, Claude, Gemini then old provider order for auto and exact manual chosen masks; either explicit valid Gemini 5h/weekly percent/count including zero qualifies; both non-null contradictory, disabled, missing, malformed, wrong duration and other groups excluded. Non-PLUS Codex primary and subscription balance-only cannot reserve blank card, PLUS primary valid; Claude wrong explicit duration or unrelated plan/balance excluded, literal zero valid. Manual unknown selection and old persisted IDs, max3/save rollback, detail clicks; independent dual rows, cache, count, source semantics/colors and bilingual names unchanged. Same functional postimages are in R2 overlay; only R2 marker added after host preview.",
+      "validatedFunctionalPatchSha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8"
     },
     {
       "name": "saver-prefs-test (ui_prefs.c with fake NVS)",
@@ -254,47 +241,21 @@
       "reusedPriorUnaffected": true,
       "priorOverlaySha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc",
       "reusedBecause": "All functional and test postimages byte-identical to R9; identity-only rebuild changes only CMake version and build_revision.h; avoid repeating successful checks."
-    },
-    {
-      "name": "330-R1 actual embedded app identity and image",
-      "status": "passed",
-      "coverage": "esptool ESP32-P4 image checksum/hash valid; app descriptor magic/version/project; exactly one NUL-terminated R1 revision marker, no R3; embedded ELF SHA verified against actual ELF; exact new app SHA size and OTA gates"
     }
   ],
   "visualInspection": {
-    "status": "passed",
+    "status": "passed_source_only_host_preview",
     "resolution": "1280x720",
+    "detail": "Actual R2 selection source preview, no IDF image claimed. Visually inspected preferred order, 5h-only and manual unknown order in bilingual frames. Existing dual window geometry/detail/session checks carry forward.",
     "screens": [
-      "google-overview-cached-en",
-      "google-overview-cached-zh",
-      "google-overview-count-zh",
-      "google-overview-en",
-      "google-overview-large-count-en",
-      "google-overview-mixed-zh",
-      "google-overview-picker-en",
-      "google-overview-picker-zh",
-      "google-overview-unknown-en",
-      "google-overview-zero-en",
-      "google-overview-zh",
-      "overview-renamed-providers-en",
-      "overview-renamed-providers-zh",
-      "gemini-session-connected-en",
-      "gemini-session-connected-zh",
-      "gemini-session-disconnected-en",
-      "gemini-session-stale-en",
-      "gemini-session-three-switches-codex-zh",
-      "gemini-session-unknown-zh",
-      "google-quota-en",
-      "google-quota-legacy-zh",
-      "google-quota-stale-en",
-      "google-quota-unavailable-en",
-      "google-quota-unavailable-zh",
-      "google-quota-zh"
+      "r2-auto-5h-only-zh",
+      "r2-auto-count-only-zh",
+      "r2-auto-preferred-en",
+      "r2-auto-preferred-zh",
+      "r2-manual-unknown-order-en",
+      "r2-manual-unknown-order-zh"
     ],
-    "detail": "Actual R9 firmware LVGL overview/picker in both languages, title and shared official mark in three narrow cards, two tracks and explicit directions, cached zh/en (Gemini minimum 18px in EN), mixed disabled/count/unknown and max count readable, actual three-icon read-only session with connected/unknown/disconnected/stale and no editor controls. Prior independent detail screens reused. Both GLM/Qianfan/MiMo screens exactly byte-identical R8. No private historical screenshots included.",
-    "otherOverviewScreensByteIdenticalToR8": true,
-    "reusedPriorUnaffected": true,
-    "priorOverlaySha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc"
+    "priorR1UnchangedScreensReused": true
   },
   "nativeWindows": "pending",
   "nativeMac": "pending",
@@ -350,7 +311,7 @@
       "bytes": 257
     },
     {
-      "path": "session-clean/firmware/build-linux/display-flash-safe.json",
+      "path": "330-r1-retained/display-flash-safe.json",
       "sha256": "d3a617f5a866e7f6c73f0e2343c2cda8944f9de9205a99b2f6fd510c801d1cb1",
       "bytes": 2711
     },
@@ -538,11 +499,66 @@
       "path": "firmware-330-r1-image-info.log",
       "sha256": "13f6c70720308d8b1ab3942210c6e047a14142a412564c09930d93360d1c1a9b",
       "bytes": 761
+    },
+    {
+      "path": "replay-330-r2.json",
+      "sha256": "a761b09239e0c3eafd05efee8ae60ad525be377fa378d32c7555343276fe953f",
+      "bytes": 257
+    },
+    {
+      "path": "330-r2-proposed/proposed-r2-home-priority.patch",
+      "sha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8",
+      "bytes": 16198
+    },
+    {
+      "path": "330-r2-proposed/proposed-r2-receipt.json",
+      "sha256": "3ef57d359b6baddd022e2b6334dcf79813a5bde559544df9874f6d3fa2205b02",
+      "bytes": 3970
+    },
+    {
+      "path": "330-r2-proposed/focused-preview.log",
+      "sha256": "c44eba2c737b40fccddd1540fb2f9c1e1d2680cac528d37ab22c3f73813e5404",
+      "bytes": 1201
+    },
+    {
+      "path": "330-r2-proposed/host-preview-build.log",
+      "sha256": "8f98ed4bc0c86a5438db164a98de449bacfa186a3eca4ff0e8e945e5d1018873",
+      "bytes": 4899
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-5h-only-zh.png",
+      "sha256": "a9cb5fe1be5891a0a37811c2b0d585d915b78cf0cf3a8ff1292ef70c2e16ac09",
+      "bytes": 65726
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-count-only-zh.png",
+      "sha256": "4236937049300c49cbd93734ca4ef149d411ed162f1ffb655878e9b7ee51aac5",
+      "bytes": 65999
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-preferred-en.png",
+      "sha256": "5cd2d14e475d83908cff123ba5f7ba328ad6d6420a2e0b50bf42a01be448c29a",
+      "bytes": 72857
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-preferred-zh.png",
+      "sha256": "180a7cc392a797f9452ea1bf5218e13559584d611551ee4644c7785ddf86845a",
+      "bytes": 67057
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-manual-unknown-order-en.png",
+      "sha256": "3af68044875019cb0d2b3a8c249b783273bff7a9fd5299c6660c035a1619ae0c",
+      "bytes": 63648
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-manual-unknown-order-zh.png",
+      "sha256": "81d345dcf9eaf777d4d212fb0ba2578aa7e0e7354fc6361b1c4eac426ae97b77",
+      "bytes": 60377
     }
   ],
-  "integrationCorrection": "R9 candidate was previously built under the 329-R3 identity; current image genuinely rebuilt under new 0.2.330-ui R1 identity, embedded app descriptor and NUL marker validated. Prior R9 image is not the current handoff.",
-  "incrementalBaseSha": "a0ea7686e4571e70d070af8a7942e73d0b5c28a7",
-  "scope": "Current Windows/Mac local validation image 0.2.330-ui R1: identity-only actual rebuild on exact R9 functionality. Prior R9 UI and session evidence retained, only CMake PROJECT_VER and build_revision.h changed. No functional changes.",
+  "integrationCorrection": "Maintainer authorized single R2 build after source commit/push. This committed record is PREBUILD only: R1 binary retained and unchanged; R2 application SHA, OTA/SRAM/gate results, version identity only recorded later by separate artifact bound to exact committed SHA.",
+  "incrementalBaseSha": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
+  "scope": "0.2.330-ui R2 candidate: actual overview manual and auto ordering Codex, Claude, Gemini then original old provider order. Auto displayability gate uses actual card metrics; either valid Gemini 5h or weekly percent/count qualifies. Manual exact chosen mask and unknown preserved. Only the two prevalidated source/test files and R2 embedded marker differ from R1; SOURCE/host preview approved, unique actual IDF image build pending committed SHA.",
   "priorR4Evidence": {
     "sourceCommit": "cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b",
     "overlaySha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
@@ -629,5 +645,60 @@
     "embeddedVersion": "0.2.329-ui",
     "internalRevision": "R3",
     "notCurrentHandoff": true
+  },
+  "prior330R1Evidence": {
+    "sourceCommit": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
+    "overlaySha256": "ed808cd2e9d3fd57ec5394913d663b3d682451152560cb8df838c6ca3b21021f",
+    "receiptSha256": "b9d05cbfddc29133215236035b58f857019959e088cf35cc73b1fd1a32b4c136",
+    "applicationSha256": "d5f071c8078b77512efdc0c914d805f818bc71812c02e73e3a00b2956bfef19b",
+    "applicationBytes": 6817712,
+    "retainedLocalApp": "330-r1-retained/aibot_tab5.bin",
+    "firmware": {
+      "status": "passed",
+      "buildKind": "ESP-IDF Linux cross-build of identical R9 functional source under new 0.2.330-ui R1 identity, actual rebuild; local validation candidate, not release/install",
+      "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+      "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+      "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
+      "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
+      "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
+      "applicationSha256": "d5f071c8078b77512efdc0c914d805f818bc71812c02e73e3a00b2956bfef19b",
+      "elfSha256": "d624bb2f6f6654f8eb518b4a7ef7177631c7daa5baf0591f3e3eb301d5df0e43",
+      "publishedBaselineBytes": 6794384,
+      "applicationBytes": 6817712,
+      "deltaBytes": 23328,
+      "otaSlotBytes": 7208960,
+      "freeBytes": 391248,
+      "minimumFreeBytes": 65536,
+      "capacityPass": true,
+      "cameraSramLow": "0x4ff2b050",
+      "cameraSramHigh": "0x4ff59710",
+      "cameraSramPass": true,
+      "galleryStackPass": true,
+      "drawBackendPass": true,
+      "flashSafeElfPass": true,
+      "deltaFromR4Bytes": 17760,
+      "cameraSramHighSpareToLimitBytes": 32,
+      "deltaFromR5Bytes": 16112,
+      "deltaFromR6Bytes": 16096,
+      "deltaFromR7LabelOnlyBytes": 16112,
+      "deltaFromR7GatedBytes": 16112,
+      "deltaFromR8Bytes": 16096,
+      "publicVersion": "0.2.330-ui",
+      "internalRevision": "R1",
+      "immutableBaselineVersion": "0.2.329-ui",
+      "immutableBaselineRevision": "R3",
+      "deltaFromR9Bytes": 0,
+      "embeddedAppDescriptorVerified": true,
+      "NulTerminatedRevisionMarkerVerified": true,
+      "revisionMarkerOffset": 696736,
+      "embeddedElfSha256Verified": true,
+      "esptoolImageChecksumAndValidationHashPass": true
+    },
+    "notCurrentCandidate": true,
+    "identityTest": {
+      "name": "330-R1 actual embedded app identity and image",
+      "status": "passed",
+      "coverage": "esptool ESP32-P4 image checksum/hash valid; app descriptor magic/version/project; exactly one NUL-terminated R1 revision marker, no R3; embedded ELF SHA verified against actual ELF; exact new app SHA size and OTA gates"
+    }
   }
 }

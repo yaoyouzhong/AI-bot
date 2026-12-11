@@ -325,10 +325,10 @@ index 14ea9aa..09a42b3 100644
          int marker_height=lv_font_get_line_height(lv_obj_get_style_text_font(option,LV_PART_MAIN))+
              lv_obj_get_style_pad_top(option,LV_PART_INDICATOR)+lv_obj_get_style_pad_bottom(option,LV_PART_INDICATOR);
 diff --git a/firmware/main/ui_dashboard.h b/firmware/main/ui_dashboard.h
-index bcb995a..d79ac63 100644
+index bcb995a..1f3a32b 100644
 --- a/firmware/main/ui_dashboard.h
 +++ b/firmware/main/ui_dashboard.h
-@@ -54,17 +54,26 @@ typedef struct {
+@@ -54,17 +54,28 @@ typedef struct {
  } home_weather_metric;
  static home_weather_metric home_temperature, home_humidity;
  static lv_obj_t *home_brand_labels[3],*home_brand_marks[3];
@@ -351,8 +351,10 @@ index bcb995a..d79ac63 100644
 -    0xA2B7FF,0xCDB7ED,0xA5DBDB,0xB4C1F5,0xF5CF8F,0x98D9FA};
 -static const int home_provider_order[]={1,0,2,3,4,5,6,7,8,9,10};
 +    0xA2B7FF,0xCDB7ED,0xA5DBDB,0xB4C1F5,0xF5CF8F,0x98D9FA,0xD1C5F9};
-+static const int home_provider_order[]={1,0,2,3,4,5,6,7,8,9,10,UI_HOME_GOOGLE_PROVIDER};
-+// Settings grid is a presentation choice, not the automatic quota priority.
++// Prefer Codex, Claude and Gemini for auto and present manually selected
++// cards in the same order; the original provider IDs and mask bits do not change.
++static const int home_provider_order[]={1,0,UI_HOME_GOOGLE_PROVIDER,2,3,4,5,6,7,8,9,10};
++// Keep the settings grid independent of quota rendering/selection.
 +static const uint8_t home_picker_order[]={1,0,UI_HOME_GOOGLE_PROVIDER,2,3,4,5,6,7,8,9,10};
  static int home_provider_ids[3]={-2,-2,-2};
 -static lv_obj_t *home_values[3],*home_captions[3],*home_value_suffixes[3],*home_bars[3],*home_model_checks[UI_HOME_PROVIDERS],*home_auto_check;
@@ -361,7 +363,7 @@ index bcb995a..d79ac63 100644
  static void home_provider_open(lv_event_t *e) {
      int slot=(int)(intptr_t)lv_event_get_user_data(e),id=home_provider_ids[slot];
      selected_quota=id<0?1:id;lv_dropdown_set_selected(quota_picker,selected_quota);render_quota();page(1);
-@@ -285,7 +294,7 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
+@@ -285,7 +296,7 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
          lv_obj_t *c=home_panels[i]=card(p,0,HOME_LOWER_ROW_Y,240,HOME_LOWER_CARD_HEIGHT);
          lv_obj_add_event_cb(c,home_provider_open,LV_EVENT_CLICKED,(void *)(intptr_t)i);
          ui_bg_color(c,lv_color_hex(0x3C4D52),LV_STATE_PRESSED);
@@ -370,15 +372,14 @@ index bcb995a..d79ac63 100644
          tint(home_brand_labels[i],i==0?GREEN:i==1?0xA2B7FF:0xCDB7ED);
          home_brand_marks[i]=lv_image_create(c);
          const lv_image_dsc_t *logos[]={&brand_openai_option_image,&brand_deepseek_image,&brand_zhipu_image};
-@@ -325,12 +334,111 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
+@@ -325,13 +336,128 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
          tint(home_brand_labels[i],INK);
      }
  }
 +#include "ui_google_quota.h"
-+// Automatic selection still uses one designated subscription metric: Gemini
-+// group weekly remaining. The selected card renders both independent windows.
-+static google_quota_kind overview_google_value(double *remaining) {
-+    return google_quota_read_value(google_quota_window(google_quota_group(google_quota_data(),0),604800),remaining);
++// Match the exact independent Gemini group window consumed by the renderer.
++static google_quota_kind overview_gemini_value(cJSON *group,int row,double *remaining) {
++    return google_quota_read_value(google_quota_window(group,row?604800:18000),remaining);
 +}
 +#define home_windows (ui_voice_work->home_windows)
 +static bool overview_dual_cached(int id,cJSON *q) {
@@ -456,7 +457,7 @@ index bcb995a..d79ac63 100644
 +    cJSON *group=gemini?google_quota_group(google_quota_data(),0):NULL;
 +    for(int row=0;row<2;row++) {
 +        double amount=0;google_quota_kind kind=gemini?
-+            google_quota_read_value(google_quota_window(group,row?604800:18000),&amount):overview_claude_value(q,row,&amount);
++            overview_gemini_value(group,row,&amount):overview_claude_value(q,row,&amount);
 +        known|=kind>=GOOGLE_VALUE_PERCENT;
 +        const char *caption=gemini?
 +            (row?google_quota_zh_en("每周剩余","Weekly left"):google_quota_zh_en("5h 剩余","5h left")):
@@ -472,17 +473,38 @@ index bcb995a..d79ac63 100644
 +    if(lv_text_get_width(brand,strlen(brand),font,0)>width)font=&tab5_font_18;
 +    ui_text_font(home_brand_labels[slot],font,0);ui_text(home_brand_labels[slot],brand);
 +}
++// Automatic selection must match the existing single-card display precedence.
++// In particular, a non-PLUS Codex primary-only row is not displayed.
++static const char *overview_single_key(int id,cJSON *q) {
++    return cJSON_IsNumber(item(q,"weekly"))?"weekly":cJSON_IsNumber(item(q,"primary"))&&
++        (id!=1||codex_plus(text(q,"plan")))?"primary":"planPercent";
++}
++static bool overview_provider_known(int id,cJSON *q) {
++    double amount=0;
++    if(id==GOOGLE_QUOTA_INDEX) {
++        cJSON *group=google_quota_group(google_quota_data(),0);
++        return overview_gemini_value(group,0,&amount)>=GOOGLE_VALUE_PERCENT||
++            overview_gemini_value(group,1,&amount)>=GOOGLE_VALUE_PERCENT;
++    }
++    if(id==0)return overview_claude_value(q,0,&amount)==GOOGLE_VALUE_PERCENT||
++        overview_claude_value(q,1,&amount)==GOOGLE_VALUE_PERCENT;
++    bool payg=!strcmp(text(q,"billingMode"),"payg");
++    cJSON *value=item(q,payg?"balance":overview_single_key(id,q));
++    return cJSON_IsNumber(value)&&isfinite(value->valuedouble)&&(payg||value->valuedouble>=0);
++}
  static void overview_layout(void) {
      int count=0,ids[3]={-1,-1,-1};
      for(int i=0;i<UI_HOME_PROVIDERS&&count<3;i++) {
          int id=home_provider_order[i];cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),id);
-         bool known=cJSON_IsNumber(item(q,"weekly"))||cJSON_IsNumber(item(q,"primary"))||
-             cJSON_IsNumber(item(q,"planPercent"))||cJSON_IsNumber(item(q,"balance"));
-+        if(id==GOOGLE_QUOTA_INDEX){double remaining=0;known=overview_google_value(&remaining)>=GOOGLE_VALUE_PERCENT;}
-         if(home_models?(home_models&(1u<<id))!=0:known)ids[count++]=id;
+-        bool known=cJSON_IsNumber(item(q,"weekly"))||cJSON_IsNumber(item(q,"primary"))||
+-            cJSON_IsNumber(item(q,"planPercent"))||cJSON_IsNumber(item(q,"balance"));
+-        if(home_models?(home_models&(1u<<id))!=0:known)ids[count++]=id;
++        // Manual selection preserves exactly the chosen providers, including unknown.
++        if(home_models?(home_models&(1u<<id))!=0:overview_provider_known(id,q))ids[count++]=id;
      }
      if(!count)count=1;
-@@ -375,7 +483,12 @@ static bool quota_time_remaining(cJSON *q,const char *reset_key,const char *wind
+     // Geometry setters and image sources invalidate LVGL caches even when
+@@ -375,7 +501,12 @@ static bool quota_time_remaining(cJSON *q,const char *reset_key,const char *wind
  }
  static void overview_quota_time_update(int64_t now) {
      for(int i=0;i<3;i++) {
@@ -496,7 +518,7 @@ index bcb995a..d79ac63 100644
          double remaining;
          bool show=home_provider_ids[i]==1&&!lv_obj_has_flag(home_panels[i],LV_OBJ_FLAG_HIDDEN)&&
              !lv_obj_has_flag(home_weekly_dividers[i][0],LV_OBJ_FLAG_HIDDEN)&&
-@@ -399,8 +512,12 @@ static void overview_domestic(void) {
+@@ -399,8 +530,12 @@ static void overview_domestic(void) {
          if(logo&&lv_image_get_src(home_brand_marks[i])!=logo)lv_image_set_src(home_brand_marks[i],logo);
          int name_width=lv_obj_get_width(home_panels[i])-(logo?78:36);
          if(lv_obj_get_width(home_brand_labels[i])!=name_width)lv_obj_set_width(home_brand_labels[i],name_width);
@@ -510,7 +532,17 @@ index bcb995a..d79ac63 100644
          bool payg=!strcmp(text(q,"billingMode"),"payg");
          bool show_weekly_segments=false;
          char main[64];uint32_t color=MUTED;bool known=false;const char *key="weekly";
-@@ -595,6 +712,10 @@ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
+@@ -420,8 +555,7 @@ static void overview_domestic(void) {
+                 ui_text(home_captions[i],caption);
+             }
+         } else {
+-            key=cJSON_IsNumber(item(q,"weekly"))?"weekly":cJSON_IsNumber(item(q,"primary"))&&
+-                (id!=1||codex_plus(text(q,"plan")))?"primary":"planPercent";
++            key=overview_single_key(id,q);
+             known=cJSON_IsNumber(item(q,key));
+             int used=percentage(q,key);
+             bool codex_week=known&&id==1&&!strcmp(key,"weekly");
+@@ -595,6 +729,10 @@ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
      }
  }
  static void quota_countdown(int64_t now_epoch) {
@@ -521,7 +553,7 @@ index bcb995a..d79ac63 100644
      quota_time_update(now_epoch);
      cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),selected_quota);
      cJSON *reset=item(q,"weeklyResetEpoch");
-@@ -618,6 +739,14 @@ static void quota_countdown(int64_t now_epoch) {
+@@ -618,6 +756,14 @@ static void quota_countdown(int64_t now_epoch) {
      ui_text(quota_weekly_remaining,UI_L(725));
  }
  static void quota_render(void) {
@@ -827,10 +859,10 @@ index fe79783..42dddf2 100644
          cJSON_AddStringToObject(package,"plan","Token Plan");
 diff --git a/tests/ui-preview/google_quota_test.h b/tests/ui-preview/google_quota_test.h
 new file mode 100644
-index 0000000..3000cc1
+index 0000000..1d24558
 --- /dev/null
 +++ b/tests/ui-preview/google_quota_test.h
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,381 @@
 +#pragma once
 +static void google_quota_probe(void) {
 +    assert(ui_locale_available()&&locale_bindings_complete);
@@ -1001,8 +1033,8 @@ index 0000000..3000cc1
 +}
 +static void google_overview_probe(void) {
 +    assert(UI_HOME_PROVIDERS==12&&GOOGLE_QUOTA_INDEX==11);
-+    const int old_order[]={1,0,2,3,4,5,6,7,8,9,10};
-+    assert(!memcmp(home_provider_order,old_order,sizeof(old_order))&&home_provider_order[11]==11);
++    const int order[]={1,0,11,2,3,4,5,6,7,8,9,10};
++    assert(!memcmp(home_provider_order,order,sizeof(order)));
 +    shown=cJSON_Parse("{\"epochUtc\":1796976000,\"utcOffsetSeconds\":28800,\"codex\":{\"state\":\"idle\"},\"claude\":{\"state\":\"idle\"},\"weather\":{\"city\":\"上海\",\"temperature\":18,\"high\":20,\"low\":12,\"humidity\":60,\"condition\":\"晴\",\"weatherCode\":0},\"quotas\":{\"antigravity\":{\"source\":\"agy_usage\",\"status\":\"ok\",\"stale\":false,\"groups\":[{\"id\":\"gemini\",\"windows\":[{\"durationSeconds\":18000,\"remainingPercent\":83},{\"durationSeconds\":604800,\"remainingPercent\":42.5,\"remainingCount\":null}]},{\"id\":\"claude_gpt\",\"windows\":[{\"durationSeconds\":604800,\"remainingPercent\":19}]},{\"id\":\"gemini_argon\",\"windows\":[{\"durationSeconds\":604800,\"remainingCount\":4}]}]}}}");
 +    assert(shown);last_link=LINK_USB;offline_since=-1;
 +    cJSON *details=cJSON_AddArrayToObject(shown,"quotaDetails");
@@ -1013,17 +1045,80 @@ index 0000000..3000cc1
 +    cJSON_AddNumberToObject(cJSON_GetArrayItem(details,1),"weekly",18);
 +    cJSON_AddNumberToObject(cJSON_GetArrayItem(details,6),"weekly",30);
 +    render();
-+    // Existing automatic order retains three available old providers.
++    // Preferred providers preempt older fallback providers only when they
++    // have at least one metric that their actual home renderer can display.
 +    lv_obj_add_state(home_auto_check,LV_STATE_CHECKED);lv_obj_send_event(home_auto_check,LV_EVENT_VALUE_CHANGED,NULL);
-+    assert(home_models==0&&preview_saved_models==0&&home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==6);
-+    cJSON_DeleteItemFromObject(cJSON_GetArrayItem(details,6),"weekly");overview_domestic();
-+    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==GOOGLE_QUOTA_INDEX);
++    assert(home_models==0&&preview_saved_models==0&&home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==11);
 +    overview_assert_window(2,1,"每周剩余","42.5%",43);
++    capture("r2-auto-preferred-zh");
++    locale_test_select(1);capture("r2-auto-preferred-en");locale_test_select(0);
 +    cJSON *q=google_quota_data(),*weekly=google_quota_window(google_quota_group(q,0),604800),*short_window=google_quota_window(google_quota_group(q,0),18000);
++    cJSON *codex=cJSON_GetArrayItem(details,1),*bailian=cJSON_GetArrayItem(details,2),*glm=cJSON_GetArrayItem(details,6);
++    cJSON_AddNumberToObject(bailian,"planPercent",32);
 +    cJSON_ReplaceItemInObject(weekly,"remainingPercent",cJSON_CreateNull());overview_domestic();
-+    // 5-hour 83%, Claude/GPT 19% and Argon count must not substitute for Gemini weekly.
-+    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==-1);
-+    cJSON_ReplaceItemInObject(weekly,"remainingPercent",cJSON_CreateNumber(42.5));
++    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==11);
++    overview_assert_window(2,0,"5h 剩余","83%",83);overview_assert_window(2,1,"每周剩余","--",-1);
++    capture("r2-auto-5h-only-zh");
++    // A known zero count is valid, yet it cannot produce a percentage bar.
++    cJSON_ReplaceItemInObject(short_window,"remainingPercent",cJSON_CreateNull());
++    cJSON_AddNumberToObject(short_window,"remainingCount",0);overview_domestic();
++    assert(home_provider_ids[2]==11);overview_assert_window(2,0,"5h 剩余","数量 0",-1);
++    capture("r2-auto-count-only-zh");
++    // Both non-null fields are contradictory; other subscription groups must
++    // never stand in for either Gemini window. Old fallbacks retain order.
++    cJSON_ReplaceItemInObject(short_window,"remainingPercent",cJSON_CreateNumber(37));overview_domestic();
++    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==2);
++    cJSON_DeleteItemFromObject(short_window,"remainingCount");
++    cJSON_AddBoolToObject(short_window,"disabled",true);overview_domestic();assert(home_provider_ids[2]==2);
++    cJSON_DeleteItemFromObject(short_window,"disabled");
++    cJSON_ReplaceItemInObject(short_window,"durationSeconds",cJSON_CreateNumber(3600));overview_domestic();assert(home_provider_ids[2]==2);
++    cJSON_ReplaceItemInObject(short_window,"durationSeconds",cJSON_CreateNumber(18000));
++    cJSON_ReplaceItemInObject(short_window,"remainingPercent",cJSON_CreateNull());
++    cJSON_ReplaceItemInObject(weekly,"remainingPercent",cJSON_CreateNumber(0));overview_domestic();
++    assert(home_provider_ids[2]==11);overview_assert_window(2,0,"5h 剩余","--",-1);overview_assert_window(2,1,"每周剩余","0%",0);
++    // An old bridge can omit the whole source; no guessed value or preferred slot.
++    cJSON *sources=item(shown,"quotas");cJSON *saved_google=cJSON_DetachItemFromObject(sources,"antigravity");
++    overview_domestic();assert(home_provider_ids[2]==2);
++    cJSON_AddItemToObject(sources,"antigravity",saved_google);overview_domestic();assert(home_provider_ids[2]==11);
++    cJSON_ReplaceItemInObject(short_window,"remainingPercent",cJSON_CreateNumber(83));
++    cJSON_ReplaceItemInObject(weekly,"remainingPercent",cJSON_CreateNumber(42.5));overview_domestic();
++    // Codex primary is displayable only for PLUS. A subscription-only balance
++    // without weekly/allowed primary/plan percent is also not a visible metric.
++    cJSON_DeleteItemFromObject(codex,"weekly");cJSON_AddNumberToObject(codex,"primary",22);
++    cJSON_AddStringToObject(codex,"plan","PRO");overview_domestic();
++    assert(home_provider_ids[0]==0&&home_provider_ids[1]==11&&home_provider_ids[2]==2);
++    cJSON_ReplaceItemInObject(codex,"plan",cJSON_CreateString("PLUS"));overview_domestic();
++    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==11);
++    assert(!strcmp(lv_label_get_text(home_values[0]),"22%"));
++    cJSON_DeleteItemFromObject(codex,"primary");cJSON_AddNumberToObject(codex,"balance",7);overview_domestic();
++    assert(home_provider_ids[0]==0&&home_provider_ids[1]==11&&home_provider_ids[2]==2);
++    cJSON_DeleteItemFromObject(codex,"balance");cJSON_DeleteItemFromObject(codex,"plan");cJSON_AddNumberToObject(codex,"weekly",18);
++    // Claude planPercent/balance or mismatched explicit duration cannot count
++    // as known if neither of its actual utilization windows is valid.
++    cJSON_ReplaceItemInObject(claude,"weekly",cJSON_CreateNull());
++    cJSON_ReplaceItemInObject(claude,"primaryWindowSeconds",cJSON_CreateNumber(3600));
++    cJSON_AddNumberToObject(claude,"planPercent",17);cJSON_AddNumberToObject(claude,"balance",9);overview_domestic();
++    assert(home_provider_ids[0]==1&&home_provider_ids[1]==11&&home_provider_ids[2]==2);
++    cJSON_ReplaceItemInObject(claude,"primaryWindowSeconds",cJSON_CreateNumber(18000));
++    cJSON_ReplaceItemInObject(claude,"primary",cJSON_CreateNumber(0));overview_domestic();
++    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==11);
++    overview_assert_window(1,0,"5h 已用","0%",0);overview_assert_window(1,1,"每周已用","--",-1);
++    cJSON_ReplaceItemInObject(claude,"primary",cJSON_CreateNumber(65.5));
++    cJSON_ReplaceItemInObject(claude,"weekly",cJSON_CreateNumber(24));
++    cJSON_DeleteItemFromObject(claude,"planPercent");cJSON_DeleteItemFromObject(claude,"balance");
++    // Manual chosen set stays intact even if selected Gemini has no source.
++    google_overview_settings();google_overview_set_option(6,true);google_overview_set_option(2,true);google_overview_set_option(11,true);
++    assert(home_models==((1u<<6)|(1u<<2)|(1u<<11))&&preview_saved_models==home_models);
++    saved_google=cJSON_DetachItemFromObject(sources,"antigravity");
++    page(0);overview_domestic();assert(home_provider_ids[0]==11&&home_provider_ids[1]==2&&home_provider_ids[2]==6);
++    overview_assert_window(0,0,"5h 剩余","--",-1);overview_assert_window(0,1,"每周剩余","--",-1);
++    capture("r2-manual-unknown-order-zh");
++    locale_test_select(1);capture("r2-manual-unknown-order-en");locale_test_select(0);
++    cJSON_AddItemToObject(sources,"antigravity",saved_google);
++    google_overview_settings();lv_obj_add_state(home_auto_check,LV_STATE_CHECKED);lv_obj_send_event(home_auto_check,LV_EVENT_VALUE_CHANGED,NULL);
++    assert(home_models==0&&preview_saved_models==0);
++    cJSON_DeleteItemFromObject(bailian,"planPercent");cJSON_DeleteItemFromObject(glm,"weekly");overview_domestic();
++    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==11);
 +    google_overview_settings();google_overview_picker_order();
 +    lv_obj_t *option=home_model_checks[GOOGLE_QUOTA_INDEX];
 +    assert(!strcmp(lv_checkbox_get_text(option),"Gemini")&&lv_obj_get_child_count(option)==1);
@@ -1147,7 +1242,7 @@ index 0000000..3000cc1
 +        capture(lang?"overview-renamed-providers-en":"overview-renamed-providers-zh");
 +    }
 +    lv_anim_delete(touch,NULL);lv_indev_reset(touch,NULL);lv_indev_delete(touch);
-+    puts("TAB5_GOOGLE_OVERVIEW_OK picker real touch, exact bilingual overview-only 12 labels and renamed card bounds; visual order Codex/Claude/Gemini then unchanged relative order, append bit 11, old priority/max-three/save rollback, automatic eligibility still Gemini weekly only, independent Claude used and Gemini remaining 5h/weekly rows, shared official mark, percent/count/zero/cached/unknown/disabled, bilingual, both detail clicks, other cards restored, old companion ownership");
++    puts("TAB5_GOOGLE_OVERVIEW_OK picker real touch, exact bilingual overview-only 12 labels and renamed card bounds; visual order Codex/Claude/Gemini then unchanged relative order, append bit 11, old priority/max-three/save rollback, preferred actual home ordering Codex/Claude/Gemini, either valid Gemini window qualifies, real manual unknown order and fallback old provider order, independent Claude used and Gemini remaining 5h/weekly rows, shared official mark, percent/count/zero/cached/unknown/disabled, bilingual, both detail clicks, other cards restored, old companion ownership");
 +}
 diff --git a/tests/ui-preview/saver_prefs_test.c b/tests/ui-preview/saver_prefs_test.c
 index 838ad30..14fa522 100644
@@ -2540,12 +2635,12 @@ index 4e7e2d3..ac14235 100644
  if(TAB5_LOCAL_VERSION)
      set(PROJECT_VER "${TAB5_LOCAL_VERSION}")
 diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
-index 28b0cb5..02c6975 100644
+index 28b0cb5..1b0ae21 100644
 --- a/firmware/main/build_revision.h
 +++ b/firmware/main/build_revision.h
 @@ -1,4 +1,4 @@
  // Internal candidates keep the public/protocol version unchanged.
  // This marker also binds the package's revision metadata to the image bytes.
 -static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
-+static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
  #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
