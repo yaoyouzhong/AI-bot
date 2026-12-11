@@ -12,13 +12,14 @@ $items=@(
 foreach($item in $items) {
     $path=Join-Path $cache $item.Name
     if(!(Test-Path -LiteralPath $path)) {
+        Write-Output ("TIGHTVNC_CACHE_MISS " + $item.Name)
         $partial=$path+'.'+[Guid]::NewGuid().ToString('N')+'.download'
         try {
             Invoke-WebRequest -UseBasicParsing -Uri ('https://www.tightvnc.com/download/2.8.90/'+$item.Name) -OutFile $partial -TimeoutSec 120
             if((Get-FileHash $partial).Hash -ne $item.Sha256){throw 'TightVNC download hash mismatch'}
             Move-Item -LiteralPath $partial -Destination $path
         }finally{if(Test-Path -LiteralPath $partial){Remove-Item -LiteralPath $partial}}
-    }
+    } else { Write-Output ("TIGHTVNC_CACHE_HIT " + $item.Name) }
     if((Get-FileHash $path).Hash -ne $item.Sha256){throw 'TightVNC cached payload hash mismatch'}
     if($item.Name.EndsWith('.msi')) {
         $signature=Get-AuthenticodeSignature -LiteralPath $path

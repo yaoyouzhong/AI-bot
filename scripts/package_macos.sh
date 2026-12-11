@@ -19,6 +19,8 @@ if [[ "${1:-}" != --scratch-task ]]; then
 fi
 scratch="$2"
 output="$3"
+phase_start=$SECONDS
+release_phase() { echo "MAC_RELEASE_PHASE phase=$1 elapsedSeconds=$((SECONDS-phase_start))"; phase_start=$SECONDS; }
 preflight_only="${4:-}"
 [[ -z "$preflight_only" || "$preflight_only" == --preflight-only ]] || { echo 'Unexpected worker argument' >&2; exit 1; }
 [[ "$(uname -m)" == arm64 ]] || { echo 'This candidate targets Apple Silicon only' >&2; exit 1; }
@@ -41,6 +43,7 @@ python3 scripts/collect_distribution_materials.py verify
 # Both modes consume a fresh status in this same lease; no stale pass can
 # authorize signing or bypass the normal build and exact signature verification.
 echo "MAC_PACKAGE_PREFLIGHT_OK source=$source_commit; fixedSignatureMode=$sign_mode; buildStarted=false; nativeAcceptance=false"
+release_phase preflight
 if [[ "$preflight_only" == --preflight-only ]]; then exit 0; fi
 # Reuse only a recent protected and exact-tree native CI receipt. When the
 # receipt is missing, stale, failed, or does not cover this source, test locally.
@@ -49,8 +52,10 @@ if python3 scripts/ci_scope.py --native-receipt macos --head "$source_commit"; t
 else
     swift test --package-path mac-app --scratch-path "$scratch/swift"
 fi
+release_phase swift-test-or-verified-ci
 stage="$scratch/stage"
 bash scripts/build_macos_app.sh --scratch-task "$scratch" "$stage/AIBotBridge.app"
+release_phase signed-release-app
 signature="$(codesign --display --verbose=4 "$stage/AIBotBridge.app" 2>&1)"
 if [[ "$signature" == *'Signature=adhoc'* ]]; then
     signing=adhoc
@@ -79,4 +84,5 @@ mkdir -p "$(dirname "$output")"
 mkdir "$output"
 cp "$archive" "$archive.sha256" "$output/"
 (cd "$output" && shasum -a 256 -c "$archive_name.sha256")
+release_phase archive-and-strict-verification
 echo "MAC_PACKAGE_VERIFIED zip=$output/$archive_name; signing=$signing; not notarized; interactive acceptance pending"

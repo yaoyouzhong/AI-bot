@@ -99,14 +99,15 @@ def ensure_product_tag(repository, tag, identity):
     subprocess.run(['git', 'push', 'origin', 'refs/tags/' + tag], cwd=pipeline.ROOT, check=True)
 
 
-def orphan_matches(repository, tag, identity):
+def orphan_matches(repository, tag, identity, *, expected_source=None):
     """Recognize our own annotated tag if release creation was interrupted."""
     ref = pipeline.gh_json(['api', f'repos/{repository}/git/ref/tags/{tag}'])
     obj = ref.get('object', {})
     if obj.get('type') != 'tag': return False
     annotation = pipeline.gh_json(['api', f"repos/{repository}/git/tags/{obj['sha']}"])
     return (annotation.get('message', '').strip() == 'AI-bot product release ' + identity
-            and annotation.get('object', {}).get('type') == 'commit')
+            and annotation.get('object', {}).get('type') == 'commit'
+            and (expected_source is None or annotation['object'].get('sha') == expected_source))
 
 
 def verify_product_release(release, product):
@@ -125,17 +126,21 @@ def verify_product_release(release, product):
         raise ValueError('Existing product release differs from accepted component scope')
 
 
-def reserve_product(repository, components, manifest):
+def reserve_product(repository, components, manifest, *, expected_tag=None, expected_source=None):
     identity = plan_identity(components)
     releases = public_releases(repository)
+    def matches(tag):
+        return orphan_matches(repository, tag, identity, expected_source=expected_source) if expected_source else orphan_matches(repository, tag, identity)
     matching = matching_product(releases, identity)
     if matching:
         tag = matching['tag_name']
+        if expected_tag is not None and tag != expected_tag:
+            raise ValueError('Existing product tag differs from frozen product version')
         if not valid_product_tag(tag): raise ValueError('Matching product release has an invalid tag')
         number = tuple(map(int, tag[1:].split('.')))
         if matching['draft'] and any(not r.get('draft') and not r.get('prerelease') and valid_product_tag(r.get('tag_name', '')) and tuple(map(int, r['tag_name'][1:].split('.'))) > number for r in releases):
             raise ValueError('A newer product release is already public; do not publish this older draft as Latest')
-        if not orphan_matches(repository, tag, identity):
+        if not matches(tag):
             raise ValueError('Product release tag does not match its accepted component reservation')
         product = render_product(repository, tag[1:], components)
         verify_product_release(matching, product)
@@ -154,9 +159,11 @@ def reserve_product(repository, components, manifest):
     if stable_tags:
         highest = max(stable_tags, key=lambda tag: tuple(map(int, tag[1:].split('.'))))
         if highest not in release_tags:
-            if not orphan_matches(repository, highest, identity):
+            if not matches(highest):
                 raise ValueError('Latest product tag has no release; inspect the existing reservation before retrying')
             version = highest[1:]
+    if expected_tag is not None and 'v'+version != expected_tag:
+        raise ValueError('Next product version changed; do not silently renumber the frozen candidate')
     product = render_product(repository, version, components)
     if product['tag'] in release_tags:
         raise ValueError('An unrelated release already reserves the next product version')
@@ -168,7 +175,7 @@ def reserve_product(repository, components, manifest):
         pipeline.run_cli(['release', 'create', product['tag'], '--repo', repository, '--verify-tag', '--draft', '--latest=false', '--title', product['title'], '--notes-file', str(notes)], timeout=120)
     release = pipeline.remote_identity(repository, product['tag'])
     verify_product_release(release, product)
-    if not orphan_matches(repository, product['tag'], identity):
+    if not matches(product['tag']):
         raise ValueError('Product tag does not match its accepted component reservation')
     if not release['draft']: raise ValueError('New product release must initially be a draft')
     return product, release
@@ -217,7 +224,7 @@ def historical_manifest(components, manifest):
     return {**expected, 'SHA256SUMS.txt': {'bytes': len(sums), 'sha256': hashlib.sha256(sums).hexdigest()}}
 
 
-def promote_product(entries, repository, *, execute=False, publish=False, commit_closeout=False, scope_reason=None, handoff_pr=None):
+def promote_product(entries, repository, *, execute=False, publish=False, commit_closeout=False, scope_reason=None, handoff_pr=None, fast=None):
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError('Invalid GitHub repository')
     if not entries: raise ValueError('Product release requires at least one component')
@@ -228,44 +235,94 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
         raise ValueError('Product release contains duplicate component tags')
     # Validate notes and exact scope before any tag, draft or upload is created.
     preview = render_product(repository, '0.0.0', components)
-    scope = pipeline.require_release_scope(candidates, online=execute, reason=scope_reason) if publish else None
+    scope = pipeline.require_release_scope(candidates, online=execute, reason=scope_reason) if publish or fast else None
     report = {'execute': execute, 'publish': publish, 'identity': preview['identity'],
               'productVersion': 'resolved from existing product tags' if not execute else None,
               'components': [candidate['tag'] for candidate in candidates], 'releaseScope': scope}
+    if fast:
+        report['fastPath'] = {'productTag':fast['lock']['productTag'],'bindingId':fast['binding']['bindingId'],
+                              'liveVerified':execute}
     if handoff_pr is not None:
         from release_handoff import render_verified, update_pr
         summary = render_verified((c['directory'], c['candidate'], c['acceptance'], c['pending']) for c in components)
         report['handoff'] = update_pr(repository, handoff_pr, summary) if execute else summary
     if not execute: return report
+    from contextlib import nullcontext
+    stage = fast['clock'].stage if fast else lambda name: nullcontext()
     payload = Path(entries[0]['directory']).resolve().parent / ('publication-product-' + preview['identity'][:16])
-    manifest = stage_product(components, payload)
-    product, release = reserve_product(repository, components, manifest)
+    with stage('stage_local'):
+        manifest = stage_product(components, payload)
+    with stage('reserve_draft'):
+        if fast:
+            from release_fastpath import assert_target
+            assert_target(fast['target'])
+            product, release = reserve_product(repository, components, manifest,
+                expected_tag=fast['lock']['productTag'], expected_source=fast['target'])
+        else:
+            product, release = reserve_product(repository, components, manifest)
     report.update(productVersion=product['tag'][1:], productTag=product['tag'], productTitle=release['name'])
-    if release['draft']:
-        for candidate in candidates:
-            pipeline.ensure_tag(repository, candidate)
-    release = pipeline.remote_identity(repository, product['tag'])
-    verify_product_release(release, product)
-    if release['draft']:
-        if {a['name'] for a in release['assets']} - set(manifest):
-            raise ValueError('Product draft contains assets outside the accepted scope')
-        pipeline.upload(repository, product['tag'], payload, manifest,
-                        payload.parent / (payload.name + '-upload-state.json'), workers=2, require_draft=True)
-        release = pipeline.remote_identity(repository, product['tag'])
-    if not release['draft'] and PRODUCT_ONLY_MARKER not in release['body']:
-        manifest = historical_manifest(components, manifest)
-    pipeline.verify_remote(release, manifest)
-    if publish and release['draft']:
-        pipeline.run_cli(['release', 'edit', product['tag'], '--repo', repository, '--draft=false', '--latest=true'], timeout=120)
+    with stage('component_tags'):
+        if release['draft']:
+            for candidate in candidates:
+                pipeline.ensure_tag(repository, candidate)
+    with stage('upload_and_verify_draft'):
         release = pipeline.remote_identity(repository, product['tag'])
         verify_product_release(release, product)
+        if release['draft']:
+            if {a['name'] for a in release['assets']} - set(manifest):
+                raise ValueError('Product draft contains assets outside the accepted scope')
+            already_complete = False
+            if fast:
+                assets = release['assets']
+                if len({a['name'] for a in assets}) != len(assets):
+                    raise ValueError('Duplicate draft asset identity')
+                uploaded = [a for a in assets if a.get('state') == 'uploaded']
+                for asset in uploaded:
+                    record=manifest[asset['name']]
+                    if asset['size'] != record['bytes'] or asset.get('digest') != 'sha256:'+record['sha256']:
+                        raise ValueError('Existing uploaded draft bytes differ; stop for investigation')
+                already_complete = len(uploaded) == len(manifest)
+            if not already_complete:
+                pipeline.upload(repository, product['tag'], payload, manifest,
+                                payload.parent / (payload.name + '-upload-state.json'), workers=2, require_draft=True)
+                release = pipeline.remote_identity(repository, product['tag'])
+        if not release['draft'] and PRODUCT_ONLY_MARKER not in release['body']:
+            if fast: raise ValueError('Fast path requires exact current asset inventory')
+            manifest = historical_manifest(components, manifest)
         pipeline.verify_remote(release, manifest)
-        if release['draft']: raise ValueError('Product release remained a draft')
+    if publish and release['draft']:
+        with stage('publish'):
+            if fast:
+                assert_target(fast['target'])
+                if not orphan_matches(repository,product['tag'],product['identity'],expected_source=fast['target']):
+                    raise ValueError('Product tag target changed')
+                # Recheck draft after upload and before the irreversible edit.
+                release = pipeline.remote_identity(repository,product['tag'])
+                verify_product_release(release,product)
+                pipeline.verify_remote(release,manifest)
+                if not release['draft']: raise ValueError('Draft changed during promotion')
+                current_number = tuple(map(int,product['tag'][1:].split('.')))
+                if any(not r.get('draft') and not r.get('prerelease') and
+                       valid_product_tag(r.get('tag_name','')) and
+                       tuple(map(int,r['tag_name'][1:].split('.'))) > current_number
+                       for r in public_releases(repository)):
+                    raise ValueError('A newer product release became public during upload')
+            pipeline.run_cli(['release', 'edit', product['tag'], '--repo', repository, '--draft=false', '--latest=true'], timeout=120)
+            release = pipeline.remote_identity(repository, product['tag'])
+            verify_product_release(release, product)
+            pipeline.verify_remote(release, manifest)
+            if release['draft']: raise ValueError('Product release remained a draft')
+    if fast and publish:
+        from release_fastpath import verify_public
+        with stage('public_download_verified'):
+            report['publishedAt']=verify_public(repository,product['tag'],manifest)
+            fast['clock'].public_verified(report['publishedAt'])
     report['published'] = not release['draft']
     report['url'] = release['html_url']
     try:
         if publish:
-            report['closeout'] = pipeline.closeout(repository=repository, commit=commit_closeout, product_tag=product['tag'])
+            with stage('github_closeout'):
+                report['closeout'] = pipeline.closeout(repository=repository, commit=commit_closeout, product_tag=product['tag'])
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         report['closeout'] = {'completed': False, 'errorClass': type(error).__name__, 'productTag': product['tag']}
         raise
@@ -290,7 +347,7 @@ def release_entries(plan, allow_deferred=False):
 
 
 def promote_product_set(plan, *, execute=False, publish=False, commit_closeout=False, allow_deferred=False,
-                        scope_reason=None, handoff_pr=None):
+                        scope_reason=None, handoff_pr=None, confirmed_at=None):
     data, entries = release_entries(plan, allow_deferred)
     # Newly planned manual releases designate their publisher before native
     # builds. Repeat the metadata identity check before any mutation. Legacy
@@ -310,6 +367,27 @@ def promote_product_set(plan, *, execute=False, publish=False, commit_closeout=F
             identity = publisher_probe(data["repository"])
             if identity["publisherAccount"].lower() != publisher["account"].lower():
                 raise ValueError("This is not the selected authenticated publisher account")
+    fast = None
+    if 'fastPath' in data:
+        from release_fastpath import verify_binding, live_gate, Clock, require
+        require(not allow_deferred and scope_reason is None, 'Fast path requires complete scoped acceptance')
+        require('publisher' in data, 'Fast path requires a selected publisher')
+        lock,binding = verify_binding(Path(plan),data,entries)
+        require(handoff_pr in (None,lock['releasePr']), 'Fast path handoff must use the frozen release PR')
+        fast = {'lock':lock,'binding':binding}
+        if execute:
+            require(not publish or bool(confirmed_at), 'Use the actual user confirmation timestamp with --confirmed-at')
+            clock=Clock(Path(plan).resolve().parent/data['fastPath']['timing'],lock,binding,confirmed_at)
+            with clock.stage('live_pr_ci_gate'):
+                target=live_gate(lock)
+            fast.update(clock=clock,target=target)
+            with clock.stage('promote_set'):
+                return promote_product(entries,data['repository'],execute=execute,publish=publish,
+                           commit_closeout=commit_closeout,scope_reason=scope_reason,
+                           handoff_pr=handoff_pr if handoff_pr is not None else data.get('releasePr'),fast=fast)
+    elif confirmed_at:
+        raise ValueError('--confirmed-at requires a fast-path plan')
+    options={'fast':fast} if fast else {}
     return promote_product(entries, data['repository'], execute=execute, publish=publish,
                            commit_closeout=commit_closeout, scope_reason=scope_reason,
-                           handoff_pr=handoff_pr if handoff_pr is not None else data.get('releasePr'))
+                           handoff_pr=handoff_pr if handoff_pr is not None else data.get('releasePr'),**options)
