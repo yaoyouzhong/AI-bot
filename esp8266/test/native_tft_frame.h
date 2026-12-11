@@ -18,10 +18,36 @@ struct Frame {
   uint16_t pixels[240*240] = {};
   uint16_t color=0xFFFF;
   int left=240,top=240,right=0,bottom=0;
+  uint32_t drawOperations=0;
   void setTextColor(uint16_t fg,uint16_t) { color=fg; }
   void fillRect(int x,int y,int w,int h,uint16_t value) {
-    assert(x>=0 && y>=0 && x+w<=240 && y+h<=240);
+    assert(x>=0 && y>=0 && w>=0 && h>=0 && x+w<=240 && y+h<=240);
+    ++drawOperations;
     for(int row=y;row<y+h;++row)for(int col=x;col<x+w;++col)pixels[row*240+col]=value;
+  }
+  static bool inRoundRect(int x,int y,int w,int h,int r) {
+    if(x<0 || y<0 || x>=w || y>=h) return false;
+    int u=x<r?r-x-1:x>=w-r?x-(w-r):0;
+    int v=y<r?r-y-1:y>=h-r?y-(h-r):0;
+    return u*u+v*v<=r*r;
+  }
+  void fillRoundRect(int x,int y,int w,int h,int r,uint16_t value) {
+    assert(x>=0 && y>=0 && w>=2*r && h>=2*r && x+w<=240 && y+h<=240);
+    ++drawOperations;
+    for(int j=0;j<h;++j)for(int i=0;i<w;++i)
+      if(inRoundRect(i,j,w,h,r))pixels[(y+j)*240+x+i]=value;
+  }
+  void drawRoundRect(int x,int y,int w,int h,int r,uint16_t value) {
+    assert(x>=0 && y>=0 && r>=1 && w>=2*r && h>=2*r && x+w<=240 && y+h<=240);
+    ++drawOperations;
+    for(int j=0;j<h;++j)for(int i=0;i<w;++i)
+      if(inRoundRect(i,j,w,h,r)&&!inRoundRect(i-1,j-1,w-2,h-2,r-1))
+        pixels[(y+j)*240+x+i]=value;
+  }
+  void pushImage(int x,int y,int w,int h,const uint16_t* values) {
+    assert(x>=0 && y>=0 && w>=0 && h>=0 && x+w<=240 && y+h<=240);
+    ++drawOperations;
+    for(int j=0;j<h;++j)for(int i=0;i<w;++i)pixels[(y+j)*240+x+i]=values[j*w+i];
   }
   int textWidth(const char* text,int f) {
     int result=0;
@@ -33,6 +59,7 @@ struct Frame {
   }
   void point(int x,int y) { assert(x>=0 && y>=0 && x<240 && y<240);pixels[y*240+x]=color; }
   void drawLine(int x0,int y0,int x1,int y1,uint16_t fg) {
+    ++drawOperations;
     const uint16_t previous=color;color=fg;
     const int dx=std::abs(x1-x0),sx=x0<x1?1:-1,dy=-std::abs(y1-y0),sy=y0<y1?1:-1;
     int error=dx+dy;
@@ -43,6 +70,7 @@ struct Frame {
     color=previous;
   }
   void drawString(const char* text,int x,int y,int f) {
+    ++drawOperations;
     const int height=f==1?8:f==2?16:26,width=textWidth(text,f);
     assert(x>=0 && y>=0 && x+width<=240 && y+height<=240);
     left=std::min(left,x);top=std::min(top,y);right=std::max(right,x+width);bottom=std::max(bottom,y+height);

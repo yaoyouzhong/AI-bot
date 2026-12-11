@@ -1172,17 +1172,11 @@ bool domesticScaledText(const String& text,int font,int sourceW,int sourceH,int 
 }
 
 void drawAntigravityQuota() {
-  static uint32_t previousGeneration = UINT32_MAX;
-  static int32_t previousOffset = 0;
-  static AntigravityQuota::Snapshot previous;
+  static AntigravityQuota::PaintState paint;
   AntigravityQuota::Snapshot shown=antigravityQuota;
   if(!bridgeFresh())shown.stale=true;
-  if (previousGeneration != visualGeneration || previousOffset != utcOffsetSeconds ||
-      !AntigravityQuota::equal(previous,shown)) {
-    display.setTextDatum(TL_DATUM);
-    AntigravityQuota::render(display,shown,displayLanguage,utcOffsetSeconds);
-    previousGeneration = visualGeneration; previousOffset = utcOffsetSeconds; previous = shown;
-  }
+  display.setTextDatum(TL_DATUM);
+  paint.update(display,shown,displayLanguage,currentEpochUtc(),millis(),visualGeneration);
   screenDirty = false;
 }
 
@@ -2448,7 +2442,11 @@ void renderCurrentPage() {
   if(page == RenderPage::Antigravity && antigravityBridgeFresh != bridgeFresh()) {
     antigravityBridgeFresh = bridgeFresh(); screenDirty = true;
   }
-  const bool quotaPage = page == RenderPage::Quotas || page == RenderPage::Claude || page == RenderPage::Codex || page == RenderPage::Domestic;
+  static bool antigravityBlink=false;
+  if(page == RenderPage::Antigravity && antigravityBlink != AntigravityQuota::blinkFrame(now)) {
+    antigravityBlink=AntigravityQuota::blinkFrame(now);screenDirty=true;
+  }
+  const bool quotaPage = page == RenderPage::Quotas || page == RenderPage::Claude || page == RenderPage::Codex || page == RenderPage::Domestic || page == RenderPage::Antigravity;
   if (quotaPage && currentEpochUtc() != lastQuotaSecond) { lastQuotaSecond = currentEpochUtc(); screenDirty = true; }
   if (fresh && (page == RenderPage::Quotas || page == RenderPage::Domestic || page == RenderPage::Antigravity || page == RenderPage::Music) && !screenDirty) {
     if (bridgeFresh()) drawSignalRing(page);

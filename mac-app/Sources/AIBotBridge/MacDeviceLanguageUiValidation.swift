@@ -29,17 +29,25 @@ import AppKit
             snapshot.displayPolicy = .init(selectedMode:mode,cycleEnabled:false,intervalSeconds:15,pages:[mode]);view.capture={ snapshot };view.deviceLanguage={ "en" }
             try MacTab5UIValidation.render(view,to:output.appendingPathComponent("en-mirror-"+mode+".png"))
         }
-        // Render the real device mirror for both languages and both complete and
-        // unknown/cached observations. Synthetic values; no CLI or account access.
+        // Render the real device mirror for both languages and normal, stale, zero, unknown and
+        // count/disabled/error observations. Synthetic values; no CLI or account access.
         let groups:[AntigravityQuotaGroup] = [
-            .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:0,remainingCount:nil,resetAt:now.addingTimeInterval(3600),disabled:false),.init(durationSeconds:604800,remainingPercent:42.5,remainingCount:nil,resetAt:now.addingTimeInterval(86400),disabled:false)]),
+            .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:94.679,remainingCount:nil,resetAt:now.addingTimeInterval(3600),disabled:false),.init(durationSeconds:604800,remainingPercent:98.67,remainingCount:nil,resetAt:now.addingTimeInterval(86400),disabled:false)]),
             .init(id:"claude_gpt",name:"Claude and GPT Models",windows:[.init(durationSeconds:18000,remainingPercent:nil,remainingCount:17,resetAt:nil,disabled:false),.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:true)]),
             .init(id:"gemini_argon",name:"Gemini Argon",windows:[.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:nil)])
         ]
-        guard MacDisplayPolicy.modes.contains("antigravity"), SerialBridge.displayModes.contains("antigravity") else { throw DeviceAdminError.invalidResponse }
+        guard MacDisplayPolicy.modes.contains("antigravity"), SerialBridge.displayModes.contains("antigravity"),
+              let petURL=MacAppResources.bundle.url(forResource:"StarlightPet",withExtension:"png"),
+              let pet=NSBitmapImageRep(contentsOf:petURL),pet.pixelsWide==112,pet.pixelsHigh==112 else { throw DeviceAdminError.invalidResponse }
         let observations:[(String,AntigravityQuotaSnapshot?)]=[
             ("fresh",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:groups)),
             ("cached",.init(source:"agy_usage",status:"unavailable",updatedAt:now,stale:true,groups:groups)),
+            ("zero",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
+                .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:0,remainingCount:nil,resetAt:now.addingTimeInterval(3600),disabled:false)])])),
+            ("count-disabled",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
+                .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:nil,remainingCount:17,resetAt:now.addingTimeInterval(3600),disabled:false),.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:true)])])),
+            ("no-cli",.init(source:"agy_usage",status:"not_installed",updatedAt:nil,stale:true,groups:[])),
+            ("unavailable",.init(source:"agy_usage",status:"unavailable",updatedAt:nil,stale:true,groups:[])),
             ("unknown",nil)
         ]
         for language in ["en","zh-CN"] { for (name,quota) in observations {
