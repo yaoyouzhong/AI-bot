@@ -1,5 +1,12 @@
 import AppKit
 
+private final class MacBadgeBlackReferenceView: NSView {
+    override var isFlipped: Bool { true }
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.setFill(); bounds.fill()
+    }
+}
+
 @MainActor enum MacDeviceLanguageUiValidation {
     static func run(_ output: URL) throws {
         _=NSApplication.shared;NSApp.setActivationPolicy(.prohibited)
@@ -50,6 +57,13 @@ import AppKit
             ("unavailable",.init(source:"agy_usage",status:"unavailable",updatedAt:nil,stale:true,groups:[])),
             ("unknown",nil)
         ]
+        // Same native rendering and color-management path: compare against a
+        // pure black reference at the exact pixel coordinates, not approximate
+        // numeric black after PNG's display-profile dithering.
+        let blackURL=output.appendingPathComponent("badge-black-reference.png")
+        let blackView=MacBadgeBlackReferenceView(frame:NSRect(x:0,y:0,width:240,height:240))
+        try MacTab5UIValidation.render(blackView,to:blackURL)
+        guard let black=NSBitmapImageRep(data:try Data(contentsOf:blackURL)) else { throw DeviceAdminError.invalidResponse }
         for language in ["en","zh-CN"] { for (name,quota) in observations {
             let view=MacMirrorView(frame:NSRect(x:0,y:0,width:240,height:240))
             let snapshot=MacStatusSnapshot(version:1,time:"00:00:00",epochUtc:1796774400,utcOffsetSeconds:0,capturedAt:now,codex:.init(state:"idle",ageSeconds:nil),claude:.init(state:"idle",ageSeconds:nil),musicPlaying:nil,weather:nil,stocks:nil,systemMetrics:nil,quotas:.init(claude:nil,codex:nil,antigravity:quota),music:nil,displayPolicy:.init(selectedMode:"antigravity",cycleEnabled:false,intervalSeconds:15,pages:["antigravity"]))
@@ -58,12 +72,15 @@ import AppKit
             try MacTab5UIValidation.render(view,to:imageURL)
             // Check the entire former badge area of the actual AppKit rendering, at any scale.
             guard let decoded=NSBitmapImageRep(data:try Data(contentsOf:imageURL)),
-                  decoded.pixelsWide>=240,decoded.pixelsHigh>=240 else { throw DeviceAdminError.invalidResponse }
+                  decoded.pixelsWide>=240,decoded.pixelsHigh>=240,
+                  decoded.pixelsWide==black.pixelsWide,decoded.pixelsHigh==black.pixelsHigh else { throw DeviceAdminError.invalidResponse }
             let sx=Double(decoded.pixelsWide)/240,sy=Double(decoded.pixelsHigh)/240
             let limit=language=="en" ? 136:110
             for y in Int(28*sy)..<Int(49*sy) { for x in Int(60*sx)..<Int(Double(limit)*sx) {
                 guard let pixel=decoded.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
-                      pixel.redComponent==0,pixel.greenComponent==0,pixel.blueComponent==0 else {
+                      let expected=black.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
+                      pixel.redComponent==expected.redComponent,pixel.greenComponent==expected.greenComponent,
+                      pixel.blueComponent==expected.blueComponent,pixel.alphaComponent==expected.alphaComponent else {
                     throw DeviceAdminError.invalidResponse
                 }
             } }
