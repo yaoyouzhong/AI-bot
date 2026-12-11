@@ -388,7 +388,7 @@ final class MacTab5Tests: XCTestCase {
         bridge.publish(snapshot())
         bridge.setLANReady(true)
         defer { gate.set(false); gate.release.signal(); bridge.stop() }
-        func poll(ack: String? = nil, verified: Bool = true) throws -> [String: Any]? {
+        func poll(ack: String? = nil, verified: Bool = true) throws -> (sequence: Int64, data: [String: Any])? {
             let n = MacTab5Protocol.identifier()
             var headers: [String: String] = [:]
             if let ack {
@@ -398,34 +398,58 @@ final class MacTab5Tests: XCTestCase {
             let proof = MacTab5Protocol.proof(key: key, message: "GET|\(device)|\(n)")
             let (code, packet) = bridge.status(device: device, nonce: n, proof: proof, headers: headers)
             guard code == 200 else { return nil }
-            return try MacTab5Protocol.object(MacTab5Protocol.decrypt(packet, key: key, challenge: n))["data"] as? [String: Any]
+            let root = try MacTab5Protocol.object(MacTab5Protocol.decrypt(packet, key: key, challenge: n))
+            guard let sequence = MacTab5Protocol.integer(root["sequence"]), let data = root["data"] as? [String: Any] else { return nil }
+            return (sequence, data)
         }
-        func waitForResource(_ present: Bool, ack: String? = nil, verified: Bool = true) throws -> [String: Any]? {
+        func waitForResource(_ present: Bool, after sequence: Int64? = nil, ack: String? = nil, verified: Bool = true) throws -> (sequence: Int64, data: [String: Any])? {
             let deadline = ProcessInfo.processInfo.systemUptime + 2
             while ProcessInfo.processInfo.systemUptime < deadline {
-                if let data = try poll(ack: ack, verified: verified), (data["resource"] != nil) == present { return data }
+                if let sample = try poll(ack: ack, verified: verified),
+                   sequence.map({ sample.sequence > $0 }) ?? true,
+                   (sample.data["resource"] != nil) == present { return sample }
                 Thread.sleep(forTimeInterval: 0.01)
             }
             return nil
         }
         let active = try XCTUnwrap(waitForResource(true))
-        let ids = try XCTUnwrap(active["assetIds"] as? [Any]).map { ($0 as? String) ?? "-" }.joined(separator: ",")
+        let ids = try XCTUnwrap(active.data["assetIds"] as? [Any]).map { ($0 as? String) ?? "-" }.joined(separator: ",")
         try bridge.beginBenchmark(gallery: true)
-        XCTAssertNil(try XCTUnwrap(poll())["resource"])
+        XCTAssertNil(try XCTUnwrap(poll()).data["resource"])
+        // A poll during the benchmark can return the plain variant of an old
+        // resource-bearing cache, while a resource-free publication is still
+        // queued. Pin a publisher *during* the benchmark and then observe its
+        // newer sequence before ending it, so the next resource-bearing frame
+        // cannot be that pre-benchmark cache.
+        gate.set(true)
+        _ = try poll()
+        guard gate.entered.wait(timeout: .now() + 2) == .success else {
+            return XCTFail("Expected benchmark publication to reach the builder gate")
+        }
+        let heldSequence = try XCTUnwrap(poll()).sequence
+        gate.set(false); gate.release.signal()
+        let benchmark = try XCTUnwrap(waitForResource(false, after: heldSequence))
         bridge.endBenchmark()
-        XCTAssertNotNil(try waitForResource(true, ack: ids, verified: false))
+        _ = try XCTUnwrap(waitForResource(true, after: benchmark.sequence, ack: ids, verified: false))
         // Hold the asynchronous publisher at a pre-ACK build. A verified ACK
         // must suppress the old cached chunk in the current and following poll;
         // an unsigned ACK must not suppress it.
         gate.set(true)
         _ = try poll()
-        XCTAssertEqual(gate.entered.wait(timeout: .now() + 2), .success)
-        XCTAssertNotNil(try XCTUnwrap(poll(ack: ids, verified: false))["resource"])
-        XCTAssertNil(try XCTUnwrap(poll(ack: ids))["resource"])
-        XCTAssertNil(try XCTUnwrap(poll())["resource"])
+        guard gate.entered.wait(timeout: .now() + 2) == .success else {
+            return XCTFail("Expected pre-ACK publication to reach the builder gate")
+        }
+        let unsigned = try XCTUnwrap(poll(ack: ids, verified: false))
+        XCTAssertNotNil(unsigned.data["resource"])
+        let signed = try XCTUnwrap(poll(ack: ids))
+        XCTAssertEqual(signed.sequence, unsigned.sequence, "ACK must affect the held cached publication")
+        XCTAssertNil(signed.data["resource"])
+        let repeated = try XCTUnwrap(poll())
+        XCTAssertEqual(repeated.sequence, unsigned.sequence)
+        XCTAssertNil(repeated.data["resource"])
         gate.set(false); gate.release.signal()
-        XCTAssertNotNil(try waitForResource(false, ack: ids))
-        XCTAssertNil(try XCTUnwrap(poll())["resource"])
+        XCTAssertNotNil(try waitForResource(false, after: unsigned.sequence, ack: ids))
+        XCTAssertNil(try XCTUnwrap(poll()).data["resource"])
     }
 
     func testReadThenSaveRequiresMatchingReceiptAndFreshRevision() throws {
