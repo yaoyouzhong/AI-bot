@@ -8,18 +8,18 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+    "sha256": "ef37dea529132f1f074128eea51e98b68f23b385e8308d85c19f564121ee06a7",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
         "path": "firmware/main/ui.c",
         "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-        "afterSha256": "38cae4d0d5be206a5b8f2e150ecbab66edf5e0f77114fde070c2227a654f471e"
+        "afterSha256": "e7d77d21291369417719a4d67cdc69366d47030c359d380a80013b666eff538e"
       },
       {
         "path": "firmware/main/ui_dashboard.h",
         "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-        "afterSha256": "66ef5b12577a79bbb39a129e8ab966f6437d5598b8b5e0ccad8ed0f94c6cefe7"
+        "afterSha256": "c4121f82edab21a41acf36d9f79c0fd2481c53151c9a6f82f46127535d944131"
       },
       {
         "path": "firmware/main/ui_google_quota.h",
@@ -39,7 +39,7 @@
       {
         "path": "tests/ui-preview/google_quota_test.h",
         "beforeSha256": null,
-        "afterSha256": "68aaddf723bd12886427c3445dcabd22cb6e1ab3088ea853a4b2fdc00d799056"
+        "afterSha256": "40a94fc6cf177f01c85d772a5ac853d0b5252bf0360c4908f5510e3f56b98c4d"
       },
       {
         "path": "tests/ui-preview/saver_prefs_test.c",

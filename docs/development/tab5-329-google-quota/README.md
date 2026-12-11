@@ -1,6 +1,6 @@
 # TAB5 Antigravity 额度候选 / Antigravity quota candidate
 
-本覆盖层以 329-R3 **公开不变源码 ZIP** 为基线（SHA-256 `0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3`，已发布构建提交 `94806d46d81451b42e24813bbb221be94caf10a0`）。既有 11 个 `quotaDetails` 索引不变；在「模型额度」下拉末尾添加 `Antigravity`，索引 11；R5 同步将 `Google / Gemini` 追加为可选总览模型，保留原选择、默认行为及自动优先级。此页读取可选 `quotas.antigravity`，不将订阅组映射到各已有供应商的使用量或余额字段。
+本覆盖层以 329-R3 **公开不变源码 ZIP** 为基线（SHA-256 `0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3`，已发布构建提交 `94806d46d81451b42e24813bbb221be94caf10a0`）。既有 11 个 `quotaDetails` 索引不变；在「模型额度」下拉末尾添加 `Antigravity`，索引 11；R5 同步将 `Google / Gemini` 追加为可选总览模型；R6 只调整选择网格，使 Codex、Claude、Google / Gemini 同列首排。原选择、默认行为及自动优先级保持。此页读取可选 `quotas.antigravity`，不将订阅组映射到各已有供应商的使用量或余额字段。
 
 ## R4 额度详情设计约定 / R4 detail design
 
@@ -56,14 +56,28 @@ Windows/macOS 的真实装机、账号、设备三通道及用户现场验证仍
 
 ## R5 总览模型扩展设计（实现前） / Overview picker design
 
-用户新增要求：在现有「设置 → 内容轮播 → 总览显示的模型」选择 `Google / Gemini`（English: Settings → Pages & cycle → Overview models）。原 3×4 复选框矩阵的最后一个空位为 Google，沿用 288×48 触控区，无新增品牌素材。现有 0–10 索引与自动优先级保持，Google 仅追加 index/bit 11，NVS `home_providers` 仍使用原 uint16，最多三个；老 `home_models` 三位迁移仍为 1/5/6。显式选择即保留展示，即使没有 CLI 或额度；自动选择仅当 Gemini 组**周**剩余比例或计数真实可用、原有优先供应商不足三个时才补入。不会用 5 小时值代替未知周额度，也不将余额、总额或本地 tokens 混入。
+用户新增要求：在现有「设置 → 内容轮播 → 总览显示的模型」选择 `Google / Gemini`（English: Settings → Pages & cycle → Overview models）。R5 初始在原 3×4 矩阵最后一个空位添加 Google；R6 将其移至首排第三位，沿用 288×48 触控区，无新增品牌素材。现有 0–10 索引与自动优先级保持，Google 仅追加 index/bit 11，NVS `home_providers` 仍使用原 uint16，最多三个；老 `home_models` 三位迁移仍为 1/5/6。显式选择即保留展示，即使没有 CLI 或额度；自动选择仅当 Gemini 组**周**剩余比例或计数真实可用、原有优先供应商不足三个时才补入。不会用 5 小时值代替未知周额度，也不将余额、总额或本地 tokens 混入。
 
 总览卡维持现有 1/2/3 等宽卡片和 160 px 高度，品牌标题 `Google`，副标题明确 `Gemini 每周剩余` / `Gemini weekly left`（窄卡缩写 `wk`；缓存标识在顶部 `Google · 缓存` / `Google · Cached`，避免副标题截断），底部仅百分比使用**剩余**进度条，计数明确标 `数量` / `Count` 且无百分比条；未知 `--`，停用独立、零值有效、陈旧明确带缓存标签。点击整卡进入 Antigravity 详情 (index 11) 展开全部模型组及 5h、周窗口。设置、总览和详情均跟随语言切换；主页伴侣仍只从 `preferred & 3` 选择现有 Codex/Claude 客户端，不冒充 Google 会话。设备本地设置，无新 host 配置/协议字段。
 
-## R5 总览扩展合成验收 / R5 overview validation
+## R5 历史总览扩展合成验收 / Prior R5 overview validation
+
+以下为上一候选提交 `3ef73063b96ca97e68d6f321044acf3357121e2b` 的历史结果，R6 新覆盖层和证据见下文及现行 `acceptance.json`。
 
 - **通过**：`TAB5_GOOGLE_OVERVIEW_ONLY=1` 走真实触控入口与整卡跳转；保留原自动优先级、最多三个和失败回滚；自动仅在有可用 Gemini 周值且旧供应商不足三时补入，手动选中即显示、5h 或其他模型组不替代周值；周剩余百分比、计数（均含 0）、禁用、未知、矛盾值和缓存均按语义显示。选 Google 不改变原会话伴侣选择。
 - **通过**：直接编译实际 `ui_prefs.c` + 既有 `saver_prefs_test.c` NVS 替身。穷举全部 2048 个旧掩码取值、七个旧迁移掩码、新 bit 11、混合选择保存/回读、四选超限、bit 12 非法、自动及保存异常。NVS 存储键与 `uint16` 模式无变化。仅测试替身补齐已存在的 NVS 声明，使实际编译可复验。
 - **通过**：重新验证受影响的额度详情、语言切换与真实总览渲染；8 张新增总览／选择界面 PPM 并转换 PNG，实查中英文三选同屏、缓存标识、数量／零／未知；英文四选失败提示在原位置一行完整显示（228 px、18 字号），无截断。原有云端会话回归及整套历史基线日历断言证据复用，不重复无关成功测试。
 - **通过**：最终 R5 本地开发镜像 `6,801,600` B，较正式 329-R3 `+7,216` B，较 R4 `+1,648` B；OTA slot `7,208,960` B，余 `407,360` B（门槛 65,536 B）。低/高 SRAM 起点分别 `0x4ff2b050`/`0x4ff59710`（高库 32 B 余量），绘图、图库栈及 flash-safe ELF 门禁全部通过。最终镜像 SHA-256 `fd19ee0f48399fb5e79e11a2eec44d59f12a4ce17f19e027adb1bba0101bc8a4`。
 - 新覆盖层 `d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876`，精确 329-R3 ZIP 重放校验 1161 项通过。机器可读 `acceptance.json` 绑定全部摘要、R4 来源提交与 R5 证据。仅开发/合成验收，不安装、刷机、登录、付费或发布；原生双端、实际设备、电源/三通道与真实账号仍待后续。
+
+## R6 总览设置顺序（实现前） / R6 picker order
+
+仅调整「设置 → 内容轮播 → 总览显示的模型」的 3×4 复选框网格显示顺序：第一排 Codex、Claude、Google / Gemini，随后按 R5 原有其他供应商相对顺序排列。独立显示顺序表，不改变自动额度优先级、总览卡片顺序、默认选择、详情下拉索引、NVS bit 11、最多三个和保存回滚逻辑。沿用既有标签、288×48 触控区、颜色及图标策略；无新增素材。
+
+The picker display order alone changes to Codex, Claude, Google / Gemini on the first row, preserving all other providers' relative order. Automatic priority, overview card order, IDs, preference storage and quota wire data remain unchanged.
+
+### R6 云端合成验收 / R6 offline validation
+
+- 真实 LVGL 双语设置截图中首排严格为 **Codex、Claude、Google / Gemini**；第二排百炼、Kimi、MiniMax；第三排 DeepSeek、智谱、阶跃；第四排百度、小米、火山方舟。英文和中文标签均可读，无截断；英文四选提示仍完整单行。实际坐标断言覆盖全部 12 项，真实点击第三项只保存 bit 11，第四项百炼仍只保存 bit 2，可立即撤销；原最多三个、保存失败回滚及自动优先级测试通过。
+- 仅改变独立网格顺序表，不改变 `home_provider_order`、`quotaDetails` 索引、详情选择、NVS 代码或账号数据。六张非设置总览 PNG 与 R5 逐字节一致；旧掩码 2048 项、七个迁移掩码、详情、语言及其他未受影响成功结果复用，不重复运行。
+- 最终 R6 本地开发镜像 `6,801,616` B（R5 `+16` B；正式 329-R3 `+7,232` B），OTA 余 `407,344` B，低/高 SRAM 门禁保持 `0x4ff2b050` / `0x4ff59710`（高库仍余 32 B）；绘图、图库栈和 flash-safe ELF 门禁全部通过。应用 SHA-256 `029d1c83c8c284bc9597ca266cd94badae2681c646806240b1d34240811eb5b0`。精确覆盖层和 1161 项重放校验通过；证据见当前 `acceptance.json`。未安装、登录、刷机、发布；原生和真实设备验收仍待后续。

@@ -1,5 +1,5 @@
 diff --git a/firmware/main/ui.c b/firmware/main/ui.c
-index 14ea9aa..109c3fc 100644
+index 14ea9aa..2fd3201 100644
 --- a/firmware/main/ui.c
 +++ b/firmware/main/ui.c
 @@ -316,6 +316,12 @@ typedef struct {
@@ -47,11 +47,13 @@ index 14ea9aa..109c3fc 100644
      quota_create(pages[1]);
      weather_create(pages[2]);
      markets_create(pages[3]);
-@@ -5352,10 +5367,13 @@ void ui_start(void) {
+@@ -5351,11 +5366,14 @@ void ui_start(void) {
+     home_auto_check=check(home_options,UI_L(348),0,52,!home_models,home_model_changed,-1);
      muted(home_options,UI_L(349),300,56,598);
      for(int i=0;i<UI_HOME_PROVIDERS;i++) {
-         int id=home_provider_order[i];
+-        int id=home_provider_order[i];
 -        home_model_checks[id]=check(home_options,home_provider_names[id],(i%3)*300,112+(i/3)*56,
++        int id=home_picker_order[i];
 +        const char *name=id==GOOGLE_QUOTA_INDEX?"Google / Gemini":home_provider_names[id];
 +        home_model_checks[id]=check(home_options,name,(i%3)*300,112+(i/3)*56,
              (home_models&(1u<<id))!=0,home_model_changed,id);
@@ -64,10 +66,10 @@ index 14ea9aa..109c3fc 100644
          int marker_height=lv_font_get_line_height(lv_obj_get_style_text_font(option,LV_PART_MAIN))+
              lv_obj_get_style_pad_top(option,LV_PART_INDICATOR)+lv_obj_get_style_pad_bottom(option,LV_PART_INDICATOR);
 diff --git a/firmware/main/ui_dashboard.h b/firmware/main/ui_dashboard.h
-index bcb995a..857eb6e 100644
+index bcb995a..42778dd 100644
 --- a/firmware/main/ui_dashboard.h
 +++ b/firmware/main/ui_dashboard.h
-@@ -54,17 +54,19 @@ typedef struct {
+@@ -54,17 +54,21 @@ typedef struct {
  } home_weather_metric;
  static home_weather_metric home_temperature, home_humidity;
  static lv_obj_t *home_brand_labels[3],*home_brand_marks[3];
@@ -86,6 +88,8 @@ index bcb995a..857eb6e 100644
 -static const int home_provider_order[]={1,0,2,3,4,5,6,7,8,9,10};
 +    0xA2B7FF,0xCDB7ED,0xA5DBDB,0xB4C1F5,0xF5CF8F,0x98D9FA,0xD1C5F9};
 +static const int home_provider_order[]={1,0,2,3,4,5,6,7,8,9,10,UI_HOME_GOOGLE_PROVIDER};
++// Settings grid is a presentation choice, not the automatic quota priority.
++static const uint8_t home_picker_order[]={1,0,UI_HOME_GOOGLE_PROVIDER,2,3,4,5,6,7,8,9,10};
  static int home_provider_ids[3]={-2,-2,-2};
 -static lv_obj_t *home_values[3],*home_captions[3],*home_value_suffixes[3],*home_bars[3],*home_model_checks[UI_HOME_PROVIDERS],*home_auto_check;
 +static lv_obj_t *home_values[3],*home_captions[3],*home_value_suffixes[3],*home_bars[3],*home_auto_check;
@@ -93,7 +97,7 @@ index bcb995a..857eb6e 100644
  static void home_provider_open(lv_event_t *e) {
      int slot=(int)(intptr_t)lv_event_get_user_data(e),id=home_provider_ids[slot];
      selected_quota=id<0?1:id;lv_dropdown_set_selected(quota_picker,selected_quota);render_quota();page(1);
-@@ -325,12 +327,52 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
+@@ -325,12 +329,52 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
          tint(home_brand_labels[i],INK);
      }
  }
@@ -146,7 +150,7 @@ index bcb995a..857eb6e 100644
          if(home_models?(home_models&(1u<<id))!=0:known)ids[count++]=id;
      }
      if(!count)count=1;
-@@ -375,6 +417,10 @@ static bool quota_time_remaining(cJSON *q,const char *reset_key,const char *wind
+@@ -375,6 +419,10 @@ static bool quota_time_remaining(cJSON *q,const char *reset_key,const char *wind
  }
  static void overview_quota_time_update(int64_t now) {
      for(int i=0;i<3;i++) {
@@ -157,7 +161,7 @@ index bcb995a..857eb6e 100644
          cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),home_provider_ids[i]);
          double remaining;
          bool show=home_provider_ids[i]==1&&!lv_obj_has_flag(home_panels[i],LV_OBJ_FLAG_HIDDEN)&&
-@@ -399,8 +445,11 @@ static void overview_domestic(void) {
+@@ -399,8 +447,11 @@ static void overview_domestic(void) {
          if(logo&&lv_image_get_src(home_brand_marks[i])!=logo)lv_image_set_src(home_brand_marks[i],logo);
          int name_width=lv_obj_get_width(home_panels[i])-(logo?78:36);
          if(lv_obj_get_width(home_brand_labels[i])!=name_width)lv_obj_set_width(home_brand_labels[i],name_width);
@@ -170,7 +174,7 @@ index bcb995a..857eb6e 100644
          bool payg=!strcmp(text(q,"billingMode"),"payg");
          bool show_weekly_segments=false;
          char main[64];uint32_t color=MUTED;bool known=false;const char *key="weekly";
-@@ -595,6 +644,10 @@ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
+@@ -595,6 +646,10 @@ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
      }
  }
  static void quota_countdown(int64_t now_epoch) {
@@ -181,7 +185,7 @@ index bcb995a..857eb6e 100644
      quota_time_update(now_epoch);
      cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),selected_quota);
      cJSON *reset=item(q,"weeklyResetEpoch");
-@@ -618,6 +671,14 @@ static void quota_countdown(int64_t now_epoch) {
+@@ -618,6 +673,14 @@ static void quota_countdown(int64_t now_epoch) {
      ui_text(quota_weekly_remaining,UI_L(725));
  }
  static void quota_render(void) {
@@ -483,10 +487,10 @@ index fe79783..3fa2f79 100644
          cJSON_AddStringToObject(package,"plan","Token Plan");
 diff --git a/tests/ui-preview/google_quota_test.h b/tests/ui-preview/google_quota_test.h
 new file mode 100644
-index 0000000..ab53bd0
+index 0000000..ccf9a46
 --- /dev/null
 +++ b/tests/ui-preview/google_quota_test.h
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,233 @@
 +#pragma once
 +static void google_quota_probe(void) {
 +    assert(ui_locale_available()&&locale_bindings_complete);
@@ -613,6 +617,19 @@ index 0000000..ab53bd0
 +    lv_obj_scroll_to_y(settings_scroll,lv_obj_get_y(display_home_options),LV_ANIM_OFF);
 +    lv_obj_update_layout(settings_scroll);
 +}
++static void google_overview_picker_order(void) {
++    const int expected[]={1,0,11,2,3,4,5,6,7,8,9,10};
++    lv_area_t first;lv_obj_get_coords(home_model_checks[1],&first);
++    for(int i=0;i<12;i++) {
++        lv_area_t area;lv_obj_get_coords(home_model_checks[expected[i]],&area);
++        assert(home_picker_order[i]==expected[i]);
++        assert(area.x1==first.x1+(i%3)*300&&area.y1==first.y1+(i/3)*56);
++        assert(lv_obj_get_width(home_model_checks[expected[i]])==288&&lv_obj_get_height(home_model_checks[expected[i]])==48);
++    }
++    assert(!strcmp(lv_checkbox_get_text(home_model_checks[1]),"Codex"));
++    assert(!strcmp(lv_checkbox_get_text(home_model_checks[0]),"Claude"));
++    assert(!strcmp(lv_checkbox_get_text(home_model_checks[11]),"Google / Gemini"));
++}
 +static void google_overview_probe(void) {
 +    assert(UI_HOME_PROVIDERS==12&&GOOGLE_QUOTA_INDEX==11);
 +    const int old_order[]={1,0,2,3,4,5,6,7,8,9,10};
@@ -636,12 +653,17 @@ index 0000000..ab53bd0
 +    // 5-hour 83%, Claude/GPT 19% and Argon count must not substitute for Gemini weekly.
 +    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==-1);
 +    cJSON_ReplaceItemInObject(weekly,"remainingPercent",cJSON_CreateNumber(42.5));
-+    google_overview_settings();
++    google_overview_settings();google_overview_picker_order();
 +    lv_obj_t *option=home_model_checks[GOOGLE_QUOTA_INDEX];
 +    assert(!strcmp(lv_checkbox_get_text(option),"Google / Gemini")&&lv_obj_get_child_count(option)==0);
 +    assert(lv_obj_get_width(option)==288&&lv_obj_get_height(option)==48);
 +    lv_indev_t *touch=lv_indev_create();lv_indev_set_type(touch,LV_INDEV_TYPE_POINTER);
 +    lv_indev_set_display(touch,lv_display_get_default());lv_indev_set_read_cb(touch,camera_touch_read);
++    // The displaced fourth option still writes the original Bailian bit 2.
++    google_overview_click(touch,home_model_checks[2]);
++    assert(home_models==(1u<<2)&&preview_saved_models==home_models&&lv_obj_has_state(home_model_checks[2],LV_STATE_CHECKED));
++    google_overview_click(touch,home_model_checks[2]);
++    assert(home_models==0&&preview_saved_models==0&&!lv_obj_has_state(home_model_checks[2],LV_STATE_CHECKED));
 +    google_overview_click(touch,option);
 +    assert(home_models==(1u<<11)&&preview_saved_models==home_models&&lv_obj_has_state(option,LV_STATE_CHECKED));
 +    // Failed save must roll back checkbox and mask, including new bit.
@@ -665,7 +687,7 @@ index 0000000..ab53bd0
 +    assert(home_models==expected&&lv_obj_has_state(option,LV_STATE_CHECKED));
 +    assert(!strcmp(lv_label_get_text(home_captions[2]),"Gemini wk left"));
 +    capture("google-overview-en");
-+    google_overview_settings();
++    google_overview_settings();google_overview_picker_order();
 +    assert(!strcmp(lv_label_get_text(save_status),UI_L(259)));
 +    assert(lv_text_get_width(UI_L(259),strlen(UI_L(259)),lv_obj_get_style_text_font(save_status,0),0)<=lv_obj_get_width(save_status));
 +    capture("google-overview-picker-en");
@@ -700,7 +722,7 @@ index 0000000..ab53bd0
 +    assert(home_models==0&&preview_saved_models==0&&!lv_obj_has_state(option,LV_STATE_CHECKED));
 +    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==-1);
 +    lv_anim_delete(touch,NULL);lv_indev_reset(touch,NULL);lv_indev_delete(touch);
-+    puts("TAB5_GOOGLE_OVERVIEW_OK picker real touch, append bit 11, old priority/max-three/save rollback, known Gemini weekly only, percent/count/zero/cached/unknown/disabled, bilingual, detail click, old companion ownership");
++    puts("TAB5_GOOGLE_OVERVIEW_OK picker real touch, bilingual visual order Codex/Claude/Gemini then unchanged relative order, append bit 11, old priority/max-three/save rollback, known Gemini weekly only, percent/count/zero/cached/unknown/disabled, bilingual, detail click, old companion ownership");
 +}
 diff --git a/tests/ui-preview/saver_prefs_test.c b/tests/ui-preview/saver_prefs_test.c
 index 838ad30..14fa522 100644

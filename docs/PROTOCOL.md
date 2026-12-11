@@ -190,7 +190,7 @@ to offer the page. No Antigravity session operations are added to any wire.
 模型组，5 小时或每周窗口，百分比与绝对数量互斥，停用不显示可用数值。旧 CLI 的
 歧义计数零为未知。USB 必要时删除空字段/不显示的元数据和组名（以 ID 映射），
 不得丢失原有页面实际渲染值。小屏手动/自选轮播 `antigravity`，大屏额度下拉新增
-末项，并在设备本地总览模型选择中追加 Google / Gemini，原索引、默认、顺序与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
+末项，并在设备本地总览模型选择中新增 Google / Gemini。总览选择网格首排为 Codex、Claude、Gemini，其余旧项相对顺序不变；原索引、默认自动优先级与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
 ACP 请求，不提供远程 Antigravity 会话控制。
 
 Domestic providers add optional `planPercent` (used percentage of the whole plan)
@@ -677,8 +677,11 @@ Each visible quota bar independently computes elapsed time as `(nowUtc - (resetE
 
 #### Unreleased Google / Gemini overview addition
 
-The local TAB5 selector in Settings → Pages & cycle → Overview models appends
-`Google / Gemini` at index/bit 11, after the previous ordered 11 providers.
+The local TAB5 selector in Settings → Pages & cycle → Overview models adds
+`Google / Gemini` at index/bit 11. The visible grid starts with Codex, Claude,
+Google / Gemini, followed by the other providers in their original relative
+order. The grid order is independent of persisted IDs, detail indices, and
+automatic selection priority.
 It still stores a `home_providers` u16 mask with zero meaning automatic,
 maximum three selections, unchanged old bits and legacy `home_models`
 migration. Auto retains previous provider priority; an observed Google weekly
@@ -695,8 +698,10 @@ point to the local device selector and the existing account quota opt-in;
 there is no new remote overview-preferences setter. No change to the fixed
 ESP8266 Claude+Codex dual page or to session/companion selection.
 
-中文：设备「设置 → 内容轮播 → 总览显示的模型」追加 Google / Gemini（索引／位
-11），已有十一项顺序、旧位掩码、旧三位配置迁移、默认自动与最多三项逻辑不变。
+中文：设备「设置 → 内容轮播 → 总览显示的模型」新增 Google / Gemini（索引／位
+11），可见网格首排 Codex、Claude、Gemini，其余原有项相对顺序不变。网格顺序
+与持久化 ID、详情索引及自动选择优先级独立；旧位掩码、旧三位配置迁移、
+默认自动与最多三项逻辑不变。
 Google 卡片只显示 Gemini 模型组**每周剩余**（604800 秒窗口），百分比、数量、停用、
 未知与缓存区分，不能用 5 小时或 API 项目余额补齐。自动选择保留原优先级，
 已知 Google 周额度仅填空位；手选未知仍展示。点击进入原 Antigravity 详情。

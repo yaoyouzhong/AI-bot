@@ -89,3 +89,9 @@ python scripts/google_candidate_native_acceptance.py --scope p143-overview --sha
 Windows：Release 原生 build、`--self-test-antigravity-overview-ui` 四张双语正常/最小实际显示设置截图与几何回执、无设备写入。Mac：`MacAntigravityQuotaTests.testTAB5OverviewDataHintAndProjection` 一项原生测试及四张截图/几何回执、Release build，核对真实控制入口、原八页配置和 11 旧索引、Google 0 周值与独立源开关。人工检查完整可读、提示宽度、留白；不得以几何或截图文件存在代替视觉通过。其他 R4 已验路径无需重跑。
 
 TAB5 以固定 329-R3 ZIP 和该新 SHA 的覆盖层重放源码，运行新的针对性总览/详情复验、容量与静态 SRAM 门禁；真实设备本地 NVS、三通道与显示仅在另获部署授权后执行。真实账号仍须用户通过官方渠道使用合资格免费/已授权订阅，不绕过限制，不登录、调用模型、安装、刷机或发布本候选。实机按真实镜像 SHA 记录，不把旧版本号或云端素材当作硬件通过。
+
+### R6 — 总览选择网格首排 / First-row layout
+
+按用户追加要求，在 R5 `3ef73063b96ca97e68d6f321044acf3357121e2b` 的通过基线之上，仅将本地总览模型选择网格的首排调整为 **Codex、Claude、Google / Gemini**；其余九项按原相对顺序顺延。此为显示顺序，不改变 NVS 模型 ID/位图、详情索引、自动优先级、原配置默认值及最多三项限制。原有 Windows/Mac 设备显示设置仅指引此设备本地入口，不包含对应模型选择网格；ESP8266 没有该选择网格，均无需改动或重复原生验收。详情下拉原 11 项索引与末项 Antigravity 保持原样。
+
+针对性重放、双语实际 LVGL 网格截图、点按/持久化/总览回归及容量门禁以模块回执为准；不重新认证真实账户，不部署、刷机、合入或发布。

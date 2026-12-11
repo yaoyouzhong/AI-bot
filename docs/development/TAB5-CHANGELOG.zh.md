@@ -4,7 +4,7 @@ TAB5 与电脑桥接、ESP8266 分别编号。`versions/TAB5` 登记待发布版
 
 ## 未发布 — Google 额度候选
 
-- 模型额度详情新增双语 Antigravity 订阅模型组页面；总览模型选择追加 Google / Gemini，显示 Gemini 模型组每周剩余额度；保留原供应商索引、顺序及默认选择，API Key 项目额度独立。真机验收待完成。
+- 模型额度详情新增双语 Antigravity 订阅模型组页面；总览模型选择首排为 Codex、Claude、Google / Gemini，显示 Gemini 模型组每周剩余额度；其余旧项相对顺序不变，原供应商索引、默认选择和自动优先级保持，API Key 项目额度独立。真机验收待完成。
 
 ## 0.2.329-ui - 2026-12-10
 

@@ -4,7 +4,7 @@ TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5`
 
 ## Unreleased — Google quota candidate
 
-- Model quota detail picker adds a bilingual Antigravity subscription group view. The overview model selector appends Google / Gemini for the Gemini group’s weekly remaining quota. Existing provider indices, order and default selection are kept; API-key project quota remains separate. Native hardware acceptance pending.
+- Model quota detail picker adds a bilingual Antigravity subscription group view. The overview model selector shows Codex, Claude and Google / Gemini in the first row, with Gemini’s weekly remaining quota available in the overview. Other providers keep their relative order; provider indices, mode defaults and automatic priority are unchanged; API-key project quota remains separate. Native hardware acceptance pending.
 
 ## 0.2.329-ui - 2026-12-10
 

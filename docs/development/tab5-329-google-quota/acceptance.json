@@ -12,18 +12,18 @@
     },
     "overlay": {
       "path": "google-quota.patch",
-      "sha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+      "sha256": "ef37dea529132f1f074128eea51e98b68f23b385e8308d85c19f564121ee06a7",
       "applyWorkingDirectory": "archive/source",
       "files": [
         {
           "path": "firmware/main/ui.c",
           "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-          "afterSha256": "38cae4d0d5be206a5b8f2e150ecbab66edf5e0f77114fde070c2227a654f471e"
+          "afterSha256": "e7d77d21291369417719a4d67cdc69366d47030c359d380a80013b666eff538e"
         },
         {
           "path": "firmware/main/ui_dashboard.h",
           "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-          "afterSha256": "66ef5b12577a79bbb39a129e8ab966f6437d5598b8b5e0ccad8ed0f94c6cefe7"
+          "afterSha256": "c4121f82edab21a41acf36d9f79c0fd2481c53151c9a6f82f46127535d944131"
         },
         {
           "path": "firmware/main/ui_google_quota.h",
@@ -43,7 +43,7 @@
         {
           "path": "tests/ui-preview/google_quota_test.h",
           "beforeSha256": null,
-          "afterSha256": "68aaddf723bd12886427c3445dcabd22cb6e1ab3088ea853a4b2fdc00d799056"
+          "afterSha256": "40a94fc6cf177f01c85d772a5ac853d0b5252bf0360c4908f5510e3f56b98c4d"
         },
         {
           "path": "tests/ui-preview/saver_prefs_test.c",
@@ -73,13 +73,13 @@
     "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
     "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
     "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
-    "applicationSha256": "fd19ee0f48399fb5e79e11a2eec44d59f12a4ce17f19e027adb1bba0101bc8a4",
-    "elfSha256": "520ad818a0fc2775c2b5e0e05408a36f771f5e2c2c6018f51ee56205821ff286",
+    "applicationSha256": "029d1c83c8c284bc9597ca266cd94badae2681c646806240b1d34240811eb5b0",
+    "elfSha256": "72ec60244a7538fd656d432856ffbed8139ea1707352010cb10d3c024fcb6f01",
     "publishedBaselineBytes": 6794384,
-    "applicationBytes": 6801600,
-    "deltaBytes": 7216,
+    "applicationBytes": 6801616,
+    "deltaBytes": 7232,
     "otaSlotBytes": 7208960,
-    "freeBytes": 407360,
+    "freeBytes": 407344,
     "minimumFreeBytes": 65536,
     "capacityPass": true,
     "cameraSramLow": "0x4ff2b050",
@@ -88,31 +88,39 @@
     "galleryStackPass": true,
     "drawBackendPass": true,
     "flashSafeElfPass": true,
-    "deltaFromR4Bytes": 1648,
-    "cameraSramHighSpareToLimitBytes": 32
+    "deltaFromR4Bytes": 1664,
+    "cameraSramHighSpareToLimitBytes": 32,
+    "deltaFromR5Bytes": 16
   },
   "tests": [
     {
       "name": "TAB5_GOOGLE_OVERVIEW_ONLY",
       "status": "passed",
       "entry": "actual LVGL settings checkbox pointer and overview card pointer",
-      "coverage": "append-only bit/index 11, same real 288x48 checkbox, explicit Google with unknown, real tap to Antigravity detail, old three-provider priority, automatic fallback only known Gemini weekly, no 5h/other-group substitution, exclusive percent/count (zero, count, disabled, both malformed, missing, offline cache), bilingual settings and card, failed save rollback, maximum three, one-line localized max-three status, companion ownership unchanged"
+      "coverage": "append-only bit/index 11, same real 288x48 checkbox, explicit Google with unknown, real tap to Antigravity detail, old three-provider priority, automatic fallback only known Gemini weekly, no 5h/other-group substitution, exclusive percent/count (zero, count, disabled, both malformed, missing, offline cache), bilingual settings and card, failed save rollback, maximum three, one-line localized max-three status, companion ownership unchanged; R6 asserts actual coords for every grid item in both languages, first row Codex/Claude/Gemini, other relative order, real third-slot bit 11 and fourth-slot Bailian bit 2 with save/deselect; auto and old IDs remain unchanged"
     },
     {
       "name": "saver-prefs-test (ui_prefs.c with fake NVS)",
       "status": "passed",
-      "coverage": "every 2048 old mask values validated as before, all seven old migration masks, append bit 11 and mixed mask save/reload, original NVS storage key/u16, max-three/invalid bit rejection, automatic/load/open/set/commit failure behavior"
+      "coverage": "every 2048 old mask values validated as before, all seven old migration masks, append bit 11 and mixed mask save/reload, original NVS storage key/u16, max-three/invalid bit rejection, automatic/load/open/set/commit failure behavior",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+      "reusedBecause": "ui_prefs.h, production ui_prefs.c and NVS fixtures are byte-identical to R5; actual R6 checkbox save/rollback rerun via focused preview"
     },
     {
       "name": "TAB5_GOOGLE_QUOTA_ONLY",
       "status": "passed",
       "entry": "existing actual firmware LVGL UI via tests/ui-preview/preview.c",
-      "coverage": "12 picker entries with original 11 providers; exclusive remaining percentage OR count, both non-null valid or malformed rejected as unknown, explicit 0/100, independently valid UTC reset, disabled, missing, malformed, duplicate, stale, offline, localized selection/text, legacy host; rerun after shared detail/overview value helper refactor; unaffected by final settings feedback-only typography correction"
+      "coverage": "12 picker entries with original 11 providers; exclusive remaining percentage OR count, both non-null valid or malformed rejected as unknown, explicit 0/100, independently valid UTC reset, disabled, missing, malformed, duplicate, stale, offline, localized selection/text, legacy host; rerun after shared detail/overview value helper refactor; unaffected by final settings feedback-only typography correction",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876"
     },
     {
       "name": "TAB5_LANGUAGE_ONLY",
       "status": "passed",
-      "coverage": "206 language switches, existing bindings, preferences and user draft preservation; rerun after overview localization integration; final cap-feedback change covered by focused overview test"
+      "coverage": "206 language switches, existing bindings, preferences and user draft preservation; rerun after overview localization integration; final cap-feedback change covered by focused overview test",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876"
     },
     {
       "name": "TAB5_CLOUD_ACTIVITY_ONLY",
@@ -148,7 +156,12 @@
       "google-quota-unavailable-zh",
       "google-quota-zh"
     ],
-    "detail": "1280x720 actual firmware LVGL renders; existing text-only Google option, normal bilingual three-card state, stale heading (no clipping), zero/count/unknown, English max-three lower-left status fits one line after correction"
+    "detail": "R6 actual firmware LVGL 1280x720 bilingual picker screenshots individually inspected, first row Codex/Claude/Google / Gemini, below old relative order, no clipping including EN cap status. All six non-picker overview PNGs byte-identical to R5; detail scenes unchanged and reused.",
+    "r6ChangedScreens": [
+      "google-overview-picker-zh",
+      "google-overview-picker-en"
+    ],
+    "nonPickerOverviewByteIdenticalToR5": true
   },
   "nativeWindows": "pending",
   "nativeMac": "pending",
@@ -159,9 +172,9 @@
   "evidenceRoot": "/workspace/scratch/google-tab5",
   "artifacts": [
     {
-      "path": "google-overview-preview.log",
-      "sha256": "fba568b324dcf94f2a84e6e1951e75e55ec54097afb52ea21fb35dbdac1c0e21",
-      "bytes": 471
+      "path": "google-overview-r6-preview.log",
+      "sha256": "47d1e04f717f4c618eb4f95ea58402ee9908653479c6b4c25b5b0ba86b0129a7",
+      "bytes": 545
     },
     {
       "path": "google-overview-prefs.log",
@@ -194,13 +207,13 @@
       "bytes": 4671
     },
     {
-      "path": "firmware-overview-r5-final.log",
-      "sha256": "b5d4fa7bc43e383f3a68fb0faea51e1b1652a35f54839e80873c66c0bb2c9473",
+      "path": "firmware-overview-r6-final.log",
+      "sha256": "a632a4d2e451bcb70040b0fb6a3eb76e23a64c659e184a706c16cc03978ea576",
       "bytes": 19162
     },
     {
-      "path": "replay-r5.json",
-      "sha256": "5dc2af4475266dd73913b39c43a85dfe0ed3ee397481ca8fb056db617749b0c2",
+      "path": "replay-r6.json",
+      "sha256": "f2e7b6907517b7ea6720b61e29c409c9e0804b3f8c29c79ec9538df9de8d1c54",
       "bytes": 257
     },
     {
@@ -209,42 +222,42 @@
       "bytes": 2711
     },
     {
-      "path": "rendered/google-overview-cached-en.png",
+      "path": "r6-rendered/google-overview-cached-en.png",
       "sha256": "43f5c187083259ba3789a4d05445818c74c41e35e4d6e0e683972367c8f50d0a",
       "bytes": 69017
     },
     {
-      "path": "rendered/google-overview-count-zh.png",
+      "path": "r6-rendered/google-overview-count-zh.png",
       "sha256": "72708d6f64f4faff8bbaeee9f341b827905004698c82fee7c19adc90a9f1d24d",
       "bytes": 64501
     },
     {
-      "path": "rendered/google-overview-en.png",
+      "path": "r6-rendered/google-overview-en.png",
       "sha256": "9bd6dc297feffa3fe83844280f67727d90ae07c217ddb2917976e31c85f44805",
       "bytes": 67779
     },
     {
-      "path": "rendered/google-overview-picker-en.png",
-      "sha256": "d4f8b2c72003daa4f307b31e662f7eecfb8aa83761d692782158d9350881d0bd",
-      "bytes": 79165
+      "path": "r6-rendered/google-overview-picker-en.png",
+      "sha256": "269ddd14d117528e1f160b10b017a866101df78070a1e1f3bb121c74fe6cb1f1",
+      "bytes": 78237
     },
     {
-      "path": "rendered/google-overview-picker-zh.png",
-      "sha256": "91e293febc59c398a7723a75208f2345b53f05e6f03831bcf9e0ab95fa4a5994",
-      "bytes": 87755
+      "path": "r6-rendered/google-overview-picker-zh.png",
+      "sha256": "2be4162bf9778ab0ef9edf50ac45e2741e329dcfb8eb732c964a7e2e6a193da2",
+      "bytes": 86785
     },
     {
-      "path": "rendered/google-overview-unknown-en.png",
+      "path": "r6-rendered/google-overview-unknown-en.png",
       "sha256": "176aeb6c06f742bc1e4eb67515c8fc9c4a8b2567799e6470619f32ca45aacefd",
       "bytes": 65899
     },
     {
-      "path": "rendered/google-overview-zero-en.png",
+      "path": "r6-rendered/google-overview-zero-en.png",
       "sha256": "0e14310cf6cd8592857e57311717941fb86bc06bd2fe8d7911f416b552bf5ba1",
       "bytes": 67311
     },
     {
-      "path": "rendered/google-overview-zh.png",
+      "path": "r6-rendered/google-overview-zh.png",
       "sha256": "2f325fe652850634051727ee5e3abf3d6c84866df5dc3bbe40c890d5d806a2ca",
       "bytes": 64127
     },
@@ -279,14 +292,23 @@
       "bytes": 60037
     }
   ],
-  "integrationCorrection": "R4 percentage XOR count kept via shared helper. New overview selection bit 11 uses only Gemini weekly remaining; existing autocycle/provider ordering and old masks preserved. Focused overview, shared quota detail and language regression, NVS mask persistence, firmware build/gates and replay completed; unrelated successful cloud and baseline-only failure evidence reused.",
-  "incrementalBaseSha": "cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b",
-  "scope": "R5 Google / Gemini selectable in TAB5 overview; R4 Antigravity detail retained; no real account/physical/native operation",
+  "integrationCorrection": "R6 independent picker display order table only; original home_provider_order and detail picker, normalized quota data, NVS ID, max-three and automatic priority all preserved. Focused overview and firmware gates/replay rerun; unaffected checks reused.",
+  "incrementalBaseSha": "3ef73063b96ca97e68d6f321044acf3357121e2b",
+  "scope": "R6 settings grid display order only: Codex, Claude, Google / Gemini first row, all remaining relative order unchanged; R5 overview semantics and R4 detail retained",
   "priorR4Evidence": {
     "sourceCommit": "cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b",
     "overlaySha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
     "applicationSha256": "097b039a4cb784acaf8b31782c7843d789cdae78872ff98eef387895a3b0c7cc",
     "applicationBytes": 6799952,
     "receiptPath": "docs/development/tab5-329-google-quota/acceptance.json"
+  },
+  "priorR5Evidence": {
+    "sourceCommit": "3ef73063b96ca97e68d6f321044acf3357121e2b",
+    "overlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+    "receiptSha256": "e5f30dfb40987c8b139b80acb0e3576e5eeff116d63e8472c50807b970279510",
+    "applicationSha256": "fd19ee0f48399fb5e79e11a2eec44d59f12a4ce17f19e027adb1bba0101bc8a4",
+    "applicationBytes": 6801600,
+    "receiptPath": "docs/development/tab5-329-google-quota/acceptance.json",
+    "retainedLocalApp": "r5-retained/aibot_tab5.bin"
   }
 }
