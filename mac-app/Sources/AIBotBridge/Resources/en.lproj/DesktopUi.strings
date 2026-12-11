@@ -923,7 +923,7 @@
 "display.interval" = "Slideshow interval";
 "display.minutes" = "{0} minutes";
 "display.mode" = "Display mode";
-"display.mode.antigravity" = "Google quotas";
+"display.mode.antigravity" = "Gemini";
 "display.mode.claude" = "Claude";
 "display.mode.codex" = "Codex";
 "display.mode.domestic_alibaba" = "Alibaba Cloud";

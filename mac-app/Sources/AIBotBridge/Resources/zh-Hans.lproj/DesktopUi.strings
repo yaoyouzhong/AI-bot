@@ -923,7 +923,7 @@
 "display.interval" = "轮播间隔";
 "display.minutes" = "{0} 分钟";
 "display.mode" = "显示方式";
-"display.mode.antigravity" = "Google 额度";
+"display.mode.antigravity" = "Gemini";
 "display.mode.claude" = "Claude";
 "display.mode.codex" = "Codex";
 "display.mode.domestic_alibaba" = "阿里云";

@@ -12,7 +12,7 @@ struct MacDisplayPolicy: Codable {
         if result.completionActive, epoch >= result.completionAt, epoch - result.completionAt >= 12 { result.completionActive = false }
         return result
     }
-    static let pageLabels = [("claude","Claude"),("codex","Codex"),("dual","Claude + Codex 额度"),("antigravity","Google 额度"),("domestic_alibaba","阿里云"),("domestic_kimi","Kimi"),("domestic_minimax","MiniMax"),("domestic_deepseek","DeepSeek"),("domestic_zhipu","智谱 GLM"),("domestic_stepfun","阶跃星辰余额"),("domestic_baidu","千帆模型资源包"),("domestic_xiaomi","小米 MiMo"),("system","系统监控"),("music","音乐播放"),("stocks","股票行情"),("weather","天气时钟"),("pet","桌宠")]
+    static let pageLabels = [("claude","Claude"),("codex","Codex"),("dual","Claude + Codex 额度"),("antigravity","Gemini"),("domestic_alibaba","阿里云"),("domestic_kimi","Kimi"),("domestic_minimax","MiniMax"),("domestic_deepseek","DeepSeek"),("domestic_zhipu","智谱 GLM"),("domestic_stepfun","阶跃星辰余额"),("domestic_baidu","千帆模型资源包"),("domestic_xiaomi","小米 MiMo"),("system","系统监控"),("music","音乐播放"),("stocks","股票行情"),("weather","天气时钟"),("pet","桌宠")]
     static let modes = pageLabels.map(\.0)
     static func restoreCycleDefault(defaults: UserDefaults = .standard) {
         defaults.set("auto", forKey:"display_mode")
@@ -71,7 +71,7 @@ final class MacMirrorView:NSView {
             let english = deviceLanguage?()=="en"
             func L(_ zh:String,_ en:String)->String { english ? en : zh }
             let quota = s.quotas?.antigravity
-            text("Google / Antigravity",12,8,216,27,17,.cyan)
+            text("Gemini",12,8,216,27,17,.cyan)
             text(L("订阅额度 · 剩余","Subscription · remaining"),12,36,216,20,12,.lightGray)
             let names = ["gemini":"Gemini", "claude_gpt":"Claude / GPT", "gemini_argon":"Gemini Argon"]
             func remaining(_ window:AntigravityQuotaWindow?)->String {

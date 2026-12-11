@@ -249,7 +249,7 @@ template<class Display> void render(Display& d,const Snapshot& sample,DisplayLan
     zhText(d,value,x-zhWidth(value)/2,y,color);
   };
   d.fillRect(0,0,240,240,bg);
-  center("Antigravity",120,4,4,cyan);
+  center("Gemini",120,4,4,cyan);
   const uint16_t statusColor=sample.status==Status::Ok && !sample.stale && sample.hasGroups()?cyan:
       (sample.status==Status::Unknown?gray:orange);
   const char* state=statusLabel(sample,zh);

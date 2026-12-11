@@ -2810,7 +2810,7 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
     <value>Display mode</value>
   </data>
   <data xml:space="preserve" name="display.mode.antigravity">
-    <value>Google quotas</value>
+    <value>Gemini</value>
   </data>
   <data xml:space="preserve" name="display.mode.claude">
     <value>Claude</value>

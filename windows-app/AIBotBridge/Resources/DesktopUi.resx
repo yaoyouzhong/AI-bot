@@ -2810,7 +2810,7 @@ USB 配对结果未确认，请重新配对。</value>
     <value>显示方式</value>
   </data>
   <data xml:space="preserve" name="display.mode.antigravity">
-    <value>Google 额度</value>
+    <value>Gemini</value>
   </data>
   <data xml:space="preserve" name="display.mode.claude">
     <value>Claude</value>
