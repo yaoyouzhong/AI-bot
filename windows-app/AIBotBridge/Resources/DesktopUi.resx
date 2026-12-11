@@ -3177,6 +3177,12 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="flash.backup_before">
     <value>刷机前备份</value>
   </data>
+  <data xml:space="preserve" name="flash.backup_directory_invalid">
+    <value>备份保存目录不可用，请选择可写入的本地目录。</value>
+  </data>
+  <data xml:space="preserve" name="flash.backup_directory_title">
+    <value>选择备份保存目录</value>
+  </data>
   <data xml:space="preserve" name="flash.backup_ok">
     <value>备份完成</value>
   </data>
@@ -3357,6 +3363,9 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="flash.stage.retry">
     <value>正在以兼容速度重试，{0}</value>
   </data>
+  <data xml:space="preserve" name="flash.stage.retry_rate">
+    <value>正在以 {0} bps 重试：{1}</value>
+  </data>
   <data xml:space="preserve" name="flash.stage.verify">
     <value>即将完成，请保持连接…</value>
   </data>
@@ -3387,11 +3396,20 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="flash.title">
     <value>AI-bot · 小屏刷机</value>
   </data>
+  <data xml:space="preserve" name="flash.write_confirming">
+    <value>刷机完成，正在确认连接…</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_connected">
+    <value>刷机完成，小屏已连接</value>
+  </data>
   <data xml:space="preserve" name="flash.write_reconnect">
     <value>刷机完成，小屏正在重新连接</value>
   </data>
   <data xml:space="preserve" name="flash.write_start_bridge">
     <value>刷机完成，请启动桥接连接小屏</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_unconfirmed">
+    <value>刷机完成，连接待确认</value>
   </data>
   <data xml:space="preserve" name="gallery.annual">
     <value>年度版</value>

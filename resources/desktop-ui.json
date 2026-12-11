@@ -6602,6 +6602,10 @@
       "zh-CN": "正在以兼容速度重试，{0}",
       "en": "Retrying at a compatible speed: {0}"
     },
+    "flash.stage.retry_rate": {
+      "zh-CN": "正在以 {0} bps 重试：{1}",
+      "en": "Retrying at {0} bps: {1}"
+    },
     "flash.stage.current": {
       "zh-CN": "正在确认与设备当前固件一致…",
       "en": "Confirming the current device firmware…"
@@ -7117,6 +7121,18 @@
     "flash.write_reconnect": {
       "zh-CN": "刷机完成，小屏正在重新连接",
       "en": "Write complete. The display is reconnecting."
+    },
+    "flash.write_confirming": {
+      "zh-CN": "刷机完成，正在确认连接…",
+      "en": "Firmware verified. Checking device connection…"
+    },
+    "flash.write_connected": {
+      "zh-CN": "刷机完成，小屏已连接",
+      "en": "Firmware verified. Display connected."
+    },
+    "flash.write_unconfirmed": {
+      "zh-CN": "刷机完成，连接待确认",
+      "en": "Firmware verified. Connection unconfirmed."
     },
     "flash.write_start_bridge": {
       "zh-CN": "刷机完成，请启动桥接连接小屏",
@@ -9977,6 +9993,14 @@
     "flash.backup_before": {
       "zh-CN": "刷机前备份",
       "en": "Back up before flashing"
+    },
+    "flash.backup_directory_title": {
+      "zh-CN": "选择备份保存目录",
+      "en": "Choose backup folder"
+    },
+    "flash.backup_directory_invalid": {
+      "zh-CN": "备份保存目录不可用，请选择可写入的本地目录。",
+      "en": "Backup folder unavailable. Choose a writable local folder."
     },
     "install.esp_confirm_body_backup": {
       "zh-CN": "{0}（{1}）\n{2}\n\n本次会在刷机前备份原固件，备份成功后才写入。写入时请保持 USB 连接。",

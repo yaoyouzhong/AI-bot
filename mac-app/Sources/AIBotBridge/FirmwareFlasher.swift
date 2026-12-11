@@ -7,8 +7,8 @@ enum FlashError: LocalizedError {
     var errorDescription: String? { if case .failed(let message) = self { return message }; return nil }
 }
 
-/// ESP8266-only failure evidence. The persistent sink accepts typed, bounded
-/// numeric data, never arguments, raw tool output, paths, or error text.
+/// ESP8266-only failure evidence. Persist only bounded numbers and fixed,
+/// allowlisted descriptions, never arguments, raw tool output, paths or data.
 struct MacESPFlashDiagnostic {
     enum Phase: String {
         case image = "image_info", probe = "flash_id", backup = "read_flash"
@@ -17,7 +17,110 @@ struct MacESPFlashDiagnostic {
     enum Category: String {
         case launch = "launch_failure", idle = "idle_timeout", deadline = "deadline"
         case output = "output_limit", exit = "tool_exit", directory = "backup_directory"
-        case length = "backup_length", hash = "backup_hash"
+        case length = "backup_length", hash = "backup_hash", identity = "device_identity"
+    }
+    enum Reason: String {
+        case streamStopped = "stream_stopped", noData = "no_serial_data", packetStopped = "packet_stopped"
+        case packetHeader = "invalid_packet_header", slipEscape = "invalid_slip_escape"
+        case corruptData = "corrupt_transfer", badDigest = "invalid_digest_frame", digestMismatch = "digest_mismatch"
+        case chipStopped = "chip_stopped_responding", responseMismatch = "response_mismatch"
+        case readIdle = "read_idle_after_progress", noProgressIdle = "read_idle_no_progress"
+        case permission = "access_denied", filesystem = "filesystem", serialException = "serial_exception"
+        case launchFailure = "process_start", deadline = "deadline", outputLimit = "output_limit"
+        case directory = "backup_directory", incomplete = "backup_length", hash = "backup_hash", unknown = "unknown"
+        case identity = "identity_mismatch", identityUnavailable = "identity_unconfirmed", capacityChanged = "capacity_mismatch"
+        var canRetryRead: Bool {
+            switch self {
+            case .streamStopped, .noData, .packetStopped, .packetHeader, .slipEscape, .corruptData,
+                 .badDigest, .digestMismatch, .chipStopped, .responseMismatch, .readIdle: return true
+            default: return false
+            }
+        }
+        var message: String {
+            switch self {
+            case .streamStopped: return "Serial data stream stopped"
+            case .noData: return "No serial data received"
+            case .packetStopped: return "Packet content transfer stopped"
+            case .packetHeader: return "Invalid head of packet"
+            case .slipEscape: return "Invalid SLIP escape"
+            case .corruptData: return "Corrupt transfer data"
+            case .badDigest: return "Invalid transfer digest frame"
+            case .digestMismatch: return "Transfer digest mismatch"
+            case .chipStopped: return "Chip stopped responding"
+            case .responseMismatch: return "Response does not match request"
+            case .readIdle: return "Read idle after validated progress"
+            case .noProgressIdle: return "Read idle without validated progress"
+            case .permission: return "Access denied"
+            case .filesystem: return "Filesystem error"
+            case .serialException: return "Serial exception; retry unconfirmed"
+            case .launchFailure: return "Tool launch failure"
+            case .deadline: return "Operation deadline"
+            case .outputLimit: return "Tool output limit"
+            case .directory: return "Backup directory unavailable"
+            case .incomplete: return "Backup length mismatch"
+            case .hash: return "Backup hash or publication failure"
+            case .identity: return "Device identity mismatch"
+            case .identityUnavailable: return "Original device identity unconfirmed"
+            case .capacityChanged: return "Device capacity mismatch"
+            case .unknown: return "Unclassified tool failure"
+            }
+        }
+        static func classify(category: Category, output: String, exit: Int32?, progress: Progress) -> Self {
+            switch category {
+            case .launch: return .launchFailure
+            case .deadline: return .deadline
+            case .output: return .outputLimit
+            case .directory: return .directory
+            case .length: return .incomplete
+            case .hash: return .hash
+            case .identity: return .identity
+            default: break
+            }
+            let lines = output.components(separatedBy: CharacterSet(charactersIn: "\r\n\u{08}"))
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let terminal = lines.last ?? ""
+            // The pinned esptool 4.9.1 writes these terminal strings itself.
+            // A bare exit code, arbitrary output mentioning them, and a
+            // pySerial exception with uncertain cause never permit a retry.
+            let fatal = "A fatal error occurred: "
+            let serial = "A serial exception error occurred: "
+            let failureLines = lines.filter { $0.hasPrefix(fatal) || $0.hasPrefix(serial) || $0.hasPrefix("OSError:") ||
+                $0.hasPrefix("PermissionError:") || $0.hasPrefix("FileNotFoundError:") }
+            if failureLines.contains(where: {
+                let lower = $0.lowercased()
+                return lower.contains("permission denied") || lower.contains("access is denied") ||
+                    lower.contains("operation not permitted") || $0.hasPrefix("PermissionError:")
+            }) { return .permission }
+            if failureLines.contains(where: {
+                $0.hasPrefix("OSError:") || $0.hasPrefix("FileNotFoundError:") ||
+                    $0.contains("No space left on device") || $0.contains("Read-only file system")
+            }) { return .filesystem }
+            if failureLines.contains(where: { $0.hasPrefix(serial) }) { return .serialException }
+            // A confirmed read idle after progress is recoverable, but not if
+            // a contrary terminal failure was observed.
+            if category == .idle, failureLines.isEmpty {
+                return (progress.bytes ?? 0) > 0 ? .readIdle : .noProgressIdle
+            }
+            guard category == .exit, exit == 2, terminal.hasPrefix(fatal),
+                  failureLines.count == 1 else { return .unknown }
+            let message = String(terminal.dropFirst(fatal.count))
+            switch message {
+            case "Serial data stream stopped: Possible serial noise or corruption.": return .streamStopped
+            case "No serial data received.": return .noData
+            case "The chip stopped responding.": return .chipStopped
+            case "Response doesn't match request": return .responseMismatch
+            default: break
+            }
+            let patterns: [(String, Self)] = [
+                (#"^Packet content transfer stopped \(received [0-9]+ bytes\)$"#, .packetStopped),
+                (#"^Invalid head of packet \(0x[0-9a-fA-F]{2}\): Possible serial noise or corruption\.$"#, .packetHeader),
+                (#"^Invalid SLIP escape \(0xdb, 0x[0-9a-fA-F]{2}\)$"#, .slipEscape),
+                (#"^Corrupt data, expected 0x[0-9a-fA-F]+ bytes but received 0x[0-9a-fA-F]+ bytes$"#, .corruptData),
+                (#"^Expected digest, got: [0-9a-fA-F]*$"#, .badDigest),
+                (#"^Digest mismatch: expected [0-9a-fA-F]{32}, got [0-9a-fA-F]{32}$"#, .digestMismatch)
+            ]
+            return patterns.first { message.range(of: $0.0, options: .regularExpression) != nil }?.1 ?? .unknown
+        }
     }
     struct Context {
         let phase: Phase
@@ -25,7 +128,7 @@ struct MacESPFlashDiagnostic {
         let length: Int?
         init(_ phase: Phase, baud: Int?, length: Int? = nil) {
             self.phase = phase
-            self.baud = [460800, 115200].contains(baud ?? 0) ? baud : nil
+            self.baud = [460800, 230400, 115200].contains(baud ?? 0) ? baud : nil
             self.length = length.flatMap { (256 * 1024...16 * 1024 * 1024).contains($0) ? $0 : nil }
         }
         init?(_ arguments: [String]) {
@@ -34,7 +137,7 @@ struct MacESPFlashDiagnostic {
                 self.init(.image, baud: nil); return
             }
             guard arguments.count >= 7, arguments[2] == "--port", arguments[4] == "--baud",
-                  let baud = Int(arguments[5]), [460800, 115200].contains(baud),
+                  let baud = Int(arguments[5]), [460800, 230400, 115200].contains(baud),
                   let phase = Phase(rawValue: arguments[6]), phase != .image else { return nil }
             let length = phase == .backup && arguments.count == 10 && arguments[7] == "0" ? Int(arguments[8]) : nil
             self.init(phase, baud: baud, length: length)
@@ -66,12 +169,13 @@ struct MacESPFlashDiagnostic {
     let category: Category
     var exit: Int32? = nil
     var progress = Progress()
+    var reason: Reason = .unknown
     var line: String {
         let baud = context.baud.map { String($0) } ?? "unknown"
         let exit = self.exit.map { String($0) } ?? "unknown"
         let bytes = progress.bytes.flatMap { (0...16 * 1024 * 1024).contains($0) ? String($0) : nil } ?? "unknown"
         let percent = progress.percent.flatMap { (0...100).contains($0) ? String($0) : nil } ?? "unknown"
-        return "ESP8266_FLASH_FAILURE phase=\(context.phase.rawValue) category=\(category.rawValue) exit=\(exit) baud=\(baud) bytes=\(bytes) percent=\(percent)"
+        return "ESP8266_FLASH_FAILURE phase=\(context.phase.rawValue) category=\(category.rawValue) exit=\(exit) baud=\(baud) bytes=\(bytes) percent=\(percent) reason=\(reason.rawValue) message=\(reason.message)"
     }
 
     private static let writerLock = NSLock()
@@ -98,6 +202,12 @@ struct MacESPFlashDiagnostic {
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
         try? handle.write(contentsOf: bytes)
     }
+}
+
+/// The recovery controller receives a typed reason, never raw tool output.
+struct MacESPFlashToolFailure: LocalizedError {
+    let reason: MacESPFlashDiagnostic.Reason
+    var errorDescription: String? { "工具执行失败。请查看详细记录，检查网络、数据线、端口占用和设备型号后重试。" }
 }
 
 /// All blocking work runs off the main thread. Only official, hash-pinned tools are executed.
@@ -184,24 +294,88 @@ final class MacFirmwareFlasher {
         return size
     }
 
+    // Shared with the folder picker. Reject non-file and network destinations;
+    // resolving a user-selected alias does not change the volume-local check.
+    static func prepareBackupDirectory(_ directory: URL) throws -> URL {
+        guard directory.isFileURL, directory.path.hasPrefix("/") else {
+            throw FlashError.failed("请选择本地备份目录。")
+        }
+        let manager = FileManager.default
+        let target = directory.standardizedFileURL.resolvingSymlinksInPath()
+        // The original default can be absent. Validate an existing ancestor
+        // before creating directories (in particular, no network volume writes).
+        var ancestor = target
+        while !manager.fileExists(atPath: ancestor.path) {
+            let parent = ancestor.deletingLastPathComponent()
+            guard parent != ancestor else { throw FlashError.failed("无法使用备份目录。") }
+            ancestor = parent
+        }
+        guard try ancestor.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal == true else {
+            throw FlashError.failed("请选择本地备份目录。")
+        }
+        try manager.createDirectory(at: target, withIntermediateDirectories: true)
+        let values = try target.resourceValues(forKeys: [.isDirectoryKey, .volumeIsLocalKey, .isWritableKey])
+        guard values.isDirectory == true, values.volumeIsLocal == true, values.isWritable == true else {
+            throw FlashError.failed("备份目录不可写或不是本地目录。")
+        }
+        return target
+    }
+
+    private static func privateBackupDirectory(in parent: URL, name: String) throws -> URL {
+        let url = parent.appendingPathComponent(name, isDirectory: true)
+        // Exclusive creation; a pre-existing user file or directory is never
+        // reused or removed by this operation. Keep all partial data private.
+        guard mkdir(url.path, mode_t(0o700)) == 0 else {
+            throw FlashError.failed("无法创建备份临时目录。")
+        }
+        return url
+    }
+
     func execute(port: String, firmware: URL?, backupDirectory: URL = MacFirmwareFlasher.backupDirectory, expectedDevice: String? = nil, backupBefore: Bool = false) throws -> URL? {
         guard port.hasPrefix("/dev/cu."), !port.contains(".."), !port.contains("\n") else { throw FlashError.failed("请选择设备串口。") }
-        var baud = "460800"
+        let manager = FileManager.default
+        // Check the selected destination before a device command. Unchecked
+        // normal flashing never creates/inspects that backup destination.
+        let directory: URL?, operationDirectory: URL?
+        if firmware == nil || backupBefore {
+            do {
+                let target = try Self.prepareBackupDirectory(backupDirectory)
+                directory = target
+                operationDirectory = try Self.privateBackupDirectory(in: target, name: ".aibot-backup-" + UUID().uuidString)
+            } catch {
+                diagnostic(MacESPFlashDiagnostic(context:.init(.backup,baud:nil),category:.directory,reason:.directory))
+                throw error
+            }
+        } else { directory = nil; operationDirectory = nil }
+        defer { if let operationDirectory { try? manager.removeItem(at: operationDirectory) } }
+
+        let rates = ["460800", "230400", "115200"]
+        var rateIndex = 0
+        var baud: String { rates[rateIndex] }
         func command(_ arguments: [String]) -> [String] { ["--chip", "esp8266", "--port", port, "--baud", baud] + arguments }
-        func readWithFallback(_ arguments: [String], message: String, presentation: MacFirmwareStage) throws -> String {
+        func readWithFallback<T>(message: String, presentation: MacFirmwareStage, operation: (Bool) throws -> T) throws -> T {
             stage(message); present?(presentation)
-            do { return try run(command(arguments)) }
-            catch {
-                guard baud == "460800" else { throw error }
-                baud = "115200"; stage("正在以兼容速度重试，" + message); present?(MacFirmwareStage(code:"retry",arguments:[presentation]))
-                return try run(command(arguments))
+            var retry = false
+            while true {
+                do { return try operation(retry) }
+                catch let failure as MacESPFlashToolFailure {
+                    // The call sites below are read-only, and only a positive
+                    // fixed transport classification can descend one rate.
+                    guard failure.reason.canRetryRead, rateIndex + 1 < rates.count else { throw failure }
+                    rateIndex += 1; retry = true
+                    stage("正在以 \(baud) bps 重试：" + message)
+                    present?(MacFirmwareStage(code:"retry_rate",arguments:[baud,presentation]))
+                }
             }
         }
         if let firmware {
             report("firmware","正在检查固件…")
             _ = try run(["--chip", "esp8266", "image_info", firmware.path])
         }
-        func verifyDevice(_ probe: String) throws {
+        func identityFailure(_ context: MacESPFlashDiagnostic.Context, _ reason: MacESPFlashDiagnostic.Reason) {
+            diagnostic(MacESPFlashDiagnostic(context:context,category:.identity,reason:reason))
+        }
+        func verifyDevice(_ probe: String, phase: MacESPFlashDiagnostic.Phase) throws {
             guard let expectedDevice else { return }
             let compact = expectedDevice.dropFirst("esp8266-".count)
             let mac = stride(from: 0, to: compact.count, by: 2).map { offset in
@@ -210,43 +384,93 @@ final class MacFirmwareFlasher {
             let pattern = "(?im)^MAC:[ \t]*" + NSRegularExpression.escapedPattern(for: mac) + "[ \t]*\\r?$"
             guard expectedDevice.hasPrefix("esp8266-"), compact.count == 12,
                   probe.range(of: pattern, options: .regularExpression) != nil else {
+                identityFailure(.init(phase,baud:Int(baud)),.identity)
                 throw FlashError.failed("已连接小屏的硬件身份不匹配，升级已停止。")
             }
         }
-        let probe = try readWithFallback(["flash_id"], message: "正在检查设备…", presentation:MacFirmwareStage(code:"device"))
-        try verifyDevice(probe)
+        func probedMAC(_ probe: String) -> String? {
+            guard let regex = try? NSRegularExpression(pattern: #"(?im)^MAC:[ \t]*([0-9a-f]{2}(?::[0-9a-f]{2}){5})[ \t]*\r?$"#),
+                  let match = regex.firstMatch(in:probe,range:NSRange(location:0,length:(probe as NSString).length)),
+                  let range = Range(match.range(at:1),in:probe) else { return nil }
+            return String(probe[range]).lowercased()
+        }
+        let probe = try readWithFallback(message:"正在检查设备…",presentation:MacFirmwareStage(code:"device")) { _ in
+            try run(command(["flash_id"]))
+        }
+        try verifyDevice(probe,phase:.probe)
         let size = try Self.flashSize(probe)
+        let originalMAC = probedMAC(probe)
         if let firmware, (try firmware.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) > size { throw FlashError.failed("固件超过设备存储容量，已停止。") }
-        // A standalone backup always reads the whole device. For a normal
-        // write, only the explicit per-operation choice enables this step.
-        // All preflight/identity checks above and write/verify gates below
-        // remain identical in both branches.
+        // A standalone backup always reads the whole device; normal writes
+        // back up only on explicit user selection. No backup result is exposed
+        // until esptool success (v4.9.1 stub checks the transfer MD5), complete
+        // capacity and the local SHA-256 sidecar are all confirmed.
         let backup: URL?
-        if firmware == nil || backupBefore {
-            func backupFailure(_ category: MacESPFlashDiagnostic.Category, output: String = "") {
+        if let directory, let operationDirectory {
+            let name = "backup-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).bin"
+            let final = directory.appendingPathComponent(name)
+            let finalSidecar = final.appendingPathExtension("sha256")
+            func backupFailure(_ category: MacESPFlashDiagnostic.Category, reason: MacESPFlashDiagnostic.Reason, output: String = "") {
                 let context = MacESPFlashDiagnostic.Context(.backup, baud: Int(baud), length: size)
                 diagnostic(MacESPFlashDiagnostic(context: context, category: category,
-                    progress: .parse(output, context: context)))
+                    progress: .parse(output, context: context), reason: reason))
             }
-            do { try FileManager.default.createDirectory(at: backupDirectory, withIntermediateDirectories: true) }
-            catch { backupFailure(.directory); throw error }
-            let target = backupDirectory.appendingPathComponent("backup-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).bin")
-            let output = try readWithFallback(["read_flash", "0", String(size), target.path], message: "正在备份，请保持连接…", presentation:MacFirmwareStage(code:"backup"))
-            guard (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize) == size else {
-                backupFailure(.length, output: output)
-                throw FlashError.failed("备份不完整，已停止，未写入新固件。")
+            backup = try readWithFallback(message:"正在备份，请保持连接…",presentation:MacFirmwareStage(code:"backup")) { retry in
+                if retry {
+                    // Reconfirm the same device and full capacity before
+                    // the lower-rate read. Unknown identity is not permission
+                    // to retry against whichever device occupies the port.
+                    guard let originalMAC else {
+                        identityFailure(.init(.probe,baud:Int(baud)),.identityUnavailable)
+                        throw FlashError.failed("无法重新确认原小屏身份，备份已停止。")
+                    }
+                    let current = try run(command(["flash_id"]))
+                    try verifyDevice(current,phase:.probe)
+                    guard probedMAC(current) == originalMAC else {
+                        identityFailure(.init(.probe,baud:Int(baud)),.identity)
+                        throw FlashError.failed("重新连接的小屏身份不一致，备份已停止。")
+                    }
+                    guard (try? Self.flashSize(current)) == size else {
+                        identityFailure(.init(.probe,baud:Int(baud)),.capacityChanged)
+                        throw FlashError.failed("重新连接的小屏容量不一致，备份已停止。")
+                    }
+                }
+                let attempt: URL
+                do { attempt = try Self.privateBackupDirectory(in:operationDirectory,name:"attempt-" + UUID().uuidString) }
+                catch { backupFailure(.directory,reason:.directory); throw error }
+                defer { try? manager.removeItem(at:attempt) }
+                let target = attempt.appendingPathComponent(name)
+                let sidecar = target.appendingPathExtension("sha256")
+                let output = try run(command(["read_flash", "0", String(size), target.path]))
+                let values = try? target.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+                guard values?.isRegularFile == true, values?.isSymbolicLink == false, values?.fileSize == size else {
+                    backupFailure(.length,reason:.incomplete,output:output)
+                    throw FlashError.failed("备份不完整，已停止，未写入新固件。")
+                }
+                do {
+                    let data = try Data(contentsOf:target)
+                    guard data.count == size else { throw FlashError.failed("备份大小变化，已停止。") }
+                    let digest = Self.hash(data)
+                    let evidence = Data((digest + "  " + name + "\n").utf8)
+                    try evidence.write(to:sidecar,options:.withoutOverwriting)
+                    guard try Data(contentsOf:sidecar) == evidence else { throw FlashError.failed("备份校验记录写入失败。") }
+                    try manager.setAttributes([.posixPermissions:0o600],ofItemAtPath:target.path)
+                    try manager.setAttributes([.posixPermissions:0o600],ofItemAtPath:sidecar.path)
+                    // Same local volume, no destination replacement. Publish
+                    // digest first and BIN last so a failed write never leaves
+                    // a BIN mistaken for a completed backup. Roll back only
+                    // the sidecar we moved successfully during this attempt.
+                    try manager.moveItem(at:sidecar,to:finalSidecar)
+                    do { try manager.moveItem(at:target,to:final) }
+                    catch { try? manager.removeItem(at:finalSidecar); throw error }
+                } catch { backupFailure(.hash,reason:.hash,output:output); throw error }
+                return final
             }
-            do {
-                let digest = try Self.hash(Data(contentsOf: target))
-                try (digest + "  " + target.lastPathComponent + "\n").write(to: target.appendingPathExtension("sha256"), atomically: true, encoding: .utf8)
-            } catch { backupFailure(.hash, output: output); throw error }
-            backup = target
-        } else {
-            backup = nil
-        }
+        } else { backup = nil }
         if let firmware {
             if expectedDevice != nil {
-                try verifyDevice(readWithFallback(["read_mac"], message: "正在重新确认小屏…", presentation:MacFirmwareStage(code:"recheck")))
+                let checked = try readWithFallback(message:"正在重新确认小屏…",presentation:MacFirmwareStage(code:"recheck")) { _ in try run(command(["read_mac"])) }
+                try verifyDevice(checked,phase:.recheck)
             }
             report("write","正在刷机，请勿拔线…")
             _ = try run(command(["write_flash", "0x0", firmware.path]))
@@ -270,12 +494,17 @@ final class MacFirmwareFlasher {
         process.executableURL = URL(fileURLWithPath: executable); process.arguments = arguments
         process.standardOutput = pipe; process.standardError = pipe
         let context = MacESPFlashDiagnostic.Context(arguments)
-        func failure(_ category: MacESPFlashDiagnostic.Category, output: Data = Data(), exit: Int32? = nil) {
-            guard let context else { return }
+        @discardableResult func failure(_ category: MacESPFlashDiagnostic.Category, output: Data = Data(), exit: Int32? = nil) -> MacESPFlashToolFailure? {
+            guard let context else { return nil }
+            let decoded = String(decoding: output, as: UTF8.self)
+            let progress = MacESPFlashDiagnostic.Progress.parse(decoded, context: context)
+            let reason = MacESPFlashDiagnostic.Reason.classify(category:category,output:decoded,exit:exit,progress:progress)
             let event = MacESPFlashDiagnostic(context: context, category: category, exit: exit,
-                progress: .parse(String(decoding: output, as: UTF8.self), context: context))
+                progress: progress, reason: reason)
             diagnostic(event)
             log(event.line)
+            guard [.probe,.backup,.recheck].contains(context.phase) else { return nil }
+            return MacESPFlashToolFailure(reason:reason)
         }
         do { try process.run() } catch { failure(.launch); throw error }
         let readState = NSLock()
@@ -313,9 +542,11 @@ final class MacFirmwareFlasher {
             if !arguments.contains("-p") { log(String(decoding: chunk, as: UTF8.self)) }
         }
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            readState.lock(); let category = stopCategory ?? .exit; readState.unlock()
-            failure(category, output: data, exit: terminationCode())
+        readState.lock(); let stopped = stopCategory; readState.unlock()
+        let espRead = context.map { [.probe,.backup,.recheck].contains($0.phase) } ?? false
+        guard process.terminationStatus == 0, !espRead || stopped == nil else {
+            let category = stopped ?? .exit
+            if let typed = failure(category, output: data, exit: terminationCode()) { throw typed }
             throw FlashError.failed("工具执行失败。请查看详细记录，检查网络、数据线、端口占用和设备型号后重试。")
         }
         return data

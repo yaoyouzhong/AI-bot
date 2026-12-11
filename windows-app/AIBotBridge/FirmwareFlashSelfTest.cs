@@ -60,7 +60,7 @@ internal static class FirmwareFlashSelfTest
                     var rate = args.Contains("--baud") ? args[Array.IndexOf(args, "--baud") + 1] : "";
                     if (rate.Length > 0) rates.Add(rate);
                     if (rate == "460800" && ((scenario == "fast-read-error" && command == "read_flash") || (scenario == "fast-id-error" && command == "flash_id")))
-                        throw new IOException("simulated fast connection failure");
+                        throw new EspToolFailure(EspFlashDiagnostics.Reason.stream_stopped, true, "simulated fast connection failure");
                     if (command == "flash_id") return Task.FromResult("Detected flash size: 1MB");
                     if (command == "read_flash")
                     {
@@ -80,7 +80,7 @@ internal static class FirmwareFlashSelfTest
                 if (scenario == "write-error") Check(!commands.Contains("verify_flash"), "failed write must not advance");
                 if (scenario == "success") Check(commands.SequenceEqual(new[] { "image_info", "flash_id", "read_flash", "write_flash", "verify_flash" }), "full sequence");
                 if (scenario == "success") Check(rates.All(rate => rate == "460800"), "normal flash uses fast rate");
-                if (scenario is "fast-read-error" or "fast-id-error") Check(rates[0] == "460800" && rates.TakeLast(2).All(rate => rate == "115200"), "read fallback retains working rate for write and verify");
+                if (scenario is "fast-read-error" or "fast-id-error") Check(rates[0] == "460800" && rates.TakeLast(2).All(rate => rate == "230400"), "read fallback retains working rate for write and verify");
             }
             Console.WriteLine("FIRMWARE_FLASH_SELF_TEST_OK zip validation; capacity; success; backup-only; backup failures; write/verify failures; cancellation");
         }

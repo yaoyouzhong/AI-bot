@@ -1045,6 +1045,8 @@
 "flash.access.log" = "刷机详细记录";
 "flash.backup" = "只备份设备";
 "flash.backup_before" = "刷机前备份";
+"flash.backup_directory_invalid" = "备份保存目录不可用，请选择可写入的本地目录。";
+"flash.backup_directory_title" = "选择备份保存目录";
 "flash.backup_ok" = "备份完成";
 "flash.backups" = "查看备份";
 "flash.browse" = "浏览…";
@@ -1105,6 +1107,7 @@
 "flash.stage.prepare" = "正在准备…";
 "flash.stage.recheck" = "正在重新确认小屏…";
 "flash.stage.retry" = "正在以兼容速度重试，{0}";
+"flash.stage.retry_rate" = "正在以 {0} bps 重试：{1}";
 "flash.stage.verify" = "即将完成，请保持连接…";
 "flash.stage.verify_backup" = "正在核验原固件备份…";
 "flash.stage.verify_tab5" = "正在核验写入内容…";
@@ -1115,8 +1118,11 @@
 "flash.start" = "开始刷机";
 "flash.timeout" = "下载工具超时，未写入新固件。请检查网络后重试。";
 "flash.title" = "AI-bot · 小屏刷机";
+"flash.write_confirming" = "刷机完成，正在确认连接…";
+"flash.write_connected" = "刷机完成，小屏已连接";
 "flash.write_reconnect" = "刷机完成，小屏正在重新连接";
 "flash.write_start_bridge" = "刷机完成，请启动桥接连接小屏";
+"flash.write_unconfirmed" = "刷机完成，连接待确认";
 "gallery.annual" = "年度版";
 "gallery.annual_index" = "（按年度索引显示）";
 "gallery.annual_selected" = "已选择年度版；从全量图库按年度索引选取作品。";

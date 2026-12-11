@@ -416,7 +416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
                 }
                 if self.flashSerialStopped { self.serial?.start(); self.tab5USB?.start(); self.flashSerialStopped = false }
                 self.deviceOperationBusy = false
-            })
+            }, connectionObservation: { [weak self] in self?.serial?.espVerifiedHandshake })
         }
         return flasher!
     }

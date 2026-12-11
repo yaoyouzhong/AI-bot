@@ -276,8 +276,12 @@ internal sealed class FirstInstallForm : Form
             }
             void Writing() { _writing = true; UpdateButtons(); }
             if (!tab5) {
+                var choice = EspBackupDirectoryChoice.Select(this,backupBefore);
+                if (!choice.Proceed || _operation.IsCancellationRequested) {
+                    StageUi(UiText.Message("install.cancelled")); return;
+                }
                 var (backup, _) = await FirmwareFlasher.RunUsbAsync(device, packagePath!, bridgeRunning: true, requireCurrentFirmware: false,
-                    text => Stage(text), RunToolAsync, Writing, _ => { }, _operation.Token, PresentFirmware, backupBefore: backupBefore);
+                    text => Stage(text), RunToolAsync, Writing, _ => { }, _operation.Token, PresentFirmware, backupBefore: backupBefore, backupDirectory: choice.Directory);
                 // The USB adapter keeps its identity on ESP8266 even when the COM number changes.
                 _selectedIdentity = device.Identity;
                 _installed = true;
@@ -314,7 +318,7 @@ internal sealed class FirstInstallForm : Form
                 _backup.Visible = !_installed || !_returnToAdd;
             }
             _writing = _busy = false; _operation?.Dispose(); _operation = null;
-            if (_backupBefore is not null) _backupBefore.Checked = false;
+            if (_backupBefore is not null && (_installed || !backupBefore)) _backupBefore.Checked = false;
             try { FirmwareFlasher.CleanupTemporaryDirectory(directory, "first-install-"); } catch (IOException) { }
             RefreshDevices(reselection: _installed);
         }

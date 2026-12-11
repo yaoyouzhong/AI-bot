@@ -13,6 +13,7 @@ internal static class EspBackupOptionUiSelfTest
     {
         Directory.CreateDirectory(directory);
         UiText.Initialize("zh-CN");
+        CheckBackupDirectorySelection();
         byte[] firmware = new byte[2048]; firmware[0] = 0xe9;
         byte[] package = UpdateSelfTest.Zip(new() { ["VERSION"] = "0.6.0"u8.ToArray(), ["firmware.bin"] = firmware });
         const string assetName = "AI-bot-0.6.0-firmware-materials.zip";
@@ -74,6 +75,43 @@ internal static class EspBackupOptionUiSelfTest
                         CheckBoxVisible(option, false); Save(flash, "flash-direct-" + language);
                         option.Checked = true; CheckBoxVisible(option, true); Save(flash, "flash-backup-" + language);
                     }
+                    foreach(var key in new[] {"flash.write_confirming","flash.write_connected","flash.write_unconfirmed","flash.backup_directory_title","flash.backup_directory_invalid"})
+                        Check(UiText.Get(key)!=key,"Missing flash result/backup directory localization: "+key);
+                    EspFlashUsbHandshake? observed = null;
+                    int observations = 0;
+                    using (var flash = new FirmwareFlashForm(preview: true,observeHandshake:() => { observations++; return observed; }))
+                    {
+                        ShowOffscreen(flash);
+                        void Expect(string key) {
+                            var status = Descendants(flash).OfType<Label>().Single(l=>l.Text == UiText.Get(key));
+                            Check(status.Visible && status.Width>=status.GetPreferredSize(Size.Empty).Width,"Missing/clipped result status "+key);
+                            Check(flash.LastSucceeded,"Connection confirmation must not turn verified write into a failure");
+                        }
+                        const string identity = @"USB\VID_1A86&PID_7523\FIXTURE";
+                        flash.PreviewVerifiedOperation(false,true,identity,100,200);
+                        Expect("flash.write_confirming"); Save(flash,"flash-confirming-"+language);
+                        observed = new(identity,99); flash.PreviewReconnectTick(300); Expect("flash.write_confirming");
+                        observed = new(identity,100); flash.PreviewReconnectTick(400); Expect("flash.write_confirming");
+                        observed = new(@"USB\VID_1A86&PID_7523\WRONG",401); flash.PreviewReconnectTick(500); Expect("flash.write_confirming");
+                        observed = new(identity,1000); flash.PreviewReconnectTick(501); Expect("flash.write_confirming");
+                        observed = null; flash.PreviewReconnectTick(200+EspFlashReconnectReceipt.WaitMilliseconds); Expect("flash.write_unconfirmed"); Save(flash,"flash-unconfirmed-"+language);
+                        observed = new(identity.ToLowerInvariant(),21_000);
+                        flash.PreviewReconnectTick(21_001); Expect("flash.write_connected"); Save(flash,"flash-connected-"+language);
+                        // Completion is a historical verified receipt, not a
+                        // persistent guarantee of today’s USB connection.
+                        observed = null; flash.PreviewReconnectTick(21_100); Expect("flash.write_connected");
+                        int priorObservations=observations;
+                        flash.PreviewVerifiedOperation(true,true,identity,21_200,21_300); Expect("flash.backup_ok");
+                        flash.PreviewReconnectTick(21_500); Check(observations==priorObservations,"Backup-only operation must not start write reconnection observer");
+                    }
+                    using (var standalone = new FirmwareFlashForm(preview: true))
+                    {
+                        ShowOffscreen(standalone);
+                        standalone.PreviewVerifiedOperation(false,true,"fixture",100,200);
+                        Check(standalone.LastSucceeded&&Descendants(standalone).OfType<Label>().Any(l=>l.Text==UiText.Get("flash.write_unconfirmed")),"No resident handshake observer may claim connection");
+                        standalone.PreviewVerifiedOperation(false,false,"fixture",100,200);
+                        Check(Descendants(standalone).OfType<Label>().Any(l=>l.Text==UiText.Get("flash.write_start_bridge")),"Standalone without bridge must keep start-bridge guidance");
+                    }
                     using (var install = new FirstInstallForm(HardwareKind.Esp8266, preview: true))
                     {
                         ShowOffscreen(install);
@@ -129,7 +167,7 @@ internal static class EspBackupOptionUiSelfTest
             status = "pass", languages = new[] { "zh-CN", "en" }, synthetic = true,
             handoffs = handoffs.Select(item => new { item.Id, item.Backup })
         }));
-        Console.WriteLine("ESP_BACKUP_OPTION_UI_OK isolated fixture; checked/direct handoffs and resets; zh/en snapshots; TAB5 absent");
+        Console.WriteLine("ESP_BACKUP_OPTION_UI_OK isolated fixture; checked/direct handoffs, local remembered directory/cancel/invalid/no prompt, verified-write reconnect receipts; zh/en snapshots; TAB5 absent");
 
         void Save(Form form, string name)
         {
@@ -138,6 +176,42 @@ internal static class EspBackupOptionUiSelfTest
             form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
             bitmap.Save(Path.Combine(directory, name + ".png"));
         }
+    }
+
+    private static void CheckBackupDirectorySelection()
+    {
+        Check(AppPaths.IsPublicSelfTest,"Directory selection test requires isolated profile");
+        int calls = 0;
+        var skipped = EspBackupDirectoryChoice.SelectWithPicker(false, _ => throw new InvalidOperationException("Unchecked backup opened folder picker"));
+        Check(skipped.Proceed && skipped.Directory is null,"Unchecked backup must skip picker and proceed");
+        var defaultChoice = FirmwareFlasher.BackupDirectory;
+        var cancel = EspBackupDirectoryChoice.SelectWithPicker(true, initial => {
+            calls++; Check(initial==defaultChoice,"First picker must use original directory"); return null;
+        });
+        Check(!cancel.Proceed && cancel.Directory is null && calls==1,"Canceled backup choice must not proceed");
+        var selectedDirectory=Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"esp-backup-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(selectedDirectory);
+        var sentinel=Path.Combine(selectedDirectory,"existing.txt");
+        File.WriteAllText(sentinel,"unchanged");
+        try {
+            var selected=EspBackupDirectoryChoice.SelectWithPicker(true,initial=>{
+                Check(initial==defaultChoice,"Canceled selection must not change preference");
+                return selectedDirectory;
+            });
+            Check(selected.Proceed&&selected.Directory==selectedDirectory,"Explicit local selection must become operation directory");
+            Check(EspBackupDirectoryChoice.CurrentDirectory()==selectedDirectory,"Remember explicit selection");
+            Check(Directory.GetFiles(selectedDirectory).SequenceEqual(new[]{sentinel})&&File.ReadAllText(sentinel)=="unchanged","Writability check must not leave a file or touch existing content");
+            var retry=EspBackupDirectoryChoice.SelectWithPicker(true,initial=>{
+                Check(initial==selectedDirectory,"Next picker must start with last explicit selection");return null;
+            });
+            Check(!retry.Proceed&&EspBackupDirectoryChoice.CurrentDirectory()==selectedDirectory,"Cancel must not reset remembered directory");
+            foreach(var bad in new[]{sentinel,Path.Combine(selectedDirectory,"does-not-exist")}) {
+                bool rejected=false;
+                try { _=EspBackupDirectoryChoice.SelectWithPicker(true,_=>bad); }
+                catch(IOException ex) { rejected=ex.Message==UiText.Get("flash.backup_directory_invalid"); }
+                Check(rejected&&EspBackupDirectoryChoice.CurrentDirectory()==selectedDirectory,"Invalid/unavailable directory must stop operation and retain preference");
+            }
+        } finally { Directory.Delete(selectedDirectory,true); }
     }
 
     private static void Check(bool condition, string reason) { if (!condition) throw new InvalidOperationException(reason); }

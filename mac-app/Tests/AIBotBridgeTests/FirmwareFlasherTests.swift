@@ -164,16 +164,18 @@ final class FirmwareFlasherTests: XCTestCase {
             "SECRET_TOKEN /private/fixture.bin\n393216 (9 %"
         let progress = Diagnostic.Progress.parse(output, context: context)
         let record = Diagnostic(context: context, category: .exit, exit: 2, progress: progress)
-        XCTAssertEqual(record.line, "ESP8266_FLASH_FAILURE phase=read_flash category=tool_exit exit=2 baud=115200 bytes=294912 percent=7")
+        XCTAssertEqual(record.line, "ESP8266_FLASH_FAILURE phase=read_flash category=tool_exit exit=2 baud=115200 bytes=294912 percent=7 reason=unknown message=Unclassified tool failure")
         XCTAssertNil(Diagnostic.Context(["--chip","esp32p4"] + Array(args.dropFirst(2))))
         XCTAssertNil(Diagnostic.Context(["--chip","esp8266","read_flash","--help"]))
+        var middleBaud = args; middleBaud[5] = "230400"
+        XCTAssertEqual(Diagnostic.Context(middleBaud)?.baud,230400)
         var unknownBaud = args; unknownBaud[5] = "921600"
         XCTAssertNil(Diagnostic.Context(unknownBaud))
         var unknownLength = args; unknownLength[8] = "999999999"
         let invalidContext = try XCTUnwrap(Diagnostic.Context(unknownLength))
         XCTAssertNil(Diagnostic.Progress.parse(output,context:invalidContext).bytes)
-        let unknown = Diagnostic(context:.init(.backup,baud: nil),category:.launch)
-        XCTAssertEqual(unknown.line,"ESP8266_FLASH_FAILURE phase=read_flash category=launch_failure exit=unknown baud=unknown bytes=unknown percent=unknown")
+        let unknown = Diagnostic(context:.init(.backup,baud: nil),category:.launch,reason:.launchFailure)
+        XCTAssertEqual(unknown.line,"ESP8266_FLASH_FAILURE phase=read_flash category=launch_failure exit=unknown baud=unknown bytes=unknown percent=unknown reason=process_start message=Tool launch failure")
 
         // Only a temporary fixture directory; no app logs or devices.
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -206,29 +208,31 @@ final class FirmwareFlasherTests: XCTestCase {
         // opens a port, creates a backup, runs esptool or touches app logs.
         let script = #"""
         #!/bin/sh
-        printf 'fixture raw path and secret\r294'
-        printf '912 (7 %%)\r'
+        printf 'fixture raw path and secret\r1159'
+        printf '168 (27 %%)\rA fatal error occurred: Packet content transfer stopped (received 512 bytes)\n'
         exit 2
         """#
         try Data(script.utf8).write(to:tool)
         try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:tool.path)
         var records:[Diagnostic] = []
         var displayed = ""
-        for baud in ["460800","115200"] {
+        for baud in ["460800","230400","115200"] {
             let args = ["--chip","esp8266","--port","/dev/cu.fixture","--baud",baud,
                         "read_flash","0","4194304","private-test-path"]
             XCTAssertThrowsError(try MacFirmwareFlasher.process(tool.path,args,
-                diagnostic:{records.append($0)},log:{displayed += $0}))
+                diagnostic:{records.append($0)},log:{displayed += $0})) {
+                XCTAssertEqual(($0 as? MacESPFlashToolFailure)?.reason,.packetStopped)
+            }
         }
-        XCTAssertEqual(records.map{$0.line},["460800","115200"].map{
-            "ESP8266_FLASH_FAILURE phase=read_flash category=tool_exit exit=2 baud=\($0) bytes=294912 percent=7"
+        XCTAssertEqual(records.map{$0.line},["460800","230400","115200"].map{
+            "ESP8266_FLASH_FAILURE phase=read_flash category=tool_exit exit=2 baud=\($0) bytes=1159168 percent=27 reason=packet_stopped message=Packet content transfer stopped"
         })
-        XCTAssertEqual(records.count,2)
+        XCTAssertEqual(records.count,3)
         for record in records {XCTAssertTrue(displayed.contains(record.line))}
         let tab5 = ["--chip","esp32p4","--port","/dev/cu.fixture","--baud","115200",
                     "read_flash","0","4194304","private-test-path"]
         XCTAssertThrowsError(try MacFirmwareFlasher.process(tool.path,tab5,diagnostic:{records.append($0)}))
-        XCTAssertEqual(records.count,2,"TAB5 failures must not reach the ESP8266 sink")
+        XCTAssertEqual(records.count,3,"TAB5 failures must not reach the ESP8266 sink")
     }
 
     func testESPBackupValidationDiagnosticsKeepFailureAndStopBeforeWrite() throws {
@@ -261,8 +265,159 @@ final class FirmwareFlasherTests: XCTestCase {
             let record = try XCTUnwrap(records.first)
             XCTAssertEqual(record.category,expected)
             let progress = kind == "length" ? "bytes=16 percent=0":"bytes=262144 percent=100"
-            XCTAssertEqual(record.line,"ESP8266_FLASH_FAILURE phase=read_flash category=\(expected.rawValue) exit=unknown baud=460800 "+progress)
+            let reason: Diagnostic.Reason = kind == "length" ? .incomplete : .hash
+            XCTAssertEqual(record.reason,reason)
+            XCTAssertEqual(record.line,"ESP8266_FLASH_FAILURE phase=read_flash category=\(expected.rawValue) exit=unknown baud=460800 "+progress+" reason=\(reason.rawValue) message=\(reason.message)")
         }
+    }
+
+    func testESPFailureReasonAllowlistStopsUnknownAndPrivateDetails() {
+        typealias Diagnostic = MacESPFlashDiagnostic
+        let sampleDigest = String(repeating:"A",count:32)
+        let progress = Diagnostic.Progress(bytes:1159168,percent:27)
+        let cases: [(String,Int32?,Diagnostic.Category,Diagnostic.Reason,Bool)] = [
+            ("A fatal error occurred: Serial data stream stopped: Possible serial noise or corruption.",2,.exit,.streamStopped,true),
+            ("A fatal error occurred: Invalid head of packet (0xFF): Possible serial noise or corruption.",2,.exit,.packetHeader,true),
+            ("A fatal error occurred: Invalid SLIP escape (0xdb, 0xC0)",2,.exit,.slipEscape,true),
+            ("A fatal error occurred: Corrupt data, expected 0x1000 bytes but received 0x80 bytes",2,.exit,.corruptData,true),
+            ("A fatal error occurred: Expected digest, got: DEADCAFE",2,.exit,.badDigest,true),
+            ("A fatal error occurred: Digest mismatch: expected "+sampleDigest+", got "+sampleDigest,2,.exit,.digestMismatch,true),
+            ("A fatal error occurred: No serial data received.",2,.exit,.noData,true),
+            ("A fatal error occurred: The chip stopped responding.",2,.exit,.chipStopped,true),
+            ("A fatal error occurred: Response doesn't match request",2,.exit,.responseMismatch,true),
+            ("A fatal error occurred: unknown SECRET /private/path",2,.exit,.unknown,false),
+            ("progress 27% and word Serial data stream stopped",2,.exit,.unknown,false),
+            ("A fatal error occurred: No serial data received.\nPermissionError: [Errno 13] Permission denied: '/private/path'",2,.exit,.permission,false),
+            ("A fatal error occurred: No serial data received.",1,.exit,.unknown,false),
+            ("OSError: [Errno 28] No space left on device: '/private/path'",1,.exit,.filesystem,false),
+            ("A serial exception error occurred: unspecified SECRET",1,.exit,.serialException,false),
+            ("partial progress",nil,.idle,.readIdle,true),
+            ("partial progress",nil,.deadline,.deadline,false),
+            ("A fatal error occurred: invalid operation",nil,.idle,.unknown,false)
+        ]
+        for (output,exit,category,expected,retry) in cases {
+            let reason = Diagnostic.Reason.classify(category:category,output:output,exit:exit,progress:progress)
+            XCTAssertEqual(reason,expected)
+            XCTAssertEqual(reason.canRetryRead,retry)
+            let d = Diagnostic(context:.init(.backup,baud:230400,length:4194304),category:category,
+                exit:exit,progress:progress,reason:reason)
+            XCTAssertFalse(d.line.contains("SECRET"));XCTAssertFalse(d.line.contains("/private/"))
+            XCTAssertFalse(d.line.contains(sampleDigest));XCTAssertFalse(d.line.contains("DEADCAFE"))
+        }
+        XCTAssertEqual(Diagnostic.Reason.classify(category:.idle,output:"",exit:nil,progress:.init()),.noProgressIdle)
+    }
+
+    func testESPClassifiedBackupRateLadderAndAttemptIsolation() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at:root,withIntermediateDirectories:true)
+        defer { try? fm.removeItem(at:root) }
+        let image=root.appendingPathComponent("fixture.bin")
+        try Data(repeating:0xe9,count:2048).write(to:image)
+        let payload=Data(repeating:0x8a,count:256*1024)
+        for name in ["middle","last","all-fail","unknown","disk","permission","cancel","swap","capacity-change","write-no-retry","old-collision"] {
+            let directory = root.appendingPathComponent(name)
+            try fm.createDirectory(at:directory,withIntermediateDirectories:true)
+            let sentinel=directory.appendingPathComponent("existing.bin")
+            try Data("existing user fixture".utf8).write(to:sentinel)
+            var reads:[String]=[],writes:[String]=[],verifies:[String]=[],paths:[URL]=[],probes:[String]=[],retryStages:[String]=[]
+            let flasher=MacFirmwareFlasher(run:{ args in
+                if args.contains("image_info") {return "OK"}
+                let baud=args[5]
+                if args.contains("flash_id") {
+                    probes.append(baud)
+                    let mac = name=="swap" && probes.count>1 ? "00:11:22:33:44:66" : "00:11:22:33:44:55"
+                    let size = name=="capacity-change" && probes.count>1 ? "512KB" : "256KB"
+                    return "Detected flash size: "+size+"\nMAC: "+mac
+                }
+                if args.contains("read_flash") {
+                    reads.append(baud)
+                    let target=URL(fileURLWithPath:try XCTUnwrap(args.last));paths.append(target)
+                    XCTAssertFalse(fm.fileExists(atPath:target.path),"New read must not use partial file")
+                    if name=="old-collision" {
+                        let final=directory.appendingPathComponent(target.lastPathComponent)
+                        try Data("existing collision".utf8).write(to:final.appendingPathExtension("sha256"))
+                        try payload.write(to:target);return "262144 (100 %)"
+                    }
+                    let successful = (name=="middle" && baud=="230400") || (name=="last" && baud=="115200") || name=="write-no-retry"
+                    if successful {
+                        try payload.write(to:target)
+                        return "262144 (100 %)"
+                    }
+                    try Data(repeating:0,count:1024).write(to:target)
+                    switch name {
+                    case "unknown": throw FlashError.failed("unknown fixture")
+                    case "disk": throw MacESPFlashToolFailure(reason:.filesystem)
+                    case "permission": throw MacESPFlashToolFailure(reason:.permission)
+                    case "cancel": throw CancellationError()
+                    default: throw MacESPFlashToolFailure(reason:.packetStopped)
+                    }
+                }
+                if args.contains("write_flash") {
+                    writes.append(baud)
+                    if name=="write-no-retry" {throw MacESPFlashToolFailure(reason:.streamStopped)}
+                }
+                if args.contains("verify_flash") {verifies.append(baud)}
+                return "OK"
+            },stage:{_ in},present:{ value in
+                if value.code == "retry_rate",let baud=value.arguments.first as? String {retryStages.append(baud)}
+            })
+            let action={try flasher.execute(port:"/dev/cu.fixture",firmware:image,backupDirectory:directory,backupBefore:true)}
+            let success = name=="middle" || name=="last"
+            if success {
+                let result=try XCTUnwrap(action())
+                XCTAssertEqual(try Data(contentsOf:result),payload)
+                XCTAssertEqual(try String(contentsOf:result.appendingPathExtension("sha256"),encoding:.utf8),
+                    MacFirmwareFlasher.hash(payload)+"  "+result.lastPathComponent+"\n")
+                XCTAssertEqual(writes,[reads.last!]);XCTAssertEqual(verifies,writes)
+            } else {
+                XCTAssertThrowsError(try action(),name)
+                XCTAssertTrue(verifies.isEmpty)
+                if name=="write-no-retry" {XCTAssertEqual(writes,["460800"])}
+                else {XCTAssertTrue(writes.isEmpty)}
+            }
+            switch name {
+            case "middle":
+                XCTAssertEqual(reads,["460800","230400"]);XCTAssertEqual(probes,reads);XCTAssertEqual(retryStages,["230400"])
+            case "last","all-fail":
+                XCTAssertEqual(reads,["460800","230400","115200"]);XCTAssertEqual(probes,reads);XCTAssertEqual(retryStages,["230400","115200"])
+            case "swap","capacity-change":
+                XCTAssertEqual(reads,["460800"]);XCTAssertEqual(probes,["460800","230400"])
+            default:
+                XCTAssertEqual(reads,["460800"]);XCTAssertTrue(retryStages.isEmpty)
+            }
+            XCTAssertEqual(Set(paths).count,reads.count)
+            for target in paths {
+                XCTAssertFalse(fm.fileExists(atPath:target.path))
+                XCTAssertFalse(fm.fileExists(atPath:target.deletingLastPathComponent().path))
+            }
+            XCTAssertEqual(try String(contentsOf:sentinel,encoding:.utf8),"existing user fixture")
+            let finalNames=try fm.contentsOfDirectory(atPath:directory.path)
+            XCTAssertFalse(finalNames.contains{$0.hasPrefix(".aibot-backup-")})
+            if name=="old-collision" {
+                XCTAssertEqual(finalNames.count,2)
+                let collision=try XCTUnwrap(finalNames.first{$0.hasSuffix(".sha256")})
+                XCTAssertEqual(try String(contentsOf:directory.appendingPathComponent(collision),encoding:.utf8),"existing collision")
+            } else if !success && name != "write-no-retry" {XCTAssertEqual(finalNames,["existing.bin"])}
+        }
+    }
+
+    func testESPBackupDirectoryValidationPrecedesDeviceCommands() throws {
+        let fm=FileManager.default
+        let root=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at:root,withIntermediateDirectories:true)
+        defer {try? fm.removeItem(at:root)}
+        let occupied=root.appendingPathComponent("user-file")
+        try Data("unrelated".utf8).write(to:occupied)
+        let image=root.appendingPathComponent("fixture.bin")
+        try Data(repeating:0xe9,count:2048).write(to:image)
+        var calls:[String]=[]
+        let flasher=MacFirmwareFlasher(run:{args in calls.append(args.joined(separator:" "));return "Detected flash size: 256KB"},
+            stage:{_ in})
+        XCTAssertThrowsError(try flasher.execute(port:"/dev/cu.fixture",firmware:image,backupDirectory:occupied,backupBefore:true))
+        XCTAssertThrowsError(try flasher.execute(port:"/dev/cu.fixture",firmware:nil,backupDirectory:URL(string:"https://example.invalid/folder")!))
+        XCTAssertTrue(calls.isEmpty,"Invalid destination must not reach any process")
+        XCTAssertEqual(try String(contentsOf:occupied,encoding:.utf8),"unrelated")
     }
 
     @MainActor func testOptionalBackupCheckboxBilingualLayout() throws {

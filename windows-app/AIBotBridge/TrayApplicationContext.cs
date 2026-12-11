@@ -413,7 +413,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "appearance": await ShowAppearanceAsync(d);break;
                 case "pet-gallery":
                     if(_petGallery is null||_petGallery.IsDisposed)_petGallery=DeviceWindow(d,new PetGalleryForm(mode=>Mode(mode)),UiText.Get("petgallery.assets"),"petgallery.assets");PresentPanel(panelKey,_petGallery);break;
-                case "flash": using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity),UiText.Get("tray.flash"),"tray.flash"))await ShowPanelAsync(panelKey,form);break;
+                case "flash": using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity,observeHandshake:_serial.ObserveFlashHandshake),UiText.Get("tray.flash"),"tray.flash"))await ShowPanelAsync(panelKey,form);break;
                 case "info": await ManageDeviceAsync(false);break;
                 case "reset": await ManageDeviceAsync(true);break;
                 case "fallback": await TestFallbackAsync();break;
@@ -604,7 +604,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 throw new InvalidOperationException(UiText.Get("tray.changed"));
             _deviceOperationBusy=true;
             try{string key="device:"+device.Id+":flash";if(_panels.Activate(key))throw new InvalidOperationException(UiText.Get("tray.close_upgrade"));using var form=DeviceWindow(device,new FirmwareFlashForm(preferredPort:_serial.PortName,preparedFirmware:prepared.File,bridgeRunning:true,expectedUsbIdentity:device.UsbIdentity,
-                startAutomatically:!UpdateService.IsLegacyEsp(target)&&target.Online&&_serial.PortName is not null&&device.UsbIdentity is not null,backupBefore:backupBefore),UiText.Get("tray.firmware_upgrade"),"tray.firmware_upgrade");await ShowPanelAsync(key,form);}
+                startAutomatically:!UpdateService.IsLegacyEsp(target)&&target.Online&&_serial.PortName is not null&&device.UsbIdentity is not null,backupBefore:backupBefore,observeHandshake:_serial.ObserveFlashHandshake),UiText.Get("tray.firmware_upgrade"),"tray.firmware_upgrade");await ShowPanelAsync(key,form);}
             finally{_deviceOperationBusy=false;}
         }
         return true;

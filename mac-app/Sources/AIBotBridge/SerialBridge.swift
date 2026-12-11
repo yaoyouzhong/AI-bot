@@ -130,6 +130,7 @@ final class SerialBridge {
         return (snapshot.port, snapshot.handshake?.deviceId, snapshot.handshake?.firmware)
     }
     var deviceHost: String? { connectionState.snapshot().host }
+    var espVerifiedHandshake: MacESPVerifiedHandshake? { connectionState.verifiedHandshake() }
 
     func start() {
         lock.lock()
@@ -549,13 +550,22 @@ final class MacSerialConnectionState {
     private let lock = NSLock()
     private var port: String?, host: String?
     private var handshake: SerialHandshake?
+    private var verifiedAt: TimeInterval?
     private var detail = "等待扫描"
     func snapshot() -> (port: String?, host: String?, detail: String, handshake: SerialHandshake?) {
         lock.lock(); defer { lock.unlock() }
         return (port, host, detail, handshake)
     }
+    /// Called only by the existing validated-pong path or disconnect path.
     func setConnection(port: String?, host: String?, handshake: SerialHandshake? = nil) {
-        lock.lock(); defer { lock.unlock() }; self.port = port; self.host = host; self.handshake = handshake
+        lock.lock(); defer { lock.unlock() }
+        self.port = port; self.host = host; self.handshake = handshake
+        verifiedAt = port != nil && handshake != nil ? ProcessInfo.processInfo.systemUptime : nil
+    }
+    func verifiedHandshake() -> MacESPVerifiedHandshake? {
+        lock.lock(); defer { lock.unlock() }
+        guard let port, let id = handshake?.deviceId, let verifiedAt else { return nil }
+        return .init(port: port, deviceId: id, verifiedAt: verifiedAt)
     }
     func setHost(_ host: String?) { lock.lock(); defer { lock.unlock() }; self.host = host }
     func setDetail(_ detail: String) { lock.lock(); defer { lock.unlock() }; self.detail = detail }

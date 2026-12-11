@@ -1045,6 +1045,8 @@
 "flash.access.log" = "Detailed firmware log";
 "flash.backup" = "Back up only";
 "flash.backup_before" = "Back up before flashing";
+"flash.backup_directory_invalid" = "Backup folder unavailable. Choose a writable local folder.";
+"flash.backup_directory_title" = "Choose backup folder";
 "flash.backup_ok" = "Backup complete";
 "flash.backups" = "View backups";
 "flash.browse" = "Browse…";
@@ -1105,6 +1107,7 @@
 "flash.stage.prepare" = "Preparing…";
 "flash.stage.recheck" = "Rechecking the display identity…";
 "flash.stage.retry" = "Retrying at a compatible speed: {0}";
+"flash.stage.retry_rate" = "Retrying at {0} bps: {1}";
 "flash.stage.verify" = "Verifying; keep the device connected…";
 "flash.stage.verify_backup" = "Verifying the original firmware backup…";
 "flash.stage.verify_tab5" = "Verifying the written contents…";
@@ -1115,8 +1118,11 @@
 "flash.start" = "Start writing";
 "flash.timeout" = "Tool download timed out. No new firmware was written. Check the network and retry.";
 "flash.title" = "AI-bot · Display firmware tool";
+"flash.write_confirming" = "Firmware verified. Checking device connection…";
+"flash.write_connected" = "Firmware verified. Display connected.";
 "flash.write_reconnect" = "Write complete. The display is reconnecting.";
 "flash.write_start_bridge" = "Write complete. Start the bridge to connect the display.";
+"flash.write_unconfirmed" = "Firmware verified. Connection unconfirmed.";
 "gallery.annual" = "Annual collection";
 "gallery.annual_index" = " (annual index)";
 "gallery.annual_selected" = "Annual collection selected. Full packages use their annual index.";

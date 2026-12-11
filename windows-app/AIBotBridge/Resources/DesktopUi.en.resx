@@ -3177,6 +3177,12 @@ Recent session requests (local diagnostics; excludes transfer time):
   <data xml:space="preserve" name="flash.backup_before">
     <value>Back up before flashing</value>
   </data>
+  <data xml:space="preserve" name="flash.backup_directory_invalid">
+    <value>Backup folder unavailable. Choose a writable local folder.</value>
+  </data>
+  <data xml:space="preserve" name="flash.backup_directory_title">
+    <value>Choose backup folder</value>
+  </data>
   <data xml:space="preserve" name="flash.backup_ok">
     <value>Backup complete</value>
   </data>
@@ -3357,6 +3363,9 @@ Recent session requests (local diagnostics; excludes transfer time):
   <data xml:space="preserve" name="flash.stage.retry">
     <value>Retrying at a compatible speed: {0}</value>
   </data>
+  <data xml:space="preserve" name="flash.stage.retry_rate">
+    <value>Retrying at {0} bps: {1}</value>
+  </data>
   <data xml:space="preserve" name="flash.stage.verify">
     <value>Verifying; keep the device connected…</value>
   </data>
@@ -3387,11 +3396,20 @@ Recent session requests (local diagnostics; excludes transfer time):
   <data xml:space="preserve" name="flash.title">
     <value>AI-bot · Display firmware tool</value>
   </data>
+  <data xml:space="preserve" name="flash.write_confirming">
+    <value>Firmware verified. Checking device connection…</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_connected">
+    <value>Firmware verified. Display connected.</value>
+  </data>
   <data xml:space="preserve" name="flash.write_reconnect">
     <value>Write complete. The display is reconnecting.</value>
   </data>
   <data xml:space="preserve" name="flash.write_start_bridge">
     <value>Write complete. Start the bridge to connect the display.</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_unconfirmed">
+    <value>Firmware verified. Connection unconfirmed.</value>
   </data>
   <data xml:space="preserve" name="gallery.annual">
     <value>Annual collection</value>

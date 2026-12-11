@@ -5,6 +5,39 @@ namespace AIBotBridge;
 // Fully synthetic, uses a temporary directory and injected runners only.
 internal static class EspFlashDiagnosticSelfTest
 {
+    // Pure acknowledgement policy fixture. No pipe or serial handle is opened.
+    internal static async Task CheckUsbRecoveryAsync(Action<bool, string> check)
+    {
+        foreach (var (ok, backupOnly, releaseFails, expectException, expectLog) in new[]
+        {
+            (true, false, true, false, true), (true, true, true, true, false),
+            (false, false, true, true, false), (false, true, true, true, false),
+            (true, false, false, false, false), (true, true, false, false, false),
+            (false, false, false, false, false)
+        })
+        {
+            int calls = 0;
+            var logged = new List<string>();
+            Exception? failure = null;
+            try
+            {
+                await FirmwareFlasher.FinishEspUsbRecoveryAsync(
+                    () => { ++calls; return releaseFails ? Task.FromException(new IOException("synthetic-sensitive-pipe")) : Task.CompletedTask; },
+                    ok, backupOnly, logged.Add);
+            }
+            catch (Exception e) { failure = e; }
+            check(calls == 1 && (expectException ? failure?.GetType() == typeof(IOException) : failure is null) &&
+                (logged.Count == 1) == expectLog &&
+                (!expectLog || (logged[0].Contains("尚未确认") && !logged[0].Contains("synthetic-sensitive"))),
+                $"USB restore ACK semantics: writeVerified={ok} backupOnly={backupOnly} ackFailed={releaseFails}");
+        }
+        await FirmwareFlasher.FinishEspUsbRecoveryAsync(null, true, false, _ => throw new InvalidOperationException("no lease must not log"));
+        check(true, "absent USB lease does not attempt recovery");
+        await FirmwareFlasher.FinishEspUsbRecoveryAsync(() => Task.FromException(new IOException("mock missing ACK")),
+            true, false, _ => throw new IOException("mock warning sink failure"));
+        check(true, "warning sink failure cannot undo already verified write");
+    }
+
     internal static async Task RunAsync(string? mockProcess = null)
     {
         var root = Path.Combine(Path.GetTempPath(), "aibot-esp-diagnostic-test-" + Guid.NewGuid().ToString("N"));
@@ -45,6 +78,44 @@ internal static class EspFlashDiagnosticSelfTest
             attempt.Failure(EspFlashDiagnostics.Category.process_start, null, root);
             Check(true, "unavailable log sink is best effort");
 
+            // Terminal classification is strict and never copies variable bytes
+            // or paths. Exit 2 alone is not evidence of a serial transient.
+            var middle = EspFlashDiagnostics.ForCommand(Command("230400"))!;
+            middle.Observe("1159168 (27 %)");
+            middle.Observe("A fatal error occurred: Packet content transfer stopped (received 123 bytes)");
+            Check(middle.FailureReason(EspFlashDiagnostics.Category.nonzero_exit, 2) == EspFlashDiagnostics.Reason.packet_stopped, "pinned terminal exit2 is classified");
+            Check(middle.FailureReason(EspFlashDiagnostics.Category.nonzero_exit, 7) == EspFlashDiagnostics.Reason.unknown, "non-FatalError exit cannot create retry");
+            middle.Failure(EspFlashDiagnostics.Category.nonzero_exit, 2, Log("middle"));
+            Check(Read("middle").Contains("baud=230400 bytes=1159168 percent=27 reason=packet_stopped detail=\"Packet content transfer stopped\"") &&
+                !Read("middle").Contains("123 bytes"), "middle baud and fixed error description; raw packet discarded");
+            var digest = EspFlashDiagnostics.ForCommand(Command("460800"))!;
+            digest.Observe("A fatal error occurred: Digest mismatch: expected AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, got BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+            digest.Failure(EspFlashDiagnostics.Category.nonzero_exit, 2, Log("digest"));
+            Check(Read("digest").Contains("reason=digest_mismatch") && !Read("digest").Contains("AAAAAAAA") && !Read("digest").Contains("BBBBBBBB"), "digest mismatch classified without retaining hash");
+            var unknown = EspFlashDiagnostics.ForCommand(Command("460800"))!;
+            unknown.Observe("A fatal error occurred: unidentified failure containing private pathname");
+            Check(unknown.FailureReason(EspFlashDiagnostics.Category.nonzero_exit, 2) == EspFlashDiagnostics.Reason.unknown, "unknown exit2 never retries");
+            var ambiguous = EspFlashDiagnostics.ForCommand(Command("460800"))!;
+            ambiguous.Observe("A fatal error occurred: The chip stopped responding.");
+            ambiguous.Observe("A fatal error occurred: another error");
+            Check(ambiguous.FailureReason(EspFlashDiagnostics.Category.nonzero_exit, 2) == EspFlashDiagnostics.Reason.unknown, "ambiguous terminal reasons never retry");
+            var disk = EspFlashDiagnostics.ForCommand(Command("460800"))!;
+            disk.Observe("OSError: [Errno 28] No space left on device: 'secret path'");
+            disk.Failure(EspFlashDiagnostics.Category.nonzero_exit, 1, Log("disk"));
+            Check(Read("disk").Contains("reason=disk_full") && !Read("disk").Contains("secret path"), "disk full fixed non-retry reason");
+            var access = EspFlashDiagnostics.ForCommand(Command("460800"))!;
+            access.Observe("A serial exception error occurred: could not open port secret identity");
+            access.Failure(EspFlashDiagnostics.Category.nonzero_exit, 1, Log("access"));
+            Check(Read("access").Contains("reason=serial_access") && !Read("access").Contains("secret identity"), "access failure classified without identity");
+            var idle = EspFlashDiagnostics.ForCommand(Command("230400"))!;
+            Check(idle.FailureReason(EspFlashDiagnostics.Category.idle_timeout, null) == EspFlashDiagnostics.Reason.read_idle_no_progress, "idle before confirmed progress cannot trigger retry");
+            idle.Observe("1159168 (27 %)");
+            Check(idle.FailureReason(EspFlashDiagnostics.Category.idle_timeout, null) == EspFlashDiagnostics.Reason.read_idle_after_progress, "idle after confirmed read progress classified");
+            var write = Command("460800"); write[6] = "write_flash";
+            var writeAttempt = EspFlashDiagnostics.ForCommand(write)!;
+            writeAttempt.Observe("A fatal error occurred: The chip stopped responding.");
+            Check(!writeAttempt.IsReadOnly, "write failure cannot become read fallback");
+
             var firmware = Path.Combine(root, "dummy.bin");
             File.WriteAllBytes(firmware, new byte[1024]);
             foreach (var scenario in new[] { "short", "hash" })
@@ -78,6 +149,7 @@ internal static class EspFlashDiagnosticSelfTest
                     !Read(scenario).Contains(root) && !Read(scenario).Contains("COM987654"), scenario + " validation persisted only fixed category");
             }
 
+            await CheckUsbRecoveryAsync(Check);
             if (mockProcess is not null)
             {
                 bool wrote = false;
@@ -103,10 +175,11 @@ internal static class EspFlashDiagnosticSelfTest
                 }
                 catch (Exception ex) { failure = ex; }
                 var entries = File.ReadAllLines(Log("fallback"));
-                Check(failure is IOException && attempts == 2 && !wrote && writes == 0, "two synthetic failed reads retain original fallback and write gate");
-                Check(entries.Length == 2 &&
-                    entries[0].Contains("phase=read_flash type=nonzero_exit exitCode=7 baud=460800 bytes=8192 percent=0") &&
-                    entries[1].Contains("phase=read_flash type=nonzero_exit exitCode=9 baud=115200 bytes=294912 percent=7"), "both failed rates persist ordered actual exit and progress");
+                Check(failure is IOException && attempts == 3 && !wrote && writes == 0, "three classified synthetic failed reads respect fallback and write gate");
+                Check(entries.Length == 3 &&
+                    entries[0].Contains("phase=read_flash type=nonzero_exit exitCode=2 baud=460800 bytes=1159168 percent=27 reason=packet_stopped") &&
+                    entries[1].Contains("phase=read_flash type=nonzero_exit exitCode=2 baud=230400 bytes=294912 percent=7 reason=packet_stopped") &&
+                    entries[2].Contains("phase=read_flash type=nonzero_exit exitCode=2 baud=115200 bytes=294912 percent=7 reason=packet_stopped"), "three failed rates persist ordered actual exit, progress and sanitized reason");
                 Check(entries.All(s => !s.Contains("synthetic-sensitive") && !s.Contains("COM987654") && !s.Contains(root)), "real mocked child output and argv not persisted");
 
                 try

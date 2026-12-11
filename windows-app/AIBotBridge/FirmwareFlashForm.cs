@@ -24,6 +24,9 @@ internal sealed class FirmwareFlashForm : Form
     private string _firmwarePath = "";
     private readonly bool _preview;
     private readonly bool _bridgeRunning;
+    private readonly Func<EspFlashUsbHandshake?>? _observeHandshake;
+    private EspFlashReconnectReceipt? _reconnectReceipt;
+    private EspFlashReconnectState? _reconnectState;
     private readonly Panel _details = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly LinkLabel _more = UiText.Localize(new LinkLabel() { Text = "", AutoSize = true, Anchor = AnchorStyles.Right, LinkBehavior = LinkBehavior.NeverUnderline, LinkColor = Color.FromArgb(86, 99, 111) },"flash.more");
     private bool _busy;
@@ -52,9 +55,9 @@ internal sealed class FirmwareFlashForm : Form
         };
     }
 
-    internal FirmwareFlashForm(bool preview = false, string? preferredPort = null, string? preparedFirmware = null, bool bridgeRunning = false, string? expectedUsbIdentity = null, bool startAutomatically = false, bool backupBefore = false)
+    internal FirmwareFlashForm(bool preview = false, string? preferredPort = null, string? preparedFirmware = null, bool bridgeRunning = false, string? expectedUsbIdentity = null, bool startAutomatically = false, bool backupBefore = false, Func<EspFlashUsbHandshake?>? observeHandshake = null)
     {
-        SuspendLayout();_preview = preview;_bridgeRunning=bridgeRunning;
+        SuspendLayout();_preview = preview;_bridgeRunning=bridgeRunning;_observeHandshake=observeHandshake;
         _selection = new FlashDeviceSelection(preferredPort,expectedUsbIdentity);
         UiText.SetText(this,"flash.title");
         using (var icon = typeof(FirmwareFlashForm).Assembly.GetManifestResourceStream("AIBotBridge.Assets.flash-icon.ico"))
@@ -112,12 +115,20 @@ internal sealed class FirmwareFlashForm : Form
         _refresh.Margin = _browse.Margin = Padding.Empty;
         _deviceDetails.ForeColor = Color.FromArgb(102, 114, 124); _deviceDetails.Margin = Padding.Empty;
         _details.Margin = new Padding(0, 10, 0, 0);
-        backups.Click += (_, _) => { Directory.CreateDirectory(FirmwareFlasher.BackupDirectory); Process.Start(new ProcessStartInfo(FirmwareFlasher.BackupDirectory) { UseShellExecute = true }); };
+        backups.Click += (_, _) => {
+            try {
+                string folder = FirmwareFlasher.NormalizeLocalBackupDirectory(EspBackupDirectoryChoice.CurrentDirectory());
+                Directory.CreateDirectory(folder);
+                Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException or System.ComponentModel.Win32Exception) {
+                UiText.SetText(_status,"flash.backup_directory_invalid");
+            }
+        };
         extra.Controls.Add(_backup); extra.Controls.Add(backups); detailLayout.Controls.Add(_deviceDetails); detailLayout.Controls.Add(extra); detailLayout.Controls.Add(_log);
         _details.Controls.Add(detailLayout); root.Controls.Add(_details); Controls.Add(root);ResumeLayout(true);
         _more.LinkClicked += (_, _) => { _details.Visible = !_details.Visible; UiText.SetText(_more,_details.Visible ? "flash.less" : "flash.more"); ResizeForDetails(); };
         _refresh.Click += async (_, _) => await RefreshDevicesAsync();
-        _deviceTimer.Tick += async (_, _) => await RefreshDevicesAsync();
+        _deviceTimer.Tick += async (_, _) => { RefreshReconnectReceipt(Environment.TickCount64); await RefreshDevicesAsync(); };
         FormClosed += (_, _) => _deviceTimer.Dispose();
         _browse.Click += (_, _) => {
             using var dialog = new OpenFileDialog { Title = UiText.Get("flash.pick_title"), Filter = UiText.Get("flash.pick_filter") };
@@ -225,32 +236,87 @@ internal sealed class FirmwareFlashForm : Form
         });
     }
 
+    private void RefreshReconnectReceipt(long now)
+    {
+        if (IsDisposed || _reconnectReceipt is not { } receipt) return;
+        var state = receipt.Observe(_observeHandshake?.Invoke(), now);
+        if (_reconnectState != state) {
+            _reconnectState = state;
+            UiText.SetText(_status,EspFlashReconnectReceipt.TextKey(state));
+            _status.ForeColor = state == EspFlashReconnectState.Connected ? Color.FromArgb(18, 116, 94) : Color.DimGray;
+        }
+        // A real matching pong certifies the completed operation. After the
+        // bounded wait use an honest "unconfirmed" receipt; the existing
+        // discovery timer may still observe a later natural reconnection.
+        if (state == EspFlashReconnectState.Connected) _reconnectReceipt = null;
+    }
+
+    private void CompleteVerifiedOperation(bool backupOnly, bool resumed, string identity, long writeStartedAt, long now)
+    {
+        _stageText = ""; _stagePresentation = null;
+        _reconnectReceipt = null; _reconnectState = null;
+        UiText.SetText(_status,backupOnly ? "flash.backup_ok" : resumed ? "flash.write_unconfirmed" : "flash.write_start_bridge");
+        _status.ForeColor = Color.FromArgb(18, 116, 94);
+        _progress.Visible = true; _progress.Style = ProgressBarStyle.Continuous; _progress.Value = 100;
+        LastSucceeded = true;
+        if (!backupOnly && resumed && _observeHandshake is not null) {
+            _reconnectReceipt = EspFlashReconnectReceipt.Begin(identity,writeStartedAt,now);
+            RefreshReconnectReceipt(now);
+        }
+    }
+
+    // Actual result label and refresh path for the existing isolated visual
+    // fixture. No discovery or hardware operation can start in preview mode.
+    internal void PreviewVerifiedOperation(bool backupOnly, bool resumed, string identity, long writeStartedAt, long now)
+    {
+        if (!_preview) throw new InvalidOperationException("Preview only");
+        CompleteVerifiedOperation(backupOnly,resumed,identity,writeStartedAt,now);
+    }
+
+    internal void PreviewReconnectTick(long now)
+    {
+        if (!_preview) throw new InvalidOperationException("Preview only");
+        RefreshReconnectReceipt(now);
+    }
+
     private async Task RunAsync(bool backupOnly)
     {
         if (_preview || _busy || _selection.Selected is not { } selected) return;
         bool backupBefore = _acceptance || _backupBefore.Checked;
-        _busy = true; _writing = false; _log.Clear(); _progress.Visible = true;
+        _busy = true; _writing = false; _log.Clear(); _progress.Visible = false;
+        _reconnectReceipt = null; _reconnectState = null; _status.ForeColor = Color.DimGray;
         LastSucceeded = false;
+        long writeStartedAt = long.MaxValue;
         using var cancellation = new CancellationTokenSource(); _cancelSource = cancellation;
         UpdateButtons();
         void Stage(string text) { _stagePresentation=null; _stageText = text; _lastProgressPercent = -1; UiText.SetRawText(_status,text); _status.ForeColor = Color.DimGray; _progress.Value = 0; _progress.Style = ProgressBarStyle.Marquee; Log(text); }
         try
         {
+            // The explicit acceptance runner keeps its existing private default
+            // path (no modal picker in the scripted acceptance). Every normal
+            // backup request uses the same native chooser, including updates.
+            var choice = _acceptance
+                ? (Proceed: true, Directory: (string?)FirmwareFlasher.BackupDirectory)
+                : EspBackupDirectoryChoice.Select(this, backupOnly || backupBefore);
+            if (!choice.Proceed || cancellation.IsCancellationRequested) {
+                UiText.SetText(_status,"flash.cancelled"); return;
+            }
+            _progress.Visible = true;
             var (backup, resumed) = await FirmwareFlasher.RunUsbAsync(selected, backupOnly ? null : _firmwarePath, _bridgeRunning, _acceptance,
                 Stage, (exe, args, token) => FirmwareFlasher.RunProcessAsync(exe, args, Log, token),
-                () => { _writing = true; UpdateButtons(); }, Log, cancellation.Token,stage=>{_stagePresentation=stage.Presentation;PresentStage();}, backupBefore: backupBefore);
-            UiText.SetText(_status,backupOnly ? "flash.backup_ok" : resumed ? "flash.write_reconnect" : "flash.write_start_bridge");
-            _status.ForeColor = Color.FromArgb(18, 116, 94);
+                () => { writeStartedAt = Environment.TickCount64; _writing = true; UpdateButtons(); }, Log, cancellation.Token,stage=>{_stagePresentation=stage.Presentation;PresentStage();}, backupBefore: backupBefore, backupDirectory: choice.Directory);
+            CompleteVerifiedOperation(backupOnly,resumed,selected.Identity,writeStartedAt,Environment.TickCount64);
             if (backup is not null) Log(UiText.Format("install.backup_path",backup));
-            _progress.Style = ProgressBarStyle.Continuous; _progress.Value = 100;
-            LastSucceeded = true;
         }
         catch (OperationCanceledException) { UiText.SetText(_status,cancellation.IsCancellationRequested ? "flash.cancelled" : "flash.timeout"); }
         catch (Exception ex) { UiText.SetText(_status,"flash.failure",ex.Message); Log(ex.Message); }
         finally
         {
             _busy = false; _writing = false; _cancelSource = null;
-            if (!_acceptance) _backupBefore.Checked = false;
+            // Keep the explicit backup choice on a canceled or failed
+            // backup-required operation; a retry cannot accidentally flash
+            // directly merely because folder selection was canceled.
+            if (!_acceptance && (LastSucceeded || !backupBefore)) _backupBefore.Checked = false;
             if (_progress.Style == ProgressBarStyle.Marquee) { _progress.Style = ProgressBarStyle.Continuous; _progress.Value = 0; }
             UpdateButtons();
             if (_acceptance && _evidencePath is not null)
