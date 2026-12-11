@@ -185,6 +185,24 @@ The master, GIF and optional ZIP have exact path/hash records in
 project retains the animation source sheet, generation prompts and conversion
 records for reproduction. Original vendor marks are not claimed as project artwork.
 
+## Original Starlight mascot / 原创星光萌宠
+
+The maintainer-approved Gemini small-screen layout B (2026-12-11) includes
+original AI-bot Starlight pixel art, not vendor character art or a service mark.
+The editable 56×56 palette and indexed grid in
+`esp8266/scripts/generate_starlight_pet.py` deterministically generate the
+two-frame firmware header `esp8266/src/StarlightPet.h` and the shared 112×112
+desktop mirror image `mac-app/Sources/AIBotBridge/Resources/StarlightPet.png`.
+Both bridges use that single generated image. The approved PNG's SHA-256 is
+`0a93dddfba3c8f1271b3c32bcae6e0cdc11c0eefdf563c866a07b483876674e7`; its exact path and digest are
+recorded in `licenses/materials.json` and the existing reviewed-pet-media guard.
+The original art is project MIT artwork; no additional vendor rights are claimed.
+Generation and byte verification require no external artwork or account data:
+
+```sh
+python esp8266/scripts/generate_starlight_pet.py --mirror-output mac-app/Sources/AIBotBridge/Resources/StarlightPet.png --check
+```
+
 ## Artwork collection expansion / 图库扩充 — 2026-10-08
 
 The first expansion batch reached 2,262 independent works (1,765 paintings / 497 calligraphy works), including 180 confirmed Chinese paintings and 16 newly complete Chinese painting albums. The batch adds 1,449 works using 1,668 originals. Per-work official records and per-image original hashes are retained; 1,583 new CMA image URLs were matched to official metadata. All 3,804 previous native image hashes remain unchanged. Complete albums, six-scroll calligraphy and four-season panel groups count once. Local source integration and annual/native-image checks passed; hardware installation is not asserted.

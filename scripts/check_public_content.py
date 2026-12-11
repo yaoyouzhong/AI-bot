@@ -208,6 +208,7 @@ REVIEWED_PET_MEDIA = frozenset({
     "docs/assets/pet/AI-bot-mascot.png",
     "docs/assets/pet/AI-bot-mascot.gif",
     "docs/assets/pet/AI-bot-pet.zip",
+    "mac-app/Sources/AIBotBridge/Resources/StarlightPet.png",
 })
 
 
@@ -407,6 +408,14 @@ def main():
         assert list(findings("docs/assets/pet/selected.apet", b"private runtime resource"))
         for media in REVIEWED_PET_MEDIA:
             assert not list(findings(media, (ROOT / media).read_bytes()))
+        # Approved original Starlight art: exact bytes at this path only.
+        starlight = "mac-app/Sources/AIBotBridge/Resources/StarlightPet.png"
+        starlight_bytes = (ROOT / starlight).read_bytes()
+        mismatched = starlight_bytes[:-1] + bytes([starlight_bytes[-1] ^ 1])
+        assert not list(findings(starlight, starlight_bytes))
+        assert ("unreviewed-binary-or-artwork", 0) in findings(starlight, mismatched)
+        assert ("unreviewed-binary-or-artwork", 0) in findings(
+            starlight.replace("StarlightPet.png", "StarlightPet-unreviewed.png"), starlight_bytes)
         assert list(findings("docs/assets/product-intro/AI-bot-product-intro.mp4", b"changed video"))
         for media in REVIEWED_PRODUCT_MEDIA:
             assert not list(findings(media, (ROOT / media).read_bytes()))
