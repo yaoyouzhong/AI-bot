@@ -2527,3 +2527,25 @@ index 0000000..15c9afa
 +    (ASSETS/'gemini.png').write_bytes(png_bytes)
 +    output.write_bytes(header_bytes)
 +print(f'GEMINI_MARK_OK raw={len(raw)} encoded={len(encoded)} source={SOURCE_SHA} normalized={NORMALIZED_SHA} header={sha256(header_bytes).hexdigest()}')
+diff --git a/firmware/CMakeLists.txt b/firmware/CMakeLists.txt
+index 4e7e2d3..ac14235 100644
+--- a/firmware/CMakeLists.txt
++++ b/firmware/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ cmake_minimum_required(VERSION 3.16)
+ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/WindowsNinjaResponseFiles.cmake")
+-set(PROJECT_VER "0.2.329-ui")
++set(PROJECT_VER "0.2.330-ui")
+ option(TAB5_LOCAL_ART "Build daily art support; collections are installed separately" ON)
+ if(TAB5_LOCAL_VERSION)
+     set(PROJECT_VER "${TAB5_LOCAL_VERSION}")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 28b0cb5..02c6975 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)

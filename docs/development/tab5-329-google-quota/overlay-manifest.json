@@ -8,7 +8,7 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc",
+    "sha256": "ed808cd2e9d3fd57ec5394913d663b3d682451152560cb8df838c6ca3b21021f",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
@@ -100,6 +100,16 @@
         "path": "scripts/generate-gemini-brand.py",
         "beforeSha256": null,
         "afterSha256": "7cf94eb34437fd5545be3bb2860d9c211160c0f78325d2923acd7eec8aade6e2"
+      },
+      {
+        "path": "firmware/CMakeLists.txt",
+        "beforeSha256": "6f1860a27c08e3b128ab4ccdaf90166b7339ae870802bf62b93d15758e29f41a",
+        "afterSha256": "fc8d08640058a15ffc1aa352e33b59cd44b85f92cdee709f069bf5d284e11406"
+      },
+      {
+        "path": "firmware/main/build_revision.h",
+        "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
+        "afterSha256": "e1bc4a3ac3114e5d3f24fccdb62015f55be88b04b6628ca88e72c4dedb1f40dd"
       }
     ]
   },
@@ -113,5 +123,11 @@
     "owner": "Google LLC",
     "rights": "Copyright/trademark retained; service identification only; not relicensed under project MIT. User-authorized candidate integration; vendor permission not independently verified. No endorsement or release authorization.",
     "generation": "36x36 ARGB8888, 34px optical fit, proportional Lanczos resize only, intact original colors; one descriptor shared by overview, picker and read-only session view."
+  },
+  "target": {
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R1",
+    "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
+    "previousCandidateCommit": "a0ea7686e4571e70d070af8a7942e73d0b5c28a7"
   }
 }

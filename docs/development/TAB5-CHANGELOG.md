@@ -2,7 +2,9 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
-## Unreleased — Google quota candidate
+## 0.2.330-ui - 2026-12-11
+
+Development candidate 330-R1, not yet released.
 
 - Model quota detail picker adds a bilingual Antigravity subscription group view. The overview model selector shows Codex, Claude and Gemini in the first row, with independent 5h and weekly bars for Claude (used) and Gemini (remaining) in the overview. Overview card titles use the same service brands, including Gemini (also cached), GLM, Qianfan and MiMo. Other providers keep their relative order; provider indices, mode defaults and automatic priority are unchanged; API-key project quota remains separate. Native hardware acceptance pending. Add the third logo-only Gemini session switch with read-only connection status and the official mark as an attributed compatibility identifier.
 

@@ -1,6 +1,6 @@
-# TAB5 Antigravity 额度候选 / Antigravity quota candidate
+# TAB5 0.2.330-ui R1 Antigravity 额度候选 / Antigravity quota candidate
 
-本覆盖层以 329-R3 **公开不变源码 ZIP** 为基线（SHA-256 `0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3`，已发布构建提交 `94806d46d81451b42e24813bbb221be94caf10a0`）。既有 11 个 `quotaDetails` 索引不变；在「模型额度」下拉末尾添加 `Antigravity`，索引 11；R5 增加 Google 总览模型；R6 调整选择网格；R7 校正列表标签为 `Gemini`，R8 统一总览设置与卡片的品牌名称（Gemini、GLM、千帆/Qianfan、MiMo），首排严格为 Codex、Claude、Gemini。R9 仅 Claude/Gemini 首页额度为独立 5h 与 Weekly 双窗显示，并按用户随后明确授权集成官方 Gemini 标识（不宣称 Google 已批准或背书），总览设置／卡片和会话状态切换共用标识。原总览选择、默认行为、自动优先级及数据口径保持。原 R7 默认关闭的仅本地 CLI/ACP 只读连接状态页现默认启用；不支持既有 App/IDE 会话、聊天或远程操作。此页读取可选 `quotas.antigravity`，不将订阅组映射到各已有供应商的使用量或余额字段。
+本覆盖层以 329-R3 **公开不变源码 ZIP** 为基线（SHA-256 `0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3`，已发布构建提交 `94806d46d81451b42e24813bbb221be94caf10a0`）。既有 11 个 `quotaDetails` 索引不变；在「模型额度」下拉末尾添加 `Antigravity`，索引 11；R5 增加 Google 总览模型；R6 调整选择网格；R7 校正列表标签为 `Gemini`，R8 统一总览设置与卡片的品牌名称（Gemini、GLM、千帆/Qianfan、MiMo），首排严格为 Codex、Claude、Gemini。R9 仅 Claude/Gemini 首页额度为独立 5h 与 Weekly 双窗显示，并按用户随后明确授权集成官方 Gemini 标识（不宣称 Google 已批准或背书），总览设置／卡片和会话状态切换共用标识。现行 Windows/Mac 联调候选将 R9 同一功能源码重新构建为 **0.2.330-ui / internal R1**；仅修改固件身份，不覆盖历史 329-R3。原总览选择、默认行为、自动优先级及数据口径保持。原 R7 默认关闭的仅本地 CLI/ACP 只读连接状态页现默认启用；不支持既有 App/IDE 会话、聊天或远程操作。此页读取可选 `quotas.antigravity`，不将订阅组映射到各已有供应商的使用量或余额字段。
 
 ## R4 额度详情设计约定 / R4 detail design
 
@@ -20,13 +20,13 @@ The detail picker keeps all old indices and gains a last entry. R5 adds the corr
 python docs/development/tab5-329-google-quota/replay.py /path/to/AI-bot-tab5-0.2.329-ui-source.zip /new/isolated/google-tab5
 ```
 
-该脚本先核对 ZIP 摘要、CRC、全部 1159 项清单与文件，再验证覆盖层 SHA-256、`git apply --check` 并应用，最后复验 1168 项源包成员/新增文件（含此次图标原始与归一化 PNG 的 Git 二进制差分）。`overlay-manifest.json` 列出每个改动文件的原/新摘要。除清单列出的 18 份额度/总览、只读会话状态、预览验证与 Gemini 标识来源／生成覆盖文件外，归档成员不变。语言文本使用既有字体及语言切换机制；指针和缓存状态保存在既有 UI 工作区 PSRAM，详情首次进入才创建卡片；总览追加选择的指针也移至 PSRAM，未扩展静态内部 SRAM。公开版本、内部基线标记、分区、SDK/依赖锁和配置均未重编号或修改；验收以摘要而非版本名称判定，不允许将此开发镜像误作原有 R3 发布镜像。
+该脚本先核对 ZIP 摘要、CRC、全部 1159 项清单与文件，再验证覆盖层 SHA-256、`git apply --check` 并应用，最后复验 1168 项源包成员/新增文件（含此次图标原始与归一化 PNG 的 Git 二进制差分）。`overlay-manifest.json` 列出每个改动文件的原/新摘要。除 R9 清单列出的 18 份额度/总览、只读会话状态、预览验证与 Gemini 标识来源／生成覆盖文件以及两份 330-R1 身份文件（共 20 份）外，归档成员不变。语言文本使用既有字体及语言切换机制；指针和缓存状态保存在既有 UI 工作区 PSRAM，详情首次进入才创建卡片；总览追加选择的指针也移至 PSRAM，未扩展静态内部 SRAM。现行候选公开版本设为 0.2.330-ui、内部标记 R1；历史公开 ZIP 仍固定 329-R3。分区、SDK/依赖锁和配置均未修改；验收以真实嵌入式身份及摘要判定，不允许将此开发镜像误作原有 R3 发布镜像。
 
 ## 离线入口与端侧交接 / Offline and native handoff
 
 重放完成后 `source/` 是独立候选。仅使用已安装的固定 ESP-IDF 5.4.2、NimBLE 与 `dependencies.lock` 中依赖；缺任一工具或材料时记录待验，不安装。按归档流程应用已知 SDK/managed-component 补丁。勿登录 Google，勿连接或操作真机。
 
-- Windows：在重放后的源码目录分别设置 `$env:TAB5_GOOGLE_QUOTA_ONLY='1'` 或 `$env:TAB5_GOOGLE_OVERVIEW_ONLY='1'`（勿同时设置），从 `firmware/main/tab5_ui_outline.zlib` 用 Python 标准库 zlib 解压至隔离路径并设置 `$env:TAB5_VECTOR_FONT_RAW` 为该文件的绝对路径，然后运行现有 `scripts/preview-ui.ps1 -OutputDirectory <isolated-output>`；固件构建入口 `scripts/build.ps1 -LocalArt -LocalVersion 0.2.329-ui`，**不要使用 `-Flash`**。记录日志、应用 SHA-256、实际容量和两库 SRAM 检查。
+- Windows：在重放后的源码目录分别设置 `$env:TAB5_GOOGLE_QUOTA_ONLY='1'` 或 `$env:TAB5_GOOGLE_OVERVIEW_ONLY='1'`（勿同时设置），从 `firmware/main/tab5_ui_outline.zlib` 用 Python 标准库 zlib 解压至隔离路径并设置 `$env:TAB5_VECTOR_FONT_RAW` 为该文件的绝对路径，然后运行现有 `scripts/preview-ui.ps1 -OutputDirectory <isolated-output>`；固件构建入口 `scripts/build.ps1 -LocalArt -LocalVersion 0.2.330-ui`，**不要使用 `-Flash`**。记录日志、应用 SHA-256、实际容量和两库 SRAM 检查。
 - macOS/Linux：提供已安装并按锁定源树打补丁的 LVGL 9.2.2 和 SDK；使用本目录 `host-preview` CMake 包装真实源码渲染器（Linux 已通过；macOS 待系统验证）。
 
 ```sh
@@ -131,10 +131,20 @@ In R7, the asset-free source extension was approval-gated and **disabled by defa
 
 R7 已私有合成验证、默认关闭的三图标只读连接状态页，本候选默认启用（可显式使用 `TAB5_GEMINI_SESSION_ENABLED=0` 编译关闭此页；不影响总览服务标识）。实际已有 Codex/Claude 可用时，以三个纯图标切换，原 342×64 区及旧边框、草稿、编辑器、选择逻辑保留。Gemini 仍仅主动选择，绝不自动取代旧会话；只接收已认证快照的 `owned_cli_acp` 固定状态九态，未知／断链／超 6 秒不显示连接成功；仅 CLI/ACP 握手，不等于模型运行，既有 App/IDE 会话与消息不支持。无新增 RPC、自动执行、远程读取、批准或发送控制。未知页指引在电脑 Antigravity 窗口检查状态共享。
 
-### R9 当前云端合成验收 / Current R9 offline validation
+### R9 历史功能云端合成验收 / Prior R9 functional offline validation
 
 - **通过**：基于确切 R8 提交 `adf8ba2bfd386d12aae3299a778feee68dd37a66`，R9 覆盖层 SHA-256 `160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc`；精确源 ZIP 的 1159 基线成员及 1168 后像（含图标原始与生成文件）验证和离线再生成 `--check` 通过。
 - **通过**：`TAB5_GOOGLE_OVERVIEW_ONLY=1` 真实 1280×720 LVGL 预览、触控和双语 12 项网格；三卡中 Claude 两条已用、Gemini 两条剩余百分比进度、明确窗口标签；独立 5h/周值、零、未知、计数（含最大数值无轨道且可读）、停用、矛盾、缓存及显式错误周期；两标题保留缓存及真实 mark，无重叠；点击两张卡进入各自原有详情。Codex 周剩余原有分割条和其他卡布局保留，GLM/Qianfan/MiMo 双语 PNG 与 R8 逐字节相同。原 NVS/自动优先级/三选限制与失败回滚保持；未变更额度详情与协议或其他供应商数据。
 - **通过**：`TAB5_GEMINI_SESSION_ONLY=1` 实际三纯图标触控（共享 Gemini 36×36 标识），中英连接、未知、失效、明确断开，6000/6001ms 临界，旧两客户端未发草稿和版本保留，远程读写/语音调用数不增加。严格状态解析随此测试通过。`TAB5_WORKSPACE_BRAND_TABS_ONLY=1` 验证当前默认启用条件下原 0/1/2 客户端的图标、触控、密集／溢出布局和原列表位置。未改动独立详情渲染/存储/语言资源测试的证据沿用。
 - **通过**：当前 Linux ESP-IDF 开发镜像 `6,817,712` B（R8 +16,096 B），OTA 余量 `391,248` B > 65,536 B；两库静态 SRAM 起点仍为 `0x4ff2b050` / `0x4ff59710`（高库余 32 B），画图、图库栈与 flash-safe ELF 门禁通过。应用 SHA-256 `7e2f53e82b342d76cb0086473232c14d78e18d0549392b029d160e0cf8f14553`。
-- 当前机器可读 `acceptance.json` 绑定实际预览、来源、重放及构建摘要；本地 R9 总览截图 `/workspace/scratch/google-tab5/r9-rendered/`、会话截图 `/workspace/scratch/google-tab5/r9-session-rendered/`，均仅候选合成证据，不是正式发行包。无真实 CLI、账号、付费、原生 Windows/Mac 设备验证、安装、刷机或发布。之前独立私有评审的截图／镜像不作为当前候选发行资产。
+- R9 提交中的机器可读 `acceptance.json` 绑定实际预览、来源、重放及构建摘要；本地 R9 总览截图 `/workspace/scratch/google-tab5/r9-rendered/`、会话截图 `/workspace/scratch/google-tab5/r9-session-rendered/`，均仅候选合成证据，不是正式发行包。无真实 CLI、账号、付费、原生 Windows/Mac 设备验证、安装、刷机或发布。之前独立私有评审的截图／镜像不作为当前候选发行资产。
+
+
+### 0.2.330-ui R1 当前联调候选：身份专用重编 / Current 330-R1 identity rebuild
+
+基于精确 R9 `a0ea7686e4571e70d070af8a7942e73d0b5c28a7` 的功能源码，用户要求 Windows/Mac 联调新版本身份。仅变更 `firmware/CMakeLists.txt` 的 PROJECT_VER 为 `0.2.330-ui`、`firmware/main/build_revision.h` 内部标记为 `R1`；使用同一固定 SDK、NimBLE、依赖锁、分区、配置，实际重编而非改名。所有 R9 功能和测试源字节不变、成功预览与功能回归证据沿用。
+
+- **通过**：真实 ESP-IDF 镜像 app descriptor 公开版本 `0.2.330-ui`、project_name `aibot_tab5`、唯一 NUL 终止的 `AIBOT_INTERNAL_REVISION=R1`（偏移 696736）、无旧 R3 标记；esptool ESP32-P4 镜像校验与 validation hash 均有效，嵌入 ELF SHA-256 与实物一致。应用 SHA-256 `d5f071c8078b77512efdc0c914d805f818bc71812c02e73e3a00b2956bfef19b`，ELF SHA-256 `d624bb2f6f6654f8eb518b4a7ef7177631c7daa5baf0591f3e3eb301d5df0e43`。
+- **通过**：实际 `6,817,712` B，较 R9 大小不变；OTA 余 `391,248` B，SRAM 低/高 `0x4ff2b050` / `0x4ff59710`（高库余 32 B），画图、图库栈、flash-safe ELF 门禁全部通过。
+- **通过**：新覆盖层 SHA-256 `ed808cd2e9d3fd57ec5394913d663b3d682451152560cb8df838c6ca3b21021f`，20 份覆盖项；329-R3 公开 ZIP 原始基准 1159 项，精确重放后像 1168 项。机器回执 `acceptance.json` 绑定新镜像和真实身份及沿用的 R9 功能验收；旧 329-R3 身份的 R9 app 不再是本次交付文件。
+- 仅联调开发候选。不覆盖历史公开源码、二进制或版本；未执行安装、刷机、真实账号验证或正式发布。
