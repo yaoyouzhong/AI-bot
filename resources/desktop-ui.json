@@ -3383,8 +3383,8 @@
       "en": "API Key, Access Key or local service token"
     },
     "accounts.local_note": {
-      "zh-CN": "Codex／Claude 沿用本机授权；Gemini 读取官方 CLI 订阅额度；其他模型使用官方来源。",
-      "en": "Codex/Claude: local authorization. Gemini: official CLI subscription quota. Other models: official sources."
+      "zh-CN": "Claude／Codex 沿用本机授权；国产模型使用官方来源。",
+      "en": "Claude/Codex use this computer’s authorization. Other models use official sources."
     },
     "accounts.api_settings": {
       "zh-CN": "接口设置",

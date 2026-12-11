@@ -54,7 +54,7 @@
 "accounts.kimi_port" = "Kimi 本地服务端口";
 "accounts.kimi_port_mac" = "Kimi 本地端口";
 "accounts.last_success" = "最近成功：{0}{1}";
-"accounts.local_note" = "Codex／Claude 沿用本机授权；Gemini 读取官方 CLI 订阅额度；其他模型使用官方来源。";
+"accounts.local_note" = "Claude／Codex 沿用本机授权；国产模型使用官方来源。";
 "accounts.mimo_api_note" = "官方 API 直接读取个人 Token Plan 额度，无需网页登录。";
 "accounts.mimo_configure" = "请配置个人 Token Plan 的 tp- Key，或刷新已保存的 Key。";
 "accounts.mimo_key" = "个人 Token Plan 的 tp- Key";

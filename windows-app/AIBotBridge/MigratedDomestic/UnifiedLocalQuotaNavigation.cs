@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace AIBotBridge.MigratedDomestic;
 
 sealed partial class DomesticQuotaAuthForm
@@ -8,15 +6,11 @@ sealed partial class DomesticQuotaAuthForm
     // Do not put local providers into the domestic catalog, whose IDs drive
     // browser and API jobs. The view consumes existing quota snapshots only.
     private FlowLayoutPanel? _localQuotaNavigation;
-    private Control? _domesticQuotaContent;
-    private AntigravityQuotaPanel? _googleDetails;
     private readonly Dictionary<string,(Control Group,Label Status,Label Values)> _localQuotaRows=new();
     private readonly Dictionary<string,ProviderConfigurationStatus> _localQuotaStates=new();
     private IReadOnlyDictionary<string,ProviderConfigurationStatus> _lastObservedLocalStates=new Dictionary<string,ProviderConfigurationStatus>();
     private System.Windows.Forms.Timer? _localQuotaTimer;
-    private Button? _googleDetailsButton;
-    private bool _googleDetailsOpen;
-    private static readonly string[] LocalQuotaIds=["codex","claude","antigravity"];
+    private static readonly string[] LocalQuotaIds=["codex","claude"];
 
     private void InitializeLocalQuotaNavigation()
     {
@@ -34,21 +28,8 @@ sealed partial class DomesticQuotaAuthForm
                 group.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 group.Controls.Add(c,0,row);
             }
-            if(id=="antigravity"){
-                var button=_googleDetailsButton=new Button{
-                    Name="local-subscription-quota-antigravity",Text="Gemini",
-                    AutoSize=true,Dock=DockStyle.Fill,Margin=new Padding(0,4,0,2),TabStop=true,
-                    MinimumSize=new Size(0,30),TextAlign=ContentAlignment.MiddleLeft
-                };
-                SettingsWindow.StyleButton(button);
-                button.AccessibleDescription=UiText.Get("antigravity_quota.card_note");
-                UiText.Bind(button,b=>b.AccessibleDescription=UiText.Get("antigravity_quota.card_note"),"quota-description");
-                button.Click+=(_,_)=>OpenGoogleDetails();
-                Add(button);
-            }else{
-                Add(new Label{Text=id=="codex"?"Codex":"Claude",AutoSize=true,Dock=DockStyle.Fill,
-                    Font=new Font(Font.FontFamily,9.5f,FontStyle.Bold),ForeColor=SettingsWindow.Ink,Margin=new Padding(0,3,0,1)});
-            }
+            Add(new Label{Text=id=="codex"?"Codex":"Claude",AutoSize=true,Dock=DockStyle.Fill,
+                Font=new Font(Font.FontFamily,9.5f,FontStyle.Bold),ForeColor=SettingsWindow.Ink,Margin=new Padding(0,3,0,1)});
             var state=new Label{Name="local-quota-configuration-"+id,AutoSize=true,Dock=DockStyle.Fill,Margin=new Padding(0,0,0,1),ForeColor=SettingsWindow.Muted};
             var values=new Label{Name="local-quota-values-"+id,AutoSize=true,Dock=DockStyle.Fill,Margin=new Padding(0,0,0,8),ForeColor=SettingsWindow.Ink};
             _localQuotaRows[id]=(group,state,values);
@@ -85,11 +66,6 @@ sealed partial class DomesticQuotaAuthForm
         Disposed+=(_,_)=>_localQuotaTimer.Dispose();
         UiText.Bind(this,f=>f.PresentLocalQuotaSummary(),"local-subscription-quota-language");
     }
-    private void InitializeGoogleDetails(){
-        if(_service.LocalSubscriptionQuotas is not {} local)return;
-        _googleDetails=new AntigravityQuotaPanel(()=>local.Capture()?.Antigravity,local.RefreshGoogle,local.GoogleSelected,local.Diagnostic){Visible=false};
-        Controls.Add(_googleDetails);
-    }
     private void RefreshLocalQuotaConfiguration(){
         if(_service.LocalSubscriptionQuotas is not {} local||_localQuotaNavigation is null)return;
         // Explicitly opening the account window can inspect the same local
@@ -115,46 +91,18 @@ sealed partial class DomesticQuotaAuthForm
             row.Status.Text=UiText.Get(ProviderConfigurationPresentation.TextKey(state));
             row.Status.ForeColor=state==ProviderConfigurationStatus.ConfiguredUnavailable?Color.FromArgb(120,53,15):
                 ProviderConfigurationPresentation.IsConfigured(state)?Color.FromArgb(20,83,45):SettingsWindow.Muted;
-            var main=id=="codex"?quota?.Codex:id=="claude"?quota?.Claude:null;
-            var google=id=="antigravity"?quota?.Antigravity:null;
-            var values=id=="antigravity"?LocalSubscriptionQuotaPresentation.GeminiRemaining(google,UiText.Get("antigravity_quota.unreported")):
-                LocalSubscriptionQuotaPresentation.MainUsed(main);
-            string receipt=id=="antigravity"?UiText.Get("antigravity_quota.remaining"):UiText.Get("history.used");
-            string collectionState=id=="antigravity"
-                ? !local.GoogleSelected()?" · "+UiText.Get("service_status.data_disabled")
-                    : google is null?" · "+UiText.Get("service_status.data_empty")
-                    : google.Status!="ok"?" · "+UiText.Get("antigravity_quota.unreported"):""
-                : main is null?" · "+UiText.Get("service_status.data_empty"):"";
-            row.Values.Text=receipt+" · "+windows(values)+collectionState+((main?.Stale==true||google?.UpdatedAt is not null&&(google.Stale||!local.GoogleSelected()))?UiText.Get("accounts.stale"):"");
+            var main=id=="codex"?quota?.Codex:quota?.Claude;
+            var values=LocalSubscriptionQuotaPresentation.MainUsed(main);
+            string receipt=UiText.Get("history.used");
+            string collectionState=main is null?" · "+UiText.Get("service_status.data_empty"):"";
+            row.Values.Text=receipt+" · "+windows(values)+collectionState+(main?.Stale==true?UiText.Get("accounts.stale"):"");
         }
         var order=ProviderConfigurationPresentation.OrderedIds(LocalQuotaIds,_localQuotaStates).ToArray();
         if(order.Select((id,i)=>_localQuotaNavigation.Controls.GetChildIndex(_localQuotaRows[id].Group)==i).All(equal=>equal))return;
-        bool focused=_googleDetailsButton?.Focused==true;
         _localQuotaNavigation.SuspendLayout();
         try{for(int i=0;i<order.Length;i++){
             var group=_localQuotaRows[order[i]].Group;
             if(_localQuotaNavigation.Controls.GetChildIndex(group)!=i)_localQuotaNavigation.Controls.SetChildIndex(group,i);
         }}finally{_localQuotaNavigation.ResumeLayout(true);}
-        if(focused&&_googleDetailsButton is {} button&&button.CanFocus&&!button.Focused)button.Focus();
-    }
-    private void OpenGoogleDetails(){
-        if(_googleDetails is null||_domesticQuotaContent is null||_backgroundRefresh||IsDisposed)return;
-        if(_googleDetailsOpen)return;
-        _googleDetailsOpen=true;
-        // Explicit view switch only. Cancel unfinished page callbacks; neither
-        // the detail link nor its timer navigates/authorizes a browser.
-        _navigationGeneration++;
-        try{_web.CoreWebView2?.Stop();}catch(Exception ex) when(ex is InvalidOperationException or COMException){}
-        _domesticQuotaContent.Visible=false;
-        foreach(var card in _providerCards.Values)card.BackColor=Color.White;
-        _googleDetails.Visible=true;_googleDetails.Present(force:true);
-        if(_googleDetailsButton is {} b)b.BackColor=Color.FromArgb(224,242,254);
-    }
-    private void CloseGoogleDetails(){
-        if(!_googleDetailsOpen)return;
-        _googleDetailsOpen=false;
-        if(_googleDetails is {} details)details.Visible=false;
-        if(_domesticQuotaContent is {} content)content.Visible=true;
-        if(_googleDetailsButton is {} b)b.BackColor=Color.White;
     }
 }

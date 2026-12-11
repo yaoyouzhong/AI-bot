@@ -2,15 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-## 0.6.49 - 2026-12-11
+## 0.6.50 - 2026-12-11
 
 ### Windows and Mac
 
 - Add Antigravity subscription quota details from the official CLI, with distinct 5H and weekly model-group allowance values. Gemini API key project quotas remain separate from subscription values.
 - Make model quota collection follow the selected providers for enabled devices, prioritizing configured providers in the bilingual picker. Preserve explicit selections, settings and unavailable/unknown distinctions.
-- Add local review of explicitly selected Antigravity CLI/ACP session histories. A paired TAB5 can read the approved ordinary-text snapshots over direct Wi-Fi, including multiple conversations, turn navigation, paging and authorization revocation. Existing App/IDE conversations, remote sending and tool or permission operations are not supported.
+- Retain the TAB5 read-only Gemini conversation layout for explicitly reviewed, authorized content. The bridge has no separate Gemini account or conversation entry; without a specifically authorized conversation, the device shows no conversation. No private history access, sending or execution.
 - Send compatible Antigravity quota values to TAB5 and ESP8266. Keep existing providers, device display settings and prior controls.
-- Consolidate the Gemini subscription quota into Models and Quotas; show local configuration and read-only collection diagnostics without a separate quota window.
+- Treat Gemini like the other local subscription providers: keep the shared device quota selection and device display, with no Gemini-specific account or tray menu.
 - On Windows, bound the version, login and usage stages independently. Keep stale and unknown values distinguishable; real provider stability is still subject to native acceptance.
 - Make the whole-device ESP8266 backup optional (off by default). When selected, require a valid backup before writing. Keep device verification and write checks; record bounded, non-sensitive local failure diagnostics.
 

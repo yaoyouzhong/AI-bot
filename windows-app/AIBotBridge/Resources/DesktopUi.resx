@@ -180,7 +180,7 @@
     <value>最近成功：{0}{1}</value>
   </data>
   <data xml:space="preserve" name="accounts.local_note">
-    <value>Codex／Claude 沿用本机授权；Gemini 读取官方 CLI 订阅额度；其他模型使用官方来源。</value>
+    <value>Claude／Codex 沿用本机授权；国产模型使用官方来源。</value>
   </data>
   <data xml:space="preserve" name="accounts.mimo_api_note">
     <value>官方 API 直接读取个人 Token Plan 额度，无需网页登录。</value>

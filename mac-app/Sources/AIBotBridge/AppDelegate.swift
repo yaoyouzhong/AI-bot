@@ -45,7 +45,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private lazy var quotaService = MacQuotaService(store:dataStore,collection:devices.quotaCollection)
     private lazy var domesticQuotaService = MacDomesticQuotaService(store:dataStore,collection:devices.quotaCollection)
     private var domesticQuotaWindow: MacDomesticQuotaWindow?
-    private var antigravitySessionWindow: MacAntigravitySessionWindow?
     private lazy var musicService = MacMusicService(store: dataStore)
     private let localizedTextResources = MacLocalizedTextResources()
     private let systemMetrics = MacSystemMetricsService()
@@ -317,7 +316,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         dataTimer?.invalidate()
         quotaTimer?.invalidate()
         domesticQuotaWindow?.stop()
-        antigravitySessionWindow?.shutdown()
         metricsTimer?.invalidate()
         networkDiagnostics.stop()
         musicTimer?.invalidate()
@@ -459,10 +457,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             self.tab5Window?.openDeviceShortcut(kind: device.kind, action: action)
         }, common: { [weak self] action in
             if action == "devices" { self?.openTab5() }
-            else if action == "antigravity-session", let self {
-                if self.antigravitySessionWindow == nil { self.antigravitySessionWindow = MacAntigravitySessionWindow(tab5:self.tab5) }
-                self.antigravitySessionWindow?.open()
-            }
             else if action == "exit" { self?.quit() }
         })
     }
@@ -500,7 +494,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }
         let snapshot = reader.capture(extras: dataStore.snapshot())
         tab5?.assets.updatePets([MacPetCache.shared.selection("claude"), MacPetCache.shared.selection("codex")])
-        antigravitySessionWindow?.refreshSharing()
         let deviceSnapshot = reader.capture(extras: dataStore.deviceSnapshot())
         tab5?.publish(devices.filter(deviceSnapshot, kind: "tab5"))
         if let tab5, let pair = tab5.currentPairing {
@@ -1006,7 +999,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         show(UiText.get("app.saved"), UiText.get("app.weather_saved"))
     }
     private func prepareDomesticQuotas() {
-        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service:domesticQuotaService,store:dataStore,collection:devices.quotaCollection,refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } },refreshAntigravity:{ [weak self] in guard let self else{return};await self.quotaService.refreshAntigravity() }) }
+        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service:domesticQuotaService,store:dataStore,collection:devices.quotaCollection,refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } }) }
     }
     @objc private func openDomesticQuotas() {
         prepareDomesticQuotas()

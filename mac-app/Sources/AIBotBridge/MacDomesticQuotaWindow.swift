@@ -4,11 +4,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     private let service: MacDomesticQuotaService, store: MacDataStore
     private let collection: MacQuotaCollectionPolicy?
     private let defaults: UserDefaults, loadPages: Bool, refreshLocal: () -> Void
-    private let refreshAntigravity: () async -> Void
     private let detailHost = NSView(), domesticDetail = NSStackView()
-    private var showingAntigravity = false
-    private lazy var antigravityPanel = MacAntigravityQuotaPanel(store:store,defaults:defaults,collection:collection,refresh:refreshAntigravity)
-    private lazy var antigravityDetailButton = MacSettingsButton("Gemini") { [weak self] in self?.showAntigravityQuota() }
     private let clock: () -> Date
     private let zoom = NSPopUpButton()
     private let zoomPercentages = [60,75,90,100,125]
@@ -35,23 +31,15 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     private var apiNotice: UiText.Value?
     private var selectionGeneration = 0
 
-    init(service: MacDomesticQuotaService, store: MacDataStore, collection: MacQuotaCollectionPolicy? = nil, refreshLocal: @escaping () -> Void = {}, refreshAntigravity: @escaping () async -> Void = {},
+    init(service: MacDomesticQuotaService, store: MacDataStore, collection: MacQuotaCollectionPolicy? = nil, refreshLocal: @escaping () -> Void = {},
          defaults: UserDefaults = .standard, loadPages: Bool = true, clock: @escaping () -> Date = Date.init) {
-        self.service = service; self.store = store; self.refreshLocal = refreshLocal; self.collection=collection; self.refreshAntigravity=refreshAntigravity
+        self.service = service; self.store = store; self.refreshLocal = refreshLocal; self.collection=collection
         self.defaults = defaults; self.loadPages = loadPages; self.clock = clock
         super.init(window:MacBridgeSettingsStyle.window(UiText.text("accounts.title"),width:1160,height:800,minimumHeight:620))
         window?.contentMinSize = NSSize(width:940,height:620); window?.delegate = self
         let navigation = providerNavigation; navigation.heading(UiText.text("accounts.providers"))
         local.identifier = .init("model-local-summary")
         navigation.add(local)
-        antigravityDetailButton.identifier = .init("model-antigravity-detail")
-        antigravityDetailButton.setButtonType(.pushOnPushOff)
-        antigravityDetailButton.lineBreakMode = .byTruncatingTail
-        UiText.bind(antigravityDetailButton,slot:"description") {
-            $0.toolTip=UiText.get("antigravity_quota.card_note")
-            $0.setAccessibilityLabel("Gemini · "+UiText.get("antigravity_quota.title"))
-        }
-        navigation.add(antigravityDetailButton)
         providerList.orientation = .vertical; providerList.alignment = .leading
         providerList.spacing = navigation.stack.spacing
         navigation.add(providerList)
@@ -109,10 +97,9 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     required init?(coder:NSCoder) { fatalError() }
     deinit { stop() }
     func stop() { timer?.invalidate(); timer = nil; sessions.values.forEach { $0.stop() }; sessions.removeAll() }
-    func open() { showWindow(nil); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true); if !showingAntigravity { activateSelected() }; refreshStatus() }
+    func open() { showWindow(nil); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true); activateSelected(); refreshStatus() }
     func windowWillClose(_ notification: Notification) { rememberDraft(); synchronizeCollection(interactive:false) } // Retain only selected, authorized background sessions.
     var selectedProviderID: String { selected }
-    var antigravityDetailVisible: Bool { showingAntigravity }
     private func showDetail(_ view:NSView) {
         guard view.superview !== detailHost else { return }
         detailHost.subviews.forEach { $0.removeFromSuperview() }
@@ -125,16 +112,6 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
             view.bottomAnchor.constraint(equalTo:detailHost.bottomAnchor,constant:-16)
         ])
         window?.recalculateKeyViewLoop()
-    }
-    func showAntigravityQuota() {
-        if !showingAntigravity { rememberDraft();selectionGeneration+=1 }
-        showingAntigravity=true
-        antigravityDetailButton.state = .on
-        buttons.values.forEach { $0.state = .off }
-        // No DOM session, source change, forced refresh or persistence on entry.
-        showDetail(antigravityPanel);window?.contentMinSize.height=620
-        synchronizeCollection(interactive:false)
-        refreshStatus()
     }
     var providerCount: Int { buttons.count }
     var providerDisplayOrder: [String] {
@@ -224,7 +201,6 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     }
     func selectProvider(_ id: String, userAction: Bool) {
         guard let item = MacModelAccountCatalog.provider(id) else { return }
-        showingAntigravity=false;antigravityDetailButton.state = .off
         showDetail(domesticDetail)
         rememberDraft(); selected = id; selectionGeneration += 1; apiNote = ""; apiNotice = nil
         heading.stringValue = item.name; product.stringValue = item.product
@@ -283,7 +259,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
             guard MacQuotaCollectionPolicy.ids.contains(id), let policy=self.collection else { return true }
             // Explicitly opened provider page can establish a new authorization
             // only when it isn't explicitly unchecked everywhere.
-            let interactive=self.window?.isVisible == true && !self.showingAntigravity && self.selected==id
+            let interactive=self.window?.isVisible == true && self.selected==id
             return policy.selected(id) || (interactive && policy.mayCheckAuthorization(id))
         },separateDeepSeek:{ [weak self] in self?.defaults.string(forKey:"domestic_source_deepseek") == "separate" },authorizationObserved:{ [weak self] allowed in
             guard let self, MacQuotaCollectionPolicy.ids.contains(id), let mode=self.defaults.string(forKey:"domestic_source_"+id) else { return }
@@ -301,7 +277,6 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
         embed(message)
     }
     private func activateSelected() {
-        guard !showingAntigravity else{return}
         let id = selected
         if id != "deepseek", !mode.isEmpty {
             store.selectDomesticContent(id,mode:mode)
@@ -415,7 +390,6 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
         notes["xiaomi"] = nil; apiNotice = nil; apiNote = diagnostic; refreshStatus()
     }
     func refreshQuota() {
-        if showingAntigravity { antigravityPanel.requestRefresh();return }
         guard !MacQuotaCollectionPolicy.ids.contains(selected) || collection?.mayCheckAuthorization(selected) != false else { refreshStatus(); return }
         refreshLocal()
         if selected == "deepseek", mode == "separate" {
@@ -452,7 +426,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     func synchronizeCollection(interactive:Bool = true) {
         guard let policy=collection else { return }
         for id in Array(sessions.keys) where MacQuotaCollectionPolicy.ids.contains(id) {
-            let visible = interactive && window?.isVisible == true && !showingAntigravity && selected == id
+            let visible = interactive && window?.isVisible == true && selected == id
             if !policy.permitsBackgroundWeb(id) && !(visible && policy.mayCheckAuthorization(id)) {
                 if let removed=sessions.removeValue(forKey:id) { removed.stop(); removed.webView.removeFromSuperview() }
                 if visible { embed(MacBridgeSettingsStyle.noteKey("data.quota_selection_note")) }
@@ -462,8 +436,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     private func tick() {
         synchronizeCollection()
         startBackgroundRefresh(onlyDeviceProviders:true)
-        for (id,session) in sessions { session.tick(interactive:window?.isVisible == true && !showingAntigravity && selected == id) }
-        if showingAntigravity { refreshStatus();return }
+        for (id,session) in sessions { session.tick(interactive:window?.isVisible == true && selected == id) }
         let id = selected, generation = selectionGeneration, contentGeneration = store.domesticGeneration(selected)
         Task { [weak self] in
             guard let self else { return }; let diagnostic = await service.diagnostic(provider:id)
@@ -488,17 +461,15 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
             webAccount.stringValue = text + "\n"+UiText.get("accounts.separate_note")
         }
         if let policy=collection {
-            let localIDs=["codex","claude","antigravity"]
+            let localIDs=["codex","claude"]
             let states=Dictionary(uniqueKeysWithValues:localIDs.map { ($0,policy.configuration($0)) })
             local.stringValue = MacQuotaProviderConfiguration.prioritized(localIDs,states:states).map { id in
-                let name = id=="antigravity" ? "Gemini":id.capitalized
-                let plan = id=="codex" ? snapshot.quotas?.codex?.plan : id=="claude" ? snapshot.quotas?.claude?.plan:nil
+                let name = id.capitalized
+                let plan = id=="codex" ? snapshot.quotas?.codex?.plan : snapshot.quotas?.claude?.plan
                 let summary=name + " · " + UiText.get((states[id] ?? .unconfirmed).key) + (plan.map { " · " + $0 } ?? "")
-                if id=="antigravity" { return summary+"\n"+MacAntigravityQuotaPanel.geminiSummary(snapshot.quotas?.antigravity,selected:policy.selected(id)) }
                 return summary
             }.joined(separator:"\n")
-        } else { local.stringValue = "Codex：\(snapshot.quotas?.codex?.plan ?? UiText.get("accounts.auth_wait"))\nClaude：\(snapshot.quotas?.claude?.plan ?? UiText.get("accounts.auth_wait"))\nGemini · "+UiText.get(MacQuotaProviderConfiguration.current("antigravity",defaults:defaults).key) }
-        if showingAntigravity { antigravityPanel.present();return }
+        } else { local.stringValue = "Codex：\(snapshot.quotas?.codex?.plan ?? UiText.get("accounts.auth_wait"))\nClaude：\(snapshot.quotas?.claude?.plan ?? UiText.get("accounts.auth_wait"))" }
         let observation = selected == "deepseek" ? snapshot.domesticQuotas?["deepseek"] : store.domesticContentSnapshot(selected,mode:mode,now:clock())
         if let value = observation {
             var values = [separate ? UiText.get("accounts.api_source"):MacDomesticSources.displayName(value.plan) ?? UiText.get("accounts.official_data")]

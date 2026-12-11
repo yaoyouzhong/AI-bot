@@ -54,7 +54,7 @@
 "accounts.kimi_port" = "Local Kimi service port";
 "accounts.kimi_port_mac" = "Local Kimi port";
 "accounts.last_success" = "Last success: {0}{1}";
-"accounts.local_note" = "Codex/Claude: local authorization. Gemini: official CLI subscription quota. Other models: official sources.";
+"accounts.local_note" = "Claude/Codex use this computer’s authorization. Other models use official sources.";
 "accounts.mimo_api_note" = "The official API reads personal Token Plan quota without website sign-in.";
 "accounts.mimo_configure" = "Configure the personal Token Plan tp- Key, or refresh the saved key.";
 "accounts.mimo_key" = "Personal Token Plan tp- Key";

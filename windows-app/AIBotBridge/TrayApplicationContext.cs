@@ -444,7 +444,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     if(_refreshBusy)return;_refreshBusy=true;
                     try{await _runtime.RefreshAsync();_mirror?.Invalidate();}finally{_refreshBusy=false;}break;
                 case "startup": await ChangeStartupAsync(!StartupRegistration.IsEnabled);RebuildMenu();break;
-                case "antigravity-session": using(var form=new AntigravitySessionForm(tab5Target:()=>_tab5))await ShowPanelAsync(panelKey,form);break;
                 case "quota-trend": if(_trend is null||_trend.IsDisposed)_trend=new QuotaTrendForm();PresentPanel(panelKey,_trend);break;
                 case "settings": ShowSettings();break;
                 case "stocks-settings": ShowSettings("stocks");break;

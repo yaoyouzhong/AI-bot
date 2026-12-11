@@ -219,78 +219,56 @@ final class MacAntigravityQuotaTests: XCTestCase {
             UiText.apply(language)
             let collection=MacQuotaCollectionPolicy(defaults:defaults,devices:{[]})
             let accounts=MacDomesticQuotaWindow(service:.init(store:store),store:store,collection:collection,
-                refreshAntigravity:{XCTFail("Fixture attempted CLI invocation")},defaults:defaults,loadPages:false)
+                refreshLocal:{XCTFail("Opening account fixture must not query providers")},defaults:defaults,loadPages:false)
             defer {accounts.stop();accounts.window?.close()}
             let window=try XCTUnwrap(accounts.window),content=try XCTUnwrap(window.contentView)
-            let entry=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="model-antigravity-detail"} as? NSButton)
             let originalDomestic=accounts.selectedProviderID,originalOrder=accounts.providerDisplayOrder
-            XCTAssertEqual(entry.title,"Gemini")
-            entry.performClick(nil)
-            XCTAssertTrue(accounts.antigravityDetailVisible)
             XCTAssertEqual(accounts.providerCount,14)
-            XCTAssertEqual(accounts.providerDisplayOrder,originalOrder)
+            XCTAssertNil(MacModelAccountCatalog.provider("antigravity"))
+            XCTAssertNil(MacModelAccountCatalog.provider("gemini"))
             let summary=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="model-local-summary"} as? NSTextField)
-            XCTAssertTrue(summary.stringValue.contains("Gemini"));XCTAssertFalse(summary.stringValue.contains("Google / Gemini"))
-            XCTAssertTrue(summary.stringValue.contains("37.5%"));XCTAssertTrue(summary.stringValue.contains("0%"))
             let rows=MacAntigravityQuotaPanel.formatRows(q)
             XCTAssertEqual(rows.count,5);XCTAssertEqual(rows[0][1],"37.5%");XCTAssertEqual(rows[1][1],"0%");XCTAssertEqual(rows[3][1],"14.25");XCTAssertEqual(rows[4][1],"—")
+            func assertNoDedicatedEntry(_ context:String) {
+                let views=descendants(content)
+                XCTAssertFalse(views.contains { view in
+                    let id=(view.identifier?.rawValue ?? "").lowercased()
+                    return id.contains("antigravity") || id.contains("gemini")
+                },context+" no dedicated model account item, panel or switch")
+                XCTAssertFalse(views.compactMap{$0 as? NSButton}.contains { button in
+                    let title=button.title.lowercased()
+                    return title.contains("antigravity") || title.contains("gemini")
+                },context+" no renamed special button")
+                XCTAssertTrue(summary.stringValue.contains("Codex"),context)
+                XCTAssertTrue(summary.stringValue.contains("Claude"),context)
+                XCTAssertFalse(summary.stringValue.lowercased().contains("antigravity"),context)
+                XCTAssertFalse(summary.stringValue.lowercased().contains("gemini"),context)
+                XCTAssertTrue(collection.selected("antigravity"),context+" presentation must not change generic collection")
+            }
             for (size,dimensions) in [("normal",NSSize(width:1160,height:800)),("minimum",NSSize(width:940,height:620))] {
                 window.setContentSize(dimensions);window.appearance=NSAppearance(named:.aqua);window.displayIfNeeded();content.layoutSubtreeIfNeeded()
                 let context="\(language)-\(size)"
-                func view(_ id:String)throws->NSView {
-                    try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-"+id},context+" "+id)
-                }
                 XCTAssertEqual(content.bounds.width,dimensions.width,accuracy:1,context)
                 XCTAssertEqual(content.bounds.height,dimensions.height,accuracy:1,context)
-                let scroll=try XCTUnwrap(try view("table") as? MacSettingsTable),table=scroll.table
-                table.layoutSubtreeIfNeeded()
-                XCTAssertEqual(table.numberOfRows,5,context);XCTAssertEqual(table.numberOfColumns,3,context)
-                let documentVisible=scroll.contentView.documentVisibleRect
-                let allRows=table.rect(ofRow:0).union(table.rect(ofRow:4))
-                let rowsVisible=documentVisible.insetBy(dx:-1,dy:-1).contains(allRows)
-                XCTAssertTrue(rowsVisible,context+" all five quota windows visible, without scrolling")
-                XCTAssertFalse(scroll.hasHorizontalScroller,context+" no horizontal scrolling")
-                var measured:[[String:Any]]=[]
-                let font=NSFont.systemFont(ofSize:NSFont.systemFontSize)
-                for column in 0..<table.numberOfColumns {
-                    let width=table.tableColumns[column].width
-                    let labels=[table.tableColumns[column].title]+rows.map{$0[column]}
-                    let needed=ceil(labels.map{($0 as NSString).size(withAttributes:[.font:font]).width}.max() ?? 0)+8
-                    XCTAssertGreaterThanOrEqual(width+1,needed,context+" column \(column) text clipped: "+labels.joined(separator:" | "))
-                    measured.append(["column":column,"actualWidth":Double(width),"neededWidth":Double(needed)])
-                }
-                // Verify the actual source/scope and project note are on-screen,
-                // fully wrapped and not below a scrollable document or footer.
-                var labels:[[String:Any]]=[]
-                for id in ["heading","scope","api-note","status"] {
-                    let field=try XCTUnwrap(try view(id) as? NSTextField),bounds=field.bounds
-                    let local=field.convert(bounds,to:content)
-                    XCTAssertFalse(field.isHiddenOrHasHiddenAncestor,context+" "+id)
-                    XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(local),context+" label outside viewport: "+id)
-                    let needed=field.cell?.cellSize(forBounds:NSRect(x:0,y:0,width:bounds.width,height:1024)).height ?? 0
-                    XCTAssertGreaterThanOrEqual(bounds.height+2,needed,context+" wrapped label clipped: "+id)
-                    XCTAssertGreaterThan(bounds.height,0,context+" "+id)
-                    if id=="api-note" {XCTAssertEqual(field.stringValue,UiText.get("antigravity_quota.api_note"))}
-                    labels.append(["id":id,"frame":rect(local),"neededHeight":Double(needed)])
-                }
-                XCTAssertFalse(descendants(content).contains{$0.identifier?.rawValue == "antigravity-quota-enabled"},context+" no separate Google collection switch")
-                XCTAssertTrue(entry.state == .on,context+" local quota detail selected")
-                XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(entry.convert(entry.bounds,to:content)),context+" entry outside viewport")
-                XCTAssertGreaterThanOrEqual(entry.bounds.width+2,entry.intrinsicContentSize.width,context+" entry label clipped")
-                for id in ["studio","refresh"] {
-                    let button=try XCTUnwrap(try view(id) as? NSButton)
-                    XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(button.convert(button.bounds,to:content)),context+" button outside viewport: "+id)
-                    XCTAssertGreaterThanOrEqual(button.bounds.width+2,button.intrinsicContentSize.width,context+" button clipped: "+id)
-                }
-                geometry.append(["language":language,"size":size,"content":rect(content.bounds),"table":rect(scroll.convert(scroll.bounds,to:content)),
-                                 "tableVisibleRect":rect(documentVisible),"allRows":rect(allRows),"allRowsVisible":rowsVisible,"columns":measured,"labels":labels])
+                assertNoDedicatedEntry(context)
+                XCTAssertFalse(summary.isHiddenOrHasHiddenAncestor,context)
+                XCTAssertGreaterThan(summary.bounds.width,0,context)
+                XCTAssertGreaterThan(summary.bounds.height,0,context)
+                let needed=summary.cell?.cellSize(forBounds:NSRect(x:0,y:0,width:summary.bounds.width,height:1024)).height ?? 0
+                XCTAssertGreaterThanOrEqual(summary.bounds.height+2,needed,context+" Codex/Claude summary clipped")
+                XCTAssertEqual(accounts.selectedProviderID,originalDomestic)
+                XCTAssertEqual(accounts.providerDisplayOrder,originalOrder)
+                geometry.append(["language":language,"size":size,"content":rect(content.bounds),
+                                 "localSummary":rect(summary.convert(summary.bounds,to:content)),"summaryNeededHeight":Double(needed),
+                                 "dedicatedEntryAbsent":true])
                 if let output {try MacTab5UIValidation.render(content,to:output.appendingPathComponent("antigravity-quota-\(language)-\(size).png"))}
             }
+            for provider in originalOrder {
+                accounts.selectProvider(provider,userAction:false)
+                assertNoDedicatedEntry(provider)
+            }
             accounts.selectProvider(originalDomestic,userAction:false)
-            XCTAssertFalse(accounts.antigravityDetailVisible)
-            XCTAssertFalse(descendants(content).contains{$0.identifier?.rawValue=="antigravity-quota-detail"})
             XCTAssertEqual(accounts.providerDisplayOrder,originalOrder)
-            XCTAssertEqual(entry.state,.off)
             XCTAssertNil(defaults.string(forKey:"domestic_source_antigravity"))
         }
         if let output {
@@ -310,15 +288,11 @@ final class MacAntigravityQuotaTests: XCTestCase {
         let collection=MacQuotaCollectionPolicy(defaults:defaults,devices:{[device]})
         collection.observeLocalAuthorization("antigravity",true)
         var refreshCount=0
-        let controller=MacDomesticQuotaWindow(service:.init(store:store),store:store,collection:collection,
-            refreshLocal:{XCTFail("Gemini refresh must not query other providers")},refreshAntigravity:{refreshCount+=1;store.mergeAntigravityQuota(q)},
-            defaults:defaults,loadPages:false)
-        defer {controller.stop();controller.window?.close()}
-        let content=try XCTUnwrap(controller.window?.contentView)
+        // Exercise the retained fixture in isolation, not as a production route.
+        let panel=MacAntigravityQuotaPanel(store:store,defaults:defaults,collection:collection,
+            refresh:{refreshCount+=1;store.mergeAntigravityQuota(q)})
+        let content=panel
         func descendants(_ view:NSView)->[NSView]{[view]+view.subviews.flatMap(descendants)}
-        let entry=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="model-antigravity-detail"} as? NSButton)
-        entry.performClick(nil)
-        let panel=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-detail"} as? MacAntigravityQuotaPanel)
         let button=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-refresh"} as? NSButton)
         let status=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-status"} as? NSTextField)
         let table=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-table"} as? MacSettingsTable)

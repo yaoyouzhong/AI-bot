@@ -35,7 +35,8 @@ enum MacDeviceCenterMenuValidation {
             let menu = MacDeviceCenterMenu.build(devices: devices, deviceAction: { received = ($0.id, $1) }, common: { common = $0 })
             let preview = devices.contains { $0.enabled }
             let roots = menu.items.filter { !$0.isSeparatorItem }
-            try check("minimal roots", roots.count == devices.count + 3 + (preview ? 1 : 0))
+            try check("minimal roots", roots.count == devices.count + 2 + (preview ? 1 : 0))
+            try check("no dedicated Antigravity menu", !roots.contains { $0.identifier?.rawValue == "antigravity-session" })
             try check("common labels", roots.first?.title == "设备中心" && roots.last?.title == "退出")
             try check("preview availability", roots.contains { $0.identifier?.rawValue == "mirror" } == preview)
             try check("generic preview label", roots.first { $0.identifier?.rawValue == "mirror" }?.title == (preview ? "设备预览" : nil))
@@ -62,7 +63,7 @@ enum MacDeviceCenterMenuValidation {
                     }
                 }
             }
-            for key in ["devices", "antigravity-session", "exit"] {
+            for key in ["devices", "exit"] {
                 common = nil
                 try invoke(menu.items.first { $0.identifier?.rawValue == key }!)
                 let started = ProcessInfo.processInfo.systemUptime

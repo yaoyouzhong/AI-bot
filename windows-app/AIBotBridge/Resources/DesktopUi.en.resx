@@ -180,7 +180,7 @@ This build protects local desktop permissions and Keychain credentials. Features
     <value>Last success: {0}{1}</value>
   </data>
   <data xml:space="preserve" name="accounts.local_note">
-    <value>Codex/Claude: local authorization. Gemini: official CLI subscription quota. Other models: official sources.</value>
+    <value>Claude/Codex use this computer’s authorization. Other models use official sources.</value>
   </data>
   <data xml:space="preserve" name="accounts.mimo_api_note">
     <value>The official API reads personal Token Plan quota without website sign-in.</value>

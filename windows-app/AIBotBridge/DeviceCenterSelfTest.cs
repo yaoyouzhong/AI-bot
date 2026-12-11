@@ -42,9 +42,9 @@ internal static class DeviceCenterSelfTest
             string? target=null,action=null;
             using(var menu=DeviceCenterMenu.Build(store.Snapshot,(id,a)=>{target=id;action=a;},a=>action=a)) {
                 var roots=menu.Items.OfType<ToolStripMenuItem>().ToArray();
-                Check(roots.Length==3+devices.Length+(devices.Any(d=>d.Enabled)?1:0),"Tray menu contains unexpected entries");
+                Check(roots.Length==2+devices.Length+(devices.Any(d=>d.Enabled)?1:0),"Tray menu contains unexpected entries");
                 menu.Items["devices"]!.PerformClick();Check(action=="devices","Device center entry lost");
-                menu.Items["antigravity-session"]!.PerformClick();Check(action=="antigravity-session","Antigravity session entry lost");
+                Check(menu.Items["antigravity-session"] is null,"Antigravity-specific session entry leaked into tray");
                 menu.Items["exit"]!.PerformClick();Check(action=="exit","Exit entry lost");
                 var preview=menu.Items["mirror"];
                 var previews=devices.Where(d=>d.Enabled).OrderBy(d=>d.Kind).ToArray();
