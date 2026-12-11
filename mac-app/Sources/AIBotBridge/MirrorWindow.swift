@@ -39,6 +39,93 @@ struct MacDisplayPolicy: Codable {
     }
 }
 
+// Small-screen Gemini page only. Match the device's normalized quota kinds,
+// including the absence of a reliable subscription-plan name.
+struct MacGeminiMirrorPresentation {
+    struct Window {
+        enum Kind: Equatable { case unknown, disabled, percent(Double), count(Double) }
+        let kind: Kind
+        let resetAt: Date?
+        init(_ window: AntigravityQuotaWindow? = nil) {
+            resetAt = window?.resetAt
+            guard let window else { kind = .unknown; return }
+            if window.disabled == true { kind = .disabled }
+            else if let p=window.remainingPercent, window.remainingCount == nil, p.isFinite, (0...100).contains(p) { kind = .percent(p) }
+            else if let c=window.remainingCount, window.remainingPercent == nil, c.isFinite, c>=0 { kind = .count(c) }
+            else { kind = .unknown }
+        }
+        var hasValue: Bool {
+            switch kind { case .percent, .count: return true; default: return false }
+        }
+        var amount: String {
+            switch kind {
+            case .percent(let p): return "\(Int(p))%"
+            case .count(let c): return String(format:"%.10g#",locale:Locale(identifier:"en_US_POSIX"),c)
+            case .disabled: return "Off"
+            case .unknown: return "--"
+            }
+        }
+        var compactAmount: String {
+            if case .count(let c)=kind { return String(format:"%.3g#",locale:Locale(identifier:"en_US_POSIX"),c) }
+            return amount
+        }
+        func pixels(_ width: Int) -> Int {
+            guard case .percent(let p)=kind else { return 0 }
+            return Int(p*Double(width)/100)
+        }
+        func countdownMinutes(_ epoch: Int64) -> Int64? {
+            guard hasValue, epoch>0, epoch<=Int64(UInt32.max), let at=resetAt,
+                  let reset=Int64(exactly:at.timeIntervalSince1970.rounded(.towardZero)), reset>0 else { return nil }
+            let remaining=max(0,reset-epoch)
+            return remaining/60+(remaining%60 == 0 ? 0:1)
+        }
+        func countdown(_ epoch: Int64) -> String {
+            guard let minutes=countdownMinutes(epoch) else { return "--" }
+            if minutes>=1440 { return "\(minutes/1440)d \(minutes%1440/60)h" }
+            if minutes>=60 { return "\(minutes/60)h \(minutes%60)m" }
+            return "\(minutes)m"
+        }
+    }
+    let five: Window
+    let weekly: Window
+    let status: String
+    let cached: Bool
+    let statusUnknown: Bool
+    init(_ snapshot: AntigravityQuotaSnapshot?, english: Bool) {
+        func L(_ zh: String,_ en: String)->String { english ? en : zh }
+        let supported=["ok","not_installed","unsupported_version","unavailable","unsupported_format"]
+        let sample=snapshot.flatMap { $0.source=="agy_usage" && supported.contains($0.status) ? $0:nil }
+        let groups=sample?.groups ?? []
+        // Mirror the device parser: duplicate groups/windows, excessive groups
+        // or conflicting quota kinds cannot become a displayable percentage.
+        let gemini=groups.filter{$0.id=="gemini"}
+        let mayReadGroups=sample?.status=="ok" || sample?.stale==true
+        let group=mayReadGroups && groups.count<=3 && gemini.count==1 ? gemini.first:nil
+        func window(_ duration: Int)->Window {
+            guard let group, group.windows.count<=2 else { return Window() }
+            let matches=group.windows.filter{$0.durationSeconds==duration}
+            return Window(matches.count==1 ? matches.first:nil)
+        }
+        five=window(18000);weekly=window(604800)
+        let hasData=five.kind != .unknown || weekly.kind != .unknown
+        cached=sample?.stale==true && hasData
+        statusUnknown=sample==nil
+        if cached { status=L("缓存","Cached") }
+        else if mayReadGroups && groups.count>3 { status=L("格式未知","Format?") }
+        else {
+            switch sample?.status {
+            case "ok" where hasData && sample?.stale==false: status=""
+            case "not_installed":status=L("未装","No CLI")
+            case "unsupported_version":status=L("旧版","CLI old")
+            case "unavailable":status=L("不可用","Unavailable")
+            case "unsupported_format":status=L("格式未知","Format?")
+            default:status=L("未知","Unknown")
+            }
+        }
+    }
+    static func membership(english: Bool)->String { english ? "Unknown":"未知" }
+}
+
 final class MacMirrorView:NSView {
     var capture:(()->MacStatusSnapshot)?
     var deviceLanguage:(()->String?)?
@@ -68,46 +155,7 @@ final class MacMirrorView:NSView {
                 if !weeklyOnly {centered("Weekly \(percent(q?.weeklyPercent))",NSRect(x:0,y:206,width:240,height:18),.monospacedSystemFont(ofSize:13,weight:.semibold),.white)}
             }
         case "antigravity":
-            let english = deviceLanguage?()=="en"
-            func L(_ zh:String,_ en:String)->String { english ? en : zh }
-            let quota = s.quotas?.antigravity
-            text("Gemini",12,8,216,27,17,.cyan)
-            text(L("订阅额度 · 剩余","Subscription · remaining"),12,36,216,20,12,.lightGray)
-            let names = ["gemini":"Gemini", "claude_gpt":"Claude / GPT", "gemini_argon":"Gemini Argon"]
-            func remaining(_ window:AntigravityQuotaWindow?)->String {
-                if window?.disabled == true { return L("禁用","Disabled") }
-                if let p=window?.remainingPercent, p.isFinite, (0...100).contains(p) { return p>0 && p<0.1 ? "<0.1%" : String(format:"%.1f%%",p) }
-                if let c=window?.remainingCount, c.isFinite, c>=0 { return String(format:"%.5g",c)+L(" 次"," #") }
-                return "--"
-            }
-            func resetAt(_ window:AntigravityQuotaWindow?)->String {
-                guard window?.disabled != true, let at=window?.resetAt else { return "--" }
-                if at<=s.capturedAt { return L("已到重置时间","Reset due") }
-                let minutes=Int(ceil(at.timeIntervalSince(s.capturedAt)/60))
-                return minutes>=1440 ? "\(minutes/1440)d \(minutes%1440/60)h" : minutes>=60 ? "\(minutes/60)h \(minutes%60)m" : "\(minutes)m"
-            }
-            var y:CGFloat=60
-            for group in (quota?.groups ?? []).filter({names[$0.id] != nil}).prefix(3) {
-                text(names[group.id]!,12,y,216,18,13,.cyan)
-                let five=group.windows.first {$0.durationSeconds==18000}, week=group.windows.first {$0.durationSeconds==604800}
-                text("5H  "+remaining(five),12,y+18,108,19,12,.white)
-                text("WK  "+remaining(week),122,y+18,106,19,12,.white)
-                text(resetAt(five),12,y+36,106,14,10,.gray)
-                text(resetAt(week),122,y+36,106,14,10,.gray)
-                y+=51
-            }
-            if y==60 {text(L("尚无订阅额度数据","No subscription quota data"),12,104,216,24,13,.gray)}
-            var state:String
-            switch quota?.status {
-            case "ok":state=L("已获取","Available")
-            case "not_installed":state=L("未检测到 CLI","CLI not found")
-            case "unsupported_version":state=L("需要 CLI 1.5.22+","CLI 1.5.22+ required")
-            case "unsupported_format":state=L("未知响应格式","Unknown response format")
-            case "unavailable":state=L("未登录或暂不可用","Sign-in / unavailable")
-            default:state=L("未获取","Not acquired")
-            }
-            if let q=quota, q.stale, !q.groups.isEmpty { state=L("缓存 · ","Cached · ")+state }
-            text(state,12,218,216,19,11,quota?.stale == true ? .orange:.gray)
+            geminiQuota(s.quotas?.antigravity,epoch:s.epochUtc,english:deviceLanguage?()=="en")
         case "weather":
             guard let w=s.weather else {let english=deviceLanguage?()=="en";if english { let value="Set weather city in tray";MacDeviceAscii.text(value,(240-MacDeviceAscii.width(value,2))/2,102,2) } else { text("等待天气数据",20,100,210,35,18,.gray) };return}
             text(w.city,14,1,122,26,18,.white);text(w.condition,184,9,54,32,14,.orange)
@@ -225,6 +273,108 @@ final class MacMirrorView:NSView {
     private var animationTime:[String:(Date,Int)]=[:]
     private func centered(_ value:String,_ rect:NSRect,_ font:NSFont,_ color:NSColor){let style=NSMutableParagraphStyle();style.alignment = .center;style.lineBreakMode = .byTruncatingTail;(value as NSString).draw(in:rect,withAttributes:[.font:font,.foregroundColor:color,.paragraphStyle:style])}
     private static func providerTitle(_ id:String) -> String { MacDisplayPolicy.pageLabels.first { $0.0 == "domestic_" + id }?.1 ?? id }
+    // Keep the independently rendered bridge mirror in the ESP 240x240 page's
+    // coordinate system, palette, and native raster text geometry.
+    private static let starlightPet: NSImage? = {
+        guard let url=MacAppResources.bundle.url(forResource:"StarlightPet",withExtension:"png") else { return nil }
+        return NSImage(contentsOf:url)
+    }()
+    private func geminiQuota(_ quota: AntigravityQuotaSnapshot?,epoch: Int64,english: Bool) {
+        let page=MacGeminiMirrorPresentation(quota,english:english)
+        let white:UInt16=0xFFFF,cyan:UInt16=0x07FF,gray:UInt16=0x9492,track:UInt16=0x2104
+        let green:UInt16=0x07E0,orange:UInt16=0xFDA0,panel:UInt16=0x1082,outline:UInt16=0x29A5
+        let fillColor=page.cached ? orange:green
+        func color(_ v: UInt16)->NSColor {
+            NSColor(srgbRed:CGFloat((v>>11)&31)/31,green:CGFloat((v>>5)&63)/63,blue:CGFloat(v&31)/31,alpha:1)
+        }
+        func fill(_ x:Int,_ y:Int,_ w:Int,_ h:Int,_ v:UInt16) {
+            guard w>0,h>0 else { return }
+            color(v).setFill();NSRect(x:CGFloat(x),y:CGFloat(y),width:CGFloat(w),height:CGFloat(h)).fill()
+        }
+        func rounded(_ x:Int,_ y:Int,_ w:Int,_ h:Int,_ r:CGFloat,fill:UInt16?,stroke:UInt16) {
+            let rect=NSRect(x:CGFloat(x)+0.5,y:CGFloat(y)+0.5,width:CGFloat(w)-1,height:CGFloat(h)-1)
+            let path=NSBezierPath(roundedRect:rect,xRadius:r,yRadius:r);path.lineWidth=1
+            if let fill { color(fill).setFill();path.fill() }
+            color(stroke).setStroke();path.stroke()
+        }
+        func ascii(_ value:String,_ x:Int,_ y:Int,_ font:Int,_ v:UInt16) { MacDeviceAscii.text(value,x,y,font,v) }
+        func atCenter(_ value:String,_ x:Int,_ y:Int,_ font:Int,_ v:UInt16) { ascii(value,x-MacDeviceAscii.width(value,font)/2,y,font,v) }
+        NSGraphicsContext.saveGraphicsState();defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current?.shouldAntialias=false
+        fill(4,4,232,10,track);fill(226,4,10,232,track)
+        fill(4,226,232,10,track);fill(4,4,10,232,track)
+        var remaining=page.five.pixels(928)
+        func take()->Int { let n=min(232,max(0,remaining));remaining-=232;return n }
+        var n=take();fill(4,4,n,10,fillColor)
+        n=take();fill(226,4,10,n,fillColor)
+        n=take();fill(236-n,226,n,10,fillColor)
+        n=take();fill(4,236-n,10,n,fillColor)
+
+        ascii("Gemini",14,31,1,cyan)
+        let membership=MacGeminiMirrorPresentation.membership(english:english),badgeWidth=english ? 74:48
+        rounded(61,29,badgeWidth,18,5,fill:nil,stroke:gray)
+        if english { atCenter(membership,61+badgeWidth/2,30,2,gray) }
+        else { geminiChinese(membership,x:61+(badgeWidth-membership.count*18)/2,y:29,color:color(gray)) }
+        if !page.status.isEmpty {
+            let statusColor=page.statusUnknown ? gray:orange
+            if english {
+                let font=MacDeviceAscii.width(page.status,2)<=221-(61+badgeWidth+5) ? 2:1
+                ascii(page.status,221-MacDeviceAscii.width(page.status,font),font==2 ? 30:34,font,statusColor)
+            } else { geminiChinese(page.status,x:221-page.status.count*18,y:29,color:color(statusColor)) }
+        }
+        // The approved original mascot is a static 112x112 raster in the
+        // mirror; device decoration never reads private session/activity data.
+        Self.starlightPet?.draw(in:NSRect(x:64,y:64,width:112,height:112),from:.zero,operation:.sourceOver,fraction:1,respectFlipped:true,hints:nil)
+
+        for (row,window) in [page.five,page.weekly].enumerated() {
+            let y=178+row*23
+            rounded(20,y,200,21,6,fill:panel,stroke:outline)
+            atCenter(row==0 ? "5H":"Weekly",53,y+1,2,gray)
+            let amount=MacDeviceAscii.width(window.amount,1)>68 ? window.compactAmount:window.amount
+            let reset=window.countdown(epoch)
+            let valueFont=MacDeviceAscii.width(amount,2)<=68 ? 2:1
+            let resetFont=MacDeviceAscii.width(reset,2)<=64 ? 2:1
+            atCenter(amount,120,y+(valueFont==2 ? 1:5),valueFont,window.hasValue ? (page.cached ? orange:white):gray)
+            atCenter(reset,187,y+(resetFont==2 ? 1:5),resetFont,window.countdownMinutes(epoch)==nil ? gray:(page.cached ? orange:cyan))
+            fill(27,y+16,186,3,track);fill(27,y+16,window.pixels(186),3,fillColor)
+        }
+    }
+    // Same original fixed label strokes as AntigravityQuota::zhGlyph.
+    // Device-specific labels only; not an arbitrary Chinese font.
+    private static func geminiStrokes(_ character: Character)->[(Int,Int,Int,Int)] {
+        switch character {
+        case "未": return [(4,4,12,4),(1,8,15,8),(8,1,8,16),(8,8,1,15),(8,8,15,15)]
+        case "装": return [(2,2,4,4),(1,7,4,5),(5,1,5,8),(7,3,15,3),(11,1,11,6),(8,6,14,6),(8,7,10,9),(1,10,15,10),(8,10,2,13),(5,12,5,17),(5,17,9,15),(8,10,10,14),(13,11,10,14),(10,14,15,17)]
+        case "旧": return [(2,2,2,16),(6,3,14,3),(6,3,6,16),(14,3,14,16),(6,9,14,9),(6,16,14,16)]
+        case "版": return [(1,2,1,8),(5,1,5,7),(1,6,5,6),(1,8,1,15),(1,15,0,17),(1,10,5,10),(5,10,5,16),(8,3,15,1),(8,3,8,11),(8,11,6,16),(8,7,15,7),(15,7,13,13),(13,13,9,17),(9,7,12,13),(12,13,15,17)]
+        case "不": return [(1,3,15,3),(9,3,2,12),(8,6,8,17),(10,8,15,13)]
+        case "可": return [(1,2,15,2),(13,2,13,16),(13,16,10,16),(3,6,9,6),(3,6,3,12),(9,6,9,12),(3,12,9,12)]
+        case "用": return [(3,2,14,2),(3,2,3,11),(3,11,1,17),(14,2,14,16),(14,16,12,16),(3,7,14,7),(3,12,14,12),(8,2,8,16)]
+        case "格": return [(1,5,7,5),(4,1,4,17),(4,5,0,12),(4,6,7,9),(11,1,8,5),(10,3,15,3),(15,3,12,7),(9,4,15,9),(12,7,7,9),(8,11,15,11),(8,11,8,16),(15,11,15,16),(8,16,15,16)]
+        case "式": return [(1,5,15,5),(10,1,10,8),(10,8,12,14),(12,14,15,16),(15,16,15,13),(13,1,15,3),(1,9,8,9),(5,9,5,15),(1,16,9,13)]
+        case "知": return [(3,1,1,6),(3,3,8,3),(5,3,5,9),(1,8,8,8),(5,9,4,13),(4,13,1,16),(5,10,8,14),(10,4,15,4),(10,4,10,15),(15,4,15,15),(10,15,15,15)]
+        case "缓": return [(4,1,1,6),(1,6,5,6),(6,3,1,11),(1,11,6,9),(1,15,6,13),(8,3,15,1),(8,4,9,6),(11,3,11,5),(15,3,13,6),(7,7,15,7),(7,10,15,10),(11,7,10,12),(10,12,7,17),(10,12,15,12),(15,12,12,15),(12,15,9,17),(10,12,12,15),(12,15,15,17)]
+        case "存": return [(1,4,15,4),(7,1,5,6),(5,6,1,11),(4,8,4,17),(7,8,14,8),(14,8,11,11),(11,11,11,16),(11,16,9,16),(6,12,15,12)]
+        default: return []
+        }
+    }
+    private func geminiChinese(_ value:String,x:Int,y:Int,color:NSColor) {
+        color.setFill()
+        for (index,character) in value.enumerated() {
+            for (x0,y0,x1,y1) in Self.geminiStrokes(character) {
+                var a=x0,b=y0
+                let dx=abs(x1-a),dy = -abs(y1-b),sx=a<x1 ? 1:-1,sy=b<y1 ? 1:-1
+                var error=dx+dy
+                while true {
+                    NSRect(x:CGFloat(x+index*18+a),y:CGFloat(y+b),width:1,height:1).fill()
+                    if a==x1 && b==y1 { break }
+                    let twice=2*error
+                    if twice>=dy { error+=dy;a+=sx }
+                    if twice<=dx { error+=dx;b+=sy }
+                }
+            }
+        }
+    }
     private func quotaRing(_ percent:Double){var remaining=CGFloat(min(100,max(0,percent)))*9.28;NSColor(calibratedRed:0,green:0.85,blue:0.2,alpha:1).setFill();for index in 0..<4 {let length=min(232,max(0,remaining));let rect:NSRect;switch index {case 0:rect=NSRect(x:4,y:4,width:length,height:10);case 1:rect=NSRect(x:226,y:4,width:10,height:length);case 2:rect=NSRect(x:236-length,y:226,width:length,height:10);default:rect=NSRect(x:4,y:236-length,width:10,height:length)};rect.fill();remaining-=232}}
     private func digit(_ value:Int,_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat,_ color:NSColor) {
         let t=max(2,w/7),half=h/2

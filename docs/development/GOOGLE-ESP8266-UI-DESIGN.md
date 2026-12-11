@@ -1,27 +1,39 @@
-# ESP8266 Antigravity quota UI / 小屏 Antigravity 额度设计
+# ESP8266 Gemini quota UI / 小屏 Gemini 额度设计
 
-This design is scoped to the device-owned 240×240 quota page, selected explicitly by the existing bridge display policy (`antigravity`) or via an opt-in cycle entry; the default cycle, transport, provider/session alerts and manual-control priorities stay unchanged. There is no new device input, login or session operation. The card depicts only Antigravity's subscription model-group quota, not Gemini API-project usage.
+## Approved layout / 用户已审布局
 
-- Black background, existing cyan heading and gray dividers, white/cyan known values, muted gray unknown/disabled and orange stale/error. No vendor image or bundled CJK font. Compact device-owned Chinese stroke glyphs for new localized labels; native ASCII font 2 (16px) and title font 4 (26px), font 1 for reset timestamps. No full-screen sprite.
-- Title `Antigravity` (brand), at y=4; subscription remaining and source status at y=35 on the same line; 5-hour and weekly column labels at y=55, centered over the two 112px columns. Up to three known group rows (Gemini, Claude + GPT, Gemini Argon) starting y=76, spaced 46px. Each row: group name, remaining percentage or count, local reset time underneath; `--` for unknown; `Off` / `停用` only when explicitly disabled. Use `%` and `#` (count) rather than inventing a denominator. Omitted groups aren't shown. No valid group: centered unknown data callout. Status text distinguishes unknown/no data, missing CLI, unsupported version/format, unavailable, and retained cache. No login inference. Footer clarifies local reset time, `#` as count and API separate.
-- Chinese/English follow existing device-owned `display_language` choice (`zh-CN` / `en`). Brand and model names remain original. No arbitrary provider text, credentials, private session data, model API balances, or conflation of subscription and API quota. No new touch region (existing host display selector is the primary control). Optional old-bridge field absence clears this page to unknown; host retains stale last-good data explicitly on failure.
+The original three-model-group table was the 0.5.10 small-screen layout. The user approved the follow-up **B / Starlight** layout on 2026-12-11, including removal of the healthy "Updated / 有效" label. The page remains the existing opt-in `antigravity` display mode and cycle entry; its user-facing name is Gemini on ESP and the two desktop selectors/mirrors. Neither the wire identifier nor order, default, transport, selection, alerts, or any other page changes.
 
-通过标准：USB/LAN 状态共用有界解析，旧桥接缺字段不显示假额度，0% 与未知、停用不混淆；合成的有效、缓存、无登录/不可用、缺 CLI/版本、未知格式、禁用、未知值均有对应中英文表现；现有 Codex/Claude 和其他页面/轮播逻辑不改变。离屏渲染使用生产设备版式和 TFT_eSPI 字体，真机与真实账户另行验收。
+- 240×240 pixels, same black background and 232×10 four-sided progress geometry as Codex. The perimeter and the first horizontal bar derive from the **same actual Gemini-group 5H remaining percentage**; the second bar is the independently reported weekly value. No substitution from Claude/GPT or Gemini Argon. The complete normalized groups are retained for existing desktop quota details.
+- Header: Gemini title at (14,31), the existing Codex membership badge anchor (61,29), mascot (64,64) in the existing 112×112 slot. The original AI-bot Starlight design (56×56, 2× nearest-neighbor) is MIT project artwork, not copied vendor artwork or a mark. A neutral 180 ms blink per 5 s is decorative, never a work/session indicator.
+- Two rows at (20,178) and (20,201), 200×21 pixels, labels `5H` and `Weekly` in both languages; values truncate to integer percentages without changing the continuous bar fractions. Reset countdowns are based on actual reset UTC and known device clock (ceil minutes, consistent with existing Codex page). Count values show `#`, disabled `Off`, missing `--`; no invented percentage/bar for those kinds. A real zero is visibly `0%`. No fake countdown for missing time/value or disabled window.
+- Healthy known data has no right-side status text. Cached values and perimeter are orange with explicit cache label; missing/invalid/unavailable data uses gray empty tracks and the appropriate compact warning. Source remains Antigravity subscription only, not Gemini API-project balances.
+- Membership: the existing bounded `agy usage --json` contract does not guarantee tier. [Official CLI status-line fields](https://antigravity.google/docs/cli/statusline/#available-json-fields) do document an optional `plan_tier`, but that surface also contains private session/account metadata and involves separate local configuration. It is not enabled or read by this implementation. Until a verified authorized tier source exists, the badge is `Unknown / 未知`. No inference from quota, login change, raw account data, or new entry point.
 
-## Cloud offline validation / 云端离线检查
+中文：沿用 Codex 同一布局锚点，Gemini 首页独立展示官方 Gemini 模型组 5H/Weekly 剩余额度、原有倒计时口径、外圈 5H、原创星光小精灵和会员徽标。健康时右上角留空，异常或缓存才显示简短状态。其他模型组数据还在原电脑端统一额度详情，内部 `antigravity` 标识以及用户保存的页面及顺序不变。会员数据源没有可验证等级就显示未知，不猜测、不额外采集任何会话/认证内容。未新增专属入口、设置、远程执行或消息操作。
 
-Run after ordinary pinned PlatformIO resolution (no Google account, CLI, device or native desktop process needed for the native fixture):
+Windows/macOS existing device mirrors use the same geometry and a static open-eyes image generated from the same source art; this is not a claim about agent activity. `esp8266/scripts/generate_starlight_pet.py` is the editable original grid/palette and generates the flash header and the single shared desktop PNG.
+
+## Source-only validation / 源码自测
+
+Use the already resolved pinned libraries; this does not link a product firmware or create a package.
 
 ```sh
-python -m platformio run -d esp8266
 mkdir -p artifacts/google-esp8266/rendered
 LIB=esp8266/.pio/libdeps/nodemcuv2
 g++ -std=c++17 -Wall -Wextra -Werror -I esp8266/include \
   -I "$LIB/ArduinoJson/src" -I "$LIB/TFT_eSPI" \
   esp8266/test/native_antigravity_quota.cpp -o artifacts/google-esp8266/native-antigravity-quota
 artifacts/google-esp8266/native-antigravity-quota artifacts/google-esp8266/rendered
+python esp8266/scripts/generate_starlight_pet.py --mirror-output mac-app/Sources/AIBotBridge/Resources/StarlightPet.png --check
+g++ -std=c++17 -Wall -Wextra -Werror esp8266/test/native_starlight_pet.cpp -o artifacts/google-esp8266/native-starlight
+artifacts/google-esp8266/native-starlight artifacts/google-esp8266/rendered
 ```
 
-The fixture calls the production ArduinoJson parser and production renderer against synthetic wire data in a native 240×240 RGB565 framebuffer using the pinned TFT_eSPI fonts; it saves all 18 bilingual frames. Actual generated frames were opened and reviewed at device-scale. Review iteration lengthened the subscription label (`Subscription left`), distinguished missing/old CLI explicitly in Chinese, and accented known remaining values in cyan. Verified labels, columns, long numeric notation, zero, disabled, unknown fields, source statuses, reset dates and footer fit without clipping. Actual physical screen/readability under ambient light, USB and LAN timing, and real signed-in account remain pending. This is not an ESP8266 emulator or hardware acceptance. The candidate build is local only and not a flash/install/release artifact.
+Cloud actual production-parser/renderer checks passed, saving 36 240×240 RGB565/bilingual exact-font frames. The fixtures verify healthy header absence, cache, true zero, 99.9999 vs 100, count/disabled, unknown, missing/reset/old CLI, other groups never substituted, independent fills, perimeter and row pixel matching, unchanged snapshot no redraw, blink only inside mascot, countdown repaint only in rows, and generation/cache transitions. The original art decode test passed 115,200 full-frame pixel assertions (24 source pixels change during blink). The generated static desktop PNG matches the original open-eye frame. Existing native display-language regression passed (1,428 weather cases plus persistence/time/lunar bounds). Actual UI frames were reviewed for clipping, alignment and status distinction.
 
-云端已实际查看 18 个中英文 RGB565 离屏帧，检查标签、两列、长数字、0、停用、未知、缓存、重置时间和页脚均不越界；迭代改进了订阅说明、CLI 缺失/旧版提示和已知额度的颜色层级。保留全部已有页的默认行为，物理可读性、真机串口/LAN 和真实 Google 帐号另行验证。未安装、刷机或发布。
+With the previous pinned build's exact Xtensa main.cpp compile flags, both the baseline and changed complete translation units compiled to scratch objects without linking. Before/after object text 152,019→152,256 B (+237), data 587→623 B (+36), bss 8,473→8,470 B (−3); original flash asset 3,168 B is in `.irom.text`, scanline buffer 224 B (272 B compiler-reported renderer stack frame), no new heap sprite or full-frame allocation. The last 0.5.10 linked build used flash 557,359/1,044,464 and RAM 48,120/81,920 B. Object differences are not final linked firmware capacity; that gate remains for the user's one consolidated build. No firmware image, new product version, package, installation, or flash was generated here.
+
+Two desktop mirror source paths are aligned: Windows actual renderer/fixture compile and 32 bilingual logic assertions passed in a portable isolated harness, GDI drawing remains native-only; Mac glyph, geometry, resource, and source checks passed, three focused XCTest and 14 bilingual mirror frames are ready for native execution. True device ambient readability/animation timing, USB/LAN and Windows/Mac native mirror rendering remain pending. No actual account query or private data access was used.
+
+中文：生产模板与真实 TFT 字体离屏验证 36 张，加宠物两帧 115,200 像素检查；完成实际 Xtensa 单个主编译单元的编译对比，不链接产品镜像。原固件容量充足，最终整链容量和实机仍须统一构建/验收。Windows/Mac 现有镜像按同一模型组与素材对齐，原生预览和真机未通过本次源码自测代替。

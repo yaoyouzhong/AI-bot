@@ -274,6 +274,9 @@ jobs:
             -I "$LIB/ArduinoJson/src" -I "$LIB/TFT_eSPI" \
             esp8266/test/native_antigravity_quota.cpp -o "$RUNNER_TEMP/esp-antigravity/test"
           "$RUNNER_TEMP/esp-antigravity/test" "$RUNNER_TEMP/esp-antigravity"
+          python esp8266/scripts/generate_starlight_pet.py --mirror-output mac-app/Sources/AIBotBridge/Resources/StarlightPet.png --check
+          g++ -std=c++17 -Wall -Wextra -Werror esp8266/test/native_starlight_pet.cpp -o "$RUNNER_TEMP/esp-antigravity/starlight"
+          "$RUNNER_TEMP/esp-antigravity/starlight" "$RUNNER_TEMP/esp-antigravity"
           g++ -std=c++17 -Wall -Wextra -Werror -I "$LIB/TFT_eSPI" \
             esp8266/test/native_display_language.cpp -o "$RUNNER_TEMP/esp-antigravity/language-test"
           "$RUNNER_TEMP/esp-antigravity/language-test" "$RUNNER_TEMP/esp-antigravity"

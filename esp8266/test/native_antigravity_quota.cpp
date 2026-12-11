@@ -30,8 +30,15 @@ int main(int argc,char** argv) {
   assert(sample.group[2].window[0].kind==Kind::Unknown && sample.group[2].window[1].reset==-1);
   char buffer[24];formatRemaining(sample.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"0%"));
   formatRemaining(sample.group[1].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"12003#"));
-  formatReset(sample.group[0].window[0],8*3600,buffer,sizeof(buffer));assert(!strcmp(buffer,"12-12 07:00"));
-  formatReset(sample.group[0].window[0],-5*3600,buffer,sizeof(buffer));assert(!strcmp(buffer,"12-11 18:00"));
+  const auto now=static_cast<uint32_t>(quotaResetEpoch("2026-12-11T21:00:00Z"));
+  assert(now>0 && sample.group[0].window[0].reset==quotaResetEpoch("2026-12-12T07:00:00+08:00"));
+  assert(sample.group[0].window[0].reset==quotaResetEpoch("2026-12-11T18:00:00-05:00"));
+  formatCountdown(countdownMinutes(sample.group[0].window[0],now),buffer,sizeof(buffer));assert(!strcmp(buffer,"2h 0m"));
+  assert(countdownMinutes(sample.group[0].window[0],0)==-1);
+  assert(countdownMinutes(sample.group[0].window[0],now+7200)==0);
+  assert(countdownMinutes(sample.group[0].window[0],now+8000)==0);
+  assert(countdownMinutes(sample.group[0].window[0],now+59)==120);
+  assert(countdownMinutes(sample.group[0].window[0],now+60)==119);
   // Missing and null optional fields are equivalent. Wrong scalar types and
   // out-of-range values must not masquerade as 0%, a count, or a disabled flag.
   const char* invalid[]={R"({"durationSeconds":18000})",R"({"durationSeconds":18000,"remainingPercent":null})",
@@ -60,22 +67,108 @@ int main(int argc,char** argv) {
   assert(!strcmp(statusLabel(cached,false),"Cached"));
   // A fresh error may not present even synthetically supplied values as fresh quota.
   assert(!parseData(R"({"source":"agy_usage","status":"unavailable","stale":false,"groups":[{"id":"gemini","windows":[{"durationSeconds":18000,"remainingCount":55}]}]})").hasGroups());
-  std::vector<std::pair<std::string,Snapshot>> cases={{"all-groups",sample},{"cached",cached},{"old-host",Snapshot{}}};
+  auto fresh=sample;
+  fresh.group[0].window[0].remaining=94.679;
+  fresh.group[0].window[1].remaining=98.67;
+  fresh.group[0].window[1].reset=now+3*86400;
+  const auto& five=fresh.group[0].window[0];
+  const auto& weekly=fresh.group[0].window[1];
+  assert(!*statusLabel(fresh,false) && !*statusLabel(fresh,true));
+  assert(!strcmp(membershipLabel(false),"Unknown"));
+  formatRemaining(five,buffer,sizeof(buffer));assert(!strcmp(buffer,"94%"));
+  formatRemaining(weekly,buffer,sizeof(buffer));assert(!strcmp(buffer,"98%"));
+  assert(quotaPixels(five,928)==878 && quotaPixels(five,BarWidth)==176);
+  assert(quotaPixels(weekly,BarWidth)==183);
+  formatCountdown(countdownMinutes(weekly,now),buffer,sizeof(buffer));assert(!strcmp(buffer,"3d 0h"));
+  auto zero=fresh;zero.group[0].window[0].remaining=0;zero.group[0].window[1].remaining=0;
+  auto cachedFresh=fresh;cachedFresh.stale=true;cachedFresh.status=Status::Unavailable;
+  auto onlyOther=fresh;onlyOther.group[0]=Group{};
+  assert(onlyOther.hasGroups() && !hasGeminiData(onlyOther));
+  assert(!strcmp(statusLabel(onlyOther,false),"Unknown"));
+  auto counts=fresh;counts.group[0].window[0].kind=Kind::Count;counts.group[0].window[0].remaining=12003;
+  counts.group[0].window[1].kind=Kind::Count;counts.group[0].window[1].remaining=1.234567890123e100;
+  auto disabled=fresh;disabled.group[0].window[0].kind=Kind::Disabled;
+  auto missingWeek=fresh;missingWeek.group[0].window[1]=Window{};
+  auto missingFive=fresh;missingFive.group[0].window[0]=Window{};
+  auto missingReset=fresh;missingReset.group[0].window[0].reset=-1;
+  auto extremes=fresh;extremes.group[0].window[0].remaining=99.9999;extremes.group[0].window[1].remaining=100;
+  assert(quotaPixels(counts.group[0].window[0],928)==0 && quotaPixels(disabled.group[0].window[0],928)==0 && quotaPixels(missingFive.group[0].window[0],928)==0);
+  formatRemaining(extremes.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"99%"));
+  formatRemaining(extremes.group[0].window[1],buffer,sizeof(buffer));assert(!strcmp(buffer,"100%"));
+  formatRemaining(counts.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"12003#"));
+  formatRemaining(disabled.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"Off"));
+  formatRemaining(missingFive.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"--"));
+  assert(countdownMinutes(disabled.group[0].window[0],now)==-1 && countdownMinutes(missingReset.group[0].window[0],now)==-1);
+  std::vector<std::pair<std::string,Snapshot>> cases={{"all-groups",fresh},{"cached",cachedFresh},{"zero",zero},{"old-host",Snapshot{}},
+    {"only-other-groups",onlyOther},{"count",counts},{"disabled",disabled},{"missing-weekly",missingWeek},{"missing-5h",missingFive},{"missing-reset",missingReset},{"extremes",extremes}};
   for(const char* status:{"not_installed","unsupported_version","unavailable","unsupported_format","ok"}) {
     auto state=parseData((std::string(R"({"source":"agy_usage","stale":true,"groups":[],"status":")")+status+"\"}").c_str());
     assert(!state.hasGroups() && state.status!=Status::Unknown);
     cases.push_back({status,state});
   }
-  auto extremes=sample;extremes.group[0].window[0].remaining=99.9999;extremes.group[1].window[0].remaining=1.234567890123e100;
-  extremes.group[2].window[1].remaining=0;cases.push_back({"extremes",extremes});
-  for(const auto& c:cases) for(auto language:{DisplayLanguage::Language::English,DisplayLanguage::Language::Chinese}) {
-    Frame frame;const bool zh=language==DisplayLanguage::Language::Chinese;
-    const int subWidth=frame.textWidth("Subscription left",2),statusWidth=frame.textWidth(statusLabel(c.second,false),2);
-    assert(subWidth+statusWidth<=216); // Header has 8px edge margins and a minimum 8px gap.
-    const int cliWidth=frame.textWidth("CLI",2)+2;
-    assert(zhWidth("订阅剩余")+zhWidth(statusLabel(c.second,true))+cliWidth<=216);
-    render(frame,c.second,language,8*3600);
-    frame.save(output+"/"+c.first+(zh?"-zh.ppm":"-en.ppm"));
+  auto pixel=[](const Frame& f,int x,int y){return f.pixels[y*240+x];};
+  auto inRegion=[](int x,int y,int x0,int y0,int x1,int y1){return x>=x0&&x<x1&&y>=y0&&y<y1;};
+  auto changesOnly=[&](const Frame& a,const Frame& b,int x0,int y0,int x1,int y1) {
+    int count=0;
+    for(int y=0;y<240;++y)for(int x=0;x<240;++x)if(pixel(a,x,y)!=pixel(b,x,y)){
+      assert(inRegion(x,y,x0,y0,x1,y1));++count;
+    }
+    return count;
+  };
+  for(auto language:{DisplayLanguage::Language::English,DisplayLanguage::Language::Chinese}) {
+    const bool zh=language==DisplayLanguage::Language::Chinese;
+    for(const auto& c:cases) {
+      Frame frame;
+      render(frame,c.second,language,now);
+      const auto& g=c.second.group[0];
+      const bool cached=cachedGemini(c.second);
+      const uint16_t progress=cached?Orange:Green;
+      // The entire horizontal progress strip must have exactly the same
+      // normalized percentage, independently for each window. No count/unknown fill.
+      for(int row=0;row<2;++row) for(int x=0;x<BarWidth;++x)
+        assert(pixel(frame,BarLeft+x,178+row*23+17)==(x<quotaPixels(g.window[row],BarWidth)?progress:Track));
+      // The 5H perimeter, including all four sides, never sees Weekly or
+      // another model group. Validate with a separately drawn ring-only frame.
+      Frame ring;renderRing(ring,g.window[0],cached);
+      for(int y=4;y<236;++y)for(int x=4;x<236;++x)
+        if(x<14 || x>=226 || y<14 || y>=226)assert(pixel(frame,x,y)==pixel(ring,x,y));
+      if(!*statusLabel(c.second,zh)){
+        // Fresh state has no right-hand "Updated"/"有效" pixels.
+        for(int y=24;y<51;++y)for(int x=140;x<222;++x)assert(pixel(frame,x,y)==Bg);
+      }
+      frame.save(output+"/"+c.first+(zh?"-zh.ppm":"-en.ppm"));
+    }
+    // Production partial-redraw state machine. It must not repaint unchanged
+    // snapshots, must blink only the mascot slot, tick only the two cards, and
+    // refresh the page after its generation/language changes.
+    Frame dynamic;PaintState paint;
+    paint.update(dynamic,fresh,language,now,0,1);
+    const Frame initial=dynamic;
+    const auto originalOps=dynamic.drawOperations;
+    paint.update(dynamic,fresh,language,now+1,100,1);
+    assert(dynamic.drawOperations==originalOps);
+    auto differentOther=fresh;differentOther.group[1].window[0].remaining++;
+    paint.update(dynamic,differentOther,language,now+1,200,1);
+    assert(dynamic.drawOperations==originalOps);
+    paint.update(dynamic,fresh,language,now+2,4880,1);
+    assert(dynamic.drawOperations>originalOps && changesOnly(initial,dynamic,64,64,176,176)==96);
+    dynamic.save(output+(zh?"/blink-zh.ppm":"/blink-en.ppm"));
+    paint.update(dynamic,fresh,language,now+2,5020,1);
+    assert(changesOnly(initial,dynamic,64,64,176,176)==0);
+    paint.update(dynamic,fresh,language,now+60,6000,1);
+    assert(changesOnly(initial,dynamic,20,178,220,222)>0);
+    dynamic.save(output+(zh?"/countdown-zh.ppm":"/countdown-en.ppm"));
+    auto weeklyChange=fresh;weeklyChange.group[0].window[1].remaining=13.75;
+    Frame onlyWeekly;render(onlyWeekly,weeklyChange,language,now);
+    assert(changesOnly(initial,onlyWeekly,20,201,220,222)>0);
+    paint.update(dynamic,cachedFresh,language,now,6100,1);
+    Frame expectedCached;render(expectedCached,cachedFresh,language,now);
+    assert(!memcmp(dynamic.pixels,expectedCached.pixels,sizeof(dynamic.pixels)));
+    paint.update(dynamic,fresh,language,now,6200,2);
+    assert(!memcmp(dynamic.pixels,initial.pixels,sizeof(dynamic.pixels)));
+    paint.update(dynamic,Snapshot{},language,0,6400,2);
+    Frame expectedUnknown;render(expectedUnknown,Snapshot{},language,0);
+    assert(!memcmp(dynamic.pixels,expectedUnknown.pixels,sizeof(dynamic.pixels)));
   }
-  puts("ANTIGRAVITY_ESP_OK bounded parser, unknown/disabled/zero/count/percent, invalid inputs, cache, reset offsets, 18 bilingual exact-font renders");
+  printf("ANTIGRAVITY_ESP_OK bounded parser, real 0/count/percent, 5H perimeter, weekly independent, no healthy status, unknown membership, countdown/partial blink; %zu bilingual exact-font render files\n",cases.size()*2+4);
 }
