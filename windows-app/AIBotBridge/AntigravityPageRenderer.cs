@@ -19,7 +19,7 @@ internal static class AntigravityPageRenderer
             return minutes>=1440?$"{minutes/1440}d {minutes%1440/60}h":minutes>=60?$"{minutes/60}h {minutes%60}m":$"{minutes}m";
         }
     }
-    internal readonly record struct Page(Window FiveHour,Window Weekly,bool Cached,string Membership,string Status,bool StatusWarning);
+    internal readonly record struct Page(Window FiveHour,Window Weekly,bool Cached,string? Membership,string Status,bool StatusWarning);
     private static readonly Window Unknown = new("--",null,null,null,false);
     private static Window ReadWindow(AntigravityQuotaGroup? group,int seconds)
     {
@@ -57,7 +57,7 @@ internal static class AntigravityPageRenderer
             _=>L("未知","Unknown")
         };
         // Official usage does not guarantee a membership tier; never infer one.
-        return new(five,weekly,cached,L("未知","Unknown"),label,cached || status!="");
+        return new(five,weekly,cached,null,label,cached || status!="");
     }
 
     // RGB565 device colors, expanded to native desktop RGB.
@@ -78,9 +78,13 @@ internal static class AntigravityPageRenderer
         DrawRing(g,page.FiveHour,page.Cached);
         PixelText(g,"Gemini",14,31,1,0x07FF);
         int badgeWidth=english?74:48;
-        DrawPanel(g,new(61,29,badgeWidth,18),5,Color.Black,Gray);
-        if(english)Centered(g,page.Membership,61+badgeWidth/2,38,2,0x9492);
-        else DrawChinese(g,page.Membership,61+(badgeWidth-page.Membership.Length*18)/2,29,0x9492);
+        // Reserve placement for a verified official tier without drawing an empty badge.
+        if(page.Membership is {Length:>0} membership)
+        {
+            DrawPanel(g,new(61,29,badgeWidth,18),5,Color.Black,Gray);
+            if(english)Centered(g,membership,61+badgeWidth/2,38,2,0x9492);
+            else DrawChinese(g,membership,61+(badgeWidth-membership.Length*18)/2,29,0x9492);
+        }
         if(page.Status.Length>0)
         {
             ushort statusColor=page.StatusWarning?(ushort)0xFDA0:(ushort)0x9492;

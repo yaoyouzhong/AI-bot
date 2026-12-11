@@ -201,9 +201,9 @@ inline void formatRemaining(const Window& w,char* out,size_t size) {
   else if(w.kind==Kind::Disabled) snprintf(out,size,"Off");
   else snprintf(out,size,"--");
 }
-// The official usage response does not guarantee an account plan. No
-// additional account/session source is read; keep the approved unknown badge.
-inline const char* membershipLabel(bool chinese) { return chinese?"未知":"Unknown"; }
+// The official usage response does not guarantee an account plan. Keep
+// the badge absent until a reliable official optional tier is available.
+inline const char* membershipLabel(bool) { return nullptr; }
 
 // Reset countdown uses the same ceil-to-minute convention as the existing
 // Codex quota page. A missing clock/reset or unknown/disabled window stays --.
@@ -254,9 +254,12 @@ template<class Display> void renderHeader(Display& d,const Snapshot& sample,Disp
   const bool zh=language==DisplayLanguage::Language::Chinese;
   SingleQuotaTypography::brand(d,"Gemini",Cyan,Bg);
   const int width=zh?48:74;
-  d.drawRoundRect(61,29,width,18,5,Gray);
-  if(zh) zhText(d,membershipLabel(true),61+(width-zhWidth(membershipLabel(true)))/2,29,Gray);
-  else SingleQuotaTypography::badgeText(d,membershipLabel(false),width,2,Gray,Bg);
+  // Reserved placement for a future verified tier; no frame or placeholder now.
+  if(const char* membership=membershipLabel(zh); membership && *membership) {
+    d.drawRoundRect(61,29,width,18,5,Gray);
+    if(zh) zhText(d,membership,61+(width-zhWidth(membership))/2,29,Gray);
+    else SingleQuotaTypography::badgeText(d,membership,width,2,Gray,Bg);
+  }
   const char* label=statusLabel(sample,zh);
   if(!*label) return; // No redundant "Updated"/"有效" in healthy state.
   const uint16_t color=sample.status==Status::Unknown&&!cachedGemini(sample)?Gray:Orange;

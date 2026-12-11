@@ -19,7 +19,7 @@ final class MacGeminiMirrorPresentationTests: XCTestCase {
         for english in [true,false] {
             let page=MacGeminiMirrorPresentation(quota,english:english)
             XCTAssertEqual(page.status,"");XCTAssertFalse(page.cached)
-            XCTAssertEqual(MacGeminiMirrorPresentation.membership(english:english),english ? "Unknown":"未知")
+            XCTAssertNil(MacGeminiMirrorPresentation.membership(english:english))
             XCTAssertEqual(page.five.amount,"94%");XCTAssertEqual(page.weekly.amount,"98%")
             XCTAssertEqual(page.five.pixels(928),878);XCTAssertEqual(page.five.pixels(186),176)
             XCTAssertEqual(page.weekly.pixels(186),183)
