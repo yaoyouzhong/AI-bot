@@ -4,6 +4,8 @@ sealed partial class DomesticQuotaAuthForm
 {
     // Native WinForms fixture for the actual Model Accounts window. No profile,
     // credential writes, WebView initialization, HTTP requests, or account login.
+
+
     internal static void ProviderConfigurationUiSelfTest(string directory)
     {
         if (!AppPaths.IsPublicSelfTest)
@@ -71,9 +73,20 @@ sealed partial class DomesticQuotaAuthForm
             var selected = (ProviderNavigationCard)form._providerCards["minimax"];
             form._providerList.ScrollControlIntoView(selected);
             form.Activate();
-            selected.Focus();
-            Application.DoEvents();
-            Check(selected.Focused, "provider keyboard focus");
+            // Select() follows WinForms' normal managed keyboard-navigation
+            // route; Focus() alone can be refused for a nested selectable
+            // panel on a dedicated test desktop. Demand native Focused before
+            // the real key handler and again after selection/reordering.
+            void FocusCard(ProviderNavigationCard card)
+            {
+                form._providerList.ScrollControlIntoView(card);
+                card.Select();
+                Application.DoEvents();
+                card.Focus();
+                Application.DoEvents();
+                Check(card.Focused, "provider keyboard focus");
+            }
+            FocusCard(selected);
             selected.TestKeyDown(Keys.Enter);
             Check(form._activeProvider.Id == "minimax", "Enter did not select by provider ID");
             var previousControl = form._providerCards["minimax"];
@@ -86,8 +99,7 @@ sealed partial class DomesticQuotaAuthForm
             form.UpdateProviderConfiguration("minimax");
             CheckOrder();
             var next = (ProviderNavigationCard)form._providerCards["deepseek"];
-            form._providerList.ScrollControlIntoView(next);
-            next.Focus();
+            FocusCard(next);
             next.TestKeyDown(Keys.Space);
             Check(form._activeProvider.Id == "deepseek" && next.Focused, "Space did not retain provider ID/focus");
 

@@ -72,6 +72,7 @@ internal static class QuotaProviderSelectionSelfTest
             capture("");
             form.Size=form.MinimumSize;settle();capture("-minimum");
             var body=(FlowLayoutPanel)models.Parent!;
+            Check(body.Controls.Cast<Control>().All(c=>!c.Visible||c.Right+c.Margin.Right-body.AutoScrollPosition.X<=body.ClientSize.Width-body.Padding.Right),"Provider content exceeds real viewport width");
             Check(!body.HorizontalScroll.Visible,"Provider list requires horizontal scrolling at minimum width");
             body.ScrollControlIntoView(models);body.AutoScrollPosition=new Point(0,Math.Max(0,body.DisplayRectangle.Height-body.ClientSize.Height));settle();capture("-minimum-bottom");
             foreach(var label in models.Controls.OfType<Label>()){

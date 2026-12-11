@@ -124,8 +124,43 @@ internal sealed class DeviceDataForm : Form
             }catch(Exception ex){MessageBox.Show(this,ex.Message,UiText.Get("data.unsaved"));}
         },true);save.Name="save-data";
         footer.Controls.Add(cancel);footer.Controls.Add(save);root.Controls.Add(footer,0,1);Controls.Add(root);
-        SettingsWindow.AddTitle(root,UiText.Get("data.title"));UiText.Bind(root.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),target=>target.Text=UiText.Get("data.title"));AcceptButton=save;CancelButton=cancel;SettingsWindow.FitFlow(body);SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,body,()=>body.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom+c.Margin.Bottom-body.AutoScrollPosition.Y).DefaultIfEmpty(0).Max()+body.Padding.Bottom);ResumeLayout(true);
+        SettingsWindow.AddTitle(root,UiText.Get("data.title"));UiText.Bind(root.Controls.OfType<Label>().Single(c=>c.Name=="page-title"),target=>target.Text=UiText.Get("data.title"));AcceptButton=save;CancelButton=cancel;SettingsWindow.FitFlow(body);RepairStaleHorizontalExtent(body);SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,body,()=>body.Controls.Cast<Control>().Where(c=>c.Visible).Select(c=>c.Bottom+c.Margin.Bottom-body.AutoScrollPosition.Y).DefaultIfEmpty(0).Max()+body.Padding.Bottom);ResumeLayout(true);
     }
+    // WinForms can retain the previous, wider flow-layout scroll extent after
+    // FitFlow has already resized every child. Recalculate only when the real
+    // bounds fit: never suppress an actual horizontal overflow or change size.
+    private static void RepairStaleHorizontalExtent(FlowLayoutPanel body)
+    {
+        bool queued=false,repairing=false;
+        int repairedWidth=-1;
+        void QueueRepair()
+        {
+            if(queued||repairing||body.IsDisposed||!body.IsHandleCreated)return;
+            queued=true;
+            body.BeginInvoke((Action)(()=>{
+                queued=false;
+                if(body.IsDisposed||repairing)return;
+                if(!body.HorizontalScroll.Visible){repairedWidth=-1;return;}
+                if(repairedWidth==body.Width)return;
+                int x=body.AutoScrollPosition.X;
+                int available=body.ClientSize.Width-body.Padding.Right;
+                if(body.Controls.Cast<Control>().Any(c=>c.Visible&&c.Right+c.Margin.Right-x>available))return;
+                int y=Math.Max(0,-body.AutoScrollPosition.Y);
+                repairedWidth=body.Width;repairing=true;
+                try{
+                    // Recompute the native virtual extent before restoring
+                    // the prior vertical scroll; retain real vertical scrolling.
+                    body.AutoScroll=false;body.PerformLayout();
+                    body.AutoScroll=true;body.PerformLayout();
+                    body.AutoScrollPosition=new Point(0,y);
+                }finally{repairing=false;}
+            }));
+        }
+        body.Layout+=(_,_)=>QueueRepair();
+        body.SizeChanged+=(_,_)=>QueueRepair();
+        body.HandleCreated+=(_,_)=>QueueRepair();
+    }
+
     internal static Dictionary<string,bool> MergeChoices(RegisteredDevice current,bool? legacyGoogle,IReadOnlyDictionary<string,bool> choices,IEnumerable<string> changed)
     {
         var effective=QuotaProviderSelection.Overrides(current,legacyGoogle);
