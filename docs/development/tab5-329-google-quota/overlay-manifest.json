@@ -8,7 +8,7 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e",
+    "sha256": "a0e7a634a3b863b771f1a34f57402acf96302938107185299b5ddf9c18e34d0d",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
@@ -59,12 +59,12 @@
       {
         "path": "firmware/main/ui_gemini_session.h",
         "beforeSha256": null,
-        "afterSha256": "7da74940e37324d69b23ff4337e0e47d24b5c91f6ae06636c1c3ef803e0a7627"
+        "afterSha256": "7245278b1932dd237f61ac78033a50bb7b687bdce94add25a7845dfb80daea2e"
       },
       {
         "path": "tests/ui-preview/gemini_session_test.h",
         "beforeSha256": null,
-        "afterSha256": "e3638694649f3c4cae0e03cf06f49dabf309a2f418e181b1d1758c012bb8e7d3"
+        "afterSha256": "2302ca77036b85fca4aacd07d7ebd0e2966b09b75647f4e04fffdc05a894bd65"
       },
       {
         "path": "tests/ui-preview/workspace_brand_tabs_test.h",
@@ -149,7 +149,7 @@
       {
         "path": "firmware/main/build_revision.h",
         "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
-        "afterSha256": "2e795212b1178117e36570937383addcc4cd0c7468fa7a6133f0a0b7d492b22a"
+        "afterSha256": "a53d074eba0e4dd9d88e3d8f61a7b978fe13cf497e591407b947e0c15de4283b"
       }
     ]
   },
@@ -166,18 +166,19 @@
   },
   "target": {
     "publicVersion": "0.2.330-ui",
-    "internalRevision": "R4",
+    "internalRevision": "R5",
     "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
-    "previousCandidateCommit": "b2f3499ea673a8f39b971d16d9ea0d8c94919723",
+    "previousCandidateCommit": "3002865a6ea9d40f85df3c7c1401fa921bdd629e",
     "priorR2OverlaySha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
     "phase1SourcePatchSha256": "2655c063e1c8fb6e1c26c65747881998535c945f72bfa82a89f068d3ef0eb255",
     "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
     "revisionDeltaSha256": "8a3eabf5e318ef2c99d2662a7f303fef0b755d2dc0753a18bfe8daa82233db40",
-    "revisionSourceSha256": "2e795212b1178117e36570937383addcc4cd0c7468fa7a6133f0a0b7d492b22a",
-    "revisionSourceNote": "Public version unchanged 0.2.330-ui. Internal AIBOT_INTERNAL_REVISION changes from R3 to R4. Relative to verified R3 materialized source only the approved home display cumulative delta and this revision marker differ.",
+    "revisionSourceSha256": "a53d074eba0e4dd9d88e3d8f61a7b978fe13cf497e591407b947e0c15de4283b",
+    "revisionSourceNote": "Only no-session bilingual empty-state copy, corresponding fixture and R4 to R5 marker differ from R4. Public 0.2.330-ui unchanged.",
     "priorR3OverlaySha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
     "homeDisplayCumulativePatchSha256": "8afc8a6f134ba1448cae93540ada07edb36571d48cec58d4af262f1084f1d1ac",
     "homeDisplayReceiptSha256": "085ae3663b7c396f46f49076642858df839431943416b0fc0c1f29402c665e73",
-    "sourceInventorySha256": "a16a2f52ed68292bf459ceb231c1980a6cfc7b85a47679180c6874deff52cb19"
+    "sourceInventorySha256": "dee7a2b7ef74cb459d8a17722f921737ea8f67f02400d77364d57ec592e2a707",
+    "priorR4OverlaySha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e"
   }
 }

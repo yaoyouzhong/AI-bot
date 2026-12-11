@@ -1012,14 +1012,14 @@ index 0000000000000000000000000000000000000000..efe3421cb87983aeb919686417ff862a
 +    .data = brand_gemini_pixels,
 +};
 diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
-index 28b0cb54c248eff371c8d10f87b5a9a4b9d979b2..a6bcd2d13cf9f39134bf72b53d05ece3058493b0 100644
+index 28b0cb54c248eff371c8d10f87b5a9a4b9d979b2..2b46d0dbd970d06b59a3705f068bd46cd089f066 100644
 --- a/firmware/main/build_revision.h
 +++ b/firmware/main/build_revision.h
 @@ -1,4 +1,4 @@
  // Internal candidates keep the public/protocol version unchanged.
  // This marker also binds the package's revision metadata to the image bytes.
 -static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
-+static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R4";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R5";
  #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
 diff --git a/firmware/main/gemini_review_remote.c b/firmware/main/gemini_review_remote.c
 new file mode 100644
@@ -2525,10 +2525,10 @@ index bcb995aa16c85f9c4bdae5b95240bc4759e50c51..c183ea53d0eeda5c3ddaaa24d9e86814
      const char *reset[]={"primaryReset","weeklyReset","planReset"};
 diff --git a/firmware/main/ui_gemini_session.h b/firmware/main/ui_gemini_session.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..0e45d6d729f6caf932e83b99d8f6d7970a900f25
+index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c267a48deff
 --- /dev/null
 +++ b/firmware/main/ui_gemini_session.h
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,393 @@
 +#pragma once
 +// Gemini uses the native Codex workspace layout and full-screen reply reader
 +// geometry, with independent widgets and only reviewed immutable reads.
@@ -2759,9 +2759,7 @@ index 0000000000000000000000000000000000000000..0e45d6d729f6caf932e83b99d8f6d797
 +        if(last_link!=LINK_WIFI)empty=gemini_view_text("会话文本仅支持配对 Wi-Fi。","Reviewed text requires paired Wi-Fi.");
 +        else if(gemini_view.pending==GEMINI_READ_LIST)empty=gemini_view_text("正在读取已审核会话…","Reading reviewed sessions…");
 +        else if(gemini_view.notice==GEMINI_REVIEW_EXPIRED)empty=gemini_view_text("共享已过期，点击刷新。","Share expired. Refresh.");
-+        else if(gemini_view.notice==GEMINI_REVIEW_DENIED)empty=gemini_view_text("未获得共享内容，请在电脑端确认。","No shared content. Confirm on desktop.");
-+        else if(gemini_view.list_valid)empty=gemini_view_text("没有已审核会话。","No reviewed sessions.");
-+        else empty=gemini_view_text("请在电脑端审核共享会话。","Review and share on desktop.");
++        else empty=gemini_view_text("暂无会话","No sessions");
 +    }
 +    visible(gemini_view.left_empty,empty!=NULL);if(empty)ui_text(gemini_view.left_empty,empty);
 +    for(unsigned i=0;i<GEMINI_REVIEW_CAP;i++) {
@@ -2792,7 +2790,7 @@ index 0000000000000000000000000000000000000000..0e45d6d729f6caf932e83b99d8f6d797
 +        ui_text(gemini_view.status_heading,gemini_view_text("连接状态","Connection status"));
 +        ui_text(gemini_view.scope,gemini_view_text("电脑端用户自建 Antigravity CLI/ACP 会话。已连接仅表示握手。","User-owned Antigravity CLI/ACP sessions. Connected means handshake only."));
 +        ui_text(gemini_view.boundary,state==GEMINI_SESSION_UNKNOWN?
-+            gemini_view_text("不支持已有 App / IDE 会话。请在电脑 Antigravity 会话窗口检查状态共享。","Existing App / IDE sessions are unsupported. Check status sharing in the desktop Antigravity window."):
++            gemini_view_text("不支持已有 App / IDE 会话。仅显示已授权审核的普通文本。","Existing App / IDE sessions are unsupported. Only authorized, reviewed ordinary text is shown."):
 +            gemini_view_text("不支持已有 App / IDE 会话。仅显示电脑端已审核共享的普通文本。","Existing App / IDE sessions are unsupported. Only reviewed ordinary text is shown."));
 +    }
 +    if(!gemini_view.reader_open)return;
@@ -3548,10 +3546,10 @@ index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87
 +#endif
 diff --git a/tests/ui-preview/gemini_session_test.h b/tests/ui-preview/gemini_session_test.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..79d0bca7e783d1c9166c2cf27b2bdeff8d7f8702
+index 0000000000000000000000000000000000000000..9db6103741e3197cb41ce21c3d28a66e88c77a11
 --- /dev/null
 +++ b/tests/ui-preview/gemini_session_test.h
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,84 @@
 +#pragma once
 +static void gemini_session_parser_probe(void) {
 +    const char *names[]={"idle","connecting","connected","missing_executable","missing_workspace","login_required","incompatible","unavailable","disconnected"};
@@ -3609,10 +3607,19 @@ index 0000000000000000000000000000000000000000..79d0bca7e783d1c9166c2cf27b2bdeff
 +    locale_test_select(1);assert(!strcmp(lv_label_get_text(gemini_view.status),"Connected"));capture("gemini-session-connected-en");
 +    preview_now_us+=6000000;gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Connected"));
 +    preview_now_us+=1000;gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Status not shared or unavailable"));
-+    assert(strstr(lv_label_get_text(gemini_view.boundary),"Check status sharing in the desktop Antigravity window."));capture("gemini-session-stale-en");
++    assert(strstr(lv_label_get_text(gemini_view.boundary),"Only authorized, reviewed ordinary text is shown."));capture("gemini-session-stale-en");
 +    last_received=preview_now_us/1000;last_link=LINK_NONE;gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Status not shared or unavailable"));
 +    last_link=LINK_USB;offline_since=-1;cJSON *status=item(shown,"antigravitySession");cJSON_ReplaceItemInObject(status,"state",cJSON_CreateString("disconnected"));gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Disconnected"));capture("gemini-session-disconnected-en");
-+    cJSON_DeleteItemFromObject(shown,"antigravitySession");gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Status not shared or unavailable"));locale_test_select(0);assert(strstr(lv_label_get_text(gemini_view.boundary),"请在电脑 Antigravity 会话窗口检查状态共享。"));capture("gemini-session-unknown-zh");
++    cJSON_DeleteItemFromObject(shown,"antigravitySession");gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Status not shared or unavailable"));locale_test_select(0);assert(strstr(lv_label_get_text(gemini_view.boundary),"仅显示已授权审核的普通文本。"));capture("gemini-session-unknown-zh");
++    // Missing authorization in the existing paired-Wi-Fi surface is an empty
++    // list, not an instruction to open a desktop provider-specific window.
++    last_link=LINK_WIFI;gemini_session_refresh(preview_now_us/1000);
++    assert(!strcmp(lv_label_get_text(gemini_view.left_empty),"暂无会话"));
++    assert(lv_obj_has_flag(gemini_view.view_reply,LV_OBJ_FLAG_HIDDEN)&&lv_obj_has_state(gemini_view.refresh,LV_STATE_DISABLED));
++    capture("gemini-no-session-zh");
++    locale_test_select(1);assert(!strcmp(lv_label_get_text(gemini_view.left_empty),"No sessions"));
++    capture("gemini-no-session-en");locale_test_select(0);
++    last_link=LINK_USB;gemini_session_refresh(preview_now_us/1000);
 +    // Return to the exact underlying dirty editor; no route/draft rebind occurred.
 +    google_overview_click(touch,lv_obj_get_child(workspace_buttons[0],0));assert(!gemini_session_active()&&workspace_client==0&&!strcmp(lv_textarea_get_text(codex_input),"Codex 未发送草稿 - keep")&&a->dirty&&a->revision==before_revision);
 +    assert(!lv_obj_has_flag(gemini_view.original_right,LV_OBJ_FLAG_HIDDEN)&&!lv_obj_has_flag(codex_list,LV_OBJ_FLAG_HIDDEN));

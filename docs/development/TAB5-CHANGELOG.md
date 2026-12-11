@@ -4,7 +4,7 @@ TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5`
 
 ## 0.2.330-ui - 2026-12-11
 
-Development candidate 330-R4; device acceptance pending.
+Development candidate 330-R5; device acceptance pending.
 
 **Overview and quota**
 - Keep Codex, Claude and Gemini at the top of model selection and automatic eligible overview priority. Preserve manual selections, provider IDs and the three-card maximum. Use the existing meaningful 5H and Weekly values, visible time markers and divisions, and consistent card spacing; unknown or disconnected values do not become zero.
@@ -13,6 +13,7 @@ Development candidate 330-R4; device acceptance pending.
 
 **Conversations**
 - Switch using the three brand icons. Open a locally selected and reviewed Gemini conversation, view approved text in the existing full-width conversation reader layout with previous/next turn, paging and return. Read-only, paired direct Wi-Fi; no device sending or permission operations. The attributed Gemini mark identifies compatibility without endorsement.
+- The unavailable or empty Gemini conversation state now says “No sessions” without pointing to a removed desktop menu. Authorization and the read-only layout are unchanged.
 
 ## 0.2.329-ui - 2026-12-10
 

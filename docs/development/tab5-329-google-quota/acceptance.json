@@ -731,5 +731,24 @@
     "nativeFirmwareBuild": "pending",
     "deviceAcceptance": "pending",
     "notPublished": true
+  },
+  "phase1R5SourcePreparation": {
+    "status": "source_and_targeted_render_pass_build_device_pending",
+    "baseCommit": "3002865a6ea9d40f85df3c7c1401fa921bdd629e",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R5",
+    "overlaySha256": "a0e7a634a3b863b771f1a34f57402acf96302938107185299b5ddf9c18e34d0d",
+    "overlayManifestSha256": "58a971508f61d47dab9bb5581d0f165c963ddbed2b4ad303ac98b2ba65432ee2",
+    "materializedInventorySha256": "dee7a2b7ef74cb459d8a17722f921737ea8f67f02400d77364d57ec592e2a707",
+    "verifiedPostimages": 1174,
+    "noSessionBilingual": "暂无会话 / No sessions",
+    "sourceChange": "Presentation copy only; existing no-session/authorization/reading behavior and geometry retained; marker R5",
+    "actualHostEntrypoints": [
+      "TAB5_GEMINI_SESSION_VIEW_OK",
+      "GEMINI_PHASE1_V2_UI_OK"
+    ],
+    "nativeFirmwareBuild": "pending",
+    "deviceAcceptance": "pending",
+    "notPublished": true
   }
 }
