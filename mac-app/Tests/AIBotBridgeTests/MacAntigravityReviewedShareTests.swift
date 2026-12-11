@@ -299,6 +299,15 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         // New explicit request replaces an already authorized project. A
         // stale chooser or old grant cannot re-open/publish after replacement.
         state.setTick(106)
+        // At exactly six seconds, the previous sampled frame is no
+        // longer fresh. Reject it before modeling the manager's new
+        // publication; the test must not relax the sample-age fence.
+        let staleNonce=MacTab5Protocol.identifier()
+        let stalePublication=service.status(device:device,nonce:staleNonce,
+            proof:MacTab5Protocol.proof(key:key,message:"GET|\(device)|\(staleNonce)"))
+        XCTAssertEqual(stalePublication.0,503)
+        XCTAssertTrue(stalePublication.1.isEmpty)
+        service.publish(snapshot)
         let secondRequestReady=expectation(description:"replacement local chooser")
         requestReady=secondRequestReady
         XCTAssertEqual(try rpc(request("request")).status,202)
