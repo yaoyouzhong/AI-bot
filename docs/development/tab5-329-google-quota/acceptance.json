@@ -750,5 +750,30 @@
     "nativeFirmwareBuild": "pending",
     "deviceAcceptance": "pending",
     "notPublished": true
+  },
+  "phase1ProjectReadSourceFollowup": {
+    "baseCommit": "0ac21be71ee6592e561dd984414783d92ce8d174",
+    "status": "source_only_host_preview_and_replay_pass; physical_and_native_pending",
+    "overlaySha256": "06af8e80bbfd5c2a8d17a3b6427beec106f93b602d03f4a95a66c08be83e298e",
+    "resultSourceInventorySha256": "2cf5b6634f59e09c2b329120ebc57d4fda57a1d7f99e8e9c915ca74fd88e398f",
+    "completeSourceFiles": 1073,
+    "fullReplay": {
+      "status": "passed",
+      "baselineSha256": "0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3",
+      "overlaySha256": "06af8e80bbfd5c2a8d17a3b6427beec106f93b602d03f4a95a66c08be83e298e",
+      "baselineMembers": 1159,
+      "verifiedPostimages": 1174
+    },
+    "sameHomeDashboardSha256": "8027c25f8e61fa5561f8de721613c06c9cd673751addb712191ace70a3da8016",
+    "sameRevisionSha256": "a53d074eba0e4dd9d88e3d8f61a7b978fe13cf497e591407b947e0c15de4283b",
+    "validation": {
+      "host": "pass; native LVGL 18 zh/en frames each and unchanged three-logo/draft regression",
+      "protocol": "pass; C core, strict authorization and stale/denied routes",
+      "targetSyntax": "pass; pinned SDK production remote.c and ui.c only"
+    },
+    "productFirmwareBuild": false,
+    "newVersion": false,
+    "deviceAccess": false,
+    "sourceCommitToBeBoundByFinalReceipt": true
   }
 }

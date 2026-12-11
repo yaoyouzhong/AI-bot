@@ -37,3 +37,19 @@ With the previous pinned build's exact Xtensa main.cpp compile flags, both the b
 Two desktop mirror source paths are aligned: Windows actual renderer/fixture compile and 32 bilingual logic assertions passed in a portable isolated harness, GDI drawing remains native-only; Mac glyph, geometry, resource, and source checks passed, three focused XCTest and 14 bilingual mirror frames are ready for native execution. True device ambient readability/animation timing, USB/LAN and Windows/Mac native mirror rendering remain pending. No actual account query or private data access was used.
 
 中文：生产模板与真实 TFT 字体离屏验证 36 张，加宠物两帧 115,200 像素检查；完成实际 Xtensa 单个主编译单元的编译对比，不链接产品镜像。原固件容量充足，最终整链容量和实机仍须统一构建/验收。Windows/Mac 现有镜像按同一模型组与素材对齐，原生预览和真机未通过本次源码自测代替。
+
+### 23:12 字体统一再修订（source-only）
+
+用户要求不另搞字体，复用 Codex/Claude 真实 TFT Font1/Font2、原居中字号及 x+1 双笔。
+抽取共享 SingleQuotaTypography 小组件，原 Codex/Claude 双周期和仅周周期四种文字组件
+逐个 57,600 RGB565 像素完全一致。Gemini 标题/会员沿用原坐标，双周期条文字为避开
+底部 3px 条仅上移 1px，Weekly 下伸笔画不裁切；12 项标签/数值/倒计时边界通过，36 张
+中英新生产渲染通过，原宠物、外环、颜色、进度和非文字区域不变。
+固定 SDK 源主编译单元 text 152,256→152,432 B（+176），data 623 / bss 8,470 不变；
+未链接固件或登记版本。
+
+Windows 0ac 实机 20 张镜像逻辑门禁通过，原 GDI 边缘严格实色断言失败（抗锯齿混色，
+不是额度数据错误）；本次以已有 DeviceAscii 字形及仅像素矩形路径关闭 AA 对齐。
+保留原严格实色断言，新增字形掩码门禁，真实原生重验待执行。Mac 同用已存在的
+MacDeviceAscii 双笔；0ac 原 3+1 定向 XCTest 和 14 原生镜像帧通过但新字体仍需窄验。
+同时纳入 Mac 已实测的 NSBitmapImageRep 测试资源初始化修复，不改变设备或产品逻辑。

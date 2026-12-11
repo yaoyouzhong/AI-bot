@@ -26,25 +26,40 @@ internal sealed class AntigravitySessionForm : Form
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 350 };
     private AntigravityAcpConnection? connection;
     private readonly bool previewOnly;
+    private readonly object? readRequest;
+    private readonly Tab5Service? requestService;
+    private bool RequestedReadOnly=>readRequest is not null;
+    private bool RequestCurrent()=>!RequestedReadOnly||previewOnly||
+        requestService is not null&&ReferenceEquals(tab5Target?.Invoke(),requestService)&&requestService.AntigravityReadRequestCurrent(readRequest!);
+    private bool CanRead()=>!previewOnly&&!cleanedUp&&!IsDisposed&&!Disposing&&RequestCurrent();
+    private void EndRequest(){if(readRequest is not null)requestService?.EndAntigravityReadRequest(readRequest);}
+    internal static string SafeProjectLabel(string basename,string fallback)
+    {
+        if(string.IsNullOrWhiteSpace(basename)||basename is "." or ".." ||
+            basename.Any(c=>!char.IsLetterOrDigit(c)&&c is not (' ' or '-' or '_' or '.')))return fallback;
+        return AntigravityPreviewText.Safe(basename,AntigravityTab5ReviewedShare.MaximumProjectTitleBytes)??fallback;
+    }
+    private string ProjectLabel()=>SafeProjectLabel(Path.GetFileName(Path.TrimEndingDirectorySeparator(workspace.Text)),
+        UiText.Get("antigravity.session.project_unknown"));
     private AntigravitySessionState? previewState;
     private bool cleanedUp;
-    internal AntigravitySessionForm(bool previewOnly=false,Func<Tab5Service?>? tab5Target=null)
+    internal AntigravitySessionForm(bool previewOnly=false,Func<Tab5Service?>? tab5Target=null,object? readRequest=null)
     {
-        this.previewOnly=previewOnly;this.tab5Target=tab5Target;
+        this.previewOnly=previewOnly;this.tab5Target=tab5Target;this.readRequest=readRequest;requestService=readRequest is not null?tab5Target?.Invoke():null;
         AutoScaleMode = AutoScaleMode.Dpi;
-        StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(700, 700);
+        StartPosition = RequestedReadOnly?FormStartPosition.CenterScreen:FormStartPosition.CenterParent;
+        ClientSize = new Size(700, RequestedReadOnly?500:700);
         MinimumSize = new Size(600, 470);
         ShowInTaskbar = false;
-        UiText.Bind(this, form => form.Text = UiText.Get("antigravity.session.title"));
-        var grid = new TableLayoutPanel { Name="antigravity-layout", Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = 15 };
+        UiText.Bind(this, form => form.Text = UiText.Get(RequestedReadOnly?"antigravity.session.request_title":"antigravity.session.title"));
+        var grid = new TableLayoutPanel { Name="antigravity-layout", Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = RequestedReadOnly?12:15 };
         Controls.Add(grid);
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         // Text is measured, not clipped to fixed heights. The status gets its
         // own full-width row independently of the localized action buttons.
         var textRows = new Dictionary<int,Label>();
         var actionRows = new List<Control>();
-        for (int i = 0; i < 15; i++)
+        for (int i = 0; i < grid.RowCount; i++)
             grid.RowStyles.Add(i == 13 ? new RowStyle(SizeType.Percent, 100) :
                 i is 0 or 1 or 3 or 5 or 8 or 9 or 10 or 11 or 12 ? new RowStyle(SizeType.Absolute, 24) :
                     new RowStyle(SizeType.AutoSize));
@@ -69,7 +84,7 @@ internal sealed class AntigravitySessionForm : Form
             var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0,0,0,6) };
             row.Controls.AddRange(buttons);actionRows.Add(row);return row;
         }
-        grid.Controls.Add(LabelFor("antigravity.session.scope","antigravity-scope",0),0,0);
+        grid.Controls.Add(LabelFor(RequestedReadOnly?"antigravity.session.request_scope":"antigravity.session.scope","antigravity-scope",0),0,0);
         grid.Controls.Add(LabelFor("antigravity.session.executable","antigravity-executable-label",1),0,1);
         Bind(chooseExecutable,"antigravity.session.browse",(_,_)=>ChooseExecutable());
         grid.Controls.Add(PathRow(executable, chooseExecutable),0,2);
@@ -80,7 +95,7 @@ internal sealed class AntigravitySessionForm : Form
         grid.Controls.Add(status,0,5);
         Bind(start,"antigravity.session.start",async(_,_)=>await ConnectAsync());
         Bind(disconnect,"antigravity.session.disconnect",(_,_)=>Disconnect());
-        grid.Controls.Add(Buttons(start,disconnect),0,6);
+        grid.Controls.Add(RequestedReadOnly?Buttons(disconnect):Buttons(start,disconnect),0,6);
         Bind(browse,"antigravity.session.browse_saved",async(_,_)=>await BrowseSavedAsync());
         Bind(review,"antigravity.session.review_history",(_,_)=>ReviewHistory());
         grid.Controls.Add(Buttons(browse,review),0,7);
@@ -90,11 +105,13 @@ internal sealed class AntigravitySessionForm : Form
         UiText.SetText(sharePreview,"antigravity.session.share_reviewed");sharePreview.CheckedChanged+=(_,_)=>PreviewSharingChanged();
         grid.Controls.Add(sharePreview,0,10);
         grid.Controls.Add(LabelFor("antigravity.session.share_reviewed_note","antigravity-share-preview-note",11),0,11);
-        grid.Controls.Add(LabelFor("antigravity.session.draft_help","antigravity-draft-help",12),0,12);
-        grid.Controls.Add(draft,0,13);
-        Bind(copy,"antigravity.session.copy",(_,_)=>CopyDraft());
-        Bind(guide,"antigravity.session.guide",(_,_)=>OpenGuide());
-        grid.Controls.Add(Buttons(copy,guide),0,14);
+        if(!RequestedReadOnly){
+            grid.Controls.Add(LabelFor("antigravity.session.draft_help","antigravity-draft-help",12),0,12);
+            grid.Controls.Add(draft,0,13);
+            Bind(copy,"antigravity.session.copy",(_,_)=>CopyDraft());
+            Bind(guide,"antigravity.session.guide",(_,_)=>OpenGuide());
+            grid.Controls.Add(Buttons(copy,guide),0,14);
+        }else{start.Visible=copy.Visible=guide.Visible=draft.Visible=false;}
 
         // Reflow against the actual native client width and control font.
         // Labels use the GDI word-break renderer, without ellipsis. The
@@ -121,7 +138,7 @@ internal sealed class AntigravitySessionForm : Form
                 if(grid.RowStyles[8].Height!=shareHeight){grid.RowStyles[8].Height=shareHeight;changed=true;}
                 if(grid.RowStyles[10].Height!=reviewHeight){grid.RowStyles[10].Height=reviewHeight;changed=true;}
                 int minWidth=Logical(570), minBodyWidth=Math.Max(1,minWidth-grid.Padding.Horizontal);
-                int minHeight=grid.Padding.Vertical+Logical(100)+draft.Margin.Vertical+
+                int minHeight=grid.Padding.Vertical+(RequestedReadOnly?0:Logical(100)+draft.Margin.Vertical)+
                     textRows.Values.Sum(label=>RowHeight(label,minBodyWidth))+ShareHeight(shareTab5,minBodyWidth)+ShareHeight(sharePreview,minBodyWidth)+
                     actionRows.Sum(row=>row.GetPreferredSize(new Size(minBodyWidth,0)).Height+row.Margin.Vertical);
                 var minimum=SizeFromClientSize(new Size(minWidth,Math.Max(Logical(425),minHeight)));
@@ -140,13 +157,13 @@ internal sealed class AntigravitySessionForm : Form
         Shown+=(_,_)=>FitRows();
         UiText.Bind(status, _ => RefreshStatus());
         draft.TextChanged += (_,_)=> RefreshStatus();
-        timer.Tick += (_,_)=> RefreshStatus(); timer.Start();
+        timer.Tick += (_,_)=>{if(!RequestCurrent()){Close();return;}RefreshStatus();}; timer.Start();
         FormClosing += (_,e)=>{
-            if(!previewOnly && e.CloseReason==CloseReason.UserClosing && !string.IsNullOrEmpty(draft.Text) &&
+            if(!previewOnly && !RequestedReadOnly && e.CloseReason==CloseReason.UserClosing && !string.IsNullOrEmpty(draft.Text) &&
                 MessageBox.Show(this,UiText.Get("antigravity.session.discard_confirm"),Text,
                     MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)e.Cancel=true;
         };
-        FormClosed+=(_,_)=>StopSharing();
+        FormClosed+=(_,_)=>{StopSharing();EndRequest();};
         RefreshStatus();FitRows();
     }
 
@@ -160,24 +177,24 @@ internal sealed class AntigravitySessionForm : Form
 
     private void ChooseExecutable()
     {
-        if(previewOnly)return;
+        if(!CanRead())return;
         using var dialog = new OpenFileDialog { CheckFileExists = true, Multiselect = false, Filter = "Antigravity CLI (agy.exe)|agy.exe" };
-        if (dialog.ShowDialog(this) == DialogResult.OK && AntigravityAcpConnection.ValidExecutable(dialog.FileName) && executable.Text!=dialog.FileName)
+        if (dialog.ShowDialog(this) == DialogResult.OK && CanRead() && AntigravityAcpConnection.ValidExecutable(dialog.FileName) && executable.Text!=dialog.FileName)
         {ResetSelection();executable.Text = dialog.FileName;}
-        RefreshStatus();
+        if(CanRead())RefreshStatus();
     }
     private void ChooseWorkspace()
     {
-        if(previewOnly)return;
+        if(!CanRead())return;
         using var dialog = new FolderBrowserDialog { ShowNewFolderButton = false };
-        if (dialog.ShowDialog(this) == DialogResult.OK && workspace.Text!=dialog.SelectedPath){ResetSelection();workspace.Text=dialog.SelectedPath;}
-        RefreshStatus();
+        if (dialog.ShowDialog(this) == DialogResult.OK && CanRead() && workspace.Text!=dialog.SelectedPath){ResetSelection();workspace.Text=dialog.SelectedPath;}
+        if(CanRead())RefreshStatus();
     }
     private async Task ConnectAsync()
     {
-        if (previewOnly || !start.Enabled) return;
+        if (RequestedReadOnly || !CanRead() || !start.Enabled) return;
         if (MessageBox.Show(this, UiText.Get("antigravity.session.connect_confirm"), Text,
-                MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK || !CanRead()) return;
         ResetSelection();
         var owned = new AntigravityAcpConnection();
         connection = owned;connectionSelected=true;
@@ -197,13 +214,13 @@ internal sealed class AntigravitySessionForm : Form
     }
     private bool Confirm(string key)=>MessageBox.Show(this,UiText.Get(key),Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Information)==DialogResult.OK;
     private async Task BrowseSavedAsync(){
-        if(previewOnly||!browse.Enabled||!Confirm("antigravity.session.browse_confirm"))return;
+        if(!CanRead()||!browse.Enabled||!Confirm("antigravity.session.browse_confirm")||!CanRead())return;
         ResetSelection();browsing=true;var cancellation=new CancellationTokenSource();browseCancellation=cancellation;
         var selectedExecutable=executable.Text;var selectedDirectory=workspace.Text;RefreshStatus();
         AntigravitySessionList list;
         try {list=await AntigravityAcpConnection.BrowseAsync(selectedExecutable,selectedDirectory,cancellation.Token);}
         finally {if(ReferenceEquals(browseCancellation,cancellation)){browseCancellation=null;browsing=false;}cancellation.Dispose();}
-        if(IsDisposed||Disposing)return;
+        if(!CanRead())return;
         if(list.State!=AntigravitySessionState.Connected){
             localNotice=list.State;RefreshStatus();MessageBox.Show(this,UiText.Get("antigravity.session.state."+list.State.ToString().ToLowerInvariant()),Text,MessageBoxButtons.OK,MessageBoxIcon.Information);return;
         }
@@ -213,8 +230,8 @@ internal sealed class AntigravitySessionForm : Form
         // The locally browsed list is not shared or persisted. No default selection.
         browsing=true;RefreshStatus();
         var choices=ChooseSaved(list);
-        browsing=false;RefreshStatus();
-        if(choices is null||!Confirm("antigravity.session.load_confirm")||executable.Text!=selectedExecutable||workspace.Text!=selectedDirectory)return;
+        browsing=false;if(!CanRead())return;RefreshStatus();
+        if(choices is null||!CanRead()||!Confirm("antigravity.session.load_confirm")||!CanRead()||executable.Text!=selectedExecutable||workspace.Text!=selectedDirectory)return;
         ResetSelection();var owned=new AntigravityAcpConnection();connection=owned;connectionSelected=true;
         var loading=owned.OpenSelectedAsync(selectedExecutable,selectedDirectory,choices);
         RefreshStatus();await loading;
@@ -260,7 +277,7 @@ internal sealed class AntigravitySessionForm : Form
         return string.Join(Environment.NewLine+Environment.NewLine,parts);
     }
     private void ReviewHistory(){
-        var owner=connection;if(previewOnly||owner?.Replays is not {} replays)return;
+        var owner=connection;if(!CanRead()||owner?.Replays is not {} replays)return;
         // Changing reviewed selections immediately revokes prior paired grant.
         StopPreviewSharing();reviewedPreview=null;RefreshStatus();
         var approvals=new List<AntigravityApprovedPreview>();
@@ -280,19 +297,20 @@ internal sealed class AntigravitySessionForm : Form
             // Title-only approval is truthful only when omission was reported.
             ok.Enabled=approved.Messages.Count>0||approved.Filtered||approved.Truncated;
             var result=dialog.ShowDialog(this);
-            if(IsDisposed||Disposing||!ReferenceEquals(connection,owner)||!ReferenceEquals(owner.Replays,replays))return;
+            if(!CanRead()||!ReferenceEquals(connection,owner)||!ReferenceEquals(owner.Replays,replays))return;
             if(result==DialogResult.OK&&ok.Enabled)approvals.Add(approved);
         }
         reviewedPreview=approvals.Count>0?approvals.AsReadOnly():null;RefreshStatus();
     }
-    private bool ConfirmPreview(IReadOnlyList<AntigravityApprovedPreview> approved){
+    private bool ConfirmPreview(IReadOnlyList<AntigravityApprovedPreview> approved,string? projectLabel){
         using var dialog=SelectionDialog("antigravity.session.review_title");
         var grid=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=3};
         grid.RowStyles.Add(new RowStyle(SizeType.Absolute,80));grid.RowStyles.Add(new RowStyle(SizeType.Percent,100));grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         dialog.Controls.Add(grid);
         grid.Controls.Add(new Label{Text=UiText.Get("antigravity.session.share_reviewed_confirm"),Dock=DockStyle.Fill,UseMnemonic=false},0,0);
         var body=new TextBox{ReadOnly=true,Multiline=true,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Vertical,MaxLength=int.MaxValue,
-            Text=string.Join(Environment.NewLine+Environment.NewLine,approved.Select(HistoryBody))};
+            Text=(projectLabel is null?"":string.Format(UiText.Get("antigravity.session.project_label"),projectLabel)+Environment.NewLine+Environment.NewLine)+
+                string.Join(Environment.NewLine+Environment.NewLine,approved.Select(HistoryBody))};
         grid.Controls.Add(body,0,1);grid.Controls.Add(SelectionActions(dialog,out var ok),0,2);ok.Enabled=true;
         return dialog.ShowDialog(this)==DialogResult.OK;
     }
@@ -306,21 +324,22 @@ internal sealed class AntigravitySessionForm : Form
         if(previewOnly){changingPreview=true;try{sharePreview.Checked=false;}finally{changingPreview=false;}return;}
         if(!sharePreview.Checked){StopPreviewSharing();return;}
         var target=tab5Target?.Invoke();var owner=connection;var approved=ReviewedPreview;
-        if(target is null||owner is null||approved is null||!shareTab5.Checked){StopPreviewSharing();return;}
+        if(!CanRead()||target is null||owner is null||approved is null||!shareTab5.Checked){StopPreviewSharing();return;}
+        var projectLabel=RequestedReadOnly?ProjectLabel():null;var selectedDirectory=workspace.Text;
         // Capture the exact opaque pairing/registration/status grant BEFORE
         // opening a nested modal run loop. Never recapture after confirmation:
         // the service must compare that same recipient when committing.
         var consent=ConfirmBoundPreview(
             ()=>target.CaptureAntigravityPreviewRecipient(owner),
-            ()=>ConfirmPreview(approved),
-            ()=>!IsDisposed&&!Disposing&&sharePreview.Checked&&shareTab5.Checked&&
+            ()=>ConfirmPreview(approved,projectLabel),
+            ()=>CanRead()&&workspace.Text==selectedDirectory&&sharePreview.Checked&&shareTab5.Checked&&
                 ReferenceEquals(connection,owner)&&owner.Replays is not null&&
                 ReferenceEquals(ReviewedPreview,approved)&&ReferenceEquals(tab5Target?.Invoke(),target),
-            recipient=>target.ShareAntigravityHistory(owner,approved,recipient));
+            recipient=>target.ShareAntigravityHistory(owner,approved,recipient,projectLabel,readRequest));
         if(consent!=PreviewConsentOutcome.Granted){
             StopPreviewSharing();
             if(consent==PreviewConsentOutcome.Unavailable&&!IsDisposed&&!Disposing)
-                MessageBox.Show(this,UiText.Get("antigravity.session.share_reviewed_unavailable"),Text,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                if(CanRead())MessageBox.Show(this,UiText.Get("antigravity.session.share_reviewed_unavailable"),Text,MessageBoxButtons.OK,MessageBoxIcon.Information);
             return;
         }
         previewTab5=target;previewOwner=owner;sharedPreview=approved;
@@ -337,7 +356,7 @@ internal sealed class AntigravitySessionForm : Form
     private void RefreshPreviewSharing(AntigravitySessionState state){
         if(previewOnly){sharePreview.Enabled=state==AntigravitySessionState.Connected;return;}
         var target=tab5Target?.Invoke();var owner=connection;
-        bool available=shareTab5.Checked&&owner?.Replays is not null&&ReviewedPreview is not null&&state==AntigravitySessionState.Connected&&target?.AntigravitySharingAvailable==true;
+        bool available=CanRead()&&shareTab5.Checked&&owner?.Replays is not null&&ReviewedPreview is not null&&state==AntigravitySessionState.Connected&&target?.AntigravitySharingAvailable==true;
         if(previewTab5 is not null&&(!available||!ReferenceEquals(previewTab5,target)||!ReferenceEquals(previewOwner,owner)||
             !ReferenceEquals(sharedPreview,ReviewedPreview)||!sharePreview.Checked||!previewTab5.ObserveAntigravityPreview(previewOwner!,true)))StopPreviewSharing();
         sharePreview.Enabled=available;
@@ -345,7 +364,7 @@ internal sealed class AntigravitySessionForm : Form
 
     private void OpenGuide()
     {
-        if(previewOnly)return;
+        if(previewOnly||RequestedReadOnly)return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://antigravity.google/docs/cli/acp/"){UseShellExecute=true}); }
         catch(System.ComponentModel.Win32Exception){
             MessageBox.Show(this,UiText.Get("antigravity.session.guide_failed"),Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);
@@ -354,7 +373,7 @@ internal sealed class AntigravitySessionForm : Form
     private void CopyDraft()
     {
         // Explicit local copy only; never inspect clipboard, simulate keys, paste or submit.
-        if(previewOnly)return;
+        if(previewOnly||RequestedReadOnly)return;
         var text = draft.Text;
         if (string.IsNullOrWhiteSpace(text) || System.Text.Encoding.UTF8.GetByteCount(text) > 2000) return;
         if (MessageBox.Show(this, UiText.Get("antigravity.session.copy_confirm"), Text,
@@ -367,12 +386,15 @@ internal sealed class AntigravitySessionForm : Form
     internal void SetPreview(AntigravitySessionState value)
     {
         if(!previewOnly)throw new InvalidOperationException();
-        executable.Text=@"C:\Synthetic\agy.exe";workspace.Text=@"C:\Synthetic\Project";draft.Text="合成草稿 / Synthetic draft";
+        executable.Text=@"C:\Synthetic\agy.exe";workspace.Text=@"C:\Synthetic\Project";if(!RequestedReadOnly)draft.Text="合成草稿 / Synthetic draft";
         previewState=value;RefreshStatus();
     }
     protected override void Dispose(bool disposing)
     {
-        if(disposing&&!cleanedUp){cleanedUp=true;browseCancellation?.Cancel();ResetSelection();timer.Stop();timer.Dispose();}
+        if(disposing&&!cleanedUp){
+            cleanedUp=true;browseCancellation?.Cancel();EndRequest();ResetSelection();timer.Stop();timer.Dispose();
+            if(RequestedReadOnly){start.Dispose();copy.Dispose();guide.Dispose();draft.Dispose();}
+        }
         base.Dispose(disposing);
     }
     private void StopSharing(){
@@ -381,20 +403,22 @@ internal sealed class AntigravitySessionForm : Form
         sharedTab5=null;sharedConnection=null;
         changingShare=true;try{shareTab5.Checked=false;}finally{changingShare=false;}
     }
+    private bool ShareConnectionStatus(Tab5Service target,AntigravityAcpConnection owner,AntigravitySessionState state,bool begin)=>
+        readRequest is null?target.ShareAntigravity(owner,state,begin):target.ShareAntigravityRequestedStatus(owner,state,begin,readRequest);
     private void ShareChanged(){
         if(changingShare||previewOnly)return;
         if(!shareTab5.Checked){StopSharing();return;}
         var target=tab5Target?.Invoke();var owner=connection;
-        if(connectionSelected&&target is not null&&owner is not null&&target.ShareAntigravity(owner,owner.State,begin:true)){
+        if(CanRead()&&connectionSelected&&target is not null&&owner is not null&&ShareConnectionStatus(target,owner,owner.State,begin:true)){
             sharedTab5=target;sharedConnection=owner;
         }else StopSharing();
     }
     private void RefreshSharing(AntigravitySessionState state){
         if(previewOnly){shareTab5.Enabled=state!=AntigravitySessionState.Idle;return;}
         var target=tab5Target?.Invoke();var owner=connection;
-        bool available=connectionSelected&&owner is not null&&target?.AntigravitySharingAvailable==true;
+        bool available=CanRead()&&connectionSelected&&owner is not null&&target?.AntigravitySharingAvailable==true;
         if(sharedTab5 is not null&&(!available||!ReferenceEquals(target,sharedTab5)||!ReferenceEquals(owner,sharedConnection)||
-            !shareTab5.Checked||!sharedTab5.ShareAntigravity(sharedConnection!,state,begin:false)))StopSharing();
+            !shareTab5.Checked||!ShareConnectionStatus(sharedTab5,sharedConnection!,state,begin:false)))StopSharing();
         shareTab5.Enabled=available;
     }
     private void RefreshStatus()
@@ -404,13 +428,14 @@ internal sealed class AntigravitySessionForm : Form
         if(status.Text!=caption)status.Text=caption;
         RefreshSharing(state);
         bool active = state is AntigravitySessionState.Connecting or AntigravitySessionState.Connected;
-        start.Enabled = !active && (previewOnly ? executable.Text.Length>0 : AntigravityAcpConnection.ValidExecutable(executable.Text) && AntigravityAcpConnection.ValidWorkspace(workspace.Text));
+        bool canOpen=!active && (previewOnly ? executable.Text.Length>0 : CanRead()&&AntigravityAcpConnection.ValidExecutable(executable.Text) && AntigravityAcpConnection.ValidWorkspace(workspace.Text));
+        start.Enabled = !RequestedReadOnly&&canOpen;
         disconnect.Enabled = active&&!browsing;
-        browse.Enabled=start.Enabled;
+        browse.Enabled=canOpen;
         if(connection?.Replays is null)reviewedPreview=null;
         review.Enabled=previewOnly?state==AntigravitySessionState.Connected:connection?.Replays is not null;
         RefreshPreviewSharing(state);
         chooseExecutable.Enabled = chooseWorkspace.Enabled = !active;
-        copy.Enabled = !string.IsNullOrWhiteSpace(draft.Text) && System.Text.Encoding.UTF8.GetByteCount(draft.Text) <= 2000;
+        copy.Enabled = !RequestedReadOnly&&!string.IsNullOrWhiteSpace(draft.Text) && System.Text.Encoding.UTF8.GetByteCount(draft.Text) <= 2000;
     }
 }

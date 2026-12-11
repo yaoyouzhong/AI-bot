@@ -9,6 +9,7 @@ internal sealed class AntigravityTab5ReviewedShare
     internal const int ProtocolVersion = 2;
     internal const int MaximumSessions = 4;
     internal const int MaximumTitleBytes = 96;
+    internal const int MaximumProjectTitleBytes=48;
     internal const int MaximumMessages = 512;
     internal const int MaximumMessageBytes = 16 * 1024;
     internal const int MaximumHistoryBytes = 512 * 1024;
@@ -22,7 +23,8 @@ internal sealed class AntigravityTab5ReviewedShare
     private const int FragmentEscapeLimit = 3000;
 
     internal sealed record ListEntry(string Id, string Snapshot, string Title, int MessageCount, int TurnCount, int PageCount, bool Filtered, bool Truncated);
-    internal sealed record Catalog(string Share, IReadOnlyList<ListEntry> Sessions);
+    internal sealed record Project(string Id,string Title);
+    internal sealed record Catalog(string Share, IReadOnlyList<ListEntry> Sessions,Project? Project);
     internal sealed record HistoryEntry(string Role, string Text, int Message, int Part, int Parts);
     internal sealed record History(string Share, string Id, string Snapshot, int Turn, int TurnCount, int Page, int PageCount, IReadOnlyList<HistoryEntry> Entries);
     private sealed record Frozen(string Title, int MessageCount, bool Filtered, bool Truncated, int PageCount,
@@ -32,6 +34,7 @@ internal sealed class AntigravityTab5ReviewedShare
     private readonly object _gate = new();
     private object? _owner, _pair;
     private string? _registration, _share;
+    private Project? _project;
     private IReadOnlyList<Entry> _entries = Array.Empty<Entry>();
     private long _observedAt, _notBeforeIssuedAt;
 
@@ -73,12 +76,13 @@ internal sealed class AntigravityTab5ReviewedShare
         return output;
     }
 
-    private static bool Build(IReadOnlyList<AntigravityApprovedPreview>? source, out IReadOnlyList<Frozen> frozen)
+    private static bool Build(IReadOnlyList<AntigravityApprovedPreview>? source, out IReadOnlyList<Frozen> frozen,string? projectTitle=null)
     {
         frozen = Array.Empty<Frozen>();
         if (source is null || source.Count is < 1 or > MaximumSessions) return false;
         var copies = new List<Frozen>();
-        int catalogSize = 512, shareBytes = 0;
+        if(projectTitle is not null && !ValidText(projectTitle,MaximumProjectTitleBytes,true,out _))return false;
+        int catalogSize = 512 + (projectTitle is null?0:128+EscapedBytes(projectTitle)), shareBytes = 0;
         foreach (var preview in source)
         {
             if (preview is null || !ValidText(preview.Title, MaximumTitleBytes, true, out _) ||
@@ -152,7 +156,7 @@ internal sealed class AntigravityTab5ReviewedShare
     }
 
     internal bool Begin(object owner, object? pair, string? registration, bool connected,
-                        IReadOnlyList<AntigravityApprovedPreview> reviewed, long now, long notBeforeIssuedAt = 0)
+                        IReadOnlyList<AntigravityApprovedPreview> reviewed, long now, long notBeforeIssuedAt = 0,string? projectTitle=null)
     {
         lock (_gate)
         {
@@ -161,9 +165,10 @@ internal sealed class AntigravityTab5ReviewedShare
             // Failed explicit replacement cannot keep the previous grant alive.
             ClearLocked();
             if (owner is null || pair is null || string.IsNullOrEmpty(registration) || !connected || now < 0 ||
-                notBeforeIssuedAt < 0 || !Build(reviewed, out var snapshots)) return false;
+                notBeforeIssuedAt < 0 || !Build(reviewed, out var snapshots,projectTitle)) return false;
             _owner = owner; _pair = pair; _registration = registration;
             _observedAt = now; _notBeforeIssuedAt = notBeforeIssuedAt; _share = Guid.NewGuid().ToString("N");
+            _project=projectTitle is null?null:new(Guid.NewGuid().ToString("N"),projectTitle);
             _entries = Array.AsReadOnly(snapshots.Select(preview => new Entry(Guid.NewGuid().ToString("N"),
                 Guid.NewGuid().ToString("N"), preview)).ToArray());
             return true;
@@ -190,7 +195,7 @@ internal sealed class AntigravityTab5ReviewedShare
             if (_share is null || issuedAt < _notBeforeIssuedAt) return null;
             return new(_share, Array.AsReadOnly(_entries.Select(entry => new ListEntry(entry.Id, entry.Snapshot,
                 entry.Preview.Title, entry.Preview.MessageCount, entry.Preview.Turns.Count, entry.Preview.PageCount,
-                entry.Preview.Filtered, entry.Preview.Truncated)).ToArray()));
+                entry.Preview.Filtered, entry.Preview.Truncated)).ToArray()),_project);
         }
     }
 
@@ -243,6 +248,6 @@ internal sealed class AntigravityTab5ReviewedShare
     private void ClearLocked()
     {
         _owner = _pair = null; _registration = _share = null; _observedAt = _notBeforeIssuedAt = 0;
-        _entries = Array.Empty<Entry>();
+        _entries = Array.Empty<Entry>();_project=null;
     }
 }

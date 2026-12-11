@@ -20,7 +20,7 @@ internal sealed partial class Tab5Service : IDisposable
     internal bool BackgroundAssetTransferPaused=>BackgroundTransferPaused||(_voice as Tab5VoiceHost)?.Busy==true||
         (_voice is not Tab5VoiceHost {SettingsEnabled:false}&&_voiceTransportPriority.Active)||_usbRpcPump?.ExchangeActive==true;
     internal CancellationToken LifetimeToken=>_lifetime.Token;
-    internal void BeginStop(){lock(_lifecycle){if(Busy)throw new InvalidOperationException("TAB5 正在录音、升级或安装，请结束后再试。");_stopping=true;_reviewedAntigravity.RevokeAll();_lifetime.Cancel();}}
+    internal void BeginStop(){lock(_lifecycle){if(Busy)throw new InvalidOperationException("TAB5 正在录音、升级或安装，请结束后再试。");_stopping=true;RevokeReviewedAndRequests();_lifetime.Cancel();}}
 
     private readonly SemaphoreSlim _usbGate = new(1,1);
     private SerialPort? _usbPort;
@@ -70,14 +70,14 @@ internal sealed partial class Tab5Service : IDisposable
         bool success=begin?_antigravityShare.Begin(owner,pair,registration,state,now):_antigravityShare.Observe(owner,pair,registration,state,now);
         if(AntigravityGeneration()!=previous)Republish();return success;
     }
-    internal void RevokeAntigravityShare(){_antigravityShare.ClearAll();_reviewedAntigravity.RevokeAll();Republish();}
+    internal void RevokeAntigravityShare(){_antigravityShare.ClearAll();RevokeReviewedAndRequests();Republish();}
     internal void StopAntigravityShare(object owner){StopAntigravityPreview(owner);long previous=_antigravityShare.Generation;_antigravityShare.Clear(owner);if(AntigravityGeneration()!=previous)Republish();}
     private volatile bool _activitySourceEnabled;
     internal bool ActivitySourceEnabled {
         get=>_activitySourceEnabled;
         set {
             bool changed=_activitySourceEnabled!=value;_activitySourceEnabled=value;
-            if(!value){_reviewedAntigravity.RevokeAll();_claudeSessions.Capture(false,DateTimeOffset.Now);ClaudeReplies?.Invalidate();ClaudeWorkspace?.StopOwners();_ = CaptureAntigravityShare();}
+            if(!value){RevokeReviewedAndRequests();_claudeSessions.Capture(false,DateTimeOffset.Now);ClaudeReplies?.Invalidate();ClaudeWorkspace?.StopOwners();_ = CaptureAntigravityShare();}
             if(changed)Republish();
         }
     }
@@ -987,7 +987,7 @@ internal sealed partial class Tab5Service : IDisposable
         }finally{Interlocked.Decrement(ref _voiceRequests);}
     }
     public void Dispose() {
-        lock(_lifecycle){_stopping=true;_reviewedAntigravity.RevokeAll();_lifetime.Cancel();}
+        lock(_lifecycle){_stopping=true;RevokeReviewedAndRequests();_lifetime.Cancel();}
         ClaudeReplies.Invalidate();
         ClaudeWorkspace.Dispose();
         UIAutomation.Cancel();ScreenPreview.Stop();_voice?.Dispose();_codexTasks.Dispose();_wifiUnlock?.Dispose();

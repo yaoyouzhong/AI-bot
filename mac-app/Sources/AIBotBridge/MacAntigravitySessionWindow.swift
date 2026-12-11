@@ -16,10 +16,20 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     private var localNotice: MacAntigravitySessionState?
     private var reviewedPreview: [MacAntigravityApprovedPreview]?
     private let previewOnly: Bool
+    private let requestedReadOnly: Bool
+    private let authorizationRequest:AnyObject?
+    private var mayUseRequest:Bool {
+        !requestedReadOnly || (authorizationRequest.map { tab5?.antigravityReadRequestCurrent($0)==true } ?? false)
+    }
+    static func projectTitle(workspace:String,english:Bool)->String {
+        let name=URL(fileURLWithPath:workspace).lastPathComponent
+        return MacAntigravityPreviewText.safe(name,limit:MacAntigravityPreviewText.projectTitleBytes) ?? (english ? "Project":"项目")
+    }
     private var previewState: MacAntigravitySessionState?
 
-    init(previewOnly: Bool = false, tab5: MacTab5Service? = nil) {
+    init(previewOnly: Bool = false, tab5: MacTab5Service? = nil, requestedReadOnly:Bool=false, authorizationRequest:AnyObject?=nil) {
         self.previewOnly = previewOnly; self.tab5 = previewOnly ? nil:tab5
+        self.requestedReadOnly=requestedReadOnly;self.authorizationRequest=authorizationRequest
         let panel = NSWindow(contentRect: NSRect(x: 0,y: 0,width: 700,height: 760),
             styleMask: [.titled,.closable,.miniaturizable,.resizable], backing: .buffered, defer: false)
         panel.contentMinSize = NSSize(width: 620,height: 710)
@@ -32,7 +42,7 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         copyDraftButton.identifier = .init("antigravity-copy")
         browseSavedButton.identifier = .init("antigravity-browse-saved")
         reviewHistoryButton.identifier = .init("antigravity-review-history")
-        UiText.bind(panel) { $0.title = UiText.get("antigravity.session.title") }
+        UiText.bind(panel) { $0.title = UiText.get(requestedReadOnly ? "antigravity.session.request_title":"antigravity.session.title") }
         let root = NSView()
         panel.contentView = root
         let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
@@ -68,7 +78,7 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         func row(_ views: [NSView]) -> NSStackView {
             let row = NSStackView(views: views); row.orientation = .horizontal; row.spacing = 8; return row
         }
-        add(label("antigravity.session.scope"), minimumHeight: 68)
+        add(label(requestedReadOnly ? "antigravity.session.request_scope":"antigravity.session.scope"), minimumHeight: 68)
         add(label("antigravity.session.executable"))
         button(chooseExecutable,"antigravity.session.browse",#selector(selectExecutable))
         add(path(executable,chooseExecutable),minimumHeight:32)
@@ -76,13 +86,13 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         button(chooseWorkspace,"antigravity.session.browse",#selector(selectWorkspace))
         add(path(workspace,chooseWorkspace),minimumHeight:32)
 
-        button(start,"antigravity.session.start",#selector(connect))
+        if !requestedReadOnly {button(start,"antigravity.session.start",#selector(connect))}
         button(disconnect,"antigravity.session.disconnect",#selector(stop))
         status.setContentHuggingPriority(.defaultLow, for: .horizontal)
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         add(status,minimumHeight:24)
         let actionsSpacer=NSView();actionsSpacer.setContentHuggingPriority(.defaultLow,for:.horizontal)
-        add(row([start,disconnect,actionsSpacer]),minimumHeight:32)
+        add(row(requestedReadOnly ? [disconnect,actionsSpacer]:[start,disconnect,actionsSpacer]),minimumHeight:32)
         button(browseSavedButton,"antigravity.session.browse_saved",#selector(browseSaved))
         button(reviewHistoryButton,"antigravity.session.review_history",#selector(reviewHistory))
         let browseSpacer=NSView();browseSpacer.setContentHuggingPriority(.defaultLow,for:.horizontal)
@@ -99,41 +109,55 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         let previewNote=MacBridgeSettingsStyle.noteKey("antigravity.session.share_reviewed_note")
         previewNote.identifier = .init("antigravity-share-preview-note");add(previewNote,minimumHeight:42)
 
-        add(label("antigravity.session.draft_help"), minimumHeight: 52)
-        let scroll = NSScrollView(); scroll.borderType = .bezelBorder; scroll.hasVerticalScroller = true
-        draft.isRichText = false; draft.importsGraphics = false; draft.isAutomaticLinkDetectionEnabled = false
-        draft.isAutomaticQuoteSubstitutionEnabled = false; draft.isAutomaticDashSubstitutionEnabled = false
-        draft.font = .systemFont(ofSize: NSFont.systemFontSize); draft.delegate = self
-        draft.isVerticallyResizable = true; draft.isHorizontallyResizable = false
-        draft.autoresizingMask = [.width]; draft.textContainer?.widthTracksTextView = true
-        draft.textContainerInset = NSSize(width: 8,height: 8)
-        scroll.documentView = draft
-        scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
-        add(scroll, minimumHeight: 90)
-        button(copyDraftButton,"antigravity.session.copy",#selector(copyDraft))
-        button(guide,"antigravity.session.guide",#selector(openGuide))
-        let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        add(row([copyDraftButton,guide,spacer]), minimumHeight: 32)
+        if !requestedReadOnly {
+            add(label("antigravity.session.draft_help"), minimumHeight: 52)
+            let scroll = NSScrollView(); scroll.borderType = .bezelBorder; scroll.hasVerticalScroller = true
+            draft.isRichText = false; draft.importsGraphics = false; draft.isAutomaticLinkDetectionEnabled = false
+            draft.isAutomaticQuoteSubstitutionEnabled = false; draft.isAutomaticDashSubstitutionEnabled = false
+            draft.font = .systemFont(ofSize: NSFont.systemFontSize); draft.delegate = self
+            draft.isVerticallyResizable = true; draft.isHorizontallyResizable = false
+            draft.autoresizingMask = [.width]; draft.textContainer?.widthTracksTextView = true
+            draft.textContainerInset = NSSize(width: 8,height: 8)
+            scroll.documentView = draft
+            scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
+            add(scroll, minimumHeight: 90)
+            button(copyDraftButton,"antigravity.session.copy",#selector(copyDraft))
+            button(guide,"antigravity.session.guide",#selector(openGuide))
+            let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            add(row([copyDraftButton,guide,spacer]), minimumHeight: 32)
+        } else {
+            // No compose, copy, new-session or execution affordance.
+            let spacer=NSView();spacer.setContentHuggingPriority(.defaultLow,for:.vertical)
+            add(spacer)
+        }
         UiText.bind(status) { [weak self] _ in self?.refresh() }
         refresh()
     }
 
     required init?(coder: NSCoder) { fatalError() }
-    func open() { MacSettingsControls.open(self) }
+    func open() {
+        guard mayUseRequest else{return}
+        MacSettingsControls.open(self)
+    }
+    func closeIfRequestInvalid() {
+        guard requestedReadOnly,window?.isVisible==true else{return}
+        if !mayUseRequest {window?.close()}
+        else {refreshSharing()}
+    }
 
     @objc private func selectExecutable() {
-        guard !previewOnly else { return }
+        guard !previewOnly,mayUseRequest else { return }
         let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let path = panel.url?.path, MacAntigravityAcpConnection.validExecutable(path) {
+        if panel.runModal() == .OK, mayUseRequest, let path = panel.url?.path, MacAntigravityAcpConnection.validExecutable(path) {
             if path != executable.stringValue { clearSelection() }
             executable.stringValue = path
         }
         refresh()
     }
     @objc private func selectWorkspace() {
-        guard !previewOnly else { return }
+        guard !previewOnly,mayUseRequest else { return }
         let panel = NSOpenPanel(); panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let path = panel.url?.path {
+        if panel.runModal() == .OK, mayUseRequest, let path = panel.url?.path {
             if path != workspace.stringValue { clearSelection() }
             workspace.stringValue = path
         }
@@ -146,25 +170,25 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         return alert.runModal() == .alertFirstButtonReturn
     }
     @objc private func connect() {
-        guard !previewOnly, start.isEnabled, confirm("antigravity.session.connect_confirm") else { return }
+        guard !previewOnly,!requestedReadOnly, start.isEnabled, confirm("antigravity.session.connect_confirm") else { return }
         clearSelection()
         let owned = MacAntigravityAcpConnection { [weak self] in self?.refresh() }; connection = owned
         owned.open(executable: executable.stringValue, directory: workspace.stringValue)
     }
     @objc private func stop() { clearSelection();localNotice = .disconnected;refresh() }
     @objc private func browseSaved() {
-        guard !previewOnly,browseSavedButton.isEnabled,confirm("antigravity.session.browse_confirm") else{return}
+        guard !previewOnly,mayUseRequest,browseSavedButton.isEnabled,confirm("antigravity.session.browse_confirm"),mayUseRequest else{return}
         clearSelection()
         let selectedExecutable=executable.stringValue,selectedDirectory=workspace.stringValue
         let owned=MacAntigravityAcpConnection{[weak self] in self?.refresh()};browseConnection=owned
         owned.browse(executable:selectedExecutable,directory:selectedDirectory){[weak self,weak owned] result in
-            guard let self,let owned,self.browseConnection === owned else{return}
+            guard let self,let owned,self.browseConnection === owned,self.mayUseRequest else{return}
             self.browseConnection=nil
             if result.state != .connected{self.localNotice=result.state;self.refresh();self.notice("antigravity.session.state."+result.state.rawValue);return}
             self.refresh()
             guard !result.choices.isEmpty else{self.notice("antigravity.session.list_empty");return}
             guard let choices=self.chooseSaved(result),self.confirm("antigravity.session.load_confirm"),
-                  self.executable.stringValue==selectedExecutable,self.workspace.stringValue==selectedDirectory else{return}
+                  self.executable.stringValue==selectedExecutable,self.workspace.stringValue==selectedDirectory,self.mayUseRequest else{return}
             self.clearSelection()
             let selected=MacAntigravityAcpConnection{[weak self] in self?.refresh()};self.connection=selected
             selected.openSelected(executable:selectedExecutable,directory:selectedDirectory,choices:choices)
@@ -223,7 +247,7 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         return scroll
     }
     @objc private func reviewHistory(){
-        guard !previewOnly,let owner=connection,let replays=owner.replays else{return}
+        guard !previewOnly,mayUseRequest,let owner=connection,let replays=owner.replays else{return}
         revokePreview();reviewedPreview=nil;refresh()
         var approvals=[MacAntigravityApprovedPreview]()
         for(index,replay) in replays.enumerated(){
@@ -236,7 +260,7 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
             alert.addButton(withTitle:UiText.get("antigravity.session.review_skip"))
             proceed.isEnabled = !approved.messages.isEmpty || approved.filtered || approved.truncated
             let decision=alert.runModal()
-            guard window?.isVisible==true,connection === owner,owner.replays==replays else{return}
+            guard window?.isVisible==true,mayUseRequest,connection === owner,owner.replays==replays else{return}
             if decision == .alertFirstButtonReturn && proceed.isEnabled{approvals.append(approved)}
         }
         reviewedPreview=approvals.isEmpty ? nil:approvals;refresh()
@@ -245,9 +269,14 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         if let owner=previewOwner{tab5?.revokeAntigravityPreview(owner:owner)}
         previewOwner=nil;sharedPreview=nil;sharePreview.state = .off
     }
-    private func confirmReviewedPreview(_ approved:[MacAntigravityApprovedPreview])->Bool{
+    private func confirmReviewedPreview(_ approved:[MacAntigravityApprovedPreview],project:String?=nil)->Bool{
         let alert=NSAlert();alert.messageText=UiText.get("antigravity.session.review_title")
         alert.informativeText=UiText.get("antigravity.session.share_reviewed_confirm")
+        if let project {
+            // The exact exported label is shown in the final review, before
+            // the user can accept or reject. No absolute workspace path.
+            alert.informativeText += "\n"+UiText.format("antigravity.session.project_label",project)
+        }
         alert.accessoryView=historyScroll(approved.enumerated().map{historyBody($0.element,index:$0.offset)}.joined(separator:"\n\n"))
         alert.addButton(withTitle:UiText.get("antigravity.session.confirm"));alert.addButton(withTitle:UiText.get("common.cancel"))
         return alert.runModal() == .alertFirstButtonReturn
@@ -255,16 +284,18 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     @objc private func changePreviewSharing(){
         if previewOnly {sharePreview.state = .off;return}
         if sharePreview.state != .on{revokePreview();return}
-        guard shareStatus.state == .on,let owner=connection,owner.replays != nil,let approved=reviewedPreview,let tab5 else{revokePreview();return}
+        guard mayUseRequest,shareStatus.state == .on,let owner=connection,owner.replays != nil,let approved=reviewedPreview,let tab5 else{revokePreview();return}
         // The modal confirmation may run timers and pairing changes. Capture
         // one opaque exact recipient/status lease before displaying it, and
         // compare that same lease at commit; never resample a new recipient.
+        let selectedDirectory=workspace.stringValue
+        let project=requestedReadOnly ? Self.projectTitle(workspace:selectedDirectory,english:UiText.language=="en"):nil
         let consent=Self.confirmBoundPreview(
-            capture:{tab5.captureAntigravityPreviewRecipient(owner:owner)},
-            confirm:{self.confirmReviewedPreview(approved)},
-            stillSelected:{self.window?.isVisible==true && self.shareStatus.state == .on && self.sharePreview.state == .on &&
+            capture:{tab5.captureAntigravityPreviewRecipient(owner:owner,request:self.authorizationRequest)},
+            confirm:{self.confirmReviewedPreview(approved,project:project)},
+            stillSelected:{self.window?.isVisible==true && self.mayUseRequest && self.workspace.stringValue==selectedDirectory && self.shareStatus.state == .on && self.sharePreview.state == .on &&
                 self.connection === owner && owner.replays != nil && self.reviewedPreview == approved && self.tab5 === tab5},
-            begin:{recipient in tab5.enableAntigravityHistory(owner:owner,snapshots:approved,recipient:recipient)})
+            begin:{recipient in tab5.enableAntigravityHistory(owner:owner,snapshots:approved,recipient:recipient,projectTitle:project,request:self.authorizationRequest)})
         guard consent == .granted else{
             revokePreview()
             if consent == .unavailable && window?.isVisible==true{notice("antigravity.session.share_reviewed_unavailable")}
@@ -281,16 +312,16 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     }
     private func refreshPreviewSharing(_ state:MacAntigravitySessionState){
         if previewOnly{sharePreview.state = .off;sharePreview.isEnabled=state == .connected;return}
-        let available=shareStatus.state == .on && state == .connected && connection?.replays != nil &&
+        let available=mayUseRequest && shareStatus.state == .on && state == .connected && connection?.replays != nil &&
             reviewedPreview != nil && tab5?.canShareAntigravityStatus == true
         if let owner=previewOwner,(!available || connection !== owner || sharedPreview != reviewedPreview ||
-            sharePreview.state != .on || tab5?.updateAntigravityPreview(owner:owner,connected:true) != true){
+            sharePreview.state != .on || tab5?.updateAntigravityPreview(owner:owner,connected:true,request:authorizationRequest) != true){
             revokePreview()
         }
         sharePreview.isEnabled=available
     }
     @objc private func openGuide() {
-        guard !previewOnly, let url = URL(string:"https://antigravity.google/docs/cli/acp/") else { return }
+        guard !previewOnly, !requestedReadOnly, let url = URL(string:"https://antigravity.google/docs/cli/acp/") else { return }
         if !NSWorkspace.shared.open(url) {
             let alert=NSAlert(); alert.messageText=UiText.get("antigravity.session.guide_failed"); alert.runModal()
         }
@@ -298,17 +329,17 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     private func clearSelection() {
         // Revoke before disconnect callbacks or a new path/session selection.
         revokePreview()
-        shareStatus.state = .off; tab5?.revokeAntigravityStatus()
+        shareStatus.state = .off; if mayUseRequest {tab5?.revokeAntigravityStatus()}
         reviewedPreview=nil;localNotice=nil
         let previous=connection;connection=nil;previous?.disconnect()
         let browser=browseConnection;browseConnection=nil;browser?.disconnect()
     }
     func shutdown() { clearSelection() }
     @objc private func changeSharing() {
-        guard !previewOnly, let connection, let tab5 else { shareStatus.state = .off; return }
+        guard !previewOnly,mayUseRequest, let connection, let tab5 else { shareStatus.state = .off; return }
         let state=connection.publicationState
         if shareStatus.state == .on {
-            if !tab5.enableAntigravityStatus(state,connection:connection) { shareStatus.state = .off }
+            if !tab5.enableAntigravityStatus(state,connection:connection,request:authorizationRequest) { shareStatus.state = .off }
         } else { revokePreview();tab5.revokeAntigravityStatus() }
         refreshSharing()
     }
@@ -320,17 +351,17 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
             shareStatus.isEnabled = previewState.map { $0 != .idle } ?? false
             refreshPreviewSharing(previewState ?? .idle);return
         }
-        guard let tab5, let connection else {
+        guard mayUseRequest,let tab5, let connection else {
             revokePreview();shareStatus.state = .off; shareStatus.isEnabled = false;refreshPreviewSharing(.idle);return
         }
-        if shareStatus.state == .on && !tab5.updateAntigravityStatus(connection.publicationState,connection:connection) {
+        if shareStatus.state == .on && !tab5.updateAntigravityStatus(connection.publicationState,connection:connection,request:authorizationRequest) {
             revokePreview();shareStatus.state = .off
         }
         shareStatus.isEnabled = tab5.canShareAntigravityStatus
         refreshPreviewSharing(connection.publicationState)
     }
     @objc private func copyDraft() {
-        guard !previewOnly, copyDraftButton.isEnabled, confirm("antigravity.session.copy_confirm") else { return }
+        guard !previewOnly,!requestedReadOnly, copyDraftButton.isEnabled, confirm("antigravity.session.copy_confirm") else { return }
         let text = draft.string
         NSPasteboard.general.clearContents()
         if !NSPasteboard.general.setString(text, forType: .string) {
@@ -341,14 +372,15 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         let state = previewState ?? (browseConnection != nil ? .connecting:connection?.state ?? localNotice ?? .idle)
         status.stringValue = UiText.get("antigravity.session.state." + state.rawValue)
         let active = state == .connecting || state == .connected
-        start.isEnabled = !active && (previewOnly ? !executable.stringValue.isEmpty : MacAntigravityAcpConnection.validExecutable(executable.stringValue) &&
+        let browseReady = !active && mayUseRequest && (previewOnly ? !executable.stringValue.isEmpty : MacAntigravityAcpConnection.validExecutable(executable.stringValue) &&
             MacAntigravityAcpConnection.validWorkspace(workspace.stringValue))
+        start.isEnabled = !requestedReadOnly && browseReady
         disconnect.isEnabled = active && browseConnection == nil
-        browseSavedButton.isEnabled = start.isEnabled
+        browseSavedButton.isEnabled = browseReady
         if connection?.replays == nil { reviewedPreview=nil }
-        reviewHistoryButton.isEnabled = previewOnly ? state == .connected:connection?.replays != nil
-        chooseExecutable.isEnabled = !active; chooseWorkspace.isEnabled = !active
-        copyDraftButton.isEnabled = !draft.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draft.string.utf8.count <= 2000
+        reviewHistoryButton.isEnabled = mayUseRequest && (previewOnly ? state == .connected:connection?.replays != nil)
+        chooseExecutable.isEnabled = !active && mayUseRequest; chooseWorkspace.isEnabled = !active && mayUseRequest
+        copyDraftButton.isEnabled = !requestedReadOnly && !draft.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draft.string.utf8.count <= 2000
         refreshSharing()
     }
     func setPreview(_ value: MacAntigravitySessionState) {
@@ -358,10 +390,11 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     }
     func textDidChange(_ notification: Notification) { refresh() }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        previewOnly || draft.string.isEmpty || confirm("antigravity.session.discard_confirm")
+        requestedReadOnly || previewOnly || draft.string.isEmpty || confirm("antigravity.session.discard_confirm")
     }
     func windowWillClose(_ notification: Notification) {
         shutdown()
+        if let authorizationRequest {tab5?.finishAntigravityReadRequest(authorizationRequest)}
         executable.stringValue = ""; workspace.stringValue = ""; draft.string = ""
         refresh()
     }

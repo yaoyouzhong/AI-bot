@@ -96,10 +96,43 @@ internal static class AntigravityAcpUiSelfTest
                 failures.AddRange(errors.Select(error=>name+": "+error));
             }
             form.Close();
+            CheckRequestedReadOnly(locale,output);
         }
         File.WriteAllText(Path.Combine(output,"antigravity-session-geometry.json"),JsonSerializer.Serialize(receipts,new JsonSerializerOptions{WriteIndented=true}));
         if(failures.Count!=0)throw new InvalidOperationException("ACP preview geometry failed: "+string.Join("; ",failures));
         Console.WriteLine("""{"antigravityAcpUiPreview":"captured","geometry":"passed","visualReview":"pending","fixture":"synthetic","realAccount":false,"modelInvocations":0}""");
+    }
+    private static void CheckRequestedReadOnly(string locale,string output)
+    {
+        string fallback=UiText.Get("antigravity.session.project_unknown");
+        if(AntigravitySessionForm.SafeProjectLabel("Synthetic Project",fallback)!="Synthetic Project"||
+           AntigravitySessionForm.SafeProjectLabel("C:\\Synthetic",fallback)!=fallback||
+           AntigravitySessionForm.SafeProjectLabel("private-token",fallback)!=fallback||
+           AntigravitySessionForm.SafeProjectLabel("@"+"project",fallback)!=fallback||
+           System.Text.Encoding.UTF8.GetByteCount(AntigravitySessionForm.SafeProjectLabel(new string('界',40),fallback))>
+             AntigravityTab5ReviewedShare.MaximumProjectTitleBytes)
+            throw new InvalidOperationException("Requested project label safety");
+        using var requested=new AntigravitySessionForm(previewOnly:true,readRequest:new object());
+        requested.StartPosition=FormStartPosition.Manual;requested.Location=new(-20000,-20000);requested.Show();Application.DoEvents();
+        requested.SetPreview(AntigravitySessionState.Idle);
+        foreach(string absent in new[]{"antigravity-start","antigravity-copy","antigravity-local-draft","antigravity-draft-help"})
+            if(requested.Controls.Find(absent,true).Length!=0)throw new InvalidOperationException("Read-only request exposed "+absent);
+        var scope=(Label)requested.Controls.Find("antigravity-scope",true).Single();
+        if(scope.Text!=UiText.Get("antigravity.session.request_scope")||
+           ((CheckBox)requested.Controls.Find("antigravity-share-reviewed",true).Single()).Checked||
+           ((CheckBox)requested.Controls.Find("antigravity-share-tab5",true).Single()).Checked)
+            throw new InvalidOperationException("Read-only request is not explicit default-off");
+        foreach(bool minimum in new[]{false,true})
+        {
+            if(minimum)requested.Size=requested.MinimumSize;
+            requested.PerformLayout();Application.DoEvents();
+            if(AntigravitySessionForm.WrappedTextHeight(scope,scope.ClientSize.Width)>scope.ClientSize.Height)
+                throw new InvalidOperationException("Request scope clipped");
+            using var bitmap=new Bitmap(requested.Width,requested.Height);
+            requested.DrawToBitmap(bitmap,new Rectangle(Point.Empty,requested.Size));
+            bitmap.Save(Path.Combine(output,$"antigravity-request-{locale}"+(minimum?"-minimum":"")+".png"),ImageFormat.Png);
+        }
+        requested.Close();
     }
     // Synthetic modal race: capture once before the nested confirmation,
     // pass the original opaque recipient after it, and do not begin if the

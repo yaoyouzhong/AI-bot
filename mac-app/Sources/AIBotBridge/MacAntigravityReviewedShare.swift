@@ -28,7 +28,8 @@ final class MacAntigravityReviewedShare<Binding: Equatable> {
         let filtered: Bool
         let truncated: Bool
     }
-    struct Catalog { let share: String; let sessions: [ListEntry] }
+    struct Project { let id: String; let title: String }
+    struct Catalog { let share: String; let sessions: [ListEntry]; let project: Project? }
     struct HistoryEntry { let role: String; let text: String; let message: Int; let part: Int; let parts: Int }
     struct History { let share: String; let id: String; let snapshot: String; let turn:Int; let turnCount:Int; let page: Int; let pageCount: Int; let entries: [HistoryEntry] }
     private struct Frozen {
@@ -43,6 +44,7 @@ final class MacAntigravityReviewedShare<Binding: Equatable> {
     private let lock = NSLock()
     private var owner: AnyObject?, binding: Binding?, share: String?
     private var entries: [Entry] = []
+    private var project: Project?
     private var observedAt: TimeInterval = -.infinity
     private var notBeforeIssuedAt: Int64 = 0
 
@@ -74,9 +76,10 @@ final class MacAntigravityReviewedShare<Binding: Equatable> {
         if !builder.isEmpty { output.append(builder) }
         return output
     }
-    private static func build(_ source:[MacAntigravityApprovedPreview])->[Frozen]? {
+    private static func build(_ source:[MacAntigravityApprovedPreview], projectTitle:String? = nil)->[Frozen]? {
         guard (1...maximumSessions).contains(source.count) else { return nil }
-        var copies:[Frozen]=[], catalogSize=512, shareBytes=0
+        if let projectTitle, !validText(projectTitle,maximum:MacAntigravityPreviewText.projectTitleBytes,title:true) { return nil }
+        var copies:[Frozen]=[], catalogSize=512+(projectTitle.map { 128+escapedBytes($0) } ?? 0), shareBytes=0
         for preview in source {
             guard validText(preview.title,maximum:maximumTitleBytes,title:true),
                   preview.messages.count<=maximumMessages,
@@ -130,14 +133,15 @@ final class MacAntigravityReviewedShare<Binding: Equatable> {
     private static func identifier() -> String { UUID().uuidString.replacingOccurrences(of:"-",with:"").lowercased() }
 
     @discardableResult func begin(owner: AnyObject, binding: Binding?, connected: Bool,
-                                  reviewed: [MacAntigravityApprovedPreview], now: TimeInterval, notBeforeIssuedAt: Int64 = 0) -> Bool {
+                                  reviewed: [MacAntigravityApprovedPreview], now: TimeInterval, notBeforeIssuedAt: Int64 = 0, projectTitle:String? = nil) -> Bool {
         lock.lock(); defer { lock.unlock() }
         validateLocked(binding, now: now)
         if let current = self.owner, current !== owner { return false }
         clearLocked()
-        guard let binding, connected, now.isFinite, now >= 0, notBeforeIssuedAt >= 0, let snapshots = Self.build(reviewed) else { return false }
+        guard let binding, connected, now.isFinite, now >= 0, notBeforeIssuedAt >= 0, let snapshots = Self.build(reviewed,projectTitle:projectTitle) else { return false }
         self.owner = owner; self.binding = binding; observedAt = now; self.notBeforeIssuedAt = notBeforeIssuedAt; share = Self.identifier()
         entries = snapshots.map { Entry(id:Self.identifier(),snapshot:Self.identifier(),preview:$0) }
+        project=projectTitle.map { Project(id:Self.identifier(),title:$0) }
         return true
     }
 
@@ -155,7 +159,7 @@ final class MacAntigravityReviewedShare<Binding: Equatable> {
         validateLocked(binding, now: now)
         guard let share, issuedAt >= notBeforeIssuedAt else { return nil }
         return Catalog(share:share,sessions:entries.map { ListEntry(id:$0.id,snapshot:$0.snapshot,title:$0.preview.title,
-            messageCount:$0.preview.messageCount,turnCount:$0.preview.turns.count,pageCount:$0.preview.pageCount,filtered:$0.preview.filtered,truncated:$0.preview.truncated) })
+            messageCount:$0.preview.messageCount,turnCount:$0.preview.turns.count,pageCount:$0.preview.pageCount,filtered:$0.preview.filtered,truncated:$0.preview.truncated) },project:project)
     }
 
     func readHistory(binding: Binding?, share: String, id: String, snapshot:String, turn:Int, page:Int,
@@ -199,6 +203,6 @@ final class MacAntigravityReviewedShare<Binding: Equatable> {
         if binding == nil || binding != self.binding || !age.isFinite || age < 0 || age >= Self.maximumAge { clearLocked() }
     }
     private func clearLocked() {
-        owner = nil; binding = nil; share = nil; entries = []; observedAt = -.infinity; notBeforeIssuedAt = 0
+        owner = nil; binding = nil; share = nil; entries = []; project = nil; observedAt = -.infinity; notBeforeIssuedAt = 0
     }
 }

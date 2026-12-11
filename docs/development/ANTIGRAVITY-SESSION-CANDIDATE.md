@@ -1,5 +1,14 @@
 # Google Antigravity 会话适配 / Session candidate
 
+> **2026-12-11 later source follow-up:** the old standalone tray/menu-bar
+> Antigravity entry has been removed. The locally explicit read-only
+> authorization flow now originates in the existing paired TAB5
+> Chats → Gemini page; see [the current handoff](ANTIGRAVITY-TAB5-SESSION-HANDOFF-20261211.md).
+> The early new-session/draft and tray-menu steps below are historical
+> evidence, not current user instructions. No sending or execution is
+> enabled by the new transient authorization workflow.
+
+
 ## 接口研究 / Supported surface
 
 查阅日期 2026-12-11。仅使用公开文档：

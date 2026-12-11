@@ -9686,6 +9686,22 @@
       "zh-CN": "通信正常",
       "en": "Connection healthy"
     },
+    "antigravity.session.request_title": {
+      "zh-CN": "Gemini 会话查看授权",
+      "en": "Gemini history authorization"
+    },
+    "antigravity.session.request_scope": {
+      "zh-CN": "已配对的 TAB5 请求查看会话。请选择本机已安装的 CLI（1.5.28+）、一个工作区及具体会话，审阅后明确共享。仅只读，不新建会话、不发送、不执行。",
+      "en": "The paired TAB5 requests history access. Choose your installed CLI (1.5.28+), one local workspace and specific sessions. Review and explicitly share. Read-only; no new sessions, sending or execution."
+    },
+    "antigravity.session.project_unknown": {
+      "zh-CN": "项目",
+      "en": "Project"
+    },
+    "antigravity.session.project_label": {
+      "zh-CN": "共享项目名称：{0}",
+      "en": "Shared project label: {0}"
+    },
     "antigravity.session.title": {
       "zh-CN": "Antigravity 会话…",
       "en": "Antigravity session…"

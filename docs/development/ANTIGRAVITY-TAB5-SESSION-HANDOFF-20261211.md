@@ -52,3 +52,33 @@ Each receiving platform records the exact candidate SHA and output/log/screensho
 Windows 两种绝对路径别名作同目录比较而不扩大 scope。只读 v2 direct Wi-Fi，授权
 租期及撤销/失联清理。发送、执行及权限操作不在一期实现范围；桌面原有批准流程不变。
 Mac 原生回执与 Windows 针对性合成、实际 TAB5 中英文 LVGL 回执见统一交接。
+
+## 0.6.50 后续源码：从现有 Gemini 页面主动授权项目读取
+
+用户 2026-12-11 23:07 批准参照 Codex 的项目、会话列表和详情结构，先只读。0.6.50 的 Windows
+`3002865a` 和 Mac `c005f77d` 去掉专属菜单后，生产会话窗口构造只剩合成测试；
+TAB5 R5 `f2eab1b0` 又要求已连接的授权状态才读取目录，所以当前用户入口不可达。
+Codex 的项目分组/近期任务是本地已知目录投影，不复制其本地历史存储读取方式到 Gemini。
+本轮继续使用官方 [ACP v1 list](https://agentclientprotocol.com/protocol/v1/session-list) 与
+[load](https://agentclientprotocol.com/protocol/v1/session-setup) 能力声明、严格选中 workspace,
+个别会话选择及审核。Windows 官方1.5.28早先真实隔离测试会话的 list/load 已通过；本轮不
+重复真实读取。官方 [CLI 会话文档](https://antigravity.google/docs/cli/conversations/) 现在
+提及可列 App 活跃会话，但默认全局目录含私密标题/首条提示；既有 App/IDE 历史跨面支持
+未实证，不主动查询全局目录、不冒称支持。
+
+已审新工作流：现有 Gemini 入口主动点授权 → 当前合法配对加密 Wi-Fi 的无内容请求 →
+现有本机授权选择窗口（临时、仅只读历史，非专属菜单，不提供新建会话/草稿/发送） →
+用户选择官方CLI与明确工作目录、选具体会话、审核普通文本、再次确认共享到本次配对
+→ TAB5 项目分组与已批准列表、详情/轮次/分页。一次授权一个明确项目、最多四个会话；
+另一个项目须重新授权，旧项目和会话撤销。无法确认等级、会话或权限不造数据；
+不使用私有接口、不搜未知目录，不将设备配对视为内容授权，不读取账号凭证、执行工具或发送。
+设备端请求不得携带项目路径、会话ID或任何内容。具体 `request`、`project-list` 和兼容的
+v2 list/history/lease 约束见 [PROTOCOL.md](../PROTOCOL.md#gemini-project-selection-from-the-existing-tab5-conversation-page-unreleased-source)。
+
+视觉沿用既有 Codex/Claude 框架的项目/会话行、详情页和原 Logo 切换，不改首页或其他产品。
+未授权、待本机确认、旧桥接和过期必须区分；只有当前认证设备可用，不新增其他入口。
+本轮合成测试需证明请求本身不访问 provider、严格字段/认证/时效/绑定、未审核目录不可达，
+拒绝/重放/换配对/断连/更换项目后的目录及详情无旧内容，仍不执行任何发送/工具动作。
+Windows 与 macOS 真机原生窗口及 TAB5 真实配对授权留给统一候选验收；不得提前生成或部署。
+与此同时已独立评估会员等级字段：官方 usage 并未保证 tier；可选 statusline plan_tier
+需要另行明确启用与隐私最小化，本次不会改变CLI配置、登录或会员获取路径。

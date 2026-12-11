@@ -698,6 +698,18 @@
   <data xml:space="preserve" name="antigravity.session.load_confirm">
     <value>仅载入你选中的最多 4 个 CLI/ACP 会话用于本机只读历史预览。不发送消息或批准操作。继续？</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.project_label">
+    <value>共享项目名称：{0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.project_unknown">
+    <value>项目</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.request_scope">
+    <value>已配对的 TAB5 请求查看会话。请选择本机已安装的 CLI（1.5.28+）、一个工作区及具体会话，审阅后明确共享。仅只读，不新建会话、不发送、不执行。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.request_title">
+    <value>Gemini 会话查看授权</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.review_history">
     <value>预览并核对会话历史…</value>
   </data>
