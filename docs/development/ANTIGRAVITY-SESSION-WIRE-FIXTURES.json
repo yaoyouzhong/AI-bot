@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "field": "data.antigravitySession",
+  "scope": "owned_cli_acp",
+  "allowedStates": [
+    "idle",
+    "connecting",
+    "connected",
+    "missing_executable",
+    "missing_workspace",
+    "login_required",
+    "incompatible",
+    "unavailable",
+    "disconnected"
+  ],
+  "maximumFrameAgeMs": 6000,
+  "receiverCases": [
+    {
+      "id": "recognized_idle",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"idle\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "idle"
+    },
+    {
+      "id": "recognized_connecting",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connecting\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "connecting"
+    },
+    {
+      "id": "recognized_connected",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "connected"
+    },
+    {
+      "id": "recognized_missing_executable",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"missing_executable\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "missing_executable"
+    },
+    {
+      "id": "recognized_missing_workspace",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"missing_workspace\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "missing_workspace"
+    },
+    {
+      "id": "recognized_login_required",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"login_required\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "login_required"
+    },
+    {
+      "id": "recognized_incompatible",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"incompatible\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "incompatible"
+    },
+    {
+      "id": "recognized_unavailable",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"unavailable\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unavailable"
+    },
+    {
+      "id": "recognized_disconnected",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"disconnected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "disconnected"
+    },
+    {
+      "id": "fresh_boundary",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 6000,
+      "expected": "connected"
+    },
+    {
+      "id": "stale_link",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 6001,
+      "expected": "unknown"
+    },
+    {
+      "id": "negative_age",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": -1,
+      "expected": "unknown"
+    },
+    {
+      "id": "link_none",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": false,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "unauthenticated",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}}",
+      "authenticated": false,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "old_host_or_opt_out",
+      "dataJson": "{}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "quota_does_not_imply_connection",
+      "dataJson": "{\"quotas\":{\"antigravity\":{\"source\":\"agy_usage\",\"status\":\"ok\",\"groups\":[]}}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "null_field",
+      "dataJson": "{\"antigravitySession\":null}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "empty_object",
+      "dataJson": "{\"antigravitySession\":{}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "not_object",
+      "dataJson": "{\"antigravitySession\":\"connected\"}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "missing_scope",
+      "dataJson": "{\"antigravitySession\":{\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "scope_wrong",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"app_ide\",\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "scope_not_string",
+      "dataJson": "{\"antigravitySession\":{\"scope\":true,\"state\":\"connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "state_missing",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "state_not_string",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":1}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "state_wrong_case",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"Connected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "unknown_state",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"working\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "extra_member",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\",\"title\":\"synthetic\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    },
+    {
+      "id": "duplicate_state",
+      "dataJson": "{\"antigravitySession\":{\"scope\":\"owned_cli_acp\",\"state\":\"connected\",\"state\":\"disconnected\"}}",
+      "authenticated": true,
+      "activeLink": true,
+      "frameAgeMs": 0,
+      "expected": "unknown"
+    }
+  ],
+  "publisherCases": [
+    {
+      "id": "recognized_idle",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "idle"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "idle"
+        }
+      }
+    },
+    {
+      "id": "recognized_connecting",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "connecting"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "connecting"
+        }
+      }
+    },
+    {
+      "id": "recognized_connected",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "connected"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "connected"
+        }
+      }
+    },
+    {
+      "id": "recognized_missing_executable",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "missing_executable"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "missing_executable"
+        }
+      }
+    },
+    {
+      "id": "recognized_missing_workspace",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "missing_workspace"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "missing_workspace"
+        }
+      }
+    },
+    {
+      "id": "recognized_login_required",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "login_required"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "login_required"
+        }
+      }
+    },
+    {
+      "id": "recognized_incompatible",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "incompatible"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "incompatible"
+        }
+      }
+    },
+    {
+      "id": "recognized_unavailable",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "unavailable"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "unavailable"
+        }
+      }
+    },
+    {
+      "id": "recognized_disconnected",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "disconnected"
+      },
+      "expectedData": {
+        "antigravitySession": {
+          "scope": "owned_cli_acp",
+          "state": "disconnected"
+        }
+      }
+    },
+    {
+      "id": "denied_optIn",
+      "input": {
+        "optIn": false,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "connected"
+      },
+      "expectedData": {}
+    },
+    {
+      "id": "denied_sameLocalConnectionOwner",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": false,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "connected"
+      },
+      "expectedData": {}
+    },
+    {
+      "id": "denied_registeredEnabledDevice",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": false,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "connected"
+      },
+      "expectedData": {}
+    },
+    {
+      "id": "denied_confirmedPair",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": false,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "connected"
+      },
+      "expectedData": {}
+    },
+    {
+      "id": "denied_samePair",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": false,
+        "activityEnabled": true,
+        "state": "connected"
+      },
+      "expectedData": {}
+    },
+    {
+      "id": "denied_activityEnabled",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": false,
+        "state": "connected"
+      },
+      "expectedData": {}
+    },
+    {
+      "id": "unknown_state_suppressed",
+      "input": {
+        "optIn": true,
+        "sameLocalConnectionOwner": true,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "working"
+      },
+      "expectedData": {}
+    },
+    {
+      "id": "closed_owner_revokes",
+      "input": {
+        "optIn": false,
+        "sameLocalConnectionOwner": false,
+        "registeredEnabledDevice": true,
+        "confirmedPair": true,
+        "samePair": true,
+        "activityEnabled": true,
+        "state": "disconnected"
+      },
+      "expectedData": {}
+    }
+  ],
+  "notes": "Reference contract only, no account data or live actions. expectedData is the field fragment, not an entire status frame. Omission is {}. 'unknown' is a renderer result, never a wire state. Duplicate keys preserved in dataJson strings."
+}

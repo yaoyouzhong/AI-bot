@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using System.Text.Unicode;
 
@@ -17,7 +18,14 @@ internal static class Tab5Protocol
     // This is UTF-8 device JSON, not HTML. Keep Chinese characters compact
     // without changing the shared desktop/persistence serializer or values.
     internal static readonly JsonSerializerOptions StatusJson = new(JsonDefaults.Options) {
-        Encoder=JavaScriptEncoder.Create(UnicodeRanges.All)
+        Encoder=JavaScriptEncoder.Create(UnicodeRanges.All),
+        // Only the explicitly optional ACP summary is omitted when null. All
+        // existing status null semantics and provider indices stay unchanged.
+        TypeInfoResolver=new DefaultJsonTypeInfoResolver {Modifiers={info=>{
+            if(info.Kind==JsonTypeInfoKind.Object)foreach(var property in info.Properties)
+                if(property.Name=="antigravitySession"&&property.PropertyType==typeof(AntigravitySessionSummary))
+                    property.ShouldSerialize=(_,value)=>value is not null;
+        }}}
     };
     internal static readonly Guid Service = new("7af50001-7f23-4a91-bc65-667a19320101");
     internal static readonly Guid Info = new("7af50002-7f23-4a91-bc65-667a19320101");
@@ -60,7 +68,7 @@ internal static class Tab5Protocol
         JsonSerializer.SerializeToUtf8Bytes(CaptureStatus(snapshot,id,session,sequence,assetIds,ota,connectionHealth,claudeSession,inputClock)(resource,codexTasks,claudeTasks),StatusJson);
 
     internal static Func<object?,object?,object?,object> CaptureStatus(StatusSnapshot snapshot,string id,string session,long sequence,
-        string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock,Tab5CloudSummary? cloudActivity=null)
+        string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock,Tab5CloudSummary? cloudActivity=null,AntigravitySessionSummary? antigravitySession=null)
     {
         // Every capacity variant of one publication carries the same sampled state.
         var pcInput=new {session,sequence,lastInputTickMs=inputClock is null?SystemIdleTime.LastInputTickMilliseconds():inputClock()};
@@ -78,7 +86,7 @@ internal static class Tab5Protocol
             data=new { aiDialogueVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
                 snapshot.Codex,snapshot.Claude,
                 pcInput,quotas,snapshot.Weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
-                snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,cloudActivity,claudeSession,claudeTasks,ota,connectionHealth,
+                snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,cloudActivity,claudeSession,claudeTasks,antigravitySession,ota,connectionHealth,
                 calendar,agenda,quotaDetails,quotaTrend }
         };
     }

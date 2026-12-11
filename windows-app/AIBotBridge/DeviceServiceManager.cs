@@ -31,6 +31,7 @@ internal sealed class DeviceServiceManager
     private volatile EspConnectionMode _espMode;
     internal bool EspLanEnabled=>EspEnabled&&_espMode!=EspConnectionMode.Usb;
     internal bool Busy=>Serial.FlashBusy||Tab5?.Busy==true;
+    internal Func<string,string?>? AntigravityRegistryAllows {get;set;}
     internal string? Error {get;private set;}
     private long _legacyLanAt,_espStarted,_tabStarted;
     internal DeviceServiceManager(BridgeRuntime runtime,int port,CancellationToken shutdown,Func<string,CancellationToken,Task>? worker=null) {
@@ -62,7 +63,7 @@ internal sealed class DeviceServiceManager
             if(tab is not null&&_tabStop is null) {
                 try{
                 var store=new Tab5PairingStore();if(store.Current?.DeviceId!=tab.HardwareId)throw new InvalidOperationException("TAB5 配对与设备清单不一致，请保留配对资料并重新连接。");
-                var service=new Tab5Service(store);service.AttachVoice(Environment.GetEnvironmentVariable("AIBOT_TAB5_MIC_DIAGNOSTIC")=="1"?new Tab5MicDiagnostic():new Tab5VoiceHost(physicalToggle:service.TryVoiceHidToggle));Tab5=service;_tabStarted=Environment.TickCount64;
+                var service=new Tab5Service(store);service.AntigravityRegistryAllows=id=>ReferenceEquals(Tab5,service)&&!_shutdown.IsCancellationRequested?AntigravityRegistryAllows?.Invoke(id):null;service.AttachVoice(Environment.GetEnvironmentVariable("AIBOT_TAB5_MIC_DIAGNOSTIC")=="1"?new Tab5MicDiagnostic():new Tab5VoiceHost(physicalToggle:service.TryVoiceHidToggle));Tab5=service;_tabStarted=Environment.TickCount64;
                 service.SystemMetricsCapture=()=>_runtime.SystemMetrics;
                 service.MusicCapture=()=>_runtime.Music;
                 _tabStop=CancellationTokenSource.CreateLinkedTokenSource(_shutdown);var token=_tabStop.Token;

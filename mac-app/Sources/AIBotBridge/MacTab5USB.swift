@@ -366,18 +366,23 @@ final class MacTab5USB {
                     phase = .hostClaim
                     try wire.authenticate(pair, endpoint: authenticationEndpoint())
                     phase = .statusBuild
-                    let frame = try service.frame(includeResources: !service.voice.needsTransportPriority), root = try MacTab5Protocol.object(frame)
+                    let publication = try service.statusFrame(includeResources: !service.voice.needsTransportPriority)
+                    let frame = publication.data, root = try MacTab5Protocol.object(frame)
+                    let valid: (() -> Bool)? = publication.carriesAntigravitySession
+                        ? { self.service.isCurrentStatusFrame(publication,pair:pair) } : nil
                     statusBytes = frame.count
                     let fullRefresh = leaseCadence.isDue(started)
                     let encoded = try MacTab5USBStatus.wire(frame,baseline:&statusDelta,packed:wire.packedStatus,
                         delta:wire.deltaStatus,ownershipRefresh:fullRefresh,deltaRenewsOwnership:wire.deltaLease)
                     generationTime = ProcessInfo.processInfo.systemUptime-started
                     let ack = try MacTab5USBStatus.exchange(full:frame,wire:encoded,write: { bytes in
-                        phase = .statusWrite; wireBytes += bytes.count; try wire.sendJSON(bytes)
+                        phase = .statusWrite; wireBytes += bytes.count
+                        try wire.sendJSON(bytes,valid:valid)
                     },read: {
                         phase = .statusReply; return try wire.reply("tab5_ack")
                     })
                     statusTime = ProcessInfo.processInfo.systemUptime-started
+                    guard valid?() != false else { throw MacTab5Error.unavailable }
                     guard ack["deviceId"] as? String == pair.deviceId,
                           let sequence = MacTab5Protocol.integer(root["sequence"]),
                           MacTab5Protocol.integer(ack["sequence"]) == sequence else { throw MacTab5Error.invalidPacket }
@@ -506,11 +511,16 @@ final class MacTab5USB {
 
     private func operationHeartbeat(_ wire: MacTab5SerialWire, pairing: MacTab5Pairing) throws {
         let started = ProcessInfo.processInfo.systemUptime
-        let frame = try service.frame(includeResources: false), root = try MacTab5Protocol.object(frame)
+        let publication = try service.statusFrame(includeResources: false)
+        let frame = publication.data, root = try MacTab5Protocol.object(frame)
+        let valid: (() -> Bool)? = publication.carriesAntigravitySession
+            ? { self.service.isCurrentStatusFrame(publication,pair:pairing) } : nil
         let full = try MacTab5USBStatus.wire(frame,baseline:&statusDelta,packed:wire.packedStatus,
             delta:wire.deltaStatus,ownershipRefresh:true,deltaRenewsOwnership:wire.deltaLease)
         let ack = try MacTab5USBStatus.exchange(full: frame, wire: full,
-            write: wire.sendJSON, read: { try wire.reply("tab5_ack") })
+            write: { bytes in try wire.sendJSON(bytes,valid:valid) },
+            read: { try wire.reply("tab5_ack") })
+        guard valid?() != false else { throw MacTab5Error.unavailable }
         guard ack["deviceId"] as? String == pairing.deviceId,
               let sequence = MacTab5Protocol.integer(root["sequence"]),
               MacTab5Protocol.integer(ack["sequence"]) == sequence else { throw MacTab5Error.invalidPacket }
@@ -658,8 +668,9 @@ private final class MacTab5SerialWire {
         })
     }
     func send(_ value: [String: Any]) throws { try write(MacTab5Protocol.line(value)) }
-    func sendJSON(_ json: Data) throws {
-        var line = Data(MacTab5Protocol.prefix.utf8); line.append(json); line.append(10); try write(line)
+    func sendJSON(_ json: Data) throws { try sendJSON(json,valid:nil) }
+    func sendJSON(_ json: Data, valid: (() -> Bool)?) throws {
+        var line = Data(MacTab5Protocol.prefix.utf8); line.append(json); line.append(10); try write(line,valid:valid)
     }
     func binaryMailbox(device: String, data: Data?) throws -> Data {
         let deadline = ProcessInfo.processInfo.systemUptime + 4
@@ -683,7 +694,8 @@ private final class MacTab5SerialWire {
         }
         return result
     }
-    private func write(_ bytes: Data) throws {
+    private func write(_ bytes: Data) throws { try write(bytes,valid:nil) }
+    private func write(_ bytes: Data, valid: (() -> Bool)?) throws {
         lastWriteSize=bytes.count
         let began = ProcessInfo.processInfo.systemUptime, deadline = began + 4
         defer { lastWriteMs = Int(min(60_000,max(0,ProcessInfo.processInfo.systemUptime-began)*1000)) }
@@ -691,6 +703,7 @@ private final class MacTab5SerialWire {
             guard let base = buffer.baseAddress else { return }
             var offset = 0
             while offset < buffer.count {
+                guard valid?() != false else { throw MacTab5Error.unavailable }
                 guard ProcessInfo.processInfo.systemUptime < deadline else { throw MacTab5Error.timeout }
                 let count = Darwin.write(descriptor, base.advanced(by: offset), buffer.count - offset)
                 if count > 0 { offset += count }

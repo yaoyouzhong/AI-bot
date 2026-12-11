@@ -9694,6 +9694,14 @@
       "zh-CN": "关闭会断开本次连接并丢弃临时草稿。确认关闭？",
       "en": "Closing disconnects this session and discards the temporary draft. Close?"
     },
+    "antigravity.session.share_tab5_status": {
+      "zh-CN": "向已配对 TAB5 共享会话连接状态",
+      "en": "Share connection status with paired TAB5"
+    },
+    "antigravity.session.share_tab5_status_note": {
+      "zh-CN": "仅共享本机新建 ACP 会话的连接状态，不共享会话内容或执行操作。关闭窗口、切换会话或配对后自动停止。",
+      "en": "Share only this locally created ACP session’s connection state, never its contents or actions. Stops when closing, changing session, or pairing."
+    },
     "antigravity.session.state.idle": {
       "zh-CN": "未连接",
       "en": "Not connected"
@@ -9735,8 +9743,8 @@
       "en": "Google / Antigravity quota"
     },
     "antigravity_quota.tab5_overview_hint": {
-      "zh-CN": "先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Google / Gemini（每周剩余）。",
-      "en": "Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Google / Gemini (weekly remaining)."
+      "zh-CN": "先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（每周剩余）。",
+      "en": "Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Gemini (weekly remaining)."
     },
     "antigravity_quota.card_note": {
       "zh-CN": "查看本机 CLI 订阅额度",

@@ -190,8 +190,92 @@ to offer the page. No Antigravity session operations are added to any wire.
 模型组，5 小时或每周窗口，百分比与绝对数量互斥，停用不显示可用数值。旧 CLI 的
 歧义计数零为未知。USB 必要时删除空字段/不显示的元数据和组名（以 ID 映射），
 不得丢失原有页面实际渲染值。小屏手动/自选轮播 `antigravity`，大屏额度下拉新增
-末项，并在设备本地总览模型选择中新增 Google / Gemini。总览选择网格首排为 Codex、Claude、Gemini，其余旧项相对顺序不变；原索引、默认自动优先级与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
+末项，并在设备本地总览模型选择中新增 Gemini。总览选择网格首排为 Codex、Claude、Gemini，其余旧项相对顺序不变；原索引、默认自动优先级与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
 ACP 请求，不提供远程 Antigravity 会话控制。
+
+### Unreleased TAB5 Gemini read-only connection status
+
+The separately authorized Gemini logo-selector candidate for the TAB5
+session page accepts one optional field in the existing authenticated
+`tab5_status` v1 `data` object. The third logo/view is asset-gated: the
+ordinary public source/build retains the original two logo switches until
+redistribution of the official Gemini mark is verified and approved. A
+private local preview is not a public distribution approval. The optional
+wire contract remains safe with receivers that ignore it:
+
+```json
+{"antigravitySession":{"scope":"owned_cli_acp","state":"connected"}}
+```
+
+This is **connection metadata only**, from the exact, locally chosen
+bridge-owned Antigravity CLI/ACP connection. The object contains exactly
+two string fields: fixed `scope:"owned_cli_acp"` and one of the following
+case-sensitive `state` strings. These are transport/session establishment
+states, not conversation, model, assistant-work or billing states.
+
+| State | Meaning |
+| --- | --- |
+| `idle` | No ACP connection has been established in the selected local panel. |
+| `connecting` | Local user initiated ACP setup; not yet confirmed. |
+| `connected` | The current owned subprocess completed ACP v1 setup and returned a nonempty new session ID; it is still connected. The ID itself is discarded and never sent. |
+| `missing_executable` | The selected CLI executable was unavailable. |
+| `missing_workspace` | The selected local workspace was unavailable. |
+| `login_required` | Recognized ACP authentication-required response; no sign-in action is performed. |
+| `incompatible` | Incompatible or invalid ACP protocol/response. |
+| `unavailable` | Setup failed or timed out, without enough evidence to claim a more specific state. |
+| `disconnected` | The observed owned connection was closed/lost while status sharing remained in scope. |
+
+No arbitrary upstream string, raw session identifier, title, workspace path,
+account, prompt, draft, reply, model/activity, credential, permission request,
+or timestamp is a member of this object. There is no new RPC operation,
+request type, remote selection, sending, approval, or execution capability.
+Quota observation cannot stand in for session status. Existing App/IDE
+conversations remain unsupported; the Gemini name identifies the local UI
+entry, not a verified current model.
+
+A desktop must omit this field by default. A local, explicit, non-persistent
+choice to share the status of the selected connection with the currently
+registered and confirmed paired TAB5 is required, and that device's
+activity data source must be enabled. Selection/connection owner and
+pairing identity are checked at publication time. Closing the window,
+revoking the local choice, replacing the selection/owner or pairing, or
+disabling the device/source invalidates that grant. No stale callback or
+new paired device inherits it. In-memory generation/ownership checks must
+prevent an older publication from replaying a state after a change or
+revoke, including capacity recovery, cached resource/plain variants, and
+Wi-Fi encryption races. Omitted state is not a cacheable quota or task:
+explicit omission clears the previous projection; no grace-period
+retention of connected is permitted. Transport framing, pairing and
+authentication remain unchanged.
+
+The receiver only displays a recognized value from a current authenticated
+status frame (active link, nonnegative frame age no greater than 6000 ms).
+Missing field (including old host and opt-out), malformed shape, wrong
+scope, unknown state or stale link yields unknown/unavailable, not the
+last connected state, inferred offline status, or a model result. The
+Gemini logo switch (when enabled in the private or appropriately approved build) is independent of Codex/Claude workspace selectors and offers no composer or other session action. Switching to/from it must preserve
+the original clients' drafts, selection and operation routing. ESP8266,
+generic loopback/LAN status and older firmware receive no new control
+capability. No protocol version bump. See the
+[shared synthetic wire contract](development/ANTIGRAVITY-SESSION-WIRE-FIXTURES.json).
+
+中文：经用户另外确认，TAB5 会话页候选的客户端切换区为三个可点击的
+品牌 logo（Codex、Claude、Gemini），Gemini 不使用文字标签替代。官方 Gemini
+图标对外分发授权尚未确认，真实图标仅供隔离本地预览；公开默认源/构建仍保留
+原两个切换，须取得正式素材使用及分发批准才开放第三个切换。只读视图仅显示
+用户在 Windows/Mac 本机窗口主动选择并明确同意共享的 **Antigravity CLI/ACP
+新建连接** 状态。协议 v1 的已认证 `tab5_status.data.antigravitySession` 为可选的双字符串
+对象，固定 `scope:"owned_cli_acp"`，`state` 只允许上表九项（未连接、连接中、
+已连接、CLI 不可用、工作目录不可用、需登录、接口不兼容、失败/超时、已断开）。
+“已连接”只对应当前桥接自建的 ACP 新会话握手成功且连接仍有效，不表示
+Gemini 正在处理、已完成任务或已访问既有 App/IDE 会话；不从额度推算会话状态。
+默认省略，不持久化共享授权；当前本机关联、已登记并确认配对的 TAB5、设备活动
+来源开关三者均有效才可投影。撤销、关闭窗口、替换本机选中连接或配对、停用
+设备/来源均清除旧授权；新回调、容量恢复和缓存不得复活旧状态。无有效链路、
+帧龄负数或超过 6000 ms、字段缺失/结构无效或未知枚举显示未知/不可用，不保留
+旧“已连接”。字段不含会话标识、标题、路径、正文、草稿、账号、凭据或任何操作。
+不新增 RPC、远程发送、自动许可/执行，旧 Codex/Claude 草稿、读取、发送和语音
+路由不变。小屏和通用状态接口无新字段；真实客户端账号和真机验收另行进行。
 
 Domestic providers add optional `planPercent` (used percentage of the whole plan)
 and `planResetsAt` (ISO 8601 timestamp). These are independent of `primaryPercent`
@@ -675,11 +759,11 @@ Each visible quota bar independently computes elapsed time as `(nowUtc - (resetE
 
 ### TAB5 overview provider selection / 总览供应商选择（0.2.158-ui）
 
-#### Unreleased Google / Gemini overview addition
+#### Unreleased Gemini overview addition
 
 The local TAB5 selector in Settings → Pages & cycle → Overview models adds
-`Google / Gemini` at index/bit 11. The visible grid starts with Codex, Claude,
-Google / Gemini, followed by the other providers in their original relative
+`Gemini` at index/bit 11. The visible grid starts with Codex, Claude,
+Gemini, followed by the other providers in their original relative
 order. The grid order is independent of persisted IDs, detail indices, and
 automatic selection priority.
 It still stores a `home_providers` u16 mask with zero meaning automatic,
@@ -698,7 +782,7 @@ point to the local device selector and the existing account quota opt-in;
 there is no new remote overview-preferences setter. No change to the fixed
 ESP8266 Claude+Codex dual page or to session/companion selection.
 
-中文：设备「设置 → 内容轮播 → 总览显示的模型」新增 Google / Gemini（索引／位
+中文：设备「设置 → 内容轮播 → 总览显示的模型」新增 Gemini（索引／位
 11），可见网格首排 Codex、Claude、Gemini，其余原有项相对顺序不变。网格顺序
 与持久化 ID、详情索引及自动选择优先级独立；旧位掩码、旧三位配置迁移、
 默认自动与最多三项逻辑不变。

@@ -126,6 +126,12 @@ final class MacAntigravityAcpConnection {
     private var child: Process?
     private var writer: FileHandle?
     private(set) var state: MacAntigravitySessionState = .idle
+    // Called on the owning main thread. Never advertise a successful handshake
+    // after the exact owned child has already exited.
+    var publicationState: MacAntigravitySessionState {
+        if state == .connected || state == .connecting, child?.isRunning != true { return .disconnected }
+        return state
+    }
     private let changed: () -> Void
     init(changed: @escaping () -> Void) { self.changed = changed }
 

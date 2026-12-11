@@ -14,6 +14,17 @@ final class MacDeviceRegistry {
     static let sources = [("activity", "AI 状态"), ("quotas", "模型额度"), ("weather", "天气"), ("stocks", "股票"), ("music", "音乐"), ("system", "系统监控")]
     static let providers = [("qwen", "阿里云百炼"), ("kimi", "Kimi"), ("minimax", "MiniMax"), ("deepseek", "DeepSeek"), ("zhipu", "智谱 GLM"), ("stepfun", "阶跃星辰"), ("baidu", "百度千帆"), ("xiaomi", "小米 MiMo")]
     let file: MacProfileFile<[MacRegisteredDevice]>
+    private let antigravityLock = NSLock()
+    private var antigravityRevision: UInt64 = 0
+    // Registration may predate first USB pairing (no hardwareID yet). The
+    // service still requires its exact confirmed pairing; a known conflicting
+    // registration ID must never authorize delivery.
+    func antigravityOwner(deviceID: String) -> MacAntigravityTab5Status.Owner? {
+        antigravityLock.lock(); defer { antigravityLock.unlock() }
+        guard MacTab5Protocol.isHex(deviceID,count:12), let device = device("tab5"), device.enabled,
+              device.sources.contains("activity"), device.hardwareID == nil || device.hardwareID == deviceID else { return nil }
+        return .init(registration:device.id,device:deviceID,revision:antigravityRevision)
+    }
     init(directory: URL? = nil) {
         file = .init("devices.json", directory: directory, initial: { [] }, validate: { values in
             guard values.count <= 2, Set(values.map(\.kind)).count == values.count, Set(values.map(\.id)).count == values.count else { throw MacTab5LocalError.invalid("每种设备型号最多添加一台。") }
@@ -35,15 +46,28 @@ final class MacDeviceRegistry {
     func source(_ source: String, kind: String) -> Bool { guard let d = device(kind), d.enabled else { return false }; return d.sources.contains(source) }
     func demanded(_ source: String) -> Bool { source == "quotas" || (try? file.read())?.contains { $0.enabled && $0.sources.contains(source) } == true }
     func add(_ kind: String, hardwareID: String? = nil) throws {
+        antigravityLock.lock(); defer { antigravityLock.unlock() }
         try file.update { values in guard !values.contains(where: { $0.kind == kind }) else { throw MacTab5LocalError.invalid("此型号已在设备列表中。") }; values.append(.init(kind: kind, name: kind == "tab5" ? "M5Stack TAB5" : "ESP8266 小屏", hardwareID: hardwareID, providers: kind == "tab5" ? ["deepseek", "zhipu"] : [])) }
+        if kind == "tab5" { antigravityRevision &+= 1 }
     }
     func update(_ proposed: MacRegisteredDevice) throws {
+        antigravityLock.lock(); defer { antigravityLock.unlock() }
+        var changedAccess = false
         try file.update { values in
             guard let i = values.firstIndex(where: { $0.id == proposed.id && $0.kind == proposed.kind }) else { throw MacTab5LocalError.invalid("设备已移除，请重新打开设备列表。") }
-            var value = proposed; value.hardwareID = values[i].hardwareID; values[i] = value
+            var value = proposed; value.hardwareID = values[i].hardwareID
+            if value.kind == "tab5" {
+                changedAccess = value.enabled != values[i].enabled || value.sources.contains("activity") != values[i].sources.contains("activity")
+            }
+            values[i] = value
         }
+        if changedAccess { antigravityRevision &+= 1 }
     }
-    func remove(_ kind: String) throws { try file.update { $0.removeAll { $0.kind == kind } } }
+    func remove(_ kind: String) throws {
+        antigravityLock.lock(); defer { antigravityLock.unlock() }
+        try file.update { $0.removeAll { $0.kind == kind } }
+        if kind == "tab5" { antigravityRevision &+= 1 }
+    }
     func filter(_ value: MacStatusSnapshot, kind: String) -> MacStatusSnapshot {
         guard let device = device(kind) else { return filtered(value, sources: [], providers: []) }
         var providers = device.providers

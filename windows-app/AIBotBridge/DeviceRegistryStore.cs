@@ -16,6 +16,12 @@ internal sealed class DeviceRegistryStore
     private readonly string _path;
     private readonly object _gate=new();
     private DeviceRegistry _value;
+    // Only a change in allowed registered TAB5 activity identity revokes an
+    // ephemeral ACP consent lease. Fire synchronously after successful save;
+    // listeners must not re-enter the registry or do I/O.
+    internal event Action? Tab5ActivityBindingChanged;
+    private static (string Id,string? Hardware)? Tab5ActivityBinding(DeviceRegistry registry)=>
+        registry.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Tab5&&d.Enabled&&d.Sources.Contains("activity")) is {} d?(d.Id,d.HardwareId):null;
     internal static readonly string[] SourceIds=["activity","quotas","weather","stocks","music","system"];
     internal static readonly string[] ProviderIds=["qwen","kimi","minimax","deepseek","zhipu","stepfun","baidu","xiaomi"];
     internal static string Model(HardwareKind kind)=>kind==HardwareKind.Tab5?"M5Stack TAB5":"ESP8266 小屏";
@@ -74,7 +80,9 @@ internal sealed class DeviceRegistryStore
         File.WriteAllText(temporary,JsonSerializer.Serialize(value,new JsonSerializerOptions {WriteIndented=true}));
         // Replace preserves a known-readable previous registry. Never rewrite legacy configuration.
         if(File.Exists(_path))File.Replace(temporary,_path,_path+".bak",true);else File.Move(temporary,_path);
+        bool bindingChanged=Tab5ActivityBinding(_value)!=Tab5ActivityBinding(value);
         _value=value;
+        if(bindingChanged)Tab5ActivityBindingChanged?.Invoke();
     }
     private static void Validate(DeviceRegistry value) {
         if(value.Version!=1||value.Devices is null||value.Devices.Length>2)throw new InvalidDataException("设备清单版本不兼容或内容无效，原文件已保留。");

@@ -92,6 +92,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ? configuredPort
             : BridgeFirewall.DefaultHttpPort;
         _services=new DeviceServiceManager(_runtime,httpPort,_shutdown.Token);
+        _services.AntigravityRegistryAllows=id=>_devices.Snapshot.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Tab5&&d.Enabled&&d.HardwareId==id&&d.Sources.Contains("activity"))?.Id;
+        _devices.Tab5ActivityBindingChanged+=()=>_tab5?.RevokeAntigravityShare();
         _otaControlTask=Tab5OtaControl.RunAsync(()=>_tab5,_shutdown.Token);
         if(!AppPaths.IsPublicSelfTest) {
             try{_healthGuard=RuntimeHealthGuard.Start();_runtime.GuardCheck=()=>_healthGuard.Capture(DateTimeOffset.UtcNow);}
@@ -370,7 +372,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "agenda":
                     using(var form=DeviceWindow(d,new AgendaForm(),UiText.Get("agenda.title"),"agenda.title"))await ShowPanelAsync(panelKey,form);break;
                 case "data":
-                    using(var form=DeviceWindow(d,new DeviceDataForm(_devices,d.Id),UiText.Get("data.title"),"data.title"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){await UpdateDemandAsync();RebuildMenu();}break;
+                    using(var form=DeviceWindow(d,new DeviceDataForm(_devices,d.Id),UiText.Get("data.title"),"data.title"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){
+                        if(d.Kind==HardwareKind.Tab5&&_tab5 is {} service)service.ActivitySourceEnabled=_devices.Snapshot.Devices.Any(x=>x.Id==d.Id&&x.Enabled&&x.Sources.Contains("activity"));
+                        await UpdateDemandAsync();RebuildMenu();}break;
                 case "upgrade-tab5":
                     if(_tab5?.Busy==true)throw new InvalidOperationException(UiText.Get("tray.upgrade_busy"));
                     if(_tab5Form is not null&&!_tab5Form.IsDisposed){_tab5Form.ShowUpgrade();PresentPanel(panelKey,_tab5Form);break;}
@@ -439,7 +443,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     if(_refreshBusy)return;_refreshBusy=true;
                     try{await _runtime.RefreshAsync();_mirror?.Invalidate();}finally{_refreshBusy=false;}break;
                 case "startup": await ChangeStartupAsync(!StartupRegistration.IsEnabled);RebuildMenu();break;
-                case "antigravity-session": using(var form=new AntigravitySessionForm())await ShowPanelAsync(panelKey,form);break;
+                case "antigravity-session": using(var form=new AntigravitySessionForm(tab5Target:()=>_tab5))await ShowPanelAsync(panelKey,form);break;
                 case "antigravity-quota": using(var google=new AntigravityQuotaForm(()=>_runtime.GoogleQuota,_runtime.RefreshGoogleQuotaAsync))await ShowPanelAsync(panelKey,google);break;
                 case "quota-trend": if(_trend is null||_trend.IsDisposed)_trend=new QuotaTrendForm();PresentPanel(panelKey,_trend);break;
                 case "settings": ShowSettings();break;

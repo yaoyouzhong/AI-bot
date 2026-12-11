@@ -6,7 +6,8 @@ All notable changes to this project will be documented in this file.
 
 - Windows and Mac: opt-in Antigravity subscription quota display through the official `agy usage --json` command. Gemini API key project limits are separate, not a wallet balance.
 - Add a local-only metadata connection for a new Antigravity CLI/ACP session and manually confirmed draft copying; existing App/IDE conversations are unsupported. No remote send or approvals.
-- TAB5 display settings now point to the device-local Google / Gemini overview selector; no remote model configuration is added. Native account and hardware acceptance pending.
+- TAB5 display settings now point to the device-local Gemini overview selector; no remote model configuration is added. Native account and hardware acceptance pending.
+- Prepare opt-in sharing of the locally selected ACP connection state with the paired TAB5 only. The three-logo, read-only Gemini conversation view remains disabled in public builds until official icon permission is verified; no session contents or remote actions.
 
 ## 0.6.47 - 2026-12-10
 

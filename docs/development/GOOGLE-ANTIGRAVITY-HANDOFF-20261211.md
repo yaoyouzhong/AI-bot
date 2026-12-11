@@ -95,3 +95,13 @@ TAB5 以固定 329-R3 ZIP 和该新 SHA 的覆盖层重放源码，运行新的�
 按用户追加要求，在 R5 `3ef73063b96ca97e68d6f321044acf3357121e2b` 的通过基线之上，仅将本地总览模型选择网格的首排调整为 **Codex、Claude、Google / Gemini**；其余九项按原相对顺序顺延。此为显示顺序，不改变 NVS 模型 ID/位图、详情索引、自动优先级、原配置默认值及最多三项限制。原有 Windows/Mac 设备显示设置仅指引此设备本地入口，不包含对应模型选择网格；ESP8266 没有该选择网格，均无需改动或重复原生验收。详情下拉原 11 项索引与末项 Antigravity 保持原样。
 
 针对性重放、双语实际 LVGL 网格截图、点按/持久化/总览回归及容量门禁以模块回执为准；不重新认证真实账户，不部署、刷机、合入或发布。
+
+### R7 — 模型显示名 / Picker label
+
+用户明确指定模型列表只写 **Gemini**，不可带 Google。基于 R6 `f1e91b00ca89ae82e43e2de5c5d43551a7ad79ea`，仅更新本地总览选择网格第三项及 Windows/Mac 对应该选择入口的双语操作指引；首排严格 Codex、Claude、Gemini。Google / Antigravity 独立额度采集来源仍使用原名，额度详情、总览卡数据/品牌标题、配置 ID/顺序/默认值与协议无改动。中英文资源生成、对应验收断言与实际 LVGL 网格复验；沿用 R5/R6 已通过的不变原生证据，不重复人工原生验收。
+
+### R7 后续 — Gemini 标识与会话页
+
+用户要求 Gemini 模型项和已选总览卡复用实际品牌标识，并沿用会话页原有 Logo 切换交互，增加第三项。官方 [Google 产品页面](https://about.google/products/) 中的当前 Gemini 图标已识别；[Google 产品标识使用指南](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons) 要求申请产品图标使用许可。该项目为公开仓库，未获得并核实相关许可的品牌标识或其生成像素不得进入公开提交或发布包；仅保留隔离的私下视觉评估，展示设计和容量不等于获得许可。与现有服务标识用途相同，仅为识别该服务，无 Google 背书。不使用假图标冒充官方素材。
+
+另经用户明确确认仅增加用户选择的 Antigravity CLI/ACP 会话**连接状态**的只读列表，无历史、内容、远程发送或执行。详见[独立交接、鉴权协议与受影响路径验收](ANTIGRAVITY-TAB5-SESSION-HANDOFF-20261211.md)。标识许可尚未确认时，不得把未公开的三图标评估版或其镜像描述为已经交付的公开支持。实际账户与设备继续待验。

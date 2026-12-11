@@ -115,7 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let music = { [dataStore] in dataStore.snapshot().music }
         let tab5 = MacTab5Service(port: port, computer: MacTab5Computer(music: music, musicUpdated: { [dataStore] in dataStore.update(music: $0) }), networkDiagnostics: { [networkDiagnostics] in networkDiagnostics.snapshot() }, music: { [dataStore] in
             let media = dataStore.snapshot(); return (media.music, media.musicTab5Cover ?? media.musicCover)
-        }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared)
+        }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared,
+           antigravityOwner:{ MacDeviceRegistry.shared.antigravityOwner(deviceID:$0) })
         self.tab5 = tab5
         tab5.voice.onPermissionRepair = { [weak self] steps in
             DispatchQueue.main.async {
@@ -460,7 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }, common: { [weak self] action in
             if action == "devices" { self?.openTab5() }
             else if action == "antigravity-session", let self {
-                if self.antigravitySessionWindow == nil { self.antigravitySessionWindow = MacAntigravitySessionWindow() }
+                if self.antigravitySessionWindow == nil { self.antigravitySessionWindow = MacAntigravitySessionWindow(tab5:self.tab5) }
                 self.antigravitySessionWindow?.open()
             }
             else if action == "exit" { self?.quit() }
@@ -492,6 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private func updateTitle() {
         let snapshot = reader.capture(extras: dataStore.snapshot())
         tab5?.assets.updatePets([MacPetCache.shared.selection("claude"), MacPetCache.shared.selection("codex")])
+        antigravitySessionWindow?.refreshSharing()
         let deviceSnapshot = reader.capture(extras: dataStore.deviceSnapshot())
         tab5?.publish(devices.filter(deviceSnapshot, kind: "tab5"))
         if let tab5, let pair = tab5.currentPairing {

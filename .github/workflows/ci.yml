@@ -142,7 +142,7 @@ jobs:
         shell: pwsh
         run: |
           $bridge = "windows-app/AIBotBridge/AIBotBridge.csproj"
-          foreach ($flag in @("--self-test-antigravity-quota", "--self-test-antigravity-acp", "--self-test-antigravity-transport")) {
+          foreach ($flag in @("--self-test-antigravity-quota", "--self-test-antigravity-acp", "--self-test-antigravity-transport", "--self-test-antigravity-tab5-session")) {
             dotnet run --no-build -c Release --project $bridge -- $flag
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

@@ -662,6 +662,12 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="antigravity.session.scope">
     <value>Create a new local CLI/ACP session and check connectivity only. Existing App/IDE sessions, history, sending and actions are not supported. Interact manually in the official client.</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.share_tab5_status">
+    <value>Share connection status with paired TAB5</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_tab5_status_note">
+    <value>Share only this locally created ACP session’s connection state, never its contents or actions. Stops when closing, changing session, or pairing.</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.start">
     <value>Create ACP session</value>
   </data>
@@ -756,7 +762,7 @@ This build protects local desktop permissions and Keychain credentials. Features
     <value>Open AI Studio rate limits</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.tab5_overview_hint">
-    <value>Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings &gt; Pages &amp; cycle &gt; Overview models &gt; Google / Gemini (weekly remaining).</value>
+    <value>Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings &gt; Pages &amp; cycle &gt; Overview models &gt; Gemini (weekly remaining).</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.title">
     <value>Google / Antigravity quota</value>

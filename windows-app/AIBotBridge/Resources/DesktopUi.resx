@@ -662,6 +662,12 @@
   <data xml:space="preserve" name="antigravity.session.scope">
     <value>仅新建本机 CLI/ACP 会话并显示连接状态。不接入已有 App/IDE 会话，不读取历史、不发送消息或执行动作。请在官方客户端手动交互。</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.share_tab5_status">
+    <value>向已配对 TAB5 共享会话连接状态</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_tab5_status_note">
+    <value>仅共享本机新建 ACP 会话的连接状态，不共享会话内容或执行操作。关闭窗口、切换会话或配对后自动停止。</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.start">
     <value>新建 ACP 会话</value>
   </data>
@@ -756,7 +762,7 @@
     <value>打开 AI Studio 限额页面</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.tab5_overview_hint">
-    <value>先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Google / Gemini（每周剩余）。</value>
+    <value>先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（每周剩余）。</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.title">
     <value>Google / Antigravity 额度</value>

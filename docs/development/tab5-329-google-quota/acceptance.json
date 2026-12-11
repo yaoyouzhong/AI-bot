@@ -12,13 +12,13 @@
     },
     "overlay": {
       "path": "google-quota.patch",
-      "sha256": "ef37dea529132f1f074128eea51e98b68f23b385e8308d85c19f564121ee06a7",
+      "sha256": "356cb1b44e87054fb5f37e8cece9ff57ba655a33f3151090d002d69ec6244074",
       "applyWorkingDirectory": "archive/source",
       "files": [
         {
           "path": "firmware/main/ui.c",
           "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-          "afterSha256": "e7d77d21291369417719a4d67cdc69366d47030c359d380a80013b666eff538e"
+          "afterSha256": "7c34d8b6cd9e443405b37600d6b2771e67b6b01512c3a666adc512ebae269398"
         },
         {
           "path": "firmware/main/ui_dashboard.h",
@@ -38,12 +38,12 @@
         {
           "path": "tests/ui-preview/preview.c",
           "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
-          "afterSha256": "0ba40989b7feeade160c5332e2a533bee313786bbdfc3c428c8673d6939aa637"
+          "afterSha256": "114e3423b683e00d82a4bd70083be1a6a03b8520bb8e244bbd074b94f2253da6"
         },
         {
           "path": "tests/ui-preview/google_quota_test.h",
           "beforeSha256": null,
-          "afterSha256": "40a94fc6cf177f01c85d772a5ac853d0b5252bf0360c4908f5510e3f56b98c4d"
+          "afterSha256": "7265befd9acfdb6068b645ca7822ad8078a8184bc289fde6216e8b022960d876"
         },
         {
           "path": "tests/ui-preview/saver_prefs_test.c",
@@ -54,6 +54,21 @@
           "path": "tests/ui-preview/reading-stubs/nvs.h",
           "beforeSha256": "79dfad18d7ef0373da939064a96d2c68f1f3b24359acf01e61c14916a1724614",
           "afterSha256": "5be13737174183c8ccfbc1581af0e5e9c20157244251cf9a007b417a2a54b4f8"
+        },
+        {
+          "path": "firmware/main/gemini_session_state.h",
+          "beforeSha256": null,
+          "afterSha256": "8f0f8b322c2d81326cf255698745724b616ad6f58581f1aa07ddfa48cc7ce3ce"
+        },
+        {
+          "path": "firmware/main/ui_gemini_session.h",
+          "beforeSha256": null,
+          "afterSha256": "057fcb977800451680fb497113fa81844244ac30f5f9c92db80e1240c1460743"
+        },
+        {
+          "path": "tests/ui-preview/gemini_session_test.h",
+          "beforeSha256": null,
+          "afterSha256": "260be2a521cfa4cd0c55d718eaca9ccc5f7a6b53673b2ee3fa6a5bff845650e9"
         }
       ]
     }
@@ -61,11 +76,11 @@
   "replay": {
     "status": "passed",
     "baselineMembers": 1159,
-    "postimagesVerified": 1161
+    "postimagesVerified": 1164
   },
   "firmware": {
     "status": "passed",
-    "buildKind": "ESP-IDF Linux cross-build; local offline development sample; not a release or installation",
+    "buildKind": "ESP-IDF Linux cross-build, public default with Gemini session gate OFF; no Gemini logo bytes supplied; not a release or installation",
     "unchangedPublicVersion": "0.2.329-ui",
     "unchangedInternalBaselineRevision": "R3",
     "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
@@ -73,13 +88,13 @@
     "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
     "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
     "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
-    "applicationSha256": "029d1c83c8c284bc9597ca266cd94badae2681c646806240b1d34240811eb5b0",
-    "elfSha256": "72ec60244a7538fd656d432856ffbed8139ea1707352010cb10d3c024fcb6f01",
+    "applicationSha256": "7328629ce1bde0581ef4cb37c5f740c13a6204c9c3dce10cbf0b1874ae1670b2",
+    "elfSha256": "f888c2e5a16ae1ccb48a850ff2b37f3903e175c9b7ff30195075985af2eb92fb",
     "publishedBaselineBytes": 6794384,
-    "applicationBytes": 6801616,
-    "deltaBytes": 7232,
+    "applicationBytes": 6801600,
+    "deltaBytes": 7216,
     "otaSlotBytes": 7208960,
-    "freeBytes": 407344,
+    "freeBytes": 407360,
     "minimumFreeBytes": 65536,
     "capacityPass": true,
     "cameraSramLow": "0x4ff2b050",
@@ -88,16 +103,30 @@
     "galleryStackPass": true,
     "drawBackendPass": true,
     "flashSafeElfPass": true,
-    "deltaFromR4Bytes": 1664,
+    "deltaFromR4Bytes": 1648,
     "cameraSramHighSpareToLimitBytes": 32,
-    "deltaFromR5Bytes": 16
+    "deltaFromR5Bytes": 0,
+    "deltaFromR6Bytes": -16,
+    "deltaFromR7LabelOnlyBytes": 0
   },
   "tests": [
+    {
+      "name": "TAB5_GEMINI_SESSION_PARSER_ONLY",
+      "status": "passed default-off asset-free build",
+      "coverage": "strict exactly two unique string fields, scope owned_cli_acp, nine enum states, wrong/missing/extra/duplicate/non-string/unknown/stale -> unknown"
+    },
+    {
+      "name": "TAB5_WORKSPACE_BRAND_TABS_ONLY",
+      "status": "passed default-off asset-free build",
+      "coverage": "original zero/one/two provider availability, dense and overflow layout, pointer click/swipe/fixed list position; no visible third tab in public default"
+    },
     {
       "name": "TAB5_GOOGLE_OVERVIEW_ONLY",
       "status": "passed",
       "entry": "actual LVGL settings checkbox pointer and overview card pointer",
-      "coverage": "append-only bit/index 11, same real 288x48 checkbox, explicit Google with unknown, real tap to Antigravity detail, old three-provider priority, automatic fallback only known Gemini weekly, no 5h/other-group substitution, exclusive percent/count (zero, count, disabled, both malformed, missing, offline cache), bilingual settings and card, failed save rollback, maximum three, one-line localized max-three status, companion ownership unchanged; R6 asserts actual coords for every grid item in both languages, first row Codex/Claude/Gemini, other relative order, real third-slot bit 11 and fourth-slot Bailian bit 2 with save/deselect; auto and old IDs remain unchanged"
+      "coverage": "append-only bit/index 11, same real 288x48 checkbox, explicit Google with unknown, real tap to Antigravity detail, old three-provider priority, automatic fallback only known Gemini weekly, no 5h/other-group substitution, exclusive percent/count (zero, count, disabled, both malformed, missing, offline cache), bilingual settings and card, failed save rollback, maximum three, one-line localized max-three status, companion ownership unchanged; R6 asserts actual coords for every grid item in both languages, first row Codex/Claude/Gemini, other relative order, real third-slot bit 11 and fourth-slot Bailian bit 2 with save/deselect; auto and old IDs remain unchanged; R7 asserts literal checkbox label Gemini in both languages, same coordinates and bit 11, card brand Google remains unchanged",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "bb4da8fba13426004b5e3a94741797dffa50d23c1d7f7f232050fc8e8966da2f"
     },
     {
       "name": "saver-prefs-test (ui_prefs.c with fake NVS)",
@@ -156,12 +185,12 @@
       "google-quota-unavailable-zh",
       "google-quota-zh"
     ],
-    "detail": "R6 actual firmware LVGL 1280x720 bilingual picker screenshots individually inspected, first row Codex/Claude/Google / Gemini, below old relative order, no clipping including EN cap status. All six non-picker overview PNGs byte-identical to R5; detail scenes unchanged and reused.",
-    "r6ChangedScreens": [
+    "detail": "R7 actual firmware LVGL 1280x720 bilingual picker screenshots visually inspected: first row exactly Codex, Claude, Gemini; all rows and max-three hint unclipped. Six non-picker overview PNGs byte-identical to R6; detail screenshots and unaffected regressions reused. Public default session grid remains original two existing switches; private enabled three-logo evaluation metadata only, no private screenshot included.",
+    "r7ChangedScreens": [
       "google-overview-picker-zh",
       "google-overview-picker-en"
     ],
-    "nonPickerOverviewByteIdenticalToR5": true
+    "nonPickerOverviewByteIdenticalToR6": true
   },
   "nativeWindows": "pending",
   "nativeMac": "pending",
@@ -172,7 +201,7 @@
   "evidenceRoot": "/workspace/scratch/google-tab5",
   "artifacts": [
     {
-      "path": "google-overview-r6-preview.log",
+      "path": "google-overview-r7-preview.log",
       "sha256": "47d1e04f717f4c618eb4f95ea58402ee9908653479c6b4c25b5b0ba86b0129a7",
       "bytes": 545
     },
@@ -207,57 +236,57 @@
       "bytes": 4671
     },
     {
-      "path": "firmware-overview-r6-final.log",
-      "sha256": "a632a4d2e451bcb70040b0fb6a3eb76e23a64c659e184a706c16cc03978ea576",
-      "bytes": 19162
+      "path": "session-clean-firmware.log",
+      "sha256": "2d556e1f1a1cc99b6c423bce1b6e3cd3dbd9a86b401cbcb7a144d03af1e95333",
+      "bytes": 226537
     },
     {
-      "path": "replay-r6.json",
-      "sha256": "f2e7b6907517b7ea6720b61e29c409c9e0804b3f8c29c79ec9538df9de8d1c54",
+      "path": "replay-session-gated.json",
+      "sha256": "27db00523262e6fd509d1c098ee811aeb679fb0566c60c7f54d56a9974a6006c",
       "bytes": 257
     },
     {
-      "path": "candidate/firmware/build-linux/display-flash-safe.json",
+      "path": "session-clean/firmware/build-linux/display-flash-safe.json",
       "sha256": "d3a617f5a866e7f6c73f0e2343c2cda8944f9de9205a99b2f6fd510c801d1cb1",
       "bytes": 2711
     },
     {
-      "path": "r6-rendered/google-overview-cached-en.png",
+      "path": "r7-rendered/google-overview-cached-en.png",
       "sha256": "43f5c187083259ba3789a4d05445818c74c41e35e4d6e0e683972367c8f50d0a",
       "bytes": 69017
     },
     {
-      "path": "r6-rendered/google-overview-count-zh.png",
+      "path": "r7-rendered/google-overview-count-zh.png",
       "sha256": "72708d6f64f4faff8bbaeee9f341b827905004698c82fee7c19adc90a9f1d24d",
       "bytes": 64501
     },
     {
-      "path": "r6-rendered/google-overview-en.png",
+      "path": "r7-rendered/google-overview-en.png",
       "sha256": "9bd6dc297feffa3fe83844280f67727d90ae07c217ddb2917976e31c85f44805",
       "bytes": 67779
     },
     {
-      "path": "r6-rendered/google-overview-picker-en.png",
-      "sha256": "269ddd14d117528e1f160b10b017a866101df78070a1e1f3bb121c74fe6cb1f1",
-      "bytes": 78237
+      "path": "r7-rendered/google-overview-picker-en.png",
+      "sha256": "dda557dc21b1b1acb24b9a283c56ebd3c44ace474aaa988263808859a17a64d5",
+      "bytes": 77265
     },
     {
-      "path": "r6-rendered/google-overview-picker-zh.png",
-      "sha256": "2be4162bf9778ab0ef9edf50ac45e2741e329dcfb8eb732c964a7e2e6a193da2",
-      "bytes": 86785
+      "path": "r7-rendered/google-overview-picker-zh.png",
+      "sha256": "b6d207b6d0268e31411a617eb10a3ff5ab121d0a55451df0889089a6b19966ff",
+      "bytes": 85806
     },
     {
-      "path": "r6-rendered/google-overview-unknown-en.png",
+      "path": "r7-rendered/google-overview-unknown-en.png",
       "sha256": "176aeb6c06f742bc1e4eb67515c8fc9c4a8b2567799e6470619f32ca45aacefd",
       "bytes": 65899
     },
     {
-      "path": "r6-rendered/google-overview-zero-en.png",
+      "path": "r7-rendered/google-overview-zero-en.png",
       "sha256": "0e14310cf6cd8592857e57311717941fb86bc06bd2fe8d7911f416b552bf5ba1",
       "bytes": 67311
     },
     {
-      "path": "r6-rendered/google-overview-zh.png",
+      "path": "r7-rendered/google-overview-zh.png",
       "sha256": "2f325fe652850634051727ee5e3abf3d6c84866df5dc3bbe40c890d5d806a2ca",
       "bytes": 64127
     },
@@ -290,11 +319,21 @@
       "path": "rendered/google-quota-zh.png",
       "sha256": "ca11249cff005557a3284b5805b0bcac416c35136d507e0dff3737cf5bc354c1",
       "bytes": 60037
+    },
+    {
+      "path": "session-clean-parser.log",
+      "sha256": "fa486813559e5a7301a2d7ba495cd2be3770048741c55e08b60a91692c55d9bf",
+      "bytes": 115
+    },
+    {
+      "path": "session-clean-old-switch.log",
+      "sha256": "02ae8218e19559fa1360bd6987eb8cce01d3998665c95f2717027379f6dbdb75",
+      "bytes": 335
     }
   ],
-  "integrationCorrection": "R6 independent picker display order table only; original home_provider_order and detail picker, normalized quota data, NVS ID, max-three and automatic priority all preserved. Focused overview and firmware gates/replay rerun; unaffected checks reused.",
-  "incrementalBaseSha": "3ef73063b96ca97e68d6f321044acf3357121e2b",
-  "scope": "R6 settings grid display order only: Codex, Claude, Google / Gemini first row, all remaining relative order unchanged; R5 overview semantics and R4 detail retained",
+  "integrationCorrection": "Asset-free approval-gated read-only Gemini session extension retained in source. Default gate off, old two-logo behavior explicitly verified. R7 picker label remains Gemini. Private official-mark evaluation separately retained locally only pending Google approval; no private asset, patch, screenshot or firmware included.",
+  "incrementalBaseSha": "f1e91b00ca89ae82e43e2de5c5d43551a7ad79ea",
+  "scope": "R7 label-only overview picker retained plus asset-free approval-gated Gemini read-only connection-state session extension; public default OFF retains original two Codex/Claude logo switches",
   "priorR4Evidence": {
     "sourceCommit": "cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b",
     "overlaySha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
@@ -310,5 +349,38 @@
     "applicationBytes": 6801600,
     "receiptPath": "docs/development/tab5-329-google-quota/acceptance.json",
     "retainedLocalApp": "r5-retained/aibot_tab5.bin"
+  },
+  "priorR6Evidence": {
+    "sourceCommit": "f1e91b00ca89ae82e43e2de5c5d43551a7ad79ea",
+    "overlaySha256": "ef37dea529132f1f074128eea51e98b68f23b385e8308d85c19f564121ee06a7",
+    "receiptSha256": "fbae904612b52b1a2b6849b5b168aec143da28a92b7679eded7e62549ec308cb",
+    "applicationSha256": "029d1c83c8c284bc9597ca266cd94badae2681c646806240b1d34240811eb5b0",
+    "applicationBytes": 6801616,
+    "receiptPath": "docs/development/tab5-329-google-quota/acceptance.json",
+    "retainedLocalApp": "r6-retained/aibot_tab5.bin"
+  },
+  "priorR7LabelOnlyEvidence": {
+    "overlaySha256": "bb4da8fba13426004b5e3a94741797dffa50d23c1d7f7f232050fc8e8966da2f",
+    "receiptSha256": "cc5162aa1f7b9e1b30c6100bec196db3a9589e040c1ae6b3a99b382015f01d87",
+    "applicationSha256": "3d3ac42c891f57e185f65aea18054e2dbf764540feff616caed10fbf868dd27e",
+    "applicationBytes": 6801600,
+    "labelOnlyCandidateRetained": true
+  },
+  "sessionExtension": {
+    "defaultEnabled": false,
+    "publicDefaultVisibleTabs": "Codex / Claude only; third Gemini switch is NOT exposed in default build",
+    "activation": "Requires verified official mark permission and supplied approved brand_gemini.h, explicit TAB5_APPROVED_GEMINI_SESSION_MARK; no official bytes in tracked source; private scratch-only flag not public approval",
+    "scope": "Optional paired data.antigravitySession exact scope owned_cli_acp and fixed connection state; no session list/content/remote RPC; connected means handshake, not model execution; stale >6000ms, missing or malformed => unknown; existing workspace_client 0/1 only",
+    "officialMarkApproval": "unverified; Google retains copyright/trademark rights; private review only; no public redistribution",
+    "privateLocalMetadataOnly": {
+      "status": "private actual three-logo LVGL review and private combined firmware gates passed; NOT public build acceptance",
+      "applicationBytes": 6815488,
+      "otaFreeBytes": 393472,
+      "applicationSha256": "bdd421701f63617bdf51fff52912602314e23db87bb72268fc68d73faa49ad8e",
+      "assetFreePatchSha256": "193f4f9b0a398eb3e83a3ba695d3445b9768570333d88ea300a5d7f27bfa0d45",
+      "privateReceiptSha256": "32878fd02fc1561084606a0d7e8b1c288ccd92c0004bb2039e4eab66fa841872",
+      "includedPrivateAssetBytes": false,
+      "privateArtifactsIncluded": false
+    }
   }
 }

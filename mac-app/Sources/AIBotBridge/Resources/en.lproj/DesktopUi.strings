@@ -215,6 +215,8 @@
 "antigravity.session.guide" = "Official client guide…";
 "antigravity.session.guide_failed" = "Could not open the guide. Visit antigravity.google/docs/cli/acp/ in your browser.";
 "antigravity.session.scope" = "Create a new local CLI/ACP session and check connectivity only. Existing App/IDE sessions, history, sending and actions are not supported. Interact manually in the official client.";
+"antigravity.session.share_tab5_status" = "Share connection status with paired TAB5";
+"antigravity.session.share_tab5_status_note" = "Share only this locally created ACP session’s connection state, never its contents or actions. Stops when closing, changing session, or pairing.";
 "antigravity.session.start" = "Create ACP session";
 "antigravity.session.state.connected" = "New session connected (no prompt)";
 "antigravity.session.state.connecting" = "Negotiating ACP…";
@@ -246,7 +248,7 @@
 "antigravity_quota.save_failed" = "Could not save quota polling settings.";
 "antigravity_quota.scope" = "Subscription quota from the local Antigravity CLI (1.5.22+), shared by model group; not Gemini API project balance.";
 "antigravity_quota.studio" = "Open AI Studio rate limits";
-"antigravity_quota.tab5_overview_hint" = "Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Google / Gemini (weekly remaining).";
+"antigravity_quota.tab5_overview_hint" = "Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Gemini (weekly remaining).";
 "antigravity_quota.title" = "Google / Antigravity quota";
 "antigravity_quota.unavailable" = "Quota unavailable: check CLI sign-in / network; API-key sign-in has no subscription quota.";
 "antigravity_quota.unreported" = "Unavailable";

@@ -8,13 +8,13 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "ef37dea529132f1f074128eea51e98b68f23b385e8308d85c19f564121ee06a7",
+    "sha256": "356cb1b44e87054fb5f37e8cece9ff57ba655a33f3151090d002d69ec6244074",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
         "path": "firmware/main/ui.c",
         "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-        "afterSha256": "e7d77d21291369417719a4d67cdc69366d47030c359d380a80013b666eff538e"
+        "afterSha256": "7c34d8b6cd9e443405b37600d6b2771e67b6b01512c3a666adc512ebae269398"
       },
       {
         "path": "firmware/main/ui_dashboard.h",
@@ -34,12 +34,12 @@
       {
         "path": "tests/ui-preview/preview.c",
         "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
-        "afterSha256": "0ba40989b7feeade160c5332e2a533bee313786bbdfc3c428c8673d6939aa637"
+        "afterSha256": "114e3423b683e00d82a4bd70083be1a6a03b8520bb8e244bbd074b94f2253da6"
       },
       {
         "path": "tests/ui-preview/google_quota_test.h",
         "beforeSha256": null,
-        "afterSha256": "40a94fc6cf177f01c85d772a5ac853d0b5252bf0360c4908f5510e3f56b98c4d"
+        "afterSha256": "7265befd9acfdb6068b645ca7822ad8078a8184bc289fde6216e8b022960d876"
       },
       {
         "path": "tests/ui-preview/saver_prefs_test.c",
@@ -50,6 +50,21 @@
         "path": "tests/ui-preview/reading-stubs/nvs.h",
         "beforeSha256": "79dfad18d7ef0373da939064a96d2c68f1f3b24359acf01e61c14916a1724614",
         "afterSha256": "5be13737174183c8ccfbc1581af0e5e9c20157244251cf9a007b417a2a54b4f8"
+      },
+      {
+        "path": "firmware/main/gemini_session_state.h",
+        "beforeSha256": null,
+        "afterSha256": "8f0f8b322c2d81326cf255698745724b616ad6f58581f1aa07ddfa48cc7ce3ce"
+      },
+      {
+        "path": "firmware/main/ui_gemini_session.h",
+        "beforeSha256": null,
+        "afterSha256": "057fcb977800451680fb497113fa81844244ac30f5f9c92db80e1240c1460743"
+      },
+      {
+        "path": "tests/ui-preview/gemini_session_test.h",
+        "beforeSha256": null,
+        "afterSha256": "260be2a521cfa4cd0c55d718eaca9ccc5f7a6b53673b2ee3fa6a5bff845650e9"
       }
     ]
   }

@@ -5,15 +5,17 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     private let status = NSTextField(wrappingLabelWithString: "")
     private let start = NSButton(), disconnect = NSButton(), copyDraftButton = NSButton(), guide = NSButton()
     private let chooseExecutable = NSButton(), chooseWorkspace = NSButton()
+    private let shareStatus = UiText.checkbox("antigravity.session.share_tab5_status")
+    private weak var tab5: MacTab5Service?
     private var connection: MacAntigravityAcpConnection?
     private let previewOnly: Bool
     private var previewState: MacAntigravitySessionState?
 
-    init(previewOnly: Bool = false) {
-        self.previewOnly = previewOnly
-        let panel = NSWindow(contentRect: NSRect(x: 0,y: 0,width: 620,height: 515),
+    init(previewOnly: Bool = false, tab5: MacTab5Service? = nil) {
+        self.previewOnly = previewOnly; self.tab5 = previewOnly ? nil:tab5
+        let panel = NSWindow(contentRect: NSRect(x: 0,y: 0,width: 660,height: 605),
             styleMask: [.titled,.closable,.miniaturizable,.resizable], backing: .buffered, defer: false)
-        panel.minSize = NSSize(width: 620,height: 550)
+        panel.contentMinSize = NSSize(width: 620,height: 585)
         panel.isReleasedWhenClosed = false
         super.init(window: panel)
         panel.delegate = self
@@ -70,6 +72,12 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         status.setContentHuggingPriority(.defaultLow, for: .horizontal)
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         add(row([status,start,disconnect]), minimumHeight: 40)
+        shareStatus.identifier = .init("antigravity-share-tab5-status")
+        shareStatus.state = .off; shareStatus.target = self; shareStatus.action = #selector(changeSharing)
+        add(shareStatus, minimumHeight:24)
+        let shareNote = MacBridgeSettingsStyle.noteKey("antigravity.session.share_tab5_status_note")
+        shareNote.identifier = .init("antigravity-share-tab5-note")
+        add(shareNote,minimumHeight:34)
 
         add(label("antigravity.session.draft_help"), minimumHeight: 52)
         let scroll = NSScrollView(); scroll.borderType = .bezelBorder; scroll.hasVerticalScroller = true
@@ -96,13 +104,19 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     @objc private func selectExecutable() {
         guard !previewOnly else { return }
         let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let path = panel.url?.path, MacAntigravityAcpConnection.validExecutable(path) { executable.stringValue = path }
+        if panel.runModal() == .OK, let path = panel.url?.path, MacAntigravityAcpConnection.validExecutable(path) {
+            if path != executable.stringValue { clearSelection() }
+            executable.stringValue = path
+        }
         refresh()
     }
     @objc private func selectWorkspace() {
         guard !previewOnly else { return }
         let panel = NSOpenPanel(); panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let path = panel.url?.path { workspace.stringValue = path }
+        if panel.runModal() == .OK, let path = panel.url?.path {
+            if path != workspace.stringValue { clearSelection() }
+            workspace.stringValue = path
+        }
         refresh()
     }
     private func confirm(_ key: String) -> Bool {
@@ -113,7 +127,7 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
     }
     @objc private func connect() {
         guard !previewOnly, start.isEnabled, confirm("antigravity.session.connect_confirm") else { return }
-        connection?.disconnect()
+        clearSelection()
         let owned = MacAntigravityAcpConnection { [weak self] in self?.refresh() }; connection = owned
         owned.open(executable: executable.stringValue, directory: workspace.stringValue)
     }
@@ -124,7 +138,35 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
             let alert=NSAlert(); alert.messageText=UiText.get("antigravity.session.guide_failed"); alert.runModal()
         }
     }
-    func shutdown() { connection?.disconnect(); connection = nil }
+    private func clearSelection() {
+        // Revoke before disconnect callbacks or a new path/session selection.
+        shareStatus.state = .off; tab5?.revokeAntigravityStatus()
+        connection?.disconnect(); connection = nil
+    }
+    func shutdown() { clearSelection() }
+    @objc private func changeSharing() {
+        guard !previewOnly, let state=connection?.publicationState, let tab5 else { shareStatus.state = .off; return }
+        if shareStatus.state == .on {
+            if !tab5.enableAntigravityStatus(state) { shareStatus.state = .off }
+        } else { tab5.revokeAntigravityStatus() }
+        refreshSharing()
+    }
+    // Existing main-window status tick and ACP callbacks refresh observation
+    // only. No subprocess calls, persistence, remote control, or auto-consent.
+    func refreshSharing() {
+        if previewOnly {
+            shareStatus.state = .off
+            shareStatus.isEnabled = previewState.map { $0 != .idle } ?? false
+            return
+        }
+        guard let tab5, let connection else {
+            shareStatus.state = .off; shareStatus.isEnabled = false; return
+        }
+        if shareStatus.state == .on && !tab5.updateAntigravityStatus(connection.publicationState) {
+            shareStatus.state = .off
+        }
+        shareStatus.isEnabled = tab5.canShareAntigravityStatus
+    }
     @objc private func copyDraft() {
         guard !previewOnly, copyDraftButton.isEnabled, confirm("antigravity.session.copy_confirm") else { return }
         let text = draft.string
@@ -142,6 +184,7 @@ final class MacAntigravitySessionWindow: NSWindowController, NSWindowDelegate, N
         disconnect.isEnabled = active
         chooseExecutable.isEnabled = !active; chooseWorkspace.isEnabled = !active
         copyDraftButton.isEnabled = !draft.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draft.string.utf8.count <= 2000
+        refreshSharing()
     }
     func setPreview(_ value: MacAntigravitySessionState) {
         precondition(previewOnly)
