@@ -2,12 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased — Google / Antigravity candidate
+## 0.6.48 - 2026-12-11
 
-- Windows and Mac: opt-in Antigravity subscription quota display through the official `agy usage --json` command. Gemini API key project limits are separate, not a wallet balance.
-- Add a local-only metadata connection for a new Antigravity CLI/ACP session and manually confirmed draft copying; existing App/IDE conversations are unsupported. No remote send or approvals.
-- TAB5 display settings now point to the device-local Gemini overview selector; no remote model configuration is added. Native account and hardware acceptance pending.
-- Prepare opt-in sharing of the locally selected ACP connection state with the paired TAB5 only. The three-logo, read-only Gemini conversation view is enabled in the development candidate with the official mark as an attributed compatibility identifier; no session contents or remote actions.
+### Windows and Mac
+
+- Add Antigravity subscription quota details from the official CLI, with distinct 5H and weekly model-group allowance values. Gemini API key project quotas remain separate from subscription values.
+- Make model quota collection follow the selected providers for enabled devices, prioritizing configured providers in the bilingual picker. Preserve explicit selections, settings and unavailable/unknown distinctions.
+- Add local review of explicitly selected Antigravity CLI/ACP session histories. A paired TAB5 can read the approved ordinary-text snapshots over direct Wi-Fi, including multiple conversations, turn navigation, paging and authorization revocation. Existing App/IDE conversations, remote sending and tool or permission operations are not supported.
+- Send compatible Antigravity quota values to TAB5 and ESP8266. Keep existing providers, device display settings and prior controls.
 
 ## 0.6.47 - 2026-12-10
 

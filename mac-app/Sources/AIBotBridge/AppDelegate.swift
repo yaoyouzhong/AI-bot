@@ -43,8 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private var preparingPermissions = true
     private let dataStore = MacDataStore(quotaHistory: MacQuotaHistory())
     private lazy var dataService = MacDataService(store: dataStore, demanded: { MacDeviceRegistry.shared.demanded($0) })
-    private lazy var quotaService = MacQuotaService(store: dataStore)
-    private lazy var domesticQuotaService = MacDomesticQuotaService(store: dataStore)
+    private lazy var quotaService = MacQuotaService(store:dataStore,collection:devices.quotaCollection)
+    private lazy var domesticQuotaService = MacDomesticQuotaService(store:dataStore,collection:devices.quotaCollection)
     private var domesticQuotaWindow: MacDomesticQuotaWindow?
     private var antigravitySessionWindow: MacAntigravitySessionWindow?
     private lazy var musicService = MacMusicService(store: dataStore)
@@ -491,6 +491,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     private func updateTitle() {
+        // Reflect a collection opt-out immediately in retained desktop data;
+        // do not trigger a new vendor request or remove any authorization.
+        domesticQuotaWindow?.synchronizeCollection()
+        for provider in MacQuotaCollectionPolicy.ids where !devices.quotaCollection.selected(provider) {
+            if provider=="antigravity" { dataStore.markAntigravityQuotaPaused() }
+            else if provider=="codex" || provider=="claude" { dataStore.markLocalQuotaPaused(provider) }
+            else { dataStore.markDomesticQuotaPaused(provider) }
+        }
         let snapshot = reader.capture(extras: dataStore.snapshot())
         tab5?.assets.updatePets([MacPetCache.shared.selection("claude"), MacPetCache.shared.selection("codex")])
         antigravitySessionWindow?.refreshSharing()
@@ -572,7 +580,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         case .espData, .tab5Data:
             do { _ = try devices.edit(action == .espData ? "esp8266":"tab5",dataOnly:true); updateTitle() } catch { show(UiText.get("app.data_failed"),error.localizedDescription) }
         case .antigravityQuota:
-            if antigravityQuotaWindow == nil { antigravityQuotaWindow = MacAntigravityQuotaWindow(store:dataStore,refresh:{ [weak self] in guard let self else{return};await self.quotaService.refreshAntigravity() }) }; antigravityQuotaWindow?.open()
+            if antigravityQuotaWindow == nil { antigravityQuotaWindow = MacAntigravityQuotaWindow(store:dataStore,collection:devices.quotaCollection,refresh:{ [weak self] in guard let self else{return};await self.quotaService.refreshAntigravity() }) }; antigravityQuotaWindow?.open()
         case .quotaHistory:
             if quotaHistoryWindow == nil { quotaHistoryWindow = MacQuotaHistoryWindow(store:dataStore) }; quotaHistoryWindow?.open()
         case .configuration:
@@ -1001,7 +1009,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         show(UiText.get("app.saved"), UiText.get("app.weather_saved"))
     }
     private func prepareDomesticQuotas() {
-        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service: domesticQuotaService, store: dataStore, refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } }) }
+        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service:domesticQuotaService,store:dataStore,collection:devices.quotaCollection,refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } }) }
     }
     @objc private func openDomesticQuotas() {
         prepareDomesticQuotas()

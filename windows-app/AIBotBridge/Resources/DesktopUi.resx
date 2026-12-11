@@ -266,11 +266,26 @@
   <data xml:space="preserve" name="accounts.plan_used">
     <value>套餐已用 {0}%</value>
   </data>
+  <data xml:space="preserve" name="accounts.provider_configured">
+    <value>已配置</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_configured_note">
+    <value>本地已保存配置，不代表当前登录状态或订阅额度有效。</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_configured_unavailable">
+    <value>已配置 · 暂不可用</value>
+  </data>
   <data xml:space="preserve" name="accounts.provider_entry">
     <value>{0}已提供统一登录入口；当前版本暂不读取其额度数字。</value>
   </data>
   <data xml:space="preserve" name="accounts.provider_login">
     <value>请登录{0}；捕获到准确用量后会自动缓存百分比。</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_not_configured">
+    <value>未配置</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_unconfirmed">
+    <value>未确认</value>
   </data>
   <data xml:space="preserve" name="accounts.providers">
     <value>模型厂商</value>
@@ -623,8 +638,17 @@
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>工作日安排待更新，提醒暂停</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.assistant">
+    <value>助手</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.browse">
     <value>选择…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.browse_confirm">
+    <value>仅在选定本机工作目录列出最多 4 页官方 CLI 会话，不读取正文、不发送消息。继续？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.browse_saved">
+    <value>选择已有 CLI 会话…</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.confirm">
     <value>确认</value>
@@ -659,14 +683,59 @@
   <data xml:space="preserve" name="antigravity.session.guide_failed">
     <value>无法打开指南，请在浏览器中访问 antigravity.google/docs/cli/acp/。</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.history_filtered">
+    <value>已省略非普通文本或潜在敏感内容</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.history_truncated">
+    <value>历史超出安全上限，部分消息已省略</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.list_empty">
+    <value>未找到匹配的 CLI 会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.list_partial">
+    <value>部分结果因范围或安全上限未显示</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.load_confirm">
+    <value>仅载入你选中的最多 4 个 CLI/ACP 会话用于本机只读历史预览。不发送消息或批准操作。继续？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_history">
+    <value>预览并核对会话历史…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_note">
+    <value>显示选定会话安全范围内的普通文本历史。逐个核对并确认共享，请勿共享凭据或私密信息。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_skip">
+    <value>跳过此会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_title">
+    <value>本机历史预览</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.reviewed_empty">
+    <value>没有可预览的普通文本</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.scope">
-    <value>仅新建本机 CLI/ACP 会话并显示连接状态。不接入已有 App/IDE 会话，不读取历史、不发送消息或执行动作。请在官方客户端手动交互。</value>
+    <value>本机 CLI/ACP（1.5.28+）连接及已选 CLI 历史的只读预览。不接入未经验证的 App/IDE 原会话。发送与操作仍须在官方客户端手动完成。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.select_saved_title">
+    <value>选择本机会话（最多 4 个）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed">
+    <value>共享已核对会话…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_confirm">
+    <value>确认仅向当前已配对 TAB5 共享这些已逐个核对的会话历史（只读）？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_note">
+    <value>仅在线配对 TAB5 可经 Wi-Fi 只读已授权会话。关闭共享、改选、断开或失效后撤销。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_unavailable">
+    <value>需要当前配对 TAB5 通过有效 Wi-Fi 鉴权在线。此功能暂不支持 USB、蓝牙。</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.share_tab5_status">
     <value>向已配对 TAB5 共享会话连接状态</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.share_tab5_status_note">
-    <value>仅共享本机新建 ACP 会话的连接状态，不共享会话内容或执行操作。关闭窗口、切换会话或配对后自动停止。</value>
+    <value>仅共享当前本机 ACP 连接状态，不包含会话内容或操作。关闭、改选或配对变化后停止。</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.start">
     <value>新建 ACP 会话</value>
@@ -686,6 +755,9 @@
   <data xml:space="preserve" name="antigravity.session.state.incompatible">
     <value>ACP 版本或接口不兼容</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.state.loading">
+    <value>正在载入已选会话…</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.state.loginrequired">
     <value>请先在官方 CLI 登录</value>
   </data>
@@ -700,6 +772,12 @@
   </data>
   <data xml:space="preserve" name="antigravity.session.title">
     <value>Antigravity 会话…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.untitled">
+    <value>未命名会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.user">
+    <value>用户</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.workspace">
     <value>本机工作目录（用户选择）</value>
@@ -735,7 +813,7 @@
     <value>未找到 Antigravity CLI。</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.off">
-    <value>未启用：不会运行 Antigravity CLI。</value>
+    <value>未选择 Google 额度采集；已缓存数据保留。</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.ok">
     <value>数据来自本机 CLI 订阅模型组。</value>
@@ -1814,13 +1892,16 @@ Claude：{1}</value>
     <value>账户余额</value>
   </data>
   <data xml:space="preserve" name="data.codex_auto">
-    <value>Codex 额度自动采集。</value>
+    <value>勾选需要采集的模型。</value>
   </data>
   <data xml:space="preserve" name="data.collection">
     <value>采集内容</value>
   </data>
+  <data xml:space="preserve" name="data.configuration_status">
+    <value>配置状态</value>
+  </data>
   <data xml:space="preserve" name="data.cycle_note">
-    <value>小屏轮播中已选的模型也会采集。</value>
+    <value>轮播仅控制展示，不覆盖额度采集选择。</value>
   </data>
   <data xml:space="preserve" name="data.enable_quota">
     <value>勾选“模型额度”后可选择；已选模型保留。</value>
@@ -1841,7 +1922,13 @@ Claude：{1}</value>
     <value>资源包余量</value>
   </data>
   <data xml:space="preserve" name="data.providers">
-    <value>国产模型</value>
+    <value>模型额度采集</value>
+  </data>
+  <data xml:space="preserve" name="data.quota_balance">
+    <value>额度 / 余额</value>
+  </data>
+  <data xml:space="preserve" name="data.quota_selection_note">
+    <value>已配置或已登录的模型默认勾选。取消不删除授权或缓存；任一启用设备选择后才自动采集。</value>
   </data>
   <data xml:space="preserve" name="data.quotas">
     <value>模型额度</value>

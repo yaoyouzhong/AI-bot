@@ -2,9 +2,9 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
-## Unreleased — Google quota candidate
+## 0.5.10 - 2026-12-11
 
-- Optional Antigravity subscription quota page with remaining group values and explicit cached/unknown states in Chinese and English. Existing modes and cycling defaults are unchanged. Hardware acceptance pending.
+- Add the optional bilingual Antigravity subscription quota page with 5H and weekly model-group values, separate remaining/unknown/cached states. Use the compatible companion bridge; preserve existing pages, carousel choices and transport behavior.
 
 ## 0.5.9 - 2026-12-09
 

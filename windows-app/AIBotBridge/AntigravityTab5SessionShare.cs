@@ -33,6 +33,14 @@ internal sealed class AntigravityTab5SessionShare
             if(_state!=state){_state=state;_generation++;}_seenAt=now;return true;
         }
     }
+    // An opaque preview approval may only bind to the same live connected
+    // locally owned status-consent generation.
+    internal long? ConnectedGeneration(object owner,object? pairing,string? registration,long now){
+        lock(_sync){
+            ExpireLocked(pairing,registration,now);
+            return ReferenceEquals(_owner,owner)&&_owner is not null&&_state==AntigravitySessionState.Connected?_generation:null;
+        }
+    }
     internal void Clear(object owner){lock(_sync){if(ReferenceEquals(_owner,owner))ClearLocked();}}
     internal void ClearAll(){lock(_sync)ClearLocked();}
     internal (long Generation,AntigravitySessionSummary? Summary) Capture(object? pairing,string? registration,long now){

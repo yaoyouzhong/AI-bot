@@ -2,6 +2,7 @@ import AppKit
 
 final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     private let service: MacDomesticQuotaService, store: MacDataStore
+    private let collection: MacQuotaCollectionPolicy?
     private let defaults: UserDefaults, loadPages: Bool, refreshLocal: () -> Void
     private let clock: () -> Date
     private let zoom = NSPopUpButton()
@@ -20,6 +21,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     private var credentialRows: [NSView] = []
     private enum Notice { case own(UiText.Value), raw(String); var text:String { switch self { case .own(let value):return value.text;case .raw(let text):return text } } }
     private var buttons: [String:NSButton] = [:], notes: [String:Notice] = [:]
+    private let providerNavigation = MacBridgeSettingsPage(), providerList = NSStackView()
     private var sessions: [String:MacDomesticBrowser] = [:]
     private var timer: Timer?, selected = "qwen", settingsVisible = false
     private var drafts: [String:MacDomesticCredential] = [:]
@@ -28,19 +30,24 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     private var apiNotice: UiText.Value?
     private var selectionGeneration = 0
 
-    init(service: MacDomesticQuotaService, store: MacDataStore, refreshLocal: @escaping () -> Void = {},
+    init(service: MacDomesticQuotaService, store: MacDataStore, collection: MacQuotaCollectionPolicy? = nil, refreshLocal: @escaping () -> Void = {},
          defaults: UserDefaults = .standard, loadPages: Bool = true, clock: @escaping () -> Date = Date.init) {
-        self.service = service; self.store = store; self.refreshLocal = refreshLocal
+        self.service = service; self.store = store; self.refreshLocal = refreshLocal; self.collection=collection
         self.defaults = defaults; self.loadPages = loadPages; self.clock = clock
         super.init(window:MacBridgeSettingsStyle.window(UiText.text("accounts.title"),width:1160,height:800,minimumHeight:620))
         window?.contentMinSize = NSSize(width:940,height:620); window?.delegate = self
-        let navigation = MacBridgeSettingsPage(); navigation.heading(UiText.text("accounts.providers"))
+        let navigation = providerNavigation; navigation.heading(UiText.text("accounts.providers"))
         navigation.add(local)
+        providerList.orientation = .vertical; providerList.alignment = .leading
+        providerList.spacing = navigation.stack.spacing
+        navigation.add(providerList)
         for item in MacModelAccountCatalog.all {
             let button = MacSettingsButton(item.name) { [weak self] in self?.selectProvider(item.id,userAction:true) }
             button.identifier = .init("model-provider-"+item.id); button.toolTip = item.product
             button.setButtonType(.pushOnPushOff); button.bezelStyle = .rounded
-            navigation.add(button); button.widthAnchor.constraint(equalTo:navigation.stack.widthAnchor).isActive = true
+            button.lineBreakMode = .byTruncatingTail
+            providerList.addArrangedSubview(button)
+            button.widthAnchor.constraint(equalTo:providerList.widthAnchor).isActive = true
             buttons[item.id] = button
         }
         navigation.add(MacBridgeSettingsStyle.note(UiText.text("accounts.local_note")))
@@ -90,9 +97,74 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     deinit { stop() }
     func stop() { timer?.invalidate(); timer = nil; sessions.values.forEach { $0.stop() }; sessions.removeAll() }
     func open() { showWindow(nil); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true); activateSelected(); refreshStatus() }
-    func windowWillClose(_ notification: Notification) { rememberDraft() } // Keep authorized sessions refreshing in memory.
+    func windowWillClose(_ notification: Notification) { rememberDraft(); synchronizeCollection(interactive:false) } // Retain only selected, authorized background sessions.
     var selectedProviderID: String { selected }
     var providerCount: Int { buttons.count }
+    var providerDisplayOrder: [String] {
+        providerList.arrangedSubviews.compactMap { view in
+            buttons.first(where: { $0.value === view })?.key
+        }
+    }
+
+    // Keep the existing 232-point sidebar, native buttons and accessibility.
+    // Fit the status badge first; the full label remains in the tooltip and AX.
+    private func providerTitle(_ name: String, state: MacQuotaProviderConfiguration, button: NSButton) -> NSAttributedString {
+        let available = min(CGFloat(156), button.bounds.width > 0 ? max(1, button.bounds.width - 24) : 156)
+        func title(_ name: String, _ nameSize: CGFloat, _ badgeSize: CGFloat) -> NSAttributedString {
+            let value = NSMutableAttributedString(string: name + " · ", attributes: [.font: NSFont.systemFont(ofSize: nameSize)])
+            value.append(NSAttributedString(string: state.compactTitle, attributes: [.font: NSFont.systemFont(ofSize: badgeSize, weight: .semibold)]))
+            return value
+        }
+        for (nameSize,badgeSize) in [(13,11),(12,11),(11,11),(11,10)] as [(CGFloat,CGFloat)] {
+            let value = title(name,nameSize,badgeSize)
+            if value.size().width <= available { return value }
+        }
+        var prefix = name
+        while !prefix.isEmpty {
+            prefix.removeLast()
+            let value = title(prefix + "…",11,10)
+            if value.size().width <= available { return value }
+        }
+        return title("…",11,10)
+    }
+
+    func refreshProviderPresentation() {
+        let catalog = MacModelAccountCatalog.all
+        let ids = catalog.map(\.id)
+        let states = Dictionary(uniqueKeysWithValues: ids.map { ($0, collection?.configuration($0) ?? MacQuotaProviderConfiguration.current($0, defaults: defaults)) })
+        for item in catalog {
+            guard let button = buttons[item.id], let state = states[item.id] else { continue }
+            // Keep the complete brand in tooltip/AX; the English Kimi row fits its single-line status.
+            let displayName = item.id == "kimi" && UiText.language == "en" ? "Kimi" : item.name
+            let title = providerTitle(displayName, state: state, button: button)
+            if !button.attributedTitle.isEqual(to: title) { button.attributedTitle = title }
+            let status = UiText.get(state.key)
+            let tooltip = ([item.name, item.product, status] + (state.explanation.map { [$0] } ?? [])).joined(separator: "\n")
+            if button.toolTip != tooltip {
+                button.toolTip = tooltip
+                button.setAccessibilityLabel(item.name + ", " + status)
+                button.setAccessibilityHelp(tooltip)
+            }
+        }
+        let order = MacQuotaProviderConfiguration.prioritized(ids, states: states)
+        guard providerDisplayOrder != order else { return }
+        let focused = buttons.values.first(where: { window?.firstResponder === $0 })
+        let scroll = providerNavigation.contentView.bounds.origin
+        // Move the existing controls only. Reordering must never select an
+        // account, navigate a web view, query a provider or alter settings.
+        for (index,id) in order.enumerated() {
+            guard let button = buttons[id], providerList.arrangedSubviews[index] !== button else { continue }
+            providerList.removeArrangedSubview(button)
+            providerList.insertArrangedSubview(button, at: index)
+        }
+        if providerNavigation.contentSize.width > 48 {
+            providerNavigation.fitDocument()
+            providerNavigation.contentView.scroll(to: scroll)
+            providerNavigation.reflectScrolledClipView(providerNavigation.contentView)
+        }
+        window?.recalculateKeyViewLoop()
+        if let focused, window?.firstResponder !== focused { window?.makeFirstResponder(focused) }
+    }
     var accountSummary: String { refreshStatus(); return account.stringValue }
     var selectedContentLabels: [String] { source.itemTitles }
     var accountStatus: String { refreshStatus(); return status.stringValue }
@@ -158,15 +230,26 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
     }
     private func session(_ id: String? = nil) -> MacDomesticBrowser? {
         guard loadPages else { return nil }; let id = id ?? selected
+        guard !MacQuotaCollectionPolicy.ids.contains(id) || collection?.mayCheckAuthorization(id) != false else { return nil }
         if id == "xiaomi", store.selectedDomesticMode(id) == "api" { return nil }
         if let value = sessions[id] { return value }
         guard MacModelAccountCatalog.provider(id) != nil else { return nil }
         let selectedMode = id == "deepseek" ? nil : store.selectedDomesticMode(id)
         let generation = store.domesticGeneration(id)
         let session = MacDomesticBrowser(provider:id,store:store,contentMode:selectedMode,captureEnabled:{ [weak self] in
-            let mode = self?.defaults.string(forKey:"domestic_source_"+id)
-            return mode.map(MacDomesticSources.isWeb) == true || (id == "deepseek" && mode == "separate")
-        },separateDeepSeek:{ [weak self] in self?.defaults.string(forKey:"domestic_source_deepseek") == "separate" },note:{ [weak self] value in
+            guard let self else { return false }
+            let mode = self.defaults.string(forKey:"domestic_source_"+id)
+            let web = mode.map(MacDomesticSources.isWeb) == true || (id == "deepseek" && mode == "separate")
+            guard web else { return false }
+            guard MacQuotaCollectionPolicy.ids.contains(id), let policy=self.collection else { return true }
+            // Explicitly opened provider page can establish a new authorization
+            // only when it isn't explicitly unchecked everywhere.
+            let interactive=self.window?.isVisible == true && self.selected==id
+            return policy.selected(id) || (interactive && policy.mayCheckAuthorization(id))
+        },separateDeepSeek:{ [weak self] in self?.defaults.string(forKey:"domestic_source_deepseek") == "separate" },authorizationObserved:{ [weak self] allowed in
+            guard let self, MacQuotaCollectionPolicy.ids.contains(id), let mode=self.defaults.string(forKey:"domestic_source_"+id) else { return }
+            self.collection?.observeDomesticAuthorization(id,mode:mode,configured:allowed)
+        },note:{ [weak self] value in
             guard let self, id != "xiaomi" || (self.store.selectedDomesticMode(id) == "console" && self.store.domesticGeneration(id) == generation) else { return }
             self.notes[id] = .raw(value); self.refreshStatus()
         })
@@ -190,7 +273,10 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
             Task { await refreshSelectedMiMo() }
             return
         }
-        guard let session = session() else { return }; embed(session.webView)
+        guard let session = session() else {
+            if collection?.mayCheckAuthorization(id) == false { embed(MacBridgeSettingsStyle.noteKey("data.quota_selection_note")) }
+            return
+        }; embed(session.webView)
         if id == "deepseek", mode == "console" {
             Task { [weak self] in
                 guard let self else { return }; await service.useConsole(id)
@@ -289,6 +375,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
         notes["xiaomi"] = nil; apiNotice = nil; apiNote = diagnostic; refreshStatus()
     }
     func refreshQuota() {
+        guard !MacQuotaCollectionPolicy.ids.contains(selected) || collection?.mayCheckAuthorization(selected) != false else { refreshStatus(); return }
         refreshLocal()
         if selected == "deepseek", mode == "separate" {
             session()?.reload(); Task { await service.refresh() }; refreshStatus(); return
@@ -305,15 +392,35 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
         else { Task { await service.refresh() } }
         refreshStatus()
     }
-    func startBackgroundRefresh() {
+    func startBackgroundRefresh(onlyDeviceProviders:Bool = false) {
         guard loadPages else { return }
         for item in MacModelAccountCatalog.all where item.supportsWebQuota {
+            if onlyDeviceProviders && !MacQuotaCollectionPolicy.ids.contains(item.id) { continue }
+            // Account-only portal/DOM readers without a device quota adapter
+            // keep their preexisting desktop behaviour. They are not advertised
+            // as per-device acquisition choices.
+            guard !MacQuotaCollectionPolicy.ids.contains(item.id) || collection?.permitsBackgroundWeb(item.id) != false else { continue }
             let mode = defaults.string(forKey:"domestic_source_"+item.id)
             if item.id == "xiaomi", store.selectedDomesticMode(item.id) == "api" { continue }
             if mode.map(MacDomesticSources.isWeb) == true || (item.id == "deepseek" && mode == "separate") { session(item.id)?.loadIfNeeded() }
         }
     }
+    // Discard only our owned web view, never the persistent WebKit login
+    // store. This also removes document-injected quota hooks (a boolean gate
+    // on delivered messages alone would not stop their background requests).
+    func synchronizeCollection(interactive:Bool = true) {
+        guard let policy=collection else { return }
+        for id in Array(sessions.keys) where MacQuotaCollectionPolicy.ids.contains(id) {
+            let visible = interactive && window?.isVisible == true && selected == id
+            if !policy.permitsBackgroundWeb(id) && !(visible && policy.mayCheckAuthorization(id)) {
+                if let removed=sessions.removeValue(forKey:id) { removed.stop(); removed.webView.removeFromSuperview() }
+                if visible { embed(MacBridgeSettingsStyle.noteKey("data.quota_selection_note")) }
+            }
+        }
+    }
     private func tick() {
+        synchronizeCollection()
+        startBackgroundRefresh(onlyDeviceProviders:true)
         for (id,session) in sessions { session.tick(interactive:window?.isVisible == true && selected == id) }
         let id = selected, generation = selectionGeneration, contentGeneration = store.domesticGeneration(selected)
         Task { [weak self] in
@@ -323,6 +430,7 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
         refreshStatus()
     }
     private func refreshStatus() {
+        refreshProviderPresentation()
         let snapshot = store.snapshot()
         let separate = selected == "deepseek" && defaults.string(forKey:"domestic_source_deepseek") == "separate"
         webAccount.isHidden = !separate
@@ -337,7 +445,15 @@ final class MacDomesticQuotaWindow: NSWindowController, NSWindowDelegate {
             }
             webAccount.stringValue = text + "\n"+UiText.get("accounts.separate_note")
         }
-        local.stringValue = "Codex：\(snapshot.quotas?.codex?.plan ?? UiText.get("accounts.auth_wait"))\nClaude：\(snapshot.quotas?.claude?.plan ?? UiText.get("accounts.auth_wait"))"
+        if let policy=collection {
+            let localIDs=["codex","claude","antigravity"]
+            let states=Dictionary(uniqueKeysWithValues:localIDs.map { ($0,policy.configuration($0)) })
+            local.stringValue = MacQuotaProviderConfiguration.prioritized(localIDs,states:states).map { id in
+                let name = id=="antigravity" ? "Google / Gemini":id.capitalized
+                let plan = id=="codex" ? snapshot.quotas?.codex?.plan : id=="claude" ? snapshot.quotas?.claude?.plan:nil
+                return name + " · " + UiText.get((states[id] ?? .unconfirmed).key) + (plan.map { " · " + $0 } ?? "")
+            }.joined(separator:"\n")
+        } else { local.stringValue = "Codex：\(snapshot.quotas?.codex?.plan ?? UiText.get("accounts.auth_wait"))\nClaude：\(snapshot.quotas?.claude?.plan ?? UiText.get("accounts.auth_wait"))" }
         let observation = selected == "deepseek" ? snapshot.domesticQuotas?["deepseek"] : store.domesticContentSnapshot(selected,mode:mode,now:clock())
         if let value = observation {
             var values = [separate ? UiText.get("accounts.api_source"):MacDomesticSources.displayName(value.plan) ?? UiText.get("accounts.official_data")]

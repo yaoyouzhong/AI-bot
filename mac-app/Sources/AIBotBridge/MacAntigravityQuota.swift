@@ -30,21 +30,25 @@ actor MacAntigravityQuota {
     private var inFlight = false
     private var enabledGeneration = 0
     private let store: MacDataStore
-    private let defaults: UserDefaults
-    init(store: MacDataStore, defaults: UserDefaults = .standard) { self.store = store; self.defaults = defaults }
+    private let collection: MacQuotaCollectionPolicy
+    init(store: MacDataStore, defaults: UserDefaults = .standard, collection: MacQuotaCollectionPolicy? = nil) {
+        self.store = store
+        self.collection = collection ?? MacQuotaCollectionPolicy(defaults:defaults,devices:{[]})
+    }
 
     func refresh(force: Bool = false) async {
-        guard defaults.bool(forKey: Self.setting) else { enabledGeneration += 1; nextPoll = .distantPast; store.mergeAntigravityQuota(nil); return }
+        func enabled() -> Bool { collection.mayCheckAuthorization("antigravity") }
+        guard enabled() else { enabledGeneration += 1; nextPoll = .distantPast; store.markAntigravityQuotaPaused(); return }
         guard !inFlight, force || Date() >= nextPoll else { return }
-        let generation = enabledGeneration
+        let generation = enabledGeneration, policy = collection
         inFlight = true; defer { inFlight = false }
-        let fresh = await Task.detached(priority: .utility) {
-            guard let exe = Self.executable() else { return Self.missing("not_installed") }
-            return Self.read { Self.run(exe, arguments: $0) }
+        let fresh = await Task.detached(priority:.utility) { () -> AntigravityQuotaSnapshot? in
+            let exe = Self.executable()
+            return Self.readAuthorized(policy:policy) { arguments in exe.flatMap { Self.run($0,arguments:arguments) } }
         }.value
-        guard generation == enabledGeneration, defaults.bool(forKey: Self.setting) else { store.mergeAntigravityQuota(nil); return }
+        guard generation == enabledGeneration, enabled(), collection.selected("antigravity") else { store.markAntigravityQuotaPaused(); nextPoll=Date().addingTimeInterval(300); return }
         nextPoll = Date().addingTimeInterval(300)
-        store.mergeAntigravityQuota(fresh)
+        if let fresh { store.mergeAntigravityQuota(fresh) } else { store.markAntigravityQuotaPaused() }
     }
     static func missing(_ status: String) -> AntigravityQuotaSnapshot { .init(source: "agy_usage", status: status, updatedAt: nil, stale: true, groups: []) }
     static func merge(_ fresh: AntigravityQuotaSnapshot, previous: AntigravityQuotaSnapshot?) -> AntigravityQuotaSnapshot {
@@ -99,6 +103,42 @@ actor MacAntigravityQuota {
         guard let usage=invoke(["usage","--json"]),usage.exitCode == 0 else { return missing("unavailable") }
         return parse(usage.output,allowZeroCount:!installed.lexicographicallyPrecedes([1,5,28]))
     }
+    /// Separate readiness from `usage`: the public CLI status command was
+    /// introduced in 1.5.28. Only its exit code is considered (no identity).
+    /// Older supported usage is retained only for an explicitly migrated opt-in.
+    static func readAuthorized(policy:MacQuotaCollectionPolicy,invoke:([String])->CliResult?) -> AntigravityQuotaSnapshot? {
+        let provider = "antigravity"
+        guard policy.mayCheckAuthorization(provider) else { return nil }
+        guard let version = invoke(["--version"]) else {
+            policy.observeLocalAuthorization(provider,false)
+            return policy.selected(provider) ? missing("not_installed"):nil
+        }
+        guard version.exitCode == 0 else {
+            policy.observeLocalAuthorization(provider,nil)
+            return policy.selected(provider) ? missing("unavailable"):nil
+        }
+        guard let text=String(data:version.output,encoding:.utf8),let installed=readVersion(text), !installed.lexicographicallyPrecedes([1,5,22]) else {
+            policy.observeLocalAuthorization(provider,nil)
+            return policy.selected(provider) ? missing("unsupported_version"):nil
+        }
+        let supportsStatus = !installed.lexicographicallyPrecedes([1,5,28])
+        if supportsStatus {
+            guard policy.mayCheckAuthorization(provider) else { return nil }
+            let code=invoke(["login","--status"])?.exitCode
+            policy.observeLocalAuthorization(provider,code==0 ? true:code==1 ? false:nil)
+            guard code==0 else { return policy.selected(provider) ? missing("unavailable"):nil }
+        } else {
+            policy.observeLocalAuthorization(provider,nil)
+            guard policy.permitsLegacyGoogleUsage() else { return policy.selected(provider) ? missing("unsupported_version"):nil }
+        }
+        guard policy.selected(provider) else { return nil }
+        let usage=invoke(["usage","--json"])
+        guard policy.selected(provider) else { return nil }
+        guard let usage,usage.exitCode==0 else { policy.observeReadAvailability(provider,available:false);return missing("unavailable") }
+        let value=parse(usage.output,allowZeroCount:supportsStatus)
+        policy.observeReadAvailability(provider,available:value.status=="ok")
+        return value
+    }
     private static func executable() -> URL? {
         let home=FileManager.default.homeDirectoryForCurrentUser
         var paths=[home.appendingPathComponent(".local/bin/agy").path,"/opt/homebrew/bin/agy","/usr/local/bin/agy"]
@@ -109,13 +149,15 @@ actor MacAntigravityQuota {
         let process=Process(), pipe=Pipe(), done=DispatchSemaphore(value:0)
         process.executableURL=executable; process.arguments=arguments; process.currentDirectoryURL=executable.deletingLastPathComponent()
         var env=ProcessInfo.processInfo.environment; env["AGY_CLI_DISABLE_AUTO_UPDATE"]="true"; process.environment=env
-        process.standardInput=FileHandle.nullDevice; process.standardError=FileHandle.nullDevice; process.standardOutput=pipe
+        process.standardInput=FileHandle.nullDevice; process.standardError=FileHandle.nullDevice
+        let discardOutput = arguments == ["login","--status"]
+        if discardOutput { process.standardOutput=FileHandle.nullDevice } else { process.standardOutput=pipe }
         process.terminationHandler={ _ in done.signal() }
         do { try process.run() } catch { return .init(exitCode:-1,output:Data()) }
         // The reader drains stdout even if the child exceeds the storage cap.
         // Never retain more than 256 KiB, log stdout, or leave a blocking worker.
-        let output=BoundedOutput(pipe.fileHandleForReading)
-        DispatchQueue.global(qos:.utility).async { output.drain() }
+        let output = discardOutput ? nil:BoundedOutput(pipe.fileHandleForReading)
+        if let output { DispatchQueue.global(qos:.utility).async { output.drain() } }
         let deadline=DispatchTime.now() + .seconds(10)
         if done.wait(timeout:deadline) == .timedOut {
             if process.isRunning { process.terminate() }
@@ -123,7 +165,8 @@ actor MacAntigravityQuota {
             try? pipe.fileHandleForReading.close()
             return .init(exitCode:-1,output:Data())
         }
-        guard let bytes=output.finish(deadline:deadline) else { try? pipe.fileHandleForReading.close(); return .init(exitCode:-1,output:Data()) }
+        if discardOutput { return .init(exitCode:process.terminationStatus,output:Data()) }
+        guard let bytes=output?.finish(deadline:deadline) else { try? pipe.fileHandleForReading.close(); return .init(exitCode:-1,output:Data()) }
         return .init(exitCode:process.terminationStatus,output:bytes)
     }
     private final class BoundedOutput: @unchecked Sendable {

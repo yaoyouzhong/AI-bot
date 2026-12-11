@@ -7,6 +7,7 @@ internal static class AntigravityAcpUiSelfTest
 {
     internal static void Preview(string output)
     {
+        CheckBoundConsent();
         Directory.CreateDirectory(output);
         var failures=new List<string>();
         var receipts=new List<object>();
@@ -19,10 +20,11 @@ internal static class AntigravityAcpUiSelfTest
             var normalSize=form.Size;
             var grid=(TableLayoutPanel)form.Controls.Find("antigravity-layout",true).Single();
             var draft=form.Controls.Find("antigravity-local-draft",true).Single();
-            var statuses=new[]{"antigravity-scope","antigravity-executable-label","antigravity-workspace-label","antigravity-status","antigravity-share-tab5-note","antigravity-draft-help"};
+            var statuses=new[]{"antigravity-scope","antigravity-executable-label","antigravity-workspace-label","antigravity-status","antigravity-share-tab5-note","antigravity-share-preview-note","antigravity-draft-help"};
             var labels=statuses.Select(name=>(Label)form.Controls.Find(name,true).Single()).ToArray();
             var buttons=Descendants(form).OfType<Button>().ToArray();
             var share=(CheckBox)form.Controls.Find("antigravity-share-tab5",true).Single();
+            var reviewed=(CheckBox)form.Controls.Find("antigravity-share-reviewed",true).Single();
             foreach(bool minimum in new[]{false,true})
             foreach(var state in Enum.GetValues<AntigravitySessionState>())
             {
@@ -49,6 +51,15 @@ internal static class AntigravityAcpUiSelfTest
                 int shareRequired=TextRenderer.MeasureText(share.Text,share.Font,new Size(Math.Max(1,shareTextWidth),int.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
                 Check(shareRequired<=share.ClientSize.Height,"share checkbox text clipped");
                 Check(labels.Single(l=>l.Name=="antigravity-share-tab5-note").Text==UiText.Get("antigravity.session.share_tab5_status_note"),"localized read-only share note");
+                Check(form.Controls.Find("antigravity-browse-saved",true).Single().Enabled!=active,"browse action state");
+                Check(form.Controls.Find("antigravity-review-history",true).Single().Enabled==(state==AntigravitySessionState.Connected),"review action state");
+                Check(!reviewed.Checked&&reviewed.Enabled==(state==AntigravitySessionState.Connected),"reviewed share default off");
+                Check(reviewed.Text==UiText.Get("antigravity.session.share_reviewed")&&form.ClientRectangle.Contains(Bounds(reviewed)),"localized reviewed checkbox/visibility");
+                int reviewedWidth=reviewed.ClientSize.Width-reviewed.Font.Height-(int)Math.Ceiling(18*form.DeviceDpi/96.0);
+                int reviewedRequired=TextRenderer.MeasureText(reviewed.Text,reviewed.Font,new Size(Math.Max(1,reviewedWidth),int.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+                Check(reviewedRequired<=reviewed.ClientSize.Height,"reviewed checkbox text clipped");
+                if(reviewed.Enabled){reviewed.Checked=true;Check(!reviewed.Checked,"preview may not consent");}
+                Check(labels.Single(l=>l.Name=="antigravity-share-preview-note").Text==UiText.Get("antigravity.session.share_reviewed_note"),"localized excerpt share note");
                 Check(!form.AutoScroll&&!grid.HorizontalScroll.Visible&&!grid.VerticalScroll.Visible,"unexpected whole-window scrolling");
                 if(minimum)Check(form.Size==form.MinimumSize,"minimum size changed");
                 var measured=labels.Select(label=>{
@@ -81,7 +92,7 @@ internal static class AntigravityAcpUiSelfTest
                     form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));
                     bitmap.Save(Path.Combine(output,name+".png"),ImageFormat.Png);
                 }
-                receipts.Add(new{locale,state=state.ToString(),minimum,client=form.ClientSize,form.MinimumSize,form.DeviceDpi,draft=Bounds(draft),share=Bounds(share),shareChecked=share.Checked,shareEnabled=share.Enabled,measured,errors});
+                receipts.Add(new{locale,state=state.ToString(),minimum,client=form.ClientSize,form.MinimumSize,form.DeviceDpi,draft=Bounds(draft),share=Bounds(share),shareChecked=share.Checked,shareEnabled=share.Enabled,reviewed=Bounds(reviewed),reviewedChecked=reviewed.Checked,reviewedEnabled=reviewed.Enabled,measured,errors});
                 failures.AddRange(errors.Select(error=>name+": "+error));
             }
             form.Close();
@@ -89,6 +100,25 @@ internal static class AntigravityAcpUiSelfTest
         File.WriteAllText(Path.Combine(output,"antigravity-session-geometry.json"),JsonSerializer.Serialize(receipts,new JsonSerializerOptions{WriteIndented=true}));
         if(failures.Count!=0)throw new InvalidOperationException("ACP preview geometry failed: "+string.Join("; ",failures));
         Console.WriteLine("""{"antigravityAcpUiPreview":"captured","geometry":"passed","visualReview":"pending","fixture":"synthetic","realAccount":false,"modelInvocations":0}""");
+    }
+    // Synthetic modal race: capture once before the nested confirmation,
+    // pass the original opaque recipient after it, and do not begin if the
+    // selected local preview/connection changes. No real pair or device I/O.
+    private static void CheckBoundConsent()
+    {
+        object first=new(),current=first,second=new();
+        int captures=0,begins=0;
+        object? Capture(){captures++;return current;}
+        bool Begin(object recipient){begins++;return ReferenceEquals(recipient,current);}
+        var stale=AntigravitySessionForm.ConfirmBoundPreview(Capture,()=>{current=second;return true;},()=>true,Begin);
+        if(stale!=AntigravitySessionForm.PreviewConsentOutcome.Unavailable||captures!=1||begins!=1)
+            throw new InvalidOperationException("Reviewed consent recaptured the recipient after modal replacement");
+        var changedSelection=AntigravitySessionForm.ConfirmBoundPreview(Capture,()=>true,()=>false,Begin);
+        var cancelled=AntigravitySessionForm.ConfirmBoundPreview(Capture,()=>false,()=>true,Begin);
+        var unchanged=AntigravitySessionForm.ConfirmBoundPreview(Capture,()=>true,()=>true,Begin);
+        if(changedSelection!=AntigravitySessionForm.PreviewConsentOutcome.Unavailable||cancelled!=AntigravitySessionForm.PreviewConsentOutcome.Cancelled||
+           unchanged!=AntigravitySessionForm.PreviewConsentOutcome.Granted||captures!=4||begins!=2)
+            throw new InvalidOperationException("Reviewed consent selection/cancellation binding");
     }
     private static IEnumerable<Control> Descendants(Control control)=>control.Controls.Cast<Control>().SelectMany(c=>new[]{c}.Concat(Descendants(c)));
 }

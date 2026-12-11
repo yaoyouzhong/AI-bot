@@ -207,26 +207,31 @@ sealed partial class DomesticQuotaService
         _form.ShowAuthorization(providerId);
     }
 
-    public void Refresh(string providerId, bool force = false, bool webOnly = false)
+    internal Func<string,bool>? AutomaticCollectionAllowed {get;set;}
+    internal bool AutomaticAllowed(string provider)=>AutomaticCollectionAllowed?.Invoke(provider)!=false;
+    internal void StopDisabledBackgroundCollection()=>_form?.StopDisabledBackgroundCollection();
+    public void Refresh(string providerId, bool force = false, bool webOnly = false,CancellationTokenSource? selectionLease=null)
     {
+        if(!AutomaticAllowed(providerId)||selectionLease?.IsCancellationRequested==true){selectionLease?.Dispose();return;}
         var provider = DomesticProviderCatalog.All.FirstOrDefault(x => x.Id == providerId);
-        if (provider?.CaptureSupported != true || providerId is "stepfun" or "baidu" && !SelectedIsPlan(providerId) && !HasOfficialApi(providerId)) return;
-        if (providerId == "xiaomi" && XiaomiUsesApi && (webOnly || !HasOfficialApi(providerId))) return;
+        if (provider?.CaptureSupported != true || providerId is "stepfun" or "baidu" && !SelectedIsPlan(providerId) && !HasOfficialApi(providerId)){selectionLease?.Dispose();return;}
+        if (providerId == "xiaomi" && XiaomiUsesApi && (webOnly || !HasOfficialApi(providerId))){selectionLease?.Dispose();return;}
         lock (_lock)
         {
             var now = DateTime.UtcNow;
             if (_backoffUntil.TryGetValue(providerId=="deepseek"&&webOnly?"deepseek-web":providerId, out var blockedUntil)
-                && now < blockedUntil) return;
+                && now < blockedUntil){selectionLease?.Dispose();return;}
             if (!force && _lastRefreshAttempt.TryGetValue(providerId + (webOnly ? ":web" : ":api"), out var lastAttempt)
-                && now - lastAttempt < MinRefreshInterval) return;
+                && now - lastAttempt < MinRefreshInterval){selectionLease?.Dispose();return;}
             _lastRefreshAttempt[providerId + (webOnly ? ":web" : ":api")] = now;
         }
         if (HasOfficialApi(providerId) && !webOnly)
         {
-            _ = RefreshOfficialApi(providerId);
-            return;
+            async Task Collect(){using(selectionLease){await RefreshOfficialApi(providerId,selectionLease?.Token??CancellationToken.None);}}
+            _=Collect();return;
         }
-        if (providerId == "xiaomi" && XiaomiUsesApi) return;
+        selectionLease?.Dispose();
+        if (providerId == "xiaomi" && XiaomiUsesApi||!AutomaticAllowed(providerId)) return;
         if (_form == null || _form.IsDisposed)
             _form = new DomesticQuotaAuthForm(this, initialProviderId: providerId);
         _form.RefreshInBackground(providerId);
@@ -243,7 +248,7 @@ sealed partial class DomesticQuotaService
 
     internal Task<(bool Success, string Message)> RefreshMiniMaxWithApiKey() => RefreshOfficialApi("minimax");
 
-    internal async Task<(bool Success, string Message)> RefreshMiniMaxCore()
+    internal async Task<(bool Success, string Message)> RefreshMiniMaxCore(CancellationToken cancellationToken=default)
     {
         var key = MiniMaxApiKey();
         if (string.IsNullOrWhiteSpace(key))
@@ -254,14 +259,14 @@ sealed partial class DomesticQuotaService
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
                 "Bearer", key.Trim());
             request.Headers.Accept.ParseAdd("application/json");
-            using var response = await Http.SendAsync(request);
+            using var response = await Http.SendAsync(request,cancellationToken);
             if ((int)response.StatusCode == 429)
             {
                 BackOff("minimax");
                 return (false, "MiniMax 额度接口限流，5 分钟后自动重试。");
             }
             if (!response.IsSuccessStatusCode) return (false, $"MiniMax 额度查询失败（HTTP {(int)response.StatusCode}），请检查 Token Plan Key 或稍后重试。");
-            var body = await response.Content.ReadAsStringAsync();
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
             using var doc = JsonDocument.Parse(body);
             if(doc.RootElement.TryGetProperty("base_resp",out var apiStatus) && apiStatus.ValueKind==JsonValueKind.Object &&
                 apiStatus.TryGetProperty("status_code",out var apiCode) && apiCode.TryGetInt32(out var errorCode) && errorCode!=0)
@@ -276,6 +281,7 @@ sealed partial class DomesticQuotaService
                 primaryWindowSeconds:usage.Value.PrimaryWindowSeconds,weeklyWindowSeconds:usage.Value.WeeklyWindowSeconds);
             return (true, "已通过 MiniMax API 取得准确用量。");
         }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested){throw;}
         catch (Exception)
         {
             return (false, "MiniMax API 网络异常或数据无法识别，已保留上次结果。");
@@ -711,9 +717,12 @@ sealed partial class DomesticQuotaAuthForm : Form
     },"accounts.save_test");
 
     public DomesticQuotaAuthForm(DomesticQuotaService service, bool hideOnUserClose = true,
-                                 string initialProviderId = "qwen", bool initializeBrowser = true)
+                                 string initialProviderId = "qwen", bool initializeBrowser = true,
+                                 Func<string, ProviderConfigurationStatus> configurationForPreview = null)
     {
         _service = service;
+        _initializeBrowser = initializeBrowser;
+        _readProviderConfiguration = configurationForPreview ?? service.LocalConfigurationStatus;
         _hideOnUserClose = hideOnUserClose;
         _initialProviderId = initialProviderId;
         _idleBrowser.Tick += async (_, _) => await ReleaseIdleBrowser();
@@ -725,7 +734,7 @@ sealed partial class DomesticQuotaAuthForm : Form
             if (!Visible) _idleBrowser.Start();
             else SetBrowserMemoryTarget(CoreWebView2MemoryUsageTargetLevel.Normal);
         };
-        Disposed += (_, _) => _idleBrowser.Dispose();
+        Disposed += (_, _) => { _idleBrowser.Dispose(); _providerConfigurationTip.Dispose(); };
         UiText.SetText(this,"accounts.windows_title");
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Normal;
@@ -748,28 +757,33 @@ sealed partial class DomesticQuotaAuthForm : Form
             Font = new Font("Microsoft YaHei UI", 11, FontStyle.Bold),
             ForeColor = Color.FromArgb(30, 41, 59),
         },"accounts.providers");
-        var providerList = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, Padding = new Padding(0, 4, 0, 8),
-        };
-        navigation.Controls.Add(providerList);
+        navigation.Controls.Add(_providerList);
         navigation.Controls.Add(navigationTitle);
 
-        foreach (var provider in DomesticProviderCatalog.All) providerList.Controls.Add(BuildProviderCard(provider));
+        foreach (var provider in DomesticProviderCatalog.All)
+            _providerList.Controls.Add(BuildProviderCard(provider));
         // Measure with the active font after DPI changes, including background-to-interactive transitions.
         void LayoutProviderList()
         {
-            navigation.Width = Math.Max(210, navigationTitle.Font.Height * 12);
-            var width = Math.Max(160, providerList.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - providerList.Padding.Horizontal - 4);
-            foreach (Control card in providerList.Controls)
+            // Reserve enough room for the longest actual status in either language,
+            // without widening the list on a background (16px) polling viewport.
+            if (_backgroundRefresh) return;
+            var badge = _providerBadges.Values.First();
+            var textWidth = new[] { "zh-CN", "en" }.Max(language =>
+                TextRenderer.MeasureText(UiText.Get("accounts.provider_configured_unavailable", language), badge.Font).Width);
+            var widthForStatus = textWidth + badge.Padding.Horizontal + _providerCards.Values.First().Padding.Horizontal
+                + navigation.Padding.Horizontal + _providerList.Padding.Horizontal + SystemInformation.VerticalScrollBarWidth + 6;
+            var navigationWidth = Math.Max(Math.Max(210, navigationTitle.Font.Height * 12), widthForStatus);
+            if (navigation.Width != navigationWidth) navigation.Width = navigationWidth;
+            var width = Math.Max(160, _providerList.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - _providerList.Padding.Horizontal - 4);
+            foreach (Control card in _providerList.Controls)
             {
                 card.MinimumSize = new Size(width, 0);
                 card.MaximumSize = new Size(width, 0);
                 card.Width = width;
             }
         }
-        providerList.SizeChanged += (_, _) => LayoutProviderList();
+        _providerList.SizeChanged += (_, _) => LayoutProviderList();
         DpiChanged += (_, _) => BeginInvoke(LayoutProviderList);
         Shown += (_, _) => LayoutProviderList();
 
@@ -805,10 +819,15 @@ sealed partial class DomesticQuotaAuthForm : Form
         refresh.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
         refresh.Click += async (_, _) => {
             if(_activeProvider is null)return;
-            if (_activeProvider.Id == "xiaomi" && _service.XiaomiUsesApi) { await Navigate(_activeProvider); return; }
-            if(_service.HasOfficialApi(_activeProvider.Id)) {
-                var result=await _service.RefreshOfficialApi(_activeProvider.Id);UiText.SetRawText(_status,result.Message);UpdateDeepSeekSources();
-            } else await ReloadWebView();
+            var providerId = _activeProvider.Id;
+            try
+            {
+                if (_activeProvider.Id == "xiaomi" && _service.XiaomiUsesApi) { await Navigate(_activeProvider); return; }
+                if(_service.HasOfficialApi(_activeProvider.Id)) {
+                    var result=await _service.RefreshOfficialApi(_activeProvider.Id);UiText.SetRawText(_status,result.Message);UpdateDeepSeekSources();
+                } else await ReloadWebView();
+            }
+            finally { if (!IsDisposed) UpdateProviderConfiguration(providerId); }
         };
         header.Controls.Add(_providerTitle, 0, 0);
         AIBotBridge.SettingsWindow.StyleButton(refresh);
@@ -873,8 +892,10 @@ sealed partial class DomesticQuotaAuthForm : Form
         Controls.Add(navigation);
 
         UiText.Bind(this,target=>target.RelabelProvider(),"provider");
+        UiText.Bind(this, target => target.RelabelProviderConfiguration(), "provider-configuration");
         Shown += async (_, _) =>
         {
+            if (!_providerConfigurationInitialized) UpdateProviderConfiguration();
             if (!initializeBrowser) { ConfigureProviderDisplay(ProviderById(_initialProviderId)); return; } // No profile or navigation.
             _everShown = true;
             await SelectProvider(ProviderById(_initialProviderId));
@@ -885,6 +906,7 @@ sealed partial class DomesticQuotaAuthForm : Form
     {
         _initialProviderId = providerId;
         _backgroundRefresh = false;
+        UpdateProviderConfiguration();
         Enabled = true;
         FormBorderStyle = FormBorderStyle.Sizable;
         _interactiveMinimumSize = new Size(900, 620);
@@ -912,8 +934,18 @@ sealed partial class DomesticQuotaAuthForm : Form
         BeginInvoke(() => TopMost = false);
     }
 
+    internal void StopDisabledBackgroundCollection(){
+        if(IsDisposed||!_backgroundRefresh||_activeProvider is null||_service.AutomaticAllowed(_activeProvider.Id))return;
+        if(InvokeRequired){BeginInvoke((Action)StopDisabledBackgroundCollection);return;}
+        // Stop automatic page activity but keep WebView profile/cookies and
+        // all quota caches. Increment generation to drop delayed capture/DOM.
+        _navigationGeneration++;_zhipuReportDeadline=0;lock(_quotaResponses)_quotaResponses.Clear();
+        try{if(_web.CoreWebView2 is {} core){core.Stop();core.Navigate("about:blank");}}catch(Exception ex) when(ex is InvalidOperationException or COMException){}
+        if(Visible)Hide();
+    }
     public void RefreshInBackground(string providerId)
     {
+        if(!_service.AutomaticAllowed(providerId))return;
         if (Visible && !_backgroundRefresh) return; // never interrupt an interactive login
         _initialProviderId = providerId;
         _backgroundRefresh = true;
@@ -1088,12 +1120,13 @@ sealed partial class DomesticQuotaAuthForm : Form
 
     Panel BuildProviderCard(DomesticProviderDefinition provider)
     {
-        var card = new TableLayoutPanel
+        var card = new ProviderNavigationCard
         {
             Width = 240, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 1, RowCount = 3, Padding = new Padding(12, 10, 12, 10),
             Margin = new Padding(0, 0, 0, 8),
             BackColor = Color.White, Cursor = Cursors.Hand, Tag = provider.Id,
+            Name = "account-provider-" + provider.Id, TabIndex = _providerCards.Count,
         };
         card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -1114,14 +1147,17 @@ sealed partial class DomesticQuotaAuthForm : Form
         };
         var badge = new Label
         {
-            Text = provider.Id is "stepfun" or "baidu" or "xiaomi" or "volcengine" or "tencent" or "huawei" ? UiText.Get("accounts.pending") : provider.CaptureSupported ? UiText.Get("accounts.available") : UiText.Get("accounts.not_connected"), AutoSize = true,
-            Padding = new Padding(8, 2, 8, 2), Margin = new Padding(0,6,0,0), Anchor = AnchorStyles.Top | AnchorStyles.Left,
-            Font = new Font("Microsoft YaHei UI", 7.5f, FontStyle.Bold), Cursor = Cursors.Hand,
-            ForeColor = provider.CaptureSupported ? Color.FromArgb(22, 101, 52) : Color.FromArgb(100, 116, 139),
-            BackColor = provider.CaptureSupported ? Color.FromArgb(220, 252, 231) : Color.FromArgb(241, 245, 249),
+            Name = "account-provider-status-" + provider.Id,
+            Text = UiText.Get("accounts.provider_unconfirmed"), AutoSize = true,
+            Padding = new Padding(5, 2, 5, 2), Margin = new Padding(0,6,0,0), Anchor = AnchorStyles.Top | AnchorStyles.Left,
+            Font = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand,
+            ForeColor = Color.FromArgb(51, 65, 85), BackColor = Color.FromArgb(241, 245, 249),
         };
-        UiText.Bind(badge,target=>target.Text=UiText.Get(provider.Id is "stepfun" or "baidu" or "xiaomi" or "volcengine" or "tencent" or "huawei"?"accounts.pending":provider.CaptureSupported?"accounts.available":"accounts.not_connected"));
-        async void Click(object sender, EventArgs e) => await SelectProvider(provider);
+        async void Click(object sender, EventArgs e)
+        {
+            if (!_backgroundRefresh && card.CanFocus) card.Focus();
+            await SelectProvider(provider);
+        }
         card.Click += Click;
         name.Click += Click;
         product.Click += Click;
@@ -1130,6 +1166,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         card.Controls.Add(product, 0, 1);
         card.Controls.Add(badge, 0, 2);
         _providerCards[provider.Id] = card;
+        _providerBadges[provider.Id] = badge;
         return card;
     }
 
@@ -1175,6 +1212,8 @@ sealed partial class DomesticQuotaAuthForm : Form
     async Task SelectProvider(DomesticProviderDefinition provider)
     {
         ConfigureProviderDisplay(provider);
+        UpdateProviderConfiguration(provider.Id);
+        if (!_initializeBrowser) return;
         try
         {
             await Navigate(provider);
@@ -1184,6 +1223,11 @@ sealed partial class DomesticQuotaAuthForm : Form
             _service.ReportWebFailure(provider.Id,$"{provider.Name} 网页初始化或导航失败，正在尝试恢复。",!_backgroundRefresh);
             if (QueueWebViewRecovery(provider))
                 QuotaDiagnostics.Log($"quota WebView2 navigation rejected; recreating control: {ex.Message}");
+        }
+        finally
+        {
+            if (!IsDisposed && _activeProvider?.Id == provider.Id)
+                UpdateProviderConfiguration(provider.Id);
         }
     }
 
@@ -1204,6 +1248,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                 _service.SaveOfficialApiKey(provider,_miniMaxApiKey.Text);
                 _miniMaxApiKey.Clear();
             }
+            UpdateProviderConfiguration(provider);
             if (!_service.HasOfficialApi(provider)) { UiText.SetText(_status,"accounts.enter_key"); return; }
             var generation = ++_navigationGeneration; // Cancel stale DOM capture before querying the API.
             UiText.SetText(_status,"accounts.querying");
@@ -1213,11 +1258,12 @@ sealed partial class DomesticQuotaAuthForm : Form
         catch (FormatException) when (provider == "xiaomi")
         { if (!IsDisposed) UiText.SetText(_status,"accounts.enter_mimo"); }
         catch { if(!IsDisposed) UiText.SetText(_status,"accounts.key_failed"); }
-        finally { if(!IsDisposed) { _miniMaxSaveKey.Enabled=true;UpdateDeepSeekSources(); } }
+        finally { if(!IsDisposed) { _miniMaxSaveKey.Enabled=true;UpdateDeepSeekSources();UpdateProviderConfiguration(provider); } }
     }
 
     async Task Navigate(DomesticProviderDefinition provider)
     {
+        if(_backgroundRefresh&&!_service.AutomaticAllowed(provider.Id))return;
         provider = PlanProvider(provider);
         _activeProvider = provider;
         AIBotBridge.WebQuotaDiagnostics.Record(provider.Id, _backgroundRefresh ? "background-start" : "interactive-start");
@@ -1246,7 +1292,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         }
         _web.Visible=true;
         await EnsureWebView();
-        if (generation != _navigationGeneration || IsDisposed) return;
+        if (generation != _navigationGeneration || IsDisposed||_backgroundRefresh&&!_service.AutomaticAllowed(provider.Id)) return;
         UiText.SetText(_status,_service.SelectedIsPlan(provider.Id)
             ? UiText.Message("accounts.plan_login")
             : provider.Id == "minimax" && _service.HasMiniMaxApiKey
@@ -1303,7 +1349,7 @@ sealed partial class DomesticQuotaAuthForm : Form
 
     async void WebViewNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
     {
-        if (!ReferenceEquals(sender, _activeCore)) return;
+        if (!ReferenceEquals(sender, _activeCore)||_backgroundRefresh&&_activeProvider is {} stopped&&!_service.AutomaticAllowed(stopped.Id)) return;
         if (_activeProvider != null) {
             var loginPage = Uri.TryCreate(_activeCore.Source, UriKind.Absolute, out var location) &&
                 (location.AbsolutePath.Contains("login", StringComparison.OrdinalIgnoreCase) || location.AbsolutePath.Contains("signin", StringComparison.OrdinalIgnoreCase));
@@ -1313,7 +1359,11 @@ sealed partial class DomesticQuotaAuthForm : Form
             if(!e.IsSuccess) _service.ReportWebFailure(_activeProvider.Id,$"{_activeProvider.Name} 网页加载失败，请检查网络或重新登录。",!_backgroundRefresh);
             else if(Uri.TryCreate(_activeCore.Source,UriKind.Absolute,out var login) &&
                 (login.AbsolutePath.Contains("login",StringComparison.OrdinalIgnoreCase)||login.AbsolutePath.Contains("signin",StringComparison.OrdinalIgnoreCase)))
-                _service.ReportWebFailure(_activeProvider.Id,$"{_activeProvider.Name} 网页登录尚未恢复，正在自动重试；若持续无法更新，请打开国产模型额度设置确认登录。",!_backgroundRefresh);
+                {
+                    _service.RevokeWebAuthorization(_activeProvider.Id);
+                    UpdateProviderConfiguration(_activeProvider.Id);
+                    _service.ReportWebFailure(_activeProvider.Id,$"{_activeProvider.Name} 网页登录尚未恢复，正在自动重试；若持续无法更新，请打开国产模型额度设置确认登录。",!_backgroundRefresh);
+                }
         }
         if (e.IsSuccess && _activeProvider?.Id is "qwen" or "kimi" or "minimax" or "deepseek" or "zhipu" or "xiaomi")
             await PersistLoginCookies(_activeProvider.Url);
@@ -1757,6 +1807,8 @@ sealed partial class DomesticQuotaAuthForm : Form
                 return;
             }
             if ((statusCode == 401 || statusCode == 403) && (isAlibaba || isXiaomi || isKimiUsage || isMiniMax || isZhipu || isDeepSeek && IsDeepSeekUsageEndpoint(uri))) {
+                _service.RevokeWebAuthorization(_activeProvider.Id);
+                UpdateProviderConfiguration(_activeProvider.Id);
                 _service.ReportWebFailure(_activeProvider.Id,$"{_activeProvider.Name} 余额请求未通过认证或访问被拒绝，正在自动重试；若持续失败，请检查登录状态和访问权限。旧数据已保留。",!_backgroundRefresh);
                 return;
             }
@@ -1789,7 +1841,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                     _quotaResponses[requestId] =
                         (isAlibaba ? "qwen" : isXiaomi ? "xiaomi"
                             : isKimi ? "kimi" : isMiniMax ? "minimax" : isZhipu ? "zhipu" : "deepseek", endpoint, _navigationGeneration,
-                         isDeepSeek && !ServedFromCache(response));
+                         !ServedFromCache(response));
                 if (isKimiUsage)
                     QuotaDiagnostics.Log($"[quota] Kimi usage response detected: {endpoint}");
                 if (isMiniMax)
@@ -1817,7 +1869,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         lock (_quotaResponses)
         {
             if (requestId == null || !_quotaResponses.Remove(requestId, out responseInfo)) return;
-            if (_service.UsesOnlyOfficialApi(responseInfo.ProviderId) || responseInfo.Generation != _navigationGeneration) return;
+            if (_service.UsesOnlyOfficialApi(responseInfo.ProviderId) || responseInfo.Generation != _navigationGeneration||_backgroundRefresh&&!_service.AutomaticAllowed(responseInfo.ProviderId)) return;
         }
         try
         {
@@ -1830,7 +1882,7 @@ sealed partial class DomesticQuotaAuthForm : Form
                 && encoded.ValueKind == JsonValueKind.True)
                 body = Encoding.UTF8.GetString(Convert.FromBase64String(body));
 
-            if (_service.UsesOnlyOfficialApi(responseInfo.ProviderId) || responseInfo.Generation != _navigationGeneration) return;
+            if (_service.UsesOnlyOfficialApi(responseInfo.ProviderId) || responseInfo.Generation != _navigationGeneration||_backgroundRefresh&&!_service.AutomaticAllowed(responseInfo.ProviderId)) return;
             using var doc = JsonDocument.Parse(body);
             double weeklyPct;
             double? fiveHourPct = null;
@@ -1875,7 +1927,9 @@ sealed partial class DomesticQuotaAuthForm : Form
             {
                 if (_service.SelectedIsPlan("zhipu")) {
                     if (!_service.ApplyPlanResponse("zhipu", "coding", body)) return;
+                    if(responseInfo.FromNetwork)_service.ObserveWebAuthorization(responseInfo.ProviderId);
                     _capturedForNavigation = true;
+                    UpdateProviderConfiguration(responseInfo.ProviderId);
                     UpdatePlanSummary();
                     UiText.SetText(_status,"accounts.glm_cached");
                     await PersistLoginCookies(_activeProvider.Url);
@@ -1932,7 +1986,9 @@ sealed partial class DomesticQuotaAuthForm : Form
                     // the explicit Coding Plan subscription envelope.
                     if (!body.Contains("codingPlanInstanceInfos", StringComparison.Ordinal)) return;
                     if (!_service.ApplyPlanResponse("qwen", "coding", body)) return;
+                    if(responseInfo.FromNetwork)_service.ObserveWebAuthorization(responseInfo.ProviderId);
                     _capturedForNavigation = true;
+                    UpdateProviderConfiguration(responseInfo.ProviderId);
                     UpdatePlanSummary();
                     UiText.SetText(_status,"accounts.qwen_cached");
                     await PersistLoginCookies(_activeProvider.Url);
@@ -1951,6 +2007,8 @@ sealed partial class DomesticQuotaAuthForm : Form
                     _service.SetQwen(pct.Value, membership, qwen?.ResetAt,windowSeconds:qwen?.WindowSeconds);
                 else _service.SetXiaomi(pct.Value);
             }
+            if(responseInfo.FromNetwork)_service.ObserveWebAuthorization(responseInfo.ProviderId);
+            UpdateProviderConfiguration(responseInfo.ProviderId);
             var responseProvider = ProviderById(responseInfo.ProviderId);
             var loginSaved = responseInfo.ProviderId is "qwen" or "kimi" or "minimax" or "deepseek" or "zhipu" or "xiaomi"
                 && await PersistLoginCookies(responseProvider.Url);
@@ -2018,7 +2076,7 @@ sealed partial class DomesticQuotaAuthForm : Form
               return 'requested';
             })()
             """;
-        if (IsDisposed || generation != _navigationGeneration || _activeProvider?.Id != "zhipu"
+        if (IsDisposed || generation != _navigationGeneration || _activeProvider?.Id != "zhipu"||_backgroundRefresh&&!_service.AutomaticAllowed("zhipu")
             || _web.CoreWebView2 == null) return;
         try {
             var result = await _web.CoreWebView2.ExecuteScriptAsync(script);

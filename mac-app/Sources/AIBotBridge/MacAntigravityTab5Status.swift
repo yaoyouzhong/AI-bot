@@ -19,6 +19,7 @@ final class MacAntigravityTab5Status {
     private let clock: () -> TimeInterval
     private let lock = NSLock()
     private var owner: Owner?
+    private var connection: AnyObject?
     private var state: MacAntigravitySessionState?
     private var generation: UInt64 = 0
     private var observedAt: TimeInterval = -.infinity
@@ -26,23 +27,30 @@ final class MacAntigravityTab5Status {
 
     init(clock: @escaping () -> TimeInterval) { self.clock = clock }
 
-    @discardableResult func enable(owner: Owner?, state: MacAntigravitySessionState) -> Bool {
+    @discardableResult func enable(owner: Owner?, state: MacAntigravitySessionState, connection: AnyObject? = nil) -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard let owner else { clearLocked(); return false }
-        self.owner = owner; self.state = state; observedAt = clock(); generation &+= 1
+        self.owner = owner; self.connection = connection; self.state = state; observedAt = clock(); generation &+= 1
         return true
     }
 
     /// Refresh only existing consent. A new owner, expiry or closed selection
     /// cannot silently re-enable it through a periodic main-window tick.
-    @discardableResult func update(owner: Owner?, state: MacAntigravitySessionState) -> Bool {
+    @discardableResult func update(owner: Owner?, state: MacAntigravitySessionState, connection: AnyObject? = nil) -> Bool {
         lock.lock(); defer { lock.unlock() }
         let now = clock()
         validateLocked(owner: owner, now: now)
-        guard self.owner != nil, self.state != nil else { return false }
+        guard self.owner != nil, self.state != nil, self.connection === connection else { return false }
         if self.state != state { generation &+= 1; self.state = state }
         observedAt = now
         return true
+    }
+
+    func connectedGeneration(owner: Owner?, connection: AnyObject) -> UInt64? {
+        lock.lock(); defer { lock.unlock() }
+        validateLocked(owner:owner,now:clock())
+        guard self.owner != nil, self.connection === connection, state == .connected else { return nil }
+        return generation
     }
 
     func access(owner: @autoclosure () -> Owner?) -> Access {
@@ -60,7 +68,7 @@ final class MacAntigravityTab5Status {
     }
     private func clearLocked() {
         if owner != nil || state != nil { generation &+= 1 }
-        owner = nil; state = nil; observedAt = -.infinity
+        owner = nil; connection = nil; state = nil; observedAt = -.infinity
     }
 }
 

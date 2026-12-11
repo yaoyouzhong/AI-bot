@@ -1647,8 +1647,12 @@
       "en": "System status"
     },
     "data.providers": {
-      "zh-CN": "国产模型",
+      "zh-CN": "模型额度采集",
       "en": "Model providers"
+    },
+    "data.quota_selection_note": {
+      "zh-CN": "已配置或已登录的模型默认勾选。取消不删除授权或缓存；任一启用设备选择后才自动采集。",
+      "en": "Configured or signed-in models are selected by default. Clearing a choice retains authorization and cache; collection runs if any enabled device selects it."
     },
     "data.model_platform": {
       "zh-CN": "模型 / 平台",
@@ -1671,12 +1675,12 @@
       "en": "Resource pack remaining"
     },
     "data.cycle_note": {
-      "zh-CN": "小屏轮播中已选的模型也会采集。",
-      "en": "Models selected in the small-screen rotation are also collected."
+      "zh-CN": "轮播仅控制展示，不覆盖额度采集选择。",
+      "en": "Rotation controls display only and does not override quota collection choices."
     },
     "data.codex_auto": {
-      "zh-CN": "Codex 额度自动采集。",
-      "en": "Codex quota is collected automatically."
+      "zh-CN": "勾选需要采集的模型。",
+      "en": "Choose the models to collect."
     },
     "data.enable_quota": {
       "zh-CN": "勾选“模型额度”后可选择；已选模型保留。",
@@ -3109,6 +3113,34 @@
     "accounts.providers": {
       "zh-CN": "模型厂商",
       "en": "Model providers"
+    },
+    "accounts.provider_configured": {
+      "zh-CN": "已配置",
+      "en": "Configured"
+    },
+    "accounts.provider_configured_unavailable": {
+      "zh-CN": "已配置 · 暂不可用",
+      "en": "Configured · unavailable"
+    },
+    "accounts.provider_not_configured": {
+      "zh-CN": "未配置",
+      "en": "Not configured"
+    },
+    "accounts.provider_unconfirmed": {
+      "zh-CN": "未确认",
+      "en": "Unconfirmed"
+    },
+    "accounts.provider_configured_note": {
+      "zh-CN": "本地已保存配置，不代表当前登录状态或订阅额度有效。",
+      "en": "Local configuration is saved; current sign-in and subscription quota are not guaranteed."
+    },
+    "data.configuration_status": {
+      "zh-CN": "配置状态",
+      "en": "Configuration status"
+    },
+    "data.quota_balance": {
+      "zh-CN": "额度 / 余额",
+      "en": "Quota / balance"
     },
     "accounts.content": {
       "zh-CN": "统计内容",
@@ -9643,8 +9675,92 @@
       "en": "Antigravity session…"
     },
     "antigravity.session.scope": {
-      "zh-CN": "仅新建本机 CLI/ACP 会话并显示连接状态。不接入已有 App/IDE 会话，不读取历史、不发送消息或执行动作。请在官方客户端手动交互。",
-      "en": "Create a new local CLI/ACP session and check connectivity only. Existing App/IDE sessions, history, sending and actions are not supported. Interact manually in the official client."
+      "zh-CN": "本机 CLI/ACP（1.5.28+）连接及已选 CLI 历史的只读预览。不接入未经验证的 App/IDE 原会话。发送与操作仍须在官方客户端手动完成。",
+      "en": "Connect local CLI/ACP (1.5.28+) and preview selected CLI history read-only. Existing App/IDE sessions are unverified. Send and act manually in the official client."
+    },
+    "antigravity.session.browse_saved": {
+      "zh-CN": "选择已有 CLI 会话…",
+      "en": "Choose saved CLI sessions…"
+    },
+    "antigravity.session.browse_confirm": {
+      "zh-CN": "仅在选定本机工作目录列出最多 4 页官方 CLI 会话，不读取正文、不发送消息。继续？",
+      "en": "List up to four pages of saved CLI sessions in the selected local workspace. No history or messages are requested. Continue?"
+    },
+    "antigravity.session.load_confirm": {
+      "zh-CN": "仅载入你选中的最多 4 个 CLI/ACP 会话用于本机只读历史预览。不发送消息或批准操作。继续？",
+      "en": "Load up to four selected CLI/ACP conversations for local read-only history review. No messages or approvals. Continue?"
+    },
+    "antigravity.session.select_saved_title": {
+      "zh-CN": "选择本机会话（最多 4 个）",
+      "en": "Choose local sessions (up to 4)"
+    },
+    "antigravity.session.list_empty": {
+      "zh-CN": "未找到匹配的 CLI 会话",
+      "en": "No matching CLI sessions"
+    },
+    "antigravity.session.list_partial": {
+      "zh-CN": "部分结果因范围或安全上限未显示",
+      "en": "Some results are omitted due to scope or safe limits"
+    },
+    "antigravity.session.untitled": {
+      "zh-CN": "未命名会话",
+      "en": "Untitled session"
+    },
+    "antigravity.session.review_history": {
+      "zh-CN": "预览并核对会话历史…",
+      "en": "Review session histories…"
+    },
+    "antigravity.session.review_title": {
+      "zh-CN": "本机历史预览",
+      "en": "Local history preview"
+    },
+    "antigravity.session.review_note": {
+      "zh-CN": "显示选定会话安全范围内的普通文本历史。逐个核对并确认共享，请勿共享凭据或私密信息。",
+      "en": "Review eligible ordinary-text history within safe limits. Approve each session individually; do not share credentials or private information."
+    },
+    "antigravity.session.share_reviewed": {
+      "zh-CN": "共享已核对会话…",
+      "en": "Share reviewed sessions…"
+    },
+    "antigravity.session.share_reviewed_confirm": {
+      "zh-CN": "确认仅向当前已配对 TAB5 共享这些已逐个核对的会话历史（只读）？",
+      "en": "Share only these individually reviewed session histories with the currently paired TAB5, read-only?"
+    },
+    "antigravity.session.share_reviewed_note": {
+      "zh-CN": "仅在线配对 TAB5 可经 Wi-Fi 只读已授权会话。关闭共享、改选、断开或失效后撤销。",
+      "en": "Only an online paired TAB5 may read approved sessions over Wi-Fi. Turning off sharing, changing selection, disconnecting or expiry revokes access."
+    },
+    "antigravity.session.share_reviewed_unavailable": {
+      "zh-CN": "需要当前配对 TAB5 通过有效 Wi-Fi 鉴权在线。此功能暂不支持 USB、蓝牙。",
+      "en": "The paired TAB5 must be online with authenticated Wi-Fi. This feature does not yet support USB or Bluetooth."
+    },
+    "antigravity.session.reviewed_empty": {
+      "zh-CN": "没有可预览的普通文本",
+      "en": "No eligible plain-text messages"
+    },
+    "antigravity.session.history_filtered": {
+      "zh-CN": "已省略非普通文本或潜在敏感内容",
+      "en": "Some nonordinary or potentially sensitive content is omitted"
+    },
+    "antigravity.session.history_truncated": {
+      "zh-CN": "历史超出安全上限，部分消息已省略",
+      "en": "History exceeds safe limits; some messages are omitted"
+    },
+    "antigravity.session.review_skip": {
+      "zh-CN": "跳过此会话",
+      "en": "Skip this session"
+    },
+    "antigravity.session.user": {
+      "zh-CN": "用户",
+      "en": "User"
+    },
+    "antigravity.session.assistant": {
+      "zh-CN": "助手",
+      "en": "Assistant"
+    },
+    "antigravity.session.state.loading": {
+      "zh-CN": "正在载入已选会话…",
+      "en": "Loading selected session…"
     },
     "antigravity.session.executable": {
       "zh-CN": "已安装的官方 Antigravity CLI（agy）",
@@ -9699,8 +9815,8 @@
       "en": "Share connection status with paired TAB5"
     },
     "antigravity.session.share_tab5_status_note": {
-      "zh-CN": "仅共享本机新建 ACP 会话的连接状态，不共享会话内容或执行操作。关闭窗口、切换会话或配对后自动停止。",
-      "en": "Share only this locally created ACP session’s connection state, never its contents or actions. Stops when closing, changing session, or pairing."
+      "zh-CN": "仅共享当前本机 ACP 连接状态，不包含会话内容或操作。关闭、改选或配对变化后停止。",
+      "en": "Share only the current local ACP connection state, without conversation contents or actions. Stops on closing, changing selection, or pairing."
     },
     "antigravity.session.state.idle": {
       "zh-CN": "未连接",
@@ -9795,8 +9911,8 @@
       "en": "Reading CLI quota…"
     },
     "antigravity_quota.off": {
-      "zh-CN": "未启用：不会运行 Antigravity CLI。",
-      "en": "Disabled: Antigravity CLI will not run."
+      "zh-CN": "未选择 Google 额度采集；已缓存数据保留。",
+      "en": "Google quota collection is not selected; cached observations are retained."
     },
     "antigravity_quota.ok": {
       "zh-CN": "数据来自本机 CLI 订阅模型组。",

@@ -59,8 +59,8 @@ enum MacTab5UIValidation {
         try validatePermissionSetup(output: output)
         let deviceForm = MacBridgeSettingsForm("数据设置",subtitle:"隔离测试设备")
         deviceForm.window?.contentMinSize.height = 520
-        let dataControls = MacDeviceDataControls(page:deviceForm.page,device:.init(kind:"tab5",name:"测试设备"))
-        try validateEditorBehaviors(root:root)
+        let dataControls = MacDeviceDataControls(page:deviceForm.page,device:.init(kind:"tab5",name:"测试设备"),defaults:defaults)
+        try validateEditorBehaviors(root:root,defaults:defaults)
         try validateVoiceSource(service: service, defaults: defaults, output: output)
         try validateDoubaoDraft()
         try validatePinsAndCancel(root: root, codex: codex, service: service, output: output)
@@ -480,7 +480,7 @@ enum MacTab5UIValidation {
         print("MAC_VOICE_SETTINGS_UI_OK single microphone picker; automatic/system/specific choices; async load; live removal; cancellation; fixtures only")
     }
 
-    private static func validateEditorBehaviors(root:URL) throws {
+    private static func validateEditorBehaviors(root:URL,defaults:UserDefaults) throws {
         let store = MacBirthdays(directory:root.appendingPathComponent("birthday-editor")), window = MacBirthdayWindow(store:store)
         guard let content = window.window?.contentView else { throw MacTab5Error.invalidPacket }
         let all = descendants(content)
@@ -498,7 +498,7 @@ enum MacTab5UIValidation {
         let table = all.compactMap { $0 as? MacSettingsTable }.first!
         guard table.rows.count == 1,try store.file.read().isEmpty else { throw MacTab5Error.invalidPacket }
         window.close()
-        let page = MacBridgeSettingsPage(), controls = MacDeviceDataControls(page:page,device:.init(kind:"tab5",name:"测试"))
+        let page = MacBridgeSettingsPage(), controls = MacDeviceDataControls(page:page,device:.init(kind:"tab5",name:"测试"),defaults:defaults)
         let quota = controls.sources.first { $0.0 == "quotas" }!.1, before = controls.providers.map { $0.1.state }
         quota.performClick(nil)
         guard controls.providers.allSatisfy({ !$0.1.isEnabled }),before == controls.providers.map({ $0.1.state }) else { throw MacTab5Error.invalidPacket }

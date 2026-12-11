@@ -151,7 +151,7 @@ internal static class DeviceCenterSelfTest
             var providers=Descendants(settings).OfType<ComboBox>().Single(c=>c.Name=="voice-provider");
             Check(providers.Items.Count==2&&Descendants(settings).OfType<ComboBox>().Single(c=>c.Name=="voice-inputs") is not null,"Voice settings expose one microphone choice and both supported recognition backends");
         }
-        var names=new DeviceRegistryStore(Path.Combine(directory,"device-names.json"));names.Migrate(null,false,false);names.Add(tab with {Name="M5Stack TAB5"});names.Add(esp with {Name="ESP8266 小屏"});
+        var names=new DeviceRegistryStore(Path.Combine(directory,"device-names.json"));names.Migrate(null,false,false);names.Add(tab with {Name="M5Stack TAB5",Providers=["deepseek","zhipu"],QuotaProviderOverrides=null});names.Add(esp with {Name="ESP8266 小屏"});
         CheckDataSettings(names,directory);
         using(var namesForm=new DeviceCenterForm(names,_=>new(false,"离线","等待设备数据","待连接读取"),(_,_)=>{},(_,_)=>Task.CompletedTask,()=>{},_=>{})){
             Capture(namesForm,directory,"device-names");namesForm.Size=namesForm.MinimumSize;Capture(namesForm,directory,"device-names-minimum");
@@ -319,13 +319,13 @@ internal static class DeviceCenterSelfTest
         }
         var saved=new DeviceRegistryStore(Path.Combine(directory,"device-names.json")).Snapshot.Devices;
         var updated=saved.Single(d=>d.Id==tab.Id);
-        Check(updated.Name=="新设备名称"&&updated.Providers.SequenceEqual(new[]{"qwen","deepseek"})&&!updated.Sources.Contains("music"),"Localized UI did not persist stable IDs or overwrote latest metadata");
+        Check(updated.Name=="新设备名称"&&updated.Providers.SequenceEqual(tab.Providers)&&updated.QuotaProviderOverrides is {} updatedChoices&&updatedChoices.GetValueOrDefault("qwen")&&updatedChoices.GetValueOrDefault("deepseek")&&!updatedChoices.GetValueOrDefault("zhipu")&&!updated.Sources.Contains("music"),"Localized UI did not persist stable IDs or overwrote latest metadata");
         var other=saved.Single(d=>d.Id==esp.Id);Check(other.Sources.SequenceEqual(esp.Sources)&&other.Providers.SequenceEqual(esp.Providers),"Saving TAB5 modified ESP selections");
         using(var form=new DeviceDataForm(store,tab.Id)) {
             form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();Application.DoEvents();
             Descendants(form).OfType<CheckBox>().Single(c=>c.Name=="provider-deepseek").Checked=false;
             Descendants(form).OfType<Button>().Single(b=>b.Name=="cancel-data").PerformClick();
-            Check(store.Snapshot.Devices.Single(d=>d.Id==tab.Id).Providers.SequenceEqual(updated.Providers),"Cancel saved changes");
+            Check(store.Snapshot.Devices.Single(d=>d.Id==tab.Id).QuotaProviderOverrides!.OrderBy(p=>p.Key).SequenceEqual(updated.QuotaProviderOverrides!.OrderBy(p=>p.Key)),"Cancel saved changes");
         }
         store.Update(tab);
         bool clicked=false;
@@ -346,7 +346,7 @@ internal static class DeviceCenterSelfTest
         Check(await Tab5UsbRecovery.FindAsync(oldPair,[changed],(_,_)=>throw new TimeoutException(),CancellationToken.None) is null,"Unresponsive USB device was accepted");
         var starts=new ConcurrentDictionary<string,int>();var stops=new ConcurrentDictionary<string,int>();
         async Task Worker(string name,CancellationToken token){starts.AddOrUpdate(name,1,(_,v)=>v+1);try{await Task.Delay(Timeout.Infinite,token);}finally{stops.AddOrUpdate(name,1,(_,v)=>v+1);}}
-        var tab=DeviceRegistryStore.Create(HardwareKind.Tab5,"TAB5","001122334455") with {Sources=["weather","quotas"],Providers=["zhipu"]};
+        var tab=DeviceRegistryStore.Create(HardwareKind.Tab5,"TAB5","001122334455") with {Sources=["weather","quotas"],Providers=["zhipu"],QuotaProviderOverrides=DeviceRegistryStore.ProviderIds.ToDictionary(id=>id,id=>id=="zhipu")};
         var esp=DeviceRegistryStore.Create(HardwareKind.Esp8266,"ESP8266",null) with {Sources=["stocks"],Providers=[]};
         var empty=new DeviceRegistry(1,true,false,false,[]);var both=empty with{Devices=[esp,tab]};var policy=DisplayModes.Load(BridgeSettings.CreatePublicSelfTestSettings(),"weather");
         var demand=DeviceDataDemand.From(both,policy,"qwen");Check(demand.Sources.SetEquals(["stocks","weather","quotas"])&&demand.Providers.SetEquals(["zhipu"]),"Device demand still coupled to ESP pages");

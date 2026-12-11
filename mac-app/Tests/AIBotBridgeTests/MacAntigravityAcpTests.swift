@@ -74,12 +74,16 @@ final class MacAntigravityAcpTests: XCTestCase {
     // to exercise the production executable-selection/pipe path. It does not
     // invoke a vendor CLI, login, model, private endpoint, subprocess agent or
     // network service. All JSON and shell bodies are constants in this test.
-    private func makeSyntheticPeer(body: String) throws -> URL {
+    private func makeSyntheticPeer(body: String, version: String = "1.5.28") throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
             "aibot-acp-fixture-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let header = #"""
         #!/bin/sh
+        if [ "$#" -eq 1 ] && [ "$1" = --version ]; then
+            printf '%s\n' 'FIXTURE_VERSION'
+            exit 0
+        fi
         [ "$#" -eq 1 ] && [ "$1" = acp ] || exit 90
         printf '%s\n' "$$" > fixture.pid
         # Decode the JSON scalar, not its spelling on the wire. Foundation on
@@ -90,7 +94,7 @@ final class MacAntigravityAcpTests: XCTestCase {
         }
         IFS= read -r request || exit 91
         method_is initialize || exit 92
-        """#
+        """#.replacingOccurrences(of:"FIXTURE_VERSION",with:version)
         let executable = directory.appendingPathComponent("agy")
         guard FileManager.default.createFile(atPath: executable.path, contents: Data((header + "\n" + body + "\n").utf8),
                                              attributes: [.posixPermissions: 0o700]) else {
@@ -197,6 +201,144 @@ final class MacAntigravityAcpTests: XCTestCase {
         XCTAssertEqual(connection.state, .connecting)
         XCTAssertTrue(waitUntil(timeout: 14) { connection.state == .unavailable }, "Incomplete reply must honor existing 12-second deadline")
         try assertPeerReaped(directory)
+    }
+
+    private let listInitialize = #"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"antigravity-acp-server"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"list":{},"resume":{}}}}}"#
+    private let listResult = #"{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"selected-fixture","cwd":"/Synthetic/Workspace","title":"A selected conversation"},{"sessionId":"other-fixture","cwd":"/Other","title":"Other private workspace"},{"sessionId":"multiple-roots","cwd":"/Synthetic/Workspace","additionalDirectories":["/Other"],"title":"Multi-root"},{"sessionId":"selected-fixture","cwd":"/Synthetic/Workspace","title":"Duplicate"},{"sessionId":"title-filtered","cwd":"/Synthetic/Workspace","title":"Private token fixture"}]}}"#
+    private let loadResult = #"{"jsonrpc":"2.0","id":1,"result":{}}"#
+    private func chunk(_ kind:String,_ id:String,_ text:String,session:String="selected-fixture") -> String {
+        let frame:[String:Any]=["jsonrpc":"2.0","method":"session/update","params":["sessionId":session,
+            "update":["sessionUpdate":kind,"messageId":id,"content":["type":"text","text":text]]]]
+        return String(decoding:try! JSONSerialization.data(withJSONObject:frame),as:UTF8.self)
+    }
+    private func fixtureFrames(_ lines:[String])->MacAntigravityAcp.Frames{
+        var pending=Data((lines.joined(separator:"\n")+"\n").utf8)
+        return MacAntigravityAcp.Frames{let next=Data(pending.prefix(43));pending=Data(pending.dropFirst(next.count));return next}
+    }
+    private func browseFixture(_ lines:[String])->(MacAntigravitySessionList,[[String:Any]]){
+        var requests=[[String:Any]]()
+        let result=MacAntigravityAcp.list(frames:fixtureFrames(lines),write:{data in
+            requests.append(try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any]))
+        },directory:"/Synthetic/Workspace")
+        return(result,requests)
+    }
+    private func replayFixture(_ lines:[String])->(MacAntigravitySessionReplay,[[String:Any]]){
+        var requests=[[String:Any]]()
+        let choice=MacAntigravitySessionChoice(id:"selected-fixture",directory:"/Synthetic/Workspace",title:"A selected conversation")
+        let result=MacAntigravityAcp.load(frames:fixtureFrames(lines),write:{data in
+            requests.append(try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any]))
+        },directory:"/Synthetic/Workspace",choice:choice)
+        return(result,requests)
+    }
+    private var replayNotifications:[String]{[
+        chunk("user_message_chunk","u1","Hello "),chunk("user_message_chunk","u1","world"),
+        chunk("agent_thought_chunk","thought","private reasoning"),
+        chunk("tool_call_update","tool","tool output must not appear"),
+        chunk("agent_message_chunk","a1","A calm reply"),
+        chunk("agent_message_chunk","a2","api "),chunk("agent_message_chunk","a2","key example"),
+        chunk("user_message_chunk","u2","A local path /Synthetic/private")
+    ]}
+    func testExplicitListCapabilityAndWorkspaceScope() throws{
+        let (result,requests)=browseFixture([listInitialize,listResult])
+        XCTAssertEqual(result.state,.connected);XCTAssertTrue(result.partial);XCTAssertEqual(result.choices.count,2)
+        XCTAssertEqual(result.choices[0].title,"A selected conversation");XCTAssertNil(result.choices[1].title)
+        XCTAssertEqual(requests.compactMap{$0["method"] as? String},["initialize","session/list"])
+        let params=try XCTUnwrap(requests.last?["params"] as? [String:Any])
+        XCTAssertEqual(params.count,1);XCTAssertEqual(params["cwd"] as? String,"/Synthetic/Workspace")
+        XCTAssertEqual(browseFixture([initialize,listResult]).1.count,1)
+        XCTAssertEqual(browseFixture([listInitialize.replacingOccurrences(of:#""loadSession":true"#,with:#""loadSession":false"#),listResult]).1.count,1)
+        XCTAssertEqual(browseFixture([listInitialize.replacingOccurrences(of:#""list":{}"#,with:#""list":true"#),listResult]).1.count,1)
+    }
+    func testBoundedCursorBatchAndExactTurnHistory() throws{
+        let first = #"{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"selected-fixture","cwd":"/Synthetic/Workspace","title":"First"}],"nextCursor":"cursor-fixture"}}"#
+        let second = #"{"jsonrpc":"2.0","id":2,"result":{"sessions":[{"sessionId":"second-fixture","cwd":"/Synthetic/Workspace","title":"Second"}]}}"#
+        let (list,requests)=browseFixture([listInitialize,first,second])
+        XCTAssertEqual(list.state,.connected);XCTAssertEqual(list.choices.count,2);XCTAssertFalse(list.partial)
+        XCTAssertEqual(requests.count,3)
+        let params=try XCTUnwrap(requests.last?["params"] as? [String:Any])
+        XCTAssertEqual(params["cursor"] as? String,"cursor-fixture")
+        XCTAssertEqual(params["cwd"] as? String,"/Synthetic/Workspace")
+        let error = #"{"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"fixture"}}"#
+        XCTAssertEqual(browseFixture([listInitialize,error]).0.state,.unavailable)
+        let long=String(repeating:"A calm sentence.\n\t",count:64)
+        let expanded=replayFixture([listInitialize,chunk("agent_message_chunk","initial","Welcome"),
+            chunk("user_message_chunk","u1",long),chunk("agent_message_chunk","a1","A first reply"),
+            chunk("user_message_chunk","u2","A private path /fixture"),chunk("agent_message_chunk","a2","A second reply"),
+            chunk("user_message_chunk","u3","Last question"),loadResult]).0
+        XCTAssertTrue(expanded.filtered);XCTAssertFalse(expanded.truncated)
+        XCTAssertEqual(expanded.messages.map(\.turn),[0,1,1,2,3]);XCTAssertEqual(expanded.messages[1].text,long)
+        let oversized=replayFixture([listInitialize,chunk("user_message_chunk","u1",String(repeating:"text ",count:3400)),chunk("agent_message_chunk","a1","A reply"),loadResult]).0
+        XCTAssertTrue(oversized.truncated);XCTAssertEqual(oversized.messages,[.init(role:"assistant",text:"A reply")])
+        let many=replayFixture([listInitialize]+(0..<513).map{chunk("user_message_chunk","u"+String($0),"Text "+String($0))}+[loadResult]).0
+        XCTAssertTrue(many.truncated);XCTAssertEqual(many.messages.count,512);XCTAssertEqual(many.messages.last?.turn,511)
+        var loadRequests=[[String:Any]]()
+        let batch=MacAntigravityAcp.loadBatch(frames:fixtureFrames([listInitialize,chunk("user_message_chunk","u1","First"),loadResult,
+            chunk("agent_message_chunk","a1","Second",session:"second-fixture"),loadResult.replacingOccurrences(of:#""id":1"#,with:#""id":2"#)]),
+            write:{data in loadRequests.append(try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any]))},
+            directory:"/Synthetic/Workspace",choices:list.choices)
+        XCTAssertEqual(batch.state,.connected);XCTAssertEqual(batch.replays.map{$0.messages.first?.text},["First","Second"])
+        XCTAssertEqual(loadRequests.compactMap{$0["method"] as? String},["initialize","session/load","session/load"])
+    }
+    func testExactSelectedLoadReplayFiltersAndNoResumeOrApproval() throws{
+        let (replay,requests)=replayFixture([listInitialize]+replayNotifications+[loadResult])
+        XCTAssertEqual(replay.state,.connected);XCTAssertTrue(replay.partial)
+        XCTAssertEqual(replay.messages,[.init(role:"user",text:"Hello world"),.init(role:"assistant",text:"A calm reply")])
+        XCTAssertEqual(requests.compactMap{$0["method"] as? String},["initialize","session/load"])
+        let params=try XCTUnwrap(requests.last?["params"] as? [String:Any])
+        XCTAssertEqual(params["sessionId"] as? String,"selected-fixture")
+        XCTAssertEqual(params["cwd"] as? String,"/Synthetic/Workspace")
+        XCTAssertTrue(try XCTUnwrap(params["mcpServers"] as? [Any]).isEmpty)
+        XCTAssertEqual(replayFixture([listInitialize,chunk("agent_message_chunk","a","Unrelated",session:"other-fixture"),loadResult]).0.messages,[])
+        XCTAssertEqual(replayFixture([listInitialize,chunk("agent_message_chunk","a","First"),chunk("user_message_chunk","u","Second"),chunk("agent_message_chunk","a","Third"),loadResult]).0.state,.incompatible)
+        let reverse=replayFixture([listInitialize,chunk("agent_message_chunk","a","Hello"),#"{"jsonrpc":"2.0","id":9,"method":"session/request_permission","params":{}}"#,loadResult])
+        XCTAssertEqual(reverse.0.state,.incompatible);XCTAssertTrue(reverse.0.messages.isEmpty);XCTAssertEqual(reverse.1.count,2)
+        let noLoad=replayFixture([listInitialize.replacingOccurrences(of:#""loadSession":true"#,with:#""loadSession":false"#),loadResult])
+        XCTAssertEqual(noLoad.0.state,.incompatible);XCTAssertEqual(noLoad.1.count,1)
+        let bounded=try XCTUnwrap(MacAntigravityPreviewText.safe(String(repeating:"合成文本 ",count:100),limit:384))
+        XCTAssertLessThanOrEqual(bounded.utf8.count,384);XCTAssertTrue(bounded.hasSuffix("…"))
+        XCTAssertNil(MacAntigravityPreviewText.safe("Authorization: example",limit:384))
+    }
+    @MainActor func testVersionFenceRefusesOldPeerBeforeACPLaunch() throws{
+        XCTAssertFalse(MacAntigravityAcp.supportedVersion("1.5.27"))
+        XCTAssertTrue(MacAntigravityAcp.supportedVersion("agy version 1.5.28"))
+        XCTAssertTrue(MacAntigravityAcp.supportedVersion("v2.0.0"))
+        XCTAssertFalse(MacAntigravityAcp.supportedVersion("1.5.28-rc"))
+        XCTAssertFalse(MacAntigravityAcp.supportedVersion("unrelated version 1.5.29"))
+        let directory=try makeSyntheticPeer(body:liveHandshake+awaitNoAdditionalRequests,version:"1.5.27")
+        let connection=MacAntigravityAcpConnection(changed:{})
+        defer{connection.disconnect();try? FileManager.default.removeItem(at:directory)}
+        connection.open(executable:directory.appendingPathComponent("agy").path,directory:directory.path)
+        XCTAssertTrue(waitUntil(timeout:4){connection.state == .incompatible})
+        XCTAssertFalse(FileManager.default.fileExists(atPath:directory.appendingPathComponent("fixture.pid").path),"ACP must not start below 1.5.28")
+    }
+    @MainActor func testLiveSyntheticListAndSelectedLoadNeverPrompt() throws{
+        let listBody="printf '%s\\n' '\(listInitialize)'\n" + #"""
+        IFS= read -r request || exit 93
+        method_is session/list || exit 94
+        cwd=$(printf '%s\n' "$request" | /usr/bin/plutil -extract params.cwd raw -expect string -o - - 2>/dev/null) || exit 95
+        printf '{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"selected-fixture","cwd":"%s","title":"A selected conversation"}]}}\n' "$cwd"
+        """# + "\n" + awaitNoAdditionalRequests
+        let listDir=try makeSyntheticPeer(body:listBody)
+        let browser=MacAntigravityAcpConnection(changed:{})
+        defer{browser.disconnect();try? FileManager.default.removeItem(at:listDir)}
+        var result:MacAntigravitySessionList?
+        browser.browse(executable:listDir.appendingPathComponent("agy").path,directory:listDir.path){result=$0}
+        XCTAssertTrue(waitUntil(timeout:4){result != nil})
+        XCTAssertEqual(result?.state,.connected);XCTAssertEqual(result?.choices.count,1)
+        try assertPeerReaped(listDir)
+
+        let loadBody="printf '%s\\n' '\(listInitialize)'\n" + #"""
+        IFS= read -r request || exit 93
+        method_is session/load || exit 94
+        """# + "\n" + (replayNotifications+[loadResult]).map{"printf '%s\\n' '\($0)'\n"}.joined() + awaitNoAdditionalRequests
+        let loadDir=try makeSyntheticPeer(body:loadBody)
+        let connection=MacAntigravityAcpConnection(changed:{})
+        defer{connection.disconnect();try? FileManager.default.removeItem(at:loadDir)}
+        let selected=MacAntigravitySessionChoice(id:"selected-fixture",directory:loadDir.path,title:"A selected conversation")
+        connection.openSelected(executable:loadDir.appendingPathComponent("agy").path,directory:loadDir.path,choice:selected)
+        XCTAssertTrue(waitUntil(timeout:4){connection.state == .connected})
+        XCTAssertEqual(connection.replay?.messages,[.init(role:"user",text:"Hello world"),.init(role:"assistant",text:"A calm reply")])
+        connection.disconnect();XCTAssertNil(connection.replay);try assertPeerReaped(loadDir)
     }
 
     private final class PublicationClock: @unchecked Sendable {
@@ -364,6 +506,21 @@ final class MacAntigravityAcpTests: XCTestCase {
         XCTAssertFalse(bridge.updateAntigravityStatus(.connected))
         bridge.publish(f.snapshot);try awaitValue(nil)
     }
+    @MainActor func testReviewConsentCapturesRecipientBeforeModalAndNeverRecaptures() {
+        let first=NSObject(),second=NSObject()
+        var current:AnyObject=first,captures=0,begins=0
+        func capture()->AnyObject?{captures+=1;return current}
+        func begin(_ recipient:AnyObject)->Bool{begins+=1;return recipient === current}
+        let stale=MacAntigravitySessionWindow.confirmBoundPreview(capture:capture,
+            confirm:{current=second;return true},stillSelected:{true},begin:begin)
+        XCTAssertEqual(stale,.unavailable);XCTAssertEqual(captures,1);XCTAssertEqual(begins,1)
+        let changed=MacAntigravitySessionWindow.confirmBoundPreview(capture:capture,confirm:{true},stillSelected:{false},begin:begin)
+        let cancelled=MacAntigravitySessionWindow.confirmBoundPreview(capture:capture,confirm:{false},stillSelected:{true},begin:begin)
+        let unchanged=MacAntigravitySessionWindow.confirmBoundPreview(capture:capture,confirm:{true},stillSelected:{true},begin:begin)
+        XCTAssertEqual(changed,.unavailable);XCTAssertEqual(cancelled,.cancelled);XCTAssertEqual(unchanged,.granted)
+        XCTAssertEqual(captures,4);XCTAssertEqual(begins,2)
+    }
+
     @MainActor func testBilingualSyntheticWindowPreviews() throws {
         _ = NSApplication.shared
         let original = UiText.language
@@ -388,6 +545,12 @@ final class MacAntigravityAcpTests: XCTestCase {
             let copy = try XCTUnwrap(controls.first { $0.identifier?.rawValue == "antigravity-copy" } as? NSButton)
             let share = try XCTUnwrap(controls.first { $0.identifier?.rawValue == "antigravity-share-tab5-status" } as? NSButton)
             let note = try XCTUnwrap(controls.first { $0.identifier?.rawValue == "antigravity-share-tab5-note" } as? NSTextField)
+            let reviewed=try XCTUnwrap(controls.first{$0.identifier?.rawValue=="antigravity-share-reviewed"} as? NSButton)
+            let reviewedNote=try XCTUnwrap(controls.first{$0.identifier?.rawValue=="antigravity-share-preview-note"} as? NSTextField)
+            let browse=try XCTUnwrap(controls.first{$0.identifier?.rawValue=="antigravity-browse-saved"} as? NSButton)
+            let review=try XCTUnwrap(controls.first{$0.identifier?.rawValue=="antigravity-review-history"} as? NSButton)
+            XCTAssertEqual(reviewed.title,UiText.get("antigravity.session.share_reviewed"))
+            XCTAssertEqual(reviewedNote.stringValue,UiText.get("antigravity.session.share_reviewed_note"))
             XCTAssertEqual(share.title,UiText.get("antigravity.session.share_tab5_status"))
             XCTAssertEqual(note.stringValue,UiText.get("antigravity.session.share_tab5_status_note"))
             XCTAssertEqual(share.state,.off)
@@ -401,14 +564,19 @@ final class MacAntigravityAcpTests: XCTestCase {
                 XCTAssertEqual(share.isEnabled,state != .idle)
                 XCTAssertEqual(share.state,.off,"consent is off for every new context")
                 if share.isEnabled {share.performClick(nil);XCTAssertEqual(share.state,.off,"preview must not trigger real sharing")}
-                for (size,dimensions) in [("normal",NSSize(width:660,height:605)),("minimum",NSSize(width:620,height:585))] {
+                XCTAssertEqual(browse.isEnabled,state != .connected)
+                XCTAssertEqual(review.isEnabled,state == .connected)
+                XCTAssertEqual(reviewed.isEnabled,state == .connected)
+                XCTAssertEqual(reviewed.state,.off)
+                if reviewed.isEnabled{reviewed.performClick(nil);XCTAssertEqual(reviewed.state,.off,"preview must not authorize excerpts")}
+                for (size,dimensions) in [("normal",NSSize(width:700,height:760)),("minimum",NSSize(width:620,height:710))] {
                     window.setContentSize(dimensions);window.appearance=NSAppearance(named:.aqua);window.displayIfNeeded();content.layoutSubtreeIfNeeded()
                     let context="\(language)-\(state.rawValue)-\(size)"
                     XCTAssertEqual(content.bounds.width,dimensions.width,accuracy:1,context)
                     XCTAssertEqual(content.bounds.height,dimensions.height,accuracy:1,context)
-                    for button in [start,disconnect,copy,share] {
+                    for button in [start,disconnect,copy,share,reviewed,browse,review] {
                         XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(button.convert(button.bounds,to:content)),context+" button outside viewport")
-                        XCTAssertGreaterThanOrEqual(button.bounds.height,button === share ? 24:32)
+                        XCTAssertGreaterThanOrEqual(button.bounds.height,(button === share || button === reviewed) ? 24:32)
                         XCTAssertGreaterThanOrEqual(button.bounds.width+2,button.intrinsicContentSize.width,context+" clipped button text")
                     }
                     let noteFrame=note.convert(note.bounds,to:content)
@@ -416,9 +584,15 @@ final class MacAntigravityAcpTests: XCTestCase {
                     XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(noteFrame),context+" privacy note outside viewport")
                     XCTAssertGreaterThanOrEqual(note.bounds.height+2,needed,context+" privacy note clipped")
                     XCTAssertGreaterThanOrEqual(note.visibleRect.height+2,note.bounds.height,context+" privacy note not visible")
+                    let previewNoteFrame=reviewedNote.convert(reviewedNote.bounds,to:content)
+                    let previewNeeded=reviewedNote.cell?.cellSize(forBounds:NSRect(x:0,y:0,width:reviewedNote.bounds.width,height:1024)).height ?? 0
+                    XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(previewNoteFrame),context+" excerpt note outside viewport")
+                    XCTAssertGreaterThanOrEqual(reviewedNote.bounds.height+2,previewNeeded,context+" excerpt note clipped")
                     geometry.append(["language":language,"state":state.rawValue,"size":size,"content":rect(content.bounds),
                         "checkbox":rect(share.convert(share.bounds,to:content)),"checkboxNeededWidth":Double(share.intrinsicContentSize.width),
-                        "note":rect(noteFrame),"noteNeededHeight":Double(needed),"checkboxOff":share.state == .off])
+                        "note":rect(noteFrame),"noteNeededHeight":Double(needed),"checkboxOff":share.state == .off,
+                        "reviewedCheckbox":rect(reviewed.convert(reviewed.bounds,to:content)),"reviewedOff":reviewed.state == .off,
+                        "reviewedNote":rect(previewNoteFrame),"reviewedNoteNeededHeight":Double(previewNeeded)])
                     if let output {try MacTab5UIValidation.render(content,to:output.appendingPathComponent("antigravity-session-\(context).png"))}
                 }
             }

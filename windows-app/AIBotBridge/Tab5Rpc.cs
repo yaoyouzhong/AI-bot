@@ -59,7 +59,7 @@ internal sealed partial class Tab5Service
         internal readonly long Started=Environment.TickCount64;
         internal long Touched=Environment.TickCount64;
     }
-    internal async Task<(int Status,byte[]? Packet)> RpcAsync(string id,string nonce,string proof,byte[] packet,CancellationToken token,bool allowOta=true,string transport="USB")
+    internal async Task<(int Status,byte[]? Packet)> RpcAsync(string id,string nonce,string proof,byte[] packet,CancellationToken token,bool allowOta=true,string transport="USB",Action<Func<bool>>? reviewedDelivery=null)
     {
         var pair=_store.Current;
         if(pair is null||pair.DeviceId!=id)return RejectRpc("device identity rejected");
@@ -93,6 +93,8 @@ internal sealed partial class Tab5Service
                 else if(replay)result=(409,new{error="already_submitted"});
                 else if(!opened.Data.IsEmpty&&Text(root,"kind") is not ("image-chunk" or "benchmark" or "screen-preview")&&
                     !(Text(root,"kind")=="gallery"&&Text(root,"op")=="guideSummary"))result=(400,new{error="unexpected_binary_data"});
+                else if(Text(root,"kind")=="antigravity-read")
+                    return ReadReviewedAntigravity(root,pair,key,nonce,transport,reviewedDelivery,token);
                 else if(Text(root,"kind") is "ota" or "ota_probe")result=allowOta?RpcOta(root,transport,binaryReply,bulkReply):(409,new{error="firmware_requires_ota_transport"});
                 else if(Text(root,"kind")=="screen-preview")result=ScreenPreview.Receive(root,opened.Data.ToArray(),ScreenPreviewContext,id,transport);
                 else if(Text(root,"kind")=="image-chunk") {

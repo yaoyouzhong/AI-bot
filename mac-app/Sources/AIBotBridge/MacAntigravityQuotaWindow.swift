@@ -1,16 +1,16 @@
 import AppKit
 
 final class MacAntigravityQuotaWindow: NSWindowController {
-    private let store: MacDataStore, defaults: UserDefaults, refresh: () async -> Void
-    private let enabled = UiText.checkbox("antigravity_quota.enable")
+    private let store: MacDataStore, refresh: () async -> Void
+    private let collection: MacQuotaCollectionPolicy
     private let rows = MacSettingsTable(keys:["antigravity_quota.group_window","antigravity_quota.remaining","antigravity_quota.reset"],minimumHeight:144)
     private let status = MacBridgeSettingsStyle.note("")
     private lazy var refreshButton = MacSettingsButton(key:"antigravity_quota.refresh",role:.primary) { [weak self] in self?.requestRefresh() }
     private var timer: Timer?, busy=false
-    init(store:MacDataStore,defaults:UserDefaults = .standard,refresh:@escaping () async -> Void) {
-        self.store=store;self.defaults=defaults;self.refresh=refresh
+    init(store:MacDataStore,defaults:UserDefaults = .standard,collection:MacQuotaCollectionPolicy? = nil,refresh:@escaping () async -> Void) {
+        self.store=store;self.collection=collection ?? MacQuotaCollectionPolicy(defaults:defaults,devices:{[]});self.refresh=refresh
         super.init(window:MacBridgeSettingsStyle.window(UiText.text("antigravity_quota.title"),width:680,height:510,minimumHeight:420))
-        // Subscription source, opt-in and API-project note must remain visible
+        // Subscription source, collection status and API-project note must remain visible
         // at the actual 600×420 content minimum. Keep the table as the only
         // flexible/scrollable region; all five documented windows fit with
         // compact native rows. No fixed 220-point body inside a second scroll.
@@ -35,8 +35,6 @@ final class MacAntigravityQuotaWindow: NSWindowController {
         let heading=MacBridgeSettingsStyle.label(UiText.text("antigravity_quota.title"),size:23,weight:.semibold)
         add(heading,id:"heading")
         add(MacBridgeSettingsStyle.noteKey("antigravity_quota.scope"),id:"scope")
-        enabled.state=defaults.bool(forKey:MacAntigravityQuota.setting) ? .on:.off; enabled.target=self;enabled.action=#selector(toggle)
-        enabled.lineBreakMode = .byTruncatingTail;add(enabled,id:"enabled")
         rows.setContentHuggingPriority(.defaultLow,for:.vertical)
         rows.setContentCompressionResistancePriority(.defaultLow,for:.vertical)
         rows.table.rowHeight=22;rows.table.intercellSpacing=NSSize(width:3,height:2)
@@ -62,17 +60,16 @@ final class MacAntigravityQuotaWindow: NSWindowController {
     required init?(coder:NSCoder) { fatalError() }
     deinit { timer?.invalidate() }
     func open() { present();MacSettingsControls.open(self);timer?.invalidate();timer=Timer.scheduledTimer(withTimeInterval:1.5,repeats:true) { [weak self] t in guard let self,self.window?.isVisible == true else {t.invalidate();return};self.present() } }
-    @objc private func toggle() { defaults.set(enabled.state == .on,forKey:MacAntigravityQuota.setting);requestRefresh() }
     private func requestRefresh() {
-        guard !busy else { return };busy=true;present()
+        guard !busy,collection.mayCheckAuthorization("antigravity") else { return };busy=true;present()
         Task { [weak self] in guard let self else{return};await self.refresh();self.busy=false;self.present() }
     }
     private func present() {
-        let sample=enabled.state == .on ? store.snapshot().quotas?.antigravity:nil
-        refreshButton.isEnabled=enabled.state == .on && !busy;enabled.isEnabled = !busy
+        let sample=store.snapshot().quotas?.antigravity, selected=collection.selected("antigravity")
+        refreshButton.isEnabled=collection.mayCheckAuthorization("antigravity") && !busy
         rows.updateLiveRows(Self.formatRows(sample))
-        let key=busy ? "refreshing":enabled.state == .off ? "off":sample?.status ?? "waiting"
-        var text=UiText.get("antigravity_quota."+key)
+        let key=busy ? "refreshing":!selected ? "off":sample?.status ?? "waiting"
+        var text=UiText.get(collection.configuration("antigravity").key)+" · "+UiText.get("antigravity_quota."+key)
         if let stamp=sample?.updatedAt { let date=DateFormatter();date.dateFormat="yyyy-MM-dd HH:mm";text += " · "+UiText.format(sample?.stale == true ? "antigravity_quota.cached_at":"antigravity_quota.updated_at",date.string(from:stamp)) }
         UiText.raw(status,text)
     }

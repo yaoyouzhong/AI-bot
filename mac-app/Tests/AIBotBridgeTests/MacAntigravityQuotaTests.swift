@@ -38,22 +38,52 @@ final class MacAntigravityQuotaTests: XCTestCase {
         }}
         XCTAssertEqual(invoke(nil).status,"not_installed");XCTAssertEqual(calls,[["--version"]]);XCTAssertEqual(invoke("1.5.21").status,"unsupported_version");XCTAssertEqual(calls,[["--version"]]);XCTAssertEqual(invoke("1.5.22",usageCode:1).status,"unavailable");XCTAssertEqual(calls,[["--version"],["usage","--json"]]);XCTAssertNil(invoke("1.5.22").groups[2].windows[0].remainingCount);XCTAssertEqual(invoke("1.5.28").groups[2].windows[0].remainingCount,0)
     }
+    func testUnifiedAuthorizationGateNoLiveCLI() throws {
+        let suite="GoogleGate-"+UUID().uuidString,prefs=UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        var device=MacRegisteredDevice(kind:"tab5",name:"Fixture",providers:[],quotaProviderOverrides:[:])
+        let policy=MacQuotaCollectionPolicy(defaults:prefs,devices:{ [device] })
+        var calls:[[String]]=[]
+        func invocation(_ version:String,_ status:Int32) -> AntigravityQuotaSnapshot? {
+            calls=[]
+            return MacAntigravityQuota.readAuthorized(policy:policy) { args in
+                calls.append(args)
+                if args==["--version"] { return .init(exitCode:0,output:Data(version.utf8)) }
+                if args==["login","--status"] { return .init(exitCode:status,output:Data("ignored identity fixture".utf8)) }
+                return .init(exitCode:0,output:Data(fixture.utf8))
+            }
+        }
+        XCTAssertNil(invocation("1.5.28",1)); XCTAssertEqual(calls,[["--version"],["login","--status"]]);XCTAssertEqual(policy.configuration("antigravity"),.notConfigured)
+        XCTAssertNil(invocation("1.5.28",2)); XCTAssertEqual(policy.configuration("antigravity"),.unconfirmed)
+        XCTAssertEqual(invocation("1.5.28",0)?.status,"ok");XCTAssertEqual(calls,[["--version"],["login","--status"],["usage","--json"]]);XCTAssertEqual(policy.configuration("antigravity"),.configured)
+        device.quotaProviderOverrides=["antigravity":false]
+        XCTAssertNil(invocation("1.5.28",0)); XCTAssertTrue(calls.isEmpty)
+        device.quotaProviderOverrides=["antigravity":true]
+        XCTAssertEqual(invocation("1.5.22",0)?.status,"unsupported_version");XCTAssertEqual(calls,[["--version"]]);XCTAssertEqual(policy.configuration("antigravity"),.unconfirmed)
+        prefs.set(true,forKey:"antigravity_quota_enabled")
+        XCTAssertEqual(invocation("1.5.22",0)?.status,"ok");XCTAssertEqual(calls,[["--version"],["usage","--json"]]);XCTAssertEqual(policy.configuration("antigravity"),.unconfirmed)
+        XCTAssertEqual(invocation("1.5.28",1)?.status,"unavailable");XCTAssertEqual(calls,[["--version"],["login","--status"]])
+    }
     func testOptOutAndLegacyCodexClaudeRemainIndependent() {
         let suite="GoogleQuotaTest-"+UUID().uuidString,defaults=UserDefaults(suiteName:suite)!;defer{defaults.removePersistentDomain(forName:suite)}
         let store=MacDataStore(defaults:defaults),now=Date();let claude=ProviderQuotaSnapshot(provider:"claude",plan:"test",primaryPercent:22,primaryResetsAt:nil,weeklyPercent:48,weeklyResetsAt:nil,resetCreditsAvailable:nil,resetCreditExpiresAt:[],updatedAt:now,stale:false)
-        store.mergeQuotas(claude:claude,codex:nil);store.mergeAntigravityQuota(MacAntigravityQuota.parse(Data(fixture.utf8)));XCTAssertEqual(store.snapshot().quotas?.claude,claude);XCTAssertNotNil(store.snapshot().quotas?.antigravity);store.mergeAntigravityQuota(nil);XCTAssertEqual(store.snapshot().quotas?.claude,claude);XCTAssertNil(store.snapshot().quotas?.antigravity)
+        store.mergeQuotas(claude:claude,codex:nil);store.mergeAntigravityQuota(MacAntigravityQuota.parse(Data(fixture.utf8)));XCTAssertEqual(store.snapshot().quotas?.claude,claude);XCTAssertNotNil(store.snapshot().quotas?.antigravity);let retained=store.snapshot().quotas?.antigravity;store.markAntigravityQuotaPaused();XCTAssertEqual(store.snapshot().quotas?.claude,claude);XCTAssertEqual(store.snapshot().quotas?.antigravity?.groups,retained?.groups);XCTAssertEqual(store.snapshot().quotas?.antigravity?.updatedAt,retained?.updatedAt);XCTAssertEqual(store.snapshot().quotas?.antigravity?.stale,true)
     }
     @MainActor func testTAB5OverviewDataHintAndProjection() throws {
         _ = NSApplication.shared
         let originalLanguage=UiText.language
         let directory=FileManager.default.temporaryDirectory.appendingPathComponent("GoogleOverview-"+UUID().uuidString)
-        defer {UiText.apply(originalLanguage);try? FileManager.default.removeItem(at:directory)}
-        let registry=MacDeviceRegistry(directory:directory)
+        let suite="GoogleOverview-"+UUID().uuidString, prefs=UserDefaults(suiteName:suite)!
+        defer {UiText.apply(originalLanguage);prefs.removePersistentDomain(forName:suite);try? FileManager.default.removeItem(at:directory)}
+        let registry=MacDeviceRegistry(directory:directory,defaults:prefs)
         let deviceId="001122334455"
         try registry.migrate(tab5:deviceId)
         let originalDevices=try registry.file.read()
         var tab5=try XCTUnwrap(registry.device("tab5"))
-        XCTAssertEqual(tab5.providers,["deepseek","zhipu"])
+        XCTAssertEqual(tab5.providers,[])
+        XCTAssertEqual(tab5.quotaProviderOverrides,[:])
+        registry.quotaCollection.observeLocalAuthorization("codex",true)
+        registry.quotaCollection.observeLocalAuthorization("antigravity",true)
         XCTAssertEqual(tab5.sources,MacDeviceRegistry.sources.map(\.0))
         XCTAssertFalse(MacDeviceRegistry.providers.map(\.0).contains("antigravity"),"Google is not a domestic polling source")
         // No host-side overview model bitmask exists: the existing page
@@ -89,8 +119,12 @@ final class MacAntigravityQuotaTests: XCTestCase {
         let details=try XCTUnwrap(data["quotaDetails"] as? [[String:Any]])
         XCTAssertEqual(details.compactMap{$0["id"] as? String},["claude","codex","alibaba","kimi","minimax","deepseek","zhipu","stepfun","baidu","xiaomi","volcengine"])
         XCTAssertEqual(try registry.file.read(),originalDevices,"publication does not migrate or write preferences")
-        // Domestic choices must not gate Google's separately opt-in value.
-        tab5.providers=[];try registry.update(tab5)
+        // Provider choice is per device, while another selected device keeps
+        // the host union active. Unchecking never replaces cached data.
+        tab5.quotaProviderOverrides=["antigravity":false];try registry.update(tab5)
+        XCTAssertNil((try packet(google)["quotas"] as? [String:Any])?["antigravity"])
+        XCTAssertTrue(registry.quotaCollection.selected("antigravity"),"other automatic configured device still selects")
+        tab5.quotaProviderOverrides=["antigravity":true];try registry.update(tab5)
         XCTAssertEqual(((try packet(google)["quotas"] as? [String:Any])?["antigravity"] as? [String:Any])?["status"] as? String,"ok")
         // The generic Model quota source and opt-out continue to gate export.
         XCTAssertNil((try packet(nil)["quotas"] as? [String:Any])?["antigravity"])
@@ -101,6 +135,37 @@ final class MacAntigravityQuotaTests: XCTestCase {
         // reachable and is not a TAB5 overview setting.
         XCTAssertTrue(MacDisplayPolicy.modes.contains("antigravity"))
         XCTAssertEqual(MacDisplayPolicy(selectedMode:"antigravity",cycleEnabled:false,intervalSeconds:15,pages:["codex","antigravity"]).resolve(snapshot(google)),"antigravity")
+        var esp=try XCTUnwrap(registry.device("esp8266"))
+        esp.quotaProviderOverrides=["antigravity":true];try registry.update(esp)
+        let display=MacDisplayPolicy(selectedMode:"antigravity",cycleEnabled:true,intervalSeconds:15,pages:["codex","antigravity"])
+        func espWires(_ sample:AntigravityQuotaSnapshot?) throws -> [[String:Any]] {
+            var source=snapshot(sample);source.displayPolicy=display
+            let filtered=registry.filter(source,kind:"esp8266")
+            XCTAssertEqual(filtered.displayPolicy?.pages,display.pages)
+            XCTAssertEqual(filtered.displayPolicy?.selectedMode,"antigravity")
+            let encoder=JSONEncoder();encoder.dateEncodingStrategy = .iso8601
+            let lan=try XCTUnwrap(JSONSerialization.jsonObject(with:encoder.encode(filtered)) as? [String:Any])
+            let bytes=try XCTUnwrap(SerialBridge.statusFrame(filtered))
+            XCTAssertLessThanOrEqual(bytes.count,6144)
+            let frame=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(bytes.dropFirst(7).dropLast())) as? [String:Any])
+            let usb=try XCTUnwrap(frame["data"] as? [String:Any])
+            return [lan,usb]
+        }
+        for wire in try espWires(google) {
+            let observation=try XCTUnwrap((wire["quotas"] as? [String:Any])?["antigravity"] as? [String:Any])
+            XCTAssertEqual(observation["source"] as? String,"agy_usage")
+            XCTAssertEqual(observation["status"] as? String,"ok")
+            XCTAssertEqual(observation["stale"] as? Bool,false)
+            let groups=try XCTUnwrap(observation["groups"] as? [[String:Any]])
+            let model=try XCTUnwrap(groups.first{$0["id"] as? String=="gemini"})
+            let windows=try XCTUnwrap(model["windows"] as? [[String:Any]])
+            XCTAssertEqual(windows.first{$0["durationSeconds"] as? Int==18000}?["remainingPercent"] as? Double,37.5)
+            XCTAssertEqual(windows.first{$0["durationSeconds"] as? Int==604800}?["remainingPercent"] as? Double,0)
+        }
+        for wire in try espWires(nil) { XCTAssertNil((wire["quotas"] as? [String:Any])?["antigravity"],"old/missing observation stays unknown") }
+        esp.quotaProviderOverrides=["antigravity":false];try registry.update(esp)
+        for wire in try espWires(google) { XCTAssertNil((wire["quotas"] as? [String:Any])?["antigravity"],"unchecked excludes wire even when selected for rotation") }
+        XCTAssertFalse(registry.quotaCollection.selected("antigravity"),"TAB5 quotas source off + ESP provider off stops host union")
         let (editor,content)=MacTab5SettingsForm.fixture()
         let window=try XCTUnwrap(content.window)
         defer {window.close();withExtendedLifetime(editor){}}
@@ -195,7 +260,8 @@ final class MacAntigravityQuotaTests: XCTestCase {
                     if id=="api-note" {XCTAssertEqual(field.stringValue,UiText.get("antigravity_quota.api_note"))}
                     labels.append(["id":id,"frame":rect(local),"neededHeight":Double(needed)])
                 }
-                for id in ["enabled","studio","refresh"] {
+                XCTAssertFalse(descendants(content).contains{$0.identifier?.rawValue == "antigravity-quota-enabled"},context+" no separate Google collection switch")
+                for id in ["studio","refresh"] {
                     let button=try XCTUnwrap(try view(id) as? NSButton)
                     XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(button.convert(button.bounds,to:content)),context+" button outside viewport: "+id)
                     XCTAssertGreaterThanOrEqual(button.bounds.width+2,button.intrinsicContentSize.width,context+" button clipped: "+id)

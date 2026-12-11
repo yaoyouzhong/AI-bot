@@ -71,6 +71,7 @@ internal static class AntigravityTab5SessionSelfTest
         Check(service.CurrentFrame is null,"old registered target cached frame still readable");service.RefreshPublication();Check(!Data(service.CurrentFrame!).ContainsKey("antigravitySession"),"replacement registration inherited consent");
         Check(service.ShareAntigravity(owner,AntigravitySessionState.Connected,true),"re-opt-in before timeout");service.RefreshPublication();clock+=AntigravityTab5SessionShare.FreshMilliseconds;
         Check(service.CurrentFrame is null,"stale connected status served");service.RefreshPublication();Check(!Data(service.CurrentFrame!).ContainsKey("antigravitySession"),"stale state revived on refresh");
+        AntigravityTab5ReviewedRpcSelfTest.Run();
         Console.WriteLine("ANTIGRAVITY_TAB5_SESSION_SELF_TEST_OK default-off, owner, pair, registration, activity, stale, exact summary, authenticated Wi-Fi, USB/BLE publication, delta/recovery, no public/ESP projections; no CLI or model call");
     }
 }

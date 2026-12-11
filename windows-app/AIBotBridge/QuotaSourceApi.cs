@@ -13,9 +13,9 @@ internal static class QuotaSourceApi
     private static readonly HttpClient Client=new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(20)};
     private static readonly HttpClient XiaomiClient = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = TimeSpan.FromSeconds(20) };
-    internal static async Task<DomesticProviderQuotaSnapshot> FetchAsync(string provider,string credential,HttpClient? client=null)
+    internal static async Task<DomesticProviderQuotaSnapshot> FetchAsync(string provider,string credential,HttpClient? client=null,CancellationToken cancellationToken=default)
     {
-        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);timeout.CancelAfter(TimeSpan.FromSeconds(20));
         using var request=CreateRequest(provider,credential,DateTimeOffset.UtcNow,Guid.NewGuid().ToString("N"));
         using var response=await (client ?? (provider == "xiaomi" ? XiaomiClient : Client))
             .SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token);

@@ -8,6 +8,8 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if(args is ["--self-test-quota-provider-selection"]){AppPaths.BeginPublicSelfTest();QuotaProviderSelectionSelfTest.Run();return;}
+        if(args is ["--self-test-quota-provider-selection-ui",var quotaSelectionUi]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();QuotaProviderSelectionSelfTest.Preview(quotaSelectionUi);return;}
         if(args is ["--self-test-antigravity-quota"]){AppPaths.BeginPublicSelfTest();AntigravityQuotaSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args is ["--self-test-antigravity-overview-ui",var overviewUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();Tab5OverviewHintUiSelfTest.Run(overviewUiOutput);return;}
         if(args is ["--self-test-antigravity-quota-ui",var googleUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityQuotaUiSelfTest.Preview(googleUiOutput);return;}
@@ -216,6 +218,7 @@ internal static class Program
                 days=QuotaHistory.Daily(rows,today,7,QuotaHistory.StatisticsZone)},JsonDefaults.Options));
             return;
         }
+        if(args.Length==2&&args[0]=="--self-test-model-account-provider-status-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();MigratedDomestic.DomesticQuotaAuthForm.ProviderConfigurationUiSelfTest(Path.GetFullPath(args[1]));return;}
         if(args.Length==2&&args[0]=="--self-test-model-account-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();MigratedDomestic.DomesticQuotaAuthForm.AlignmentUiSelfTest(Path.GetFullPath(args[1]));return;}
         if(args.Length==2&&args[0]=="--self-test-coding-plan-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();MigratedDomestic.DomesticQuotaAuthForm.CodingPlanPreview(Path.GetFullPath(args[1]));return;}
         if(args is ["--self-test-coding-plan-dom"]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();CodingPlanDomSelfTest.Run();return;}

@@ -170,7 +170,12 @@ internal sealed record StatusSnapshot(
     DisplayPolicy? DisplayPolicy = null,
     DomesticActivitySnapshot? DomesticActivity = null,
     string? FollowApp = null,
-    RuntimeHealthSnapshot? RuntimeHealth = null);
+    RuntimeHealthSnapshot? RuntimeHealth = null)
+{
+    // Local transport projection only; never expose the device's settings.
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal IReadOnlySet<string>? QuotaProviderSelection {get;init;}
+}
 
 internal static class JsonDefaults
 {

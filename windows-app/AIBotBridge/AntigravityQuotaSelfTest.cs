@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AIBotBridge.MigratedDomestic;
 
 namespace AIBotBridge;
 
@@ -49,6 +50,26 @@ internal static class AntigravityQuotaSelfTest
         Check((await Invoke("1.5.22",1)).Status=="unavailable"&&commands.SequenceEqual(["--version","usage --json"]),"Signed-out/API-key CLI failure not handled");
         Check((await Invoke("1.5.22")).Groups[2].Windows[0].RemainingCount is null,"Old CLI zero unsafe");
         Check((await Invoke("1.5.28")).Groups[2].Windows[0].RemainingCount==0,"New CLI count not accepted");
+        async Task<ProviderConfigurationStatus> Probe(string? version,int? loginExit){
+            commands.Clear();return await AntigravityQuota.ProbeConfigurationAsync((args,_)=>{
+                commands.Add(string.Join(' ',args));
+                return Task.FromResult<AntigravityQuota.CliResult?>(args[0]=="--version"?version is null?null:new(0,version):loginExit is int code?new(code,"synthetic status output ignored"):null);
+            },CancellationToken.None);
+        }
+        Check(await Probe(null,0)==ProviderConfigurationStatus.NotConfigured&&commands.SequenceEqual(["--version"]),"Missing CLI login probe");
+        Check(await Probe("1.5.27",0)==ProviderConfigurationStatus.Unconfirmed&&commands.SequenceEqual(["--version"]),"Old CLI must not call unsupported login status");
+        Check(await Probe("1.5.28",0)==ProviderConfigurationStatus.Configured&&commands.SequenceEqual(["--version","login --status"]),"Official login status accepted without invoking usage");
+        Check(await Probe("1.5.28",1)==ProviderConfigurationStatus.NotConfigured,"Signed-out CLI cannot be configured");
+        Check(await Probe("1.5.28",2)==ProviderConfigurationStatus.Unconfirmed&&await Probe("1.5.28",null)==ProviderConfigurationStatus.Unconfirmed,"Unknown login status inferred as configured");
+        async Task<(AntigravityQuotaSnapshot Quota,ProviderConfigurationStatus Configuration)> Selected(string version,int loginExit,bool legacy){
+            commands.Clear();return await AntigravityQuota.ReadSelectedAsync((args,_)=>{
+                commands.Add(string.Join(' ',args));return Task.FromResult<AntigravityQuota.CliResult?>(args[0]=="--version"?new(0,version):args[0]=="login"?new(loginExit,"ignored"):new(0,Sample));
+            },legacy,CancellationToken.None);
+        }
+        Check((await Selected("1.5.28",1,false)).Configuration==ProviderConfigurationStatus.NotConfigured&&commands.SequenceEqual(["--version","login --status"]),"Signed-out CLI attempted usage");
+        Check((await Selected("1.5.28",0,false)).Quota.Status=="ok"&&commands.SequenceEqual(["--version","login --status","usage --json"]),"Configured CLI did not collect");
+        Check((await Selected("1.5.27",0,false)).Configuration==ProviderConfigurationStatus.Unconfirmed&&commands.SequenceEqual(["--version"]),"Unconfirmed older CLI attempted new usage");
+        Check((await Selected("1.5.27",0,true)).Quota.Status=="ok"&&commands.SequenceEqual(["--version","usage --json"]),"Old explicit Google opt-in lost or badge fabricated");
         Console.WriteLine("ANTIGRAVITY_QUOTA_SELF_TEST_OK synthetic: grouped percent/count, zero/unknown, disabled, reset, stale, version, sign-in failure, data minimization; no CLI/network");
     }
 }

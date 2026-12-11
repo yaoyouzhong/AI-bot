@@ -4,9 +4,14 @@ TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5`
 
 ## 0.2.330-ui - 2026-12-11
 
-Development candidate 330-R1, not yet released.
+Development candidate 330-R3; device acceptance pending.
 
-- Model quota detail picker adds a bilingual Antigravity subscription group view. The overview model selector shows Codex, Claude and Gemini in the first row, with independent 5h and weekly bars for Claude (used) and Gemini (remaining) in the overview. Overview card titles use the same service brands, including Gemini (also cached), GLM, Qianfan and MiMo. Other providers keep their relative order; provider indices, mode defaults and automatic priority are unchanged; API-key project quota remains separate. Native hardware acceptance pending. Add the third logo-only Gemini session switch with read-only connection status and the official mark as an attributed compatibility identifier.
+**Overview and quota**
+- Keep Codex, Claude and Gemini at the top of model selection and automatic eligible overview priority. Preserve manual selections, provider IDs and the three-card maximum. Use the existing meaningful 5H and Weekly values, visible time markers and divisions, and consistent card spacing; unknown or disconnected values do not become zero.
+- Add the Antigravity subscription group quota details, separate from API-key project quotas.
+
+**Conversations**
+- Switch using the three brand icons. Open a locally selected and reviewed Gemini conversation, view approved text in the existing full-width conversation reader layout with previous/next turn, paging and return. Read-only, paired direct Wi-Fi; no device sending or permission operations. The attributed Gemini mark identifies compatibility without endorsement.
 
 ## 0.2.329-ui - 2026-12-10
 

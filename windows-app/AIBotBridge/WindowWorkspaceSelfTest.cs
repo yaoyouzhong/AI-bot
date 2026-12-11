@@ -35,7 +35,7 @@ internal static class WindowWorkspaceSelfTest
             UnsavedChanges.TrackKnown(data);var saved=workspace.ShowAsync("device:esp:data",data,owner);Application.DoEvents();
             var toggle=data.Controls.Find("provider-deepseek",true).OfType<CheckBox>().Single();toggle.Checked=!toggle.Checked;bool expected=toggle.Checked;
             ((Button)data.Controls.Find("save-data",true).Single()).PerformClick();Application.DoEvents();
-            Check(saved.IsCompletedSuccessfully&&saved.Result==DialogResult.OK&&store.Snapshot.Devices.Single(d=>d.Id==esp.Id).Providers.Contains("deepseek")==expected,"Modeless data save failed or targeted wrong device");
+            Check(saved.IsCompletedSuccessfully&&saved.Result==DialogResult.OK&&store.Snapshot.Devices.Single(d=>d.Id==esp.Id).QuotaProviderOverrides?.GetValueOrDefault("deepseek")==expected,"Modeless data save failed or targeted wrong device");
             discard=true;owner.Close();Check(owner.IsDisposed,"Owner could not close after children finished");
         } finally {UnsavedChanges.Confirm=confirm;}
         Console.WriteLine("WINDOW_WORKSPACE_OK modeless owner enabled, same-key reuse, immutable target, save result, unsaved close veto, busy-close protection, owner cleanup; synthetic only");

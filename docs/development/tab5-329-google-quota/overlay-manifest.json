@@ -8,18 +8,18 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
+    "sha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
         "path": "firmware/main/ui.c",
         "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-        "afterSha256": "1daaaffe262adaae06db26ffa26f37ea353328ca19a5564c3ebd33880b37304f"
+        "afterSha256": "3538157c0a062d513b3004a361c3e0d497002336a4ca05e0e081d2dc386747bb"
       },
       {
         "path": "firmware/main/ui_dashboard.h",
         "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-        "afterSha256": "0d6c80f4419c40a165e46b49f77953b820a8092f5d8a09e95b7d44fa892f3a89"
+        "afterSha256": "caa1ab44d78fbcf7b8b525e63c8e1030c31d2a4c913beec214e6411832e29c08"
       },
       {
         "path": "firmware/main/ui_google_quota.h",
@@ -34,12 +34,12 @@
       {
         "path": "tests/ui-preview/preview.c",
         "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
-        "afterSha256": "114e3423b683e00d82a4bd70083be1a6a03b8520bb8e244bbd074b94f2253da6"
+        "afterSha256": "8409dd4955c89954eb4623bc2b7f9ca72c4dcd70d5ba0c9485c98c877bf811ff"
       },
       {
         "path": "tests/ui-preview/google_quota_test.h",
         "beforeSha256": null,
-        "afterSha256": "d947ab36fa6d5bb51885ebe734a17f230f15163ff65cf890d45da2c603c7f738"
+        "afterSha256": "724a77a69039cf8c6b4e2ad28153fadb2f0ae70960f9c11abdd978263ec761b6"
       },
       {
         "path": "tests/ui-preview/saver_prefs_test.c",
@@ -59,17 +59,17 @@
       {
         "path": "firmware/main/ui_gemini_session.h",
         "beforeSha256": null,
-        "afterSha256": "057fcb977800451680fb497113fa81844244ac30f5f9c92db80e1240c1460743"
+        "afterSha256": "7da74940e37324d69b23ff4337e0e47d24b5c91f6ae06636c1c3ef803e0a7627"
       },
       {
         "path": "tests/ui-preview/gemini_session_test.h",
         "beforeSha256": null,
-        "afterSha256": "a86cfa5f92a7b487d0a28cb242a1172929500b3c0a80157d9045bff9c838ebe0"
+        "afterSha256": "e3638694649f3c4cae0e03cf06f49dabf309a2f418e181b1d1758c012bb8e7d3"
       },
       {
         "path": "tests/ui-preview/workspace_brand_tabs_test.h",
         "beforeSha256": "e8ebc3dfef8be932759d0e7e6040f68b791834db70d5ff293d6102d501f0ebe0",
-        "afterSha256": "1441dd8e129971b9429fa35d6eb88506096296b705fa29427e76f62694041e7a"
+        "afterSha256": "eefbbd16705887c61e58cbc43b0a38ae2adc90cbe820963b6bd2cdb67b8f3f90"
       },
       {
         "path": "firmware/assets/brands/README.md",
@@ -107,9 +107,44 @@
         "afterSha256": "fc8d08640058a15ffc1aa352e33b59cd44b85f92cdee709f069bf5d284e11406"
       },
       {
-        "path": "firmware/main/build_revision.h",
-        "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
-        "afterSha256": "a87da3b66c5b5c5edbd9d368fbd289aeeaf20b85a8614c9f5ee66f3e7db61db6"
+        "path": "firmware/main/CMakeLists.txt",
+        "beforeSha256": "d0ddfc29188139f64db8d584463a6b014671e187d201f7b68af813563f9a1b79",
+        "afterSha256": "651771a694dae5ce66c8f949a62b8b8551e84bb3d5df94b0764a970e9e775f2f"
+      },
+      {
+        "path": "firmware/main/gemini_review_remote.c",
+        "beforeSha256": null,
+        "afterSha256": "3dc3f5b038342f5ec14757c910a4bb5eef96e512c3cf910140be5101d598a42c"
+      },
+      {
+        "path": "firmware/main/gemini_review_remote.h",
+        "beforeSha256": null,
+        "afterSha256": "4add5e7bf9058364e7c24b41a23173d72bfe26a5b06ab76a08aacbe3c92d2036"
+      },
+      {
+        "path": "firmware/main/gemini_reviewed_share.h",
+        "beforeSha256": null,
+        "afterSha256": "6c3b7d36c7eeff2255168e2a6c905656379231e82928d1175a96cdbda88aca12"
+      },
+      {
+        "path": "firmware/main/rpc_link.c",
+        "beforeSha256": "25aa406287853761e824e601bfdb98a8e1d3c64281b103a4cc26c7daf6ad8dca",
+        "afterSha256": "3b80faa45c6a139a0e86b4c67af6932b5ad6d8a9a0aa6de2d3e9f5f725768b26"
+      },
+      {
+        "path": "tests/ui-preview/gemini_review_remote_preview.h",
+        "beforeSha256": null,
+        "afterSha256": "be928491685cdab86b3390808a5ea3a0664357f2bfb7be23ead131f1f68545bc"
+      },
+      {
+        "path": "tests/ui-preview/gemini_reviewed_ui_test.h",
+        "beforeSha256": null,
+        "afterSha256": "97565d32a482c4879d9994614c97ab8f54c1cb558e7bc63b563b64fac621a5d7"
+      },
+      {
+        "path": "tests/ui-preview/gemini_review_v2_core_test.c",
+        "beforeSha256": null,
+        "afterSha256": "b07f30dcc8bf0f13bf907f14a29346e6caee500d260cbe1d118f237d950e1982"
       }
     ]
   },
@@ -126,9 +161,14 @@
   },
   "target": {
     "publicVersion": "0.2.330-ui",
-    "internalRevision": "R2",
+    "internalRevision": "R3",
     "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
-    "previousCandidateCommit": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
-    "validatedR2FunctionalPatchSha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8"
+    "previousCandidateCommit": "d71c2876d48cc20ac9acef09e12ea3efd8399c39",
+    "priorR2OverlaySha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
+    "phase1SourcePatchSha256": "2655c063e1c8fb6e1c26c65747881998535c945f72bfa82a89f068d3ef0eb255",
+    "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
+    "revisionDeltaSha256": "f85e97a8d0992884ad502a66aa4e99d7d19f44642585d635f1b9e874a8527c55",
+    "revisionSourceSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
+    "revisionSourceNote": "R3 marker matches the archived 329-R3 byte string; PROJECT_VER is independently changed to 0.2.330-ui. Relative to the tested 330-R2 phase1 source, only this revision marker differs."
   }
 }

@@ -12,7 +12,7 @@ internal sealed class BridgeSettings
         "screensaver_previous_mode", "screensaver_timeout_minutes", "serial_port",
         "kimi_usage_port", "mimo_quota_source", "stock_symbols", "weather_animation", "weather_auto_location", "weather_city",
         "weather_latitude", "weather_longitude", "weather_provider", "weather_location_prompted_for",
-        "voice_permission_startup_deferred_for", "ui_language", AntigravityQuota.Setting
+        "voice_permission_startup_deferred_for", "ui_language", AntigravityQuota.Setting, "quota_web_authorized_sources"
     };
 
     static BridgeSettings() {

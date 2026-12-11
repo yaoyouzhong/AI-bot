@@ -10,12 +10,12 @@ internal static class AdditionalQuotaApi
 {
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) };
     internal sealed record BaiduCredentials(string AccessKey, string SecretKey, string PackageId);
-    internal static async Task<DomesticProviderQuotaSnapshot> FetchAsync(string provider, string credential, HttpClient? client = null)
+    internal static async Task<DomesticProviderQuotaSnapshot> FetchAsync(string provider, string credential, HttpClient? client = null,CancellationToken cancellationToken=default)
     {
         using var request = CreateRequest(provider, credential, DateTimeOffset.UtcNow);
-        using var response = await (client ?? Client).SendAsync(request);
+        using var response = await (client ?? Client).SendAsync(request,cancellationToken);
         if (!response.IsSuccessStatusCode) throw new HttpRequestException("Quota request failed.", null, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         return Parse(provider, json.RootElement, provider == "baidu" ? JsonSerializer.Deserialize<BaiduCredentials>(credential)!.PackageId : null);
     }
     internal static HttpRequestMessage CreateRequest(string provider, string credential, DateTimeOffset now)

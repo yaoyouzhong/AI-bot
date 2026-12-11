@@ -277,6 +277,43 @@ Gemini 正在处理、已完成任务或已访问既有 App/IDE 会话；不从�
 不新增 RPC、远程发送、自动许可/执行，旧 Codex/Claude 草稿、读取、发送和语音
 路由不变。小屏和通用状态接口无新字段；真实客户端账号和真机验收另行进行。
 
+### 330-R3: reviewed Gemini history (read-only phase one)
+
+The status-only subsection above describes the earlier R9/R2 contract. In
+330-R3 / bridge 0.6.48, the same optional status object and paired link
+remain compatible; a separate bounded, read-only version-2 history view is
+available **only over the existing authenticated direct Wi-Fi pair**.
+The desktop user selects an official CLI/ACP workspace and individual
+sessions, reviews ordinary text locally, then explicitly shares immutable
+snapshots with that current recipient. No generic status field, raw ACP ID,
+workspace path, secret, automatic history fetch, prompt, sending, tool action
+or approval is exposed. Existing App/IDE conversations are not supported.
+
+The reviewed-read channel supports list, history and content-free lease
+only. It correlates a current grant, opaque session/snapshot identity,
+logical turn and page; pages are bounded to 4096 decoded bytes and no more
+than four text fragments of 768 UTF-8 bytes each. An authorized grant can
+contain up to four reviewed sessions. The device can move between retained
+turns and separately paginate a long turn, without triggering an ACP request.
+The visible pane renews an authorization-only lease about every two seconds;
+connection change, revocation, expiry (six seconds), wrong binding or
+leaving the pane clears the view. The desktop rechecks the current local
+owner, device registration, pair, grant and recipient before delivering
+data. No fallback to an unpaired, USB/BLE, public or legacy history channel.
+An older host/firmware shows unavailable rather than inventing content.
+
+中文：此段补充早期仅连接状态的契约。330-R3/桥接 0.6.48 支持本机用户明确
+选择、逐项审核并共享的 CLI/ACP 普通文本快照，只在当前已配对加密直连 Wi-Fi
+下通过独立 v2 只读列表、历史及无内容授权续期读取。最多四个会话；每页解码
+上限 4096 字节，最多四段每段不超过 768 UTF-8 字节。逐轮浏览与轮内分页分离；
+撤销、连接变化、授权过期、离开页面均清理显示。没有后台同步、远程输入、发送、
+工具执行、权限处理或既有 App/IDE 私密会话接入。原 Codex/Claude 路由不变。
+ESP8266 继续仅收兼容的额度值，不收会话内容。
+
+额度采集按启用设备的已选模型取联合需求，并按设备自身选择过滤；保留明确旧选择，
+无设备时采用电脑当前配置默认，真实 0、未知、停用和缓存不混同。Google 订阅与
+API Key 项目用量分离。
+
 Domestic providers add optional `planPercent` (used percentage of the whole plan)
 and `planResetsAt` (ISO 8601 timestamp). These are independent of `primaryPercent`
 (5H) and `weeklyPercent` (WK). The legacy-cache adapter must not fill WK from PLAN.

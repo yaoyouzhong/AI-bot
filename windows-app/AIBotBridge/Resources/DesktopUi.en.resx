@@ -266,11 +266,26 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="accounts.plan_used">
     <value>Plan used {0}%</value>
   </data>
+  <data xml:space="preserve" name="accounts.provider_configured">
+    <value>Configured</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_configured_note">
+    <value>Local configuration is saved; current sign-in and subscription quota are not guaranteed.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_configured_unavailable">
+    <value>Configured · unavailable</value>
+  </data>
   <data xml:space="preserve" name="accounts.provider_entry">
     <value>Sign-in is available for {0}. This version does not read its quota numbers.</value>
   </data>
   <data xml:space="preserve" name="accounts.provider_login">
     <value>Sign in to {0}. Verified usage percentages are cached automatically.</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_not_configured">
+    <value>Not configured</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_unconfirmed">
+    <value>Unconfirmed</value>
   </data>
   <data xml:space="preserve" name="accounts.providers">
     <value>Model providers</value>
@@ -623,8 +638,17 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>Workday dates need an update. Reminders are paused.</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.assistant">
+    <value>Assistant</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.browse">
     <value>Browse…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.browse_confirm">
+    <value>List up to four pages of saved CLI sessions in the selected local workspace. No history or messages are requested. Continue?</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.browse_saved">
+    <value>Choose saved CLI sessions…</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.confirm">
     <value>Confirm</value>
@@ -659,14 +683,59 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="antigravity.session.guide_failed">
     <value>Could not open the guide. Visit antigravity.google/docs/cli/acp/ in your browser.</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.history_filtered">
+    <value>Some nonordinary or potentially sensitive content is omitted</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.history_truncated">
+    <value>History exceeds safe limits; some messages are omitted</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.list_empty">
+    <value>No matching CLI sessions</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.list_partial">
+    <value>Some results are omitted due to scope or safe limits</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.load_confirm">
+    <value>Load up to four selected CLI/ACP conversations for local read-only history review. No messages or approvals. Continue?</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_history">
+    <value>Review session histories…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_note">
+    <value>Review eligible ordinary-text history within safe limits. Approve each session individually; do not share credentials or private information.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_skip">
+    <value>Skip this session</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_title">
+    <value>Local history preview</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.reviewed_empty">
+    <value>No eligible plain-text messages</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.scope">
-    <value>Create a new local CLI/ACP session and check connectivity only. Existing App/IDE sessions, history, sending and actions are not supported. Interact manually in the official client.</value>
+    <value>Connect local CLI/ACP (1.5.28+) and preview selected CLI history read-only. Existing App/IDE sessions are unverified. Send and act manually in the official client.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.select_saved_title">
+    <value>Choose local sessions (up to 4)</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed">
+    <value>Share reviewed sessions…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_confirm">
+    <value>Share only these individually reviewed session histories with the currently paired TAB5, read-only?</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_note">
+    <value>Only an online paired TAB5 may read approved sessions over Wi-Fi. Turning off sharing, changing selection, disconnecting or expiry revokes access.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_unavailable">
+    <value>The paired TAB5 must be online with authenticated Wi-Fi. This feature does not yet support USB or Bluetooth.</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.share_tab5_status">
     <value>Share connection status with paired TAB5</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.share_tab5_status_note">
-    <value>Share only this locally created ACP session’s connection state, never its contents or actions. Stops when closing, changing session, or pairing.</value>
+    <value>Share only the current local ACP connection state, without conversation contents or actions. Stops on closing, changing selection, or pairing.</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.start">
     <value>Create ACP session</value>
@@ -686,6 +755,9 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="antigravity.session.state.incompatible">
     <value>Incompatible ACP interface</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.state.loading">
+    <value>Loading selected session…</value>
+  </data>
   <data xml:space="preserve" name="antigravity.session.state.loginrequired">
     <value>Sign in to the official CLI first</value>
   </data>
@@ -700,6 +772,12 @@ This build protects local desktop permissions and Keychain credentials. Features
   </data>
   <data xml:space="preserve" name="antigravity.session.title">
     <value>Antigravity session…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.untitled">
+    <value>Untitled session</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.user">
+    <value>User</value>
   </data>
   <data xml:space="preserve" name="antigravity.session.workspace">
     <value>Local workspace (user-selected)</value>
@@ -735,7 +813,7 @@ This build protects local desktop permissions and Keychain credentials. Features
     <value>Antigravity CLI was not found.</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.off">
-    <value>Disabled: Antigravity CLI will not run.</value>
+    <value>Google quota collection is not selected; cached observations are retained.</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.ok">
     <value>Quota reported by local CLI subscription model groups.</value>
@@ -1814,13 +1892,16 @@ Backup: {1}</value>
     <value>Account balance</value>
   </data>
   <data xml:space="preserve" name="data.codex_auto">
-    <value>Codex quota is collected automatically.</value>
+    <value>Choose the models to collect.</value>
   </data>
   <data xml:space="preserve" name="data.collection">
     <value>Collected data</value>
   </data>
+  <data xml:space="preserve" name="data.configuration_status">
+    <value>Configuration status</value>
+  </data>
   <data xml:space="preserve" name="data.cycle_note">
-    <value>Models selected in the small-screen rotation are also collected.</value>
+    <value>Rotation controls display only and does not override quota collection choices.</value>
   </data>
   <data xml:space="preserve" name="data.enable_quota">
     <value>Enable Model quota to choose providers. Existing selections are kept.</value>
@@ -1842,6 +1923,12 @@ Backup: {1}</value>
   </data>
   <data xml:space="preserve" name="data.providers">
     <value>Model providers</value>
+  </data>
+  <data xml:space="preserve" name="data.quota_balance">
+    <value>Quota / balance</value>
+  </data>
+  <data xml:space="preserve" name="data.quota_selection_note">
+    <value>Configured or signed-in models are selected by default. Clearing a choice retains authorization and cache; collection runs if any enabled device selects it.</value>
   </data>
   <data xml:space="preserve" name="data.quotas">
     <value>Model quota</value>

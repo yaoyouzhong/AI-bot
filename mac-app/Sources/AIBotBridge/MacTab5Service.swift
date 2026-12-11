@@ -1,6 +1,9 @@
 import Foundation
 import CryptoKit
 
+// The inner delivery check survives the current request callback until the final socket write.
+typealias MacTab5ReviewedDelivery = (@escaping () -> Bool) -> Void
+
 final class MacTab5Service {
     typealias DisplayCompletion = (Result<MacTab5DisplaySettings, Error>) -> Void
     private let lock = NSLock()
@@ -10,6 +13,7 @@ final class MacTab5Service {
     private let wifiLock = NSLock()
     private let wifiPublisher = DispatchQueue(label: "AI-bot.tab5-wifi-status", qos: .userInitiated)
     private let wifiClock: () -> TimeInterval
+    private let reviewedWallClock: () -> Int64
     private var wifiPair: MacTab5Pairing?
     private var wifiBlocked = true, wifiBenchmark = false
     private var wifiGeneration: UInt64 = 0
@@ -45,6 +49,18 @@ final class MacTab5Service {
     private let sourceEnabled: (String) -> Bool
     private let antigravityOwner: (String) -> MacAntigravityTab5Status.Owner?
     private let antigravityStatus: MacAntigravityTab5Status
+    private struct ReviewedAntigravityBinding: Equatable {
+        let pair: MacTab5Pairing
+        let owner: MacAntigravityTab5Status.Owner
+        let statusGeneration: UInt64
+        let lanGeneration: UInt64
+    }
+    private final class ReviewedRecipient {
+        let connection: AnyObject
+        let binding: ReviewedAntigravityBinding
+        init(connection:AnyObject,binding:ReviewedAntigravityBinding){self.connection=connection;self.binding=binding}
+    }
+    private let reviewedAntigravity = MacAntigravityReviewedShare<ReviewedAntigravityBinding>()
     private let claudeSessions: MacClaudeSessionSampler?
     private let claudeIdentity: MacClaudeIdentity?
     let claudeReplies: MacClaudeReplyReader
@@ -134,9 +150,10 @@ final class MacTab5Service {
              (ProcessInfo.processInfo.systemUptime, MacIdleTime.seconds())
          }, wifiClock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          firmwareControl: MacTab5Firmware = MacTab5Firmware(),
-         antigravityOwner: @escaping (String) -> MacAntigravityTab5Status.Owner? = { _ in nil }) {
+         antigravityOwner: @escaping (String) -> MacAntigravityTab5Status.Owner? = { _ in nil },
+         reviewedWallClock: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) {
         self.localDiagnostics = diagnostics; self.hostInput = hostInput
-        self.wifiClock = wifiClock; self.firmwareControl = firmwareControl
+        self.wifiClock = wifiClock; self.reviewedWallClock = reviewedWallClock; self.firmwareControl = firmwareControl
         self.antigravityOwner = antigravityOwner
         antigravityStatus = MacAntigravityTab5Status(clock:wifiClock)
         self.port = port; self.host = host; self.latestMusic = music; self.gallery = gallery; self.computer = computer; self.codex = codex; self.voice = voice; loadPairing = load; savePairing = save
@@ -171,28 +188,156 @@ final class MacTab5Service {
         lock.lock(); defer { lock.unlock() }
         return !stopped && !maintenance && benchmarkMode == 0 && antigravityRecipient(pairing) != nil
     }
-    @discardableResult func enableAntigravityStatus(_ state: MacAntigravitySessionState) -> Bool {
+    @discardableResult func enableAntigravityStatus(_ state: MacAntigravitySessionState, connection: AnyObject? = nil) -> Bool {
         lock.lock()
-        let allowed = antigravityStatus.enable(owner:!stopped && !maintenance && benchmarkMode == 0 ? antigravityRecipient(pairing):nil,state:state)
+        let allowed = antigravityStatus.enable(owner:!stopped && !maintenance && benchmarkMode == 0 ? antigravityRecipient(pairing):nil,state:state,connection:connection)
         lock.unlock();requestWiFiPublication()
         return allowed
     }
-    @discardableResult func updateAntigravityStatus(_ state: MacAntigravitySessionState) -> Bool {
+    @discardableResult func updateAntigravityStatus(_ state: MacAntigravitySessionState, connection: AnyObject? = nil) -> Bool {
         lock.lock()
         let owner = !stopped && !maintenance && benchmarkMode == 0 ? antigravityRecipient(pairing):nil
         let before = antigravityStatus.access(owner:owner).generation
-        let allowed = antigravityStatus.update(owner:owner,state:state)
+        let allowed = antigravityStatus.update(owner:owner,state:state,connection:connection)
         let after = antigravityStatus.access(owner:owner).generation
         lock.unlock()
         if before != after || !allowed { requestWiFiPublication() }
         return allowed
     }
     func revokeAntigravityStatus() {
-        antigravityStatus.revoke()
+        antigravityStatus.revoke(); reviewedAntigravity.revokeAll()
         wifiLock.lock(); defer { wifiLock.unlock() }
         if wifiFrame?.carriesAntigravitySession == true { wifiFrame = nil }
         scheduleWiFiPublicationLocked()
     }
+    // Caller holds service lock. The current underlying LAN and registry
+    // binding must still match the single confirmed pairing.
+    private func reviewedBindingLocked(_ expected: MacTab5Pairing? = nil, connection:AnyObject? = nil) -> ReviewedAntigravityBinding? {
+        guard !stopped, !maintenance, benchmarkMode == 0, lanReady,
+              let pair = pairing, expected == nil || expected == pair,
+              let owner = antigravityRecipient(pair) else { return nil }
+        let status = antigravityStatus.access(owner:owner)
+        guard status.state == .connected else { return nil }
+        if let connection, antigravityStatus.connectedGeneration(owner:owner,connection:connection) != status.generation { return nil }
+        wifiLock.lock(); defer { wifiLock.unlock() }
+        let age = ProcessInfo.processInfo.systemUptime - wifiSeen
+        guard wifiPair == pair, wifiUpdateReport?.pair == pair,
+              age.isFinite, age >= 0, age < 8 else { return nil }
+        return ReviewedAntigravityBinding(pair:pair,owner:owner,statusGeneration:status.generation,lanGeneration:wifiGeneration)
+    }
+
+    func captureAntigravityPreviewRecipient(owner: AnyObject) -> AnyObject? {
+        lock.lock(); defer { lock.unlock() }
+        return reviewedBindingLocked(connection:owner).map { ReviewedRecipient(connection:owner,binding:$0) }
+    }
+
+    @discardableResult func enableAntigravityPreview(owner: AnyObject, preview: MacAntigravityApprovedPreview, recipient: AnyObject) -> Bool {
+        enableAntigravityHistory(owner:owner,snapshots:[preview],recipient:recipient)
+    }
+
+    @discardableResult func enableAntigravityHistory(owner: AnyObject, snapshots: [MacAntigravityApprovedPreview], recipient: AnyObject) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let recipient = recipient as? ReviewedRecipient, recipient.connection === owner,
+              let current = reviewedBindingLocked(connection:owner), current == recipient.binding else { return false }
+        let wall = reviewedWallClock()
+        guard wall >= 0, wall <= Int64.max-1000 else { return false }
+        // Reject a request from the same or an earlier second than local approval.
+        let notBefore = (wall / 1000 + 1) * 1000
+        guard reviewedAntigravity.begin(owner:owner,binding:current,connected:true,reviewed:snapshots,now:wifiClock(),
+                                        notBeforeIssuedAt:notBefore) else { return false }
+        guard reviewedBindingLocked(connection:owner) == current else { reviewedAntigravity.revoke(owner:owner);return false }
+        return true
+    }
+
+    @discardableResult func updateAntigravityPreview(owner: AnyObject, connected: Bool) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return reviewedAntigravity.observe(owner:owner,binding:reviewedBindingLocked(connection:owner),connected:connected,now:wifiClock())
+    }
+
+    func revokeAntigravityPreview(owner: AnyObject) { reviewedAntigravity.revoke(owner:owner) }
+
+    private func reviewedDeliveryCurrent(pair: MacTab5Pairing, share: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return reviewedAntigravity.isCurrent(binding:reviewedBindingLocked(pair),share:share,now:wifiClock())
+    }
+
+    // Called only after the existing RPC authenticated and replay-checked the
+    // request. No ACP invocation, session loading, remote editing, or other
+    // handler receives this request or its response body.
+    private func readReviewedAntigravity(_ root: [String:Any], pair: MacTab5Pairing, nonce: String,
+                                         transport: String, reviewedDelivery: MacTab5ReviewedDelivery?) -> (Int,Data) {
+        typealias Store = MacAntigravityReviewedShare<ReviewedAntigravityBinding>
+        func reply(_ status: Int, _ body: [String:Any], grant: String? = nil) -> (Int,Data) {
+            if let grant, !reviewedDeliveryCurrent(pair:pair,share:grant) { return (401,Data()) }
+            guard let clear = try? MacTab5Protocol.json(["status":status,"body":body]),
+                  clear.count <= Store.maximumResponseBytes,
+                  let packet = try? MacTab5Protocol.encrypt(clear,key:pair.key,challenge:nonce) else { return (401,Data()) }
+            if let grant {
+                guard reviewedDeliveryCurrent(pair:pair,share:grant) else { return (401,Data()) }
+                reviewedDelivery? { [weak self] in self?.reviewedDeliveryCurrent(pair:pair,share:grant) == true }
+            }
+            return (200,packet)
+        }
+        // The existing USB/BLE mailboxes may queue encrypted chunks after a
+        // revocation. Direct authenticated Wi-Fi is the only reviewed path.
+        guard transport == "Wi-Fi", reviewedDelivery != nil else { return reply(403,["error":"review_wifi_required"]) }
+        let op = root["op"] as? String
+        let detailLease = op == "lease" && (root.keys.contains("id") || root.keys.contains("snapshot"))
+        let allowed: Set<String> = op == "list" ? ["kind","v","op","session","issuedAt"]
+            : op == "history" ? ["kind","v","op","session","issuedAt","share","id","snapshot","turn","page"]
+            : op == "lease" && detailLease ? ["kind","v","op","session","issuedAt","share","id","snapshot"]
+            : op == "lease" ? ["kind","v","op","session","issuedAt","share"] : []
+        guard !allowed.isEmpty, Set(root.keys) == allowed,
+              MacTab5Protocol.integer(root["v"]) == Int64(Store.protocolVersion) else {
+            return reply(400,["error":"invalid_review_read"])
+        }
+        let now = reviewedWallClock()
+        guard let issued = MacTab5Protocol.integer(root["issuedAt"]), issued >= now-6000, issued <= now+2000 else {
+            return reply(409,["error":"review_request_expired"])
+        }
+        lock.lock(); let binding = reviewedBindingLocked(pair); let tick = wifiClock(); lock.unlock()
+        if op == "list" {
+            guard let catalog = reviewedAntigravity.readCatalog(binding:binding,now:tick,issuedAt:issued) else {
+                return reply(403,["error":"review_unavailable"])
+            }
+            return reply(200,["v":2,"share":catalog.share,
+                "sessions":catalog.sessions.map { entry -> [String:Any] in
+                    ["id":entry.id,"snapshot":entry.snapshot,"title":entry.title,"messageCount":entry.messageCount,
+                     "turnCount":entry.turnCount,"pageCount":entry.pageCount,"filtered":entry.filtered,"truncated":entry.truncated]
+                }],grant:catalog.share)
+        }
+        func alias(_ value: Any?) -> String? {
+            guard let value = value as? String, value.utf8.count == 32,
+                  value.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+            return value
+        }
+        guard let share = alias(root["share"]) else { return reply(400,["error":"invalid_review_read"]) }
+        let id = alias(root["id"]), snapshot = alias(root["snapshot"])
+        if op == "lease" {
+            if detailLease && (id == nil || snapshot == nil) { return reply(400,["error":"invalid_review_read"]) }
+            // Only opaque tokens; this check cannot refresh local consent,
+            // fetch content, or call the underlying session provider.
+            guard reviewedAntigravity.canLease(binding:binding,share:share,id:id,snapshot:snapshot,
+                                                now:tick,issuedAt:issued) else {
+                return reply(403,["error":"review_unavailable"])
+            }
+            if let id,let snapshot {return reply(200,["v":2,"share":share,"id":id,"snapshot":snapshot],grant:share)}
+            return reply(200,["v":2,"share":share],grant:share)
+        }
+        guard let id,let snapshot,let turn=MacTab5Protocol.integer(root["turn"]),turn>=0,turn<Int64(Store.maximumMessages),
+              let page = MacTab5Protocol.integer(root["page"]),page>=0,page<Int64(Store.maximumPages) else {
+            return reply(400,["error":"invalid_review_read"])
+        }
+        guard let history = reviewedAntigravity.readHistory(binding:binding,share:share,id:id,snapshot:snapshot,turn:Int(turn),page:Int(page),
+                                                           now:tick,issuedAt:issued) else {
+            return reply(403,["error":"review_unavailable"])
+        }
+        return reply(200,["v":2,"share":history.share,"id":history.id,"snapshot":history.snapshot,
+            "turn":history.turn,"turnCount":history.turnCount,"page":history.page,"pageCount":history.pageCount,"entries":history.entries.map { entry -> [String:Any] in
+                ["role":entry.role,"text":entry.text,"message":entry.message,"part":entry.part,"parts":entry.parts]
+            }],grant:history.share)
+    }
+
     private func antigravityAccessCurrent(generation:UInt64, carries:Bool, sampledAt:TimeInterval, pair:MacTab5Pairing) -> Bool {
         let current = antigravityStatus.access(owner:antigravityRecipient(pair))
         return current.generation == generation && (!carries || (current.state != nil && Self.freshWiFiSample(sampledAt,now:wifiClock())))
@@ -223,7 +368,7 @@ final class MacTab5Service {
     func setMaintenance(_ value: Bool) -> Bool {
         lock.lock()
         if value && (benchmarkMode != 0 || activeOperations > 0 || displayCompletion != nil || firmwareControl.busy) { lock.unlock(); return false }
-        if maintenance != value { maintenance = value; if value { antigravityStatus.revoke() }; usbUpdateReport = nil; bleUpdateReport = nil; resetWiFiLocked() }
+        if maintenance != value { maintenance = value; if value { antigravityStatus.revoke(); reviewedAntigravity.revokeAll() }; usbUpdateReport = nil; bleUpdateReport = nil; resetWiFiLocked() }
         lock.unlock()
         if value { voice.stop(); deviceDiagnostics.cancel(); screenPreview.stop(); unlock.cancel() }
         else { requestWiFiPublication() }
@@ -245,7 +390,7 @@ final class MacTab5Service {
         lock.lock(); defer { lock.unlock() }
         guard !stopped, !maintenance, benchmarkMode == 0, displayCompletion == nil, activeOperations == 0, !firmwareControl.busy, !voice.busy else { throw MacTab5Error.busy }
         benchmarkMode = gallery ? 2:1
-        antigravityStatus.revoke()
+        antigravityStatus.revoke(); reviewedAntigravity.revokeAll()
         wifiLock.lock(); wifiBenchmark = true; wifiLock.unlock()
     }
     func endBenchmark() {
@@ -356,7 +501,7 @@ final class MacTab5Service {
     func setLANReady(_ ready: Bool) {
         lock.lock()
         let available = ready && !stopped
-        if lanReady != available { lanReady = available; resetWiFiLocked() }
+        if lanReady != available { lanReady = available; reviewedAntigravity.revokeAll(); resetWiFiLocked() }
         lock.unlock()
         if ready { requestWiFiPublication() }
     }
@@ -443,7 +588,7 @@ final class MacTab5Service {
         guard deviceEnabled(), !stopped, !maintenance, benchmarkMode == 0 else { throw MacTab5Error.unavailable }
         if !pairingReadable {
             let recovered = try loadPairing(); try recovered?.validate()
-            pairing = recovered; pairingReadable = true; antigravityStatus.revoke(); resetWiFiLocked()
+            pairing = recovered; pairingReadable = true; antigravityStatus.revoke(); reviewedAntigravity.revokeAll(); resetWiFiLocked()
         }
         guard displayCompletion == nil, activeOperations == 0, !firmwareControl.busy else { throw MacTab5Error.busy }
         if let existing = pairing, existing.deviceId != device { throw MacTab5Error.identity }
@@ -452,7 +597,7 @@ final class MacTab5Service {
             key = try MacTab5Random.key()
         }
         let record = MacTab5Pairing(deviceId: device, usbPath: path, key: key, confirmed: false)
-        try record.validate(); antigravityStatus.revoke(); try savePairing(record)
+        try record.validate(); antigravityStatus.revoke(); reviewedAntigravity.revokeAll(); try savePairing(record)
         pairing = record; lastUSB = -.infinity; usbUpdateReport = nil; bleUpdateReport = nil; resetWiFiLocked()
         return record
     }
@@ -460,7 +605,7 @@ final class MacTab5Service {
         lock.lock(); defer { lock.unlock() }
         guard pairing == record else { throw MacTab5Error.identity }
         var confirmed = record; confirmed.confirmed = true
-        try savePairing(confirmed); pairing = confirmed; antigravityStatus.revoke(); resetWiFiLocked()
+        try savePairing(confirmed); pairing = confirmed; antigravityStatus.revoke(); reviewedAntigravity.revokeAll(); resetWiFiLocked()
         usbNote = "配对完成，等待状态确认"
         requestWiFiPublication()
     }
@@ -617,7 +762,7 @@ final class MacTab5Service {
         lock.lock()
         let callback = displayCompletion; displayCompletion = nil; display.cancel()
         stopped = true
-        antigravityStatus.revoke()
+        antigravityStatus.revoke(); reviewedAntigravity.revokeAll()
         lastUSB = -.infinity; lastBLE = -.infinity; usbUpdateReport = nil; bleUpdateReport = nil; lanReady = false; resetWiFiLocked()
         lock.unlock(); callback?(.failure(MacTab5Error.unconfirmed)); deviceDiagnostics.cancel(); screenPreview.stop(); uiAutomation.cancel(); codex.stop(); claude.stop(); claudeReplies.invalidate(); voice.stop(); unlock.stop()
     }
@@ -753,7 +898,8 @@ final class MacTab5Service {
         } catch { return (503, Data()) }
     }
 
-    func rpc(device: String, nonce: String, proof: String, packet: Data, transport: String = "USB", queued: TimeInterval? = nil) -> (Int, Data) {
+    func rpc(device: String, nonce: String, proof: String, packet: Data, transport: String = "USB", queued: TimeInterval? = nil,
+             reviewedDelivery: MacTab5ReviewedDelivery? = nil) -> (Int, Data) {
         lock.lock()
         guard deviceEnabled(), !stopped, !maintenance else { lock.unlock(); return (503, Data()) }
         guard let pair = pairing, pair.confirmed, pair.deviceId == device,
@@ -788,6 +934,11 @@ final class MacTab5Service {
             }
         }
         lock.unlock()
+        if dispatchOperation && root["kind"] as? String == "antigravity-read" {
+            defer { lock.lock(); activeOperations -= 1; lock.unlock() }
+            guard raw.isEmpty else { return (400,Data()) }
+            return readReviewedAntigravity(root,pair:pair,nonce:nonce,transport:transport,reviewedDelivery:reviewedDelivery)
+        }
         var result = MacTab5RPCResult(status, body)
         let diagnostic = dispatchOperation ? interactionDiagnostics.begin(kind: root["kind"] as? String,
             operation: root["op"] as? String, transport: transport, queued: queued) : nil

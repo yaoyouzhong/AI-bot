@@ -9,14 +9,13 @@ internal static class AntigravityQuotaUiSelfTest
     internal static void Preview(string directory)
     {
         Directory.CreateDirectory(directory);
-        if(!BridgeSettings.Load().SaveEditable(new Dictionary<string,string>{[AntigravityQuota.Setting]="true"},out var error))throw new InvalidOperationException(error);
         int calls=0;
         var clean=AntigravityQuota.Parse(AntigravityQuotaSelfTest.Sample,DateTimeOffset.Parse("2032-01-06T13:00:00Z"));
         var receipts=new List<object>();var failures=new List<string>();
         foreach(var language in new[]{"zh-CN","en"}){
-            var sample=clean;
+            var sample=clean;bool selected=true;
             UiText.Initialize(language);
-            using var form=new AntigravityQuotaForm(()=>sample,()=>{calls++;return Task.CompletedTask;});
+            using var form=new AntigravityQuotaForm(()=>sample,()=>{calls++;return Task.CompletedTask;},()=>selected);
             form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();Settle(form);
             var rows=AntigravityQuotaForm.FormatRows(sample);
             if(rows.Length!=5||rows[0][1]!="37.5%"||rows[1][1]!="0%"||rows[3][1]!="14.25"||rows[4][1]!="—"||!rows[0][0].Contains(UiText.Get("antigravity_quota.five_hour")))throw new InvalidOperationException("Localized quota rows failed");
@@ -27,6 +26,9 @@ internal static class AntigravityQuotaUiSelfTest
             // cached rows preserved. No refresh click or provider invocation.
             sample=clean with {Status="unavailable",Stale=true};UiText.Apply(language);Settle(form);
             Capture(form,directory,language,"minimum-stale",receipts,failures);
+            selected=false;UiText.Apply(language);Settle(form);
+            if(form.Controls.Find("antigravity-quota-refresh",true).Single().Enabled)throw new InvalidOperationException("Deselected quota refresh still enabled");
+            Capture(form,directory,language,"minimum-deselected",receipts,failures);
             form.Hide();
         }
         if(calls!=0)failures.Add("Fixture unexpectedly refreshed CLI");
@@ -47,13 +49,13 @@ internal static class AntigravityQuotaUiSelfTest
         var viewport=(Panel)form.Controls.Find("antigravity-quota-viewport",true).Single();
         var body=(Panel)form.Controls.Find("antigravity-quota-content",true).Single();
         var grid=(DataGridView)form.Controls.Find("antigravity-quota-rows",true).Single();
-        var box=(CheckBox)form.Controls.Find("antigravity-quota-enabled",true).Single();
+        var note=form.Controls.Find("antigravity-quota-selection",true).Single();
         int Scale(int logical)=>Math.Max(1,form.LogicalToDeviceUnits(logical));
         using var graphics=body.CreateGraphics();
         int Required(string text,Font font,int width)=>TextRenderer.MeasureText(graphics,text,font,new Size(Math.Max(1,width),int.MaxValue),Wrapped).Height;
         Check(!viewport.HorizontalScroll.Visible&&!viewport.VerticalScroll.Visible,"Normal/minimum content must fit at this native display resolution");
         Check(body.Top>=0&&body.Bottom<=viewport.ClientSize.Height,"Content extends below the viewport");
-        Check(box.Visible&&box.Checked,"Opt-in checkbox is not visible and checked");
+        Check(note.Visible&&!body.Controls.OfType<CheckBox>().Any(),"Unified selection note missing or duplicate quota toggle present");
         var controls=body.Controls.Cast<Control>().ToArray();
         foreach(var control in controls){
             Check(control.Visible&&control.Width>0&&control.Height>0&&body.ClientRectangle.Contains(control.Bounds),$"Control hidden/overflowing: {control.Name} {control.Bounds}");

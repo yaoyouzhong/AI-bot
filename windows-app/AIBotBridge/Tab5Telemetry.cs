@@ -46,9 +46,9 @@ internal sealed partial class Tab5Service
     // samples. Duplicate sample sequences leave numbers and curves unchanged.
     internal byte[]? TelemetryFrame(int channel,bool supported,bool compressionSafe=true,bool preferMetrics=false,bool deltaSupported=false,int maximum=Tab5Protocol.MaximumFrame)
     {
-        long generation=AntigravityGeneration();
+        long generation=StatusConsentGeneration();
         var frame=SelectTelemetryFrame(CurrentFrameForMaximum(maximum),channel,supported,compressionSafe,preferMetrics,deltaSupported,maximum);
-        if(!AntigravityCurrent(generation)){ResetTelemetryChannel(channel);return null;}
+        if(StatusConsentGeneration()!=generation){ResetTelemetryChannel(channel);return null;}
         return frame;
     }
 

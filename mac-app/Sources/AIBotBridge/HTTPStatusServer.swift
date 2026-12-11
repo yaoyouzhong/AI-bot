@@ -153,15 +153,26 @@ final class HTTPStatusServer {
                         let close = (request.headers["connection"] ?? "").lowercased().split(separator: ",").contains { $0.trimmingCharacters(in: .whitespaces) == "close" }
                         let persist = ["/tab5/v1/voice", "/tab5/v1/rpc"].contains(request.target) && request.version == "HTTP/1.1" && !close && remaining > 1 && ProcessInfo.processInfo.systemUptime < expires
                         let queued = ProcessInfo.processInfo.systemUptime - queuedAt
-                        let response = self.response(for: request, raw: raw, loopback: local, keepAlive: persist, queued: queued)
+                        var reviewedDelivery: (() -> Bool)?
+                        let response = self.response(for: request, raw: raw, loopback: local, keepAlive: persist, queued: queued,
+                            reviewedDelivery: { reviewedDelivery = $0 })
+                        let reviewedGuard = reviewedDelivery
                         self.queue.async {
                             self.pendingRequests -= 1
+                            // Reviewed excerpts have a final revocable delivery
+                            // gate. A short direct response is sent in one chunk,
+                            // never through the paced/suspended mailbox path.
+                            if let reviewedGuard, !reviewedGuard() {
+                                self.deliver(self.http(status:"401 Unauthorized",body:Data()),connection:connection)
+                                return
+                            }
                             let again: (() -> Void)? = persist && response.starts(with: Data("HTTP/1.1 200 ".utf8)) ? { self.readNext(connection, remaining: remaining - 1, expires: expires) } : nil
                             // The service produces T5S1 only for authenticated
                             // gallery reads. Let socket completion pace those blocks.
                             let galleryStream = request.target == "/tab5/v1/rpc"
                                 && response.range(of: Data("\r\n\r\n".utf8)).map { response.suffix(from: $0.upperBound).starts(with: Data("T5S1".utf8)) } == true
-                            self.deliver(response, connection: connection, completion: again, paced: !galleryStream)
+                            self.deliver(response, connection: connection, completion: again, paced: reviewedGuard == nil && !galleryStream,
+                                         reviewedDelivery: reviewedGuard)
                         }
                     }
                 } else {
@@ -204,7 +215,8 @@ final class HTTPStatusServer {
     private func deliver(_ response: Data, connection: MacHTTPConnection, completion: (() -> Void)? = nil,
                          timeoutSeconds:TimeInterval = 180, chunkSize:Int = 16384, pause:TimeInterval = 0,
                          paced:Bool = true,
-                         progress:((Int) -> Void)? = nil, observation: ((Int32) -> Void)? = nil) {
+                         progress:((Int) -> Void)? = nil, observation: ((Int32) -> Void)? = nil,
+                         reviewedDelivery: (() -> Bool)? = nil) {
         // All callbacks run on the connection's listener queue. Keep this
         // ephemeral observation numeric and complete it at most once.
         var observed = false
@@ -217,6 +229,11 @@ final class HTTPStatusServer {
         // Windows 16 KiB awaited stream for that authenticated peer only.
         let pacedChunk = paced && pause == 0 ? min(chunkSize,1024):chunkSize
         let pacedPause = paced && pause == 0 ? 0.002:pause
+        // All reviewed replies fit in the default 16 KiB single-write chunk.
+        // Recheck immediately before queueing its bytes to the socket.
+        if let reviewedDelivery, (!reviewedDelivery() || response.count > pacedChunk) {
+            timeout.cancel(); finish(-1); connection.cancel(); return
+        }
         send(response, offset: 0, connection: connection, timeout: timeout, completion: completion, observation:finish,chunkSize:pacedChunk,pause:pacedPause,progress:progress)
     }
 
@@ -239,7 +256,8 @@ final class HTTPStatusServer {
         return response(for: request, raw: data, loopback: loopback)
     }
 
-    private func response(for request: MacHTTPRequest, raw: Data, loopback: Bool, keepAlive: Bool = false, queued: TimeInterval? = nil,otaTransfer:UUID = UUID()) -> Data {
+    private func response(for request: MacHTTPRequest, raw: Data, loopback: Bool, keepAlive: Bool = false, queued: TimeInterval? = nil,otaTransfer:UUID = UUID(),
+                          reviewedDelivery: MacTab5ReviewedDelivery? = nil) -> Data {
         if request.target.hasPrefix("/tab5/") {
             guard request.headers["origin"] == nil else { return http(status: "403 Forbidden", body: Data()) }
             guard let tab5 else { return http(status: "404 Not Found", body: Data()) }
@@ -251,7 +269,8 @@ final class HTTPStatusServer {
             if request.method == "GET", request.target == "/tab5/v1/status", request.body.isEmpty {
                 result = tab5.status(device: device, nonce: nonce, proof: proof, headers: request.headers)
             } else if request.method == "POST", request.target == "/tab5/v1/rpc" {
-                result = tab5.rpc(device: device, nonce: nonce, proof: proof, packet: request.body, transport: "Wi-Fi", queued: queued)
+                result = tab5.rpc(device: device, nonce: nonce, proof: proof, packet: request.body, transport: "Wi-Fi", queued: queued,
+                                  reviewedDelivery:reviewedDelivery)
             } else if request.method == "POST", request.target == "/tab5/v1/codex/read" || request.target == "/tab5/v1/codex/turn" {
                 result = tab5.codexHTTP(device: device, nonce: nonce, proof: proof, packet: request.body, operation: request.target.hasSuffix("/read") ? "read" : "turn", queued: queued)
             } else if request.method == "POST", request.target == "/tab5/v1/codex/image" {

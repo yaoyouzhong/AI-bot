@@ -700,5 +700,20 @@
       "status": "passed",
       "coverage": "esptool ESP32-P4 image checksum/hash valid; app descriptor magic/version/project; exactly one NUL-terminated R1 revision marker, no R3; embedded ELF SHA verified against actual ELF; exact new app SHA size and OTA gates"
     }
+  },
+  "phase1R3SourcePreparation": {
+    "status": "source_stage_pass_native_firmware_and_device_pending",
+    "baseCommit": "d71c2876d48cc20ac9acef09e12ea3efd8399c39",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R3",
+    "overlaySha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
+    "overlayManifestSha256": "d343d9066e969ec5e023c71d7d2c5669b997f26a574207b002428be8ca530f31",
+    "verifiedPostimages": 1174,
+    "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
+    "testedSource": "actual bilingual LVGL isolated synthetic, read-only turn paging and revocation, unaffected old workspace regression",
+    "ringIncluded": false,
+    "nativeFirmwareBuild": "pending",
+    "deviceAcceptance": "pending",
+    "notPublished": true
   }
 }

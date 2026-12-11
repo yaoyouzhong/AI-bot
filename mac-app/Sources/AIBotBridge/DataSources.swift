@@ -286,6 +286,17 @@ final class MacDataStore {
             else { defaults.removeObject(forKey:"glm_paired_quota_cache_v1") }
         }
     }
+    /// Pause does not alter account/source identity, credentials or quota
+    /// numbers. Mark only the retained observation stale.
+    func markDomesticQuotaPaused(_ provider:String) {
+        lock.lock(); defer { lock.unlock() }
+        if let old=domesticQuotas?[provider], !old.stale { domesticQuotas?[provider]=Self.staleDomestic(old) }
+        let key=provider+"|"+selectedDomesticModeLocked(provider)
+        if let old=domesticContent[key], !old.stale {
+            domesticContent[key]=Self.staleDomestic(old); persistDomesticContent()
+        }
+        if provider=="deepseek" { deepSeekWeb?.stale=true }
+    }
     func markDomesticStale(_ provider: String) {
         lock.lock(); defer { lock.unlock() }
         guard var current = domesticQuotas else { return }
@@ -414,6 +425,24 @@ final class MacDataStore {
         var next=quotas ?? QuotaSnapshot(claude:nil,codex:nil)
         next.antigravity=fresh.map { MacAntigravityQuota.merge($0,previous:previous) }
         quotas=(next.claude == nil && next.codex == nil && next.antigravity == nil) ? nil:next
+    }
+
+    func markLocalQuotaPaused(_ provider:String) {
+        lock.lock(); defer { lock.unlock() }
+        guard let old=quotas else { return }
+        switch provider {
+        case "codex":
+            if old.codex?.stale == false { quotas=QuotaSnapshot(claude:old.claude,codex:Self.stale(old.codex),antigravity:old.antigravity) }
+        case "claude":
+            if old.claude?.stale == false { quotas=QuotaSnapshot(claude:Self.stale(old.claude),codex:old.codex,antigravity:old.antigravity) }
+        default: break
+        }
+    }
+
+    func markAntigravityQuotaPaused() {
+        lock.lock(); defer { lock.unlock() }
+        guard let old = quotas?.antigravity, !old.stale else { return }
+        quotas?.antigravity = AntigravityQuotaSnapshot(source:old.source,status:old.status,updatedAt:old.updatedAt,stale:true,groups:old.groups)
     }
 
     func recordCodexQuota(_ value: ProviderQuotaSnapshot, account: String?) {
