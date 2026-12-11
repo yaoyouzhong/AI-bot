@@ -82,8 +82,14 @@ final class MacAntigravityAcpTests: XCTestCase {
         #!/bin/sh
         [ "$#" -eq 1 ] && [ "$1" = acp ] || exit 90
         printf '%s\n' "$$" > fixture.pid
+        # Decode the JSON scalar, not its spelling on the wire. Foundation on
+        # macOS may legally serialize session/new as session\/new.
+        method_is() {
+            actual=$(printf '%s\n' "$request" | /usr/bin/plutil -extract method raw -expect string -o - - 2>/dev/null) || return 1
+            [ "$actual" = "$1" ]
+        }
         IFS= read -r request || exit 91
-        case "$request" in *'"method":"initialize"'*) ;; *) exit 92 ;; esac
+        method_is initialize || exit 92
         """#
         let executable = directory.appendingPathComponent("agy")
         guard FileManager.default.createFile(atPath: executable.path, contents: Data((header + "\n" + body + "\n").utf8),
@@ -125,7 +131,7 @@ final class MacAntigravityAcpTests: XCTestCase {
             "printf '%s\\n' '\(initialize[split...])'\n" +
             #"""
             IFS= read -r request || exit 93
-            case "$request" in *'"method":"session/new"'*) ;; *) exit 94 ;; esac
+            method_is session/new || exit 94
             """# + "\n" +
             "printf '%s\\n%s\\n' '{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{}}' '\(session)'\n"
     }
