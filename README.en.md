@@ -5,6 +5,7 @@ Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your c
 - **Task status.** See when Codex or Claude Code is working, has finished, or is waiting for input.
 - **Model quotas.** Check DeepSeek balances and view plan usage or account balances from Chinese AI services including Zhipu GLM, Kimi, MiniMax and Alibaba Cloud Model Studio. Availability varies by service, device and account authorization.
 - **Everyday dashboard.** Check the clock, weather, stock watchlist, now-playing details and computer status. Tab5 also supports reminders and to-dos, plus optional daily painting and calligraphy collections.
+- **Bilingual interface.** Switch between Chinese and English on the Windows and macOS bridges, TAB5 and ESP8266 displays.
 
 **[Download](DOWNLOADS.en.md)** · [English quick start](docs/QUICKSTART.en.md) · [Watch the demo](#product-video) · [Choose a display](#choose-your-desktop-display) · [See all features](#what-it-does)
 
