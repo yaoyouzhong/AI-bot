@@ -3,19 +3,60 @@ import AppKit
 final class MacAntigravityQuotaWindow: NSWindowController {
     private let store: MacDataStore, defaults: UserDefaults, refresh: () async -> Void
     private let enabled = UiText.checkbox("antigravity_quota.enable")
-    private let rows = MacSettingsTable(keys:["antigravity_quota.group_window","antigravity_quota.remaining","antigravity_quota.reset"])
+    private let rows = MacSettingsTable(keys:["antigravity_quota.group_window","antigravity_quota.remaining","antigravity_quota.reset"],minimumHeight:144)
     private let status = MacBridgeSettingsStyle.note("")
     private lazy var refreshButton = MacSettingsButton(key:"antigravity_quota.refresh",role:.primary) { [weak self] in self?.requestRefresh() }
     private var timer: Timer?, busy=false
     init(store:MacDataStore,defaults:UserDefaults = .standard,refresh:@escaping () async -> Void) {
         self.store=store;self.defaults=defaults;self.refresh=refresh
         super.init(window:MacBridgeSettingsStyle.window(UiText.text("antigravity_quota.title"),width:680,height:510,minimumHeight:420))
-        let page=MacBridgeSettingsPage();page.headingKey("antigravity_quota.title",subtitleKey:"antigravity_quota.scope")
+        // Subscription source, opt-in and API-project note must remain visible
+        // at the actual 600×420 content minimum. Keep the table as the only
+        // flexible/scrollable region; all five documented windows fit with
+        // compact native rows. No fixed 220-point body inside a second scroll.
+        let body=NSView(), stack=NSStackView()
+        stack.orientation = .vertical;stack.alignment = .leading;stack.distribution = .fill;stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints=false;body.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo:body.leadingAnchor,constant:24),
+            stack.trailingAnchor.constraint(equalTo:body.trailingAnchor,constant:-24),
+            stack.topAnchor.constraint(equalTo:body.topAnchor,constant:16),
+            stack.bottomAnchor.constraint(equalTo:body.bottomAnchor,constant:-12)
+        ])
+        func add(_ view:NSView,id:String) {
+            view.identifier = .init("antigravity-quota-"+id);stack.addArrangedSubview(view)
+            if view is NSButton {view.widthAnchor.constraint(lessThanOrEqualTo:stack.widthAnchor).isActive=true}
+            else {view.widthAnchor.constraint(equalTo:stack.widthAnchor).isActive=true}
+            if view !== rows {
+                view.setContentHuggingPriority(.required,for:.vertical)
+                view.setContentCompressionResistancePriority(.required,for:.vertical)
+            }
+        }
+        let heading=MacBridgeSettingsStyle.label(UiText.text("antigravity_quota.title"),size:23,weight:.semibold)
+        add(heading,id:"heading")
+        add(MacBridgeSettingsStyle.noteKey("antigravity_quota.scope"),id:"scope")
         enabled.state=defaults.bool(forKey:MacAntigravityQuota.setting) ? .on:.off; enabled.target=self;enabled.action=#selector(toggle)
-        page.add(enabled);page.add(rows);rows.heightAnchor.constraint(equalToConstant:220).isActive=true
-        page.add(MacBridgeSettingsStyle.noteKey("antigravity_quota.api_note"))
+        enabled.lineBreakMode = .byTruncatingTail;add(enabled,id:"enabled")
+        rows.setContentHuggingPriority(.defaultLow,for:.vertical)
+        rows.setContentCompressionResistancePriority(.defaultLow,for:.vertical)
+        rows.table.rowHeight=22;rows.table.intercellSpacing=NSSize(width:3,height:2)
+        // Reserve the short remaining/reset columns and let the longer model
+        // group + cycle label use the rest of the available width in either
+        // language. Uniform thirds previously truncated the English cycle.
+        rows.table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+        rows.table.allowsColumnResizing=false
+        let columns=rows.table.tableColumns
+        columns[0].minWidth=236;columns[0].width=260;columns[0].resizingMask = .autoresizingMask
+        columns[1].minWidth=152;columns[1].width=152;columns[1].resizingMask=[]
+        columns[2].minWidth=132;columns[2].width=132;columns[2].resizingMask=[]
+        add(rows,id:"table")
+        add(MacBridgeSettingsStyle.noteKey("antigravity_quota.api_note"),id:"api-note")
         let studio=MacSettingsButton(key:"antigravity_quota.studio") { NSWorkspace.shared.open(URL(string:"https://aistudio.google.com/rate-limit")!) }
-        window?.contentView=MacBridgeSettingsShell(body:page,status:status,actions:[studio,refreshButton])
+        studio.identifier = .init("antigravity-quota-studio")
+        refreshButton.identifier = .init("antigravity-quota-refresh")
+        status.identifier = .init("antigravity-quota-status")
+        status.setContentCompressionResistancePriority(.required,for:.vertical)
+        window?.contentView=MacBridgeSettingsShell(body:body,status:status,actions:[studio,refreshButton])
         UiText.bind(self,slot:"quota-rows") { $0.present() };present()
     }
     required init?(coder:NSCoder) { fatalError() }

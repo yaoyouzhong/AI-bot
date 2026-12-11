@@ -42,3 +42,27 @@ Windows：本机 Release 构建、合成 quota/ACP/transport、双语 quota/ACP 
 - 待验收：真实 ACP｜用户本机选定 CLI/工作区，确认连接、登录缺失、失败、断连以及草稿人工复制；任何真实账号/session 创建由用户同意后执行。不得自动发 prompt、自动审批、运行工具或读取历史。既有 App/IDE 接入无正式能力，属于明确限制，不是待声称通过的功能。
 
 No native/physical/live-Google acceptance, installer, flash, release tag or merged change is represented by the cloud receipt. A published baseline, source overlay and development image identity are separate evidence. This is a reviewable draft candidate, not a shipment.
+
+## R2：首轮原生验收发现及定向补验（同一 PR）
+
+首轮候选 `7d33faa27a96b0c896c1d3eacd7fb6e4858c92a0` 的原生接收端回执（区别于上述云端回执）报告：
+
+- Windows：入口、镜像、功能回归通过；视觉验收失败。额度窗口最小尺寸双语表格/启用复选框缺失，正常尺寸说明、表头和列文字截断且表格仅完整显示一行；ACP 英文能力边界、草稿说明及连接/登录状态截断。原生证据位于接收端本地仓库 `artifacts/p143-win-native-7d33faa2/`（13 张截图及 `visual-review.md`）；云端只收到问题记录，未直接访问该 Windows 本地目录。
+- Mac：ACP 正常短 JSON 握手帧、对端不关闭 stdout 时 `FileHandle.read(upToCount:4096)` 阻塞，12.016 秒超时；对照填充到 4096 字节的合成生命周期 18 项断言通过。600×420 最小额度窗中英文周期截断，API 项目说明消失；680×510 正常。原生 XCTest 727 项中 718 通过、8 跳过、1 失败；原有 TAB5 Wi-Fi 缓存单测单独复测通过，不能把全量 XCTest 记为全部通过；parity 29307 项通过。
+
+### R2 验收范围
+
+修复只针对 Windows 两窗口布局、Mac quota 最小布局和 Mac ACP 短帧及其资源回收；不重新实现 Windows 接入逻辑，不改 device center、镜像、固件、协议、真实账号路径及原有模型。保留前一 SHA 的原生成功证据作为不受影响路径的参考，不把它当成 R2 新路径通过。
+
+云端 R2 检查：现有 .NET 8 Windows x64 Release 目标完整交叉编译通过（0 错误、0 警告）；Mac ACP 改为有界 POSIX `read`，四种合成 shell peer 的短帧/分帧与退出行为在 Linux 独立验证（不是 Swift 原生测试）；新增 5 项 Mac 真正合成进程 XCTest 以及两平台实际窗口渲染/几何回执。窄项脚本的命令计划和过滤器检查通过；没有在 Linux 运行 WinForms/AppKit。R2 不重复已通过的设备与旧功能测试，原生视觉及短帧复验仍待接收端。
+
+在相同 R2 源码 SHA 的干净 checkout 上运行以下**窄项**脚本（两端分别执行，不重复首轮已通过的入口、镜像、设备、全量回归），输出目录使用新名字：
+
+```text
+python scripts/google_candidate_native_acceptance.py --scope p143-r2 --sha <R2-sourceSha> --output <new-local-receipt-directory>
+```
+
+- Windows：原生 Release 编译，两窗口合成渲染；人工逐张查看中/英文、正常/最小尺寸、启用与状态、所有组/周期及 API 项目说明。至少五行 fixture 完整可读、无垂直内容裁切、合理留白。ACP 所有状态及草稿说明不得截断，无必要外层滚动；按钮/草稿编辑区可用。代码断言不能替代视觉检查。
+- Mac：仅受影响的短帧 reader/lifecycle 合成进程测试及 quota 最小尺寸双语 fixture；新建正常短帧、分帧与合帧、对端断连、权限请求拒绝和进程清理均以实际已拥有的**合成**子进程验证。无真实 CLI、模型调用、现有会话读取或权限修改。人工审查 600×420 或实现登记的合理最小尺寸及 680×510 正常尺寸，周期、说明及操作区均完整可读，不以断言/截图文件存在等同视觉通过。
+
+待接收端回填 R2 两平台针对性结果、新截图/回执 SHA-256；用户开通 Google 服务及真机部署仍属后续另验，不合入、不发布。

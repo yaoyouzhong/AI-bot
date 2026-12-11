@@ -17,6 +17,14 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+R2_MAC_TESTS = (
+    "testFramesHandleFragmentedCoalescedAndEOF",
+    "testLiveSyntheticPeerShortRepliesAndExplicitDisconnect",
+    "testLiveSyntheticPeerReversePermissionRequestDisconnectsWithoutReply",
+    "testLiveSyntheticPeerEOFDisconnectsAndReaps",
+    "testLiveSyntheticPeerTimeoutTerminatesIncompleteFrame",
+    "testBilingualFixtureQuotaWindow",
+)
 
 
 def git(*args):
@@ -32,6 +40,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sha", required=True, help="Exact candidate commit (40 hexadecimal characters)")
     parser.add_argument("--output", required=True, type=Path, help="New local directory outside tracked source")
+    parser.add_argument("--scope", choices=["full", "p143-r2"], default="full",
+                        help="p143-r2: only the failed #143 native layout and Mac ACP short-frame paths")
     parser.add_argument("--plan", action="store_true", help="Print commands for this OS without running anything")
     args = parser.parse_args()
     if len(args.sha) != 40 or git("rev-parse", "HEAD") != args.sha:
@@ -44,6 +54,7 @@ def main():
         parser.error("use a new output directory to preserve previous evidence")
     commands = []
     env = dict(os.environ)
+    targeted = args.scope == "p143-r2"
     if system == "Windows":
         project = ROOT / "windows-app/AIBotBridge/AIBotBridge.csproj"
         executable = project.parent / "bin/Release/net8.0-windows10.0.19041.0/AIBotBridge.dll"
@@ -56,17 +67,25 @@ def main():
             ("transport-fixtures", "--self-test-antigravity-transport", None),
             ("existing-provider-and-display-regression", "--self-test-public", None),
         ]:
+            if targeted and name not in {"quota-native-ui", "acp-native-ui"}:
+                continue
             commands.append((name, ["dotnet", str(executable), flag] + ([str(path)] if path else [])))
     elif system == "Darwin":
         package = ROOT / "mac-app"
         executable = package / ".build/release/AIBotBridge"
-        env["AIBOT_ANTIGRAVITY_UI_PREVIEW_DIR"] = str(output/"acp-ui")
+        if not targeted:
+            env["AIBOT_ANTIGRAVITY_UI_PREVIEW_DIR"] = str(output/"acp-ui")
         env["AIBOT_ANTIGRAVITY_QUOTA_UI_PREVIEW_DIR"] = str(output/"quota-ui")
+        tests = ["swift", "test", "--package-path", str(package), "--disable-automatic-resolution"]
+        if targeted:
+            tests += ["--filter", "MacAntigravityAcpTests[/.](" + "|".join(R2_MAC_TESTS[:-1]) +
+                      ")|MacAntigravityQuotaTests[/.]" + R2_MAC_TESTS[-1]]
         commands.extend([
-            ("native-tests", ["swift", "test", "--package-path", str(package), "--disable-automatic-resolution"]),
+            ("targeted-native-tests" if targeted else "native-tests", tests),
             ("release-build", ["swift", "build", "-c", "release", "--package-path", str(package), "--disable-automatic-resolution"]),
-            ("device-language-and-mirror-ui", [str(executable), "--self-test-device-language", str(output/"mirror-ui")]),
         ])
+        if not targeted:
+            commands.append(("device-language-and-mirror-ui", [str(executable), "--self-test-device-language", str(output/"mirror-ui")]))
     else:
         parser.error("native Windows or macOS required; Linux cross-build is not native acceptance")
     if args.plan:
@@ -75,8 +94,12 @@ def main():
     output.mkdir(parents=True)
     receipt = {"schemaVersion":1, "sourceSha":args.sha, "platform":system, "architecture":platform.machine(),
                "startedAt":datetime.now(timezone.utc).isoformat(), "mode":"synthetic_native",
+               "scope":args.scope,
                "checks":[], "artifacts":[], "realAccount":"pending", "hardware":"pending", "visualReview":"pending",
                "installation":"not_authorized", "release":"not_authorized"}
+    if targeted:
+        receipt["previousSourceSha"] = "7d33faa27a96b0c896c1d3eacd7fb6e4858c92a0"
+        receipt["scopeNote"] = "Only changed native paths; prior receipts for unaffected functions remain separate. Visual inspection remains pending even when captures pass."
     def save():
         (output/"native-receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2)+"\n",encoding="utf-8")
     save()
@@ -89,6 +112,12 @@ def main():
             with log.open("wb") as file:
                 code = subprocess.run(command, cwd=ROOT, env=env, stdout=file, stderr=subprocess.STDOUT, timeout=1800, check=False).returncode
             status = "pass" if code == 0 else "fail"
+            if name == "targeted-native-tests" and status == "pass":
+                # A typo in a SwiftPM --filter can select zero tests and still
+                # exit successfully. Require every intended named test in the log.
+                transcript = log.read_text(encoding="utf-8", errors="replace")
+                if any(test not in transcript for test in R2_MAC_TESTS):
+                    status = "fail"
         except (OSError, subprocess.TimeoutExpired) as exc:
             status = "blocked"; log.write_text(type(exc).__name__+"\n",encoding="utf-8")
         receipt["checks"].append({"id":name,"status":status,"exitCode":code,"durationSeconds":round(time.monotonic()-start,2),"log":log.name,"logSha256":digest(log)})
@@ -107,10 +136,22 @@ def main():
                 receipt["checks"].append({"id":remaining,"status":"blocked","reason":"Build failed; stale binaries not used"})
             break
     built = any(check["id"] == "release-build" and check["status"] == "pass" for check in receipt["checks"])
+    if targeted:
+        expected = [(output/"quota-ui", 6, "antigravity-quota-geometry.json"),
+                    (output/"acp-ui", 12, "antigravity-session-geometry.json")] if system == "Windows" else [
+                    (output/"quota-ui", 4, "antigravity-quota-layout.json")]
+        for directory, image_count, geometry in expected:
+            images = list(directory.glob("*.png"))
+            complete = len(images) == image_count and (directory/geometry).is_file()
+            receipt["checks"].append({"id":f"{directory.name}-capture-inventory", "status":"pass" if complete else "fail",
+                                      "expectedImages":image_count, "actualImages":len(images), "geometryPresent":(directory/geometry).is_file()})
+            succeeded &= complete
     # Never bind a pre-existing binary to this SHA on a failed build.
-    for path in ([executable] if built else []) + list(output.rglob("*.png")):
+    rendered = list(output.rglob("*.png")) + [p for p in output.rglob("*.json") if p.name != "native-receipt.json"]
+    for path in ([executable] if built else []) + rendered:
         if path.is_file():
-            receipt["artifacts"].append({"file":path.name,"bytes":path.stat().st_size,"sha256":digest(path)})
+            filename = path.relative_to(output).as_posix() if path.is_relative_to(output) else path.name
+            receipt["artifacts"].append({"file":filename,"bytes":path.stat().st_size,"sha256":digest(path)})
     if git("status", "--porcelain") or git("rev-parse", "HEAD") != args.sha:
         receipt["sourceChangedDuringTest"] = True; succeeded = False
     receipt["finishedAt"] = datetime.now(timezone.utc).isoformat()

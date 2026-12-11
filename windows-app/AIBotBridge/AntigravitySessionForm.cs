@@ -6,7 +6,7 @@ internal sealed class AntigravitySessionForm : Form
     private readonly TextBox workspace = new() { ReadOnly = true, Dock = DockStyle.Fill, Name = "antigravity-workspace" };
     private readonly TextBox draft = new() { Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical,
         MaxLength = 2000, Name = "antigravity-local-draft", AcceptsReturn = true };
-    private readonly Label status = new() { Name="antigravity-status", Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label status = WrappedLabel("antigravity-status");
     private readonly Button start = new(){Name="antigravity-start"}, disconnect = new(){Name="antigravity-disconnect"},
         copy = new(){Name="antigravity-copy"}, guide = new(), chooseExecutable = new(), chooseWorkspace = new();
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 350 };
@@ -19,19 +19,25 @@ internal sealed class AntigravitySessionForm : Form
         this.previewOnly=previewOnly;
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(620, 515);
-        MinimumSize = new Size(620, 550);
+        ClientSize = new Size(680, 515);
+        MinimumSize = new Size(600, 470);
         ShowInTaskbar = false;
         UiText.Bind(this, form => form.Text = UiText.Get("antigravity.session.title"));
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = 9 };
+        var grid = new TableLayoutPanel { Name="antigravity-layout", Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = 10 };
         Controls.Add(grid);
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int i = 0; i < 9; i++)
-            grid.RowStyles.Add(i == 7 ? new RowStyle(SizeType.Percent, 100) :
-                new RowStyle(SizeType.Absolute, new[] {90,24,36,24,36,42,67,0,44}[i]));
-        Label LabelFor(string key) {
-            var label = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        // Text is measured, not clipped to fixed heights. The status gets its
+        // own full-width row independently of the localized action buttons.
+        var textRows = new Dictionary<int,Label>();
+        var actionRows = new List<Control>();
+        for (int i = 0; i < 10; i++)
+            grid.RowStyles.Add(i == 8 ? new RowStyle(SizeType.Percent, 100) :
+                i is 0 or 1 or 3 or 5 or 7 ? new RowStyle(SizeType.Absolute, 24) :
+                    new RowStyle(SizeType.AutoSize));
+        Label LabelFor(string key, string name, int row) {
+            var label = WrappedLabel(name);
             UiText.Bind(label, l => l.Text = UiText.Get(key));
+            textRows.Add(row,label);
             return label;
         }
         void Bind(Button button, string key, EventHandler click) {
@@ -39,35 +45,68 @@ internal sealed class AntigravitySessionForm : Form
             UiText.Bind(button, b => b.Text = UiText.Get(key)); button.Click += click;
         }
         Control PathRow(TextBox path, Button choose) {
-            var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+            var row = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0,0,0,6) };
+            row.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             path.Margin = new Padding(0,4,8,4); row.Controls.Add(path,0,0); row.Controls.Add(choose,1,0);
-            return row;
+            actionRows.Add(row);return row;
         }
         Control Buttons(params Button[] buttons) {
-            var row = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = Padding.Empty };
-            row.Controls.AddRange(buttons); return row;
+            var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0,0,0,6) };
+            row.Controls.AddRange(buttons);actionRows.Add(row);return row;
         }
-        grid.Controls.Add(LabelFor("antigravity.session.scope"),0,0);
-        grid.Controls.Add(LabelFor("antigravity.session.executable"),0,1);
+        grid.Controls.Add(LabelFor("antigravity.session.scope","antigravity-scope",0),0,0);
+        grid.Controls.Add(LabelFor("antigravity.session.executable","antigravity-executable-label",1),0,1);
         Bind(chooseExecutable,"antigravity.session.browse",(_,_)=>ChooseExecutable());
         grid.Controls.Add(PathRow(executable, chooseExecutable),0,2);
-        grid.Controls.Add(LabelFor("antigravity.session.workspace"),0,3);
+        grid.Controls.Add(LabelFor("antigravity.session.workspace","antigravity-workspace-label",3),0,3);
         Bind(chooseWorkspace,"antigravity.session.browse",(_,_)=>ChooseWorkspace());
         grid.Controls.Add(PathRow(workspace, chooseWorkspace),0,4);
-        var controlRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
-        controlRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); controlRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        controlRow.Controls.Add(status,0,0);
+        textRows.Add(5,status);
+        grid.Controls.Add(status,0,5);
         Bind(start,"antigravity.session.start",async(_,_)=>await ConnectAsync());
         Bind(disconnect,"antigravity.session.disconnect",(_,_)=>Disconnect());
-        var actionRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = Padding.Empty };
-        actionRow.Controls.AddRange([start, disconnect]); controlRow.Controls.Add(actionRow,1,0);
-        grid.Controls.Add(controlRow,0,5);
-        grid.Controls.Add(LabelFor("antigravity.session.draft_help"),0,6);
-        grid.Controls.Add(draft,0,7);
+        grid.Controls.Add(Buttons(start,disconnect),0,6);
+        grid.Controls.Add(LabelFor("antigravity.session.draft_help","antigravity-draft-help",7),0,7);
+        grid.Controls.Add(draft,0,8);
         Bind(copy,"antigravity.session.copy",(_,_)=>CopyDraft());
         Bind(guide,"antigravity.session.guide",(_,_)=>OpenGuide());
-        grid.Controls.Add(Buttons(copy,guide),0,8);
+        grid.Controls.Add(Buttons(copy,guide),0,9);
+
+        // Reflow against the actual native client width and control font.
+        // Labels use the GDI word-break renderer, without ellipsis. The
+        // percent-height editor receives the remaining space; reserve enough
+        // height at minimum width for the notes and a usable draft.
+        bool fitting = false;
+        int Logical(int value) => (int)Math.Ceiling(value * DeviceDpi / 96.0);
+        int RowHeight(Label label,int width) =>
+            WrappedTextHeight(label,Math.Max(1,width-label.Margin.Horizontal)) + label.Margin.Vertical + Logical(3);
+        void FitRows() {
+            if(fitting || cleanedUp || IsDisposed || Disposing || grid.ClientSize.Width<=grid.Padding.Horizontal)return;
+            fitting=true;
+            try {
+                int width=grid.ClientSize.Width-grid.Padding.Horizontal;
+                bool changed=false;
+                foreach(var (row,label) in textRows) {
+                    int height=RowHeight(label,width);
+                    if(grid.RowStyles[row].Height!=height){grid.RowStyles[row].Height=height;changed=true;}
+                }
+                int minWidth=Logical(570), minBodyWidth=Math.Max(1,minWidth-grid.Padding.Horizontal);
+                int minHeight=grid.Padding.Vertical+Logical(100)+draft.Margin.Vertical+
+                    textRows.Values.Sum(label=>RowHeight(label,minBodyWidth))+
+                    actionRows.Sum(row=>row.GetPreferredSize(new Size(minBodyWidth,0)).Height+row.Margin.Vertical);
+                var minimum=SizeFromClientSize(new Size(minWidth,Math.Max(Logical(425),minHeight)));
+                if(MinimumSize!=minimum)MinimumSize=minimum;
+                if(changed)grid.PerformLayout();
+            }finally{fitting=false;}
+        }
+        foreach(var label in textRows.Values) {
+            label.TextChanged+=(_,_)=>FitRows();
+            label.FontChanged+=(_,_)=>FitRows();
+        }
+        grid.Layout+=(_,_)=>FitRows();
+        grid.ClientSizeChanged+=(_,_)=>FitRows();
+        Shown+=(_,_)=>FitRows();
         UiText.Bind(status, _ => RefreshStatus());
         draft.TextChanged += (_,_)=> RefreshStatus();
         timer.Tick += (_,_)=> RefreshStatus(); timer.Start();
@@ -76,8 +115,16 @@ internal sealed class AntigravitySessionForm : Form
                 MessageBox.Show(this,UiText.Get("antigravity.session.discard_confirm"),Text,
                     MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)e.Cancel=true;
         };
-        RefreshStatus();
+        RefreshStatus();FitRows();
     }
+
+    private static Label WrappedLabel(string name) => new() {
+        Name=name, Dock=DockStyle.Fill, AutoSize=false, AutoEllipsis=false, UseMnemonic=false,
+        UseCompatibleTextRendering=false, TextAlign=ContentAlignment.TopLeft, Margin=new Padding(0,3,0,4)
+    };
+    internal static int WrappedTextHeight(Label label,int width) =>
+        TextRenderer.MeasureText(label.Text,label.Font,new Size(Math.Max(1,width-label.Padding.Horizontal),int.MaxValue),
+            TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl|TextFormatFlags.NoPrefix).Height+label.Padding.Vertical;
 
     private void ChooseExecutable()
     {
@@ -147,7 +194,8 @@ internal sealed class AntigravitySessionForm : Form
     private void RefreshStatus()
     {
         var state = previewState ?? connection?.State ?? AntigravitySessionState.Idle;
-        status.Text = UiText.Get("antigravity.session.state." + state.ToString().ToLowerInvariant());
+        var caption=UiText.Get("antigravity.session.state." + state.ToString().ToLowerInvariant());
+        if(status.Text!=caption)status.Text=caption;
         bool active = state is AntigravitySessionState.Connecting or AntigravitySessionState.Connected;
         start.Enabled = !active && (previewOnly ? executable.Text.Length>0 : AntigravityAcpConnection.ValidExecutable(executable.Text) && Directory.Exists(workspace.Text));
         disconnect.Enabled = active;

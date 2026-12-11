@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 enum MacAntigravitySessionState: String {
     case idle, connecting, connected, missingExecutable = "missingexecutable", missingWorkspace = "missingworkspace"
@@ -9,8 +10,29 @@ enum MacAntigravitySessionState: String {
 /// No history or model prompt; no client capabilities, MCP, or approvals.
 enum MacAntigravityAcp {
     static let maxFrame = 65_536
+    private static let readChunkSize = 4096
     private static let maxNotifications = 64
-    enum WireError: Error { case malformed, eof }
+    enum WireError: Error { case malformed, eof, readFailed }
+
+    // A live ACP peer normally writes short newline-terminated replies and then
+    // waits for the next request. FileHandle.read(upToCount:) can wait for the
+    // requested byte count or EOF on a pipe. POSIX read returns currently
+    // available bytes (at most readChunkSize) as soon as the pipe has data.
+    // The owned worker alone reads/closes this handle; EINTR is retryable, and
+    // true EOF is represented by empty Data rather than a partial frame.
+    static func readChunk(from handle: FileHandle) throws -> Data {
+        var bytes = Data(count: readChunkSize)
+        while true {
+            var error: Int32 = 0
+            let count = bytes.withUnsafeMutableBytes { (storage: UnsafeMutableRawBufferPointer) -> Int in
+                let count = Darwin.read(handle.fileDescriptor, storage.baseAddress, storage.count)
+                if count < 0 { error = errno }
+                return count
+            }
+            if count >= 0 { return Data(bytes.prefix(count)) }
+            if error != EINTR { throw WireError.readFailed }
+        }
+    }
 
     static func request(id: Int, method: String, params: [String: Any]) throws -> Data {
         var data = try JSONSerialization.data(withJSONObject: [
@@ -39,7 +61,7 @@ enum MacAntigravityAcp {
                 let data = try read()
                 guard !data.isEmpty else { throw WireError.eof }
                 buffer.append(data)
-                guard buffer.count <= MacAntigravityAcp.maxFrame + 4096 else { throw WireError.malformed }
+                guard buffer.count <= MacAntigravityAcp.maxFrame + MacAntigravityAcp.readChunkSize else { throw WireError.malformed }
             }
         }
     }
@@ -137,7 +159,7 @@ final class MacAntigravityAcpConnection {
         let reader = output.fileHandleForReading
         let handle = input.fileHandleForWriting
         DispatchQueue.global(qos: .utility).async { [weak self, weak process] in
-            let frames = MacAntigravityAcp.Frames(read: { try reader.read(upToCount: 4096) ?? Data() })
+            let frames = MacAntigravityAcp.Frames(read: { try MacAntigravityAcp.readChunk(from: reader) })
             let result = MacAntigravityAcp.connect(frames: frames, write: { try handle.write(contentsOf: $0) }, directory: directory)
             DispatchQueue.main.async { [weak self, weak process] in
                 guard let self, let process, self.child === process else { return }
