@@ -87,7 +87,7 @@ internal static class DeviceCenterSelfTest
                 if(devices.Length>1){var list=Descendants(form).OfType<ListBox>().Single();list.SelectedIndex=1;Application.DoEvents();Check(Descendants(form).OfType<Button>().Any(b=>b.Text=="语音设置"),"Switch did not show TAB5 capabilities");Check(!Descendants(form).OfType<Button>().Any(b=>b.Text=="画面预览"),"ESP action leaked into TAB5");}
                 form.Size=form.MinimumSize;Capture(form,directory,$"{key}-{scale:0.00}-minimum");
                 foreach(var card in Descendants(Descendants(form).OfType<TabControl>().Single().SelectedTab!).OfType<DeviceActionButton>())
-                    Check(TextRenderer.MeasureText(card.AccessibleDescription,card.Font,Size.Empty,TextFormatFlags.SingleLine).Width<=card.ClientSize.Width-24,"Device card subtitle truncated at minimum size: "+card.Text);
+                    Check(card.ContentFits,"Device card title/detail clipped at actual minimum size: "+card.Text);
                 form.ShowPage("accounts");Capture(form,directory,$"{key}-{scale:0.00}-accounts");
                 var tabs=Descendants(form).OfType<TabControl>().Single();
                 Check(tabs.SelectedTab?.Name=="accounts","Shared settings did not navigate inside main window");
@@ -248,7 +248,7 @@ internal static class DeviceCenterSelfTest
                 Check(form.ClientRectangle.Contains(form.RectangleToClient(control.RectangleToScreen(control.ClientRectangle))),"Onboarding routes/status/close must remain visible at minimum size");
             var model=form.Controls.Find("add-device-model",true).Single();
             var port=form.Controls.Find("add-device-ports",true).Single();
-            var viewport=Descendants(form).OfType<FlowLayoutPanel>().Single();
+            var viewport=Descendants(form).OfType<FlowLayoutPanel>().Single(p=>p.AutoScroll&&p.Contains(model)&&p.Contains(port));
             foreach(var input in new[]{model,port})
                 Check(viewport.ClientRectangle.Contains(viewport.RectangleToClient(input.RectangleToScreen(input.ClientRectangle))),"USB and model inputs must remain visible at minimum size");
         }
@@ -261,8 +261,12 @@ internal static class DeviceCenterSelfTest
                 form.Show();Application.DoEvents();
                 Check(Descendants(form).OfType<Button>().Where(b=>b.Visible).Select(b=>b.Text)
                     .SequenceEqual(new[]{restart?"验证并添加":"安装 AI-bot","关闭"}),"First install must present one next action per phase");
-                Check(!Descendants(form).Any(c=>c.Visible&&c is ComboBox or LinkLabel or CheckBox),
+                Check(!Descendants(form).Any(c=>c.Visible&&c is ComboBox or LinkLabel),
                     "First-install participants with one detected device should not need port, file or recovery options");
+                var backupOptions=Descendants(form).OfType<CheckBox>().Where(c=>c.Visible).ToArray();
+                bool expectBackup=hardware==HardwareKind.Esp8266&&!restart;
+                Check(backupOptions.Length==(expectBackup?1:0)&&(!expectBackup||backupOptions[0].Name=="esp-backup-before"&&!backupOptions[0].Checked),
+                    "Only ESP connect may offer the optional backup, and it must default off");
                 var viewport=Descendants(form).OfType<FlowLayoutPanel>().Single(p=>p.AutoScroll);
                 Check(!viewport.HorizontalScroll.Visible&&!viewport.VerticalScroll.Visible,
                     "Default first-install instructions and status should fit without scrolling");
