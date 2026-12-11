@@ -299,6 +299,13 @@ final class MacMirrorView:NSView {
         }
         func ascii(_ value:String,_ x:Int,_ y:Int,_ font:Int,_ v:UInt16) { MacDeviceAscii.text(value,x,y,font,v) }
         func atCenter(_ value:String,_ x:Int,_ y:Int,_ font:Int,_ v:UInt16) { ascii(value,x-MacDeviceAscii.width(value,font)/2,y,font,v) }
+        // Firmware Font1/Font2 and transparent x+1 double-pass weight.
+        // Center Y is the TFT MC datum; keep the Gemini text origin above
+        // its approved progress strip rather than shifting the cards.
+        func boldCentered(_ value:String,_ x:Int,_ y:Int,_ font:Int,_ v:UInt16) {
+            let left=x-MacDeviceAscii.width(value,font)/2,top=y-(font==2 ? 8:4)
+            ascii(value,left,top,font,v);ascii(value,left+1,top,font,v)
+        }
         NSGraphicsContext.saveGraphicsState();defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current?.shouldAntialias=false
         fill(4,4,232,10,track);fill(226,4,10,232,track)
@@ -329,13 +336,14 @@ final class MacMirrorView:NSView {
         for (row,window) in [page.five,page.weekly].enumerated() {
             let y=178+row*23
             rounded(20,y,200,21,6,fill:panel,stroke:outline)
-            atCenter(row==0 ? "5H":"Weekly",53,y+1,2,gray)
-            let amount=MacDeviceAscii.width(window.amount,1)>68 ? window.compactAmount:window.amount
+            let centerY=y+8
+            boldCentered(row==0 ? "5H":"Weekly",53,centerY,2,gray)
+            let amount=MacDeviceAscii.width(window.amount,1)+1>68 ? window.compactAmount:window.amount
             let reset=window.countdown(epoch)
-            let valueFont=MacDeviceAscii.width(amount,2)<=68 ? 2:1
-            let resetFont=MacDeviceAscii.width(reset,2)<=64 ? 2:1
-            atCenter(amount,120,y+(valueFont==2 ? 1:5),valueFont,window.hasValue ? (page.cached ? orange:white):gray)
-            atCenter(reset,187,y+(resetFont==2 ? 1:5),resetFont,window.countdownMinutes(epoch)==nil ? gray:(page.cached ? orange:cyan))
+            let valueFont=MacDeviceAscii.width(amount,2)+1<=68 ? 2:1
+            let resetFont=MacDeviceAscii.width(reset,2)+1<=64 ? 2:1
+            boldCentered(amount,120,centerY,valueFont,window.hasValue ? (page.cached ? orange:white):gray)
+            boldCentered(reset,187,centerY,resetFont,window.countdownMinutes(epoch)==nil ? gray:(page.cached ? orange:cyan))
             fill(27,y+16,186,3,track);fill(27,y+16,window.pixels(186),3,fillColor)
         }
     }

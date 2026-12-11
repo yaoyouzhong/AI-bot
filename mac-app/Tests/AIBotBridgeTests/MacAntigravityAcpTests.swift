@@ -238,6 +238,33 @@ final class MacAntigravityAcpTests: XCTestCase {
         chunk("agent_message_chunk","a2","api "),chunk("agent_message_chunk","a2","key example"),
         chunk("user_message_chunk","u2","A local path /Synthetic/private")
     ]}
+    func testOfficialUpdatedAtSortingIsLocalAndStable() {
+        let rows=#"{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"older","cwd":"/Synthetic/Workspace","title":"Older","updatedAt":"2026-12-10T12:00:00Z"},{"sessionId":"absent","cwd":"/Synthetic/Workspace","title":"Unknown"},{"sessionId":"newer","cwd":"/Synthetic/Workspace","title":"Newer","updatedAt":"2026-12-11T12:00:00.123Z"},{"sessionId":"bad","cwd":"/Synthetic/Workspace","title":"Malformed","updatedAt":"not timestamp"},{"sessionId":"other","cwd":"/Other","title":"Other","updatedAt":"2027-01-01T00:00:00Z"}]}}"#
+        let (result,requests)=browseFixture([listInitialize,rows])
+        XCTAssertEqual(result.state,.connected)
+        XCTAssertEqual(result.choices.map(\.id),["newer","absent","older","bad"])
+        XCTAssertNil(result.choices[1].updatedAt);XCTAssertNil(result.choices[3].updatedAt)
+        XCTAssertEqual(requests.compactMap{$0["method"] as? String},["initialize","session/list"])
+    }
+
+    @MainActor func testRequestedReadOnlyChooserHasNoComposeOrCreateControl() throws {
+        _ = NSApplication.shared
+        let panel=MacAntigravitySessionWindow(previewOnly:true,requestedReadOnly:true)
+        defer {panel.window?.close()}
+        let content=try XCTUnwrap(panel.window?.contentView)
+        func descendants(_ view:NSView)->[NSView]{[view]+view.subviews.flatMap(descendants)}
+        let views=descendants(content)
+        XCTAssertFalse(views.contains{$0.identifier?.rawValue=="antigravity-start" || $0.identifier?.rawValue=="antigravity-copy"})
+        XCTAssertFalse(views.contains{$0 is NSTextView})
+        XCTAssertNotNil(views.first{$0.identifier?.rawValue=="antigravity-browse-saved"})
+        XCTAssertNotNil(views.first{$0.identifier?.rawValue=="antigravity-review-history"})
+        XCTAssertEqual(MacAntigravitySessionWindow.projectTitle(workspace:"/Synthetic/Workspace",english:true),"Workspace")
+        XCTAssertEqual(MacAntigravitySessionWindow.projectTitle(workspace:"/Synthetic/private token",english:true),"Project")
+        XCTAssertEqual(MacAntigravitySessionWindow.projectTitle(workspace:"/Synthetic/secret",english:false),"项目")
+        XCTAssertEqual(MacAntigravitySessionWindow.projectTitle(workspace:"/Synthetic/"+String(repeating:"界",count:16),english:false).utf8.count,48)
+        XCTAssertLessThanOrEqual(MacAntigravitySessionWindow.projectTitle(workspace:"/Synthetic/"+String(repeating:"界",count:17),english:false).utf8.count,48)
+    }
+
     func testExplicitListCapabilityAndWorkspaceScope() throws{
         let (result,requests)=browseFixture([listInitialize,listResult])
         XCTAssertEqual(result.state,.connected);XCTAssertTrue(result.partial);XCTAssertEqual(result.choices.count,2)

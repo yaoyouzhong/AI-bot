@@ -8,6 +8,7 @@
 #include "DisplayLanguage.h"
 #include "ResetCountdown.h"
 #include "StarlightPet.h"
+#include "SingleQuotaTypography.h"
 
 // Bounded, device-owned subscription display. Never accept arbitrary names,
 // credentials, project balances or durations that aren't in the wire contract.
@@ -251,11 +252,11 @@ template<class Display> void quotaCentered(Display& d,const char* value,int x,in
 }
 template<class Display> void renderHeader(Display& d,const Snapshot& sample,DisplayLanguage::Language language) {
   const bool zh=language==DisplayLanguage::Language::Chinese;
-  quotaText(d,"Gemini",14,31,1,Cyan);
+  SingleQuotaTypography::brand(d,"Gemini",Cyan,Bg);
   const int width=zh?48:74;
   d.drawRoundRect(61,29,width,18,5,Gray);
   if(zh) zhText(d,membershipLabel(true),61+(width-zhWidth(membershipLabel(true)))/2,29,Gray);
-  else quotaCentered(d,membershipLabel(false),61+width/2,30,2,Gray);
+  else SingleQuotaTypography::badgeText(d,membershipLabel(false),width,2,Gray,Bg);
   const char* label=statusLabel(sample,zh);
   if(!*label) return; // No redundant "Updated"/"有效" in healthy state.
   const uint16_t color=sample.status==Status::Unknown&&!cachedGemini(sample)?Gray:Orange;
@@ -273,19 +274,24 @@ template<class Display> void renderRows(Display& d,const Snapshot& sample,uint32
     const auto& w=group.window[row];
     d.fillRoundRect(20,y,200,21,6,Panel);
     d.drawRoundRect(20,y,200,21,6,Outline);
-    quotaCentered(d,row==0?"5H":"Weekly",53,y+1,2,Gray,Panel);
+    // Same TFT font and two-pass face as Codex/Claude. The center is
+    // three pixels above the old text-only rows. One pixel above the
+    // previous Gemini text origin keeps Weekly descenders clear of the
+    // existing 3px progress strip.
+    const int centerY=y+8;
+    SingleQuotaTypography::boldCentered(d,row==0?"5H":"Weekly",53,centerY,2,Gray);
     char value[24],reset[24];
     formatRemaining(w,value,sizeof(value));
     // Very large valid counts use compact scientific notation rather than
     // clipping or substituting a percentage without a denominator.
-    if(w.kind==Kind::Count && d.textWidth(value,1)>68)
+    if(w.kind==Kind::Count && d.textWidth(value,1)+1>68)
       snprintf(value,sizeof(value),"%.3g#",w.remaining);
     formatCountdown(countdownMinutes(w,nowUtc),reset,sizeof(reset));
     const uint16_t valueColor=cached&&hasValue(w)?Orange:hasValue(w)?White:Gray;
     const uint16_t resetColor=countdownMinutes(w,nowUtc)<0?Gray:cached?Orange:Cyan;
-    const int valueFont=d.textWidth(value,2)<=68?2:1,resetFont=d.textWidth(reset,2)<=64?2:1;
-    quotaCentered(d,value,120,y+(valueFont==2?1:5),valueFont,valueColor,Panel);
-    quotaCentered(d,reset,187,y+(resetFont==2?1:5),resetFont,resetColor,Panel);
+    const int valueFont=d.textWidth(value,2)+1<=68?2:1,resetFont=d.textWidth(reset,2)+1<=64?2:1;
+    SingleQuotaTypography::boldCentered(d,value,120,centerY,valueFont,valueColor);
+    SingleQuotaTypography::boldCentered(d,reset,187,centerY,resetFont,resetColor);
     d.fillRect(BarLeft,y+16,BarWidth,3,Track);
     const int fill=quotaPixels(w,BarWidth);
     if(fill)d.fillRect(BarLeft,y+16,fill,3,cached?Orange:Green);

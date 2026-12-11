@@ -1023,10 +1023,10 @@ index 28b0cb54c248eff371c8d10f87b5a9a4b9d979b2..2b46d0dbd970d06b59a3705f068bd46c
  #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
 diff --git a/firmware/main/gemini_review_remote.c b/firmware/main/gemini_review_remote.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..a6183617026856abe59b08d1f2acb32c2eee10c2
+index 0000000000000000000000000000000000000000..4e4b607414c5d0abede9f35299771d160d4341d3
 --- /dev/null
 +++ b/firmware/main/gemini_review_remote.c
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,101 @@
 +#include "gemini_review_remote.h"
 +#include "device.h"
 +#include "rpc_link.h"
@@ -1067,7 +1067,7 @@ index 0000000000000000000000000000000000000000..a6183617026856abe59b08d1f2acb32c
 +    cJSON *reply=NULL,*request=NULL;
 +    if(allowed&&now>=value->started&&now-value->started<=6000&&gemini_review_remote_route(value->session,value->host_epoch,now)) {
 +        request=gemini_review_request(value->result.kind,value->session,value->issued,
-+            value->result.kind==GEMINI_READ_LIST?NULL:&value->query);
++            gemini_review_no_query(value->result.kind)?NULL:&value->query);
 +        device_config cfg=device_get_config();char url[96];int length=snprintf(url,sizeof(url),"http://%s:%d/tab5/v1/rpc",cfg.host,cfg.port);
 +        bool endpoint=cfg.paired&&cfg.host[0]&&cfg.port>0&&length>0&&length<(int)sizeof(url);
 +        gemini_review_wipe(&cfg,sizeof(cfg)); // The existing RPC owns authentication.
@@ -1078,12 +1078,9 @@ index 0000000000000000000000000000000000000000..a6183617026856abe59b08d1f2acb32c
 +                int status=0;char nonce[33];reply=rpc_http_call(client,request,&status,nonce);
 +                esp_http_client_cleanup(client);
 +                now=esp_timer_get_time()/1000;
-+                if(status==200&&now>=value->started&&now-value->started<=6000&&
++                if(now>=value->started&&now-value->started<=6000&&
 +                   gemini_review_remote_route(value->session,value->host_epoch,now)) {
-+                    value->result.ok=value->result.kind==GEMINI_READ_LIST?
-+                        gemini_review_list_parse(reply,&value->result.list):
-+                        value->result.kind==GEMINI_READ_HISTORY?gemini_review_history_parse(reply,&value->query,&value->result.history):
-+                        gemini_review_lease_parse(reply,&value->query,&value->result.lease);
++                    gemini_review_parse_result(&value->result,status,reply,&value->query);
 +                }
 +            }
 +        }
@@ -1100,10 +1097,7 @@ index 0000000000000000000000000000000000000000..a6183617026856abe59b08d1f2acb32c
 +                               int64_t issued,const gemini_review_query *query) {
 +    unsigned epoch=device_host_epoch();int64_t now=esp_timer_get_time()/1000;
 +    if(!tag||issued<=0||issued>9007199254740991LL||
-+       (kind==GEMINI_READ_LIST&&query)||
-+       (kind==GEMINI_READ_HISTORY&&!gemini_review_history_query(query))||
-+       (kind==GEMINI_READ_LEASE&&!gemini_review_lease_query(query))||
-+       (kind!=GEMINI_READ_LIST&&kind!=GEMINI_READ_HISTORY&&kind!=GEMINI_READ_LEASE)||
++       !gemini_review_kind_query(kind,query)||
 +       !gemini_review_remote_route(session,epoch,now))return false;
 +    gemini_review_job *value=heap_caps_calloc(1,sizeof(*value),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
 +    if(!value)return false;
@@ -1152,10 +1146,10 @@ index 0000000000000000000000000000000000000000..07a5404801f2a2dbe34123b9129509ee
 +bool gemini_review_remote_route(const char *session,unsigned host_epoch,int64_t now_ms);
 diff --git a/firmware/main/gemini_reviewed_share.h b/firmware/main/gemini_reviewed_share.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..2a00ccd2920d7b6f3877b4136d296ba3d65eb0d9
+index 0000000000000000000000000000000000000000..c6f45c8996b4bd1635ac1f5567a183ac0a3d6d1a
 --- /dev/null
 +++ b/firmware/main/gemini_reviewed_share.h
-@@ -0,0 +1,315 @@
+@@ -0,0 +1,370 @@
 +#pragma once
 +#include "cJSON.h"
 +#include <stdbool.h>
@@ -1167,16 +1161,21 @@ index 0000000000000000000000000000000000000000..2a00ccd2920d7b6f3877b4136d296ba3
 +// Only reviewed host-selected read-only data. No task IDs, commands, local
 +// paths, credentials or free-form prompt fields are part of this protocol.
 +enum { GEMINI_REVIEW_CAP=4,GEMINI_REVIEW_ID=33,GEMINI_REVIEW_TITLE=97,
-+       GEMINI_REVIEW_TEXT=769,GEMINI_REVIEW_JSON_MAX=4096,
++       GEMINI_REVIEW_TEXT=769,GEMINI_REVIEW_PROJECT_TITLE=49,GEMINI_REVIEW_JSON_MAX=4096,
 +       GEMINI_REVIEW_MAX_MESSAGES=512,GEMINI_REVIEW_MAX_PAGES=2048,
-+       GEMINI_REVIEW_MAX_PARTS=40,GEMINI_REVIEW_LEASE_MS=6000,GEMINI_REVIEW_LEASE_RENEW_MS=2000 };
-+typedef enum { GEMINI_READ_LIST=1,GEMINI_READ_HISTORY=2,GEMINI_READ_LEASE=3 } gemini_read_kind;
++       GEMINI_REVIEW_MAX_PARTS=40,GEMINI_REVIEW_LEASE_MS=6000,GEMINI_REVIEW_LEASE_RENEW_MS=2000,
++       GEMINI_REVIEW_AUTH_WAIT_MS=120000 };
++typedef enum { GEMINI_READ_LIST=1,GEMINI_READ_HISTORY=2,GEMINI_READ_LEASE=3,
++               GEMINI_READ_REQUEST=4,GEMINI_READ_PROJECT_LIST=5 } gemini_read_kind;
 +typedef struct {
 +    char id[GEMINI_REVIEW_ID],snapshot[GEMINI_REVIEW_ID],title[GEMINI_REVIEW_TITLE];
 +    uint16_t message_count,turn_count,page_count;
 +    bool filtered,truncated;
 +} gemini_review_entry;
-+typedef struct {char share[GEMINI_REVIEW_ID];unsigned count;gemini_review_entry entries[GEMINI_REVIEW_CAP];} gemini_review_list;
++typedef struct {
++    char share[GEMINI_REVIEW_ID],project_id[GEMINI_REVIEW_ID],project_title[GEMINI_REVIEW_PROJECT_TITLE];
++    unsigned count;gemini_review_entry entries[GEMINI_REVIEW_CAP];
++} gemini_review_list;
 +// The host may split a single approved logical message across page boundaries.
 +// These indices are presentation metadata only, never an ACP session identifier.
 +typedef struct {uint16_t message;uint8_t part,parts;bool assistant;} gemini_review_fragment;
@@ -1190,8 +1189,10 @@ index 0000000000000000000000000000000000000000..2a00ccd2920d7b6f3877b4136d296ba3
 +    uint16_t turn,turn_count,page,page_count,total_pages,message_count;bool filtered,truncated;
 +} gemini_review_query;
 +typedef struct {char share[GEMINI_REVIEW_ID],id[GEMINI_REVIEW_ID],snapshot[GEMINI_REVIEW_ID];} gemini_review_lease;
++typedef enum {GEMINI_REVIEW_FAILURE_NONE,GEMINI_REVIEW_FAILURE_UNAVAILABLE,
++              GEMINI_REVIEW_FAILURE_UNAUTHORIZED,GEMINI_REVIEW_FAILURE_INCOMPATIBLE} gemini_review_failure;
 +typedef struct {
-+    uint32_t tag;gemini_read_kind kind;bool ok;
++    uint32_t tag;gemini_read_kind kind;bool ok;gemini_review_failure failure;
 +    union {gemini_review_list list;gemini_review_history history;gemini_review_lease lease;};
 +} gemini_read_result;
 +// Only adjacent explicit pages share these small boundary cursors; no old
@@ -1254,12 +1255,20 @@ index 0000000000000000000000000000000000000000..2a00ccd2920d7b6f3877b4136d296ba3
 +       floor(v->valuedouble)!=v->valuedouble)return false;
 +    *out=(unsigned)v->valuedouble;return true;
 +}
-+static inline bool gemini_review_list_parse(cJSON *body,gemini_review_list *out) {
++static inline bool gemini_review_catalog_parse(cJSON *body,bool grouped,gemini_review_list *out) {
 +    gemini_review_wipe(out,sizeof(*out));
-+    const char *const keys[]={"v","share","sessions"},*const rowkeys[]={"id","snapshot","title","messageCount","turnCount","pageCount","filtered","truncated"};
-+    if(!gemini_review_fields(body,keys,3)||!gemini_review_version(body))return false;
++    const char *const keys[]={"v","share","sessions"},*const groupkeys[]={"v","share","project","sessions"},
++        *const projectkeys[]={"id","title"},*const rowkeys[]={"id","snapshot","title","messageCount","turnCount","pageCount","filtered","truncated"};
++    if(!gemini_review_fields(body,grouped?groupkeys:keys,grouped?4:3)||!gemini_review_version(body))return false;
 +    const char *share=gemini_review_str(body,"share");cJSON *rows=cJSON_GetObjectItemCaseSensitive(body,"sessions");
 +    if(!gemini_review_id(share)||!cJSON_IsArray(rows)||cJSON_GetArraySize(rows)>GEMINI_REVIEW_CAP)return false;
++    if(grouped) {
++        cJSON *project=cJSON_GetObjectItemCaseSensitive(body,"project");
++        const char *id=gemini_review_str(project,"id"),*title=gemini_review_str(project,"title");
++        if(!gemini_review_fields(project,projectkeys,2)||!gemini_review_id(id)||
++           !gemini_review_text_valid(title,GEMINI_REVIEW_PROJECT_TITLE-1,false))return false;
++        strcpy(out->project_id,id);strcpy(out->project_title,title);
++    }
 +    strcpy(out->share,share);cJSON *row;
 +    cJSON_ArrayForEach(row,rows) {
 +        const char *id=gemini_review_str(row,"id"),*snap=gemini_review_str(row,"snapshot"),*title=gemini_review_str(row,"title");
@@ -1281,6 +1290,18 @@ index 0000000000000000000000000000000000000000..2a00ccd2920d7b6f3877b4136d296ba3
 +    }
 +    return true;
 +fail:gemini_review_wipe(out,sizeof(*out));return false;
++}
++// Legacy wire parser remains available; new UI uses grouped catalog only.
++static inline bool gemini_review_list_parse(cJSON *body,gemini_review_list *out) {
++    return gemini_review_catalog_parse(body,false,out);
++}
++static inline bool gemini_review_project_list_parse(cJSON *body,gemini_review_list *out) {
++    return gemini_review_catalog_parse(body,true,out);
++}
++static inline bool gemini_review_request_ack(cJSON *body) {
++    const char *const keys[]={"v","pending"};
++    return gemini_review_fields(body,keys,2)&&gemini_review_version(body)&&
++        cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(body,"pending"));
 +}
 +static inline bool gemini_review_query_selected(const gemini_review_query *q) {
 +    return q&&gemini_review_id(q->share)&&gemini_review_id(q->id)&&gemini_review_id(q->snapshot);
@@ -1414,7 +1435,7 @@ index 0000000000000000000000000000000000000000..2a00ccd2920d7b6f3877b4136d296ba3
 +    const char *const historykeys[]={"kind","v","op","session","issuedAt","share","id","snapshot","turn","page"};
 +    const char *const leasekeys[]={"kind","v","op","session","issuedAt","share"};
 +    const char *const selectedleasekeys[]={"kind","v","op","session","issuedAt","share","id","snapshot"};
-+    if(!strcmp(op,"list"))return gemini_review_fields(request,listkeys,5);
++    if(!strcmp(op,"list")||!strcmp(op,"request")||!strcmp(op,"project-list"))return gemini_review_fields(request,listkeys,5);
 +    if(!gemini_review_id(gemini_review_str(request,"share")))return false;
 +    bool selected=gemini_review_id(gemini_review_str(request,"id"))&&gemini_review_id(gemini_review_str(request,"snapshot"));
 +    if(!strcmp(op,"history")) {
@@ -1424,18 +1445,46 @@ index 0000000000000000000000000000000000000000..2a00ccd2920d7b6f3877b4136d296ba3
 +    }
 +    return !strcmp(op,"lease")&&gemini_review_fields(request,selected?selectedleasekeys:leasekeys,selected?8:6);
 +}
++static inline bool gemini_review_no_query(gemini_read_kind kind) {
++    return kind==GEMINI_READ_LIST||kind==GEMINI_READ_REQUEST||kind==GEMINI_READ_PROJECT_LIST;
++}
++static inline bool gemini_review_kind_query(gemini_read_kind kind,const gemini_review_query *q) {
++    return gemini_review_no_query(kind)?q==NULL:kind==GEMINI_READ_HISTORY?gemini_review_history_query(q):
++        kind==GEMINI_READ_LEASE&&gemini_review_lease_query(q);
++}
++// Parse only authenticated bodies: the transport treats missing/invalid
++// authentication as unavailable, never as a confirmed denial or old bridge.
++static inline void gemini_review_parse_result(gemini_read_result *r,int status,cJSON *body,const gemini_review_query *q) {
++    gemini_review_wipe(&r->history,sizeof(r->history));
++    r->ok=false;r->failure=GEMINI_REVIEW_FAILURE_UNAVAILABLE;
++    if(!cJSON_IsObject(body))return;
++    if(status==403||status==401)r->failure=GEMINI_REVIEW_FAILURE_UNAUTHORIZED;
++    else if(status==400||status==404||status==405||status==501)r->failure=GEMINI_REVIEW_FAILURE_INCOMPATIBLE;
++    else if(status==202&&r->kind==GEMINI_READ_REQUEST) {
++        r->ok=gemini_review_request_ack(body);
++        if(!r->ok)r->failure=GEMINI_REVIEW_FAILURE_INCOMPATIBLE;
++    } else if(status==200) {
++        switch(r->kind) {
++        case GEMINI_READ_LIST:r->ok=gemini_review_list_parse(body,&r->list);break;
++        case GEMINI_READ_PROJECT_LIST:r->ok=gemini_review_project_list_parse(body,&r->list);break;
++        case GEMINI_READ_HISTORY:r->ok=gemini_review_history_parse(body,q,&r->history);break;
++        case GEMINI_READ_LEASE:r->ok=gemini_review_lease_parse(body,q,&r->lease);break;
++        default:break;
++        }
++        if(!r->ok&&(r->kind==GEMINI_READ_PROJECT_LIST||r->kind==GEMINI_READ_REQUEST))
++            r->failure=GEMINI_REVIEW_FAILURE_INCOMPATIBLE;
++    }
++    if(r->ok)r->failure=GEMINI_REVIEW_FAILURE_NONE;
++}
 +static inline cJSON *gemini_review_request(gemini_read_kind kind,const char *session,int64_t issued,const gemini_review_query *q) {
 +    if(!gemini_review_session_token(session)||issued<=0||issued>9007199254740991LL||
-+       (kind==GEMINI_READ_LIST&&q)||
-+       (kind==GEMINI_READ_HISTORY&&!gemini_review_history_query(q))||
-+       (kind==GEMINI_READ_LEASE&&!gemini_review_lease_query(q))||
-+       (kind!=GEMINI_READ_LIST&&kind!=GEMINI_READ_HISTORY&&kind!=GEMINI_READ_LEASE))return NULL;
++       !gemini_review_kind_query(kind,q))return NULL;
 +    cJSON *o=cJSON_CreateObject();
-+    bool selected=kind!=GEMINI_READ_LIST&&gemini_review_query_selected(q);
++    bool selected=!gemini_review_no_query(kind)&&gemini_review_query_selected(q);
 +    if(!o||!cJSON_AddStringToObject(o,"kind","antigravity-read")||!cJSON_AddNumberToObject(o,"v",2)||
-+       !cJSON_AddStringToObject(o,"op",kind==GEMINI_READ_LIST?"list":kind==GEMINI_READ_HISTORY?"history":"lease")||
++       !cJSON_AddStringToObject(o,"op",kind==GEMINI_READ_LIST?"list":kind==GEMINI_READ_PROJECT_LIST?"project-list":kind==GEMINI_READ_REQUEST?"request":kind==GEMINI_READ_HISTORY?"history":"lease")||
 +       !cJSON_AddStringToObject(o,"session",session)||!cJSON_AddNumberToObject(o,"issuedAt",issued)||
-+       (kind!=GEMINI_READ_LIST&&!cJSON_AddStringToObject(o,"share",q->share))||
++       (!gemini_review_no_query(kind)&&!cJSON_AddStringToObject(o,"share",q->share))||
 +       (selected&&(!cJSON_AddStringToObject(o,"id",q->id)||!cJSON_AddStringToObject(o,"snapshot",q->snapshot)))||
 +       (kind==GEMINI_READ_HISTORY&&(!cJSON_AddNumberToObject(o,"turn",q->turn)||!cJSON_AddNumberToObject(o,"page",q->page)))||!gemini_review_request_valid(o)) {
 +        cJSON_Delete(o);return NULL;
@@ -1627,7 +1676,7 @@ index c58f6539324afa80764a975583472ce99ce3c910..e446ecd6abfc33c08f86dd48b0106996
  }
  #pragma GCC pop_options
 diff --git a/firmware/main/ui.c b/firmware/main/ui.c
-index 14ea9aa0bb1611b70b7642402ffeb32840a323aa..0fce2e35cd8dbd53254178d9b4ae6e536b01fb0b 100644
+index 14ea9aa0bb1611b70b7642402ffeb32840a323aa..4e03214d127122bd0a4438a95938144327178d24 100644
 --- a/firmware/main/ui.c
 +++ b/firmware/main/ui.c
 @@ -58,6 +58,18 @@ static bool rpc_read_link_ready(void);
@@ -1666,7 +1715,7 @@ index 14ea9aa0bb1611b70b7642402ffeb32840a323aa..0fce2e35cd8dbd53254178d9b4ae6e53
 +    } google_quota;
 +#if TAB5_GEMINI_SESSION_ENABLED
 +    struct {
-+        lv_obj_t *tab,*badge,*left,*right,*original_right,*left_hint,*list_scroll,*left_empty,*refresh;
++        lv_obj_t *tab,*badge,*left,*right,*original_right,*left_hint,*list_scroll,*left_empty,*refresh,*authorize;
 +        lv_obj_t *rows[GEMINI_REVIEW_CAP],*row_titles[GEMINI_REVIEW_CAP];
 +        lv_obj_t *workspace_title,*view_reply,*status_box,*status_heading,*status,*scope,*boundary,*workspace_notice;
 +        lv_obj_t *reader,*reader_title,*reader_status,*reader_back,*turn_older,*turn_newer;
@@ -1675,7 +1724,7 @@ index 14ea9aa0bb1611b70b7642402ffeb32840a323aa..0fce2e35cd8dbd53254178d9b4ae6e53
 +        gemini_review_list list;gemini_review_history history;gemini_read_result response;
 +        gemini_review_query query;gemini_review_cursor cursor;
 +        char read_session[40],reader_header[128];
-+        uint32_t read_tag;unsigned read_host;int64_t read_started,read_lease,renew_at;
++        uint32_t read_tag;unsigned read_host;int64_t read_started,read_lease,renew_at,authorization_until;
 +        gemini_read_kind pending;int notice,selected_row;
 +        bool active,list_valid,history_valid,reader_open;
 +    } gemini_session;
@@ -2525,10 +2574,10 @@ index bcb995aa16c85f9c4bdae5b95240bc4759e50c51..c183ea53d0eeda5c3ddaaa24d9e86814
      const char *reset[]={"primaryReset","weeklyReset","planReset"};
 diff --git a/firmware/main/ui_gemini_session.h b/firmware/main/ui_gemini_session.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c267a48deff
+index 0000000000000000000000000000000000000000..2da7c26414e89888c6369ab53c8cf8e587de8ef0
 --- /dev/null
 +++ b/firmware/main/ui_gemini_session.h
-@@ -0,0 +1,393 @@
+@@ -0,0 +1,475 @@
 +#pragma once
 +// Gemini uses the native Codex workspace layout and full-screen reply reader
 +// geometry, with independent widgets and only reviewed immutable reads.
@@ -2553,11 +2602,15 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +    default:return gemini_view_text("状态未共享或不可用","Status not shared or unavailable");
 +    }
 +}
-+enum { GEMINI_REVIEW_IDLE,GEMINI_REVIEW_DENIED,GEMINI_REVIEW_EXPIRED };
-+static bool gemini_review_ui_route(int64_t now) {
++enum { GEMINI_REVIEW_IDLE,GEMINI_REVIEW_DENIED,GEMINI_REVIEW_EXPIRED,
++       GEMINI_REVIEW_UNAUTHORIZED,GEMINI_REVIEW_INCOMPATIBLE,GEMINI_REVIEW_AUTH_EXPIRED };
++static bool gemini_review_request_route(int64_t now) {
 +    return gemini_view.active&&!saver&&current_page==8&&last_link==LINK_WIFI&&
-+        gemini_view_state(now)==GEMINI_SESSION_CONNECTED&&
++        offline_since<0&&now>=last_received&&now-last_received<=GEMINI_REVIEW_LEASE_MS&&
 +        gemini_review_remote_route(text(item(shown,"pcInput"),"session"),device_host_epoch(),now);
++}
++static bool gemini_review_ui_route(int64_t now) {
++    return gemini_review_request_route(now)&&gemini_view_state(now)==GEMINI_SESSION_CONNECTED;
 +}
 +static gemini_review_entry *gemini_review_selected(void) {
 +    return gemini_view.list_valid&&gemini_view.selected_row>=0&&
@@ -2598,16 +2651,17 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +static void gemini_review_clear(int notice) {
 +    gemini_review_reset_request();gemini_review_close_reader();
 +    if(gemini_view.workspace_title)lv_label_set_text_static(gemini_view.workspace_title,"");
++    if(gemini_view.left_hint)lv_label_set_text_static(gemini_view.left_hint,"");
 +    for(unsigned i=0;i<GEMINI_REVIEW_CAP;i++)if(gemini_view.row_titles[i]) {
 +        lv_label_set_text_static(gemini_view.row_titles[i],"");visible(gemini_view.rows[i],false);
 +    }
 +    gemini_review_wipe(&gemini_view.list,sizeof(gemini_view.list));
 +    gemini_review_wipe(gemini_view.read_session,sizeof(gemini_view.read_session));
 +    gemini_view.selected_row=-1;gemini_view.list_valid=false;
-+    gemini_view.read_lease=gemini_view.renew_at=0;gemini_view.notice=notice;tab5_draw_cache_drop();
++    gemini_view.read_lease=gemini_view.renew_at=gemini_view.authorization_until=0;gemini_view.notice=notice;tab5_draw_cache_drop();
 +}
 +static bool gemini_review_start(gemini_read_kind kind,const gemini_review_query *query,int64_t now) {
-+    if(!gemini_review_ui_route(now)||gemini_view.pending)return false;
++    if(!(kind==GEMINI_READ_REQUEST?gemini_review_request_route(now):gemini_review_ui_route(now))||gemini_view.pending)return false;
 +    if(!++gemini_view.read_tag)++gemini_view.read_tag;
 +    const char *session=text(item(shown,"pcInput"),"session");
 +    unsigned host=device_host_epoch();double stamp=num(shown,"epochMilliseconds");int64_t age=now-last_received;
@@ -2622,8 +2676,12 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +}
 +static bool gemini_review_begin_list(int64_t now) {
 +    if(!gemini_review_ui_route(now)||gemini_view.pending)return false;
++    // Refresh may independently check an already approved project. Never
++    // turn a failed refresh into an authorization request or legacy list.
++    int64_t wait=gemini_view.authorization_until;
 +    gemini_review_clear(GEMINI_REVIEW_IDLE);
-+    return gemini_review_start(GEMINI_READ_LIST,NULL,now);
++    if(wait>now)gemini_view.authorization_until=wait;
++    return gemini_review_start(GEMINI_READ_PROJECT_LIST,NULL,now);
 +}
 +static bool gemini_review_begin_history(unsigned turn,unsigned page,unsigned pages,int64_t now) {
 +    if(!gemini_review_ui_route(now)||gemini_view.pending||!gemini_review_selected()||now>=gemini_view.read_lease)return false;
@@ -2649,6 +2707,23 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +        strcpy(query.id,entry->id);strcpy(query.snapshot,entry->snapshot);
 +    }
 +    if(!gemini_review_start(GEMINI_READ_LEASE,&query,now))gemini_review_clear(GEMINI_REVIEW_DENIED);
++}
++// Only this actual button click can submit a new authorization request.
++static void gemini_review_authorize_click(lv_event_t *e) {
++    (void)e;int64_t now=esp_timer_get_time()/1000;
++    if(gemini_view.pending||!gemini_review_request_route(now))return;
++    if(gemini_view.authorization_until) {
++        // Stop waiting locally even if the deadline just elapsed before this
++        // click was rendered. Never interpret a stale Stop waiting label as
++        // a fresh authorization request. This is not a remote cancellation claim.
++        gemini_review_clear(GEMINI_REVIEW_IDLE);
++    } else {
++        // Changing project must drop the previous catalog, lease and reader
++        // before the explicit request. The host revokes the old scoped grant.
++        gemini_review_clear(GEMINI_REVIEW_IDLE);
++        gemini_review_start(GEMINI_READ_REQUEST,NULL,now);
++    }
++    gemini_session_refresh(now);
 +}
 +static void gemini_review_refresh_click(lv_event_t *e) {
 +    (void)e;gemini_review_begin_list(esp_timer_get_time()/1000);gemini_session_refresh(esp_timer_get_time()/1000);
@@ -2693,11 +2768,16 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +    gemini_session_refresh(now);
 +}
 +static void gemini_review_tick(int64_t now) {
-+    bool has=gemini_view.pending||gemini_view.list_valid||gemini_view.reader_open;
++    bool waiting=gemini_view.authorization_until>0;
++    bool has=gemini_view.pending||gemini_view.list_valid||gemini_view.reader_open||waiting;
 +    if(!has)return;
-+    if(!gemini_review_ui_route(now)||gemini_view.read_host!=device_host_epoch()||
-+       strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))) {
++    bool request_only=gemini_view.pending==GEMINI_READ_REQUEST||(waiting&&!gemini_view.pending&&!gemini_view.list_valid);
++    if(!(request_only?gemini_review_request_route(now):gemini_review_ui_route(now))||
++       gemini_view.read_host!=device_host_epoch()||strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))) {
 +        gemini_review_clear(GEMINI_REVIEW_DENIED);return;
++    }
++    if(waiting&&(now>=gemini_view.authorization_until||now<gemini_view.authorization_until-GEMINI_REVIEW_AUTH_WAIT_MS)) {
++        gemini_review_clear(GEMINI_REVIEW_AUTH_EXPIRED);return;
 +    }
 +    if((gemini_view.pending&&(now<gemini_view.read_started||now-gemini_view.read_started>GEMINI_REVIEW_LEASE_MS))||
 +       (gemini_view.list_valid&&(now<gemini_view.read_lease-GEMINI_REVIEW_LEASE_MS||now>=gemini_view.read_lease))) {
@@ -2705,10 +2785,29 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +    }
 +    gemini_read_result *result=&gemini_view.response;
 +    if(gemini_review_remote_take(result)) {
-+        if(!gemini_view.pending||result->tag!=gemini_view.read_tag||result->kind!=gemini_view.pending||!result->ok) {
++        if(!gemini_view.pending||result->tag!=gemini_view.read_tag||result->kind!=gemini_view.pending) {
 +            gemini_review_clear(GEMINI_REVIEW_DENIED);return;
 +        }
-+        if(result->kind==GEMINI_READ_LIST) {
++        if(!result->ok) {
++            int notice=result->failure==GEMINI_REVIEW_FAILURE_INCOMPATIBLE?GEMINI_REVIEW_INCOMPATIBLE:
++                result->failure==GEMINI_REVIEW_FAILURE_UNAUTHORIZED?GEMINI_REVIEW_UNAUTHORIZED:GEMINI_REVIEW_DENIED;
++            // While the desktop may still be showing its approval prompt, a
++            // 403 only means no current grant. Keep the bounded local wait;
++            // no retry or new request is spawned, and the user can stop waiting.
++            if(waiting&&result->kind==GEMINI_READ_PROJECT_LIST&&notice==GEMINI_REVIEW_UNAUTHORIZED) {
++                gemini_review_reset_request();gemini_view.notice=notice;return;
++            }
++            gemini_review_clear(notice);return;
++        }
++        if(result->kind==GEMINI_READ_REQUEST) {
++            // Strict 202 acknowledgement has no share, project or history.
++            gemini_view.pending=0;gemini_view.read_started=0;
++            gemini_view.authorization_until=now+GEMINI_REVIEW_AUTH_WAIT_MS;
++            gemini_review_wipe(result,sizeof(*result));gemini_review_wipe(&gemini_view.query,sizeof(gemini_view.query));
++            return;
++        }
++        if(result->kind==GEMINI_READ_PROJECT_LIST) {
++            gemini_view.authorization_until=0;
 +            gemini_view.list=result->list;gemini_view.list_valid=true;
 +            gemini_view.selected_row=gemini_view.list.count?0:-1;
 +            for(unsigned i=0;i<gemini_view.list.count;i++)
@@ -2751,14 +2850,37 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +    gemini_session_state state=gemini_view_state(now);
 +    const char *state_label=gemini_view_state_label(state);
 +    uint32_t color=state==GEMINI_SESSION_CONNECTED?GREEN:state==GEMINI_SESSION_LOGIN_REQUIRED||state==GEMINI_SESSION_INCOMPATIBLE?AMBER:MUTED;
-+    ui_text(gemini_view.left_hint,gemini_view_text("已审核共享","Reviewed sessions"));
++    bool awaiting=gemini_view.authorization_until>now;
++    const char *heading=gemini_view.list_valid?gemini_view.list.project_title:gemini_view_text("项目","Project");
++    // Bound the project header to two rows above the scrolling session list.
++    const lv_font_t *heading_font=&tab5_font_24;
++    lv_point_t extent;lv_text_get_size(&extent,heading,heading_font,0,0,226,LV_TEXT_FLAG_NONE);
++    if(extent.y>60) {
++        heading_font=&tab5_font_18;lv_text_get_size(&extent,heading,heading_font,0,0,226,LV_TEXT_FLAG_NONE);
++    }
++    if(extent.y>60)heading_font=&tab5_font_14;
++    ui_text_font(gemini_view.left_hint,heading_font,0);gemini_review_static_label(gemini_view.left_hint,heading);
 +    ui_text(lv_obj_get_child(gemini_view.refresh,0),gemini_view_text("刷新","Refresh"));
 +    gemini_review_disabled(gemini_view.refresh,!route||busy);
++    const char *action=awaiting?gemini_view_text("停止等待","Stop waiting"):
++        gemini_view.list_valid?gemini_view_text("更换项目","Change project"):gemini_view_text("授权项目","Authorize");
++    lv_obj_t *action_label=lv_obj_get_child(gemini_view.authorize,0);
++    ui_text_font(action_label,lv_text_get_width(action,strlen(action),&tab5_font_24,0)<=126?&tab5_font_24:&tab5_font_18,0);
++    ui_text(action_label,action);
++    int action_x=entry?434:598;
++    if(lv_obj_get_x_aligned(gemini_view.authorize)!=action_x)lv_obj_set_x(gemini_view.authorize,action_x);
++    gemini_review_disabled(gemini_view.authorize,!gemini_review_request_route(now)||busy);
 +    const char *empty=NULL;
 +    if(!gemini_view.list_valid||!gemini_view.list.count) {
 +        if(last_link!=LINK_WIFI)empty=gemini_view_text("会话文本仅支持配对 Wi-Fi。","Reviewed text requires paired Wi-Fi.");
-+        else if(gemini_view.pending==GEMINI_READ_LIST)empty=gemini_view_text("正在读取已审核会话…","Reading reviewed sessions…");
++        else if(gemini_view.pending==GEMINI_READ_REQUEST)empty=gemini_view_text("正在申请项目授权…","Requesting project approval…");
++        else if(gemini_view.pending==GEMINI_READ_PROJECT_LIST)empty=gemini_view_text("正在读取已授权项目…","Reading approved project…");
++        else if(awaiting)empty=gemini_view_text("电脑端确认后刷新","Approve on desktop, then refresh.");
 +        else if(gemini_view.notice==GEMINI_REVIEW_EXPIRED)empty=gemini_view_text("共享已过期，点击刷新。","Share expired. Refresh.");
++        else if(gemini_view.notice==GEMINI_REVIEW_AUTH_EXPIRED)empty=gemini_view_text("授权等待超时，可重新申请","Approval wait expired. Authorize again.");
++        else if(gemini_view.notice==GEMINI_REVIEW_INCOMPATIBLE)empty=gemini_view_text("桥接版本不支持，请升级","Bridge update required for project sharing.");
++        else if(gemini_view.notice==GEMINI_REVIEW_UNAUTHORIZED)empty=gemini_view_text("尚未授权，请点击授权项目","Not authorized. Select Authorize.");
++        else if(gemini_view.notice==GEMINI_REVIEW_DENIED)empty=gemini_view_text("无法读取，请刷新或授权","Unable to read. Refresh or authorize.");
 +        else empty=gemini_view_text("暂无会话","No sessions");
 +    }
 +    visible(gemini_view.left_empty,empty!=NULL);if(empty)ui_text(gemini_view.left_empty,empty);
@@ -2787,8 +2909,15 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +        if(entry->turn_count)ui_text_fmt(gemini_view.boundary,gemini_view_text("%u 轮 · %u 条消息　%s","%u turns · %u messages  %s"),entry->turn_count,entry->message_count,gemini_review_limits(entry));
 +        else ui_text(gemini_view.boundary,gemini_review_limits(entry));
 +    } else {
-+        ui_text(gemini_view.status_heading,gemini_view_text("连接状态","Connection status"));
-+        ui_text(gemini_view.scope,gemini_view_text("电脑端用户自建 Antigravity CLI/ACP 会话。已连接仅表示握手。","User-owned Antigravity CLI/ACP sessions. Connected means handshake only."));
++        bool requesting=gemini_view.pending==GEMINI_READ_REQUEST;
++        ui_text(gemini_view.status_heading,awaiting||requesting?
++            gemini_view_text("项目授权","Project approval"):gemini_view_text("连接状态","Connection status"));
++        ui_text(gemini_view.scope,awaiting?
++            gemini_view_text("请在电脑端选择并审核会话，完成后点击刷新。","Choose and review sessions on desktop, then refresh."):
++            requesting?gemini_view_text("正在提交授权请求…","Submitting approval request…"):
++            gemini_view.list_valid?
++            gemini_view_text("项目已授权，但暂无可查看的会话。","Project authorized, but no sessions to view."):
++            gemini_view_text("点击授权项目，在电脑端选择并审核 CLI/ACP 会话。","Authorize a project, then review CLI/ACP sessions on desktop."));
 +        ui_text(gemini_view.boundary,state==GEMINI_SESSION_UNKNOWN?
 +            gemini_view_text("不支持已有 App / IDE 会话。仅显示已授权审核的普通文本。","Existing App / IDE sessions are unsupported. Only authorized, reviewed ordinary text is shown."):
 +            gemini_view_text("不支持已有 App / IDE 会话。仅显示电脑端已审核共享的普通文本。","Existing App / IDE sessions are unsupported. Only reviewed ordinary text is shown."));
@@ -2847,7 +2976,7 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +    visible(gemini_view.left,true);visible(gemini_view.right,true);
 +    workspace_tab_select(workspace_buttons[0],false);workspace_tab_select(workspace_buttons[1],false);workspace_tab_select(gemini_view.tab,true);
 +    int64_t now=esp_timer_get_time()/1000;
-+    gemini_review_begin_list(now); // explicit logo tap, never background history
++    gemini_review_begin_list(now); // explicit logo tap, read-only project catalog; never request approval
 +    gemini_session_refresh(now);
 +}
 +static void gemini_review_outline_button(lv_obj_t *o) {
@@ -2859,7 +2988,8 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +    gemini_view.tab=workspace_tab_create(workspace_tab_strip,&brand_gemini_image,gemini_session_clicked,0,&gemini_view.badge);
 +    visible(gemini_view.badge,false);
 +    gemini_view.left=shape(left,0,72,342,392,SURFACE,0);
-+    gemini_view.left_hint=muted(gemini_view.left,"",0,12,226);
++    gemini_view.left_hint=muted(gemini_view.left,"",0,0,226);
++    lv_obj_set_height(gemini_view.left_hint,60);lv_label_set_long_mode(gemini_view.left_hint,LV_LABEL_LONG_WRAP);
 +    gemini_view.refresh=button(gemini_view.left,"",238,0,104,gemini_review_refresh_click,0);
 +    lv_obj_t *list=gemini_view.list_scroll=lv_obj_create(gemini_view.left);lv_obj_remove_style_all(list);
 +    lv_obj_set_pos(list,0,64);lv_obj_set_size(list,342,328);lv_obj_set_scroll_dir(list,LV_DIR_VER);
@@ -2877,6 +3007,7 @@ index 0000000000000000000000000000000000000000..de385965dd729d956912131ddbdb8c26
 +    lv_obj_t *right=gemini_view.right=card(page_root,414,0,806,512);lv_obj_set_style_pad_all(right,24,0);
 +    gemini_view.workspace_title=label(right,"",0,0,422,false);lv_obj_set_height(gemini_view.workspace_title,32);lv_label_set_long_mode(gemini_view.workspace_title,LV_LABEL_LONG_CLIP);
 +    gemini_view.view_reply=button(right,UI_L(42),598,-8,160,gemini_review_view_click,0);gemini_review_outline_button(gemini_view.view_reply);
++    gemini_view.authorize=button(right,"",598,-8,160,gemini_review_authorize_click,0);gemini_review_outline_button(gemini_view.authorize);
 +    lv_obj_t *box=gemini_view.status_box=shape(right,0,56,758,250,0x354247,12);
 +    lv_obj_set_style_border_width(box,1,0);ui_border_color(box,lv_color_hex(TRACK),0);lv_obj_set_style_pad_all(box,16,0);
 +    gemini_view.status_heading=label(box,"",0,0,724,false);ui_text_font(gemini_view.status_heading,&tab5_font_30,0);
@@ -3191,10 +3322,10 @@ index 0000000000000000000000000000000000000000..15c9afa3b3e7f561e7f2f105f1765797
 +print(f'GEMINI_MARK_OK raw={len(raw)} encoded={len(encoded)} source={SOURCE_SHA} normalized={NORMALIZED_SHA} header={sha256(header_bytes).hexdigest()}')
 diff --git a/tests/ui-preview/gemini_review_remote_preview.h b/tests/ui-preview/gemini_review_remote_preview.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..f15377b486c000127c9c6537035ecdf33b8565ac
+index 0000000000000000000000000000000000000000..8d4acc722fec5f40c8d367171ec8768dace71f51
 --- /dev/null
 +++ b/tests/ui-preview/gemini_review_remote_preview.h
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,48 @@
 +#pragma once
 +// Host preview only: no network, credentials, RPC or fake status history.
 +// A fixture must explicitly provide a reviewed authenticated-reply equivalent
@@ -3203,6 +3334,7 @@ index 0000000000000000000000000000000000000000..f15377b486c000127c9c6537035ecdf3
 +static unsigned preview_gemini_review_reads,preview_gemini_review_cancels;
 +static gemini_review_query preview_gemini_review_query;
 +static unsigned preview_gemini_review_leases,preview_gemini_review_history_reads,preview_gemini_review_list_reads;
++static unsigned preview_gemini_review_auth_requests,preview_gemini_review_legacy_list_reads;
 +static gemini_read_result preview_gemini_review_reply;
 +static bool gemini_review_remote_route(const char *session,unsigned host_epoch,int64_t now) {
 +    (void)now;return preview_gemini_review_route_ready&&wifi_connected&&preview_config.paired&&
@@ -3219,18 +3351,16 @@ index 0000000000000000000000000000000000000000..f15377b486c000127c9c6537035ecdf3
 +    if(query)preview_gemini_review_query=*query;
 +    if(kind==GEMINI_READ_LEASE)preview_gemini_review_leases++;
 +    else if(kind==GEMINI_READ_HISTORY)preview_gemini_review_history_reads++;
-+    else preview_gemini_review_list_reads++;
++    else if(kind==GEMINI_READ_REQUEST)preview_gemini_review_auth_requests++;
++    else if(kind==GEMINI_READ_PROJECT_LIST)preview_gemini_review_list_reads++;
++    else preview_gemini_review_legacy_list_reads++;
 +    preview_gemini_review_reply.tag=tag;preview_gemini_review_reply.kind=kind;
 +    preview_gemini_review_pending=true;preview_gemini_review_done=false;preview_gemini_review_reads++;return true;
 +}
 +static void preview_gemini_review_complete(int status,const char *json) {
 +    if(!preview_gemini_review_pending)return;
 +    cJSON *body=json?cJSON_Parse(json):NULL;
-+    preview_gemini_review_reply.ok=status==200&&(preview_gemini_review_reply.kind==GEMINI_READ_LIST?
-+        gemini_review_list_parse(body,&preview_gemini_review_reply.list):
-+        preview_gemini_review_reply.kind==GEMINI_READ_HISTORY?
-+            gemini_review_history_parse(body,&preview_gemini_review_query,&preview_gemini_review_reply.history):
-+            gemini_review_lease_parse(body,&preview_gemini_review_query,&preview_gemini_review_reply.lease));
++    gemini_review_parse_result(&preview_gemini_review_reply,status,body,&preview_gemini_review_query);
 +    gemini_review_wipe_json(body);cJSON_Delete(body);preview_gemini_review_done=true;
 +}
 +static bool gemini_review_remote_take(gemini_read_result *out) {
@@ -3246,10 +3376,10 @@ index 0000000000000000000000000000000000000000..f15377b486c000127c9c6537035ecdf3
 +}
 diff --git a/tests/ui-preview/gemini_review_v2_core_test.c b/tests/ui-preview/gemini_review_v2_core_test.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..4732e8f8bfb97c864cc876de6586a6ed1e84b4c6
+index 0000000000000000000000000000000000000000..a3657bc3922632243cc6109c2637bfe9e452347f
 --- /dev/null
 +++ b/tests/ui-preview/gemini_review_v2_core_test.c
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,137 @@
 +// Pure parser and immutable cursor tests against the production header and
 +// pinned cJSON; no transport, real account or firmware build.
 +#include "gemini_reviewed_share.h"
@@ -3302,6 +3432,47 @@ index 0000000000000000000000000000000000000000..4732e8f8bfb97c864cc876de6586a6ed
 +    cJSON_AddBoolToObject(req,"binaryReply",true);assert(!gemini_review_request_valid(req));cJSON_Delete(req);
 +    req=gemini_review_request(GEMINI_READ_LIST,"fixture",1793758000000LL,NULL);
 +    assert(req&&gemini_review_request_valid(req)&&cJSON_GetArraySize(req)==5);cJSON_Delete(req);
++    // Exact new operations and authenticated acknowledgment, no free-form
++    // project path, task ID, history, approval, or other data in requests.
++    req=gemini_review_request(GEMINI_READ_REQUEST,"fixture",1793758000000LL,NULL);
++    assert(req&&gemini_review_request_valid(req)&&cJSON_GetArraySize(req)==5&&!strcmp(gemini_review_str(req,"op"),"request"));
++    cJSON_AddStringToObject(req,"path","not allowed");assert(!gemini_review_request_valid(req));cJSON_Delete(req);
++    assert(!gemini_review_request(GEMINI_READ_REQUEST,"fixture",1793758000000LL,&q));
++    req=gemini_review_request(GEMINI_READ_PROJECT_LIST,"fixture",1793758000000LL,NULL);
++    assert(req&&gemini_review_request_valid(req)&&cJSON_GetArraySize(req)==5&&!strcmp(gemini_review_str(req,"op"),"project-list"));cJSON_Delete(req);
++    body=cJSON_Parse("{\"v\":2,\"pending\":true}");assert(gemini_review_request_ack(body));
++    gemini_read_result result={.kind=GEMINI_READ_REQUEST};
++    gemini_review_parse_result(&result,202,body,NULL);assert(result.ok&&!result.list.share[0]);
++    gemini_review_parse_result(&result,200,body,NULL);assert(!result.ok&&result.failure==GEMINI_REVIEW_FAILURE_INCOMPATIBLE);
++    cJSON_AddStringToObject(body,"share",SHARE);assert(!gemini_review_request_ack(body));cJSON_Delete(body);
++    body=cJSON_Parse(list_json);
++    assert(!gemini_review_project_list_parse(body,&list)&&!list.count&&!list.share[0]);
++    cJSON *project=cJSON_AddObjectToObject(body,"project");
++    cJSON_AddStringToObject(project,"id",SNAP2);cJSON_AddStringToObject(project,"title","Project label");
++    assert(gemini_review_project_list_parse(body,&list)&&!strcmp(list.project_id,SNAP2)&&!strcmp(list.project_title,"Project label")&&list.count==2);
++    assert(!gemini_review_list_parse(body,&list)); // no silent fallback
++    cJSON_AddStringToObject(project,"id",SNAP);assert(!gemini_review_project_list_parse(body,&list)&&!list.project_title[0]);
++    cJSON_DeleteItemFromObject(project,"id");cJSON_DeleteItemFromObject(project,"id");cJSON_AddStringToObject(project,"id",SNAP2);
++    assert(gemini_review_text_valid("甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲",48,false));
++    assert(!gemini_review_text_valid("甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲a",48,false));
++    char title[50];memset(title,'x',48);title[48]=0;
++    cJSON_ReplaceItemInObject(project,"title",cJSON_CreateString(title));assert(gemini_review_project_list_parse(body,&list));
++    title[48]='x';title[49]=0;cJSON_ReplaceItemInObject(project,"title",cJSON_CreateString(title));assert(!gemini_review_project_list_parse(body,&list)&&!list.project_id[0]);
++    cJSON_ReplaceItemInObject(project,"title",cJSON_CreateString("Project label"));
++    cJSON *sessions=cJSON_GetObjectItemCaseSensitive(body,"sessions");
++    cJSON_AddItemToArray(sessions,cJSON_Duplicate(cJSON_GetArrayItem(sessions,0),true));
++    assert(!gemini_review_project_list_parse(body,&list)&&!list.project_title[0]);cJSON_DeleteItemFromArray(sessions,2);
++    for(unsigned i=0;i<3;i++)cJSON_AddItemToArray(sessions,cJSON_Duplicate(cJSON_GetArrayItem(sessions,0),true));
++    assert(cJSON_GetArraySize(sessions)==5&&!gemini_review_project_list_parse(body,&list)&&!list.project_id[0]);
++    for(unsigned i=0;i<3;i++)cJSON_DeleteItemFromArray(sessions,2);
++    cJSON_AddStringToObject(project,"path","not accepted");assert(!gemini_review_project_list_parse(body,&list));
++    cJSON_DeleteItemFromObject(project,"path");
++    result.kind=GEMINI_READ_PROJECT_LIST;gemini_review_parse_result(&result,200,body,NULL);assert(result.ok&&result.list.count==2);cJSON_Delete(body);
++    body=cJSON_CreateObject();gemini_review_parse_result(&result,403,body,NULL);assert(!result.ok&&result.failure==GEMINI_REVIEW_FAILURE_UNAUTHORIZED);
++    gemini_review_parse_result(&result,400,body,NULL);assert(!result.ok&&result.failure==GEMINI_REVIEW_FAILURE_INCOMPATIBLE);cJSON_Delete(body);
++    gemini_review_parse_result(&result,403,NULL,NULL);assert(!result.ok&&result.failure==GEMINI_REVIEW_FAILURE_UNAVAILABLE);
++    body=cJSON_Parse(list_json);assert(gemini_review_list_parse(body,&list));cJSON_Delete(body);
++    assert(gemini_review_make_query(&list,0,0,0,0,&q));
 +    body=history(0,0,2);row(body,"user","Review spacing",0,0,1);row(body,"assistant","First part",1,0,2);
 +    assert(gemini_review_history_parse(body,&q,&h)&&h.count==2&&h.page_count==2&&gemini_review_cursor_accept(&cursor,&h));
 +    cJSON_Delete(body);
@@ -3343,17 +3514,22 @@ index 0000000000000000000000000000000000000000..4732e8f8bfb97c864cc876de6586a6ed
 +    assert(!gemini_review_text_valid("\xc0\x80",768,true)&&!gemini_review_text_valid("line\nend",96,false));
 +    const char *nul="{\"text\":\"a\\u0000b\"}",*nested="[[[[[]]]]]";
 +    assert(!gemini_review_json_safe(nul,strlen(nul))&&!gemini_review_json_safe(nested,strlen(nested))&&!gemini_review_json_safe("{}",4097));
++    puts("GEMINI_PROJECT_REQUEST_CORE_OK exact 5-field request/project-list, strict pending-only 202, no legacy downgrade, project ID and 48-byte title, count cap, rejected extra/duplicate fields, authenticated failure distinctions");
 +    puts("GEMINI_V2_CORE_OK exact list/history/lease and turn/page fields, strict flags/counts, selected snapshots, title-only, split message/adjacent turn cursors, latest page0, rejection of stale/wrong/extra/malformed data, UTF8/4096 bounds");
 +}
 diff --git a/tests/ui-preview/gemini_reviewed_ui_test.h b/tests/ui-preview/gemini_reviewed_ui_test.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87856dde14
+index 0000000000000000000000000000000000000000..4c43b60cb65cb200197acbd76dc3ff6ed9938cf5
 --- /dev/null
 +++ b/tests/ui-preview/gemini_reviewed_ui_test.h
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,285 @@
 +#pragma once
 +#if TAB5_GEMINI_SESSION_ENABLED
 +#define REVIEW_GRANT "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
++#define REVIEW_GRANT2 "99999999999999999999999999999999"
++#define REVIEW_PROJECT "ffffffffffffffffffffffffffffffff"
++#define REVIEW_PROJECT2 "77777777777777777777777777777777"
++static bool review_project2;
 +#define REVIEW_ID_A "11111111111111111111111111111111"
 +#define REVIEW_ID_B "22222222222222222222222222222222"
 +#define REVIEW_ID_C "33333333333333333333333333333333"
@@ -3372,7 +3548,10 @@ index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87
 +    gemini_session_refresh(esp_timer_get_time()/1000);
 +}
 +static void review_fixture_list(void) {
-+    cJSON *body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"v",2);cJSON_AddStringToObject(body,"share",REVIEW_GRANT);
++    cJSON *body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"v",2);cJSON_AddStringToObject(body,"share",review_project2?REVIEW_GRANT2:REVIEW_GRANT);
++    cJSON *project=cJSON_AddObjectToObject(body,"project");
++    cJSON_AddStringToObject(project,"id",review_project2?REVIEW_PROJECT2:REVIEW_PROJECT);
++    cJSON_AddStringToObject(project,"title",review_project2?(review_en?"Second project":"第二个项目"):(review_en?"Reviewed design project":"已审核的界面项目"));
 +    cJSON *sessions=cJSON_AddArrayToObject(body,"sessions");
 +    for(unsigned i=0;i<4;i++) {
 +        cJSON *r=cJSON_CreateObject();cJSON_AddItemToArray(sessions,r);
@@ -3383,10 +3562,12 @@ index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87
 +        cJSON_AddBoolToObject(r,"filtered",i!=0);cJSON_AddBoolToObject(r,"truncated",i==1);
 +    }
 +    review_complete(body);
-+    assert(gemini_view.list_valid&&gemini_view.list.count==4&&gemini_view.selected_row==0&&!gemini_view.history_valid);
++    assert(gemini_view.list_valid&&gemini_view.list.count==4&&gemini_view.selected_row==0&&!gemini_view.history_valid&&!gemini_view.authorization_until);
++    assert(!strcmp(gemini_view.list.project_id,review_project2?REVIEW_PROJECT2:REVIEW_PROJECT));
++    assert(!strcmp(lv_label_get_text(gemini_view.left_hint),gemini_view.list.project_title));
 +}
 +static cJSON *review_history(unsigned row,unsigned turn,unsigned page,unsigned pages) {
-+    cJSON *body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"v",2);cJSON_AddStringToObject(body,"share",REVIEW_GRANT);
++    cJSON *body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"v",2);cJSON_AddStringToObject(body,"share",review_project2?REVIEW_GRANT2:REVIEW_GRANT);
 +    cJSON_AddStringToObject(body,"id",review_ids[row]);cJSON_AddStringToObject(body,"snapshot",review_snaps[row]);
 +    cJSON_AddNumberToObject(body,"turn",turn);cJSON_AddNumberToObject(body,"turnCount",row==0?2:1);
 +    cJSON_AddNumberToObject(body,"page",page);cJSON_AddNumberToObject(body,"pageCount",pages);cJSON_AddArrayToObject(body,"entries");
@@ -3405,7 +3586,7 @@ index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87
 +    assert(gemini_view.reader_open&&gemini_view.history_valid&&gemini_view.history.turn==1&&gemini_view.history.count==2);
 +}
 +static void review_lease(unsigned row) {
-+    cJSON *body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"v",2);cJSON_AddStringToObject(body,"share",REVIEW_GRANT);
++    cJSON *body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"v",2);cJSON_AddStringToObject(body,"share",review_project2?REVIEW_GRANT2:REVIEW_GRANT);
 +    if(row<4){cJSON_AddStringToObject(body,"id",review_ids[row]);cJSON_AddStringToObject(body,"snapshot",review_snaps[row]);}
 +    review_complete(body);
 +}
@@ -3413,7 +3594,7 @@ index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87
 +    char filename[100];snprintf(filename,sizeof(filename),"phase1-gemini-%s-%s",suffix,review_en?"en":"zh");capture(filename);
 +}
 +static void review_assert_cleared(void) {
-+    assert(!gemini_view.list_valid&&!gemini_view.history_valid&&!gemini_view.pending&&!gemini_view.list.share[0]&&gemini_view.selected_row==-1&&!gemini_view.history.id[0]&&!gemini_view.reader_open&&!gemini_view.reader_header[0]&&!gemini_view.cursor.valid);
++    assert(!gemini_view.list_valid&&!gemini_view.history_valid&&!gemini_view.pending&&!gemini_view.list.share[0]&&!gemini_view.list.project_id[0]&&!gemini_view.list.project_title[0]&&gemini_view.selected_row==-1&&!gemini_view.history.id[0]&&!gemini_view.reader_open&&!gemini_view.reader_header[0]&&!gemini_view.cursor.valid);
 +    for(unsigned i=0;i<GEMINI_REVIEW_CAP;i++) {
 +        assert(!gemini_view.list.entries[i].title[0]&&!gemini_view.history.messages[i].text[0]);
 +        assert(!lv_label_get_text(gemini_view.row_titles[i])[0]&&!lv_label_get_text(gemini_view.message_texts[i])[0]);
@@ -3441,8 +3622,30 @@ index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87
 +    lv_indev_t *touch=lv_indev_create();lv_indev_set_type(touch,LV_INDEV_TYPE_POINTER);lv_indev_set_display(touch,lv_display_get_default());lv_indev_set_read_cb(touch,camera_touch_read);
 +    int writes=preview_submit_count,reads=preview_reads,syncs=preview_sync_count;unsigned voices=preview_voice_starts;
 +    google_overview_click(touch,gemini_view.tab);
-+    assert(gemini_session_active()&&gemini_view.pending==GEMINI_READ_LIST&&preview_gemini_review_list_reads==1&&!preview_gemini_review_history_reads);
-+    review_fixture_list();
++    assert(gemini_session_active()&&gemini_view.pending==GEMINI_READ_PROJECT_LIST&&preview_gemini_review_list_reads==1&&!preview_gemini_review_history_reads&&!preview_gemini_review_auth_requests&&!preview_gemini_review_legacy_list_reads);
++    preview_gemini_review_complete(403,"{}");gemini_session_refresh(esp_timer_get_time()/1000);review_assert_cleared();
++    assert(gemini_view.notice==GEMINI_REVIEW_UNAUTHORIZED);
++    review_capture("project-unapproved");
++    // Approval is initiated only when the user clicks, even without ACP
++    // connected. A repeated touch while the request is in flight is ignored.
++    cJSON_ReplaceItemInObject(item(shown,"antigravitySession"),"state",cJSON_CreateString("idle"));
++    gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(!lv_obj_has_state(gemini_view.authorize,LV_STATE_DISABLED)&&lv_obj_has_state(gemini_view.refresh,LV_STATE_DISABLED));
++    google_overview_click(touch,gemini_view.authorize);
++    assert(gemini_view.pending==GEMINI_READ_REQUEST&&preview_gemini_review_auth_requests==1&&!gemini_view.list_valid);
++    google_overview_click(touch,gemini_view.authorize);assert(preview_gemini_review_auth_requests==1);
++    preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");
++    gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(gemini_view.authorization_until>esp_timer_get_time()/1000&&!gemini_view.pending&&!gemini_view.list_valid);
++    unsigned no_auto=preview_gemini_review_reads;
++    review_age(1000);assert(preview_gemini_review_reads==no_auto);
++    review_capture("approval-pending");
++    cJSON_ReplaceItemInObject(item(shown,"antigravitySession"),"state",cJSON_CreateString("connected"));
++    gemini_session_refresh(esp_timer_get_time()/1000);
++    google_overview_click(touch,gemini_view.refresh);assert(gemini_view.pending==GEMINI_READ_PROJECT_LIST);
++    preview_gemini_review_complete(403,"{}");gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(gemini_view.authorization_until>0&&!gemini_view.pending&&!gemini_view.list_valid&&preview_gemini_review_auth_requests==1);
++    google_overview_click(touch,gemini_view.refresh);review_fixture_list();
 +    lv_obj_update_layout(lv_screen_active());
 +    review_same_coords(gemini_view.right,gemini_view.original_right);review_same_coords(gemini_view.list_scroll,codex_list);
 +    review_same_coords(gemini_view.status_box,codex_input);review_same_coords(gemini_view.view_reply,codex_reply_button);
@@ -3537,10 +3740,71 @@ index 0000000000000000000000000000000000000000..c4c7a1cbd09b62b05364a93679228c87
 +    cJSON_ReplaceItemInObject(item(shown,"antigravitySession"),"state",cJSON_CreateString("connected"));
 +    gemini_session_refresh(esp_timer_get_time()/1000);
 +    google_overview_click(touch,gemini_view.refresh);review_fixture_list();
-+    page(0);assert(!gemini_session_active());review_assert_cleared();
++    // Explicit change wipes previous catalog/title and issues one request,
++    // never a background request or legacy list.
++    google_overview_click(touch,gemini_view.authorize);
++    assert(!gemini_view.list_valid&&!gemini_view.list.project_title[0]&&gemini_view.pending==GEMINI_READ_REQUEST&&preview_gemini_review_auth_requests==2);
++    preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
++    google_overview_click(touch,gemini_view.refresh);review_project2=true;review_titles[0]=review_en?"New project conversation":"新项目会话";review_fixture_list();
++    assert(!strcmp(gemini_view.list.share,REVIEW_GRANT2));
++    review_capture("second-project");
++    // A valid old-project history envelope cannot match the new immutable grant.
++    google_overview_click(touch,gemini_view.view_reply);
++    h=review_history(0,1,0,1);cJSON_ReplaceItemInObject(h,"share",cJSON_CreateString(REVIEW_GRANT));
++    review_message(h,"assistant","stale old project text",3,0,1);review_complete(h);review_assert_cleared();
++    google_overview_click(touch,gemini_view.refresh);review_fixture_list();
++    // 48-byte worst-case label fits the bounded header without mutation.
++    google_overview_click(touch,gemini_view.refresh);
++    preview_gemini_review_complete(200,"{\"v\":2,\"share\":\"" REVIEW_GRANT2 "\",\"project\":{\"id\":\"" REVIEW_PROJECT2 "\",\"title\":\"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\"},\"sessions\":[]}");
++    gemini_session_refresh(esp_timer_get_time()/1000);lv_obj_update_layout(lv_screen_active());
++    assert(gemini_view.list_valid&&strlen(lv_label_get_text(gemini_view.left_hint))==48);
++    lv_point_t header_size;lv_text_get_size(&header_size,gemini_view.list.project_title,lv_obj_get_style_text_font(gemini_view.left_hint,0),0,0,226,LV_TEXT_FLAG_NONE);assert(header_size.y<=60);
++    review_capture("long-project-label");
++    // Empty authorized catalog is not an unapproved project.
++    google_overview_click(touch,gemini_view.refresh);
++    cJSON *empty=cJSON_CreateObject();cJSON_AddNumberToObject(empty,"v",2);cJSON_AddStringToObject(empty,"share",REVIEW_GRANT2);
++    cJSON *ep=cJSON_AddObjectToObject(empty,"project");cJSON_AddStringToObject(ep,"id",REVIEW_PROJECT2);
++    cJSON_AddStringToObject(ep,"title",review_en?"Empty project":"空项目");cJSON_AddArrayToObject(empty,"sessions");review_complete(empty);
++    assert(gemini_view.list_valid&&!gemini_view.list.count&&!strcmp(gemini_view.list.project_title,review_en?"Empty project":"空项目")&&lv_obj_has_flag(gemini_view.view_reply,LV_OBJ_FLAG_HIDDEN));
++    review_capture("empty-approved-project");
++    // Older desktop rejects project-list: no silent legacy downgrade.
++    google_overview_click(touch,gemini_view.refresh);preview_gemini_review_complete(400,"{}");gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(gemini_view.notice==GEMINI_REVIEW_INCOMPATIBLE&&!gemini_view.list_valid&&!preview_gemini_review_legacy_list_reads);
++    review_capture("older-bridge");
++    // Local stop-wait does not submit another request or claim the desktop
++    // accepted/rejected. A lost link clears pending and late ack is ignored.
++    google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(gemini_view.authorization_until>0);
++    unsigned auth=preview_gemini_review_auth_requests;
++    google_overview_click(touch,gemini_view.authorize);assert(!gemini_view.authorization_until&&preview_gemini_review_auth_requests==auth);
++    google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
++    review_age(GEMINI_REVIEW_AUTH_WAIT_MS);assert(gemini_view.notice==GEMINI_REVIEW_AUTH_EXPIRED&&!gemini_view.authorization_until);
++    review_capture("approval-timeout");
++    // Denied request does not create a pending grant, and a deadline race
++    // on the stale Stop waiting button cannot accidentally authorize again.
++    google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(403,"{}");gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(gemini_view.notice==GEMINI_REVIEW_UNAUTHORIZED&&!gemini_view.pending&&!gemini_view.authorization_until);
++    google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
++    auth=preview_gemini_review_auth_requests;
++    preview_now_us+=(int64_t)GEMINI_REVIEW_AUTH_WAIT_MS*1000;last_received=preview_now_us/1000;
++    // Simulate delivery of an already-queued button click before the next
++    // render, intentionally exercising the production callback directly.
++    gemini_review_authorize_click(NULL);
++    assert(!gemini_view.authorization_until&&!gemini_view.pending&&preview_gemini_review_auth_requests==auth);
++    google_overview_click(touch,gemini_view.authorize);assert(gemini_view.pending==GEMINI_READ_REQUEST);
++    last_link=LINK_USB;gemini_session_refresh(esp_timer_get_time()/1000);review_assert_cleared();
++    preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);assert(!gemini_view.authorization_until);
++    last_link=LINK_WIFI;gemini_session_refresh(esp_timer_get_time()/1000);
++    google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(gemini_view.authorization_until>0);++preview_computer_host_epoch;
++    gemini_session_refresh(esp_timer_get_time()/1000);assert(!gemini_view.authorization_until);
++    google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(gemini_view.authorization_until>0);
++    page(0);assert(!gemini_session_active());review_assert_cleared();assert(!gemini_view.authorization_until);
 +    unsigned requests=preview_gemini_review_reads;review_age(10000);assert(preview_gemini_review_reads==requests);
 +    assert(preview_submit_count==writes&&preview_reads==reads&&preview_sync_count==syncs&&preview_voice_starts==voices);
 +    lv_anim_delete(touch,NULL);lv_indev_reset(touch,NULL);lv_indev_delete(touch);
++    puts("GEMINI_PROJECT_REQUEST_UI_OK explicit actual authorization touch before ACP connection, strict ack no content, no background authorization/downgrade, grouped catalog and change clears old data, pending refresh/stop/120s timeout, host/link/leave clears, empty project and old bridge distinct");
 +    puts("GEMINI_PHASE1_V2_UI_OK actual existing Codex-identical list/frame/entry/full-width reader geometry; explicit latest/previous/next logical turns and long pagination/scroll; multiple immutable aliases, title-only and filtered/truncated; lease-only renewal no background content, deny/expiry/revoke/USB/link/host/wrong alias/leave clears; no old write or voice routes");
 +}
 +#endif

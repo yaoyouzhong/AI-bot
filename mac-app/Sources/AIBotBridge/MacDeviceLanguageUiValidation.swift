@@ -38,7 +38,7 @@ import AppKit
         ]
         guard MacDisplayPolicy.modes.contains("antigravity"), SerialBridge.displayModes.contains("antigravity"),
               let petURL=MacAppResources.bundle.url(forResource:"StarlightPet",withExtension:"png"),
-              let pet=NSBitmapImageRep(contentsOf:petURL),pet.pixelsWide==112,pet.pixelsHigh==112 else { throw DeviceAdminError.invalidResponse }
+              let petData=try? Data(contentsOf:petURL),let pet=NSBitmapImageRep(data:petData),pet.pixelsWide==112,pet.pixelsHigh==112 else { throw DeviceAdminError.invalidResponse }
         let observations:[(String,AntigravityQuotaSnapshot?)]=[
             ("fresh",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:groups)),
             ("cached",.init(source:"agy_usage",status:"unavailable",updatedAt:now,stale:true,groups:groups)),

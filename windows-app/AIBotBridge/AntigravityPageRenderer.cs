@@ -76,12 +76,21 @@ internal static class AntigravityPageRenderer
         var page=Present(status.Quotas?.Antigravity,english);
         g.Clear(Color.Black);
         DrawRing(g,page.FiveHour,page.Cached);
-        DrawText(g,"Gemini",new(14,29,45,18),10,Color.Cyan,StringAlignment.Near);
+        PixelText(g,"Gemini",14,31,1,0x07FF);
         int badgeWidth=english?74:48;
         DrawPanel(g,new(61,29,badgeWidth,18),5,Color.Black,Gray);
-        DrawText(g,page.Membership,new(61,29,badgeWidth,18),14,Gray);
+        if(english)Centered(g,page.Membership,61+badgeWidth/2,38,2,0x9492);
+        else DrawChinese(g,page.Membership,61+(badgeWidth-page.Membership.Length*18)/2,29,0x9492);
         if(page.Status.Length>0)
-            DrawText(g,page.Status,new(61+badgeWidth+5,29,221-(61+badgeWidth+5),18),14,page.StatusWarning?Orange:Gray,StringAlignment.Far);
+        {
+            ushort statusColor=page.StatusWarning?(ushort)0xFDA0:(ushort)0x9492;
+            if(english)
+            {
+                int font=DeviceAscii.Width(page.Status,2)<=221-(61+badgeWidth+5)?2:1;
+                PixelText(g,page.Status,221-DeviceAscii.Width(page.Status,font),font==2?30:34,font,statusColor);
+            }
+            else DrawChinese(g,page.Status,221-page.Status.Length*18,29,statusColor);
+        }
         // Static original art is decorative, never a claim about agent activity.
         g.DrawImageUnscaled(Pet.Value,64,64);
         DrawRow(g,"5H",page.FiveHour,page.Cached,status.EpochUtc,178);
@@ -89,6 +98,8 @@ internal static class AntigravityPageRenderer
     }
     private static void DrawRing(Graphics g,Window window,bool cached)
     {
+        PixelGeometry(g,() =>
+        {
         Rectangle[] sides=[new(4,4,232,10),new(226,4,10,232),new(4,226,232,10),new(4,4,10,232)];
         using var track=new SolidBrush(Track);using var fill=new SolidBrush(cached?Orange:Green);
         foreach(var side in sides)g.FillRectangle(track,side);
@@ -102,33 +113,91 @@ internal static class AntigravityPageRenderer
             else{rect.Height=n;if(side.X==4)rect.Y=236-n;}
             g.FillRectangle(fill,rect);
         }
+        });
     }
     private static void DrawRow(Graphics g,string label,Window window,bool cached,long epochUtc,int y)
     {
         DrawPanel(g,new(20,y,200,21),6,Panel,Outline);
-        var valueColor=window.HasValue?cached?Orange:Color.White:Gray;
+        ushort valueColor=window.HasValue?cached?(ushort)0xFDA0:(ushort)0xFFFF:(ushort)0x9492;
         var reset=window.Countdown(epochUtc);
-        DrawText(g,label,new(20,y,66,16),14,Gray);
+        int centerY=y+8;
+        Centered(g,label,53,centerY,2,0x9492,true);
         string value=window.Value;
-        if(window.Count is double c && TextWidth(g,value,10)>68)value=CountText(c,3);
-        DrawText(g,value,new(86,y,68,16),14,valueColor);
-        DrawText(g,reset,new(155,y,64,16),14,reset=="--"?Gray:cached?Orange:Color.Cyan);
-        using var track=new SolidBrush(Track);g.FillRectangle(track,27,y+16,186,3);
-        using var fill=new SolidBrush(cached?Orange:Green);
-        int pixels=window.Pixels(186);if(pixels>0)g.FillRectangle(fill,27,y+16,pixels,3);
+        if(window.Count is double c && DeviceAscii.Width(value,1)+1>68)value=CountText(c,3);
+        int valueFont=DeviceAscii.Width(value,2)+1<=68?2:1;
+        int resetFont=DeviceAscii.Width(reset,2)+1<=64?2:1;
+        Centered(g,value,120,centerY,valueFont,valueColor,true);
+        Centered(g,reset,187,centerY,resetFont,reset=="--"?(ushort)0x9492:cached?(ushort)0xFDA0:(ushort)0x07FF,true);
+        PixelGeometry(g,() =>
+        {
+            using var track=new SolidBrush(Track);g.FillRectangle(track,27,y+16,186,3);
+            using var fill=new SolidBrush(cached?Orange:Green);
+            int pixels=window.Pixels(186);if(pixels>0)g.FillRectangle(fill,27,y+16,pixels,3);
+        });
     }
-    private static Font FontFor(string text,float size) => new(text.Any(c=>c>127)?"Microsoft YaHei UI":"Consolas",size,FontStyle.Regular,GraphicsUnit.Pixel);
-    private static float TextWidth(Graphics g,string text,int size)
+    // Match the firmware's TFT MC datum, Font1/Font2, and transparent x+1
+    // double pass. DeviceAscii is the already-shipped pinned TFT glyph raster.
+    private static void Centered(Graphics g,string text,int x,int y,int font,ushort color,bool bold=false)
     {
-        using var font=FontFor(text,size);
-        return g.MeasureString(text,font,PointF.Empty,StringFormat.GenericTypographic).Width;
+        int left=x-DeviceAscii.Width(text,font)/2,top=y-DeviceAscii.Height(font)/2;
+        PixelGeometry(g,() =>
+        {
+            DeviceLanguageMirror.Text(g,text,left,top,font,color);
+            if(bold)DeviceLanguageMirror.Text(g,text,left+1,top,font,color);
+        });
     }
-    private static void DrawText(Graphics g,string text,Rectangle bounds,int size,Color color,StringAlignment align=StringAlignment.Center)
+    private static void PixelText(Graphics g,string text,int x,int y,int font,ushort color) =>
+        PixelGeometry(g,()=>DeviceLanguageMirror.Text(g,text,x,y,font,color));
+    private static void PixelGeometry(Graphics g,Action draw)
     {
-        while(size>8 && TextWidth(g,text,size)>bounds.Width-2)size--;
-        using var font=FontFor(text,size);using var brush=new SolidBrush(color);
-        using var format=new StringFormat(StringFormat.GenericTypographic){Alignment=align,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap};
-        g.DrawString(text,font,brush,bounds,format);
+        // The mirror's caller enables antialiasing. On integer device pixels
+        // that mixes ring/progress endpoints with the background. Restore
+        // the graphics state before returning to curved panels and art.
+        var saved=g.Save();
+        try
+        {
+            g.SmoothingMode=SmoothingMode.None;
+            g.PixelOffsetMode=PixelOffsetMode.None;
+            draw();
+        }
+        finally { g.Restore(saved); }
+    }
+    // Same original fixed strokes as AntigravityQuota::zhGlyph and the
+    // Mac mirror. These are the existing bounded labels, not a new font.
+    private static (int x0,int y0,int x1,int y1)[] ChineseStrokes(char character)=>character switch
+    {
+        '未'=>[(4,4,12,4),(1,8,15,8),(8,1,8,16),(8,8,1,15),(8,8,15,15)],
+        '装'=>[(2,2,4,4),(1,7,4,5),(5,1,5,8),(7,3,15,3),(11,1,11,6),(8,6,14,6),(8,7,10,9),(1,10,15,10),(8,10,2,13),(5,12,5,17),(5,17,9,15),(8,10,10,14),(13,11,10,14),(10,14,15,17)],
+        '旧'=>[(2,2,2,16),(6,3,14,3),(6,3,6,16),(14,3,14,16),(6,9,14,9),(6,16,14,16)],
+        '版'=>[(1,2,1,8),(5,1,5,7),(1,6,5,6),(1,8,1,15),(1,15,0,17),(1,10,5,10),(5,10,5,16),(8,3,15,1),(8,3,8,11),(8,11,6,16),(8,7,15,7),(15,7,13,13),(13,13,9,17),(9,7,12,13),(12,13,15,17)],
+        '不'=>[(1,3,15,3),(9,3,2,12),(8,6,8,17),(10,8,15,13)],
+        '可'=>[(1,2,15,2),(13,2,13,16),(13,16,10,16),(3,6,9,6),(3,6,3,12),(9,6,9,12),(3,12,9,12)],
+        '用'=>[(3,2,14,2),(3,2,3,11),(3,11,1,17),(14,2,14,16),(14,16,12,16),(3,7,14,7),(3,12,14,12),(8,2,8,16)],
+        '格'=>[(1,5,7,5),(4,1,4,17),(4,5,0,12),(4,6,7,9),(11,1,8,5),(10,3,15,3),(15,3,12,7),(9,4,15,9),(12,7,7,9),(8,11,15,11),(8,11,8,16),(15,11,15,16),(8,16,15,16)],
+        '式'=>[(1,5,15,5),(10,1,10,8),(10,8,12,14),(12,14,15,16),(15,16,15,13),(13,1,15,3),(1,9,8,9),(5,9,5,15),(1,16,9,13)],
+        '知'=>[(3,1,1,6),(3,3,8,3),(5,3,5,9),(1,8,8,8),(5,9,4,13),(4,13,1,16),(5,10,8,14),(10,4,15,4),(10,4,10,15),(15,4,15,15),(10,15,15,15)],
+        '缓'=>[(4,1,1,6),(1,6,5,6),(6,3,1,11),(1,11,6,9),(1,15,6,13),(8,3,15,1),(8,4,9,6),(11,3,11,5),(15,3,13,6),(7,7,15,7),(7,10,15,10),(11,7,10,12),(10,12,7,17),(10,12,15,12),(15,12,12,15),(12,15,9,17),(10,12,12,15),(12,15,15,17)],
+        '存'=>[(1,4,15,4),(7,1,5,6),(5,6,1,11),(4,8,4,17),(7,8,14,8),(14,8,11,11),(11,11,11,16),(11,16,9,16),(6,12,15,12)],
+        _=>[]
+    };
+    private static void DrawChinese(Graphics g,string text,int x,int y,ushort color)
+    {
+        PixelGeometry(g,() =>
+        {
+        using var brush=new SolidBrush(Color.FromArgb(((color>>11)&31)*255/31,((color>>5)&63)*255/63,(color&31)*255/31));
+        for(int i=0;i<text.Length;i++)foreach(var (x0,y0,x1,y1) in ChineseStrokes(text[i]))
+        {
+            int a=x0,b=y0,dx=Math.Abs(x1-a),dy=-Math.Abs(y1-b),sx=a<x1?1:-1,sy=b<y1?1:-1,error=dx+dy;
+            while(true)
+            {
+                g.FillRectangle(brush,x+i*18+a,y+b,1,1);
+                if(a==x1 && b==y1)break;
+                int twice=2*error;
+                if(twice>=dy){error+=dy;a+=sx;}
+                if(twice<=dx){error+=dx;b+=sy;}
+            }
+        }
+        });
     }
     private static void DrawPanel(Graphics g,Rectangle bounds,int radius,Color background,Color border)
     {

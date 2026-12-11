@@ -22,6 +22,7 @@
 #include "PageTransition.h"
 #include "DisplayLanguage.h"
 #include "AntigravityQuota.h"
+#include "SingleQuotaTypography.h"
 
 namespace {
 
@@ -1105,7 +1106,7 @@ void drawSingleQuota(bool claude) {
   display.setTextDatum(TL_DATUM);
   display.setTextColor(claude ? TFT_ORANGE : TFT_CYAN, TFT_BLACK);
   if(!drawRgb565File(claude?"/claude-logo.rgb565":"/codex-logo.rgb565",14,18,40,40))
-    display.drawString(claude ? "CLAUDE" : "CODEX", 14, 31, 1);
+    SingleQuotaTypography::brand(display,claude ? "CLAUDE" : "CODEX",claude ? TFT_ORANGE : TFT_CYAN,TFT_BLACK);
   if (q.plan.length()) {
     uint16_t color=q.plan=="PLUS" ? TFT_CYAN : q.plan=="MAX"||q.plan=="MAX 5X"||q.plan=="MAX 20X"||q.plan=="PRO"||q.plan=="PRO LITE" ? TFT_ORANGE :
       q.plan=="TEAM" || q.plan=="BUSINESS" || q.plan=="ENTERPRISE" ? TFT_MAGENTA : TFT_LIGHTGREY;
@@ -1114,8 +1115,7 @@ void drawSingleQuota(bool claude) {
     int planFont = display.textWidth(q.plan,2)+12 <= available ? 2 : 1;
     int width=constrain(display.textWidth(q.plan,planFont)+12,34,available);
     display.drawRoundRect(61,29,width,18,5,color);
-    display.setTextDatum(MC_DATUM);display.setTextColor(color,TFT_BLACK);display.drawString(q.plan,61+width/2,38,planFont);
-    display.setTextDatum(TL_DATUM);
+    SingleQuotaTypography::badgeText(display,q.plan,width,planFont,color,TFT_BLACK);
   }
   staticPetAvailable = false;
   if (!drawPetAnimation(64, 64, true, animate, claude)) {
@@ -1130,10 +1130,8 @@ void drawSingleQuota(bool claude) {
     display.fillRoundRect(20, y, 200, weeklyOnly?24:21, weeklyOnly?7:6, 0x1082);
     display.drawRoundRect(20, y, 200, weeklyOnly?24:21, weeklyOnly?7:6, 0x29A5);
     int centerY=y+(weeklyOnly?12:11);
-    display.setTextDatum(MC_DATUM);
     auto bold=[&](const String& text,int centerX,uint16_t color) {
-      display.setTextColor(color);
-      display.drawString(text,centerX,centerY,2);display.drawString(text,centerX+1,centerY,2);
+      SingleQuotaTypography::boldCentered(display,text,centerX,centerY,2,color);
     };
     bold(row == 0 ? "5H" : "WK",53,0x9492);
     bold(known ? String(constrain(static_cast<int>(row == 0 ? q.primaryPercent : q.weeklyPercent),0,100)) + "%" : "--",120,TFT_WHITE);

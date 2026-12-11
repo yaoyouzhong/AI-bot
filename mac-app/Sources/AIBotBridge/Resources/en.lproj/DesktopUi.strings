@@ -227,6 +227,10 @@
 "antigravity.session.list_empty" = "No matching CLI sessions";
 "antigravity.session.list_partial" = "Some results are omitted due to scope or safe limits";
 "antigravity.session.load_confirm" = "Load up to four selected CLI/ACP conversations for local read-only history review. No messages or approvals. Continue?";
+"antigravity.session.project_label" = "Shared project label: {0}";
+"antigravity.session.project_unknown" = "Project";
+"antigravity.session.request_scope" = "The paired TAB5 requests history access. Choose your installed CLI (1.5.28+), one local workspace and specific sessions. Review and explicitly share. Read-only; no new sessions, sending or execution.";
+"antigravity.session.request_title" = "Gemini history authorization";
 "antigravity.session.review_history" = "Review session histories…";
 "antigravity.session.review_note" = "Review eligible ordinary-text history within safe limits. Approve each session individually; do not share credentials or private information.";
 "antigravity.session.review_skip" = "Skip this session";

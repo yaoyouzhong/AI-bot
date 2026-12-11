@@ -10,6 +10,8 @@ struct MacAntigravitySessionChoice {
     let id: String
     let directory: String
     let title: String?
+    let updatedAt: Date?
+    init(id:String,directory:String,title:String?,updatedAt:Date? = nil) { self.id=id;self.directory=directory;self.title=title;self.updatedAt=updatedAt }
 }
 struct MacAntigravitySessionList {
     let state: MacAntigravitySessionState
@@ -51,7 +53,7 @@ struct MacAntigravitySessionBatch {
     init(_ state:MacAntigravitySessionState,_ replays:[MacAntigravitySessionReplay]=[]){self.state=state;self.replays=replays}
 }
 enum MacAntigravityPreviewText {
-    static let titleBytes=96, messageBytes=384, rawMessageBytes=8192
+    static let titleBytes=96, projectTitleBytes=48, messageBytes=384, rawMessageBytes=8192
     static let maxSelectedSessions=4, historyMessageBytes=16*1024, historyMessages=512, historySessionBytes=512*1024
     static func safeHistory(_ raw:String?)->String? {
         guard let raw,!raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,raw.utf8.count<=historyMessageBytes,
@@ -226,7 +228,15 @@ enum MacAntigravityAcp {
                           let cwd=row["cwd"] as? String,sameDirectory(directory,cwd),ids.insert(id).inserted else{partial=true;continue}
                     if let extra=row["additionalDirectories"],!(extra is NSNull) && ((extra as? [Any])?.isEmpty != true){partial=true;continue}
                     if choices.count>=maxListChoices{partial=true;break}
-                    choices.append(.init(id:id,directory:directory,title:MacAntigravityPreviewText.safe(row["title"] as? String,limit:MacAntigravityPreviewText.titleBytes)))
+                    let timestamp=(row["updatedAt"] as? String).flatMap { value -> Date? in
+                        guard value.utf8.count <= 64 else {return nil}
+                        let iso=ISO8601DateFormatter()
+                        iso.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+                        if let date=iso.date(from:value){return date}
+                        iso.formatOptions=[.withInternetDateTime]
+                        return iso.date(from:value)
+                    }
+                    choices.append(.init(id:id,directory:directory,title:MacAntigravityPreviewText.safe(row["title"] as? String,limit:MacAntigravityPreviewText.titleBytes),updatedAt:timestamp))
                 }
                 cursor=nil
                 if let next=result["nextCursor"],!(next is NSNull){
@@ -239,6 +249,15 @@ enum MacAntigravityAcp {
                 if cursor==nil{break}
                 if page==maxPages||choices.count>=maxListChoices{partial=true;break}
             }
+            // Sort only known official timestamps, keeping unknown entries in
+            // their original slots and ties in directory order. This metadata
+            // is local to the chooser and never included in wire snapshots.
+            let ordered=choices.enumerated().filter{$0.element.updatedAt != nil}.sorted { a,b in
+                let first=a.element.updatedAt!,second=b.element.updatedAt!
+                return first == second ? a.offset<b.offset:first>second
+            }.map { $0.element }
+            var known=ordered.makeIterator()
+            choices=choices.map { $0.updatedAt == nil ? $0:(known.next() ?? $0) }
             return .init(.connected,choices,partial:partial)
         }catch WireError.malformed{return .init(.incompatible)}catch{return .init(.unavailable)}
     }

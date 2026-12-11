@@ -227,6 +227,10 @@
 "antigravity.session.list_empty" = "未找到匹配的 CLI 会话";
 "antigravity.session.list_partial" = "部分结果因范围或安全上限未显示";
 "antigravity.session.load_confirm" = "仅载入你选中的最多 4 个 CLI/ACP 会话用于本机只读历史预览。不发送消息或批准操作。继续？";
+"antigravity.session.project_label" = "共享项目名称：{0}";
+"antigravity.session.project_unknown" = "项目";
+"antigravity.session.request_scope" = "已配对的 TAB5 请求查看会话。请选择本机已安装的 CLI（1.5.28+）、一个工作区及具体会话，审阅后明确共享。仅只读，不新建会话、不发送、不执行。";
+"antigravity.session.request_title" = "Gemini 会话查看授权";
 "antigravity.session.review_history" = "预览并核对会话历史…";
 "antigravity.session.review_note" = "显示选定会话安全范围内的普通文本历史。逐个核对并确认共享，请勿共享凭据或私密信息。";
 "antigravity.session.review_skip" = "跳过此会话";

@@ -8,13 +8,13 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "a0e7a634a3b863b771f1a34f57402acf96302938107185299b5ddf9c18e34d0d",
+    "sha256": "06af8e80bbfd5c2a8d17a3b6427beec106f93b602d03f4a95a66c08be83e298e",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
         "path": "firmware/main/ui.c",
         "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-        "afterSha256": "3538157c0a062d513b3004a361c3e0d497002336a4ca05e0e081d2dc386747bb"
+        "afterSha256": "5444213065125f09791271ec4c830f395483e4fef143d6cb8321cbfe3602ac44"
       },
       {
         "path": "firmware/main/ui_dashboard.h",
@@ -59,7 +59,7 @@
       {
         "path": "firmware/main/ui_gemini_session.h",
         "beforeSha256": null,
-        "afterSha256": "7245278b1932dd237f61ac78033a50bb7b687bdce94add25a7845dfb80daea2e"
+        "afterSha256": "448771a26fc890d56ffe3f51e08e6cdc7eca3e5bb49fd1f01ab2bd0e056dc1df"
       },
       {
         "path": "tests/ui-preview/gemini_session_test.h",
@@ -114,7 +114,7 @@
       {
         "path": "firmware/main/gemini_review_remote.c",
         "beforeSha256": null,
-        "afterSha256": "3dc3f5b038342f5ec14757c910a4bb5eef96e512c3cf910140be5101d598a42c"
+        "afterSha256": "c27fe18853da7118bee309aa87e260b03c999a318f3e7f3f7d45d0bdaa4fbe68"
       },
       {
         "path": "firmware/main/gemini_review_remote.h",
@@ -124,7 +124,7 @@
       {
         "path": "firmware/main/gemini_reviewed_share.h",
         "beforeSha256": null,
-        "afterSha256": "6c3b7d36c7eeff2255168e2a6c905656379231e82928d1175a96cdbda88aca12"
+        "afterSha256": "25b99de7f2bdf0ecd6b86d5bbbc0ef2287b476708f1d665ea543de58c37be2ab"
       },
       {
         "path": "firmware/main/rpc_link.c",
@@ -134,17 +134,17 @@
       {
         "path": "tests/ui-preview/gemini_review_remote_preview.h",
         "beforeSha256": null,
-        "afterSha256": "be928491685cdab86b3390808a5ea3a0664357f2bfb7be23ead131f1f68545bc"
+        "afterSha256": "f9682b4f703282c7419849b37d0a5e88274336b08a259ca308a0b513ce590fad"
       },
       {
         "path": "tests/ui-preview/gemini_reviewed_ui_test.h",
         "beforeSha256": null,
-        "afterSha256": "97565d32a482c4879d9994614c97ab8f54c1cb558e7bc63b563b64fac621a5d7"
+        "afterSha256": "620c19477adb425630719d872c0c85b36cd67fb3c9fdfe17a03b71dedf7dd364"
       },
       {
         "path": "tests/ui-preview/gemini_review_v2_core_test.c",
         "beforeSha256": null,
-        "afterSha256": "b07f30dcc8bf0f13bf907f14a29346e6caee500d260cbe1d118f237d950e1982"
+        "afterSha256": "268b75779ce9db155a1894f15bc7f2a99641b9da0df022e095ba41fff71fc6c9"
       },
       {
         "path": "firmware/main/build_revision.h",
@@ -174,11 +174,14 @@
     "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
     "revisionDeltaSha256": "8a3eabf5e318ef2c99d2662a7f303fef0b755d2dc0753a18bfe8daa82233db40",
     "revisionSourceSha256": "a53d074eba0e4dd9d88e3d8f61a7b978fe13cf497e591407b947e0c15de4283b",
-    "revisionSourceNote": "Only no-session bilingual empty-state copy, corresponding fixture and R4 to R5 marker differ from R4. Public 0.2.330-ui unchanged.",
+    "revisionSourceNote": "Source-only project authorization follow-up to exact R5. AIBOT_INTERNAL_REVISION=R5 and public version 0.2.330-ui unchanged; no new firmware revision assigned or built.",
     "priorR3OverlaySha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
     "homeDisplayCumulativePatchSha256": "8afc8a6f134ba1448cae93540ada07edb36571d48cec58d4af262f1084f1d1ac",
     "homeDisplayReceiptSha256": "085ae3663b7c396f46f49076642858df839431943416b0fc0c1f29402c665e73",
-    "sourceInventorySha256": "dee7a2b7ef74cb459d8a17722f921737ea8f67f02400d77364d57ec592e2a707",
-    "priorR4OverlaySha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e"
+    "sourceInventorySha256": "2cf5b6634f59e09c2b329120ebc57d4fda57a1d7f99e8e9c915ca74fd88e398f",
+    "priorR4OverlaySha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e",
+    "projectAuthBaseCommit": "0ac21be71ee6592e561dd984414783d92ce8d174",
+    "projectAuthBaseOverlaySha256": "a0e7a634a3b863b771f1a34f57402acf96302938107185299b5ddf9c18e34d0d",
+    "projectAuthSourceDeltaSha256": "c6a2e8cedfea97cc5fe0bdf61f42f23febd0d38e910830a082e4c93263d43c27"
   }
 }

@@ -278,6 +278,9 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror esp8266/test/native_starlight_pet.cpp -o "$RUNNER_TEMP/esp-antigravity/starlight"
           "$RUNNER_TEMP/esp-antigravity/starlight" "$RUNNER_TEMP/esp-antigravity"
           g++ -std=c++17 -Wall -Wextra -Werror -I "$LIB/TFT_eSPI" \
+            esp8266/test/native_single_quota_typography.cpp -o "$RUNNER_TEMP/esp-antigravity/typography"
+          "$RUNNER_TEMP/esp-antigravity/typography" "$RUNNER_TEMP/esp-antigravity"
+          g++ -std=c++17 -Wall -Wextra -Werror -I "$LIB/TFT_eSPI" \
             esp8266/test/native_display_language.cpp -o "$RUNNER_TEMP/esp-antigravity/language-test"
           "$RUNNER_TEMP/esp-antigravity/language-test" "$RUNNER_TEMP/esp-antigravity"
 

@@ -310,6 +310,64 @@ An older host/firmware shows unavailable rather than inventing content.
 工具执行、权限处理或既有 App/IDE 私密会话接入。原 Codex/Claude 路由不变。
 ESP8266 继续仅收兼容的额度值，不收会话内容。
 
+### Gemini project selection from the existing TAB5 conversation page (unreleased source)
+
+The user's approved first-stage follow-up restores a reachable **read-only** path
+after removal of the dedicated desktop menu. It does not restore that menu or
+add a permanent provider setting. The action inside the existing Gemini pane
+requests a *local authorization UI*, not an ACP operation.
+
+- Existing authenticated, encrypted direct Wi-Fi RPC `kind: "antigravity-read"`,
+  `v: 2` remains the only transport. A fresh current registered pair and existing
+  activity-source permission are required. On an explicit user tap only,
+  `op: "request"` has exactly the same five fields as list
+  (`kind,v,op,session,issuedAt`); there are no paths, commands, provider IDs,
+  project or message strings supplied by the device. The encrypted application
+  response is status 202 with exactly `{"v":2,"pending":true}`. Pending is not
+  consent. The user must choose and confirm locally before any official CLI
+  startup, list, load or reviewed share. Duplicates are bounded and do not
+  create additional dialogs; local cancellation or request expiry exposes no
+  content. A newly accepted replacement request revokes the prior grant.
+- A nonpersistent desktop dialog is opened only for this current request. The
+  local user selects the trusted installed official CLI, an explicit workspace
+  and individual saved sessions. Capability-checked ACP v1 scoped list and
+  selected load are the only possible history methods in this workflow. No
+  project-wide authority is inferred from a pair. Existing local review of
+  ordinary text and explicit current-device recipient approval remain required.
+  Current scope is a single user-selected project (up to four individually
+  reviewed sessions); switching project or replacing the local session selection
+  revokes the old scope and requires new local consent.
+- `op: "project-list"` has the same five request fields. With a current grant,
+  encrypted application status 200 body has exactly four top-level fields:
+  `{"v":2,"share":"<32 lower-case hex opaque>","project":{"id":"<32 lower-case hex opaque>","title":"<reviewed display label>"},"sessions":[...]}`.
+  Project identity is freshly generated per grant, not a path or vendor ID;
+  its label is locally reviewed, max 48 UTF-8 bytes, and contains no private
+  path or arbitrary upstream metadata. The original session entry fields and
+  history/lease requests, response bounds (4096 bytes), nonce/current-session,
+  local grant generation, issuedAt and final delivery checks remain unchanged.
+  The old `list` operation retains its exact three-field body for older readers.
+  New firmware uses the project-aware operation and does not silently fall back
+  to a less specific authorization path. Within the approved project, known
+  official optional activity timestamps may inform local ordering only; absent
+  timestamps retain deterministic order, not invented activity.
+- The existing Gemini pane shows its authorized project's session list, explicit
+  refresh and the existing turn/page detail view. Project replacement, pane
+  switch, disconnect, pair change, stale lease or authorization failure clears
+  prior view/aliases. No automatic request for consent, discovery, load,
+  model prompt, tools, terminal, remote filesystem, authorization approval,
+  execution, draft or sending is added. Unsupported CLI or unverified existing
+  App/IDE sessions remain unavailable. Official `agy conversations list` now
+  documents App-active entries but can include private titles/first-prompt
+  metadata; this global enumeration is **not used** by this workflow.
+
+中文：新入口仍只在现有 TAB5 对话→Gemini 内，主动点击授权/更换项目只发固定的
+无内容 `request`；电脑端临时确认，不恢复专属菜单，不自动启动 CLI 或读取。工作区及
+具体会话由本机用户显式选定，原只读审核、当前设备共享、认证和撤销仍必需。
+一次授权一个项目、最多四个已审核会话，项目 ID 仅当次随机别名，名称为本机确认的有界
+显示标签，绝不发送真实路径/原会话ID。只有已授权目录可用 `project-list`，原 list、
+详情、轮次、分页和 lease 保持安全契约。项目切换或断开清旧内容；未确认、旧桥接、
+官方未验证 App/IDE 会话如实不可用。仍无发送、执行、自动权限、全盘私人历史读取。
+
 额度采集按启用设备的已选模型取联合需求，并按设备自身选择过滤；保留明确旧选择，
 无设备时采用电脑当前配置默认，真实 0、未知、停用和缓存不混同。Google 订阅与
 API Key 项目用量分离。

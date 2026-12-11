@@ -79,6 +79,23 @@ internal static class AntigravityMirrorUiSelfTest
             {
                 if(page.GetPixel(x,y).ToArgb()!=expected.ToArgb())throw new InvalidOperationException("Gemini mirror pixels: "+name);
             }
+            // Exact device font mask and two-pass foreground; no host font
+            // substitution or antialias fringe is allowed in these glyphs.
+            void Ink(Bitmap page,string value,int left,int top,int font,ushort rgb,bool bold,string name)
+            {
+                var glyphs=DeviceAscii.Raster(value,font,rgb);
+                int width=DeviceAscii.Width(value,font),height=DeviceAscii.Height(font);
+                var color=Color.FromArgb(((rgb>>11)&31)*255/31,((rgb>>5)&63)*255/63,(rgb&31)*255/31);
+                for(int y=0;y<height;y++)for(int x=0;x<width+(bold?1:0);x++)
+                {
+                    bool expected=(x<width && glyphs[y*width+x]!=0) ||
+                        (bold && x>0 && glyphs[y*width+x-1]!=0);
+                    bool actual=page.GetPixel(left+x,top+y).ToArgb()==color.ToArgb();
+                    if(actual!=expected)throw new InvalidOperationException("Gemini device glyph mask: "+name);
+                }
+            }
+            void CenterInk(Bitmap page,string value,int x,int y,int font,ushort rgb,bool bold,string name) =>
+                Ink(page,value,x-DeviceAscii.Width(value,font)/2,y-DeviceAscii.Height(font)/2,font,rgb,bold,name);
             for(int lang=0;lang<2;lang++)
                 for(int variant=0;variant<samples.Length;variant++)
                 {
@@ -92,6 +109,18 @@ internal static class AntigravityMirrorUiSelfTest
                         Pixel(page,27,y,width>0?fill:track,"row start");
                         if(width>0)Pixel(page,26+width,y,fill,"continuous fill end");
                         if(width<186)Pixel(page,27+width,y,track,"unfilled track");
+                    }
+                    if(variant==0)
+                    {
+                        Ink(page,"Gemini",14,31,1,0x07FF,false,"brand Font1");
+                        if(lang==1)CenterInk(page,"Unknown",98,38,2,0x9492,false,"badge Font2");
+                        foreach(var (label,value,reset,y) in new[]{
+                            ("5H","94%","2h 0m",178),("Weekly","98%","3d 0h",201)})
+                        {
+                            CenterInk(page,label,53,y+8,2,0x9492,true,"label "+label);
+                            CenterInk(page,value,120,y+8,2,0xFFFF,true,"value "+label);
+                            CenterInk(page,reset,187,y+8,2,0x07FF,true,"reset "+label);
+                        }
                     }
                     Pixel(page,120,120,pet.GetPixel(56,56),"shared static mascot");
                     if(layout.Status=="")Pixel(page,200,37,Color.Black,"no redundant healthy status");

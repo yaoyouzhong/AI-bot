@@ -43,6 +43,25 @@ internal sealed class TrayApplicationContext : ApplicationContext
     internal event Action? StartupUnavailable;
     private DeviceDataDemand _demand=new([],[]);
     private Tab5ConnectionForm? _tab5Form;
+    private AntigravitySessionForm? _requestedReadForm;
+    // Consume device intent only on the resident UI thread. Merely opening
+    // this temporary confirmation window does not start ACP or read a file.
+    private void PollAntigravityReadRequest()
+    {
+        if(_exiting||_exitPending||_requestedReadForm is not null||_tab5 is not {} service)return;
+        var ticket=service.TakeAntigravityReadRequest();if(ticket is null)return;
+        if(!ReferenceEquals(_tab5,service)||!service.AntigravityReadRequestCurrent(ticket)){
+            service.EndAntigravityReadRequest(ticket);return;
+        }
+        var form=new AntigravitySessionForm(tab5Target:()=>ReferenceEquals(_tab5,service)?service:null,readRequest:ticket);
+        if(!ReferenceEquals(_tab5,service)||!service.AntigravityReadRequestCurrent(ticket)){form.Dispose();service.EndAntigravityReadRequest(ticket);return;}
+        _requestedReadForm=form;
+        form.FormClosed+=(_,_)=>{if(ReferenceEquals(_requestedReadForm,form))_requestedReadForm=null;};
+        try{form.Show();}
+        catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){
+            _requestedReadForm=null;form.Dispose();service.EndAntigravityReadRequest(ticket);
+        }
+    }
     private string? _tab5Error;
     private readonly NotifyIcon _icon;
     private readonly System.Windows.Forms.Timer _timer;
@@ -162,6 +181,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (firstRefresh) startupTiming?.Invoke("first_refresh_entered");
             _startupObserved = true;
             while (_flashActions.TryDequeue(out var action)) action();
+            PollAntigravityReadRequest();
             timing.Step("actions");
             _healthGuard?.Pulse(_runtime.Health.Snapshot,_runtime.MonitorExpected,_runtime.Health.Options.Enabled,_runtime.FaultedCollectors+_services.FaultedServices,_services.FaultSources|(_runtime.FaultedCollectors>0?RuntimeFaultSource.Collectors:0));
             timing.Step("health");
@@ -800,6 +820,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _settingsForm?.Close();
         _weatherSettings?.Close();
         _tab5Form?.Close();
+        _requestedReadForm?.Close();
         Tab5VoicePermission.Close();
         _shutdown.Cancel();
         _updates.Dispose();

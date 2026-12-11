@@ -67,6 +67,15 @@ internal static class AntigravityAcpSelfTest
         var browsed=await Browse(ListInitialize,ListResult);
         Check(browsed.List.State==AntigravitySessionState.Connected&&browsed.List.Choices.Count==2&&browsed.List.Partial,"bounded local list filters cwd/multiple roots/duplicates");
         Check(browsed.List.Choices[0].Title=="A selected conversation"&&browsed.List.Choices[1].Title==null,"sensitive titles not retained");
+        var orderFixture=JsonSerializer.Serialize(new {jsonrpc="2.0",id=1,result=new {sessions=new[]{
+            new {sessionId="old",cwd=DirectoryFixture,title="Older",updatedAt="2026-12-11T10:00:00Z"},
+            new {sessionId="unknown",cwd=DirectoryFixture,title="Unknown",updatedAt="invalid"},
+            new {sessionId="latest",cwd=DirectoryFixture,title="Latest",updatedAt="2026-12-11T12:00:00.123Z"},
+            new {sessionId="tie",cwd=DirectoryFixture,title="Tie",updatedAt="2026-12-11T12:00:00.123Z"}
+        }}});
+        var ordered=await Browse(ListInitialize,orderFixture);
+        Check(ordered.List.State==AntigravitySessionState.Connected&&ordered.List.Choices.Select(c=>c.Id).SequenceEqual(new[]{"latest","unknown","tie","old"})&&
+            ordered.List.Choices[1].UpdatedAt is null,"official optional activity timestamps order known values and preserve unknown slots");
         using(var req=JsonDocument.Parse(browsed.Writes[1])){
             var p=req.RootElement.GetProperty("params");
             Check(req.RootElement.GetProperty("method").GetString()=="session/list"&&p.GetProperty("cwd").GetString()==DirectoryFixture&&p.EnumerateObject().Count()==1,"scope list without cursor or other workspaces");

@@ -22,7 +22,8 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         var pair = store.Pair("001122334456", @"USB\REVIEWED-FIXTURE");
         using var tasks = new Tab5CodexTasks(new Tab5CodexDesktop("unused-antigravity-reviewed-fixture"), () => [], new Tab5CodexJournal());
         using var service = new Tab5Service(store, tasks, presentationOnly: true) { DiagnosticInputClock = () => 0 };
-        long clock = 10000, wall = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 30000;
+        long clock = 10000, wall = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 30000,requestClock=10000,linkClock=10000;
+        service.ReviewedRequestClock=()=>requestClock;service.ReviewedWifiClock=()=>linkClock;
         service.PublicationClock = () => clock;
         service.ReviewedWallClock = () => wall;
         var now = DateTimeOffset.UtcNow;
@@ -62,8 +63,6 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             if (ok && advanceWall) wall = (wall / 1000 + 1) * 1000;
             return ok;
         }
-        GrantStatus();
-
         Dictionary<string, object?> Request(string op) => new()
         {
             ["kind"] = "antigravity-read", ["v"] = 2, ["op"] = op,
@@ -93,6 +92,125 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             return (doc.RootElement.GetProperty("status").GetInt32(), doc.RootElement.GetProperty("body").Clone(), delivery);
         }
 
+        // Device intent alone never selects a project, starts ACP or publishes data.
+        Check(Rpc(Request("request")).Status==403&&service.TakeAntigravityReadRequest() is null,"request without Wi-Fi");
+        ObserveLink();
+        Check(Rpc(Request("request"),"USB").Status==403&&Rpc(Request("request"),"BLE").Status==403&&
+            Rpc(Request("request"),guard:false).Status==403,"request only on authenticated direct Wi-Fi");
+        var extraRequest=Request("request");extraRequest["path"]=@"C:\Synthetic\Project";
+        Check(Rpc(extraRequest).Status==400,"remote project selection rejected");
+        var staleRequest=Request("request");staleRequest["issuedAt"]=wall-7000;
+        Check(Rpc(staleRequest).Status==409,"expired device intent rejected");
+        var sealedIntent=Seal(Request("request"));
+        var intentResponse=service.RpcAsync(pair.DeviceId,sealedIntent.Nonce,sealedIntent.Proof,sealedIntent.Packet,CancellationToken.None,
+            transport:"Wi-Fi",reviewedDelivery:_=>{}).GetAwaiter().GetResult();
+        using(var intentJson=JsonDocument.Parse(Tab5Protocol.Decrypt(key,sealedIntent.Nonce,intentResponse.Packet!)))
+        {
+            var body=intentJson.RootElement.GetProperty("body");
+            Check(intentResponse.Status==200&&intentJson.RootElement.GetProperty("status").GetInt32()==202&&body.EnumerateObject().Count()==2&&
+                body.GetProperty("v").GetInt32()==2&&body.GetProperty("pending").GetBoolean(),"nonconnected request acknowledged without contents");
+        }
+        var replayIntent=service.RpcAsync(pair.DeviceId,sealedIntent.Nonce,sealedIntent.Proof,sealedIntent.Packet,CancellationToken.None,
+            transport:"Wi-Fi",reviewedDelivery:_=>{}).GetAwaiter().GetResult();
+        using(var replayJson=JsonDocument.Parse(Tab5Protocol.Decrypt(key,sealedIntent.Nonce,replayIntent.Packet!)))
+            Check(replayJson.RootElement.GetProperty("status").GetInt32()==409,"replayed device intent rejected");
+        var ticket=service.TakeAntigravityReadRequest();
+        Check(ticket is not null&&service.AntigravityReadRequestCurrent(ticket)&&service.TakeAntigravityReadRequest() is null&&
+            Rpc(Request("request")).Status==202&&service.TakeAntigravityReadRequest() is null,"one pending window; duplicate deduplication");
+        Check(Rpc(Request("project-list")).Status==403&&Rpc(Request("list")).Status==403,"pending does not authorize either list");
+        Check(service.ShareAntigravityRequestedStatus(owner,AntigravitySessionState.Connected,true,ticket!),"request-bound status consent");
+        service.RefreshPublication();ObserveLink();
+        var projectRecipient=service.CaptureAntigravityPreviewRecipient(owner)!;
+        Check(!service.ShareAntigravityHistory(owner,approved,projectRecipient,@"C:\Sensitive\Path",ticket)
+            &&!service.ShareAntigravityHistory(owner,approved,projectRecipient,new string('界',17),ticket)
+            &&!service.ShareAntigravityHistory(owner,approved,projectRecipient,"Fixture",new object()),"path, oversized and unbound request cannot grant");
+        Check(service.ShareAntigravityHistory(owner,approved,projectRecipient,"Fixture",ticket),"explicit reviewed project approval");
+        Check(Rpc(Request("project-list")).Status==403,"same-second project catalog refused");
+        wall=(wall/1000+1)*1000;
+        var firstProject=Rpc(Request("project-list"));var firstList=Rpc(Request("list"));
+        var project=firstProject.Body.GetProperty("project");string firstId=project.GetProperty("id").GetString()!;
+        string firstGrant=firstProject.Body.GetProperty("share").GetString()!;
+        var firstSelection=firstProject.Body.GetProperty("sessions")[0];
+        string firstAlias=firstSelection.GetProperty("id").GetString()!,firstSnapshot=firstSelection.GetProperty("snapshot").GetString()!;
+        Check(firstProject.Status==200&&firstProject.Body.EnumerateObject().Count()==4&&project.EnumerateObject().Count()==2&&
+            project.GetProperty("title").GetString()=="Fixture"&&firstId.Length==32&&firstId.All(c=>c is >= '0' and <= '9' or >= 'a' and <= 'f')&&
+            firstList.Status==200&&firstList.Body.EnumerateObject().Count()==3&&firstList.Body.GetProperty("share").GetString()==firstGrant,
+            "new project-list while legacy catalog shape remains intact");
+        Check(Rpc(History(firstGrant,firstAlias,firstSnapshot)).Status==200&&Rpc(Lease(firstGrant)).Status==200,"project retains existing history and lease");
+        Check(Rpc(Request("request")).Status==403&&firstProject.Delivery?.Invoke()==true,"short rate limit does not revoke existing consent");
+        requestClock+=10000;
+        Check(Rpc(Request("request")).Status==202&&!service.AntigravityReadRequestCurrent(ticket!)&&firstProject.Delivery?.Invoke()==false&&
+            firstList.Delivery?.Invoke()==false&&Rpc(Request("list")).Status==403&&Rpc(Request("project-list")).Status==403&&
+            Rpc(History(firstGrant,firstAlias,firstSnapshot)).Status==403&&Rpc(Lease(firstGrant)).Status==403,"replacement revokes old project and all content");
+        Check(!service.ShareAntigravityHistory(owner,approved,projectRecipient,"Old project",ticket),"old window approval cannot restore consent");
+        service.EndAntigravityReadRequest(ticket!); // Late close of old form.
+        var replacement=service.TakeAntigravityReadRequest();
+        Check(replacement is not null&&service.AntigravityReadRequestCurrent(replacement)&&!ReferenceEquals(ticket,replacement),"old close cannot cancel replacement");
+        Check(!service.ShareAntigravityRequestedStatus(owner,AntigravitySessionState.Connected,true,ticket!),"old request cannot attach new status");
+        Check(service.ShareAntigravityRequestedStatus(owner,AntigravitySessionState.Connected,true,replacement!),"replacement request-bound status");
+        service.RefreshPublication();ObserveLink();
+        Check(service.ShareAntigravityHistory(owner,approved,service.CaptureAntigravityPreviewRecipient(owner)!,"Another project",replacement),"explicit new project");
+        wall=(wall/1000+1)*1000;
+        var secondProject=Rpc(Request("project-list"));
+        Check(secondProject.Status==200&&secondProject.Body.GetProperty("project").GetProperty("id").GetString()!=firstId&&
+            secondProject.Body.GetProperty("project").GetProperty("title").GetString()=="Another project","new opaque project id");
+        service.EndAntigravityReadRequest(replacement!);
+        Check(Rpc(Request("project-list")).Status==403&&secondProject.Delivery?.Invoke()==false,"closing form revokes shared project");
+        service.StopAntigravityShare(owner);
+        requestClock+=10000;
+        Check(Rpc(Request("request")).Status==202,"queued request");
+        requestClock+=120000;
+        Check(service.TakeAntigravityReadRequest() is null&&Rpc(Request("project-list")).Status==403,"pending queue expires");
+        Check(Rpc(Request("request")).Status==202,"new request after expiry");
+        var takenTicket=service.TakeAntigravityReadRequest()!;
+        requestClock+=120000;GrantStatus();
+        Check(!service.AntigravityReadRequestCurrent(takenTicket)&&
+            !service.ShareAntigravityHistory(owner,approved,service.CaptureAntigravityPreviewRecipient(owner)!,"Timed out",takenTicket),
+            "open unapproved window expires and cannot grant late");
+        service.StopAntigravityShare(owner);
+        Check(Rpc(Request("request")).Status==202,"new request after open window expires");
+        var disabledTicket=service.TakeAntigravityReadRequest()!;
+        service.ActivitySourceEnabled=false;service.ActivitySourceEnabled=true;
+        Check(!service.AntigravityReadRequestCurrent(disabledTicket)&&service.TakeAntigravityReadRequest() is null,"disable/re-enable revokes pending ticket");
+        service.Publish(snapshot);ObserveLink();
+        requestClock+=10000;
+        Check(Rpc(Request("request")).Status==202,"request after disable");
+        var wifiTicket=service.TakeAntigravityReadRequest()!;
+        Check(service.ShareAntigravityRequestedStatus(owner,AntigravitySessionState.Connected,true,wifiTicket),"Wi-Fi gap status consent");
+        service.RefreshPublication();ObserveLink();
+        var wifiRecipient=service.CaptureAntigravityPreviewRecipient(owner)!;
+        Check(service.ShareAntigravityHistory(owner,approved,wifiRecipient,"Wi-Fi gap project",wifiTicket),"grant before unobserved Wi-Fi gap");
+        wall=(wall/1000+1)*1000;
+        var wifiProject=Rpc(Request("project-list"));
+        Check(wifiProject.Status==200&&wifiProject.Delivery?.Invoke()==true,"gap fixture active");
+        linkClock+=8000;
+        // No intermediate reader/observer of loss. The next heartbeat itself
+        // must change the independent LAN epoch and revoke all old approvals.
+        ObserveLink();
+        Check(!service.AntigravityReadRequestCurrent(wifiTicket)&&service.TakeAntigravityReadRequest() is null&&
+            wifiProject.Delivery?.Invoke()==false&&Rpc(Request("project-list")).Status==403&&
+            !service.ShareAntigravityHistory(owner,approved,wifiRecipient,"Old Wi-Fi project",wifiTicket)&&
+            !service.ShareAntigravityPreview(owner,preview,wifiRecipient),"unobserved reconnect cannot revive window, grant or modal token");
+        service.StopAntigravityShare(owner);
+        requestClock+=10000;
+        Check(Rpc(Request("request")).Status==202,"request after Wi-Fi recovery");
+        var lanTicket=service.TakeAntigravityReadRequest()!;
+        service.SetBinding(null);service.SetBinding(new LanPairing(IPAddress.Parse("192.0.2.10"),8765,"fixture"));
+        ObserveLink();
+        Check(!service.AntigravityReadRequestCurrent(lanTicket)&&service.TakeAntigravityReadRequest() is null,"LAN generation replacement");
+        requestClock+=10000;
+        Check(Rpc(Request("request")).Status==202,"request after LAN replacement");
+        var pairTicket=service.TakeAntigravityReadRequest()!;
+        store.Pair(pair.DeviceId,@"USB\REQUEST-REPLACEMENT");
+        ObserveLink();
+        Check(!service.AntigravityReadRequestCurrent(pairTicket)&&service.TakeAntigravityReadRequest() is null,"pair object replacement");
+        requestClock+=10000;
+        Check(Rpc(Request("request")).Status==202,"request after pairing");
+        var registryTicket=service.TakeAntigravityReadRequest()!;
+        service.RevokeAntigravityShare();
+        Check(!service.AntigravityReadRequestCurrent(registryTicket)&&service.TakeAntigravityReadRequest() is null,"registration revocation epoch");
+        // Continue unchanged legacy list/history lease regression.
+        GrantStatus();
         Check(Rpc(Request("list")).Status == 403, "default-off list");
         var oldListRequest = Request("list");
         Check(Begin(advanceWall:false), "explicit reviewed preview rejected");
@@ -223,6 +341,6 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Begin(), "new grant before listener loss");
         service.SetBinding(null);
         Check(Rpc(Request("list")).Status == 403 && !service.ObserveAntigravityPreview(owner,true), "listener loss");
-        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated Wi-Fi list/history only; stale/replay/wrong device/alias/transport/revoke; no public status");
+        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated Wi-Fi request/project-list/list/history only; pending dedup/replacement/stale/replay/wrong device/alias/transport/revoke; no public status");
     }
 }

@@ -15,11 +15,12 @@ internal enum AntigravitySessionState
 }
 
 // Raw identity stays in this local selection object; ToString never emits it.
-internal sealed class AntigravitySessionChoice(string id,string directory,string? title)
+internal sealed class AntigravitySessionChoice(string id,string directory,string? title,DateTimeOffset? updatedAt=null)
 {
     internal string Id {get;}=id;
     internal string Directory {get;}=directory;
     internal string? Title {get;}=title;
+    internal DateTimeOffset? UpdatedAt {get;}=updatedAt;
     public override string ToString()=>Title??UiSafeFallback;
     private const string UiSafeFallback="—";
 }
@@ -150,6 +151,11 @@ internal static class AntigravityAcp
     }
     private static string? StringValue(JsonElement value,string name)=>value.ValueKind==JsonValueKind.Object&&value.TryGetProperty(name,out var item)&&item.ValueKind==JsonValueKind.String?item.GetString():null;
     private static bool BoundedId(string? id)=>!string.IsNullOrWhiteSpace(id)&&Encoding.UTF8.GetByteCount(id)<=1024&&!id.Any(char.IsControl);
+    private static DateTimeOffset? ActivityTime(string? value) {
+        if(value is null || value.Length>64 ||
+           !Regex.IsMatch(value,@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$",RegexOptions.CultureInvariant))return null;
+        return DateTimeOffset.TryParse(value,CultureInfo.InvariantCulture,DateTimeStyles.None,out var date)?date:null;
+    }
 
     private static bool Text(JsonElement value, string name, string expected) =>
         value.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.String &&
@@ -278,7 +284,8 @@ internal static class AntigravityAcp
                     if(!BoundedId(id)||string.IsNullOrWhiteSpace(cwd)||!SameDirectory(directory,cwd)||!ids.Add(id!)){partial=true;continue;}
                     if(session.TryGetProperty("additionalDirectories",out var extra)&&!(extra.ValueKind==JsonValueKind.Array&&extra.GetArrayLength()==0)&&extra.ValueKind!=JsonValueKind.Null){partial=true;continue;}
                     if(choices.Count>=MaxListChoices){partial=true;break;}
-                    choices.Add(new(id!,cwd!,AntigravityPreviewText.Safe(StringValue(session,"title"),AntigravityPreviewText.TitleBytes)));
+                    choices.Add(new(id!,cwd!,AntigravityPreviewText.Safe(StringValue(session,"title"),AntigravityPreviewText.TitleBytes),
+                        ActivityTime(StringValue(session,"updatedAt"))));
                 }
                 cursor=null;
                 if(reply.Result.TryGetProperty("nextCursor",out var next)&&next.ValueKind!=JsonValueKind.Null){
@@ -290,6 +297,11 @@ internal static class AntigravityAcp
                 if(cursor is null)break;
                 if(page==maxPages||choices.Count>=MaxListChoices){partial=true;break;}
             }
+            // Same ordering as macOS: known timestamps descend, ties and
+            // unknown slots retain directory order; local chooser metadata only.
+            var known=choices.Where(c=>c.UpdatedAt.HasValue).OrderByDescending(c=>c.UpdatedAt).ToArray();
+            int nextKnown=0;
+            for(int i=0;i<choices.Count;i++)if(choices[i].UpdatedAt.HasValue)choices[i]=known[nextKnown++];
             return new(AntigravitySessionState.Connected,choices.AsReadOnly(),partial);
         }
         catch(JsonException){return new(AntigravitySessionState.Incompatible,[]);}

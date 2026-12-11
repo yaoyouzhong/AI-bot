@@ -24,6 +24,11 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         let samples=[first,second,empty]
         let store=Store(),owner=NSObject(),other=NSObject()
         XCTAssertNil(store.readCatalog(binding:"pair+reg",now:1))
+        XCTAssertFalse(store.begin(owner:owner,binding:"pair+reg",connected:true,reviewed:samples,now:1,projectTitle:String(repeating:"a",count:49)))
+        XCTAssertFalse(store.begin(owner:owner,binding:"pair+reg",connected:true,reviewed:samples,now:1,projectTitle:String(repeating:"界",count:17)))
+        XCTAssertTrue(store.begin(owner:owner,binding:"pair+reg",connected:true,reviewed:samples,now:1,projectTitle:String(repeating:"界",count:16)))
+        XCTAssertEqual(store.readCatalog(binding:"pair+reg",now:1)?.project?.title.utf8.count,48)
+        store.revokeAll()
         XCTAssertFalse(store.begin(owner:owner,binding:nil,connected:true,reviewed:samples,now:1))
         XCTAssertFalse(store.begin(owner:owner,binding:"pair+reg",connected:false,reviewed:samples,now:1))
         XCTAssertFalse(store.begin(owner:owner,binding:"pair+reg",connected:true,reviewed:samples,now:.nan))
@@ -133,7 +138,7 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         XCTAssertNil(store.readCatalog(binding:"pair+reg",now:12.2))
     }
 
-    func testAuthenticatedReviewedReadRPC() throws {
+    @MainActor func testAuthenticatedReviewedReadRPC() throws {
         // Isolated fixture stores, synthetic pairing key and no real transport.
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
@@ -161,6 +166,8 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             }
         }
         let state = State()
+        var requested:[AnyObject]=[]
+        var requestReady:XCTestExpectation?
         let privateStore = MacTab5PrivateStore(root:directory.appendingPathComponent("codex"),key:{key})
         let claudeStore = MacTab5PrivateStore(root:directory.appendingPathComponent("claude"),key:{key})
         let claudeRoot = directory.appendingPathComponent("empty-projects")
@@ -173,7 +180,7 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             agenda:MacAgenda(directory:directory),unlock:MacHostUnlock(defaults:defaults,read:{nil},write:{_ in},remove:{},locked:{nil}),
             sourceEnabled:{state.source($0)},claudeReplies:MacClaudeReplyReader(root:claudeRoot,enabled:{false}),
             load:{pair},save:{_ in},claudeWorkspace:claude,hostInput:{(state.tick(),0)},wifiClock:{state.tick()},
-            antigravityOwner:{state.owner($0)},reviewedWallClock:{state.wall()})
+            antigravityOwner:{state.owner($0)},reviewedWallClock:{state.wall()},antigravityReadRequest:{ token in requested.append(token);requestReady?.fulfill() })
         defer { service.stop() }
         let date = Date(timeIntervalSince1970:1_800_000_000)
         let snapshot = MacStatusSnapshot(version:1,time:"12:00:00",epochUtc:Int64(date.timeIntervalSince1970),utcOffsetSeconds:0,capturedAt:date,
@@ -209,7 +216,6 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             if ok && advanceWall {state.advanceWall()}
             return ok
         }
-        try grantStatus()
         func request(_ op:String)->[String:Any] {
             ["kind":"antigravity-read","v":2,"op":op,"session":service.session,"issuedAt":state.wall()]
         }
@@ -238,7 +244,125 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             var root=request("lease");root["share"]=share
             if let id{root["id"]=id};if let revision{root["snapshot"]=revision};return root
         }
+        // Explicit request only queues a local chooser; no connected status,
+        // provider/catalog load or grant is created by the authenticated tap.
+        XCTAssertEqual(try rpc(request("request")).status,403) // no fresh Wi-Fi
+        try observeLink()
+        XCTAssertEqual(try rpc(request("request"),transport:"USB").status,403)
+        XCTAssertEqual(try rpc(request("request"),transport:"BLE").status,403)
+        XCTAssertEqual(try rpc(request("request"),guarded:false).status,403)
+        var extraRequest=request("request");extraRequest["cwd"]="/Synthetic/Forbidden"
+        XCTAssertEqual(try rpc(extraRequest).status,400)
+        let duplicateBytes=Data(("{\"kind\":\"antigravity-read\",\"v\":2,\"op\":\"send\",\"op\":\"request\",\"session\":\""+service.session+"\",\"issuedAt\":\(state.wall())}").utf8)
+        let duplicateNonce=MacTab5Protocol.identifier()
+        let duplicatePacket=try MacTab5Protocol.encrypt(duplicateBytes,key:key,challenge:duplicateNonce)
+        let duplicateProof=MacTab5Protocol.proof(key:key,message:"POST|/tab5/v1/rpc|\(device)|\(duplicateNonce)|\(MacTab5Protocol.sha256(duplicatePacket))")
+        let duplicateRejected=service.rpc(device:device,nonce:duplicateNonce,proof:duplicateProof,packet:duplicatePacket,
+            transport:"Wi-Fi",reviewedDelivery:{_ in XCTFail("duplicate fields delivered")})
+        XCTAssertTrue([400,401].contains(duplicateRejected.0)) // OS JSON parser may reject before strict wire validation
+        var expiredRequest=request("request");expiredRequest["issuedAt"]=state.wall()-7000
+        XCTAssertEqual(try rpc(expiredRequest).status,409)
+        let firstRequestReady=expectation(description:"one local chooser")
+        requestReady=firstRequestReady
+        let pending=try rpc(request("request"))
+        XCTAssertEqual(pending.status,202);XCTAssertEqual(Set(pending.body.keys),Set(["v","pending"]))
+        XCTAssertEqual(pending.body["pending"] as? Bool,true);XCTAssertEqual(pending.delivery?(),true)
+        XCTAssertEqual(try rpc(request("request")).status,202) // no duplicate window
+        let duplicate=try seal(request("request"))
+        let first=service.rpc(device:device,nonce:duplicate.nonce,proof:duplicate.proof,packet:duplicate.packet,transport:"Wi-Fi",reviewedDelivery:{_ in})
+        XCTAssertEqual(first.0,200)
+        let replayed=service.rpc(device:device,nonce:duplicate.nonce,proof:duplicate.proof,packet:duplicate.packet,transport:"Wi-Fi",reviewedDelivery:{_ in XCTFail("replayed authorization delivered")})
+        XCTAssertEqual(try MacTab5Protocol.object(MacTab5Protocol.decrypt(replayed.1,key:key,challenge:duplicate.nonce))["status"] as? Int,409)
+        XCTAssertEqual(try rpc(request("project-list")).status,403)
+        wait(for:[firstRequestReady],timeout:2);requestReady=nil
+        XCTAssertEqual(requested.count,1)
+        let localRequest=try XCTUnwrap(requested.last)
+        XCTAssertTrue(service.antigravityReadRequestCurrent(localRequest))
+        XCTAssertTrue(service.enableAntigravityStatus(.connected,connection:owner,request:localRequest))
+        try observeLink()
+        let localConsent=try XCTUnwrap(service.captureAntigravityPreviewRecipient(owner:owner,request:localRequest))
+        XCTAssertFalse(service.enableAntigravityHistory(owner:owner,snapshots:approvedBatch,recipient:localConsent,projectTitle:"/private/path",request:localRequest))
+        XCTAssertTrue(service.enableAntigravityHistory(owner:owner,snapshots:approvedBatch,recipient:localConsent,projectTitle:"Synthetic Project",request:localRequest))
+        XCTAssertEqual(try rpc(request("project-list")).status,403) // request predates local approval
+        state.advanceWall()
+        let projectList=try rpc(request("project-list"))
+        XCTAssertEqual(projectList.status,200);XCTAssertEqual(projectList.delivery?(),true)
+        XCTAssertEqual(Set(projectList.body.keys),Set(["v","share","project","sessions"]))
+        let project=try XCTUnwrap(projectList.body["project"] as? [String:Any])
+        XCTAssertEqual(Set(project.keys),Set(["id","title"]));XCTAssertEqual(project["title"] as? String,"Synthetic Project")
+        XCTAssertEqual((project["id"] as? String)?.count,32)
+        XCTAssertEqual(Set(try rpc(request("list")).body.keys),Set(["v","share","sessions"]))
+        let previousShare=try XCTUnwrap(projectList.body["share"] as? String)
+        let previous=try XCTUnwrap((projectList.body["sessions"] as? [[String:Any]])?.first)
+        let previousID=try XCTUnwrap(previous["id"] as? String),previousSnapshot=try XCTUnwrap(previous["snapshot"] as? String)
+
+        // New explicit request replaces an already authorized project. A
+        // stale chooser or old grant cannot re-open/publish after replacement.
+        state.setTick(106)
+        let secondRequestReady=expectation(description:"replacement local chooser")
+        requestReady=secondRequestReady
+        XCTAssertEqual(try rpc(request("request")).status,202)
+        XCTAssertFalse(service.antigravityReadRequestCurrent(localRequest))
+        XCTAssertEqual(projectList.delivery?(),false)
         XCTAssertEqual(try rpc(request("list")).status,403)
+        XCTAssertEqual(try rpc(history(previousShare,previousID,previousSnapshot)).status,403)
+        XCTAssertEqual(try rpc(lease(previousShare)).status,403)
+        XCTAssertFalse(service.enableAntigravityStatus(.connected,connection:owner,request:localRequest))
+        XCTAssertFalse(service.enableAntigravityHistory(owner:owner,snapshots:approvedBatch,recipient:localConsent,projectTitle:"Old grant",request:localRequest))
+        service.finishAntigravityReadRequest(localRequest)
+        wait(for:[secondRequestReady],timeout:2);requestReady=nil
+        XCTAssertEqual(requested.count,2)
+        let replacementRequest=try XCTUnwrap(requested.last)
+        XCTAssertTrue(service.antigravityReadRequestCurrent(replacementRequest))
+        XCTAssertTrue(service.enableAntigravityStatus(.connected,connection:owner,request:replacementRequest))
+        try observeLink()
+        let replacementConsent=try XCTUnwrap(service.captureAntigravityPreviewRecipient(owner:owner,request:replacementRequest))
+        XCTAssertTrue(service.enableAntigravityHistory(owner:owner,snapshots:approvedBatch,recipient:replacementConsent,projectTitle:"Second Project",request:replacementRequest))
+        state.advanceWall()
+        let replacementProject=try rpc(request("project-list"))
+        let replaced=try XCTUnwrap(replacementProject.body["project"] as? [String:Any])
+        XCTAssertEqual(replaced["title"] as? String,"Second Project")
+        XCTAssertNotEqual(replaced["id"] as? String,project["id"] as? String)
+        XCTAssertNotEqual(replacementProject.body["share"] as? String,previousShare)
+        service.finishAntigravityReadRequest(replacementRequest)
+        XCTAssertEqual(replacementProject.delivery?(),false)
+        XCTAssertFalse(service.antigravityReadRequestCurrent(replacementRequest))
+        XCTAssertEqual(try rpc(request("project-list")).status,403)
+
+        // Binding loss before the queued callback is processed prevents any UI.
+        state.setTick(112)
+        let stalePending=try rpc(request("request"))
+        XCTAssertEqual(stalePending.status,202)
+        state.setActivity(false)
+        XCTAssertEqual(stalePending.delivery?(),false)
+        RunLoop.main.run(until:Date().addingTimeInterval(0.05))
+        XCTAssertEqual(requested.count,2)
+        state.setActivity(true)
+        state.setTick(118);service.publish(snapshot);try observeLink()
+        let recoveredPending=try rpc(request("request"))
+        XCTAssertEqual(recoveredPending.status,202)
+        // Simulate a suspended main queue: no ticket check occurs during the
+        // freshness gap, then a verified status packet restores connectivity.
+        state.setTick(127);service.publish(snapshot);try observeLink()
+        XCTAssertEqual(recoveredPending.delivery?(),false)
+        RunLoop.main.run(until:Date().addingTimeInterval(0.05))
+        XCTAssertEqual(requested.count,2)
+
+        let expiredPending=try rpc(request("request"))
+        XCTAssertEqual(expiredPending.status,202)
+        // Keep every synthetic heartbeat fresh so only the request TTL
+        // expires. The queued callback still cannot open a chooser.
+        for tick in stride(from:133,through:247,by:6) {
+            state.setTick(Double(tick));service.publish(snapshot);try observeLink()
+        }
+        XCTAssertEqual(expiredPending.delivery?(),false) // 120s ticket expires
+        RunLoop.main.run(until:Date().addingTimeInterval(0.05))
+        XCTAssertEqual(requested.count,2)
+        state.setTick(100) // restore original synthetic legacy fixture clock
+        service.publish(snapshot);try grantStatus()
+        XCTAssertEqual(try rpc(request("list")).status,403)
+        let legacyRecipient=try XCTUnwrap(service.captureAntigravityPreviewRecipient(owner:owner))
+        XCTAssertFalse(service.enableAntigravityHistory(owner:owner,snapshots:approvedBatch,recipient:legacyRecipient,projectTitle:"Project without request"))
         let oldListRequest=request("list")
         XCTAssertTrue(begin(false))
         XCTAssertEqual(try rpc(request("list")).status,403)

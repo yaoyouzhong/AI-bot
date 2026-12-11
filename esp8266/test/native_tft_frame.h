@@ -17,9 +17,12 @@ namespace Glcd {
 struct Frame {
   uint16_t pixels[240*240] = {};
   uint16_t color=0xFFFF;
+  uint8_t datum=0;
   int left=240,top=240,right=0,bottom=0;
   uint32_t drawOperations=0;
   void setTextColor(uint16_t fg,uint16_t) { color=fg; }
+  void setTextColor(uint16_t fg) { color=fg; }
+  void setTextDatum(uint8_t value) { assert(value==0 || value==4);datum=value; }
   void fillRect(int x,int y,int w,int h,uint16_t value) {
     assert(x>=0 && y>=0 && w>=0 && h>=0 && x+w<=240 && y+h<=240);
     ++drawOperations;
@@ -72,6 +75,7 @@ struct Frame {
   void drawString(const char* text,int x,int y,int f) {
     ++drawOperations;
     const int height=f==1?8:f==2?16:26,width=textWidth(text,f);
+    if(datum==4) { x-=width/2;y-=height/2; }
     assert(x>=0 && y>=0 && x+width<=240 && y+height<=240);
     left=std::min(left,x);top=std::min(top,y);right=std::max(right,x+width);bottom=std::max(bottom,y+height);
     for(const unsigned char* p=(const unsigned char*)text;*p;++p) {

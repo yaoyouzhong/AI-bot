@@ -10,6 +10,17 @@ internal sealed partial class Tab5Service
     private long _reviewedLanGeneration;
     private Tab5Pairing? _reviewedWifiPair;
     private long _reviewedWifiAt;
+    // Only authenticated device intent. No source discovery or provider call.
+    private sealed record ReadRequest(Tab5Pairing Pair,string Registration,long LanGeneration,long Revocation,long Created);
+    private long _reviewedRequestRevocation;
+    private ReadRequest? _readRequest;
+    private bool _readRequestTaken,_readRequestGranted;
+    private ReadRequest? _reviewedGrantRequest;
+    private long _lastReadRequest=-1;
+    private Tab5Pairing? _lastReadPair;
+    private const long RequestQueueMilliseconds=120000,RequestThrottleMilliseconds=10000;
+    internal Func<long> ReviewedRequestClock {get;set;}=()=>Environment.TickCount64;
+    internal Func<long> ReviewedWifiClock {get;set;}=()=>Environment.TickCount64;
     internal Func<long> ReviewedWallClock { get; set; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     private sealed record ReviewedBinding(Tab5Pairing Pair, string Registration, long StatusGeneration, long LanGeneration)
@@ -25,24 +36,104 @@ internal sealed partial class Tab5Service
     {
         _reviewedLanGeneration++;
         _reviewedWifiPair = null; _reviewedWifiAt = 0;
-        _reviewedAntigravity.RevokeAll();
+        _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
     }
     private void ObserveReviewedWifi(Tab5Pairing pair, long generation)
     {
         lock (_reviewedLanGate)
             if (_reviewedLanGeneration == generation && _host is not null && _port > 0 && ReferenceEquals(_store.Current, pair))
             {
+                long now=ReviewedWifiClock();
+                if(!ReferenceEquals(_reviewedWifiPair,pair)||!WifiBridgeReady(now,_reviewedWifiAt)){
+                    // Even when nobody observed the intervening disconnect,
+                    // the returning status heartbeat cannot revive a grant
+                    // or a previously opened recipient confirmation.
+                    if(_reviewedWifiPair is not null)_reviewedLanGeneration++;
+                    _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
+                }
                 _reviewedWifiPair = pair;
-                _reviewedWifiAt = Environment.TickCount64;
+                _reviewedWifiAt = now;
             }
+    }
+
+    private string? ReadRegistrationLocked(Tab5Pairing? pair)
+    {
+        if(pair is null || !ReferenceEquals(_store.Current,pair) || _host is null || _port<=0 ||
+            !ReferenceEquals(_reviewedWifiPair,pair)||!WifiBridgeReady(ReviewedWifiClock(),_reviewedWifiAt))return null;
+        var registration=AntigravityRegistration(pair);
+        return string.IsNullOrEmpty(registration)?null:registration;
+    }
+    private void ClearReadRequestLocked(){_readRequest=null;_readRequestTaken=_readRequestGranted=false;_reviewedGrantRequest=null;}
+    private bool RequestCurrentLocked(ReadRequest request,bool requireTaken)
+    {
+        long now=ReviewedRequestClock();
+        return ReferenceEquals(_readRequest,request)&&(!requireTaken||_readRequestTaken)&&
+            request.LanGeneration==_reviewedLanGeneration&&request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&ReadRegistrationLocked(request.Pair)==request.Registration&&
+            request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&now>=request.Created&&(_readRequestGranted||now-request.Created<RequestQueueMilliseconds);
+    }
+    private bool QueueReadRequest(Tab5Pairing pair)
+    {
+        lock(_reviewedLanGate){
+            long revocation=Interlocked.Read(ref _reviewedRequestRevocation);
+            var registration=ReadRegistrationLocked(pair);if(registration is null)return false;
+            if(_readRequest is {} previous){
+                if(RequestCurrentLocked(previous,false)&&!_readRequestGranted)return true; // one pending window
+                if(!RequestCurrentLocked(previous,false)){_reviewedAntigravity.RevokeAll();ClearReadRequestLocked();}
+            }
+            long now=ReviewedRequestClock();
+            if(now<0||ReferenceEquals(_lastReadPair,pair)&&_lastReadRequest>=0&&
+                (now<_lastReadRequest||now-_lastReadRequest<RequestThrottleMilliseconds))return false;
+            _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
+            _readRequest=new(pair,registration,_reviewedLanGeneration,revocation,now);_readRequestTaken=false;
+            _lastReadPair=pair;_lastReadRequest=now;return true;
+        }
+    }
+    internal object? TakeAntigravityReadRequest()
+    {
+        lock(_reviewedLanGate){
+            if(_readRequest is not {} request)return null;
+            if(!RequestCurrentLocked(request,false)){ClearReadRequestLocked();return null;}
+            if(_readRequestTaken)return null;
+            _readRequestTaken=true;return request;
+        }
+    }
+    internal bool AntigravityReadRequestCurrent(object ticket)
+    {
+        lock(_reviewedLanGate)return ticket is ReadRequest request&&RequestCurrentLocked(request,true);
+    }
+    internal void EndAntigravityReadRequest(object ticket)
+    {
+        lock(_reviewedLanGate)if(ReferenceEquals(_readRequest,ticket)){ClearReadRequestLocked();_reviewedAntigravity.RevokeAll();}
+    }
+    internal bool ShareAntigravityRequestedStatus(object owner,AntigravitySessionState state,bool begin,object ticket)
+    {
+        long previous=_antigravityShare.Generation;
+        bool success=false;
+        lock(_reviewedLanGate){
+            if(ticket is ReadRequest request&&RequestCurrentLocked(request,true)){
+                long now=PublicationClock();
+                success=begin?_antigravityShare.Begin(owner,request.Pair,request.Registration,state,now):
+                    _antigravityShare.Observe(owner,request.Pair,request.Registration,state,now);
+                if(!RequestCurrentLocked(request,true)){_antigravityShare.Clear(owner);success=false;}
+            }else _antigravityShare.Clear(owner);
+        }
+        if(_antigravityShare.Generation!=previous)Republish();
+        return success;
+    }
+    private void RevokeReviewedAndRequests()
+    {
+        // Registry change notifications may already hold the registry lock.
+        // Never acquire the LAN gate from that callback: invalidate by epoch
+        // first, then revoke the independent immutable-history lease.
+        Interlocked.Increment(ref _reviewedRequestRevocation);
+        _reviewedAntigravity.RevokeAll();
     }
 
     // Called with the independent LAN lock to capture/verify the exact recipient.
     private ReviewedBinding? ReviewedBindingLocked(Tab5Pairing? pair, object? owner = null)
     {
-        if (pair is null || !ReferenceEquals(_store.Current, pair) || _host is null || _port <= 0 ||
-            !ReferenceEquals(_reviewedWifiPair, pair) || !WifiBridgeReady(Environment.TickCount64, _reviewedWifiAt)) return null;
-        var registration = AntigravityRegistration(pair);
+        var registration=ReadRegistrationLocked(pair);
+        if(registration is null||pair is null)return null;
         var tick = PublicationClock();
         var status = _antigravityShare.Capture(pair, registration, tick);
         if (registration is null || status.Summary?.State != "connected" ||
@@ -59,10 +150,12 @@ internal sealed partial class Tab5Service
     internal bool ShareAntigravityPreview(object owner, AntigravityApprovedPreview preview, object recipient) =>
         ShareAntigravityHistory(owner, new[] { preview }, recipient);
 
-    internal bool ShareAntigravityHistory(object owner, IReadOnlyList<AntigravityApprovedPreview> snapshots, object recipient)
+    internal bool ShareAntigravityHistory(object owner, IReadOnlyList<AntigravityApprovedPreview> snapshots, object recipient,string? projectTitle=null,object? readRequest=null)
     {
         lock (_reviewedLanGate)
         {
+            if((projectTitle is null)!=(readRequest is null) ||
+                readRequest is not null && (readRequest is not ReadRequest request || !RequestCurrentLocked(request,true)))return false;
             var binding = ReviewedBindingLocked(_store.Current, owner);
             // This token was captured BEFORE the local confirmation modal. A
             // changed pair/status owner/registration/LAN connection cannot
@@ -76,10 +169,13 @@ internal sealed partial class Tab5Service
             // request timestamp from the same or an earlier second as approval.
             long notBefore = (wall / 1000 + 1) * 1000;
             if (!_reviewedAntigravity.Begin(owner, binding.Pair, binding.Key, connected: true,
-                    snapshots, PublicationClock(), notBefore)) return false;
+                    snapshots, PublicationClock(), notBefore,projectTitle)) return false;
             var confirmed = ReviewedBindingLocked(_store.Current, owner);
-            if (confirmed is null || !ReferenceEquals(confirmed.Pair, binding.Pair) || confirmed.Key != binding.Key)
+            if (confirmed is null || !ReferenceEquals(confirmed.Pair, binding.Pair) || confirmed.Key != binding.Key ||
+                readRequest is ReadRequest selectedRequest&&!RequestCurrentLocked(selectedRequest,true))
             { _reviewedAntigravity.Revoke(owner); return false; }
+            _reviewedGrantRequest=readRequest as ReadRequest;
+            if(_reviewedGrantRequest is not null)_readRequestGranted=true;
             return true;
         }
     }
@@ -88,6 +184,9 @@ internal sealed partial class Tab5Service
     {
         lock (_reviewedLanGate)
         {
+            if(_reviewedGrantRequest is {} request&&!RequestCurrentLocked(request,true)){
+                _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();return false;
+            }
             var binding = ReviewedBindingLocked(_store.Current, owner);
             return _reviewedAntigravity.Observe(owner, binding?.Pair, binding?.Key, connected, PublicationClock());
         }
@@ -99,6 +198,9 @@ internal sealed partial class Tab5Service
     {
         lock (_reviewedLanGate)
         {
+            if(_reviewedGrantRequest is {} request&&!RequestCurrentLocked(request,true)){
+                _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();return false;
+            }
             var binding = ReviewedBindingLocked(pair);
             return _reviewedAntigravity.IsCurrent(binding?.Pair, binding?.Key, share, PublicationClock());
         }
@@ -114,7 +216,7 @@ internal sealed partial class Tab5Service
 
         string op = Text(root, "op");
         bool detailLease = op == "lease" && (root.TryGetProperty("id", out _) || root.TryGetProperty("snapshot", out _));
-        string[] allowed = op == "list" ? ["kind", "v", "op", "session", "issuedAt"] :
+        string[] allowed = op is "list" or "project-list" or "request" ? ["kind", "v", "op", "session", "issuedAt"] :
             op == "history" ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot", "turn", "page"] :
             op == "lease" && detailLease ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot"] :
             op == "lease" ? ["kind", "v", "op", "session", "issuedAt", "share"] : [];
@@ -130,14 +232,21 @@ internal sealed partial class Tab5Service
         if (!root.GetProperty("issuedAt").TryGetInt64(out long issued) || issued < now - 6000 || issued > now + 2000)
             return Reply(409, new { error = "review_request_expired" });
 
+        if(op=="request"){
+            token.ThrowIfCancellationRequested();
+            return QueueReadRequest(pair)?Reply(202,new{v=2,pending=true}):Reply(403,new{error="review_unavailable"});
+        }
+
         ReviewedBinding? binding;
         lock (_reviewedLanGate) binding = ReviewedBindingLocked(pair);
         long tick = PublicationClock();
-        if (op == "list")
+        if (op is "list" or "project-list")
         {
             var catalog = _reviewedAntigravity.ReadCatalog(binding?.Pair, binding?.Key, tick, issued);
-            if (catalog is null) return Reply(403, new { error = "review_unavailable" });
-            return Reply(200, new { v = 2, share = catalog.Share, sessions = catalog.Sessions }, catalog.Share);
+            if (catalog is null || op=="project-list" && catalog.Project is null) return Reply(403, new { error = "review_unavailable" });
+            return op=="project-list"
+                ?Reply(200,new {v=2,share=catalog.Share,project=catalog.Project,sessions=catalog.Sessions},catalog.Share)
+                :Reply(200, new { v = 2, share = catalog.Share, sessions = catalog.Sessions }, catalog.Share);
         }
 
         static bool Alias(string value) => value.Length == 32 && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
