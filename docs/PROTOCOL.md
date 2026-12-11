@@ -762,10 +762,11 @@ Each visible quota bar independently computes elapsed time as `(nowUtc - (resetE
 #### Unreleased Gemini overview addition
 
 The local TAB5 selector in Settings → Pages & cycle → Overview models adds
-`Gemini` at index/bit 11. The visible grid starts with Codex, Claude,
-Gemini, followed by the other providers in their original relative
-order. The grid order is independent of persisted IDs, detail indices, and
-automatic selection priority.
+`Gemini` at index/bit 11. The visible grid, in both model settings and the
+corresponding overview card names, uses service brands: Codex / Claude /
+Gemini; Bailian / Kimi / MiniMax; DeepSeek / GLM / StepFun; Qianfan / MiMo /
+Volcengine. The grid order is independent of persisted IDs, detail indices,
+and automatic selection priority; these are presentation labels only.
 It still stores a `home_providers` u16 mask with zero meaning automatic,
 maximum three selections, unchanged old bits and legacy `home_models`
 migration. Auto retains previous provider priority; an observed Google weekly
@@ -775,7 +776,7 @@ group weekly remaining quota** only: use the recognized `gemini` group and
 604800-second window in `quotas.antigravity`. Show the reported percentage
 or absolute count with distinct units, or unknown/disabled; no substitution
 from a 5-hour window or API project balance, no division by an inferred limit.
-Explicit cached data remains labelled cached. The card opens the existing
+Explicit cached data remains labelled cached under the Gemini card title. The card opens the existing
 Antigravity quota detail (index 11). All original `quotaDetails` entries and
 the authenticated wire schema are unchanged. Desktop display/data settings
 point to the local device selector and the existing account quota opt-in;
@@ -783,10 +784,12 @@ there is no new remote overview-preferences setter. No change to the fixed
 ESP8266 Claude+Codex dual page or to session/companion selection.
 
 中文：设备「设置 → 内容轮播 → 总览显示的模型」新增 Gemini（索引／位
-11），可见网格首排 Codex、Claude、Gemini，其余原有项相对顺序不变。网格顺序
+11），可见网格依次为 Codex、Claude、Gemini；百炼、Kimi、MiniMax；
+DeepSeek、GLM、阶跃；千帆、MiMo、火山方舟。总览卡片名称同步统一，
+仅改变显示品牌，其余原有项相对顺序不变。网格顺序
 与持久化 ID、详情索引及自动选择优先级独立；旧位掩码、旧三位配置迁移、
 默认自动与最多三项逻辑不变。
-Google 卡片只显示 Gemini 模型组**每周剩余**（604800 秒窗口），百分比、数量、停用、
+Gemini 卡片（含缓存标题）只显示 Gemini 模型组**每周剩余**（604800 秒窗口），百分比、数量、停用、
 未知与缓存区分，不能用 5 小时或 API 项目余额补齐。自动选择保留原优先级，
 已知 Google 周额度仅填空位；手选未知仍展示。点击进入原 Antigravity 详情。
 不新增电脑远程设置协议，不修改小屏 Claude+Codex 双模型页，也不增加会话操作。

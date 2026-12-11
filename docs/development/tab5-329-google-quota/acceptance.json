@@ -12,18 +12,18 @@
     },
     "overlay": {
       "path": "google-quota.patch",
-      "sha256": "356cb1b44e87054fb5f37e8cece9ff57ba655a33f3151090d002d69ec6244074",
+      "sha256": "0e58e3f5b208c9db375aa549faa27549bf731decbf5de9ffd96207829127e650",
       "applyWorkingDirectory": "archive/source",
       "files": [
         {
           "path": "firmware/main/ui.c",
           "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-          "afterSha256": "7c34d8b6cd9e443405b37600d6b2771e67b6b01512c3a666adc512ebae269398"
+          "afterSha256": "5df178479d73fc04c5ca0ac44c67b8fa31445fe56186c221639affdba25bbc0b"
         },
         {
           "path": "firmware/main/ui_dashboard.h",
           "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-          "afterSha256": "c4121f82edab21a41acf36d9f79c0fd2481c53151c9a6f82f46127535d944131"
+          "afterSha256": "184eaac407dc058c5801430854b22cafd3b105521ce984b2ff0820650c312b56"
         },
         {
           "path": "firmware/main/ui_google_quota.h",
@@ -43,7 +43,7 @@
         {
           "path": "tests/ui-preview/google_quota_test.h",
           "beforeSha256": null,
-          "afterSha256": "7265befd9acfdb6068b645ca7822ad8078a8184bc289fde6216e8b022960d876"
+          "afterSha256": "80e9e6d5710b431970b7af6c094f7ad5564fb94b1671ae49d43004db1314282f"
         },
         {
           "path": "tests/ui-preview/saver_prefs_test.c",
@@ -88,13 +88,13 @@
     "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
     "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
     "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
-    "applicationSha256": "7328629ce1bde0581ef4cb37c5f740c13a6204c9c3dce10cbf0b1874ae1670b2",
-    "elfSha256": "f888c2e5a16ae1ccb48a850ff2b37f3903e175c9b7ff30195075985af2eb92fb",
+    "applicationSha256": "e53dede3b1553e46ac6f573a4141ff1efdf5dfed59b4fd5e711867ca8ec425b9",
+    "elfSha256": "1db84baa310bc0e46299bb864b4a74e3ac62fcf63bdaa5042c2ff907a7ee783b",
     "publishedBaselineBytes": 6794384,
-    "applicationBytes": 6801600,
-    "deltaBytes": 7216,
+    "applicationBytes": 6801616,
+    "deltaBytes": 7232,
     "otaSlotBytes": 7208960,
-    "freeBytes": 407360,
+    "freeBytes": 407344,
     "minimumFreeBytes": 65536,
     "capacityPass": true,
     "cameraSramLow": "0x4ff2b050",
@@ -103,30 +103,33 @@
     "galleryStackPass": true,
     "drawBackendPass": true,
     "flashSafeElfPass": true,
-    "deltaFromR4Bytes": 1648,
+    "deltaFromR4Bytes": 1664,
     "cameraSramHighSpareToLimitBytes": 32,
-    "deltaFromR5Bytes": 0,
-    "deltaFromR6Bytes": -16,
-    "deltaFromR7LabelOnlyBytes": 0
+    "deltaFromR5Bytes": 16,
+    "deltaFromR6Bytes": 0,
+    "deltaFromR7LabelOnlyBytes": 16,
+    "deltaFromR7GatedBytes": 16
   },
   "tests": [
     {
       "name": "TAB5_GEMINI_SESSION_PARSER_ONLY",
       "status": "passed default-off asset-free build",
-      "coverage": "strict exactly two unique string fields, scope owned_cli_acp, nine enum states, wrong/missing/extra/duplicate/non-string/unknown/stale -> unknown"
+      "coverage": "strict exactly two unique string fields, scope owned_cli_acp, nine enum states, wrong/missing/extra/duplicate/non-string/unknown/stale -> unknown",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "356cb1b44e87054fb5f37e8cece9ff57ba655a33f3151090d002d69ec6244074"
     },
     {
       "name": "TAB5_WORKSPACE_BRAND_TABS_ONLY",
       "status": "passed default-off asset-free build",
-      "coverage": "original zero/one/two provider availability, dense and overflow layout, pointer click/swipe/fixed list position; no visible third tab in public default"
+      "coverage": "original zero/one/two provider availability, dense and overflow layout, pointer click/swipe/fixed list position; no visible third tab in public default",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "356cb1b44e87054fb5f37e8cece9ff57ba655a33f3151090d002d69ec6244074"
     },
     {
       "name": "TAB5_GOOGLE_OVERVIEW_ONLY",
       "status": "passed",
       "entry": "actual LVGL settings checkbox pointer and overview card pointer",
-      "coverage": "append-only bit/index 11, same real 288x48 checkbox, explicit Google with unknown, real tap to Antigravity detail, old three-provider priority, automatic fallback only known Gemini weekly, no 5h/other-group substitution, exclusive percent/count (zero, count, disabled, both malformed, missing, offline cache), bilingual settings and card, failed save rollback, maximum three, one-line localized max-three status, companion ownership unchanged; R6 asserts actual coords for every grid item in both languages, first row Codex/Claude/Gemini, other relative order, real third-slot bit 11 and fourth-slot Bailian bit 2 with save/deselect; auto and old IDs remain unchanged; R7 asserts literal checkbox label Gemini in both languages, same coordinates and bit 11, card brand Google remains unchanged",
-      "reusedPriorUnaffected": true,
-      "priorOverlaySha256": "bb4da8fba13426004b5e3a94741797dffa50d23c1d7f7f232050fc8e8966da2f"
+      "coverage": "append-only bit/index 11, same real 288x48 checkbox, explicit Google with unknown, real tap to Antigravity detail, old three-provider priority, automatic fallback only known Gemini weekly, no 5h/other-group substitution, exclusive percent/count (zero, count, disabled, both malformed, missing, offline cache), bilingual settings and card, failed save rollback, maximum three, one-line localized max-three status, companion ownership unchanged; R6 asserts actual coords for every grid item in both languages, first row Codex/Claude/Gemini, other relative order, real third-slot bit 11 and fourth-slot Bailian bit 2 with save/deselect; auto and old IDs remain unchanged; R8 verifies actual coordinates and exact all 12 localized labels; Gemini picker and normal/cached title, GLM/Qianfan/MiMo three-card titles, both cached strings and card/picker text bounds; independent detail dropdown legacy labels unchanged"
     },
     {
       "name": "saver-prefs-test (ui_prefs.c with fake NVS)",
@@ -149,7 +152,8 @@
       "status": "passed",
       "coverage": "206 language switches, existing bindings, preferences and user draft preservation; rerun after overview localization integration; final cap-feedback change covered by focused overview test",
       "reusedPriorUnaffected": true,
-      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876"
+      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+      "reusedBecause": "Unchanged shared locale resources; new overview-only Qianfan refreshed via focused R8 real language switch assertions, including all 12 picker labels and both renamed three-card renders."
     },
     {
       "name": "TAB5_CLOUD_ACTIVITY_ONLY",
@@ -171,6 +175,7 @@
     "resolution": "1280x720",
     "screens": [
       "google-overview-cached-en",
+      "google-overview-cached-zh",
       "google-overview-count-zh",
       "google-overview-en",
       "google-overview-picker-en",
@@ -183,14 +188,11 @@
       "google-quota-stale-en",
       "google-quota-unavailable-en",
       "google-quota-unavailable-zh",
-      "google-quota-zh"
+      "google-quota-zh",
+      "overview-renamed-providers-en",
+      "overview-renamed-providers-zh"
     ],
-    "detail": "R7 actual firmware LVGL 1280x720 bilingual picker screenshots visually inspected: first row exactly Codex, Claude, Gemini; all rows and max-three hint unclipped. Six non-picker overview PNGs byte-identical to R6; detail screenshots and unaffected regressions reused. Public default session grid remains original two existing switches; private enabled three-logo evaluation metadata only, no private screenshot included.",
-    "r7ChangedScreens": [
-      "google-overview-picker-zh",
-      "google-overview-picker-en"
-    ],
-    "nonPickerOverviewByteIdenticalToR6": true
+    "detail": "Actual R8 firmware LVGL four-row settings in both languages, three-card normal/cached Gemini title in both languages, GLM/Qianfan/MiMo cards, count/zero/unknown; picker and renamed title width assertions, no text clipping or overlap. Independent detail screens reused from prior. Public default session grid remains original two existing switches; private enabled three-logo evaluation metadata only, no private screenshot included."
   },
   "nativeWindows": "pending",
   "nativeMac": "pending",
@@ -201,9 +203,9 @@
   "evidenceRoot": "/workspace/scratch/google-tab5",
   "artifacts": [
     {
-      "path": "google-overview-r7-preview.log",
-      "sha256": "47d1e04f717f4c618eb4f95ea58402ee9908653479c6b4c25b5b0ba86b0129a7",
-      "bytes": 545
+      "path": "google-overview-r8-preview.log",
+      "sha256": "67179e1bafef6e533fbfdb3848143d6c3a00fd240f74d289e60b3283925fcfa3",
+      "bytes": 710
     },
     {
       "path": "google-overview-prefs.log",
@@ -236,13 +238,13 @@
       "bytes": 4671
     },
     {
-      "path": "session-clean-firmware.log",
-      "sha256": "2d556e1f1a1cc99b6c423bce1b6e3cd3dbd9a86b401cbcb7a144d03af1e95333",
-      "bytes": 226537
+      "path": "firmware-overview-r8-final.log",
+      "sha256": "00d7142c6155caadfddbfc4b3b4e0c86536e3d5371971dccbdad1c4c6fc35cd6",
+      "bytes": 19350
     },
     {
-      "path": "replay-session-gated.json",
-      "sha256": "27db00523262e6fd509d1c098ee811aeb679fb0566c60c7f54d56a9974a6006c",
+      "path": "replay-r8.json",
+      "sha256": "60081605779f30b8340463af90843db4ce779319081e55ce0a3712b2f7ed894e",
       "bytes": 257
     },
     {
@@ -251,44 +253,44 @@
       "bytes": 2711
     },
     {
-      "path": "r7-rendered/google-overview-cached-en.png",
-      "sha256": "43f5c187083259ba3789a4d05445818c74c41e35e4d6e0e683972367c8f50d0a",
-      "bytes": 69017
+      "path": "r8-rendered/google-overview-cached-en.png",
+      "sha256": "6105c9119a56cb2272458ac7e869543e0eb3cff8c6b38e81f4919bb524042d77",
+      "bytes": 68465
     },
     {
-      "path": "r7-rendered/google-overview-count-zh.png",
-      "sha256": "72708d6f64f4faff8bbaeee9f341b827905004698c82fee7c19adc90a9f1d24d",
-      "bytes": 64501
+      "path": "r8-rendered/google-overview-count-zh.png",
+      "sha256": "353ca758c3d7d2c1d45971b253adcd997a1c280df481e66ac3f5309d4294cf03",
+      "bytes": 64069
     },
     {
-      "path": "r7-rendered/google-overview-en.png",
-      "sha256": "9bd6dc297feffa3fe83844280f67727d90ae07c217ddb2917976e31c85f44805",
-      "bytes": 67779
+      "path": "r8-rendered/google-overview-en.png",
+      "sha256": "a03d948427f6098e26150556dce6346b3332552406d84b0d1e6f475df692c035",
+      "bytes": 67303
     },
     {
-      "path": "r7-rendered/google-overview-picker-en.png",
-      "sha256": "dda557dc21b1b1acb24b9a283c56ebd3c44ace474aaa988263808859a17a64d5",
-      "bytes": 77265
+      "path": "r8-rendered/google-overview-picker-en.png",
+      "sha256": "4527d3eb037e9aeab2d7475bb767c321f87e8e18ac18a897dfa4674dfc53c464",
+      "bytes": 77301
     },
     {
-      "path": "r7-rendered/google-overview-picker-zh.png",
-      "sha256": "b6d207b6d0268e31411a617eb10a3ff5ab121d0a55451df0889089a6b19966ff",
-      "bytes": 85806
+      "path": "r8-rendered/google-overview-picker-zh.png",
+      "sha256": "cd3fb393d6b87abb272df2c1a8f26d3693b44d7a1581ad10253d2c9915fb0e40",
+      "bytes": 85163
     },
     {
-      "path": "r7-rendered/google-overview-unknown-en.png",
-      "sha256": "176aeb6c06f742bc1e4eb67515c8fc9c4a8b2567799e6470619f32ca45aacefd",
-      "bytes": 65899
+      "path": "r8-rendered/google-overview-unknown-en.png",
+      "sha256": "cda298165a4fe66a63521e0f26124bc82952befadf3b904ac49cf14143a781f7",
+      "bytes": 65407
     },
     {
-      "path": "r7-rendered/google-overview-zero-en.png",
-      "sha256": "0e14310cf6cd8592857e57311717941fb86bc06bd2fe8d7911f416b552bf5ba1",
-      "bytes": 67311
+      "path": "r8-rendered/google-overview-zero-en.png",
+      "sha256": "99f4c6b305fbd096585fd6df96cdf12b6b2ed0d4a9034961f29457b4dd20e0a2",
+      "bytes": 66831
     },
     {
-      "path": "r7-rendered/google-overview-zh.png",
-      "sha256": "2f325fe652850634051727ee5e3abf3d6c84866df5dc3bbe40c890d5d806a2ca",
-      "bytes": 64127
+      "path": "r8-rendered/google-overview-zh.png",
+      "sha256": "fc0d08c76620d81d533ba5626480388656960aab6ae68b782a3e157e4a1cceca",
+      "bytes": 63695
     },
     {
       "path": "rendered/google-quota-en.png",
@@ -329,11 +331,26 @@
       "path": "session-clean-old-switch.log",
       "sha256": "02ae8218e19559fa1360bd6987eb8cce01d3998665c95f2717027379f6dbdb75",
       "bytes": 335
+    },
+    {
+      "path": "r8-rendered/google-overview-cached-zh.png",
+      "sha256": "6dff9b571cc55d368567470d465cb1e618ae3122515c1d8cbb979e371a87b4a2",
+      "bytes": 65233
+    },
+    {
+      "path": "r8-rendered/overview-renamed-providers-zh.png",
+      "sha256": "3264b33baf6559ed3e804c9771ecaca90d4366af54fbac3db5c8d694977ae2cf",
+      "bytes": 55776
+    },
+    {
+      "path": "r8-rendered/overview-renamed-providers-en.png",
+      "sha256": "a1326d4ca785483246bb0d8dff4dad96998ec37dd40a5d6db2295733bb700194",
+      "bytes": 59731
     }
   ],
-  "integrationCorrection": "Asset-free approval-gated read-only Gemini session extension retained in source. Default gate off, old two-logo behavior explicitly verified. R7 picker label remains Gemini. Private official-mark evaluation separately retained locally only pending Google approval; no private asset, patch, screenshot or firmware included.",
-  "incrementalBaseSha": "f1e91b00ca89ae82e43e2de5c5d43551a7ad79ea",
-  "scope": "R7 label-only overview picker retained plus asset-free approval-gated Gemini read-only connection-state session extension; public default OFF retains original two Codex/Claude logo switches",
+  "integrationCorrection": "R8 overview-only brand name unification; no global locale resource changes. The asset-free approval-gated read-only Gemini session extension remains default off, and no private official mark asset, patch, screenshot or firmware included.",
+  "incrementalBaseSha": "31ff0426f36d517dfeea613f128bdf5b41a16d13",
+  "scope": "R8 overview picker and overview card display names only, four rows Codex/Claude/Gemini; Bailian/Kimi/MiniMax; DeepSeek/GLM/StepFun; Qianfan/MiMo/Volcengine; zh/en and cached Gemini title. Existing independent quota detail names, ids, storage, priority, wire data and approval-gated session implementation unchanged; public default OFF retains original two logo switches.",
   "priorR4Evidence": {
     "sourceCommit": "cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b",
     "overlaySha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
@@ -382,5 +399,13 @@
       "includedPrivateAssetBytes": false,
       "privateArtifactsIncluded": false
     }
+  },
+  "priorR7GatedEvidence": {
+    "sourceCommit": "31ff0426f36d517dfeea613f128bdf5b41a16d13",
+    "overlaySha256": "356cb1b44e87054fb5f37e8cece9ff57ba655a33f3151090d002d69ec6244074",
+    "receiptSha256": "afc7f81d1911510c1eb659df2b0752aa7820a0697f1a012f85c97c54b2a46239",
+    "applicationSha256": "7328629ce1bde0581ef4cb37c5f740c13a6204c9c3dce10cbf0b1874ae1670b2",
+    "applicationBytes": 6801600,
+    "retainedLocalApp": "r7-gated-retained/aibot_tab5.bin"
   }
 }

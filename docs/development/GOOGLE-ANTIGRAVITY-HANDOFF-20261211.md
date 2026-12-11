@@ -105,3 +105,9 @@ TAB5 以固定 329-R3 ZIP 和该新 SHA 的覆盖层重放源码，运行新的�
 用户要求 Gemini 模型项和已选总览卡复用实际品牌标识，并沿用会话页原有 Logo 切换交互，增加第三项。官方 [Google 产品页面](https://about.google/products/) 中的当前 Gemini 图标已识别；[Google 产品标识使用指南](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons) 要求申请产品图标使用许可。该项目为公开仓库，未获得并核实相关许可的品牌标识或其生成像素不得进入公开提交或发布包；仅保留隔离的私下视觉评估，展示设计和容量不等于获得许可。与现有服务标识用途相同，仅为识别该服务，无 Google 背书。不使用假图标冒充官方素材。
 
 另经用户明确确认仅增加用户选择的 Antigravity CLI/ACP 会话**连接状态**的只读列表，无历史、内容、远程发送或执行。详见[独立交接、鉴权协议与受影响路径验收](ANTIGRAVITY-TAB5-SESSION-HANDOFF-20261211.md)。标识许可尚未确认时，不得把未公开的三图标评估版或其镜像描述为已经交付的公开支持。实际账户与设备继续待验。
+
+### R8 — 总览服务品牌命名统一 / Overview service brands
+
+用户明确确认四行设置网格与对应总览卡片按服务品牌一致显示：Codex、Claude、Gemini；百炼、Kimi、MiniMax；DeepSeek、GLM、阶跃；千帆、MiMo、火山方舟。英文保留 Bailian、StepFun、Volcengine 等既有名称，千帆为 Qianfan，GLM、MiMo、Gemini 中英文同名。Gemini 缓存标题仍明确缓存。仅改总览局部 UI 标签，不重命名后端来源、ID、索引、自动优先级、设置协议、API 或 Antigravity 独立额度页；不改其他电脑端数据源选择。设备指引此前已写 Gemini，不重复改动。图标许可未核实，公开构建继续既有门禁。
+
+原生 Windows 真实 Google 验证由接收端回报：官方 Antigravity CLI 1.5.28 已安装且四个额度窗口解析与原始显示零差异（仅记录最小回执，不保留值、凭据、原 CLI 输出或重新查询）。此结果用于既有额度解析口径，不证明 TAB5 真机或会话已部署。R8 文案差异单独做双语实际 LVGL 总览/选择渲染与容量复验；继承已通双端功能与不变路径。

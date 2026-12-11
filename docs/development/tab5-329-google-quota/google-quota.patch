@@ -1,5 +1,5 @@
 diff --git a/firmware/main/ui.c b/firmware/main/ui.c
-index 14ea9aa..124ca4b 100644
+index 14ea9aa..4dd26ad 100644
 --- a/firmware/main/ui.c
 +++ b/firmware/main/ui.c
 @@ -58,6 +58,14 @@ static bool rpc_read_link_ready(void);
@@ -272,18 +272,20 @@ index 14ea9aa..124ca4b 100644
      // Fresh bridge heartbeats, rather than task-log silence, define availability.
      if(!interacting) {
          if((changed&&saver)||(home_task_cloud&&active==LINK_NONE))render_home_task();
-@@ -4677,6 +4752,10 @@ static void ui_damage_align(lv_event_t *event) {
+@@ -4677,6 +4752,12 @@ static void ui_damage_align(lv_event_t *event) {
      area->x1&=~1;area->y1&=~1;area->x2|=1;area->y2|=1;
  }
  static void locale_views_refresh(void) {
 +    gemini_session_refresh(esp_timer_get_time()/1000);
++    // Qianfan's name is overview-only, not a shared catalog resource.
++    if(home_model_checks[8])locale_checkbox_text(home_model_checks[8],home_provider_name(8));
 +    google_quota_picker_options();
 +    if(!shown&&selected_quota==GOOGLE_QUOTA_INDEX)render_quota();
 +    overview_domestic();
      for(int i=0;i<8;i++)ui_text_fmt(order_rows[i],"%d. %s",i+1,ui_locale_owned(names[prefs.order[i]]));
      monthly_received=-2;
      if(shown) {
-@@ -4867,7 +4946,8 @@ void ui_start(void) {
+@@ -4867,7 +4948,8 @@ void ui_start(void) {
      lv_obj_add_event_cb(tabs, tab_changed, LV_EVENT_VALUE_CHANGED, NULL);
      overview_create(pages[0]);
      overview_layout();
@@ -293,7 +295,7 @@ index 14ea9aa..124ca4b 100644
      quota_create(pages[1]);
      weather_create(pages[2]);
      markets_create(pages[3]);
-@@ -5102,6 +5182,9 @@ void ui_start(void) {
+@@ -5102,6 +5184,9 @@ void ui_start(void) {
      codex_physical=muted(task_right,"",0,340,176);
      ui_bg_color(codex_send_button,lv_color_hex(BLUE),0);
      ui_text_color(codex_send_button,lv_color_hex(0x173642),0);
@@ -303,14 +305,14 @@ index 14ea9aa..124ca4b 100644
      codex_keyboard = lv_keyboard_create(tasks_page);
      lv_obj_set_align(codex_keyboard,LV_ALIGN_TOP_LEFT);
      lv_obj_set_pos(codex_keyboard, 0, 250); lv_obj_set_size(codex_keyboard, 1220, 266);
-@@ -5351,11 +5434,14 @@ void ui_start(void) {
+@@ -5351,11 +5436,14 @@ void ui_start(void) {
      home_auto_check=check(home_options,UI_L(348),0,52,!home_models,home_model_changed,-1);
      muted(home_options,UI_L(349),300,56,598);
      for(int i=0;i<UI_HOME_PROVIDERS;i++) {
 -        int id=home_provider_order[i];
 -        home_model_checks[id]=check(home_options,home_provider_names[id],(i%3)*300,112+(i/3)*56,
 +        int id=home_picker_order[i];
-+        const char *name=id==GOOGLE_QUOTA_INDEX?"Gemini":home_provider_names[id];
++        const char *name=home_provider_name(id);
 +        home_model_checks[id]=check(home_options,name,(i%3)*300,112+(i/3)*56,
              (home_models&(1u<<id))!=0,home_model_changed,id);
          lv_obj_t *option=home_model_checks[id];
@@ -322,10 +324,10 @@ index 14ea9aa..124ca4b 100644
          int marker_height=lv_font_get_line_height(lv_obj_get_style_text_font(option,LV_PART_MAIN))+
              lv_obj_get_style_pad_top(option,LV_PART_INDICATOR)+lv_obj_get_style_pad_bottom(option,LV_PART_INDICATOR);
 diff --git a/firmware/main/ui_dashboard.h b/firmware/main/ui_dashboard.h
-index bcb995a..42778dd 100644
+index bcb995a..9bbf866 100644
 --- a/firmware/main/ui_dashboard.h
 +++ b/firmware/main/ui_dashboard.h
-@@ -54,17 +54,21 @@ typedef struct {
+@@ -54,17 +54,26 @@ typedef struct {
  } home_weather_metric;
  static home_weather_metric home_temperature, home_humidity;
  static lv_obj_t *home_brand_labels[3],*home_brand_marks[3];
@@ -335,7 +337,12 @@ index bcb995a..42778dd 100644
  static unsigned home_models;
  static void render_quota(void);
 -static const char *home_provider_names[]={"Claude","Codex",UI_K(690),"Kimi","MiniMax","DeepSeek",UI_K(691),UI_K(692),UI_K(693),UI_K(694),UI_K(695)};
-+static const char *home_provider_names[]={"Claude","Codex",UI_K(690),"Kimi","MiniMax","DeepSeek",UI_K(691),UI_K(692),UI_K(693),UI_K(694),UI_K(695),"Google"};
++// Overview-only names; do not change shared locale IDs or quotaDetails names.
++static const char *home_provider_names[]={"Claude","Codex",UI_K(690),"Kimi","MiniMax","DeepSeek","GLM",UI_K(692),"千帆","MiMo",UI_K(695),"Gemini"};
++static const char *home_provider_name(int id) {
++    // The wire identity remains Baidu/index 8; only its overview name is bilingual.
++    return id==8&&ui_locale_english()?"Qianfan":ui_locale_owned(home_provider_names[id]);
++}
  static const lv_image_dsc_t *home_provider_logos[]={&brand_claude_image,&brand_openai_option_image,&brand_alibaba_image,
 -    &brand_kimi_image,&brand_minimax_image,&brand_deepseek_image,&brand_zhipu_image,&brand_stepfun_image,&brand_baidu_image,&brand_xiaomi_image,&brand_volcengine_image};
 +    &brand_kimi_image,&brand_minimax_image,&brand_deepseek_image,&brand_zhipu_image,&brand_stepfun_image,&brand_baidu_image,&brand_xiaomi_image,&brand_volcengine_image,NULL};
@@ -353,7 +360,16 @@ index bcb995a..42778dd 100644
  static void home_provider_open(lv_event_t *e) {
      int slot=(int)(intptr_t)lv_event_get_user_data(e),id=home_provider_ids[slot];
      selected_quota=id<0?1:id;lv_dropdown_set_selected(quota_picker,selected_quota);render_quota();page(1);
-@@ -325,12 +329,52 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
+@@ -285,7 +294,7 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
+         lv_obj_t *c=home_panels[i]=card(p,0,HOME_LOWER_ROW_Y,240,HOME_LOWER_CARD_HEIGHT);
+         lv_obj_add_event_cb(c,home_provider_open,LV_EVENT_CLICKED,(void *)(intptr_t)i);
+         ui_bg_color(c,lv_color_hex(0x3C4D52),LV_STATE_PRESSED);
+-        home_brand_labels[i]=label(c,i==0?"Codex":i==1?"DeepSeek":UI_L(691),0,0,162,false);
++        home_brand_labels[i]=label(c,i==0?"Codex":i==1?"DeepSeek":"GLM",0,0,162,false);
+         tint(home_brand_labels[i],i==0?GREEN:i==1?0xA2B7FF:0xCDB7ED);
+         home_brand_marks[i]=lv_image_create(c);
+         const lv_image_dsc_t *logos[]={&brand_openai_option_image,&brand_deepseek_image,&brand_zhipu_image};
+@@ -325,12 +334,52 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
          tint(home_brand_labels[i],INK);
      }
  }
@@ -372,7 +388,7 @@ index bcb995a..42778dd 100644
 +    const char *heading=google_quota_zh_en("Gemini 每周剩余",width<300?"Gemini wk left":"Gemini weekly left");
 +    // Keep the cache marker on the short brand heading so the scope is
 +    // never truncated on the three-card layout.
-+    snprintf(brand,sizeof(brand),"Google%s",kind!=GOOGLE_VALUE_UNKNOWN&&google_overview_cached?UI_L(648):"");
++    snprintf(brand,sizeof(brand),"Gemini%s",kind!=GOOGLE_VALUE_UNKNOWN&&google_overview_cached?UI_L(648):"");
 +    const lv_font_t *brand_font=lv_text_get_width(brand,strlen(brand),&tab5_font_24,0)<=width?&tab5_font_24:&tab5_font_20;
 +    ui_text_font(home_brand_labels[slot],brand_font,0);ui_text(home_brand_labels[slot],brand);
 +    const lv_font_t *caption_font=lv_text_get_width(heading,strlen(heading),&tab5_font_24,0)<=width?&tab5_font_24:&tab5_font_20;
@@ -406,7 +422,7 @@ index bcb995a..42778dd 100644
          if(home_models?(home_models&(1u<<id))!=0:known)ids[count++]=id;
      }
      if(!count)count=1;
-@@ -375,6 +419,10 @@ static bool quota_time_remaining(cJSON *q,const char *reset_key,const char *wind
+@@ -375,6 +424,10 @@ static bool quota_time_remaining(cJSON *q,const char *reset_key,const char *wind
  }
  static void overview_quota_time_update(int64_t now) {
      for(int i=0;i<3;i++) {
@@ -417,20 +433,20 @@ index bcb995a..42778dd 100644
          cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),home_provider_ids[i]);
          double remaining;
          bool show=home_provider_ids[i]==1&&!lv_obj_has_flag(home_panels[i],LV_OBJ_FLAG_HIDDEN)&&
-@@ -399,8 +447,11 @@ static void overview_domestic(void) {
+@@ -399,8 +452,11 @@ static void overview_domestic(void) {
          if(logo&&lv_image_get_src(home_brand_marks[i])!=logo)lv_image_set_src(home_brand_marks[i],logo);
          int name_width=lv_obj_get_width(home_panels[i])-(logo?78:36);
          if(lv_obj_get_width(home_brand_labels[i])!=name_width)lv_obj_set_width(home_brand_labels[i],name_width);
 -        ui_text(home_brand_labels[i],id<0?UI_L(1):ui_locale_owned(home_provider_names[id]));
          tint(home_brand_labels[i],id<0?INK:home_provider_colors[id]);
 +        if(id==GOOGLE_QUOTA_INDEX){overview_google_render(i);continue;}
-+        ui_text(home_brand_labels[i],id<0?UI_L(1):ui_locale_owned(home_provider_names[id]));
++        ui_text(home_brand_labels[i],id<0?UI_L(1):home_provider_name(id));
 +        ui_text_font(home_brand_labels[i],&tab5_font_24,0);
 +        ui_text_font(home_captions[i],&tab5_font_24,0);
          bool payg=!strcmp(text(q,"billingMode"),"payg");
          bool show_weekly_segments=false;
          char main[64];uint32_t color=MUTED;bool known=false;const char *key="weekly";
-@@ -595,6 +646,10 @@ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
+@@ -595,6 +651,10 @@ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
      }
  }
  static void quota_countdown(int64_t now_epoch) {
@@ -441,7 +457,7 @@ index bcb995a..42778dd 100644
      quota_time_update(now_epoch);
      cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),selected_quota);
      cJSON *reset=item(q,"weeklyResetEpoch");
-@@ -618,6 +673,14 @@ static void quota_countdown(int64_t now_epoch) {
+@@ -618,6 +678,14 @@ static void quota_countdown(int64_t now_epoch) {
      ui_text(quota_weekly_remaining,UI_L(725));
  }
  static void quota_render(void) {
@@ -748,10 +764,10 @@ index fe79783..42dddf2 100644
          cJSON_AddStringToObject(package,"plan","Token Plan");
 diff --git a/tests/ui-preview/google_quota_test.h b/tests/ui-preview/google_quota_test.h
 new file mode 100644
-index 0000000..64e3e2d
+index 0000000..8a02c77
 --- /dev/null
 +++ b/tests/ui-preview/google_quota_test.h
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,266 @@
 +#pragma once
 +static void google_quota_probe(void) {
 +    assert(ui_locale_available()&&locale_bindings_complete);
@@ -880,16 +896,21 @@ index 0000000..64e3e2d
 +}
 +static void google_overview_picker_order(void) {
 +    const int expected[]={1,0,11,2,3,4,5,6,7,8,9,10};
++    const char *zh[]={"Codex","Claude","Gemini","百炼","Kimi","MiniMax","DeepSeek","GLM","阶跃","千帆","MiMo","火山方舟"};
++    const char *en[]={"Codex","Claude","Gemini","Bailian","Kimi","MiniMax","DeepSeek","GLM","StepFun","Qianfan","MiMo","Volcengine"};
 +    lv_area_t first;lv_obj_get_coords(home_model_checks[1],&first);
 +    for(int i=0;i<12;i++) {
-+        lv_area_t area;lv_obj_get_coords(home_model_checks[expected[i]],&area);
++        lv_obj_t *box=home_model_checks[expected[i]];lv_area_t area;lv_obj_get_coords(box,&area);
 +        assert(home_picker_order[i]==expected[i]);
 +        assert(area.x1==first.x1+(i%3)*300&&area.y1==first.y1+(i/3)*56);
-+        assert(lv_obj_get_width(home_model_checks[expected[i]])==288&&lv_obj_get_height(home_model_checks[expected[i]])==48);
++        assert(lv_obj_get_width(box)==288&&lv_obj_get_height(box)==48);
++        const char *actual=lv_checkbox_get_text(box);
++        assert(!strcmp(actual,ui_locale_english()?en[i]:zh[i]));
++        int reserve=expected[i]==GOOGLE_QUOTA_INDEX?56:106;
++        assert(lv_text_get_width(actual,strlen(actual),lv_obj_get_style_text_font(box,0),0)+reserve<=288);
 +    }
-+    assert(!strcmp(lv_checkbox_get_text(home_model_checks[1]),"Codex"));
-+    assert(!strcmp(lv_checkbox_get_text(home_model_checks[0]),"Claude"));
-+    assert(!strcmp(lv_checkbox_get_text(home_model_checks[11]),"Gemini"));
++    // Overview-specific names must not rename the independent quota detail list.
++    assert(strstr(lv_dropdown_get_options(quota_picker),ui_locale_english()?"Zhipu\nStepFun\nBaidu\nXiaomi":"智谱\n阶跃\n百度\n小米"));
 +}
 +static void google_overview_probe(void) {
 +    assert(UI_HOME_PROVIDERS==12&&GOOGLE_QUOTA_INDEX==11);
@@ -937,7 +958,7 @@ index 0000000..64e3e2d
 +    capture("google-overview-picker-zh");
 +    page(0);overview_domestic();lv_obj_update_layout(lv_screen_active());
 +    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==GOOGLE_QUOTA_INDEX);
-+    assert(!strcmp(lv_label_get_text(home_brand_labels[2]),"Google")&&lv_obj_has_flag(home_brand_marks[2],LV_OBJ_FLAG_HIDDEN));
++    assert(!strcmp(lv_label_get_text(home_brand_labels[2]),"Gemini")&&lv_obj_has_flag(home_brand_marks[2],LV_OBJ_FLAG_HIDDEN));
 +    assert(!strcmp(lv_label_get_text(home_captions[2]),"Gemini 每周剩余"));
 +    assert(!strcmp(lv_label_get_text(home_values[2]),"42.5%")&&!lv_obj_has_flag(home_bars[2],LV_OBJ_FLAG_HIDDEN));
 +    assert(lv_bar_get_value(home_bars[2])==43&&lv_obj_has_flag(home_weekly_clocks[2],LV_OBJ_FLAG_HIDDEN));
@@ -953,8 +974,17 @@ index 0000000..64e3e2d
 +    assert(lv_text_get_width(UI_L(259),strlen(UI_L(259)),lv_obj_get_style_text_font(save_status,0),0)<=lv_obj_get_width(save_status));
 +    capture("google-overview-picker-en");
 +    page(0);offline_since=1;overview_quota_time_update(1796976000);
-+    assert(strstr(lv_label_get_text(home_brand_labels[2]),"Cached")&&lv_color_eq(lv_obj_get_style_text_color(home_values[2],0),lv_color_hex(MUTED)));
++    assert(!strcmp(lv_label_get_text(home_brand_labels[2]),"Gemini · Cached")&&lv_color_eq(lv_obj_get_style_text_color(home_values[2],0),lv_color_hex(MUTED)));
++    lv_obj_update_layout(lv_screen_active());
++    const char *cached_en=lv_label_get_text(home_brand_labels[2]);
++    assert(lv_text_get_width(cached_en,strlen(cached_en),lv_obj_get_style_text_font(home_brand_labels[2],0),0)<=lv_obj_get_style_width(home_brand_labels[2],0));
 +    capture("google-overview-cached-en");
++    locale_test_select(0);lv_obj_update_layout(lv_screen_active());
++    const char *cached_zh=lv_label_get_text(home_brand_labels[2]);
++    assert(!strcmp(cached_zh,"Gemini · 缓存")&&lv_color_eq(lv_obj_get_style_text_color(home_values[2],0),lv_color_hex(MUTED)));
++    assert(lv_text_get_width(cached_zh,strlen(cached_zh),lv_obj_get_style_text_font(home_brand_labels[2],0),0)<=lv_obj_get_style_width(home_brand_labels[2],0));
++    capture("google-overview-cached-zh");
++    locale_test_select(1);
 +    offline_since=-1;overview_quota_time_update(1796976001);
 +    assert(!strstr(lv_label_get_text(home_brand_labels[2]),"Cached"));
 +    // Known zero is a real value; count never produces a percentage bar.
@@ -982,8 +1012,27 @@ index 0000000..64e3e2d
 +    google_overview_settings();lv_obj_add_state(home_auto_check,LV_STATE_CHECKED);lv_obj_send_event(home_auto_check,LV_EVENT_VALUE_CHANGED,NULL);
 +    assert(home_models==0&&preview_saved_models==0&&!lv_obj_has_state(option,LV_STATE_CHECKED));
 +    assert(home_provider_ids[0]==1&&home_provider_ids[1]==0&&home_provider_ids[2]==-1);
++    // Actual three-card group for all the local brand naming changes, with old
++    // IDs and existing data semantics, not a new provider or renamed wire data.
++    cJSON_AddNumberToObject(cJSON_GetArrayItem(details,6),"weekly",30);
++    cJSON_AddNumberToObject(cJSON_GetArrayItem(details,8),"weekly",50);
++    cJSON_AddNumberToObject(cJSON_GetArrayItem(details,9),"planPercent",60);
++    google_overview_set_option(6,true);google_overview_set_option(8,true);google_overview_set_option(9,true);
++    assert(home_models==((1u<<6)|(1u<<8)|(1u<<9))&&preview_saved_models==home_models);
++    page(0);overview_domestic();locale_test_select(0);lv_obj_update_layout(lv_screen_active());
++    const int renamed_ids[]={6,8,9};const char *renamed_zh[]={"GLM","千帆","MiMo"},*renamed_en[]={"GLM","Qianfan","MiMo"};
++    for(int lang=0;lang<2;lang++) {
++        locale_test_select(lang);lv_obj_update_layout(lv_screen_active());
++        for(int i=0;i<3;i++) {
++            assert(home_provider_ids[i]==renamed_ids[i]);
++            const char *name=lv_label_get_text(home_brand_labels[i]);assert(!strcmp(name,lang?renamed_en[i]:renamed_zh[i]));
++            assert(lv_text_get_width(name,strlen(name),lv_obj_get_style_text_font(home_brand_labels[i],0),0)<=lv_obj_get_style_width(home_brand_labels[i],0));
++            lv_area_t name_area,mark_area;lv_obj_get_coords(home_brand_labels[i],&name_area);lv_obj_get_coords(home_brand_marks[i],&mark_area);assert(name_area.x2<mark_area.x1);
++        }
++        capture(lang?"overview-renamed-providers-en":"overview-renamed-providers-zh");
++    }
 +    lv_anim_delete(touch,NULL);lv_indev_reset(touch,NULL);lv_indev_delete(touch);
-+    puts("TAB5_GOOGLE_OVERVIEW_OK picker real touch, bilingual visual order Codex/Claude/Gemini then unchanged relative order, append bit 11, old priority/max-three/save rollback, known Gemini weekly only, percent/count/zero/cached/unknown/disabled, bilingual, detail click, old companion ownership");
++    puts("TAB5_GOOGLE_OVERVIEW_OK picker real touch, exact bilingual overview-only 12 labels and renamed card bounds; visual order Codex/Claude/Gemini then unchanged relative order, append bit 11, old priority/max-three/save rollback, known Gemini weekly only, percent/count/zero/cached/unknown/disabled, bilingual, detail click, old companion ownership");
 +}
 diff --git a/tests/ui-preview/saver_prefs_test.c b/tests/ui-preview/saver_prefs_test.c
 index 838ad30..14fa522 100644
