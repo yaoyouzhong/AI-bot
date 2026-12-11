@@ -66,3 +66,26 @@ python scripts/google_candidate_native_acceptance.py --scope p143-r2 --sha <R2-s
 - Mac：仅受影响的短帧 reader/lifecycle 合成进程测试及 quota 最小尺寸双语 fixture；新建正常短帧、分帧与合帧、对端断连、权限请求拒绝和进程清理均以实际已拥有的**合成**子进程验证。无真实 CLI、模型调用、现有会话读取或权限修改。人工审查 600×420 或实现登记的合理最小尺寸及 680×510 正常尺寸，周期、说明及操作区均完整可读，不以断言/截图文件存在等同视觉通过。
 
 待接收端回填 R2 两平台针对性结果、新截图/回执 SHA-256；用户开通 Google 服务及真机部署仍属后续另验，不合入、不发布。
+
+## 总览选择补齐（R4 基线后） / Overview follow-up
+
+用户明确询问总览显示的模型列表是否增加 Google；R4 `cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b` 仅有详情选择，遗漏了本地总览。R4 的已通过原生/CI 回执仍保留，追加变化新验收，不重复已通 ACP、额度窗口、ESP 页面或无关路径。
+
+### 四端范围与交互设计
+
+- TAB5 的实际入口是设备「设置 → 内容轮播 → 总览显示的模型」/ Settings → Pages & cycle → Overview models；现存 3 列四行的选项区余下末项增加 `Google / Gemini`（bit/index 11）。原 11 项优先级、NVS u16 `home_providers`、旧 `home_models` 三位迁移、默认自动选择和最多三项规则不变；自动只在原有优先项之后、空余栏且存在已知 Google 周值时选择。手动选择即使无额度仍可进入详情。保留原有 3 卡片横向空间与交互；不新绘制商标、使用原字体系及配色。
+- 既有总览卡以明确 `Google` 名称和 Gemini 模型组**每周剩余**作为指标（`gemini`、604800 秒窗口），展示提供方返回的百分比或计数（无分母不画百分比条）、0、停用、未知、缓存状态。不得换算 5h/周比例、拿 API Key 项目余额或其他模型组冒充；不能把 `remainingPercent` 套入已有供应商的 `used` 语义。点击同一 Antigravity 详情（index 11），仍可查看各模型组及 5h/周完整信息。详情/总览均无新会话操作。
+- Windows/Mac 既有 TAB5 显示设置是八页的设备设置事务，不持有总览模型位掩码；不伪造电脑端远程设置。实际显示设置顶部增加双语提示，指引更新候选固件的真实设备端选择路径、账户设置中显式 Google 额度 opt-in 和设备数据「模型额度」开关。无新增国内模型采集项、请求、设置字段、默认模型或持久化迁移。普通小屏 ESP8266 的 `dual`/`quotas` 明确为固定 Claude+Codex 双模型页，不是全模型总览；既有 `antigravity` 独立页和 Windows/Mac 手动选页、可选轮播、镜像足以覆盖，保持原行为及默认值。
+- 传输继续使用 R4 已确认的 `quotas.antigravity` 可选值，不修改 `quotaDetails` 的既有 11 项、不变更认证/会话权限。只读 Google 采集必须仍由用户主动启用，未开通真实服务时所有测试使用合成数据。
+
+### 窄项原生验收（新 SHA）
+
+两端取得相同的新候选源码和已就绪的依赖后，只运行新的作用域：
+
+```text
+python scripts/google_candidate_native_acceptance.py --scope p143-overview --sha <overview-sourceSha> --output <new-local-receipt-directory>
+```
+
+Windows：Release 原生 build、`--self-test-antigravity-overview-ui` 四张双语正常/最小实际显示设置截图与几何回执、无设备写入。Mac：`MacAntigravityQuotaTests.testTAB5OverviewDataHintAndProjection` 一项原生测试及四张截图/几何回执、Release build，核对真实控制入口、原八页配置和 11 旧索引、Google 0 周值与独立源开关。人工检查完整可读、提示宽度、留白；不得以几何或截图文件存在代替视觉通过。其他 R4 已验路径无需重跑。
+
+TAB5 以固定 329-R3 ZIP 和该新 SHA 的覆盖层重放源码，运行新的针对性总览/详情复验、容量与静态 SRAM 门禁；真实设备本地 NVS、三通道与显示仅在另获部署授权后执行。真实账号仍须用户通过官方渠道使用合资格免费/已授权订阅，不绕过限制，不登录、调用模型、安装、刷机或发布本候选。实机按真实镜像 SHA 记录，不把旧版本号或云端素材当作硬件通过。

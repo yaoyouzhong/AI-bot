@@ -43,6 +43,99 @@ final class MacAntigravityQuotaTests: XCTestCase {
         let store=MacDataStore(defaults:defaults),now=Date();let claude=ProviderQuotaSnapshot(provider:"claude",plan:"test",primaryPercent:22,primaryResetsAt:nil,weeklyPercent:48,weeklyResetsAt:nil,resetCreditsAvailable:nil,resetCreditExpiresAt:[],updatedAt:now,stale:false)
         store.mergeQuotas(claude:claude,codex:nil);store.mergeAntigravityQuota(MacAntigravityQuota.parse(Data(fixture.utf8)));XCTAssertEqual(store.snapshot().quotas?.claude,claude);XCTAssertNotNil(store.snapshot().quotas?.antigravity);store.mergeAntigravityQuota(nil);XCTAssertEqual(store.snapshot().quotas?.claude,claude);XCTAssertNil(store.snapshot().quotas?.antigravity)
     }
+    @MainActor func testTAB5OverviewDataHintAndProjection() throws {
+        _ = NSApplication.shared
+        let originalLanguage=UiText.language
+        let directory=FileManager.default.temporaryDirectory.appendingPathComponent("GoogleOverview-"+UUID().uuidString)
+        defer {UiText.apply(originalLanguage);try? FileManager.default.removeItem(at:directory)}
+        let registry=MacDeviceRegistry(directory:directory)
+        let deviceId="001122334455"
+        try registry.migrate(tab5:deviceId)
+        let originalDevices=try registry.file.read()
+        var tab5=try XCTUnwrap(registry.device("tab5"))
+        XCTAssertEqual(tab5.providers,["deepseek","zhipu"])
+        XCTAssertEqual(tab5.sources,MacDeviceRegistry.sources.map(\.0))
+        XCTAssertFalse(MacDeviceRegistry.providers.map(\.0).contains("antigravity"),"Google is not a domestic polling source")
+        // No host-side overview model bitmask exists: the existing page
+        // transaction, defaults and saved order must remain untouched.
+        let settings=MacTab5DisplaySettings(revision:"00000000",brightness:80,volume:50,muted:false,selected:-1,cycle:true,interval:15,saverMinutes:5,
+            alerts:true,enabled:Array(repeating:1,count:8),order:Array(0..<8))
+        try settings.validate()
+        XCTAssertEqual(MacTab5DisplaySettings.pageKeys,(0..<8).map{"display.tab5.\($0)"})
+        XCTAssertEqual(Set(settings.object.keys),Set(["revision","brightness","volume","muted","selected","cycle","interval","saverMinutes","alerts","enabled","order"]))
+        let now=Date(timeIntervalSince1970:1957017600)
+        let google=MacAntigravityQuota.parse(Data(fixture.utf8),now:now)
+        XCTAssertEqual(google.groups.first{$0.id=="gemini"}?.windows.first{$0.durationSeconds==604800}?.remainingPercent,0)
+        let legacy=ProviderQuotaSnapshot(provider:"codex",plan:"PLUS",primaryPercent:20,primaryResetsAt:nil,weeklyPercent:42,weeklyResetsAt:nil,
+            resetCreditsAvailable:nil,resetCreditExpiresAt:[],updatedAt:now,stale:false)
+        func snapshot(_ sample:AntigravityQuotaSnapshot?)->MacStatusSnapshot {
+            .init(version:1,time:"12:00:00",epochUtc:Int64(now.timeIntervalSince1970),utcOffsetSeconds:0,capturedAt:now,
+                  codex:.init(state:"idle",ageSeconds:nil),claude:.init(state:"idle",ageSeconds:nil),musicPlaying:nil,
+                  weather:nil,stocks:nil,systemMetrics:nil,quotas:.init(claude:nil,codex:legacy,antigravity:sample),music:nil)
+        }
+        func packet(_ sample:AntigravityQuotaSnapshot?) throws -> [String:Any] {
+            let filtered=registry.filter(snapshot(sample),kind:"tab5")
+            let root=try MacTab5Protocol.object(MacTab5Protocol.snapshot(filtered,device:deviceId,session:"fixture",sequence:1,command:nil))
+            return try XCTUnwrap(root["data"] as? [String:Any])
+        }
+        let data=try packet(google),quotas=try XCTUnwrap(data["quotas"] as? [String:Any]),wire=try XCTUnwrap(quotas["antigravity"] as? [String:Any])
+        XCTAssertEqual(wire["source"] as? String,"agy_usage")
+        let groups=try XCTUnwrap(wire["groups"] as? [[String:Any]])
+        let gemini=try XCTUnwrap(groups.first{$0["id"] as? String=="gemini"})
+        let windows=try XCTUnwrap(gemini["windows"] as? [[String:Any]])
+        let weekly=try XCTUnwrap(windows.first{$0["durationSeconds"] as? Int==604800})
+        XCTAssertEqual(weekly["remainingPercent"] as? Double,0,"zero weekly remaining is authoritative")
+        XCTAssertEqual((quotas["codex"] as? [String:Any])?["weeklyPercent"] as? Double,42)
+        let details=try XCTUnwrap(data["quotaDetails"] as? [[String:Any]])
+        XCTAssertEqual(details.compactMap{$0["id"] as? String},["claude","codex","alibaba","kimi","minimax","deepseek","zhipu","stepfun","baidu","xiaomi","volcengine"])
+        XCTAssertEqual(try registry.file.read(),originalDevices,"publication does not migrate or write preferences")
+        // Domestic choices must not gate Google's separately opt-in value.
+        tab5.providers=[];try registry.update(tab5)
+        XCTAssertEqual(((try packet(google)["quotas"] as? [String:Any])?["antigravity"] as? [String:Any])?["status"] as? String,"ok")
+        // The generic Model quota source and opt-out continue to gate export.
+        XCTAssertNil((try packet(nil)["quotas"] as? [String:Any])?["antigravity"])
+        tab5.sources.removeAll{$0=="quotas"};try registry.update(tab5)
+        XCTAssertNil(try packet(google)["quotas"])
+        XCTAssertEqual(registry.device("tab5")?.providers,[])
+        // The ESP8266's existing independent fixed/cycle selection remains
+        // reachable and is not a TAB5 overview setting.
+        XCTAssertTrue(MacDisplayPolicy.modes.contains("antigravity"))
+        XCTAssertEqual(MacDisplayPolicy(selectedMode:"antigravity",cycleEnabled:false,intervalSeconds:15,pages:["codex","antigravity"]).resolve(snapshot(google)),"antigravity")
+        let (editor,content)=MacTab5SettingsForm.fixture()
+        let window=try XCTUnwrap(content.window)
+        defer {window.close();withExtendedLifetime(editor){}}
+        func descendants(_ view:NSView)->[NSView]{[view]+view.subviews.flatMap(descendants)}
+        let page=try XCTUnwrap(descendants(content).compactMap{$0 as? MacBridgeSettingsPage}.first)
+        let hint=try XCTUnwrap(descendants(content).compactMap{$0 as? NSTextField}.first{$0.identifier?.rawValue=="antigravity-tab5-overview-hint"})
+        let draft=MacSettingsDraft.editableValues(in:content)
+        let output=ProcessInfo.processInfo.environment["AIBOT_ANTIGRAVITY_QUOTA_UI_PREVIEW_DIR"].map {URL(fileURLWithPath:$0)}
+        if let output {try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)}
+        var geometry:[[String:Any]]=[]
+        for language in ["zh-CN","en"] {
+            UiText.apply(language)
+            for (size,dimensions) in [("normal",NSSize(width:640,height:700)),("minimum",window.contentMinSize)] {
+                let context="\(language)-\(size)"
+                window.setContentSize(dimensions);window.appearance=NSAppearance(named:.aqua);window.displayIfNeeded();content.layoutSubtreeIfNeeded()
+                page.fitDocument();page.contentView.scroll(to:.zero);page.reflectScrolledClipView(page.contentView)
+                content.layoutSubtreeIfNeeded();page.fitDocument()
+                XCTAssertEqual(hint.stringValue,UiText.get("antigravity_quota.tab5_overview_hint"),context)
+                XCTAssertTrue(hint.stringValue.contains("Google / Gemini"),context)
+                XCTAssertTrue(hint.stringValue.contains(language=="en" ? "Overview models":"总览显示的模型"),context)
+                let local=hint.convert(hint.bounds,to:content),visible=hint.visibleRect
+                let needed=hint.cell?.cellSize(forBounds:NSRect(x:0,y:0,width:hint.bounds.width,height:1024)).height ?? 0
+                XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(local),context+" overview guidance outside initial viewport")
+                XCTAssertGreaterThanOrEqual(visible.height+2,hint.bounds.height,context+" clipped overview guidance")
+                XCTAssertGreaterThanOrEqual(hint.bounds.height+2,needed,context+" clipped wrapping guidance")
+                XCTAssertEqual(MacSettingsDraft.editableValues(in:content),draft,context+" localization must not modify display draft")
+                geometry.append(["language":language,"size":size,"contentWidth":Double(content.bounds.width),"contentHeight":Double(content.bounds.height),
+                                 "hintWidth":Double(hint.bounds.width),"hintHeight":Double(hint.bounds.height),"neededHeight":Double(needed),"visibleHeight":Double(visible.height)])
+                if let output {try MacTab5UIValidation.render(content,to:output.appendingPathComponent("antigravity-tab5-overview-\(context).png"))}
+            }
+        }
+        if let output {
+            try JSONSerialization.data(withJSONObject:geometry,options:[.prettyPrinted,.sortedKeys]).write(to:output.appendingPathComponent("antigravity-tab5-overview-layout.json"),options:.atomic)
+        }
+    }
     @MainActor func testBilingualFixtureQuotaWindow() throws {
         _ = NSApplication.shared
         let suite="GoogleQuotaUITest-"+UUID().uuidString,defaults=UserDefaults(suiteName:suite)!,original=UiText.language

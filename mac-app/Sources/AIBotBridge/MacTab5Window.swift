@@ -534,6 +534,12 @@ final class MacTab5SettingsForm: NSObject {
         let editor = MacBridgeSettingsForm(UiText.get("desktop.tab5_display_settings"), subtitle: UiText.get("desktop.these_are_the_device_settings_saving_waits_for_device_confirmation"), height: 700, confirm: UiText.get("desktop.save_to_tab5"))
         self.editor = editor; editor.fitInitialPageHeight = true
         let page = editor.page; page.stack.spacing = 10
+        // Overview providers are device-local, not part of this eight-page
+        // remote settings transaction. Explain the actual TAB5 selector
+        // and its two host-side quota prerequisites without inventing a control.
+        let overviewHint = MacBridgeSettingsStyle.noteKey("antigravity_quota.tab5_overview_hint")
+        overviewHint.identifier = NSUserInterfaceItemIdentifier("antigravity-tab5-overview-hint")
+        page.add(overviewHint)
         page.section(UiText.get("desktop.display_and_sound"))
         let media = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.brightness_10_100")), brightness], [MacBridgeSettingsStyle.label(UiText.get("desktop.volume_0_100")), volume]])
         media.rowSpacing = 8; media.columnSpacing = 16; page.add(media)

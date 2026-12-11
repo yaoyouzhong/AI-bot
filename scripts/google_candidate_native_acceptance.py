@@ -25,6 +25,7 @@ R2_MAC_TESTS = (
     "testLiveSyntheticPeerTimeoutTerminatesIncompleteFrame",
     "testBilingualFixtureQuotaWindow",
 )
+OVERVIEW_MAC_TEST = "testTAB5OverviewDataHintAndProjection"
 
 
 def git(*args):
@@ -40,8 +41,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sha", required=True, help="Exact candidate commit (40 hexadecimal characters)")
     parser.add_argument("--output", required=True, type=Path, help="New local directory outside tracked source")
-    parser.add_argument("--scope", choices=["full", "p143-r2"], default="full",
-                        help="p143-r2: only the failed #143 native layout and Mac ACP short-frame paths")
+    parser.add_argument("--scope", choices=["full", "p143-r2", "p143-overview"], default="full",
+                        help="p143-r2: prior layout/ACP fixes; p143-overview: only desktop TAB5 overview guidance")
     parser.add_argument("--plan", action="store_true", help="Print commands for this OS without running anything")
     args = parser.parse_args()
     if len(args.sha) != 40 or git("rev-parse", "HEAD") != args.sha:
@@ -55,6 +56,7 @@ def main():
     commands = []
     env = dict(os.environ)
     targeted = args.scope == "p143-r2"
+    overview = args.scope == "p143-overview"
     if system == "Windows":
         project = ROOT / "windows-app/AIBotBridge/AIBotBridge.csproj"
         executable = project.parent / "bin/Release/net8.0-windows10.0.19041.0/AIBotBridge.dll"
@@ -66,25 +68,30 @@ def main():
             ("acp-native-ui", "--self-test-antigravity-acp-ui", output/"acp-ui"),
             ("transport-fixtures", "--self-test-antigravity-transport", None),
             ("existing-provider-and-display-regression", "--self-test-public", None),
+            ("tab5-overview-native-ui", "--self-test-antigravity-overview-ui", output/"overview-ui"),
         ]:
+            if overview and name != "tab5-overview-native-ui":
+                continue
             if targeted and name not in {"quota-native-ui", "acp-native-ui"}:
                 continue
             commands.append((name, ["dotnet", str(executable), flag] + ([str(path)] if path else [])))
     elif system == "Darwin":
         package = ROOT / "mac-app"
         executable = package / ".build/release/AIBotBridge"
-        if not targeted:
+        if not targeted and not overview:
             env["AIBOT_ANTIGRAVITY_UI_PREVIEW_DIR"] = str(output/"acp-ui")
-        env["AIBOT_ANTIGRAVITY_QUOTA_UI_PREVIEW_DIR"] = str(output/"quota-ui")
+        env["AIBOT_ANTIGRAVITY_QUOTA_UI_PREVIEW_DIR"] = str(output/("overview-ui" if overview else "quota-ui"))
         tests = ["swift", "test", "--package-path", str(package), "--disable-automatic-resolution"]
         if targeted:
             tests += ["--filter", "MacAntigravityAcpTests[/.](" + "|".join(R2_MAC_TESTS[:-1]) +
                       ")|MacAntigravityQuotaTests[/.]" + R2_MAC_TESTS[-1]]
+        if overview:
+            tests += ["--filter", "MacAntigravityQuotaTests[/.]" + OVERVIEW_MAC_TEST]
         commands.extend([
-            ("targeted-native-tests" if targeted else "native-tests", tests),
+            ("overview-native-test" if overview else "targeted-native-tests" if targeted else "native-tests", tests),
             ("release-build", ["swift", "build", "-c", "release", "--package-path", str(package), "--disable-automatic-resolution"]),
         ])
-        if not targeted:
+        if not targeted and not overview:
             commands.append(("device-language-and-mirror-ui", [str(executable), "--self-test-device-language", str(output/"mirror-ui")]))
     else:
         parser.error("native Windows or macOS required; Linux cross-build is not native acceptance")
@@ -100,6 +107,9 @@ def main():
     if targeted:
         receipt["previousSourceSha"] = "7d33faa27a96b0c896c1d3eacd7fb6e4858c92a0"
         receipt["scopeNote"] = "Only changed native paths; prior receipts for unaffected functions remain separate. Visual inspection remains pending even when captures pass."
+    if overview:
+        receipt["previousSourceSha"] = "cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b"
+        receipt["scopeNote"] = "Only host TAB5 overview guidance and unchanged settings/data projection checks. Device rendering is separately verified; visual review remains pending."
     def save():
         (output/"native-receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2)+"\n",encoding="utf-8")
     save()
@@ -118,6 +128,8 @@ def main():
                 transcript = log.read_text(encoding="utf-8", errors="replace")
                 if any(test not in transcript for test in R2_MAC_TESTS):
                     status = "fail"
+            if name == "overview-native-test" and status == "pass" and OVERVIEW_MAC_TEST not in log.read_text(encoding="utf-8", errors="replace"):
+                status = "fail"
         except (OSError, subprocess.TimeoutExpired) as exc:
             status = "blocked"; log.write_text(type(exc).__name__+"\n",encoding="utf-8")
         receipt["checks"].append({"id":name,"status":status,"exitCode":code,"durationSeconds":round(time.monotonic()-start,2),"log":log.name,"logSha256":digest(log)})
@@ -146,6 +158,14 @@ def main():
             receipt["checks"].append({"id":f"{directory.name}-capture-inventory", "status":"pass" if complete else "fail",
                                       "expectedImages":image_count, "actualImages":len(images), "geometryPresent":(directory/geometry).is_file()})
             succeeded &= complete
+    if overview:
+        directory = output/"overview-ui"
+        geometry = "tab5-overview-hint-geometry.json" if system == "Windows" else "antigravity-tab5-overview-layout.json"
+        images = list(directory.glob("*.png"))
+        complete = len(images) == 4 and (directory/geometry).is_file()
+        receipt["checks"].append({"id":"overview-ui-capture-inventory","status":"pass" if complete else "fail",
+                                  "expectedImages":4,"actualImages":len(images),"geometryPresent":(directory/geometry).is_file()})
+        succeeded &= complete
     # Never bind a pre-existing binary to this SHA on a failed build.
     rendered = list(output.rglob("*.png")) + [p for p in output.rglob("*.json") if p.name != "native-receipt.json"]
     for path in ([executable] if built else []) + rendered:

@@ -9,6 +9,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         if(args is ["--self-test-antigravity-quota"]){AppPaths.BeginPublicSelfTest();AntigravityQuotaSelfTest.RunAsync().GetAwaiter().GetResult();return;}
+        if(args is ["--self-test-antigravity-overview-ui",var overviewUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();Tab5OverviewHintUiSelfTest.Run(overviewUiOutput);return;}
         if(args is ["--self-test-antigravity-quota-ui",var googleUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityQuotaUiSelfTest.Preview(googleUiOutput);return;}
         if(args is ["--self-test-antigravity-acp"]){AppPaths.BeginPublicSelfTest();AntigravityAcpSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args is ["--self-test-antigravity-acp-ui",var acpUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityAcpUiSelfTest.Preview(acpUiOutput);return;}

@@ -246,6 +246,7 @@
 "antigravity_quota.save_failed" = "Could not save quota polling settings.";
 "antigravity_quota.scope" = "Subscription quota from the local Antigravity CLI (1.5.22+), shared by model group; not Gemini API project balance.";
 "antigravity_quota.studio" = "Open AI Studio rate limits";
+"antigravity_quota.tab5_overview_hint" = "Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Google / Gemini (weekly remaining).";
 "antigravity_quota.title" = "Google / Antigravity quota";
 "antigravity_quota.unavailable" = "Quota unavailable: check CLI sign-in / network; API-key sign-in has no subscription quota.";
 "antigravity_quota.unreported" = "Unavailable";

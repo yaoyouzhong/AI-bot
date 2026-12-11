@@ -178,7 +178,8 @@ older quota values and stock rows are retained; TAB5 retains the existing
 11 `quotaDetails` indices, with Google read from the optional separate field.
 No change to protocol version, pairing, encryption, baud rate or transport
 policy. `antigravity` is an opt-in ESP8266 display/cycle mode, not a default
-cycle member. TAB5 uses the existing quota picker. Older hosts without the
+cycle member. TAB5 uses the existing quota picker and, in the overview follow-up,
+the local overview model selector. Older hosts without the
 field render unknown; old firmware will need the corresponding new source
 to offer the page. No Antigravity session operations are added to any wire.
 
@@ -189,7 +190,7 @@ to offer the page. No Antigravity session operations are added to any wire.
 模型组，5 小时或每周窗口，百分比与绝对数量互斥，停用不显示可用数值。旧 CLI 的
 歧义计数零为未知。USB 必要时删除空字段/不显示的元数据和组名（以 ID 映射），
 不得丢失原有页面实际渲染值。小屏手动/自选轮播 `antigravity`，大屏额度下拉新增
-末项，原选择与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
+末项，并在设备本地总览模型选择中追加 Google / Gemini，原索引、默认、顺序与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
 ACP 请求，不提供远程 Antigravity 会话控制。
 
 Domestic providers add optional `planPercent` (used percentage of the whole plan)
@@ -673,6 +674,33 @@ Each visible quota bar independently computes elapsed time as `(nowUtc - (resetE
 每条可见额度进度条独立用 `(nowUtc - (resetEpoch - windowSeconds)) / windowSeconds` 计算已过时间，当前 UTC 来自桥接采样与设备经过时间。以小表盘和竖线表示位置，不增加文字或底部刻度；短周期按分钟、周及套餐周期按小时比对，内部保留秒级精度。信息不足、无效、尚未开始或已到期时隐藏标记；保留的额度缓存不表示开始了新周期。所有供应商统一使用条内等分：套餐百分比分 5 份，周额度分 7 份；明确为 1 至 7 个整小时的短周期每小时一份，其他短周期仍为 5 份，原有标签按实际小时／分钟显示。这些分隔表示用量比例，不推断套餐周期。按量余额页面不显示额度条或时间标记。
 
 ### TAB5 overview provider selection / 总览供应商选择（0.2.158-ui）
+
+#### Unreleased Google / Gemini overview addition
+
+The local TAB5 selector in Settings → Pages & cycle → Overview models appends
+`Google / Gemini` at index/bit 11, after the previous ordered 11 providers.
+It still stores a `home_providers` u16 mask with zero meaning automatic,
+maximum three selections, unchanged old bits and legacy `home_models`
+migration. Auto retains previous provider priority; an observed Google weekly
+value may fill an otherwise empty slot, while a deliberate Google selection
+remains visible even with unknown data. The card denotes **Gemini Models
+group weekly remaining quota** only: use the recognized `gemini` group and
+604800-second window in `quotas.antigravity`. Show the reported percentage
+or absolute count with distinct units, or unknown/disabled; no substitution
+from a 5-hour window or API project balance, no division by an inferred limit.
+Explicit cached data remains labelled cached. The card opens the existing
+Antigravity quota detail (index 11). All original `quotaDetails` entries and
+the authenticated wire schema are unchanged. Desktop display/data settings
+point to the local device selector and the existing account quota opt-in;
+there is no new remote overview-preferences setter. No change to the fixed
+ESP8266 Claude+Codex dual page or to session/companion selection.
+
+中文：设备「设置 → 内容轮播 → 总览显示的模型」追加 Google / Gemini（索引／位
+11），已有十一项顺序、旧位掩码、旧三位配置迁移、默认自动与最多三项逻辑不变。
+Google 卡片只显示 Gemini 模型组**每周剩余**（604800 秒窗口），百分比、数量、停用、
+未知与缓存区分，不能用 5 小时或 API 项目余额补齐。自动选择保留原优先级，
+已知 Google 周额度仅填空位；手选未知仍展示。点击进入原 Antigravity 详情。
+不新增电脑远程设置协议，不修改小屏 Claude+Codex 双模型页，也不增加会话操作。
 
 Windows appends an optional eleventh `quotaDetails` entry with `id="volcengine"`, `name="火山方舟"` and `plan="待接入"`. Existing indices 0–9 remain unchanged. The quota fields are null: the existing console entry has no verified model-specific quota adapter. Do not substitute whole-cloud wallets or local token counts. Older TAB5 firmware ignores the appended entry; the new UI also accepts a ten-entry payload and shows Ark as pending when manually selected. macOS currently does not produce TAB5 `quotaDetails` payloads.
 

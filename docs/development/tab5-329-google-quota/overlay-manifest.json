@@ -8,33 +8,48 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
+    "sha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
         "path": "firmware/main/ui.c",
         "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-        "afterSha256": "d8951bda7944a04d9c34d50c276a1dc5cdc124f74ae902894baf0c468b6bd80d"
+        "afterSha256": "38cae4d0d5be206a5b8f2e150ecbab66edf5e0f77114fde070c2227a654f471e"
       },
       {
         "path": "firmware/main/ui_dashboard.h",
         "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-        "afterSha256": "86a1716e2e27a3316205ff85441aca2a8c333abab145768eb9c3d2793d11fd49"
+        "afterSha256": "66ef5b12577a79bbb39a129e8ab966f6437d5598b8b5e0ccad8ed0f94c6cefe7"
       },
       {
         "path": "firmware/main/ui_google_quota.h",
         "beforeSha256": null,
-        "afterSha256": "747984887727db3d70219078dc1e07d67b2de6d7e2acc4f819dfd834b10a7a7f"
+        "afterSha256": "fb3a4504d9eb461133f79efa7fed59b8472472662139170c3709a25b0fe8ef4c"
+      },
+      {
+        "path": "firmware/main/ui_prefs.h",
+        "beforeSha256": "e31a1fb79a95f60f8b3a02421d84f5bb283c1ca4bcf66e0aeea214cbb9a7dfc6",
+        "afterSha256": "8ee25b09354aaf6ea56943f2a7cdc79021731af5f2f572bbddf3e4f7bd083b4b"
       },
       {
         "path": "tests/ui-preview/preview.c",
         "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
-        "afterSha256": "6190156d76df5975c2387e6e30dafd4a5489662ad5ee01d8afae06b0c6728429"
+        "afterSha256": "0ba40989b7feeade160c5332e2a533bee313786bbdfc3c428c8673d6939aa637"
       },
       {
         "path": "tests/ui-preview/google_quota_test.h",
         "beforeSha256": null,
-        "afterSha256": "fb86b1202d65d39d3b163ada53fefdeba68beb459646e07a93c191ed6fbb65d3"
+        "afterSha256": "68aaddf723bd12886427c3445dcabd22cb6e1ab3088ea853a4b2fdc00d799056"
+      },
+      {
+        "path": "tests/ui-preview/saver_prefs_test.c",
+        "beforeSha256": "bd772027b60fe6ef34baf1905060bcb7eaacfe441fd8276981ffb1315386af39",
+        "afterSha256": "6b9b54f2552882dc70cd9cc976d9515543249261159f99a5d56e0f319cfc5bbf"
+      },
+      {
+        "path": "tests/ui-preview/reading-stubs/nvs.h",
+        "beforeSha256": "79dfad18d7ef0373da939064a96d2c68f1f3b24359acf01e61c14916a1724614",
+        "afterSha256": "5be13737174183c8ccfbc1581af0e5e9c20157244251cf9a007b417a2a54b4f8"
       }
     ]
   }

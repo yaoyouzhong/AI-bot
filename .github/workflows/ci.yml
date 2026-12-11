@@ -150,6 +150,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build -c Release --project $bridge -- --self-test-antigravity-acp-ui "$env:RUNNER_TEMP/google-acp-ui"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project $bridge -- --self-test-antigravity-overview-ui "$env:RUNNER_TEMP/google-tab5-overview-ui"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate desktop UI language and native switch
         shell: pwsh
         run: |

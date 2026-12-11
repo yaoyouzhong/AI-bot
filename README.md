@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/37675bb2-ba13-4d87-bf98-5132362f7dc2
 
 国产服务的配置方式和验证范围见[模型额度设置](docs/DOMESTIC_QUOTA_SETUP.md)。
 
-> **开发候选（未发布）**：Google / Antigravity 订阅额度及 CLI/ACP 会话元数据接入正在离线验收；不支持接管已有 App/IDE 会话，Gemini API Key 项目额度仍独立。[来源、接口边界与验收](docs/development/GOOGLE-QUOTA-SOURCE.md)。
+> **开发候选（未发布）**：Google / Antigravity 订阅额度及 CLI/ACP 会话元数据接入正在离线验收；TAB5 总览可选择 Google / Gemini（每周剩余）；不支持接管已有 App/IDE 会话，Gemini API Key 项目额度仍独立。[来源、接口边界与验收](docs/development/GOOGLE-QUOTA-SOURCE.md)。
 
 TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以在电脑上全屏欣赏。
 

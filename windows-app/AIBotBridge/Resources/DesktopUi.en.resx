@@ -755,6 +755,9 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="antigravity_quota.studio">
     <value>Open AI Studio rate limits</value>
   </data>
+  <data xml:space="preserve" name="antigravity_quota.tab5_overview_hint">
+    <value>Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings &gt; Pages &amp; cycle &gt; Overview models &gt; Google / Gemini (weekly remaining).</value>
+  </data>
   <data xml:space="preserve" name="antigravity_quota.title">
     <value>Google / Antigravity quota</value>
   </data>
