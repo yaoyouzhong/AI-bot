@@ -44,13 +44,13 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         var approved = new[] { preview, secondPreview };
         Check(service.CaptureAntigravityPreviewRecipient(owner) is null, "preview recipient available without authenticated live status consent");
 
-        void ObserveLink()
+        byte[]? ReadLink()
         {
             // Direct in-process middleware, not a network request.
             string nonce = Guid.NewGuid().ToString("N");
-            var response = service.Respond(pair.DeviceId, nonce, Tab5Protocol.Proof(key, "GET|" + pair.DeviceId + "|" + nonce));
-            Check(response is not null, "synthetic authenticated status link");
+            return service.Respond(pair.DeviceId, nonce, Tab5Protocol.Proof(key, "GET|" + pair.DeviceId + "|" + nonce));
         }
+        void ObserveLink() => Check(ReadLink() is not null, "synthetic authenticated status link");
         void GrantStatus()
         {
             Check(service.ShareAntigravity(owner,AntigravitySessionState.Connected,begin:true), "current status consent");
@@ -196,9 +196,21 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Rpc(Request("request")).Status==202,"request after Wi-Fi recovery");
         var lanTicket=service.TakeAntigravityReadRequest()!;
         service.SetBinding(null);service.SetBinding(new LanPairing(IPAddress.Parse("192.0.2.10"),8765,"fixture"));
-        ObserveLink();
+        // StopAntigravityShare above invalidated the connected status frame.
+        // A real manager publishes the next generation asynchronously; an
+        // isolated presentation-only service has no publisher loop. First
+        // demonstrate fail-closed rejection, not an implicit refresh in GET.
+        Check(ReadLink() is null&&service.CurrentFrame is null,"revoked status publication refused after LAN replacement");
         Check(!service.AntigravityReadRequestCurrent(lanTicket)&&service.TakeAntigravityReadRequest() is null,"LAN generation replacement");
         requestClock+=10000;
+        Check(Rpc(Request("request")).Status==403&&service.TakeAntigravityReadRequest() is null,
+            "rejected status frame cannot establish a new authorization request");
+        service.RefreshPublication();
+        using(var refreshed=JsonDocument.Parse(service.CurrentFrame!))
+            Check(!refreshed.RootElement.GetProperty("data").TryGetProperty("antigravitySession",out _),
+                "fresh publication omits revoked connection status");
+        ObserveLink();
+        Check(Rpc(Request("project-list")).Status==403,"fresh authenticated link is not project consent");
         Check(Rpc(Request("request")).Status==202,"request after LAN replacement");
         var pairTicket=service.TakeAntigravityReadRequest()!;
         store.Pair(pair.DeviceId,@"USB\REQUEST-REPLACEMENT");
