@@ -14,7 +14,7 @@ internal static class AntigravityMirrorUiSelfTest
         foreach(bool english in new[]{false,true})
         {
             var page=AntigravityPageRenderer.Present(fresh,english);
-            Check(page.Status=="" && page.Membership==(english?"Unknown":"未知") && !page.Cached,"healthy header and unknown membership");
+            Check(page.Status=="" && page.Membership is null && !page.Cached,"healthy header hides unknown membership");
             Check(page.FiveHour.Value=="94%" && page.Weekly.Value=="98%" && page.FiveHour.Pixels(928)==878 &&
                 page.FiveHour.Pixels(186)==176 && page.Weekly.Pixels(186)==183,"independent integers and continuous 5H ring");
             Check(page.FiveHour.Countdown(now.ToUnixTimeSeconds())=="2h 0m" && page.Weekly.Countdown(now.ToUnixTimeSeconds())=="3d 0h" &&
@@ -110,10 +110,13 @@ internal static class AntigravityMirrorUiSelfTest
                         if(width>0)Pixel(page,26+width,y,fill,"continuous fill end");
                         if(width<186)Pixel(page,27+width,y,track,"unfilled track");
                     }
+                    // The complete former badge rectangle must be black in every observation.
+                    if(layout.Membership is not null)throw new InvalidOperationException("Gemini mirror: no unverified membership");
+                    for(int y=28;y<49;y++)for(int x=60;x<(lang==1?136:110);x++)
+                        Pixel(page,x,y,Color.Black,"no membership text or border");
                     if(variant==0)
                     {
                         Ink(page,"Gemini",14,31,1,0x07FF,false,"brand Font1");
-                        if(lang==1)CenterInk(page,"Unknown",98,38,2,0x9492,false,"badge Font2");
                         foreach(var (label,value,reset,y) in new[]{
                             ("5H","94%","2h 0m",178),("Weekly","98%","3d 0h",201)})
                         {

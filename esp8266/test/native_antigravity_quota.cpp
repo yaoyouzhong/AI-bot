@@ -74,7 +74,7 @@ int main(int argc,char** argv) {
   const auto& five=fresh.group[0].window[0];
   const auto& weekly=fresh.group[0].window[1];
   assert(!*statusLabel(fresh,false) && !*statusLabel(fresh,true));
-  assert(!strcmp(membershipLabel(false),"Unknown"));
+  assert(membershipLabel(false)==nullptr && membershipLabel(true)==nullptr);
   formatRemaining(five,buffer,sizeof(buffer));assert(!strcmp(buffer,"94%"));
   formatRemaining(weekly,buffer,sizeof(buffer));assert(!strcmp(buffer,"98%"));
   assert(quotaPixels(five,928)==878 && quotaPixels(five,BarWidth)==176);
@@ -132,6 +132,8 @@ int main(int argc,char** argv) {
       Frame ring;renderRing(ring,g.window[0],cached);
       for(int y=4;y<236;++y)for(int x=4;x<236;++x)
         if(x<14 || x>=226 || y<14 || y>=226)assert(pixel(frame,x,y)==pixel(ring,x,y));
+      // Former badge bounds must be entirely black: no text or empty outline.
+      for(int y=28;y<49;++y)for(int x=60;x<(zh?110:136);++x)assert(pixel(frame,x,y)==Bg);
       if(!*statusLabel(c.second,zh)){
         // Fresh state has no right-hand "Updated"/"有效" pixels.
         for(int y=24;y<51;++y)for(int x=140;x<222;++x)assert(pixel(frame,x,y)==Bg);
@@ -170,5 +172,5 @@ int main(int argc,char** argv) {
     Frame expectedUnknown;render(expectedUnknown,Snapshot{},language,0);
     assert(!memcmp(dynamic.pixels,expectedUnknown.pixels,sizeof(dynamic.pixels)));
   }
-  printf("ANTIGRAVITY_ESP_OK bounded parser, real 0/count/percent, 5H perimeter, weekly independent, no healthy status, unknown membership, countdown/partial blink; %zu bilingual exact-font render files\n",cases.size()*2+4);
+  printf("ANTIGRAVITY_ESP_OK bounded parser, real 0/count/percent, 5H perimeter, weekly independent, no healthy status, hidden membership, countdown/partial blink; %zu bilingual exact-font render files\n",cases.size()*2+4);
 }

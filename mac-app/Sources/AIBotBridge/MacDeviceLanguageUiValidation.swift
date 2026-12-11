@@ -54,7 +54,19 @@ import AppKit
             let view=MacMirrorView(frame:NSRect(x:0,y:0,width:240,height:240))
             let snapshot=MacStatusSnapshot(version:1,time:"00:00:00",epochUtc:1796774400,utcOffsetSeconds:0,capturedAt:now,codex:.init(state:"idle",ageSeconds:nil),claude:.init(state:"idle",ageSeconds:nil),musicPlaying:nil,weather:nil,stocks:nil,systemMetrics:nil,quotas:.init(claude:nil,codex:nil,antigravity:quota),music:nil,displayPolicy:.init(selectedMode:"antigravity",cycleEnabled:false,intervalSeconds:15,pages:["antigravity"]))
             view.capture={snapshot};view.deviceLanguage={language}
-            try MacTab5UIValidation.render(view,to:output.appendingPathComponent("\(language)-mirror-antigravity-\(name).png"))
+            let imageURL=output.appendingPathComponent("\(language)-mirror-antigravity-\(name).png")
+            try MacTab5UIValidation.render(view,to:imageURL)
+            // Check the entire former badge area of the actual AppKit rendering, at any scale.
+            guard let decoded=NSBitmapImageRep(data:try Data(contentsOf:imageURL)),
+                  decoded.pixelsWide>=240,decoded.pixelsHigh>=240 else { throw DeviceAdminError.invalidResponse }
+            let sx=Double(decoded.pixelsWide)/240,sy=Double(decoded.pixelsHigh)/240
+            let limit=language=="en" ? 136:110
+            for y in Int(28*sy)..<Int(49*sy) { for x in Int(60*sx)..<Int(Double(limit)*sx) {
+                guard let pixel=decoded.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
+                      pixel.redComponent==0,pixel.greenComponent==0,pixel.blueComponent==0 else {
+                    throw DeviceAdminError.invalidResponse
+                }
+            } }
         } }
         print("DEVICE_LANGUAGE_NATIVE_UI_OK isolated; outer language preserves device selection; one write; zero controls; native mirror renders")
     }

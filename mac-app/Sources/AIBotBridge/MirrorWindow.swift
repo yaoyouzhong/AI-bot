@@ -123,7 +123,8 @@ struct MacGeminiMirrorPresentation {
             }
         }
     }
-    static func membership(english: Bool)->String { english ? "Unknown":"未知" }
+    // No reliable official tier yet; do not draw text or an empty badge.
+    static func membership(english: Bool)->String? { nil }
 }
 
 final class MacMirrorView:NSView {
@@ -318,10 +319,13 @@ final class MacMirrorView:NSView {
         n=take();fill(4,236-n,10,n,fillColor)
 
         ascii("Gemini",14,31,1,cyan)
-        let membership=MacGeminiMirrorPresentation.membership(english:english),badgeWidth=english ? 74:48
-        rounded(61,29,badgeWidth,18,5,fill:nil,stroke:gray)
-        if english { atCenter(membership,61+badgeWidth/2,30,2,gray) }
-        else { geminiChinese(membership,x:61+(badgeWidth-membership.count*18)/2,y:29,color:color(gray)) }
+        let badgeWidth=english ? 74:48
+        // Future verified tier may reuse this position, otherwise it stays blank.
+        if let membership=MacGeminiMirrorPresentation.membership(english:english),!membership.isEmpty {
+            rounded(61,29,badgeWidth,18,5,fill:nil,stroke:gray)
+            if english { atCenter(membership,61+badgeWidth/2,30,2,gray) }
+            else { geminiChinese(membership,x:61+(badgeWidth-membership.count*18)/2,y:29,color:color(gray)) }
+        }
         if !page.status.isEmpty {
             let statusColor=page.statusUnknown ? gray:orange
             if english {
