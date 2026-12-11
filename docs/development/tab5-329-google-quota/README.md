@@ -1,6 +1,6 @@
 # TAB5 Antigravity 额度候选 / Antigravity quota candidate
 
-本覆盖层以 329-R3 **公开不变源码 ZIP** 为基线（SHA-256 `0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3`，已发布构建提交 `94806d46d81451b42e24813bbb221be94caf10a0`）。既有 11 个 `quotaDetails` 索引不变；在「模型额度」下拉末尾添加 `Antigravity`，索引 11；R5 增加 Google 总览模型；R6 调整选择网格；R7 校正列表标签为 `Gemini`，R8 统一总览设置与卡片的品牌名称（Gemini、GLM、千帆/Qianfan、MiMo），首排严格为 Codex、Claude、Gemini。原选择、默认行为及自动优先级保持。新增会话状态页仅为未启用的授权门控源码；公开默认仍为 Codex / Claude 两个原图标，不提供第三个 Gemini 图标，直至取得官方标识使用批准。此页读取可选 `quotas.antigravity`，不将订阅组映射到各已有供应商的使用量或余额字段。
+本覆盖层以 329-R3 **公开不变源码 ZIP** 为基线（SHA-256 `0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3`，已发布构建提交 `94806d46d81451b42e24813bbb221be94caf10a0`）。既有 11 个 `quotaDetails` 索引不变；在「模型额度」下拉末尾添加 `Antigravity`，索引 11；R5 增加 Google 总览模型；R6 调整选择网格；R7 校正列表标签为 `Gemini`，R8 统一总览设置与卡片的品牌名称（Gemini、GLM、千帆/Qianfan、MiMo），首排严格为 Codex、Claude、Gemini。R9 仅 Claude/Gemini 首页额度为独立 5h 与 Weekly 双窗显示，并按用户随后明确授权集成官方 Gemini 标识（不宣称 Google 已批准或背书），总览设置／卡片和会话状态切换共用标识。原总览选择、默认行为、自动优先级及数据口径保持。原 R7 默认关闭的仅本地 CLI/ACP 只读连接状态页现默认启用；不支持既有 App/IDE 会话、聊天或远程操作。此页读取可选 `quotas.antigravity`，不将订阅组映射到各已有供应商的使用量或余额字段。
 
 ## R4 额度详情设计约定 / R4 detail design
 
@@ -20,7 +20,7 @@ The detail picker keeps all old indices and gains a last entry. R5 adds the corr
 python docs/development/tab5-329-google-quota/replay.py /path/to/AI-bot-tab5-0.2.329-ui-source.zip /new/isolated/google-tab5
 ```
 
-该脚本先核对 ZIP 摘要、CRC、全部 1159 项清单与文件，再验证覆盖层 SHA-256、`git apply --check` 并应用，最后复验 1164 项源包成员/新增文件。`overlay-manifest.json` 列出每个改动文件的原/新摘要。除 `firmware/main/ui.c`、`ui_dashboard.h`、`ui_prefs.h`、新增 `ui_google_quota.h`，及 `tests/ui-preview/preview.c`、`google_quota_test.h`、`saver_prefs_test.c`、`reading-stubs/nvs.h` 八份额度/总览覆盖文件及新增的 `firmware/main/gemini_session_state.h`、`firmware/main/ui_gemini_session.h`、`tests/ui-preview/gemini_session_test.h` 共十一份覆盖文件之外，归档源码成员不变。语言文本使用既有字体及语言切换机制；指针和缓存状态保存在既有 UI 工作区 PSRAM，详情首次进入才创建卡片；总览追加选择的指针也移至 PSRAM，未扩展静态内部 SRAM。公开版本、内部基线标记、分区、SDK/依赖锁和配置均未重编号或修改；验收以摘要而非版本名称判定，不允许将此开发镜像误作原有 R3 发布镜像。
+该脚本先核对 ZIP 摘要、CRC、全部 1159 项清单与文件，再验证覆盖层 SHA-256、`git apply --check` 并应用，最后复验 1168 项源包成员/新增文件（含此次图标原始与归一化 PNG 的 Git 二进制差分）。`overlay-manifest.json` 列出每个改动文件的原/新摘要。除清单列出的 18 份额度/总览、只读会话状态、预览验证与 Gemini 标识来源／生成覆盖文件外，归档成员不变。语言文本使用既有字体及语言切换机制；指针和缓存状态保存在既有 UI 工作区 PSRAM，详情首次进入才创建卡片；总览追加选择的指针也移至 PSRAM，未扩展静态内部 SRAM。公开版本、内部基线标记、分区、SDK/依赖锁和配置均未重编号或修改；验收以摘要而非版本名称判定，不允许将此开发镜像误作原有 R3 发布镜像。
 
 ## 离线入口与端侧交接 / Offline and native handoff
 
@@ -95,9 +95,9 @@ The picker display order alone changes to Codex, Claude, Google / Gemini on the 
 - 仅一处生产设置列表字符串及两份对应预览断言文件变化。中英文实际 LVGL 设置截图首排均为 **Codex、Claude、Gemini**，标签完整；其他位置、交互、储存 bit 和自动优先级不变。真实点击第三项及第四项保存原 bit、最大三选和失败回滚仍通过。六张非设置总览 PNG 与 R6 逐字节一致，卡片标题仍为 Google，详情仍为 Antigravity。沿用未受影响的 NVS 兼容、详情、语言和会话验收结果。
 - 最终 R7 本地应用 `6,801,600` B（较 R6 `-16` B，较正式 329-R3 `+7,216` B），OTA 余 `407,360` B，SRAM 低／高库 `0x4ff2b050` / `0x4ff59710`（高库仍余 32 B），绘图、图库栈及 flash-safe ELF 门禁均通过。应用 SHA-256 `3d3ac42c891f57e185f65aea18054e2dbf764540feff616caed10fbf868dd27e`；覆盖层 SHA-256 `bb4da8fba13426004b5e3a94741797dffa50d23c1d7f7f232050fc8e8966da2f`，重放 1161 项通过。精确证据见本次 `acceptance.json`；未安装、刷机、登录或发布。
 
-## Gemini 会话状态页：授权门控、公开默认关闭 / Approval-gated session view, public default OFF
+## R7 历史 Gemini 会话状态页：授权门控、默认关闭 / Prior R7 approval-gated session view, default OFF
 
-用户要求会话页通过第三个 logo 切换。现有 Codex、Claude 真实图标保留；Gemini 官方图标使用批准尚未核实。因此不发布官方图标、变换像素、私有预览或私有镜像；**公开默认仍为原两个图标**，本次不宣称公开固件已有 Gemini 第三切换入口。无文字替代或虚构标识。仅保留不含官方图片字节的门控代码：须先取得可核查批准及实际批准的 `brand_gemini.h`，再由明确授权的候选构建启用 `TAB5_APPROVED_GEMINI_SESSION_MARK`。私有审核使用独立 scratch-only flag，不是发布授权。
+以下为 R7 历史门控与独立评审，已由 R9 之后的用户授权更新；当前候选与边界见 R9 段落。用户要求会话页通过第三个 logo 切换。现有 Codex、Claude 真实图标保留；Gemini 官方图标使用批准尚未核实。因此不发布官方图标、变换像素、私有预览或私有镜像；**公开默认仍为原两个图标**，本次不宣称公开固件已有 Gemini 第三切换入口。无文字替代或虚构标识。仅保留不含官方图片字节的门控代码：须先取得可核查批准及实际批准的 `brand_gemini.h`，再由明确授权的候选构建启用 `TAB5_APPROVED_GEMINI_SESSION_MARK`。私有审核使用独立 scratch-only flag，不是发布授权。
 
 门控视图的设计（已私有合成审核）：原 342×64 图标切换条保留 10px 间距；三个可用时 108/107/107×64 按钮、36×36 居中图标、原选中边框；不会自动选中 Gemini。第三视图左侧仅有 CLI/ACP 连接状态行（不伪造列表），右侧只读状态说明，隐藏原会话列表及编辑、语音、图片和发送控件。独立本地视图，`workspace_client` 仅 0/1；旧请求在途时不切入，普通未发送草稿保留、局部远程读写暂停，退出回原用户选中编辑器。不增加远程 RPC、批准、工具执行、模型运行推断或会话内容。只接受认证快照中可选 `antigravitySession` 的两个唯一字符串字段 `scope=owned_cli_acp` 与固定 `state` 枚举；重复、额外、格式错误、未共享、无链路或 >6000ms 均未知，不沿用缓存连接。`connected` 仅 ACP 握手；既有 App/IDE 会话不支持。未知页提示到电脑 Antigravity 窗口检查状态共享。
 
@@ -105,16 +105,36 @@ The picker display order alone changes to Codex, Claude, Google / Gemini on the 
 
 **仅本地私有审核元数据（不得作为公开构建通过）：**使用单个官方 Gemini 图标的独立私有合成视图完成中英文真实三-logo 切换、目标状态与未知指引、双旧草稿保留、无远程调用、6 秒新鲜度和断线验证；私有组合镜像门禁通过（6,815,488 B，OTA 余 393,472 B）。批准仍未核实，不包括该图标、私有源/补丁、截图或镜像。未安装、刷机、真实 CLI/账号验证或发布。
 
-The asset-free source extension is approval-gated and **disabled by default**. Public builds retain the original Codex/Claude icon switches; no third switch is claimed, no unapproved Gemini mark is bundled, and no visible text fallback is provided. The private visual evaluation is not a redistributable candidate. Parser, default-off old two-icon LVGL regression, build gates and exact source replay pass. Native/hardware/live-account acceptance and approval remain pending.
+In R7, the asset-free source extension was approval-gated and **disabled by default**. That historical default retained the original Codex/Claude icon switches; no third switch was claimed, no Gemini mark was bundled, and no visible text fallback was provided. The private visual evaluation is not a redistributable candidate. Parser, default-off old two-icon LVGL regression, build gates and exact source replay pass. Native/hardware/live-account acceptance and approval remain pending.
 
-## R8 总览品牌命名（实现前） / R8 overview naming
+## R8 历史总览品牌命名（实现前） / R8 overview naming
 
 仅总览设置复选框及总览额度卡片名称按用户统一为：Codex、Claude、Gemini；百炼/Bailian、Kimi、MiniMax；DeepSeek、GLM、阶跃/StepFun；千帆/Qianfan、MiMo、火山方舟/Volcengine。保留既有选择网格四行、品牌色、已批准的旧标识、选中区域及缓存状态；Gemini 总览卡及其缓存标题同样使用 `Gemini`。不改全局语言资源、独立额度详情下拉/协议、内部 provider ID/bit、自动选择或 Antigravity 会话门控。千帆英文仅本地总览配置按语言重绘为 Qianfan，避免改动全局共用标签。保持公开默认无未批准新图标。
 
 
-### R8 当前云端合成验收 / Current R8 offline validation
+### R8 历史云端合成验收 / Prior R8 offline validation
 
 - R7 确切提交 `31ff0426f36d517dfeea613f128bdf5b41a16d13` 上，仅两处生产 UI 文件（`ui.c`、`ui_dashboard.h`）及预览测试 `google_quota_test.h` 后像变化；全局 locale 字符串、原 Antigravity 详情、数据字段、所有索引及会话门控不变。精确 329-R3 源包 1159 项和新覆盖结果 1164 项验证通过；新覆盖 SHA-256 `0e58e3f5b208c9db375aa549faa27549bf731decbf5de9ffd96207829127e650`。
 - **通过**：`TAB5_GOOGLE_OVERVIEW_ONLY=1` 真实 1280×720 LVGL 预览入口，双语十二项名称和坐标准确，实际第三/四项触控 bit 与保存/失败回滚不变，原自动优先级与三项上限不变；GLM、千帆/Qianfan、MiMo 同屏；Gemini 独立周剩余、正常及缓存标题（`Gemini · 缓存` / `Gemini · Cached`）、零值、计数、禁用、未知及详情整卡跳转符合原语义。双语网格和改名卡片字号及边界断言通过，人工检查关键截图无截断；详情下拉实际保留独立旧名称。原 NVS 穷举、详情、语言切换与会话等未受影响证据沿用；新增局部语言刷新已在本次测试中实际核对。
-- **通过**：当前公开默认关闭会话新入口、无官方图标字节的开发镜像 `6,801,616` B（较 R7 门控候选 +16 B，较已发布基线 +7,232 B），OTA 余 `407,344` B，超过 65,536 B 门槛；低/高 SRAM `0x4ff2b050` / `0x4ff59710`（高库仍余 32 B），绘图、图库栈、flash-safe ELF 门禁全部通过。应用 SHA-256 `e53dede3b1553e46ac6f573a4141ff1efdf5dfed59b4fd5e711867ca8ec425b9`。当前机器回执 `acceptance.json` 绑定摘要、截图及日志；本地截图路径 `/workspace/scratch/google-tab5/r8-rendered/`（非发布附件）。
+- **通过**：R8 当时公开默认关闭会话新入口、无官方图标字节的开发镜像 `6,801,616` B（较 R7 门控候选 +16 B，较已发布基线 +7,232 B），OTA 余 `407,344` B，超过 65,536 B 门槛；低/高 SRAM `0x4ff2b050` / `0x4ff59710`（高库仍余 32 B），绘图、图库栈、flash-safe ELF 门禁全部通过。应用 SHA-256 `e53dede3b1553e46ac6f573a4141ff1efdf5dfed59b4fd5e711867ca8ec425b9`。该 R8 提交中的机器回执 `acceptance.json` 绑定摘要、截图及日志；本地截图路径 `/workspace/scratch/google-tab5/r8-rendered/`（非发布附件）。
 - 未安装、刷机、发布、实际 CLI/账号验证；原生双端和真实设备验收仍待后续。公开仍为原两个会话图标，官方 Gemini 标识许可待核实，未将私人审核资产、截图或镜像纳入覆盖层。
+
+
+## R9 首页双额度窗设计（实现前） / R9 home two-window design
+
+仅 Claude 和 Gemini 在原 160 px 总览卡中各显示两行独立 5h/Weekly 进度：保留品牌标题、图标空间及卡片整体触控入口，两行左侧注明窗口、已用（Claude）或剩余（Gemini），右侧实际数值；仅真实百分比显示百分比轨道（0 为真实零，未知、禁用、计数不填充）。超长计数单独占一行，不截断、不借百分比轨道。Claude 从宿主既有 `quotaDetails[0].primary/weekly` 的五小时/七天 utilization 已用百分比读取，不从其他额度或计划补齐；若明确提供窗口长度且不匹配则该窗未知，兼容旧宿主省略周期元数据。Gemini 从 `quotas.antigravity` 的 Gemini 订阅组按精确 18000/604800 秒匹配剩余值，其他模型组、API 余额、5h 与周窗不得相互替代。缓存仅标注真实已有样本、值及轨道降为灰色。新 widget 指针位于既有 PSRAM 工作区且按需创建，离开双窗供应商恢复原卡布局；其他供应商、选择网格顺序、自动优先级（Gemini 自动资格仍只依赖可用周窗）、索引/bit、协议、详情及既有只读会话逻辑均不变。初始设计保留此前门控；随后用户明确授权直接使用官方标识，见下节。
+
+
+### R9 Gemini 官方服务标识及会话入口 / Shared Gemini identifier and session switch
+
+用户在获知官方品牌使用条款和之前独立评审的限制后明确授权直接使用该标识，现将同一份官方源图与归一化资源集成到本开发候选。原始文件来自 [Google 官方产品页](https://about.google/products/) 引用的 [Gemini PNG](https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png)，300×300 RGBA，SHA-256 `55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a`。归一化 `firmware/assets/brands/gemini.png`（36×36 画布、34px 等比光学尺寸、透明边距裁剪、保留原色）SHA-256 `091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47`。一个 `firmware/main/brand_gemini.h` 描述符由网格、总览和会话页共用，ARGB8888，LZ4 编码 2170 B。生成器 `scripts/generate-gemini-brand.py` 只使用已安装 Pillow + liblz4，无网络/依赖安装，可在重放目录执行 `python scripts/generate-gemini-brand.py --check` 核对原图、归一化 PNG 及描述符字节。现行 `providers.json`、`firmware/assets/brands/README.md` 和覆盖清单均记录来源/摘要。Google LLC 保留著作权和商标权；仅识别兼容服务，不以 MIT 重新许可，不声称 Google 背书、关联或独立核实的正式批准。实际发布仍须核对适用品牌条款；本次不授权发布、安装或刷机。
+
+R7 已私有合成验证、默认关闭的三图标只读连接状态页，本候选默认启用（可显式使用 `TAB5_GEMINI_SESSION_ENABLED=0` 编译关闭此页；不影响总览服务标识）。实际已有 Codex/Claude 可用时，以三个纯图标切换，原 342×64 区及旧边框、草稿、编辑器、选择逻辑保留。Gemini 仍仅主动选择，绝不自动取代旧会话；只接收已认证快照的 `owned_cli_acp` 固定状态九态，未知／断链／超 6 秒不显示连接成功；仅 CLI/ACP 握手，不等于模型运行，既有 App/IDE 会话与消息不支持。无新增 RPC、自动执行、远程读取、批准或发送控制。未知页指引在电脑 Antigravity 窗口检查状态共享。
+
+### R9 当前云端合成验收 / Current R9 offline validation
+
+- **通过**：基于确切 R8 提交 `adf8ba2bfd386d12aae3299a778feee68dd37a66`，R9 覆盖层 SHA-256 `160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc`；精确源 ZIP 的 1159 基线成员及 1168 后像（含图标原始与生成文件）验证和离线再生成 `--check` 通过。
+- **通过**：`TAB5_GOOGLE_OVERVIEW_ONLY=1` 真实 1280×720 LVGL 预览、触控和双语 12 项网格；三卡中 Claude 两条已用、Gemini 两条剩余百分比进度、明确窗口标签；独立 5h/周值、零、未知、计数（含最大数值无轨道且可读）、停用、矛盾、缓存及显式错误周期；两标题保留缓存及真实 mark，无重叠；点击两张卡进入各自原有详情。Codex 周剩余原有分割条和其他卡布局保留，GLM/Qianfan/MiMo 双语 PNG 与 R8 逐字节相同。原 NVS/自动优先级/三选限制与失败回滚保持；未变更额度详情与协议或其他供应商数据。
+- **通过**：`TAB5_GEMINI_SESSION_ONLY=1` 实际三纯图标触控（共享 Gemini 36×36 标识），中英连接、未知、失效、明确断开，6000/6001ms 临界，旧两客户端未发草稿和版本保留，远程读写/语音调用数不增加。严格状态解析随此测试通过。`TAB5_WORKSPACE_BRAND_TABS_ONLY=1` 验证当前默认启用条件下原 0/1/2 客户端的图标、触控、密集／溢出布局和原列表位置。未改动独立详情渲染/存储/语言资源测试的证据沿用。
+- **通过**：当前 Linux ESP-IDF 开发镜像 `6,817,712` B（R8 +16,096 B），OTA 余量 `391,248` B > 65,536 B；两库静态 SRAM 起点仍为 `0x4ff2b050` / `0x4ff59710`（高库余 32 B），画图、图库栈与 flash-safe ELF 门禁通过。应用 SHA-256 `7e2f53e82b342d76cb0086473232c14d78e18d0549392b029d160e0cf8f14553`。
+- 当前机器可读 `acceptance.json` 绑定实际预览、来源、重放及构建摘要；本地 R9 总览截图 `/workspace/scratch/google-tab5/r9-rendered/`、会话截图 `/workspace/scratch/google-tab5/r9-session-rendered/`，均仅候选合成证据，不是正式发行包。无真实 CLI、账号、付费、原生 Windows/Mac 设备验证、安装、刷机或发布。之前独立私有评审的截图／镜像不作为当前候选发行资产。

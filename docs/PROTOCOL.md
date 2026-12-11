@@ -197,11 +197,11 @@ ACP 请求，不提供远程 Antigravity 会话控制。
 
 The separately authorized Gemini logo-selector candidate for the TAB5
 session page accepts one optional field in the existing authenticated
-`tab5_status` v1 `data` object. The third logo/view is asset-gated: the
-ordinary public source/build retains the original two logo switches until
-redistribution of the official Gemini mark is verified and approved. A
-private local preview is not a public distribution approval. The optional
-wire contract remains safe with receivers that ignore it:
+`tab5_status` v1 `data` object. The R9 development candidate enables the
+third logo/view at the maintainer's explicit instruction after reviewing
+Google's icon guidance; the mark is an attributed compatibility identifier,
+not an assertion of Google endorsement or verified formal approval.
+The optional wire contract remains safe with receivers that ignore it:
 
 ```json
 {"antigravitySession":{"scope":"owned_cli_acp","state":"connected"}}
@@ -253,16 +253,16 @@ status frame (active link, nonnegative frame age no greater than 6000 ms).
 Missing field (including old host and opt-out), malformed shape, wrong
 scope, unknown state or stale link yields unknown/unavailable, not the
 last connected state, inferred offline status, or a model result. The
-Gemini logo switch (when enabled in the private or appropriately approved build) is independent of Codex/Claude workspace selectors and offers no composer or other session action. Switching to/from it must preserve
+Gemini logo switch is independent of Codex/Claude workspace selectors and offers no composer or other session action. Switching to/from it must preserve
 the original clients' drafts, selection and operation routing. ESP8266,
 generic loopback/LAN status and older firmware receive no new control
 capability. No protocol version bump. See the
 [shared synthetic wire contract](development/ANTIGRAVITY-SESSION-WIRE-FIXTURES.json).
 
 中文：经用户另外确认，TAB5 会话页候选的客户端切换区为三个可点击的
-品牌 logo（Codex、Claude、Gemini），Gemini 不使用文字标签替代。官方 Gemini
-图标对外分发授权尚未确认，真实图标仅供隔离本地预览；公开默认源/构建仍保留
-原两个切换，须取得正式素材使用及分发批准才开放第三个切换。只读视图仅显示
+品牌 logo（Codex、Claude、Gemini），Gemini 不使用文字标签替代。R9 经用户
+明确指示采用官方标识作兼容服务识别，保留来源及权利归属，不声称 Google 正式批准或背书。
+只读视图仅显示
 用户在 Windows/Mac 本机窗口主动选择并明确同意共享的 **Antigravity CLI/ACP
 新建连接** 状态。协议 v1 的已认证 `tab5_status.data.antigravitySession` 为可选的双字符串
 对象，固定 `scope:"owned_cli_acp"`，`state` 只允许上表九项（未连接、连接中、
@@ -771,12 +771,16 @@ It still stores a `home_providers` u16 mask with zero meaning automatic,
 maximum three selections, unchanged old bits and legacy `home_models`
 migration. Auto retains previous provider priority; an observed Google weekly
 value may fill an otherwise empty slot, while a deliberate Google selection
-remains visible even with unknown data. The card denotes **Gemini Models
-group weekly remaining quota** only: use the recognized `gemini` group and
-604800-second window in `quotas.antigravity`. Show the reported percentage
-or absolute count with distinct units, or unknown/disabled; no substitution
-from a 5-hour window or API project balance, no division by an inferred limit.
-Explicit cached data remains labelled cached under the Gemini card title. The card opens the existing
+remains visible even with unknown data. The two-row Gemini card denotes
+**Gemini Models group 5-hour and weekly remaining quota** separately: use only
+the recognized `gemini` group and exact 18000/604800-second windows in
+`quotas.antigravity`. Claude likewise uses its independent named five-hour
+and seven-day **used** percentages. Each row labels its period and direction;
+no copying values between windows or division by an inferred limit. Gemini
+shows either the reported percentage with its own bar or an absolute count
+with distinct units and without a percentage fill; missing/disabled values remain
+unknown/disabled. No substitution from API project balance. Explicit cached
+data remains labelled cached. The Gemini card opens the existing
 Antigravity quota detail (index 11). All original `quotaDetails` entries and
 the authenticated wire schema are unchanged. Desktop display/data settings
 point to the local device selector and the existing account quota opt-in;
@@ -789,9 +793,11 @@ DeepSeek、GLM、阶跃；千帆、MiMo、火山方舟。总览卡片名称同�
 仅改变显示品牌，其余原有项相对顺序不变。网格顺序
 与持久化 ID、详情索引及自动选择优先级独立；旧位掩码、旧三位配置迁移、
 默认自动与最多三项逻辑不变。
-Gemini 卡片（含缓存标题）只显示 Gemini 模型组**每周剩余**（604800 秒窗口），百分比、数量、停用、
-未知与缓存区分，不能用 5 小时或 API 项目余额补齐。自动选择保留原优先级，
-已知 Google 周额度仅填空位；手选未知仍展示。点击进入原 Antigravity 详情。
+Gemini 卡片（含缓存标题）分两条独立显示 Gemini 模型组**5 小时和每周剩余**
+（18000／604800 秒窗口）；Claude 两条显示各窗口**已用**比例。每条明确周期和方向，
+百分比独立进度条、计数无百分比填充，停用、未知与缓存区分；不可跨周期补齐或使用
+API 项目余额。自动选择仍按原优先级，已知 Gemini 周额度仅填空位；手选未知仍展示。
+Gemini 卡片点击进入原 Antigravity 详情。
 不新增电脑远程设置协议，不修改小屏 Claude+Codex 双模型页，也不增加会话操作。
 
 Windows appends an optional eleventh `quotaDetails` entry with `id="volcengine"`, `name="火山方舟"` and `plan="待接入"`. Existing indices 0–9 remain unchanged. The quota fields are null: the existing console entry has no verified model-specific quota adapter. Do not substitute whole-cloud wallets or local token counts. Older TAB5 firmware ignores the appended entry; the new UI also accepts a ten-entry payload and shows Ark as pending when manually selected. macOS currently does not produce TAB5 `quotaDetails` payloads.

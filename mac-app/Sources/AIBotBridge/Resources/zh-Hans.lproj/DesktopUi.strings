@@ -248,7 +248,7 @@
 "antigravity_quota.save_failed" = "无法保存额度采集设置。";
 "antigravity_quota.scope" = "订阅额度来自本机 Antigravity CLI（1.5.22+），按模型组共享，不代表 Gemini API 项目余额。";
 "antigravity_quota.studio" = "打开 AI Studio 限额页面";
-"antigravity_quota.tab5_overview_hint" = "先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（每周剩余）。";
+"antigravity_quota.tab5_overview_hint" = "先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（5 小时及每周剩余）。";
 "antigravity_quota.title" = "Google / Antigravity 额度";
 "antigravity_quota.unavailable" = "额度无法读取：请在 CLI 确认登录／网络，API Key 登录不提供订阅额度。";
 "antigravity_quota.unreported" = "不可用";

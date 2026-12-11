@@ -412,5 +412,20 @@
       "loop": "infinite",
       "conversion": "Native RGB565 PPM frames encoded as GIF with a fixed 256-color palette; no compositing, interpolation or resizing"
     }
+  },
+  "tab5GeminiServiceMark20261211": {
+    "reviewedOn": "2026-12-11",
+    "officialSourcePage": "https://about.google/products/",
+    "officialSourceUrl": "https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png",
+    "owner": "Google LLC",
+    "sourceArchiveOverlay": "docs/development/tab5-329-google-quota/google-quota.patch",
+    "replayedFiles": {
+      "firmware/assets/brands/gemini-source.png": "55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a",
+      "firmware/assets/brands/gemini.png": "091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47",
+      "firmware/main/brand_gemini.h": "8db3900d1896746c14627e7aa89b51826c8ed1bf4214489437300f049037ba08",
+      "scripts/generate-gemini-brand.py": "7cf94eb34437fd5545be3bb2860d9c211160c0f78325d2923acd7eec8aade6e2"
+    },
+    "scope": "Maintainer explicitly directed this official mark for accurate identification of the compatible Gemini service in the TAB5 overview model picker, overview cards, and read-only session switch. Same 36×36 transparent graphic, centered proportional fit, original colors and shape. No Google affiliation, endorsement, verified formal Google approval, or MIT relicensing claimed. This is a development candidate, not authorization to deploy or release.",
+    "guidance": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons"
   }
 }

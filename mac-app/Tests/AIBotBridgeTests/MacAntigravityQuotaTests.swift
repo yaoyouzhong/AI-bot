@@ -119,7 +119,7 @@ final class MacAntigravityQuotaTests: XCTestCase {
                 page.fitDocument();page.contentView.scroll(to:.zero);page.reflectScrolledClipView(page.contentView)
                 content.layoutSubtreeIfNeeded();page.fitDocument()
                 XCTAssertEqual(hint.stringValue,UiText.get("antigravity_quota.tab5_overview_hint"),context)
-                XCTAssertTrue(hint.stringValue.contains(language=="en" ? "Overview models > Gemini (weekly remaining)":"总览显示的模型 → Gemini（每周剩余）"),context)
+                XCTAssertTrue(hint.stringValue.contains(language=="en" ? "Overview models > Gemini (5-hour and weekly remaining)":"总览显示的模型 → Gemini（5 小时及每周剩余）"),context)
                 XCTAssertTrue(hint.stringValue.contains("Google / Antigravity"),context)
                 XCTAssertFalse(hint.stringValue.contains("Google / Gemini"),context)
                 let local=hint.convert(hint.bounds,to:content),visible=hint.visibleRect

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the frozen TAB5 source inventory, replay the text overlay, and verify resulting files.
+"""Verify the frozen TAB5 source inventory, replay the source overlay, and verify resulting files.
 
 No dependencies are downloaded and no device is accessed. Destination must not exist.
 """

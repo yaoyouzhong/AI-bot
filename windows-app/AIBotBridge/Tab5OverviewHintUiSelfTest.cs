@@ -29,7 +29,7 @@ internal static class Tab5OverviewHintUiSelfTest
                 void Require(bool condition,string reason){if(!condition){check.Add(reason);failures.Add($"{language}/{size}: {reason}");}}
                 var hintBounds=viewport.RectangleToClient(hint.RectangleToScreen(hint.ClientRectangle));
                 Require(hint.Visible&&hint.Width>0&&hint.Height>0&&viewport.ClientRectangle.Contains(hintBounds),"Local overview guidance is not fully visible at the top of Display Settings");
-                Require(hint.Text==UiText.Get("antigravity_quota.tab5_overview_hint")&&hint.Text.Contains(language=="zh-CN"?"总览显示的模型 → Gemini（每周剩余）":"Overview models > Gemini (weekly remaining)",StringComparison.Ordinal)&&hint.Text.Contains("Google / Antigravity",StringComparison.Ordinal)&&!hint.Text.Contains("Google / Gemini",StringComparison.Ordinal),"Hint does not name the localized real TAB5 picker and provider");
+                Require(hint.Text==UiText.Get("antigravity_quota.tab5_overview_hint")&&hint.Text.Contains(language=="zh-CN"?"总览显示的模型 → Gemini（5 小时及每周剩余）":"Overview models > Gemini (5-hour and weekly remaining)",StringComparison.Ordinal)&&hint.Text.Contains("Google / Antigravity",StringComparison.Ordinal)&&!hint.Text.Contains("Google / Gemini",StringComparison.Ordinal),"Hint does not name the localized real TAB5 picker and provider");
                 using var graphics=hint.CreateGraphics();
                 var extent=TextRenderer.MeasureText(graphics,hint.Text,hint.Font,new Size(hint.ClientSize.Width,int.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl|TextFormatFlags.NoPrefix);
                 Require(extent.Height<=hint.ClientSize.Height&&!viewport.HorizontalScroll.Visible,"Overview hint is clipped or creates horizontal scrolling");
