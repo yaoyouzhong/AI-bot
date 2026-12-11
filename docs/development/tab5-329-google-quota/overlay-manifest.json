@@ -1,0 +1,41 @@
+{
+  "basis": {
+    "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-source.zip",
+    "sha256": "0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3",
+    "inventorySha256": "50c147899e6b2529288a8c17fa8bd88734a8129322a3e0da0b9e37f18a75986e",
+    "firmwareBuildCommit": "94806d46d81451b42e24813bbb221be94caf10a0",
+    "membersVerified": 1159
+  },
+  "overlay": {
+    "path": "google-quota.patch",
+    "sha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
+    "applyWorkingDirectory": "archive/source",
+    "files": [
+      {
+        "path": "firmware/main/ui.c",
+        "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
+        "afterSha256": "d8951bda7944a04d9c34d50c276a1dc5cdc124f74ae902894baf0c468b6bd80d"
+      },
+      {
+        "path": "firmware/main/ui_dashboard.h",
+        "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
+        "afterSha256": "86a1716e2e27a3316205ff85441aca2a8c333abab145768eb9c3d2793d11fd49"
+      },
+      {
+        "path": "firmware/main/ui_google_quota.h",
+        "beforeSha256": null,
+        "afterSha256": "747984887727db3d70219078dc1e07d67b2de6d7e2acc4f819dfd834b10a7a7f"
+      },
+      {
+        "path": "tests/ui-preview/preview.c",
+        "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
+        "afterSha256": "6190156d76df5975c2387e6e30dafd4a5489662ad5ee01d8afae06b0c6728429"
+      },
+      {
+        "path": "tests/ui-preview/google_quota_test.h",
+        "beforeSha256": null,
+        "afterSha256": "fb86b1202d65d39d3b163ada53fefdeba68beb459646e07a93c191ed6fbb65d3"
+      }
+    ]
+  }
+}

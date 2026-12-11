@@ -165,6 +165,7 @@ internal sealed class DeviceCenterForm : Form
         CardKeys(accounts,"desktop.weather_location","desktop.city_location_and_weather_source",()=>_common("weather-settings"));
         CardKeys(accounts,"desktop.watchlist","desktop.manage_stocks_you_follow",()=>_common("stocks-settings"));
         CardKeys(accounts,"desktop.quota_history","desktop.view_codex_quota_history",()=>_common("quota-trend"));
+        CardKeys(accounts,"antigravity_quota.title","antigravity_quota.card_note",()=>_common("antigravity-quota"));
         _bridge.SuspendLayout();
         // Preserve the live startup control (and its pending action) when the
         // device center reloads; the preferences row itself is presentation.

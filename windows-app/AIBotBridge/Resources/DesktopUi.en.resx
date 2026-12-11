@@ -623,6 +623,162 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>Workday dates need an update. Reminders are paused.</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.browse">
+    <value>Browse…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.confirm">
+    <value>Confirm</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.connect_confirm">
+    <value>Start the selected official CLI using its own sign-in and local settings, and create a new ACP session. AI-bot will not send prompts, read history or change permissions. Continue?</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy">
+    <value>Confirm and copy draft…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy_confirm">
+    <value>Copy this draft to the system clipboard? AI-bot will not paste or send it; system clipboard sync settings still apply.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy_failed">
+    <value>Clipboard unavailable; copy was not confirmed.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.discard_confirm">
+    <value>Closing disconnects this session and discards the temporary draft. Close?</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.disconnect">
+    <value>Disconnect</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.draft_help">
+    <value>Local temporary draft (up to 2,000 UTF-8 bytes, not bound to a session). After copying, paste and submit manually in the official client.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.executable">
+    <value>Installed official Antigravity CLI (agy)</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.guide">
+    <value>Official client guide…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.guide_failed">
+    <value>Could not open the guide. Visit antigravity.google/docs/cli/acp/ in your browser.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.scope">
+    <value>Create a new local CLI/ACP session and check connectivity only. Existing App/IDE sessions, history, sending and actions are not supported. Interact manually in the official client.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.start">
+    <value>Create ACP session</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.connected">
+    <value>New session connected (no prompt)</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.connecting">
+    <value>Negotiating ACP…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.disconnected">
+    <value>Disconnected</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.idle">
+    <value>Not connected</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.incompatible">
+    <value>Incompatible ACP interface</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.loginrequired">
+    <value>Sign in to the official CLI first</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.missingexecutable">
+    <value>CLI not found</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.missingworkspace">
+    <value>Workspace unavailable</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.unavailable">
+    <value>Connection failed or timed out</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.title">
+    <value>Antigravity session…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.workspace">
+    <value>Local workspace (user-selected)</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.api_note">
+    <value>Gemini API keys use separate project quotas. View project usage / limits in Google AI Studio; no estimated balance is displayed here.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.cached_at">
+    <value>Cached {0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.card_note">
+    <value>View local CLI subscription quota</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.enable">
+    <value>Enable local read-only CLI quota polling (every 5 minutes)</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.five_hour">
+    <value>5 hours</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.claude_gpt">
+    <value>Claude / GPT Models</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.gemini">
+    <value>Gemini Models</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.gemini_argon">
+    <value>Gemini Argon</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group_window">
+    <value>Model group / window</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.not_installed">
+    <value>Antigravity CLI was not found.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.off">
+    <value>Disabled: Antigravity CLI will not run.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.ok">
+    <value>Quota reported by local CLI subscription model groups.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.refresh">
+    <value>Refresh quota</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.refreshing">
+    <value>Reading CLI quota…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.remaining">
+    <value>Remaining</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.reset">
+    <value>Reset (local time)</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.save_failed">
+    <value>Could not save quota polling settings.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.scope">
+    <value>Subscription quota from the local Antigravity CLI (1.5.22+), shared by model group; not Gemini API project balance.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.studio">
+    <value>Open AI Studio rate limits</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.title">
+    <value>Google / Antigravity quota</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unavailable">
+    <value>Quota unavailable: check CLI sign-in / network; API-key sign-in has no subscription quota.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unreported">
+    <value>Unavailable</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unsupported_format">
+    <value>Unrecognized CLI quota response; remaining quota is not estimated.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unsupported_version">
+    <value>Unsupported CLI version (requires 1.5.22+).</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.updated_at">
+    <value>Updated {0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.waiting">
+    <value>Waiting for the first quota sample.</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.weekly">
+    <value>Weekly</value>
+  </data>
   <data xml:space="preserve" name="app.active">
     <value>Active</value>
   </data>
@@ -2553,6 +2709,9 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   </data>
   <data xml:space="preserve" name="display.mode">
     <value>Display mode</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.antigravity">
+    <value>Google quotas</value>
   </data>
   <data xml:space="preserve" name="display.mode.claude">
     <value>Claude</value>

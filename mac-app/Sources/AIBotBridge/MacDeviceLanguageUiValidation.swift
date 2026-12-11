@@ -29,6 +29,25 @@ import AppKit
             snapshot.displayPolicy = .init(selectedMode:mode,cycleEnabled:false,intervalSeconds:15,pages:[mode]);view.capture={ snapshot };view.deviceLanguage={ "en" }
             try MacTab5UIValidation.render(view,to:output.appendingPathComponent("en-mirror-"+mode+".png"))
         }
+        // Render the real device mirror for both languages and both complete and
+        // unknown/cached observations. Synthetic values; no CLI or account access.
+        let groups:[AntigravityQuotaGroup] = [
+            .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:0,remainingCount:nil,resetAt:now.addingTimeInterval(3600),disabled:false),.init(durationSeconds:604800,remainingPercent:42.5,remainingCount:nil,resetAt:now.addingTimeInterval(86400),disabled:false)]),
+            .init(id:"claude_gpt",name:"Claude and GPT Models",windows:[.init(durationSeconds:18000,remainingPercent:nil,remainingCount:17,resetAt:nil,disabled:false),.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:true)]),
+            .init(id:"gemini_argon",name:"Gemini Argon",windows:[.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:nil)])
+        ]
+        guard MacDisplayPolicy.modes.contains("antigravity"), SerialBridge.displayModes.contains("antigravity") else { throw DeviceAdminError.invalidResponse }
+        let observations:[(String,AntigravityQuotaSnapshot?)]=[
+            ("fresh",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:groups)),
+            ("cached",.init(source:"agy_usage",status:"unavailable",updatedAt:now,stale:true,groups:groups)),
+            ("unknown",nil)
+        ]
+        for language in ["en","zh-CN"] { for (name,quota) in observations {
+            let view=MacMirrorView(frame:NSRect(x:0,y:0,width:240,height:240))
+            let snapshot=MacStatusSnapshot(version:1,time:"00:00:00",epochUtc:1796774400,utcOffsetSeconds:0,capturedAt:now,codex:.init(state:"idle",ageSeconds:nil),claude:.init(state:"idle",ageSeconds:nil),musicPlaying:nil,weather:nil,stocks:nil,systemMetrics:nil,quotas:.init(claude:nil,codex:nil,antigravity:quota),music:nil,displayPolicy:.init(selectedMode:"antigravity",cycleEnabled:false,intervalSeconds:15,pages:["antigravity"]))
+            view.capture={snapshot};view.deviceLanguage={language}
+            try MacTab5UIValidation.render(view,to:output.appendingPathComponent("\(language)-mirror-antigravity-\(name).png"))
+        } }
         print("DEVICE_LANGUAGE_NATIVE_UI_OK isolated; outer language preserves device selection; one write; zero controls; native mirror renders")
     }
 }

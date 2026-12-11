@@ -55,6 +55,7 @@ struct MacDataPreferences: Equatable {
 final class MacDataStore {
     private let lock = NSLock()
     private let defaults: UserDefaults
+    var quotaDefaults: UserDefaults { defaults }
     private let quotaHistory: MacQuotaHistory?
     private var weather: WeatherSnapshot?
     private var weatherNote = "天气：尚未刷新"
@@ -399,12 +400,20 @@ final class MacDataStore {
     func mergeQuotas(claude: ProviderQuotaSnapshot?, codex: ProviderQuotaSnapshot?) {
         lock.lock()
         let next = QuotaSnapshot(claude: claude ?? Self.stale(quotas?.claude),
-                                 codex: Self.mergeCodex(codex, previous: quotas?.codex))
-        guard next.claude != nil || next.codex != nil else { lock.unlock(); return }
+                                 codex: Self.mergeCodex(codex, previous: quotas?.codex), antigravity:quotas?.antigravity)
+        guard next.claude != nil || next.codex != nil || next.antigravity != nil else { lock.unlock(); return }
         quotas = next
         lock.unlock()
         if claude?.stale == false || codex?.stale == false,
-           let data = Self.encode(next) { defaults.set(data, forKey: "quota_cache") }
+           let data = Self.encode(QuotaSnapshot(claude:next.claude,codex:next.codex)) { defaults.set(data, forKey: "quota_cache") }
+    }
+
+    func mergeAntigravityQuota(_ fresh: AntigravityQuotaSnapshot?) {
+        lock.lock(); defer { lock.unlock() }
+        let previous=quotas?.antigravity
+        var next=quotas ?? QuotaSnapshot(claude:nil,codex:nil)
+        next.antigravity=fresh.map { MacAntigravityQuota.merge($0,previous:previous) }
+        quotas=(next.claude == nil && next.codex == nil && next.antigravity == nil) ? nil:next
     }
 
     func recordCodexQuota(_ value: ProviderQuotaSnapshot, account: String?) {

@@ -337,7 +337,7 @@ final class SerialBridge {
 
     static let displayModes: Set<String> = [
         "auto", "dual", "weather", "stocks", "quotas", "domestic", "system", "music", "pet", "screensaver",
-        "claude", "codex", "activity", "domestic_alibaba", "domestic_kimi", "domestic_minimax", "domestic_deepseek", "domestic_zhipu", "domestic_stepfun", "domestic_baidu", "domestic_xiaomi"
+        "claude", "codex", "activity", "antigravity", "domestic_alibaba", "domestic_kimi", "domestic_minimax", "domestic_deepseek", "domestic_zhipu", "domestic_stepfun", "domestic_baidu", "domestic_xiaomi"
     ]
 
     static func isCandidateDeviceName(_ name: String) -> Bool {
@@ -349,9 +349,15 @@ final class SerialBridge {
     static func statusFrame(_ snapshot: MacStatusSnapshot) -> Data? {
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
         guard let encoded = try? encoder.encode(snapshot),
-              let raw = try? JSONSerialization.jsonObject(with:encoded) as? [String:Any],
-              let payload = try? JSONSerialization.data(withJSONObject:["version":1,"type":"status","data":MacESPStatus.project(raw)],options:[.sortedKeys]) else { return nil }
-        return line(payload)
+              let raw = try? JSONSerialization.jsonObject(with:encoded) as? [String:Any] else { return nil }
+        func projectedLine(extraCompact:Bool) -> Data? {
+            guard let payload = try? JSONSerialization.data(withJSONObject:["version":1,"type":"status","data":MacESPStatus.project(raw,extraCompact:extraCompact)],options:[.sortedKeys]) else { return nil }
+            return line(payload)
+        }
+        if let normal = projectedLine(extraCompact:false) { return normal }
+        // Keep the existing 6144-byte cap, even after adding subscription
+        // groups. Retry only with omitted non-rendered metadata.
+        return snapshot.quotas?.antigravity == nil ? nil : projectedLine(extraCompact:true)
     }
 
     private static func candidatePorts() -> [String] {

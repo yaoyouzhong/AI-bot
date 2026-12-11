@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private let devices = MacDeviceRegistry.shared
     private var stocksWindow: MacStocksWindow?
     private var quotaHistoryWindow: MacQuotaHistoryWindow?
+    private var antigravityQuotaWindow: MacAntigravityQuotaWindow?
     private var runtimeWindow: MacRuntimeWindow?
     private var informationWindows: [String: MacInformationWindow] = [:]
     private let notifications = MacNotifications(), runtimeHealth = MacRuntimeHealth()
@@ -45,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private lazy var quotaService = MacQuotaService(store: dataStore)
     private lazy var domesticQuotaService = MacDomesticQuotaService(store: dataStore)
     private var domesticQuotaWindow: MacDomesticQuotaWindow?
+    private var antigravitySessionWindow: MacAntigravitySessionWindow?
     private lazy var musicService = MacMusicService(store: dataStore)
     private let localizedTextResources = MacLocalizedTextResources()
     private let systemMetrics = MacSystemMetricsService()
@@ -315,6 +317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         dataTimer?.invalidate()
         quotaTimer?.invalidate()
         domesticQuotaWindow?.stop()
+        antigravitySessionWindow?.shutdown()
         metricsTimer?.invalidate()
         networkDiagnostics.stop()
         musicTimer?.invalidate()
@@ -456,6 +459,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             self.tab5Window?.openDeviceShortcut(kind: device.kind, action: action)
         }, common: { [weak self] action in
             if action == "devices" { self?.openTab5() }
+            else if action == "antigravity-session", let self {
+                if self.antigravitySessionWindow == nil { self.antigravitySessionWindow = MacAntigravitySessionWindow() }
+                self.antigravitySessionWindow?.open()
+            }
             else if action == "exit" { self?.quit() }
         })
     }
@@ -562,6 +569,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         case .espFallback: testWiFiFallback()
         case .espData, .tab5Data:
             do { _ = try devices.edit(action == .espData ? "esp8266":"tab5",dataOnly:true); updateTitle() } catch { show(UiText.get("app.data_failed"),error.localizedDescription) }
+        case .antigravityQuota:
+            if antigravityQuotaWindow == nil { antigravityQuotaWindow = MacAntigravityQuotaWindow(store:dataStore,refresh:{ [weak self] in guard let self else{return};await self.quotaService.refreshAntigravity() }) }; antigravityQuotaWindow?.open()
         case .quotaHistory:
             if quotaHistoryWindow == nil { quotaHistoryWindow = MacQuotaHistoryWindow(store:dataStore) }; quotaHistoryWindow?.open()
         case .configuration:

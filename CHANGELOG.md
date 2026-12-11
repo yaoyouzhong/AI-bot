@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased — Google / Antigravity candidate
+
+- Windows and Mac: opt-in Antigravity subscription quota display through the official `agy usage --json` command. Gemini API key project limits are separate, not a wallet balance.
+- Add a local-only metadata connection for a new Antigravity CLI/ACP session and manually confirmed draft copying; existing App/IDE conversations are unsupported. No remote send or approvals.
+- Native account and hardware acceptance pending.
+
 ## 0.6.47 - 2026-12-10
 
 ### Windows

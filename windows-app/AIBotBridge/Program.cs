@@ -8,6 +8,10 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if(args is ["--self-test-antigravity-quota"]){AppPaths.BeginPublicSelfTest();AntigravityQuotaSelfTest.RunAsync().GetAwaiter().GetResult();return;}
+        if(args is ["--self-test-antigravity-quota-ui",var googleUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityQuotaUiSelfTest.Preview(googleUiOutput);return;}
+        if(args is ["--self-test-antigravity-acp"]){AppPaths.BeginPublicSelfTest();AntigravityAcpSelfTest.RunAsync().GetAwaiter().GetResult();return;}
+        if(args is ["--self-test-antigravity-acp-ui",var acpUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityAcpUiSelfTest.Preview(acpUiOutput);return;}
         if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}
         if(args.Length>=1&&args[0] is "--isolated-desktop-ui" or "--isolated-desktop-ui-probe") {
             try {
@@ -459,6 +463,10 @@ internal static class Program
             Console.WriteLine("请在设备中心验证并添加 TAB5；旧配对入口已转到设备中心。");
             RunTray(showTab5:true);return;
         }
+        if(args is ["--self-test-antigravity-transport"])
+        { AppPaths.BeginPublicSelfTest(); AntigravityTransportSelfTest.Run(); return; }
+        if(args is ["--self-test-antigravity-mirror",var googleMirrorOutput])
+        { AppPaths.BeginPublicSelfTest(); ApplicationConfiguration.Initialize(); AntigravityMirrorUiSelfTest.Preview(googleMirrorOutput); return; }
         if (args.Length == 1 && args[0] == "--self-test-tab5")
         { AppPaths.BeginPublicSelfTest(); Tab5SelfTest.RunAsync().GetAwaiter().GetResult(); return; }
         if (args.Length == 1 && args[0] == "--quota-history-once")

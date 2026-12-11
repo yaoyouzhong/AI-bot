@@ -77,7 +77,9 @@ internal sealed record ProviderQuotaSnapshot(
 
 internal sealed record QuotaSnapshot(
     ProviderQuotaSnapshot? Claude,
-    ProviderQuotaSnapshot? Codex);
+    ProviderQuotaSnapshot? Codex,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    AntigravityQuotaSnapshot? Antigravity = null);
 
 internal sealed record DomesticProviderQuotaSnapshot(
     string Provider,

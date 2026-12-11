@@ -88,6 +88,8 @@ internal sealed class BridgeRuntime : IDisposable
     internal SystemMetricsSnapshot? SystemMetrics => _systemMetrics.Snapshot;
     internal RuntimeHealthService Health => _health;
     internal MigratedDomesticBridge Domestic => _domesticQuotas;
+    internal AntigravityQuotaSnapshot? GoogleQuota => _quotas.Antigravity.Snapshot;
+    internal Task RefreshGoogleQuotaAsync() => _quotas.Antigravity.RefreshAsync(_shutdown.Token,force:true);
     internal void ReloadSettings() => _stocks.ReloadSettings(BridgeSettings.Load());
     internal Task RefreshAsync() { var tasks=new List<Task>();if(_sources.Contains("quotas")){_domesticQuotas.RefreshNow();tasks.Add(_quotas.RefreshAsync(_shutdown.Token));}if(_sources.Contains("weather"))tasks.Add(_weather.Monitor.Refresh());if(_sources.Contains("stocks"))tasks.Add(_stocks.RefreshAsync(_shutdown.Token));return Task.WhenAll(tasks); }
 

@@ -64,7 +64,8 @@ internal static class Tab5Protocol
     {
         // Every capacity variant of one publication carries the same sampled state.
         var pcInput=new {session,sequence,lastInputTickMs=inputClock is null?SystemIdleTime.LastInputTickMilliseconds():inputClock()};
-        var quotas=snapshot.Quotas is null?null:new {claude=SummaryQuota(snapshot.Quotas.Claude),codex=SummaryQuota(snapshot.Quotas.Codex,true)};
+        var quotas=snapshot.Quotas is null?null:new QuotaSummaries(
+            SummaryQuota(snapshot.Quotas.Claude),SummaryQuota(snapshot.Quotas.Codex,true),snapshot.Quotas.Antigravity);
         var stocks=snapshot.Stocks is null?null:snapshot.Stocks with {Quotes=snapshot.Stocks.Quotes.Take(20).ToArray()};
         var systemMetrics=snapshot.SystemMetrics is null?null:snapshot.SystemMetrics with {Samples=(snapshot.SystemMetrics.History??snapshot.SystemMetrics.Samples)?.TakeLast(64).ToArray()};
         var domesticActivity=snapshot.DomesticActivity is null?null:new {snapshot.DomesticActivity.ActiveProvider,snapshot.DomesticActivity.State,snapshot.DomesticActivity.NeedsInput,snapshot.DomesticActivity.TokensToday,providers=snapshot.DomesticActivity.Providers.ToDictionary(p=>p.Key,p=>new {p.Value.TokensToday,p.Value.LastActivity})};
@@ -81,6 +82,11 @@ internal static class Tab5Protocol
                 calendar,agenda,quotaDetails,quotaTrend }
         };
     }
+    // Preserve the two existing summary entries and only add the Google
+    // subscription model-group observation when it is enabled.
+    private sealed record QuotaSummaries(object? Claude,object? Codex,
+        [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        AntigravityQuotaSnapshot? Antigravity);
     private static object? SummaryQuota(ProviderQuotaSnapshot? quota,bool codex=false)=>quota is null?null:new {
         PrimaryPercent=!codex||Tab5Details.CodexHasFiveHour(quota.Plan)?quota.PrimaryPercent:null,quota.WeeklyPercent,quota.Stale};
     private static object Calendar(StatusSnapshot s) {

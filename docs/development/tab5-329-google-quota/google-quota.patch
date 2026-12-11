@@ -1,0 +1,371 @@
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+index 14ea9aa..42d3415 100644
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -316,6 +316,11 @@ typedef struct {
+     char codex_joined[2001],date_joined[2097];
+     ui_locale_state locale;ui_locale_ui_state locale_ui;char ota_translation[160];
+     lv_obj_t *language_selector,*language_row,*language_feedback;
++    // Read-only Google quota widgets belong to task PSRAM, not camera SRAM.
++    struct {
++        lv_obj_t *panel,*status,*scope,*header[3],*groups[3],*values[3][2],*resets[3][2];
++        bool rendered_cached;
++    } google_quota;
+ } ui_voice_workspace;
+ static ui_voice_workspace *ui_voice_work;
+ ui_locale_state *ui_locale_state_get(void){return &ui_voice_work->locale;}
+@@ -4677,6 +4682,8 @@ static void ui_damage_align(lv_event_t *event) {
+     area->x1&=~1;area->y1&=~1;area->x2|=1;area->y2|=1;
+ }
+ static void locale_views_refresh(void) {
++    google_quota_picker_options();
++    if(!shown&&selected_quota==GOOGLE_QUOTA_INDEX)render_quota();
+     for(int i=0;i<8;i++)ui_text_fmt(order_rows[i],"%d. %s",i+1,ui_locale_owned(names[prefs.order[i]]));
+     monthly_received=-2;
+     if(shown) {
+@@ -4867,7 +4874,8 @@ void ui_start(void) {
+     lv_obj_add_event_cb(tabs, tab_changed, LV_EVENT_VALUE_CHANGED, NULL);
+     overview_create(pages[0]);
+     overview_layout();
+-    quota_picker=dropdown(pages[1], UI_L(274),0,0,280,selected_quota,quota_changed,0);
++    quota_picker=dropdown(pages[1], "",0,0,280,selected_quota,quota_changed,0);
++    google_quota_picker_options();
+     quota_create(pages[1]);
+     weather_create(pages[2]);
+     markets_create(pages[3]);
+diff --git a/firmware/main/ui_dashboard.h b/firmware/main/ui_dashboard.h
+index bcb995a..5ccb2f5 100644
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -507,6 +507,7 @@ static void quota_time_update(int64_t now_epoch) {
+             lv_obj_set_pos(quota_time_markers[i],x,y);
+     }
+ }
++#include "ui_google_quota.h"
+ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
+     quota_plan=plan_badge(p,304,4);
+     quota_status=muted(p,"",520,11,660);
+@@ -595,6 +596,10 @@ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
+     }
+ }
+ static void quota_countdown(int64_t now_epoch) {
++    if(selected_quota==GOOGLE_QUOTA_INDEX){
++        if(google_quota_panel&&google_quota_cached(google_quota_data())!=google_quota_rendered_cached)google_quota_render();
++        return;
++    }
+     quota_time_update(now_epoch);
+     cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),selected_quota);
+     cJSON *reset=item(q,"weeklyResetEpoch");
+@@ -618,6 +623,14 @@ static void quota_countdown(int64_t now_epoch) {
+     ui_text(quota_weekly_remaining,UI_L(725));
+ }
+ static void quota_render(void) {
++    if(selected_quota==GOOGLE_QUOTA_INDEX) {
++        visible(quota_plan,false);visible(quota_status,false);
++        for(int i=0;i<4;i++)visible(quota_panels[i],false);
++        for(int i=0;i<2;i++)visible(payg_panels[i],false);
++        google_quota_render();return;
++    }
++    if(google_quota_panel){visible(google_quota_panel,false);visible(google_quota_status,false);}
++    visible(quota_status,true);
+     cJSON *q=cJSON_GetArrayItem(item(shown,"quotaDetails"),selected_quota);
+     const char *keys[]={"primary","weekly","planPercent"};
+     const char *reset[]={"primaryReset","weeklyReset","planReset"};
+diff --git a/firmware/main/ui_google_quota.h b/firmware/main/ui_google_quota.h
+new file mode 100644
+index 0000000..f133953
+--- /dev/null
++++ b/firmware/main/ui_google_quota.h
+@@ -0,0 +1,158 @@
++#pragma once
++// Antigravity CLI subscription model groups; never mix with Gemini API projects,
++// other quotaDetail rows, local tokens or monetary balances.
++#define GOOGLE_QUOTA_INDEX 11
++#define google_quota_panel (ui_voice_work->google_quota.panel)
++#define google_quota_status (ui_voice_work->google_quota.status)
++#define google_quota_scope (ui_voice_work->google_quota.scope)
++#define google_quota_header (ui_voice_work->google_quota.header)
++#define google_quota_groups (ui_voice_work->google_quota.groups)
++#define google_quota_values (ui_voice_work->google_quota.values)
++#define google_quota_resets (ui_voice_work->google_quota.resets)
++#define google_quota_rendered_cached (ui_voice_work->google_quota.rendered_cached)
++static const char *google_quota_zh_en(const char *zh,const char *en){return ui_locale_english()?en:zh;}
++static void google_quota_picker_options(void) {
++    // Keep the existing localized catalog and all old indices; no preference changes.
++    char options[256];snprintf(options,sizeof(options),"%s\nAntigravity",UI_L(274));
++    lv_dropdown_set_options(quota_picker,options);
++    lv_dropdown_set_selected(quota_picker,selected_quota);
++}
++static cJSON *google_quota_data(void){return item(item(shown,"quotas"),"antigravity");}
++typedef enum {GOOGLE_ABSENT,GOOGLE_OK,GOOGLE_NOT_INSTALLED,GOOGLE_VERSION,GOOGLE_UNAVAILABLE,GOOGLE_FORMAT} google_quota_state;
++static google_quota_state google_quota_source_state(cJSON *q) {
++    if(cJSON_IsNull(q)||!q)return GOOGLE_ABSENT;
++    if(!cJSON_IsObject(q)||strcmp(text(q,"source"),"agy_usage"))return GOOGLE_FORMAT;
++    const char *status=text(q,"status");
++    if(!strcmp(status,"ok"))return GOOGLE_OK;
++    if(!strcmp(status,"not_installed"))return GOOGLE_NOT_INSTALLED;
++    if(!strcmp(status,"unsupported_version"))return GOOGLE_VERSION;
++    if(!strcmp(status,"unavailable"))return GOOGLE_UNAVAILABLE;
++    return GOOGLE_FORMAT;
++}
++static bool google_quota_cached(cJSON *q) {
++    return yes(q,"stale")||offline_since>=0;
++}
++static cJSON *google_quota_group(cJSON *q,int index) {
++    static const char *ids[]={"gemini","claude_gpt","gemini_argon"};
++    // Explicit failure can retain a sample only when the host marks that sample stale.
++    google_quota_state state=google_quota_source_state(q);
++    if(state!=GOOGLE_OK&&(!yes(q,"stale")||strcmp(text(q,"source"),"agy_usage")||
++       (state==GOOGLE_FORMAT&&strcmp(text(q,"status"),"unsupported_format"))))return NULL;
++    cJSON *groups=item(q,"groups"),*entry,*match=NULL;
++    if(!cJSON_IsArray(groups)||cJSON_GetArraySize(groups)>3)return NULL;
++    cJSON_ArrayForEach(entry,groups)if(!strcmp(text(entry,"id"),ids[index])) {
++        if(match)return NULL; // duplicate group is ambiguous
++        match=entry;
++    }
++    return match;
++}
++static cJSON *google_quota_window(cJSON *group,int duration) {
++    cJSON *windows=item(group,"windows"),*entry,*match=NULL;
++    if(!cJSON_IsArray(windows)||cJSON_GetArraySize(windows)>2)return NULL;
++    cJSON_ArrayForEach(entry,windows) {
++        cJSON *seconds=item(entry,"durationSeconds");
++        if(cJSON_IsNumber(seconds)&&seconds->valuedouble==duration) {
++            if(match)return NULL;
++            match=entry;
++        }
++    }
++    if(!match)return NULL;
++    cJSON *disabled=item(match,"disabled");
++    if(disabled&&!cJSON_IsNull(disabled)&&!cJSON_IsBool(disabled))return NULL;
++    return match;
++}
++static bool google_quota_number(cJSON *window,const char *key,double maximum,double *value) {
++    cJSON *number=item(window,key);
++    if(!cJSON_IsNumber(number)||!isfinite(number->valuedouble)||number->valuedouble<0||number->valuedouble>maximum)return false;
++    *value=number->valuedouble;return true;
++}
++static bool google_quota_utc_reset(const char *s,char out[24]) {
++    // Only UTC ISO-8601 dates supplied by the bridge. Validate before truncating
++    // to the documented minute resolution; reject malformed and local dates.
++    size_t n=strlen(s);if(n<20||n>35)return false;
++    for(unsigned i=0;i<19;i++) {
++        char separator= i==4||i==7?'-':i==10?'T':i==13||i==16?':':0;
++        if(separator?s[i]!=separator:s[i]<'0'||s[i]>'9')return false;
++    }
++    int year=(s[0]-'0')*1000+(s[1]-'0')*100+(s[2]-'0')*10+s[3]-'0';
++    int month=(s[5]-'0')*10+s[6]-'0',day=(s[8]-'0')*10+s[9]-'0';
++    int hour=(s[11]-'0')*10+s[12]-'0',minute=(s[14]-'0')*10+s[15]-'0',second=(s[17]-'0')*10+s[18]-'0';
++    static const unsigned days[]={31,28,31,30,31,30,31,31,30,31,30,31};
++    if(!year||month<1||month>12||day<1||hour>23||minute>59||second>59)return false;
++    if(day>(int)days[month-1]+(month==2&&year%4==0&&(year%100!=0||year%400==0)))return false;
++    size_t end=19;
++    if(s[end]=='.') {size_t start=++end;while(s[end]>='0'&&s[end]<='9')end++;if(end==start||end-start>9)return false;}
++    if(strcmp(s+end,"Z")&&strcmp(s+end,"+00:00"))return false;
++    snprintf(out,24,"%.10s %.5s UTC",s,s+11);return true;
++}
++static void google_quota_state_render(void) {
++    cJSON *q=google_quota_data();google_quota_state state=google_quota_source_state(q);
++    const char *message;
++    switch(state) {
++    case GOOGLE_OK:message=google_quota_zh_en("订阅额度","Subscription quotas");break;
++    case GOOGLE_NOT_INSTALLED:message=google_quota_zh_en("未安装 CLI","CLI not installed");break;
++    case GOOGLE_VERSION:message=google_quota_zh_en("CLI 版本不支持","Unsupported CLI version");break;
++    case GOOGLE_UNAVAILABLE:message=google_quota_zh_en("未登录或额度暂不可用","Sign-in or quota unavailable");break;
++    case GOOGLE_FORMAT:message=google_quota_zh_en("数据格式不兼容","Unsupported quota format");break;
++    default:message=google_quota_zh_en("等待桥接额度数据","Waiting for bridge quota data");break;
++    }
++    bool cached=google_quota_cached(q)&&(google_quota_group(q,0)||google_quota_group(q,1)||google_quota_group(q,2));
++    ui_text_fmt(google_quota_status,"%s%s",message,cached?UI_L(648):"");
++    tint(google_quota_status,state==GOOGLE_OK&&!cached?GREEN:MUTED);
++}
++static UI_INIT_SMALL void google_quota_create(lv_obj_t *p) {
++    if(google_quota_panel)return;
++    google_quota_status=muted(p,"",304,11,912);
++    lv_obj_t *panel=google_quota_panel=card(p,0,64,1220,448);
++    const int column[]={6,330,750},width[]={302,396,396};
++    for(int i=0;i<3;i++)google_quota_header[i]=muted(panel,"",column[i],4,width[i]);
++    for(int i=0;i<3;i++) {
++        int y=52+i*107;
++        google_quota_groups[i]=label(panel,"",column[0],y+8,width[0],false);
++        lv_obj_set_height(google_quota_groups[i],74);
++        for(int j=0;j<2;j++) {
++            google_quota_values[i][j]=label(panel,"",column[j+1],y,width[j+1],false);
++            ui_text_font(google_quota_values[i][j],&tab5_font_30,0);
++            google_quota_resets[i][j]=muted(panel,"",column[j+1],y+42,width[j+1]);
++            ui_text_font(google_quota_resets[i][j],&tab5_font_20,0);
++        }
++        shape(panel,6,y+92,1154,1,TRACK,0);
++    }
++    google_quota_scope=muted(panel,"",6,380,1154);
++    ui_text_font(google_quota_scope,&tab5_font_20,0);
++}
++static void google_quota_render(void) {
++    google_quota_create(pages[1]);
++    visible(google_quota_panel,true);visible(google_quota_status,true);
++    google_quota_state_render();
++    cJSON *q=google_quota_data();bool cached=google_quota_cached(q);google_quota_rendered_cached=cached;
++    ui_text(google_quota_header[0],google_quota_zh_en("模型组","Model group"));
++    ui_text(google_quota_header[1],google_quota_zh_en("5 小时剩余","5-hour remaining"));
++    ui_text(google_quota_header[2],google_quota_zh_en("每周剩余","Weekly remaining"));
++    ui_text(google_quota_scope,google_quota_zh_en("Antigravity CLI · 订阅额度（非 Gemini API Key 项目）","Antigravity CLI · Subscription only, separate from Gemini API-key project"));
++    const char *groups[]={google_quota_zh_en("Gemini 模型","Gemini Models"),google_quota_zh_en("Claude 与 GPT 模型","Claude and GPT Models"),"Gemini Argon"};
++    for(int i=0;i<3;i++) {
++        ui_text(google_quota_groups[i],groups[i]);cJSON *group=google_quota_group(q,i);
++        for(int j=0;j<2;j++) {
++            cJSON *window=google_quota_window(group,j?604800:18000);
++            double percent=0,count=0;bool disabled=yes(window,"disabled");
++            // The normalized bridge contract reports one kind per window. A
++            // second non-null field is contradictory even if it is malformed.
++            cJSON *percent_field=item(window,"remainingPercent"),*count_field=item(window,"remainingCount");
++            bool has_percent=!disabled&&(!count_field||cJSON_IsNull(count_field))&&google_quota_number(window,"remainingPercent",100,&percent);
++            bool has_count=!disabled&&(!percent_field||cJSON_IsNull(percent_field))&&google_quota_number(window,"remainingCount",9007199254740991.0,&count);
++            char value[96]="--",reset[24];
++            if(disabled)snprintf(value,sizeof(value),"%s",google_quota_zh_en("停用","Disabled"));
++            else if(has_percent)snprintf(value,sizeof(value),"%.5g%%",percent);
++            else if(has_count)snprintf(value,sizeof(value),"%s %.6g",google_quota_zh_en("数量","Count"),count);
++            ui_text(google_quota_values[i][j],value);
++            const lv_font_t *font=&tab5_font_30;
++            if(lv_text_get_width(value,strlen(value),font,0)>396)font=&tab5_font_24;
++            if(lv_text_get_width(value,strlen(value),font,0)>396)font=&tab5_font_20;
++            ui_text_font(google_quota_values[i][j],font,0);
++            tint(google_quota_values[i][j],cached||(!has_percent&&!has_count)?MUTED:has_percent&&percent<=10?RED:has_percent&&percent<=25?AMBER:GREEN);
++            bool reset_known=!disabled&&google_quota_utc_reset(text(window,"resetAt"),reset);
++            ui_text_fmt(google_quota_resets[i][j],"%s: %s",google_quota_zh_en("重置","Reset"),reset_known?reset:"--");
++        }
++    }
++}
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+index fe79783..293aedd 100644
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2151,6 +2151,7 @@ static void check_saver_wake_inputs(void) {
+ 
+ #include "ui_locale_probe.h"
+ #include "ui_field_probe.h"
++#include "google_quota_test.h"
+ int main(void) {
+ #ifdef _WIN32
+     // A failed offline test must return failure to the runner instead of
+@@ -2171,6 +2172,7 @@ int main(void) {
+     assert(ui_time_value(&steady,1200000,120100,120100)==1200000); // deliberate large clock correction
+     if(getenv("TAB5_LANGUAGE_BOOT_EN"))preview_display_language=1;
+     lv_init(); ui_start();
++    if(getenv("TAB5_GOOGLE_QUOTA_ONLY")){google_quota_probe();return 0;}
+     if(getenv("TAB5_REMAINING_ONLY")){locale_remaining_probe();return 0;}
+     if(getenv("TAB5_FIELD_ONLY")){locale_field_probe();return 0;}
+     if(getenv("TAB5_LANGUAGE_ONLY")){locale_probe();return 0;}
+diff --git a/tests/ui-preview/google_quota_test.h b/tests/ui-preview/google_quota_test.h
+new file mode 100644
+index 0000000..dcac50f
+--- /dev/null
++++ b/tests/ui-preview/google_quota_test.h
+@@ -0,0 +1,108 @@
++#pragma once
++static void google_quota_probe(void) {
++    assert(ui_locale_available()&&locale_bindings_complete);
++    cJSON *saved=shown;
++    shown=cJSON_Parse("{\"codex\":{\"state\":\"idle\"},\"claude\":{\"state\":\"idle\"},\"quotaDetails\":[{\"primary\":25},{\"plan\":\"PLUS\",\"primary\":50,\"weekly\":75}],\"quotas\":{\"antigravity\":{\"source\":\"agy_usage\",\"status\":\"ok\",\"stale\":false,\"groups\":[{\"id\":\"gemini_argon\",\"windows\":[{\"durationSeconds\":604800,\"remainingCount\":4,\"resetAt\":\"2026-12-17T22:01:00Z\"}]},{\"id\":\"gemini\",\"windows\":[{\"durationSeconds\":604800,\"remainingPercent\":100,\"resetAt\":\"2026-12-15T21:00:00.123+00:00\"},{\"durationSeconds\":18000,\"remainingPercent\":42.5,\"remainingCount\":null,\"resetAt\":\"2026-12-11T07:20:00Z\"}]},{\"id\":\"claude_gpt\",\"windows\":[{\"durationSeconds\":18000,\"remainingPercent\":0},{\"durationSeconds\":604800,\"remainingPercent\":null,\"remainingCount\":null,\"disabled\":true}]}]}}}");
++    assert(shown);last_link=LINK_USB;offline_since=-1;
++    // Fill every original provider index with synthetic existing-contract values.
++    cJSON *details=item(shown,"quotaDetails");
++    for(int i=2;i<GOOGLE_QUOTA_INDEX;i++) {
++        cJSON *row=cJSON_CreateObject();assert(row);cJSON_AddItemToArray(details,row);
++        cJSON_AddNumberToObject(row,"primary",10+i);
++        cJSON_AddNumberToObject(row,"weekly",20+i);
++        if(i==5){cJSON_AddStringToObject(row,"billingMode","payg");cJSON_AddNumberToObject(row,"balance",71.57);cJSON_AddStringToObject(row,"currency","CNY");}
++    }
++    page(1);selected_quota=0;lv_dropdown_set_selected(quota_picker,0);render_quota();
++    assert(!strcmp(lv_label_get_text(quota_values[0]),"25.0%"));
++    selected_quota=1;lv_dropdown_set_selected(quota_picker,1);render_quota();
++    assert(!strcmp(lv_label_get_text(quota_values[1]),"75%"));
++    assert(lv_dropdown_get_option_count(quota_picker)==12);
++    assert(!strncmp(lv_dropdown_get_options(quota_picker),UI_L(274),strlen(UI_L(274))));
++    lv_dropdown_set_selected(quota_picker,GOOGLE_QUOTA_INDEX);
++    lv_obj_send_event(quota_picker,LV_EVENT_VALUE_CHANGED,NULL);
++    assert(selected_quota==GOOGLE_QUOTA_INDEX&&!lv_obj_has_flag(google_quota_panel,LV_OBJ_FLAG_HIDDEN));
++    assert(lv_obj_has_flag(quota_panels[0],LV_OBJ_FLAG_HIDDEN)&&lv_obj_has_flag(payg_panels[0],LV_OBJ_FLAG_HIDDEN));
++    assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"42.5%"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[0][1]),"100%"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[1][0]),"0%"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[1][1]),"停用"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[2][0]),"--"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[2][1]),"数量 4"));
++    assert(!strcmp(lv_label_get_text(google_quota_resets[0][0]),"重置: 2026-12-11 07:20 UTC"));
++    assert(!strcmp(lv_label_get_text(google_quota_resets[0][1]),"重置: 2026-12-15 21:00 UTC"));
++    capture("google-quota-zh");
++    locale_test_select(1);
++    assert(ui_locale_english()&&selected_quota==GOOGLE_QUOTA_INDEX&&lv_dropdown_get_selected(quota_picker)==GOOGLE_QUOTA_INDEX);
++    assert(lv_dropdown_get_option_count(quota_picker)==12);
++    assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"42.5%"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[1][1]),"Disabled"));
++    assert(strstr(lv_label_get_text(google_quota_scope),"separate from Gemini API-key project"));
++    capture("google-quota-en");
++    // No bridge link: keep cached observations, explicitly mark stale.
++    offline_since=1;quota_countdown(0);
++    assert(strstr(lv_label_get_text(google_quota_status),ui_locale_text(648)));
++    offline_since=-1;quota_countdown(0);
++    cJSON *q=google_quota_data();cJSON *win=google_quota_window(google_quota_group(q,0),18000);
++    // Two non-null measurements contradict the wire contract; never choose
++    // one of them or render both. Independently valid reset stays known.
++    cJSON_ReplaceItemInObject(win,"remainingCount",cJSON_CreateNumber(16));render_quota();
++    assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"--"));
++    assert(!strcmp(lv_label_get_text(google_quota_resets[0][0]),"Reset: 2026-12-11 07:20 UTC"));
++    cJSON_ReplaceItemInObject(win,"remainingCount",cJSON_CreateString("invalid"));render_quota();
++    assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"--"));
++    cJSON_ReplaceItemInObject(win,"remainingCount",cJSON_CreateNull());
++    cJSON *count_win=google_quota_window(google_quota_group(q,2),604800);
++    cJSON_ReplaceItemInObject(count_win,"remainingCount",cJSON_CreateNumber(9007199254740991.0));render_quota();
++    lv_obj_update_layout(lv_screen_active());lv_area_t value_area,reset_area;
++    lv_obj_get_coords(google_quota_values[2][1],&value_area);lv_obj_get_coords(google_quota_resets[2][1],&reset_area);
++    assert(value_area.y2<reset_area.y1);
++    cJSON_ReplaceItemInObject(count_win,"remainingCount",cJSON_CreateNumber(4));
++    cJSON_ReplaceItemInObject(q,"status",cJSON_CreateString("unavailable"));
++    render_quota();assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"--"));
++    cJSON_ReplaceItemInObject(q,"stale",cJSON_CreateTrue());render_quota();
++    assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"42.5%"));
++    assert(strstr(lv_label_get_text(google_quota_status),"Sign-in or quota unavailable"));
++    capture("google-quota-stale-en");
++    cJSON_ReplaceItemInObject(q,"stale",cJSON_CreateFalse());
++    const char *states[]={"not_installed","unsupported_version","unsupported_format","unavailable"};
++    const char *messages[]={"CLI not installed","Unsupported CLI version","Unsupported quota format","Sign-in or quota unavailable"};
++    for(int i=0;i<4;i++) {
++        cJSON_ReplaceItemInObject(q,"status",cJSON_CreateString(states[i]));render_quota();
++        assert(!strcmp(lv_label_get_text(google_quota_status),messages[i]));
++        assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"--"));
++    }
++    capture("google-quota-unavailable-en");
++    locale_test_select(0);capture("google-quota-unavailable-zh");
++    cJSON_DeleteItemFromObject(item(shown,"quotas"),"antigravity");render_quota();
++    assert(!strcmp(lv_label_get_text(google_quota_status),"等待桥接额度数据"));
++    capture("google-quota-legacy-zh");
++    // Malformed window, group duplicates, non-UTC/invalid date, bool number,
++    // out-of-range quantity and unsupported source must remain unknown.
++    cJSON_AddItemToObject(item(shown,"quotas"),"antigravity",cJSON_Parse("{\"source\":\"agy_usage\",\"status\":\"ok\",\"groups\":[{\"id\":\"gemini\",\"windows\":[{\"durationSeconds\":18000,\"remainingPercent\":-1},{\"durationSeconds\":604800,\"remainingCount\":true,\"remainingPercent\":101,\"resetAt\":\"2026-02-30T25:00:00Z\"}]},{\"id\":\"claude_gpt\",\"windows\":[{\"durationSeconds\":18000,\"remainingPercent\":10}]},{\"id\":\"claude_gpt\",\"windows\":[{\"durationSeconds\":604800,\"remainingPercent\":35}]}]}"));
++    render_quota();assert(!strcmp(lv_label_get_text(google_quota_values[0][0]),"--"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[0][1]),"--"));
++    assert(!strcmp(lv_label_get_text(google_quota_values[1][0]),"--"));
++    assert(!strcmp(lv_label_get_text(google_quota_resets[0][1]),"重置: --"));
++    char date[24];assert(!google_quota_utc_reset("2026-01-01T00:00:00+08:00",date));
++    assert(!google_quota_utc_reset("2026-02-29T10:01:00Z",date));
++    assert(google_quota_utc_reset("2024-02-29T10:01:00Z",date));
++    assert(!google_quota_utc_reset("2026-12-11T10:00:00Zprivate",date));
++    cJSON_ReplaceItemInObject(google_quota_data(),"status",cJSON_CreateString("unrecognized"));
++    cJSON_AddBoolToObject(google_quota_data(),"stale",true);
++    assert(!google_quota_group(google_quota_data(),0));
++    cJSON_ReplaceItemInObject(google_quota_data(),"source",cJSON_CreateString("gemini_api"));render_quota();
++    assert(!strcmp(lv_label_get_text(google_quota_status),"数据格式不兼容"));
++    selected_quota=1;lv_dropdown_set_selected(quota_picker,1);render_quota();
++    assert(lv_obj_has_flag(google_quota_panel,LV_OBJ_FLAG_HIDDEN)&&!lv_obj_has_flag(quota_panels[0],LV_OBJ_FLAG_HIDDEN));
++    assert(!strcmp(lv_label_get_text(quota_values[1]),"75%"));
++    selected_quota=0;lv_dropdown_set_selected(quota_picker,0);render_quota();
++    assert(!strcmp(lv_label_get_text(quota_values[0]),"25.0%"));
++    for(int i=2;i<GOOGLE_QUOTA_INDEX;i++) {
++        lv_dropdown_set_selected(quota_picker,i);lv_obj_send_event(quota_picker,LV_EVENT_VALUE_CHANGED,NULL);
++        assert(selected_quota==i&&lv_obj_has_flag(google_quota_panel,LV_OBJ_FLAG_HIDDEN));
++        if(i==5){assert(!lv_obj_has_flag(payg_panels[0],LV_OBJ_FLAG_HIDDEN)&&!strcmp(lv_label_get_text(payg_values[0]),"71.57"));}
++        else {char expected[16];snprintf(expected,sizeof(expected),"%d.0%%",10+i);assert(!lv_obj_has_flag(quota_panels[0],LV_OBJ_FLAG_HIDDEN)&&!strcmp(lv_label_get_text(quota_values[0]),expected));}
++    }
++    cJSON_Delete(shown);shown=saved;
++    puts("TAB5_GOOGLE_QUOTA_OK bilingual, group/window identity, exclusive remaining percent OR count/reset, missing/disabled/malformed/cached, all 11 existing provider indices unchanged");
++}

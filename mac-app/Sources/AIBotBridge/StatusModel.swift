@@ -121,6 +121,7 @@ struct ProviderQuotaSnapshot: Codable, Equatable {
 struct QuotaSnapshot: Codable, Equatable {
     let claude: ProviderQuotaSnapshot?
     let codex: ProviderQuotaSnapshot?
+    var antigravity: AntigravityQuotaSnapshot? = nil
 }
 
 // Account observations from official read-only endpoints or authorized consoles.

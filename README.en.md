@@ -73,6 +73,8 @@ https://github.com/user-attachments/assets/37675bb2-ba13-4d87-bf98-5132362f7dc2
 
 See [model account setup and verification](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts) for details on each Chinese AI service.
 
+> **Development candidate (unreleased):** Google / Antigravity subscription quotas and CLI/ACP session metadata are undergoing offline validation. Existing App/IDE conversations are not accessible through this integration; Gemini API key project limits remain separate. [Sources, scope and acceptance](docs/development/GOOGLE-QUOTA-SOURCE.md).
+
 Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a daily display on Tab5 and full-screen viewing on the computer.
 
 <table>

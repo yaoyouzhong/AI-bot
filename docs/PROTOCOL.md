@@ -139,6 +139,59 @@ is a Windows host feature. Conversation text is not transmitted.
 
 ## Compatibility
 
+### Unreleased Google / Antigravity subscription observation
+
+`quotas.antigravity` is optional and independent of `quotas.claude`,
+`quotas.codex` and `domesticQuotas`. Its sole source in this candidate is an
+explicitly enabled, locally installed Antigravity CLI v1.5.22+ read-only
+`agy usage --json` call. It is not a model invocation, an AI credits balance,
+or a Gemini API-key/Google Cloud project quota. The latter is not fetched.
+
+```json
+{"source":"agy_usage","status":"ok","updatedAt":"2032-01-06T13:00:00Z","stale":false,"groups":[{"id":"gemini","name":"Gemini Models","windows":[{"durationSeconds":18000,"remainingPercent":37.5,"resetAt":"2032-01-06T14:09:00Z","disabled":false},{"durationSeconds":604800,"remainingPercent":0}]}]}
+```
+
+This is a synthetic normalized wire object, **not** the vendor's stdout schema.
+`status` is `ok`, `not_installed`, `unsupported_version`, `unavailable` or
+`unsupported_format`; unavailable includes unclassified authentication,
+API-key mode and command failures, not a prediction of login status. Absent
+observation (including disabled opt-in, older bridge and unavailable source)
+means unknown; on supported transient failures the host may retain its last
+successful in-memory observation with `stale:true`, original `updatedAt`, and
+the new failure status. No persistence of Google account data/identifiers.
+Three known group IDs are allowlisted: `gemini`, `claude_gpt`, `gemini_argon`;
+the last group currently supports a weekly window only. Unknown IDs are
+ignored, not merged into known groups. Durations are exactly 18000 or 604800
+seconds. Values are **remaining**, not used percentages: `remainingPercent`
+0–100 or `remainingCount` ≥0 (no denominator). A window must not contain both;
+null/omitted values remain unknown, disabled overrides observations. Explicit
+zero percentage is valid, but count zero from CLI versions before 1.5.28 is
+ambiguous per the provider's release notes and remains unknown. `resetAt`
+is optional ISO 8601 UTC. The wire never contains CLI stdout, account IDs,
+tokens, credentials, session data or arbitrary upstream model labels.
+
+Both bridges project the same additive value into existing authenticated
+ESP8266 USB/LAN and TAB5 status traffic. USB may omit nulls or group `name`
+(receivers use the allowlisted `id`), and unrendered legacy metadata only
+when needed to remain below the existing 6144-byte line limit. All rendered
+older quota values and stock rows are retained; TAB5 retains the existing
+11 `quotaDetails` indices, with Google read from the optional separate field.
+No change to protocol version, pairing, encryption, baud rate or transport
+policy. `antigravity` is an opt-in ESP8266 display/cycle mode, not a default
+cycle member. TAB5 uses the existing quota picker. Older hosts without the
+field render unknown; old firmware will need the corresponding new source
+to offer the page. No Antigravity session operations are added to any wire.
+
+中文：`quotas.antigravity` 表示 Antigravity CLI 订阅模型组**剩余**额度，
+与 Claude/Codex、国内模型及 Gemini API Key 项目限额完全独立。默认关闭，
+主动启用后通过官方命令采样。未知、未安装、版本过低、不可用或未知格式均不
+推算 0/100；失败保留最近成功值时显式标注缓存，保留原采样时间。最多三个已知
+模型组，5 小时或每周窗口，百分比与绝对数量互斥，停用不显示可用数值。旧 CLI 的
+歧义计数零为未知。USB 必要时删除空字段/不显示的元数据和组名（以 ID 映射），
+不得丢失原有页面实际渲染值。小屏手动/自选轮播 `antigravity`，大屏额度下拉新增
+末项，原选择与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
+ACP 请求，不提供远程 Antigravity 会话控制。
+
 Domestic providers add optional `planPercent` (used percentage of the whole plan)
 and `planResetsAt` (ISO 8601 timestamp). These are independent of `primaryPercent`
 (5H) and `weeklyPercent` (WK). The legacy-cache adapter must not fill WK from PLAN.

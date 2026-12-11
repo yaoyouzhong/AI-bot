@@ -30,6 +30,7 @@ internal static class DeviceCenterMenu
             menu.Items.Add(group);
         }
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(EntryKey("antigravity.session.title","antigravity-session",()=>common("antigravity-session")));
         menu.Items.Add(EntryKey("common.quit","exit",()=>common("exit")));
         return menu;
     }

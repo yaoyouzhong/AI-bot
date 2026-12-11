@@ -21,7 +21,13 @@ internal static class Tab5StatusRecovery
         foreach(string field in new[]{"weather","stocks","music"})
             if(kept[field] is JsonObject value)value["stale"]=true;
         if(kept["quotas"] is JsonObject quotas)
+        {
+            // Google quota is opt-in. A current host omission (disabled or
+            // unavailable capability) must not revive the previous observation
+            // even if the current quota section cannot fit the recovery frame.
+            if((data["quotas"] as JsonObject)?["antigravity"] is not JsonObject) quotas.Remove("antigravity");
             foreach(var quota in quotas)if(quota.Value is JsonObject value)value["stale"]=true;
+        }
         if(kept["quotaDetails"] is JsonArray details)
             foreach(var detail in details)if(detail is JsonObject value)value["stale"]=true;
         kept["resource"]=null;kept["ota"]=null;kept["connectionHealth"]=null;

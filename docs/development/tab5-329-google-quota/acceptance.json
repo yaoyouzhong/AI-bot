@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "status": "cloud_offline_pass_native_pending",
+  "mainBaseSha": "f205ffc02219d6159dbc49805b0e0d6b249e7034",
+  "source": {
+    "basis": {
+      "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-source.zip",
+      "sha256": "0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3",
+      "inventorySha256": "50c147899e6b2529288a8c17fa8bd88734a8129322a3e0da0b9e37f18a75986e",
+      "firmwareBuildCommit": "94806d46d81451b42e24813bbb221be94caf10a0",
+      "membersVerified": 1159
+    },
+    "overlay": {
+      "path": "google-quota.patch",
+      "sha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
+      "applyWorkingDirectory": "archive/source",
+      "files": [
+        {
+          "path": "firmware/main/ui.c",
+          "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
+          "afterSha256": "d8951bda7944a04d9c34d50c276a1dc5cdc124f74ae902894baf0c468b6bd80d"
+        },
+        {
+          "path": "firmware/main/ui_dashboard.h",
+          "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
+          "afterSha256": "86a1716e2e27a3316205ff85441aca2a8c333abab145768eb9c3d2793d11fd49"
+        },
+        {
+          "path": "firmware/main/ui_google_quota.h",
+          "beforeSha256": null,
+          "afterSha256": "747984887727db3d70219078dc1e07d67b2de6d7e2acc4f819dfd834b10a7a7f"
+        },
+        {
+          "path": "tests/ui-preview/preview.c",
+          "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
+          "afterSha256": "6190156d76df5975c2387e6e30dafd4a5489662ad5ee01d8afae06b0c6728429"
+        },
+        {
+          "path": "tests/ui-preview/google_quota_test.h",
+          "beforeSha256": null,
+          "afterSha256": "fb86b1202d65d39d3b163ada53fefdeba68beb459646e07a93c191ed6fbb65d3"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "status": "passed",
+    "baselineMembers": 1159,
+    "postimagesVerified": 1161
+  },
+  "firmware": {
+    "status": "passed",
+    "buildKind": "ESP-IDF Linux cross-build; local offline development sample; not a release or installation",
+    "unchangedPublicVersion": "0.2.329-ui",
+    "unchangedInternalBaselineRevision": "R3",
+    "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+    "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+    "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
+    "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
+    "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
+    "applicationSha256": "097b039a4cb784acaf8b31782c7843d789cdae78872ff98eef387895a3b0c7cc",
+    "elfSha256": "5c188e10bf3e1e80c67ff6bd77c59ebeec9bab09f2c0d031efd2ddd03e7446df",
+    "publishedBaselineBytes": 6794384,
+    "applicationBytes": 6799952,
+    "deltaBytes": 5568,
+    "otaSlotBytes": 7208960,
+    "freeBytes": 409008,
+    "minimumFreeBytes": 65536,
+    "capacityPass": true,
+    "cameraSramLow": "0x4ff2b050",
+    "cameraSramHigh": "0x4ff59730",
+    "cameraSramPass": true,
+    "galleryStackPass": true,
+    "drawBackendPass": true,
+    "flashSafeElfPass": true
+  },
+  "tests": [
+    {
+      "name": "TAB5_GOOGLE_QUOTA_ONLY",
+      "status": "passed",
+      "entry": "existing actual firmware LVGL UI via tests/ui-preview/preview.c",
+      "coverage": "12 picker entries with original 11 providers; exclusive remaining percentage OR count, both non-null valid or malformed rejected as unknown, explicit 0/100, independently valid UTC reset, disabled, missing, malformed, duplicate, stale, offline, localized selection/text, legacy host"
+    },
+    {
+      "name": "TAB5_LANGUAGE_ONLY",
+      "status": "passed",
+      "coverage": "206 language switches, existing bindings, preferences and user draft preservation",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "15a0c345b4c996af2fcfac16af2b03926b3568fbf6f9449be82c8636d710c172"
+    },
+    {
+      "name": "TAB5_CLOUD_ACTIVITY_ONLY",
+      "status": "passed",
+      "coverage": "existing Codex cloud status/read-only progress/local priority",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "15a0c345b4c996af2fcfac16af2b03926b3568fbf6f9449be82c8636d710c172"
+    },
+    {
+      "name": "full inherited preview",
+      "status": "baseline_blocked",
+      "detail": "candidate and exact published 329-R3 baseline both abort at same home_term == 秋分 assertion after weather scenarios; not treated as a pass",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "15a0c345b4c996af2fcfac16af2b03926b3568fbf6f9449be82c8636d710c172"
+    }
+  ],
+  "visualInspection": {
+    "status": "passed",
+    "resolution": "1280x720",
+    "screens": [
+      "google-quota-zh",
+      "google-quota-en",
+      "google-quota-stale-en",
+      "google-quota-unavailable-zh",
+      "google-quota-unavailable-en",
+      "google-quota-legacy-zh"
+    ]
+  },
+  "nativeWindows": "pending",
+  "nativeMac": "pending",
+  "physicalTab5": "pending",
+  "realGoogleAccount": "pending",
+  "deploymentAuthorized": false,
+  "publishAuthorized": false,
+  "evidenceRoot": "/workspace/scratch/google-tab5",
+  "artifacts": [
+    {
+      "path": "google-quota-preview.log",
+      "sha256": "09f0c9b4683bf1da819ea418ed092a7f4f8ddd367f35932f5fe1c2390bb41eb4",
+      "bytes": 358
+    },
+    {
+      "path": "final-language.log",
+      "sha256": "79476207cd8958e5a96772df5f7d703179f72a724afad1458f16e1585e41538c",
+      "bytes": 1109
+    },
+    {
+      "path": "final-cloud.log",
+      "sha256": "db0012ad3fe7a264caaddbeb4fa66a0a2cfcc79161a76e0aa28080382a7f3370",
+      "bytes": 307
+    },
+    {
+      "path": "full-regression.log",
+      "sha256": "ba5cb81b644ae2abff21a4f2ad45b125035cd4561f5148029ba6a2a0033a92a2",
+      "bytes": 4665
+    },
+    {
+      "path": "baseline-full-regression.log",
+      "sha256": "e43f587f6992e3a5c07ad65eedd601d4d056f212832778466141738d42515aa8",
+      "bytes": 4671
+    },
+    {
+      "path": "firmware-exclusive-rebuild.log",
+      "sha256": "35e77539a324111aa50b7fe5ec9f2bb83a548628bb2245ca121b77d590cb0a4f",
+      "bytes": 19161
+    },
+    {
+      "path": "replay-final.json",
+      "sha256": "1951cbc9ece3ac0a77a5109b76f5c095ee336977fc0810cfed8a444432819da8",
+      "bytes": 257
+    },
+    {
+      "path": "candidate/firmware/build-linux/display-flash-safe.json",
+      "sha256": "d3a617f5a866e7f6c73f0e2343c2cda8944f9de9205a99b2f6fd510c801d1cb1",
+      "bytes": 2711
+    },
+    {
+      "path": "rendered/google-quota-en.png",
+      "sha256": "fdfc3a53f19da943c0e731b17d75d4fe871f1c00cf65a6fb10c495e93c1282c2",
+      "bytes": 60845
+    },
+    {
+      "path": "rendered/google-quota-legacy-zh.png",
+      "sha256": "687566c192b7fd3d6a75a438e75261a71ca8bf4c07e7abea0ac89b75bcbed84c",
+      "bytes": 52209
+    },
+    {
+      "path": "rendered/google-quota-stale-en.png",
+      "sha256": "242fd2bf411b390379bcd5651a51eaf5e93d504ef222c64545ff17108d498350",
+      "bytes": 61911
+    },
+    {
+      "path": "rendered/google-quota-unavailable-en.png",
+      "sha256": "7853feefd3cd493002d1acb7a303adac8dfa43e57e056c088855022fce778526",
+      "bytes": 49392
+    },
+    {
+      "path": "rendered/google-quota-unavailable-zh.png",
+      "sha256": "fbe6095d67d2cb8c6ccc972aba37aea6ca7293180ea3ef60563aa41f6ca27179",
+      "bytes": 52141
+    },
+    {
+      "path": "rendered/google-quota-zh.png",
+      "sha256": "ca11249cff005557a3284b5805b0bcac416c35136d507e0dff3737cf5bc354c1",
+      "bytes": 60037
+    }
+  ],
+  "integrationCorrection": "Host and ESP8266 normalize a remaining percentage OR count, so TAB5 rejects contradictory non-null measurements and never combines them. Only the affected Google preview, firmware build, gates and overlay replay were rerun. Other passing regressions and baseline-blocked full run are previous unaffected evidence."
+}

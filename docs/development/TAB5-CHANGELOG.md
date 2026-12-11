@@ -2,6 +2,10 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## Unreleased — Google quota candidate
+
+- Model quota detail picker adds a bilingual Antigravity subscription group view. API-key project quota is separate; existing provider indices/overview choices unchanged. Native hardware acceptance pending.
+
 ## 0.2.329-ui - 2026-12-10
 
 - Losslessly optimize built-in font data, companion animation frames and notification audio, increasing free OTA image space while preserving the existing partitions and update mechanism.

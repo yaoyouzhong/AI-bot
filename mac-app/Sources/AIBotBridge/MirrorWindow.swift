@@ -12,7 +12,7 @@ struct MacDisplayPolicy: Codable {
         if result.completionActive, epoch >= result.completionAt, epoch - result.completionAt >= 12 { result.completionActive = false }
         return result
     }
-    static let pageLabels = [("claude","Claude"),("codex","Codex"),("dual","Claude + Codex 额度"),("domestic_alibaba","阿里云"),("domestic_kimi","Kimi"),("domestic_minimax","MiniMax"),("domestic_deepseek","DeepSeek"),("domestic_zhipu","智谱 GLM"),("domestic_stepfun","阶跃星辰余额"),("domestic_baidu","千帆模型资源包"),("domestic_xiaomi","小米 MiMo"),("system","系统监控"),("music","音乐播放"),("stocks","股票行情"),("weather","天气时钟"),("pet","桌宠")]
+    static let pageLabels = [("claude","Claude"),("codex","Codex"),("dual","Claude + Codex 额度"),("antigravity","Google 额度"),("domestic_alibaba","阿里云"),("domestic_kimi","Kimi"),("domestic_minimax","MiniMax"),("domestic_deepseek","DeepSeek"),("domestic_zhipu","智谱 GLM"),("domestic_stepfun","阶跃星辰余额"),("domestic_baidu","千帆模型资源包"),("domestic_xiaomi","小米 MiMo"),("system","系统监控"),("music","音乐播放"),("stocks","股票行情"),("weather","天气时钟"),("pet","桌宠")]
     static let modes = pageLabels.map(\.0)
     static func restoreCycleDefault(defaults: UserDefaults = .standard) {
         defaults.set("auto", forKey:"display_mode")
@@ -67,6 +67,47 @@ final class MacMirrorView:NSView {
                 centered(weeklyOnly ? "Weekly \(percent(q?.weeklyPercent))":"5h \(percent(q?.primaryPercent))",NSRect(x:0,y:188,width:240,height:18),.monospacedSystemFont(ofSize:13,weight:.semibold),.white)
                 if !weeklyOnly {centered("Weekly \(percent(q?.weeklyPercent))",NSRect(x:0,y:206,width:240,height:18),.monospacedSystemFont(ofSize:13,weight:.semibold),.white)}
             }
+        case "antigravity":
+            let english = deviceLanguage?()=="en"
+            func L(_ zh:String,_ en:String)->String { english ? en : zh }
+            let quota = s.quotas?.antigravity
+            text("Google / Antigravity",12,8,216,27,17,.cyan)
+            text(L("订阅额度 · 剩余","Subscription · remaining"),12,36,216,20,12,.lightGray)
+            let names = ["gemini":"Gemini", "claude_gpt":"Claude / GPT", "gemini_argon":"Gemini Argon"]
+            func remaining(_ window:AntigravityQuotaWindow?)->String {
+                if window?.disabled == true { return L("禁用","Disabled") }
+                if let p=window?.remainingPercent, p.isFinite, (0...100).contains(p) { return p>0 && p<0.1 ? "<0.1%" : String(format:"%.1f%%",p) }
+                if let c=window?.remainingCount, c.isFinite, c>=0 { return String(format:"%.5g",c)+L(" 次"," #") }
+                return "--"
+            }
+            func resetAt(_ window:AntigravityQuotaWindow?)->String {
+                guard window?.disabled != true, let at=window?.resetAt else { return "--" }
+                if at<=s.capturedAt { return L("已到重置时间","Reset due") }
+                let minutes=Int(ceil(at.timeIntervalSince(s.capturedAt)/60))
+                return minutes>=1440 ? "\(minutes/1440)d \(minutes%1440/60)h" : minutes>=60 ? "\(minutes/60)h \(minutes%60)m" : "\(minutes)m"
+            }
+            var y:CGFloat=60
+            for group in (quota?.groups ?? []).filter({names[$0.id] != nil}).prefix(3) {
+                text(names[group.id]!,12,y,216,18,13,.cyan)
+                let five=group.windows.first {$0.durationSeconds==18000}, week=group.windows.first {$0.durationSeconds==604800}
+                text("5H  "+remaining(five),12,y+18,108,19,12,.white)
+                text("WK  "+remaining(week),122,y+18,106,19,12,.white)
+                text(resetAt(five),12,y+36,106,14,10,.gray)
+                text(resetAt(week),122,y+36,106,14,10,.gray)
+                y+=51
+            }
+            if y==60 {text(L("尚无订阅额度数据","No subscription quota data"),12,104,216,24,13,.gray)}
+            var state:String
+            switch quota?.status {
+            case "ok":state=L("已获取","Available")
+            case "not_installed":state=L("未检测到 CLI","CLI not found")
+            case "unsupported_version":state=L("需要 CLI 1.5.22+","CLI 1.5.22+ required")
+            case "unsupported_format":state=L("未知响应格式","Unknown response format")
+            case "unavailable":state=L("未登录或暂不可用","Sign-in / unavailable")
+            default:state=L("未获取","Not acquired")
+            }
+            if let q=quota, q.stale, !q.groups.isEmpty { state=L("缓存 · ","Cached · ")+state }
+            text(state,12,218,216,19,11,quota?.stale == true ? .orange:.gray)
         case "weather":
             guard let w=s.weather else {let english=deviceLanguage?()=="en";if english { let value="Set weather city in tray";MacDeviceAscii.text(value,(240-MacDeviceAscii.width(value,2))/2,102,2) } else { text("等待天气数据",20,100,210,35,18,.gray) };return}
             text(w.city,14,1,122,26,18,.white);text(w.condition,184,9,54,32,14,.orange)
@@ -218,13 +259,13 @@ final class MacMirrorWindow:NSObject,NSPopoverDelegate {
     private var slider:NSSlider!
     private let valueLabel=NSTextField(labelWithString:"100%")
     private let statusLabel=MacBridgeSettingsStyle.note(UiText.text("mirror.usb_hint"))
-    private let modes=["auto","claude","codex","system","music","stocks"]
+    private let modes=["auto","claude","codex","system","music","stocks","antigravity"]
     private var lastSent=Date.distantPast
     init(anchor:NSStatusBarButton,capture:@escaping()->MacStatusSnapshot,resources:@escaping()->[MacResourcePayload],select:@escaping(String)->Void,brightness:@escaping(Int)->Bool,deviceLanguage:(()->String?)?=nil) {
         self.anchor=anchor;self.capture=capture;changeMode=select;changeBrightness=brightness
         super.init()
-        let modeKeys=["mirror.auto_short",nil,nil,"mirror.network_short","mirror.music_short","mirror.stocks_short"] as [String?]
-        let fixedLabels=["","Claude","Codex","","",""]
+        let modeKeys=["mirror.auto_short",nil,nil,"mirror.network_short","mirror.music_short","mirror.stocks_short",nil] as [String?]
+        let fixedLabels=["","Claude","Codex","","","","Google"]
         let font=NSFont.systemFont(ofSize:NSFont.smallSystemFontSize)
         let segmentWidths=modeKeys.enumerated().map { index,key in
             let labels=key.map { key in ["zh-CN","en"].map { UiText.get(key,language:$0) } } ?? [fixedLabels[index]]
@@ -234,7 +275,7 @@ final class MacMirrorWindow:NSObject,NSPopoverDelegate {
         let content=NSViewController();content.view=NSView(frame:NSRect(x:0,y:0,width:width,height:424))
         scene.frame=NSRect(x:(width-288)/2,y:122,width:288,height:288);scene.capture=capture;scene.resources=resources;scene.deviceLanguage=deviceLanguage
         content.view.addSubview(scene)
-        controls=NSSegmentedControl(labels:[UiText.get("mirror.auto_short"),"Claude","Codex",UiText.get("mirror.network_short"),UiText.get("mirror.music_short"),UiText.get("mirror.stocks_short")],trackingMode:.selectOne,target:self,action:#selector(modeChanged))
+        controls=NSSegmentedControl(labels:[UiText.get("mirror.auto_short"),"Claude","Codex",UiText.get("mirror.network_short"),UiText.get("mirror.music_short"),UiText.get("mirror.stocks_short"),"Google"],trackingMode:.selectOne,target:self,action:#selector(modeChanged))
         controls.font=font
         for (index,width) in segmentWidths.enumerated() { controls.setWidth(width,forSegment:index) }
         UiText.bind(controls,slot:"options") { target in for (index,key) in [(0,"mirror.auto_short"),(3,"mirror.network_short"),(4,"mirror.music_short"),(5,"mirror.stocks_short")] { target.setLabel(UiText.get(key),forSegment:index) } }

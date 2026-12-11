@@ -5098,6 +5098,10 @@
       "zh-CN": "Windows Hello PIN",
       "en": "Windows Hello PIN"
     },
+    "display.mode.antigravity": {
+      "zh-CN": "Google 额度",
+      "en": "Google quotas"
+    },
     "display.mode.claude": {
       "zh-CN": "Claude",
       "en": "Claude"
@@ -9633,6 +9637,214 @@
     "service_status.healthy_short": {
       "zh-CN": "通信正常",
       "en": "Connection healthy"
+    },
+    "antigravity.session.title": {
+      "zh-CN": "Antigravity 会话…",
+      "en": "Antigravity session…"
+    },
+    "antigravity.session.scope": {
+      "zh-CN": "仅新建本机 CLI/ACP 会话并显示连接状态。不接入已有 App/IDE 会话，不读取历史、不发送消息或执行动作。请在官方客户端手动交互。",
+      "en": "Create a new local CLI/ACP session and check connectivity only. Existing App/IDE sessions, history, sending and actions are not supported. Interact manually in the official client."
+    },
+    "antigravity.session.executable": {
+      "zh-CN": "已安装的官方 Antigravity CLI（agy）",
+      "en": "Installed official Antigravity CLI (agy)"
+    },
+    "antigravity.session.workspace": {
+      "zh-CN": "本机工作目录（用户选择）",
+      "en": "Local workspace (user-selected)"
+    },
+    "antigravity.session.browse": {
+      "zh-CN": "选择…",
+      "en": "Browse…"
+    },
+    "antigravity.session.start": {
+      "zh-CN": "新建 ACP 会话",
+      "en": "Create ACP session"
+    },
+    "antigravity.session.disconnect": {
+      "zh-CN": "断开连接",
+      "en": "Disconnect"
+    },
+    "antigravity.session.draft_help": {
+      "zh-CN": "本机临时草稿（最多 2000 UTF-8 字节，不与任何会话绑定；复制后请自行在官方客户端粘贴和提交）。",
+      "en": "Local temporary draft (up to 2,000 UTF-8 bytes, not bound to a session). After copying, paste and submit manually in the official client."
+    },
+    "antigravity.session.copy": {
+      "zh-CN": "确认并复制草稿…",
+      "en": "Confirm and copy draft…"
+    },
+    "antigravity.session.confirm": {
+      "zh-CN": "确认",
+      "en": "Confirm"
+    },
+    "antigravity.session.connect_confirm": {
+      "zh-CN": "启动选中的官方 CLI，使用该 CLI 自身的登录状态与本地配置，新建一个 ACP 会话。AI-bot 不发送提示词、不读取历史、不修改授权设置。确认继续？",
+      "en": "Start the selected official CLI using its own sign-in and local settings, and create a new ACP session. AI-bot will not send prompts, read history or change permissions. Continue?"
+    },
+    "antigravity.session.copy_confirm": {
+      "zh-CN": "确定把这段草稿复制到本机系统剪贴板？内容不会由 AI-bot 自动粘贴或发送；系统剪贴板同步设置仍然生效。",
+      "en": "Copy this draft to the system clipboard? AI-bot will not paste or send it; system clipboard sync settings still apply."
+    },
+    "antigravity.session.copy_failed": {
+      "zh-CN": "剪贴板不可用，未确认复制。",
+      "en": "Clipboard unavailable; copy was not confirmed."
+    },
+    "antigravity.session.discard_confirm": {
+      "zh-CN": "关闭会断开本次连接并丢弃临时草稿。确认关闭？",
+      "en": "Closing disconnects this session and discards the temporary draft. Close?"
+    },
+    "antigravity.session.state.idle": {
+      "zh-CN": "未连接",
+      "en": "Not connected"
+    },
+    "antigravity.session.state.connecting": {
+      "zh-CN": "正在协商 ACP…",
+      "en": "Negotiating ACP…"
+    },
+    "antigravity.session.state.connected": {
+      "zh-CN": "新会话已连接（未发送）",
+      "en": "New session connected (no prompt)"
+    },
+    "antigravity.session.state.missingexecutable": {
+      "zh-CN": "未找到 CLI",
+      "en": "CLI not found"
+    },
+    "antigravity.session.state.missingworkspace": {
+      "zh-CN": "工作目录不可用",
+      "en": "Workspace unavailable"
+    },
+    "antigravity.session.state.loginrequired": {
+      "zh-CN": "请先在官方 CLI 登录",
+      "en": "Sign in to the official CLI first"
+    },
+    "antigravity.session.state.incompatible": {
+      "zh-CN": "ACP 版本或接口不兼容",
+      "en": "Incompatible ACP interface"
+    },
+    "antigravity.session.state.unavailable": {
+      "zh-CN": "连接失败或超时",
+      "en": "Connection failed or timed out"
+    },
+    "antigravity.session.state.disconnected": {
+      "zh-CN": "已断开",
+      "en": "Disconnected"
+    },
+    "antigravity_quota.title": {
+      "zh-CN": "Google / Antigravity 额度",
+      "en": "Google / Antigravity quota"
+    },
+    "antigravity_quota.card_note": {
+      "zh-CN": "查看本机 CLI 订阅额度",
+      "en": "View local CLI subscription quota"
+    },
+    "antigravity_quota.scope": {
+      "zh-CN": "订阅额度来自本机 Antigravity CLI（1.5.22+），按模型组共享，不代表 Gemini API 项目余额。",
+      "en": "Subscription quota from the local Antigravity CLI (1.5.22+), shared by model group; not Gemini API project balance."
+    },
+    "antigravity_quota.enable": {
+      "zh-CN": "启用本机 CLI 只读额度采集（每 5 分钟）",
+      "en": "Enable local read-only CLI quota polling (every 5 minutes)"
+    },
+    "antigravity_quota.group_window": {
+      "zh-CN": "模型组 / 周期",
+      "en": "Model group / window"
+    },
+    "antigravity_quota.remaining": {
+      "zh-CN": "剩余",
+      "en": "Remaining"
+    },
+    "antigravity_quota.reset": {
+      "zh-CN": "重置（本地时间）",
+      "en": "Reset (local time)"
+    },
+    "antigravity_quota.api_note": {
+      "zh-CN": "Gemini API Key 属独立项目口径。项目用量 / 额度请前往 Google AI Studio；这里不显示推算余额。",
+      "en": "Gemini API keys use separate project quotas. View project usage / limits in Google AI Studio; no estimated balance is displayed here."
+    },
+    "antigravity_quota.refresh": {
+      "zh-CN": "刷新额度",
+      "en": "Refresh quota"
+    },
+    "antigravity_quota.studio": {
+      "zh-CN": "打开 AI Studio 限额页面",
+      "en": "Open AI Studio rate limits"
+    },
+    "antigravity_quota.save_failed": {
+      "zh-CN": "无法保存额度采集设置。",
+      "en": "Could not save quota polling settings."
+    },
+    "antigravity_quota.waiting": {
+      "zh-CN": "等待第一次额度采集。",
+      "en": "Waiting for the first quota sample."
+    },
+    "antigravity_quota.refreshing": {
+      "zh-CN": "正在读取 CLI 额度…",
+      "en": "Reading CLI quota…"
+    },
+    "antigravity_quota.off": {
+      "zh-CN": "未启用：不会运行 Antigravity CLI。",
+      "en": "Disabled: Antigravity CLI will not run."
+    },
+    "antigravity_quota.ok": {
+      "zh-CN": "数据来自本机 CLI 订阅模型组。",
+      "en": "Quota reported by local CLI subscription model groups."
+    },
+    "antigravity_quota.not_installed": {
+      "zh-CN": "未找到 Antigravity CLI。",
+      "en": "Antigravity CLI was not found."
+    },
+    "antigravity_quota.unsupported_version": {
+      "zh-CN": "不支持的 CLI 版本（需要 1.5.22+）。",
+      "en": "Unsupported CLI version (requires 1.5.22+)."
+    },
+    "antigravity_quota.unavailable": {
+      "zh-CN": "额度无法读取：请在 CLI 确认登录／网络，API Key 登录不提供订阅额度。",
+      "en": "Quota unavailable: check CLI sign-in / network; API-key sign-in has no subscription quota."
+    },
+    "antigravity_quota.unsupported_format": {
+      "zh-CN": "未识别 CLI 额度响应；不推算剩余额度。",
+      "en": "Unrecognized CLI quota response; remaining quota is not estimated."
+    },
+    "antigravity_quota.cached_at": {
+      "zh-CN": "旧缓存 {0}",
+      "en": "Cached {0}"
+    },
+    "antigravity_quota.updated_at": {
+      "zh-CN": "更新于 {0}",
+      "en": "Updated {0}"
+    },
+    "antigravity_quota.unreported": {
+      "zh-CN": "不可用",
+      "en": "Unavailable"
+    },
+    "antigravity_quota.group.gemini": {
+      "zh-CN": "Gemini 模型组",
+      "en": "Gemini Models"
+    },
+    "antigravity_quota.group.claude_gpt": {
+      "zh-CN": "Claude / GPT 模型组",
+      "en": "Claude / GPT Models"
+    },
+    "antigravity_quota.group.gemini_argon": {
+      "zh-CN": "Gemini Argon",
+      "en": "Gemini Argon"
+    },
+    "antigravity_quota.five_hour": {
+      "zh-CN": "5 小时",
+      "en": "5 hours"
+    },
+    "antigravity_quota.weekly": {
+      "zh-CN": "每周",
+      "en": "Weekly"
+    },
+    "antigravity.session.guide": {
+      "zh-CN": "官方客户端指南…",
+      "en": "Official client guide…"
+    },
+    "antigravity.session.guide_failed": {
+      "zh-CN": "无法打开指南，请在浏览器中访问 antigravity.google/docs/cli/acp/。",
+      "en": "Could not open the guide. Visit antigravity.google/docs/cli/acp/ in your browser."
     }
   }
 }

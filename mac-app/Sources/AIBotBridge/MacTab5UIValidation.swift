@@ -36,7 +36,7 @@ enum MacTab5UIValidation {
         center.managementMenu(for:"tab5").performActionForItem(at:1)
         guard registry.enabled("tab5"),galleryCard.isEnabled else { throw MacTab5Error.invalidPacket }
         try validateDeviceCenter(center, output: output)
-        guard invoked == ["weather", "stocks", "quotas", "quotaHistory", "status", "updates", "configuration", "notifications", "permissions", "runtime", "about", "cycle", "appearance", "espData", "espConnection"] else { throw MacTab5Error.invalidPacket }
+        guard invoked == ["weather", "stocks", "quotas", "quotaHistory", "antigravityQuota", "status", "updates", "configuration", "notifications", "permissions", "runtime", "about", "cycle", "appearance", "espData", "espConnection"] else { throw MacTab5Error.invalidPacket }
         let deviceButtons = descendants(center.window!.contentView!).compactMap { $0 as? NSButton }
         guard !deviceButtons.contains(where: { ["device-update-tab5","gallery-update"].contains($0.identifier?.rawValue ?? "") })
         else { throw MacTab5LocalError.invalid("Device cards duplicate the update entry") }
@@ -834,7 +834,7 @@ enum MacTab5UIValidation {
             }
         }
         window.appearance = NSAppearance(named: .aqua); window.setContentSize(NSSize(width: 920, height: 620))
-        for (index, name, actions) in [(1, "accounts", ["account-weather-stocks", "account-stocks", "account-quotas", "quota-trend"]),
+        for (index, name, actions) in [(1, "accounts", ["account-weather-stocks", "account-stocks", "account-quotas", "quota-trend", "antigravity-quota"]),
                                        (2, "bridge", ["bridge-status", "updates", "configuration-backup", "notifications", "system-permissions", "runtime-health", "about"])] {
             tabs.selectTabViewItem(at: index); try checkPages()
             for id in actions { try click(id) }

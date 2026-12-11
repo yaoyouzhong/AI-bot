@@ -623,6 +623,162 @@
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>工作日安排待更新，提醒暂停</value>
   </data>
+  <data xml:space="preserve" name="antigravity.session.browse">
+    <value>选择…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.confirm">
+    <value>确认</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.connect_confirm">
+    <value>启动选中的官方 CLI，使用该 CLI 自身的登录状态与本地配置，新建一个 ACP 会话。AI-bot 不发送提示词、不读取历史、不修改授权设置。确认继续？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy">
+    <value>确认并复制草稿…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy_confirm">
+    <value>确定把这段草稿复制到本机系统剪贴板？内容不会由 AI-bot 自动粘贴或发送；系统剪贴板同步设置仍然生效。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy_failed">
+    <value>剪贴板不可用，未确认复制。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.discard_confirm">
+    <value>关闭会断开本次连接并丢弃临时草稿。确认关闭？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.disconnect">
+    <value>断开连接</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.draft_help">
+    <value>本机临时草稿（最多 2000 UTF-8 字节，不与任何会话绑定；复制后请自行在官方客户端粘贴和提交）。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.executable">
+    <value>已安装的官方 Antigravity CLI（agy）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.guide">
+    <value>官方客户端指南…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.guide_failed">
+    <value>无法打开指南，请在浏览器中访问 antigravity.google/docs/cli/acp/。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.scope">
+    <value>仅新建本机 CLI/ACP 会话并显示连接状态。不接入已有 App/IDE 会话，不读取历史、不发送消息或执行动作。请在官方客户端手动交互。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.start">
+    <value>新建 ACP 会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.connected">
+    <value>新会话已连接（未发送）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.connecting">
+    <value>正在协商 ACP…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.disconnected">
+    <value>已断开</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.idle">
+    <value>未连接</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.incompatible">
+    <value>ACP 版本或接口不兼容</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.loginrequired">
+    <value>请先在官方 CLI 登录</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.missingexecutable">
+    <value>未找到 CLI</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.missingworkspace">
+    <value>工作目录不可用</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.unavailable">
+    <value>连接失败或超时</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.title">
+    <value>Antigravity 会话…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.workspace">
+    <value>本机工作目录（用户选择）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.api_note">
+    <value>Gemini API Key 属独立项目口径。项目用量 / 额度请前往 Google AI Studio；这里不显示推算余额。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.cached_at">
+    <value>旧缓存 {0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.card_note">
+    <value>查看本机 CLI 订阅额度</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.enable">
+    <value>启用本机 CLI 只读额度采集（每 5 分钟）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.five_hour">
+    <value>5 小时</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.claude_gpt">
+    <value>Claude / GPT 模型组</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.gemini">
+    <value>Gemini 模型组</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.gemini_argon">
+    <value>Gemini Argon</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group_window">
+    <value>模型组 / 周期</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.not_installed">
+    <value>未找到 Antigravity CLI。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.off">
+    <value>未启用：不会运行 Antigravity CLI。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.ok">
+    <value>数据来自本机 CLI 订阅模型组。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.refresh">
+    <value>刷新额度</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.refreshing">
+    <value>正在读取 CLI 额度…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.remaining">
+    <value>剩余</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.reset">
+    <value>重置（本地时间）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.save_failed">
+    <value>无法保存额度采集设置。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.scope">
+    <value>订阅额度来自本机 Antigravity CLI（1.5.22+），按模型组共享，不代表 Gemini API 项目余额。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.studio">
+    <value>打开 AI Studio 限额页面</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.title">
+    <value>Google / Antigravity 额度</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unavailable">
+    <value>额度无法读取：请在 CLI 确认登录／网络，API Key 登录不提供订阅额度。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unreported">
+    <value>不可用</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unsupported_format">
+    <value>未识别 CLI 额度响应；不推算剩余额度。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unsupported_version">
+    <value>不支持的 CLI 版本（需要 1.5.22+）。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.updated_at">
+    <value>更新于 {0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.waiting">
+    <value>等待第一次额度采集。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.weekly">
+    <value>每周</value>
+  </data>
   <data xml:space="preserve" name="app.active">
     <value>活动</value>
   </data>
@@ -2553,6 +2709,9 @@ USB 配对结果未确认，请重新配对。</value>
   </data>
   <data xml:space="preserve" name="display.mode">
     <value>显示方式</value>
+  </data>
+  <data xml:space="preserve" name="display.mode.antigravity">
+    <value>Google 额度</value>
   </data>
   <data xml:space="preserve" name="display.mode.claude">
     <value>Claude</value>

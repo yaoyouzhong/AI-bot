@@ -36,6 +36,7 @@ enum MacDeviceCenterMenu {
             group.submenu = submenu; menu.addItem(group)
         }
         menu.addItem(.separator())
+        menu.addItem(MacDeviceMenuItem(textKey: "antigravity.session.title", key: "antigravity-session") { common("antigravity-session") })
         menu.addItem(MacDeviceMenuItem(textKey: "common.quit", key: "exit", shortcut: "q") { common("exit") })
         return menu
     }

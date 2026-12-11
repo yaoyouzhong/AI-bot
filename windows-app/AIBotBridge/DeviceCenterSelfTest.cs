@@ -42,8 +42,9 @@ internal static class DeviceCenterSelfTest
             string? target=null,action=null;
             using(var menu=DeviceCenterMenu.Build(store.Snapshot,(id,a)=>{target=id;action=a;},a=>action=a)) {
                 var roots=menu.Items.OfType<ToolStripMenuItem>().ToArray();
-                Check(roots.Length==2+devices.Length+(devices.Any(d=>d.Enabled)?1:0),"Tray menu contains unexpected entries");
+                Check(roots.Length==3+devices.Length+(devices.Any(d=>d.Enabled)?1:0),"Tray menu contains unexpected entries");
                 menu.Items["devices"]!.PerformClick();Check(action=="devices","Device center entry lost");
+                menu.Items["antigravity-session"]!.PerformClick();Check(action=="antigravity-session","Antigravity session entry lost");
                 menu.Items["exit"]!.PerformClick();Check(action=="exit","Exit entry lost");
                 var preview=menu.Items["mirror"];
                 var previews=devices.Where(d=>d.Enabled).OrderBy(d=>d.Kind).ToArray();
@@ -91,7 +92,7 @@ internal static class DeviceCenterSelfTest
                 var tabs=Descendants(form).OfType<TabControl>().Single();
                 Check(tabs.SelectedTab?.Name=="accounts","Shared settings did not navigate inside main window");
                 form.Show();Application.DoEvents();
-                foreach(var (label,route) in new[]{("模型账号","authorize"),("天气定位","weather-settings"),("自选股票","stocks-settings"),("额度历史","quota-trend")}) {
+                foreach(var (label,route) in new[]{("模型账号","authorize"),("天气定位","weather-settings"),("自选股票","stocks-settings"),("额度历史","quota-trend"),("Google / Antigravity 额度","antigravity-quota")}) {
                     Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().Single(b=>b.Text==label).PerformClick();Check(action==route,"Shared action route lost: "+label);
                 }
                 form.Reload();Check(tabs.SelectedTab?.Name=="accounts","Reload unexpectedly left shared settings");

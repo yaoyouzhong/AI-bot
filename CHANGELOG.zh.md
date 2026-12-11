@@ -2,6 +2,12 @@
 
 本文件记录项目的重要变更。
 
+## 未发布 — Google / Antigravity 候选
+
+- Windows 和 Mac：主动启用后，通过官方 `agy usage --json` 查看 Antigravity 订阅额度；Gemini API Key 项目限额独立，不是账户余额。
+- 新增本地新建 CLI/ACP 会话的元数据连接与人工确认后复制草稿；不支持既有 App/IDE 对话，不提供远程发送或审批。
+- 原生账号及设备验收待完成。
+
 ## 0.6.47 - 2026-12-10
 
 ### Windows

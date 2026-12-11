@@ -14,6 +14,7 @@ internal static class Tab5SelfTest
     }
     internal static async Task RunAsync()
     {
+        AntigravityTransportSelfTest.Run();
         Tab5DiscoveryProtocol.SelfTest();
         Tab5Calendar.SelfTest();
         DomesticQuotaCycleSelfTest.Run();

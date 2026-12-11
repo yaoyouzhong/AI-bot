@@ -69,6 +69,7 @@ internal static class TrayMenu
         Mode(display, "Claude", "claude");
         Mode(display, "Codex", "codex");
         Mode(display, "Claude + Codex 额度", "dual");
+        Mode(display, UiText.Get("display.mode.antigravity"), "antigravity");
         var domestic = new ToolStripMenuItem("国产模型");
         foreach (var page in DisplayModes.Pages.Where(page => page.Mode.StartsWith("domestic_")))
             Mode(domestic, page.Label, page.Mode);

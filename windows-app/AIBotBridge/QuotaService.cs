@@ -8,6 +8,7 @@ internal sealed class QuotaService
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly object _sync = new();
     private QuotaSnapshot? _snapshot;
+    internal AntigravityQuota Antigravity { get; } = new();
 
     internal QuotaService()
     {
@@ -20,7 +21,7 @@ internal sealed class QuotaService
 
     internal QuotaSnapshot? Snapshot
     {
-        get { lock (_sync) return _snapshot; }
+        get { lock (_sync) { var google=Antigravity.Snapshot; return google is null?_snapshot:(_snapshot??new QuotaSnapshot(null,null)) with {Antigravity=google}; } }
     }
 
     internal async Task RunAsync(CancellationToken cancellationToken)
@@ -33,6 +34,7 @@ internal sealed class QuotaService
 
     internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
+        var googleTask = Antigravity.RefreshAsync(cancellationToken);
         var claudeTask = FetchClaudeAsync(cancellationToken);
         var codexTask = FetchCodexAsync(cancellationToken);
         await Task.WhenAll(claudeTask, codexTask);
@@ -41,11 +43,14 @@ internal sealed class QuotaService
         {
             var claude = claudeTask.Result ?? Stale(_snapshot?.Claude);
             var codex = MergeCodex(codexTask.Result, _snapshot?.Codex);
-            if (claude is null && codex is null) return;
-            _snapshot = new QuotaSnapshot(claude, codex);
-            if (claude?.Stale == false || codex?.Stale == false)
-                SnapshotCache.Save("usage-cache.json", _snapshot);
+            if (claude is not null || codex is not null)
+            {
+                _snapshot = new QuotaSnapshot(claude, codex);
+                if (claude?.Stale == false || codex?.Stale == false)
+                    SnapshotCache.Save("usage-cache.json", _snapshot);
+            }
         }
+        await googleTask;
     }
 
     internal static ProviderQuotaSnapshot? MergeCodex(ProviderQuotaSnapshot? fresh, ProviderQuotaSnapshot? previous)

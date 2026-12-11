@@ -2,6 +2,10 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
+## Unreleased — Google quota candidate
+
+- Optional Antigravity subscription quota page with remaining group values and explicit cached/unknown states in Chinese and English. Existing modes and cycling defaults are unchanged. Hardware acceptance pending.
+
 ## 0.5.9 - 2026-12-09
 
 - Support an independent Chinese or English interface language, selected through the companion bridge and retained on the display.

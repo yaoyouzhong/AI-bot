@@ -5,9 +5,11 @@ import CoreFoundation
 actor MacQuotaService {
     private let store: MacDataStore
     private let session: URLSession
+    private let antigravity: MacAntigravityQuota
 
     init(store: MacDataStore) {
         self.store = store
+        self.antigravity = MacAntigravityQuota(store:store,defaults:store.quotaDefaults)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 20
@@ -15,11 +17,15 @@ actor MacQuotaService {
     }
 
     func refresh() async {
+        async let google: Void = antigravity.refresh()
         async let claude = fetchClaude()
         async let codex = fetchCodex()
         let values = await (claude, codex)
         store.mergeQuotas(claude: values.0, codex: values.1)
+        await google
     }
+
+    func refreshAntigravity() async { await antigravity.refresh(force:true) }
 
     static func parseClaude(_ data: Data, credentialPlan: String? = nil,
                             now: Date = Date()) throws -> ProviderQuotaSnapshot {
