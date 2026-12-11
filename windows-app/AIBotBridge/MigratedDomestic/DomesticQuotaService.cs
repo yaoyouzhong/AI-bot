@@ -198,6 +198,7 @@ sealed partial class DomesticQuotaService
         }
     }
 
+    internal LocalSubscriptionQuotaAccess LocalSubscriptionQuotas {get;set;}
     public void DisposeBrowser() { _form?.Dispose(); }
 
     public void OpenAuthorization(string providerId = "qwen")
@@ -760,6 +761,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         navigation.Controls.Add(_providerList);
         navigation.Controls.Add(navigationTitle);
 
+        InitializeLocalQuotaNavigation();
         foreach (var provider in DomesticProviderCatalog.All)
             _providerList.Controls.Add(BuildProviderCard(provider));
         // Measure with the active font after DPI changes, including background-to-interactive transitions.
@@ -888,7 +890,9 @@ sealed partial class DomesticQuotaAuthForm : Form
         content.Controls.Add(_miniMaxKeyPanel, 0, 1);
         content.Controls.Add(_webHost, 0, 2);
         content.Controls.Add(_status, 0, 3);
+        _domesticQuotaContent=content;
         Controls.Add(content);
+        InitializeGoogleDetails();
         Controls.Add(navigation);
 
         UiText.Bind(this,target=>target.RelabelProvider(),"provider");
@@ -906,6 +910,8 @@ sealed partial class DomesticQuotaAuthForm : Form
     {
         _initialProviderId = providerId;
         _backgroundRefresh = false;
+        CloseGoogleDetails();
+        RefreshLocalQuotaConfiguration();
         UpdateProviderConfiguration();
         Enabled = true;
         FormBorderStyle = FormBorderStyle.Sizable;
@@ -948,6 +954,7 @@ sealed partial class DomesticQuotaAuthForm : Form
         if(!_service.AutomaticAllowed(providerId))return;
         if (Visible && !_backgroundRefresh) return; // never interrupt an interactive login
         _initialProviderId = providerId;
+        CloseGoogleDetails();
         _backgroundRefresh = true;
         // Apply before any handle/style/visibility changes, including a hidden
         // account window that was previously opened interactively.
@@ -1172,6 +1179,7 @@ sealed partial class DomesticQuotaAuthForm : Form
 
     void ConfigureProviderDisplay(DomesticProviderDefinition provider)
     {
+        CloseGoogleDetails();
         _activeProvider = provider;
         int zoom=int.TryParse(Settings.Get(ZoomKey(provider.Id)),out var saved)&&ZoomLevels.Contains(saved)?saved:100;
         _zoom.SelectedItem=zoom;ApplyZoom();UpdateDeepSeekSources();

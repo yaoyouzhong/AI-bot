@@ -2835,8 +2835,8 @@
       "en": "Select a component"
     },
     "updates.legacy_note": {
-      "zh-CN": "旧固件未提供版本号，无法比较版本。连接 USB 后先完整备份，再手动确认刷机。",
-      "en": "The old firmware reports no version, so versions cannot be compared. Connect USB, create a full backup, then confirm flashing manually."
+      "zh-CN": "旧固件未提供版本号，无法比较版本。连接 USB 后手动确认刷机，可选择先备份。",
+      "en": "The old firmware reports no version, so versions cannot be compared. Connect USB and confirm flashing manually; backup is optional."
     },
     "updates.bridge_note": {
       "zh-CN": "自动校验、安装并重新打开 AI-bot。Windows 可能请求授权。",
@@ -2847,8 +2847,8 @@
       "en": "Requests a TAB5 upgrade after verification. Keep it connected and powered."
     },
     "updates.esp_note": {
-      "zh-CN": "通过 USB 升级，写入前自动备份。请保持连接和供电。",
-      "en": "Upgrades over USB and backs up before writing. Keep it connected and powered."
+      "zh-CN": "通过 USB 升级，可选择刷机前备份。请保持连接和供电。",
+      "en": "Upgrade over USB, with an optional backup before flashing. Keep it connected and powered."
     },
     "updates.manual_available": {
       "zh-CN": "可手动升级",
@@ -3051,8 +3051,8 @@
       "en": "M5Stack TAB5"
     },
     "updates.legacy_note_mac": {
-      "zh-CN": "无法比较旧固件版本。请在刷机窗口确认目标后开始。",
-      "en": "The old firmware version cannot be compared. Confirm the target in the flashing window before starting."
+      "zh-CN": "无法比较旧固件版本。请在刷机窗口确认目标和备份选项后开始。",
+      "en": "The old firmware version cannot be compared. Confirm the target and backup option in the flashing window before starting."
     },
     "updates.bridge_note_mac": {
       "zh-CN": "下载安装包并校验，确认后才会安装并重新打开 AI-bot。",
@@ -3107,7 +3107,7 @@
       "en": "Model accounts"
     },
     "accounts.windows_title": {
-      "zh-CN": "国产模型额度设置",
+      "zh-CN": "模型额度设置",
       "en": "Model account quotas"
     },
     "accounts.providers": {
@@ -3383,8 +3383,8 @@
       "en": "API Key, Access Key or local service token"
     },
     "accounts.local_note": {
-      "zh-CN": "Claude／Codex 沿用本机授权；国产模型使用官方来源。",
-      "en": "Claude/Codex use this computer’s authorization. Other models use official sources."
+      "zh-CN": "Codex／Claude 沿用本机授权；Gemini 读取官方 CLI 订阅额度；其他模型使用官方来源。",
+      "en": "Codex/Claude: local authorization. Gemini: official CLI subscription quota. Other models: official sources."
     },
     "accounts.api_settings": {
       "zh-CN": "接口设置",
@@ -3815,8 +3815,8 @@
       "en": "The display did not report its USB identity"
     },
     "install.esp_confirm": {
-      "zh-CN": "请确认这台小屏和目标版本 {0}。升级前会自动备份。",
-      "en": "Confirm this display and target version {0}. A backup is created before upgrading."
+      "zh-CN": "请确认这台小屏和目标版本 {0}，继续后可在刷机窗口选择是否备份。",
+      "en": "Confirm this display and target version {0}. You can choose whether to back up in the flashing window."
     },
     "install.continue": {
       "zh-CN": "继续",
@@ -3843,12 +3843,12 @@
       "en": "TAB5 upgrade requested. Waiting for the device to save drafts and respond."
     },
     "updates.esp_started": {
-      "zh-CN": "小屏升级已开始，正在准备完整备份。",
-      "en": "Display upgrade started. Preparing a full backup."
+      "zh-CN": "小屏升级已开始，正在校验设备与固件。",
+      "en": "Display upgrade started. Checking the device and firmware."
     },
     "updates.esp_ready": {
-      "zh-CN": "固件已校验，请在刷机窗口开始。",
-      "en": "Firmware verified. Start from the flashing window."
+      "zh-CN": "固件已校验，请在刷机窗口确认备份选项后开始。",
+      "en": "Firmware verified. Confirm the backup option and start from the flashing window."
     },
     "updates.cancelled_mac": {
       "zh-CN": "操作已取消。已下载的部分会保留，可重试。",
@@ -7075,8 +7075,8 @@
       "en": "Choose firmware"
     },
     "flash.prepared": {
-      "zh-CN": "更新已下载并校验。连接小屏后点击开始刷机；先备份，再写入。",
-      "en": "Update downloaded and verified. Connect the display, then choose Start writing. A backup is created first."
+      "zh-CN": "更新已下载并校验。连接小屏后选择是否备份，再点击开始刷机。",
+      "en": "Update downloaded and verified. Connect the display, choose whether to back up, then choose Start writing."
     },
     "flash.backups": {
       "zh-CN": "查看备份",
@@ -7123,8 +7123,8 @@
       "en": "Write complete. Start the bridge to connect the display."
     },
     "flash.cancelled": {
-      "zh-CN": "已取消，未写入新固件。重新开始会重新完整备份。",
-      "en": "Cancelled. No new firmware was written. Restarting creates a new full backup."
+      "zh-CN": "已取消，未写入新固件。",
+      "en": "Cancelled. No new firmware was written."
     },
     "flash.timeout": {
       "zh-CN": "下载工具超时，未写入新固件。请检查网络后重试。",
@@ -7147,8 +7147,8 @@
       "en": "Choose the downloaded firmware package"
     },
     "flash.mac.subtitle": {
-      "zh-CN": "连接 USB，选择固件；写入前自动备份。",
-      "en": "Connect USB and choose firmware. A backup is created before writing."
+      "zh-CN": "连接 USB，选择固件；可选刷机前备份。",
+      "en": "Connect USB and choose firmware. Backup before flashing is optional."
     },
     "flash.mac.section": {
       "zh-CN": "设备与固件",
@@ -7163,8 +7163,8 @@
       "en": "Less ▴"
     },
     "flash.mac.prepared": {
-      "zh-CN": "固件已校验。确认目标为当前小屏后，点开始刷机。",
-      "en": "Firmware verified. Confirm the target is the current display, then choose Start writing."
+      "zh-CN": "固件已校验。确认目标为当前小屏及备份选项后，点开始刷机。",
+      "en": "Firmware verified. Confirm the current display and backup option, then choose Start writing."
     },
     "flash.mac.close": {
       "zh-CN": "操作正在进行，请保持连接，完成后再关闭。",
@@ -8539,8 +8539,8 @@
       "en": "System monitoring: {0}"
     },
     "tray.prepare_esp_body": {
-      "zh-CN": "小屏固件未上报版本，无法判断 {0} 是否比当前版本更新，也可能是同版本或更旧版本。\n\n继续后将打开 USB 刷机工具，先完整备份，再由你点击开始刷机。是否继续？",
-      "en": "The display did not report a firmware version. Version {0} may be newer, the same or older.\n\nContinuing opens the USB firmware tool. It creates a full backup before you choose Start writing. Continue?"
+      "zh-CN": "小屏固件未上报版本，无法判断 {0} 是否比当前版本更新，也可能是同版本或更旧版本。\n\n继续后将打开 USB 刷机工具，选择是否备份，再由你点击开始刷机。是否继续？",
+      "en": "The display did not report a firmware version. Version {0} may be newer, the same or older.\n\nContinuing opens the USB firmware tool, where you can choose whether to back up and then choose Start writing. Continue?"
     },
     "tray.update_count": {
       "zh-CN": "{0} 项更新可用",
@@ -9859,8 +9859,8 @@
       "en": "Google / Antigravity quota"
     },
     "antigravity_quota.tab5_overview_hint": {
-      "zh-CN": "先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（5 小时及每周剩余）。",
-      "en": "Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Gemini (5-hour and weekly remaining)."
+      "zh-CN": "在设备数据设置中启用模型额度并勾选 Google / Antigravity。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（5 小时及每周剩余）。",
+      "en": "Enable Model quota under device data and select Google / Antigravity. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Gemini (5-hour and weekly remaining)."
     },
     "antigravity_quota.card_note": {
       "zh-CN": "查看本机 CLI 订阅额度",
@@ -9973,6 +9973,30 @@
     "antigravity.session.guide_failed": {
       "zh-CN": "无法打开指南，请在浏览器中访问 antigravity.google/docs/cli/acp/。",
       "en": "Could not open the guide. Visit antigravity.google/docs/cli/acp/ in your browser."
+    },
+    "flash.backup_before": {
+      "zh-CN": "刷机前备份",
+      "en": "Back up before flashing"
+    },
+    "install.esp_confirm_body_backup": {
+      "zh-CN": "{0}（{1}）\n{2}\n\n本次会在刷机前备份原固件，备份成功后才写入。写入时请保持 USB 连接。",
+      "en": "{0} ({1})\n{2}\n\nThis operation backs up the original firmware before flashing and writes only after backup succeeds. Keep USB connected while writing."
+    },
+    "install.esp_confirm_body_direct": {
+      "zh-CN": "{0}（{1}）\n{2}\n\n本次不创建完整备份。程序仍会校验设备和固件后写入。写入时请保持 USB 连接。",
+      "en": "{0} ({1})\n{2}\n\nNo full backup will be created. The app still checks the device and firmware before writing. Keep USB connected while writing."
+    },
+    "install.esp_verified_direct": {
+      "zh-CN": "写入校验通过，本次未创建完整备份。",
+      "en": "Write verified. No full backup was created."
+    },
+    "updates.esp_usb_requirement": {
+      "zh-CN": "连接 USB 后确认升级",
+      "en": "Connect USB, then confirm the upgrade"
+    },
+    "antigravity_quota.diagnostic_note": {
+      "zh-CN": "本机诊断：{0} / {1} · {2} ms · 退出 {3}",
+      "en": "Local diagnostic: {0} / {1} · {2} ms · exit {3}"
     }
   }
 }

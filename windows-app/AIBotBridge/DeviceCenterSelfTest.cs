@@ -92,7 +92,8 @@ internal static class DeviceCenterSelfTest
                 var tabs=Descendants(form).OfType<TabControl>().Single();
                 Check(tabs.SelectedTab?.Name=="accounts","Shared settings did not navigate inside main window");
                 form.Show();Application.DoEvents();
-                foreach(var (label,route) in new[]{("模型账号","authorize"),("天气定位","weather-settings"),("自选股票","stocks-settings"),("额度历史","quota-trend"),("Google / Antigravity 额度","antigravity-quota")}) {
+                Check(!Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().Any(b=>b.Text==UiText.Get("antigravity_quota.title")),"Duplicate standalone Google quota route");
+                foreach(var (label,route) in new[]{("模型账号","authorize"),("天气定位","weather-settings"),("自选股票","stocks-settings"),("额度历史","quota-trend")}) {
                     Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().Single(b=>b.Text==label).PerformClick();Check(action==route,"Shared action route lost: "+label);
                 }
                 form.Reload();Check(tabs.SelectedTab?.Name=="accounts","Reload unexpectedly left shared settings");

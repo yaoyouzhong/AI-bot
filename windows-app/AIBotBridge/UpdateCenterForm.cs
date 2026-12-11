@@ -4,7 +4,7 @@ internal sealed record UpdateDevice(string Id,string Name,string Version,string 
 {
     internal string Component=>Action=="bridge"?"bridge":Action=="upgrade-tab5"?"tab5":"esp8266";
     internal static UpdateDevice From(RegisteredDevice device,DeviceView view)=>new(device.Id,device.Name,device.Kind==HardwareKind.Tab5?view.UpdateFirmware??view.Firmware:view.Firmware,view.Status,device.Enabled,
-        device.Kind==HardwareKind.Tab5?"upgrade-tab5":"flash",device.Kind==HardwareKind.Tab5?"在 TAB5 上确认安装":"连接 USB，先备份再升级",view.Online,device.Kind!=HardwareKind.Tab5||view.UpdateFirmware is not null);
+        device.Kind==HardwareKind.Tab5?"upgrade-tab5":"flash",device.Kind==HardwareKind.Tab5?"在 TAB5 上确认安装":UiText.Get("updates.esp_usb_requirement"),view.Online,device.Kind!=HardwareKind.Tab5||view.UpdateFirmware is not null);
 }
 internal sealed record UpdatePreferences(bool Automatic=true,string[]? Notified=null);
 internal sealed class UpdateCenterForm : Form
@@ -35,7 +35,10 @@ internal sealed class UpdateCenterForm : Form
         _refreshRows();
         if(Visible)_=_checkCatalog(UpdateCheckTrigger.Foreground);
     }
-    internal UpdateCenterForm(Func<UpdateDevice[]> capture,Func<UpdateDevice,PreparedUpdate,Task<bool>> install,UpdateService service) {
+    internal UpdateCenterForm(Func<UpdateDevice[]> capture,Func<UpdateDevice,PreparedUpdate,Task<bool>> install,UpdateService service)
+        : this(capture,(target,prepared,_)=>install(target,prepared),service) {}
+
+    internal UpdateCenterForm(Func<UpdateDevice[]> capture,Func<UpdateDevice,PreparedUpdate,bool,Task<bool>> install,UpdateService service) {
         SuspendLayout();
         var ink=Color.FromArgb(32,43,59);var muted=Color.FromArgb(88,101,119);var blue=Color.FromArgb(34,109,215);
         UiText.SetText(this,"updates.window");Font=SettingsWindow.BodyFont();ForeColor=ink;BackColor=Color.White;AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(850,550);MinimumSize=new(760,0);AutoScroll=true;
@@ -64,7 +67,8 @@ internal sealed class UpdateCenterForm : Form
         var download=UiText.Localize(new Button{Name="download",Text="下载并升级",Margin=new(0,0,12,0)},"updates.download");SettingsWindow.StyleButton(download,true);
         var notes=UiText.Localize(new LinkLabel{Name="release-notes",Text="查看更新说明",AutoSize=true,LinkColor=blue,Margin=new(0,8,16,0)},"updates.notes");
         var cancel=UiText.Localize(new Button{Text="取消下载",Enabled=false,Visible=false,Margin=Padding.Empty},"updates.cancel");SettingsWindow.StyleButton(cancel);
-        actions.Controls.AddRange([download,notes,cancel]);detail.Controls.Add(actions,0,3);root.Controls.Add(detail,0,3);
+        var backupBefore=UiText.Localize(new CheckBox{Name="update-esp-backup-before",AutoSize=true,Visible=false,Margin=new(0,7,16,0)},"flash.backup_before");
+        actions.Controls.AddRange([download,backupBefore,notes,cancel]);detail.Controls.Add(actions,0,3);root.Controls.Add(detail,0,3);
         var state=new Label{Name="state",AutoSize=true,Dock=DockStyle.Fill,ForeColor=muted,Margin=new(0,12,0,8)};root.Controls.Add(state,0,4);
         var progress=new ProgressBar{Dock=DockStyle.Fill,Visible=false,Height=8,Margin=new(0,0,0,10)};root.Controls.Add(progress,0,5);
         var footer=new TableLayoutPanel{Name="update-footer",AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};
@@ -92,8 +96,10 @@ internal sealed class UpdateCenterForm : Form
         Row? Selected()=>grid.CurrentCell is {} c&&c.RowIndex<rows.Length?rows[c.RowIndex]:null;
         ComponentUpdate? Release(UpdateDevice? d)=>d is not null&&service.Available.TryGetValue(d.Component,out var u)?u:null;
         ComponentUpdate? shownRelease=null;bool notesInitialized=false;string notesLanguage="";
+        string? backupTarget=null;
         void Buttons(){
             if(Selected()?.Id==GalleryId){
+                backupTarget=null;backupBefore.Checked=false;backupBefore.Visible=false;
                 download.Text=UiText.Get("updates.manage_gallery");download.Visible=true;download.Enabled=!_busy;
                 notes.Visible=false;notesTitle.Visible=preview.Visible=false;requirement.Visible=true;actions.Margin=new(0,12,0,0);
                 requirement.Text=gallery.Available>0?gallery.Details:UiText.Get("updates.gallery_note");
@@ -106,6 +112,10 @@ internal sealed class UpdateCenterForm : Form
                 preview.SetNotes(u is null?UiText.Get("updates.no_notes"):UpdateNotesForm.Selected(u.Notes,u.Component,u.Version));
             }
             bool retained=blocked is UpdateBlock.Current or UpdateBlock.Newer;
+            string? nextBackupTarget=d?.Component=="esp8266"?d.Id:null;
+            if(backupTarget!=nextBackupTarget){backupTarget=nextBackupTarget;backupBefore.Checked=false;}
+            backupBefore.Visible=nextBackupTarget is not null&&!retained;
+            backupBefore.Enabled=!_busy&&blocked is null&&u is not null;
             download.Visible=u is not null&&!retained;
             download.Enabled=!_busy&&d is not null&&blocked is null;download.Text=d is not null&&UpdateService.IsLegacyEsp(d)?UiText.Get("updates.legacy_prepare"):UiText.Get("updates.upgrade");
             notes.Text=UiText.Get("updates.all_notes");notes.Enabled=true;
@@ -209,6 +219,8 @@ internal sealed class UpdateCenterForm : Form
             }
             var target=Selected()?.Device;var release=Release(target);
             if(target is null||release is null||UpdateService.PreparationBlocked(target,release) is not null)return;
+            bool selectedBackup=target.Component=="esp8266"&&backupTarget==target.Id&&backupBefore.Checked;
+            backupBefore.Checked=false;
             bool handedOff=false;_operation=CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);_busy=true;check.Enabled=false;cancel.Enabled=true;cancel.Visible=true;progress.Value=0;progress.Visible=true;Buttons();UiText.SetText(state,UiText.Message("updates.downloading",target.Name));
             try {
                 var prepared=await service.DownloadAsync(release,Application.ProductVersion.Split('+')[0],new Progress<int>(value=>{if(!IsDisposed)progress.Value=Math.Clamp(value,0,100);}),_operation.Token);
@@ -231,7 +243,7 @@ internal sealed class UpdateCenterForm : Form
                     _=>UiText.Message("updates.esp_preparing")
                 });
                 handedOff=true;
-                bool opened=await install(current,prepared);
+                bool opened=await install(current,prepared,selectedBackup);
                 if(!IsDisposed)UiText.SetText(state,!opened?UiText.Message("updates.downloaded"):
                     target.Component=="bridge"?UiText.Message("updates.installing"):
                     target.Component=="tab5"?(Tab5Service.SupportsRemoteOta(target.Version)?

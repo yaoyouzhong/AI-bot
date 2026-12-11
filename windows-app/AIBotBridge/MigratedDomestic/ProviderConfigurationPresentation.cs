@@ -163,9 +163,10 @@ sealed partial class DomesticQuotaAuthForm
             for (int index = 0; index < ordered.Length; index++)
             {
                 var card = _providerCards[ordered[index]];
-                if (_providerList.Controls.GetChildIndex(card) != index)
-                    _providerList.Controls.SetChildIndex(card, index);
-                card.TabIndex = index;
+                int position=index+(_localQuotaNavigation is null?0:1);
+                if (_providerList.Controls.GetChildIndex(card) != position)
+                    _providerList.Controls.SetChildIndex(card, position);
+                card.TabIndex = position;
             }
         }
         finally { _providerList.ResumeLayout(true); }

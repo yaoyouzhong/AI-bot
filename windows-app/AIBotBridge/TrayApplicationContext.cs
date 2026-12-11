@@ -445,7 +445,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     try{await _runtime.RefreshAsync();_mirror?.Invalidate();}finally{_refreshBusy=false;}break;
                 case "startup": await ChangeStartupAsync(!StartupRegistration.IsEnabled);RebuildMenu();break;
                 case "antigravity-session": using(var form=new AntigravitySessionForm(tab5Target:()=>_tab5))await ShowPanelAsync(panelKey,form);break;
-                case "antigravity-quota": using(var google=new AntigravityQuotaForm(()=>_runtime.GoogleQuota,_runtime.RefreshGoogleQuotaAsync,()=>_runtime.GoogleQuotaSelected))await ShowPanelAsync(panelKey,google);break;
                 case "quota-trend": if(_trend is null||_trend.IsDisposed)_trend=new QuotaTrendForm();PresentPanel(panelKey,_trend);break;
                 case "settings": ShowSettings();break;
                 case "stocks-settings": ShowSettings("stocks");break;
@@ -573,7 +572,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     })];
     private PreparedUpdate? _installAfterExit;
 
-    private async Task<bool> InstallUpdateAsync(UpdateDevice target,PreparedUpdate prepared) {
+    private async Task<bool> InstallUpdateAsync(UpdateDevice target,PreparedUpdate prepared,bool backupBefore) {
         prepared.VerifyUnchanged();
         if(_changingDevices||(target.Component=="bridge"?(_deviceOperationBusy||_services.Busy):target.Component=="esp8266"?(_deviceOperationBusy||_serial.FlashBusy):_tab5?.Busy==true))throw new InvalidOperationException(UiText.Get("tray.finish_operation"));
         var current=UpdateDevices().SingleOrDefault(d=>d.Id==target.Id);
@@ -606,7 +605,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 throw new InvalidOperationException(UiText.Get("tray.changed"));
             _deviceOperationBusy=true;
             try{string key="device:"+device.Id+":flash";if(_panels.Activate(key))throw new InvalidOperationException(UiText.Get("tray.close_upgrade"));using var form=DeviceWindow(device,new FirmwareFlashForm(preferredPort:_serial.PortName,preparedFirmware:prepared.File,bridgeRunning:true,expectedUsbIdentity:device.UsbIdentity,
-                startAutomatically:!UpdateService.IsLegacyEsp(target)&&target.Online&&_serial.PortName is not null&&device.UsbIdentity is not null),UiText.Get("tray.firmware_upgrade"),"tray.firmware_upgrade");await ShowPanelAsync(key,form);}
+                startAutomatically:!UpdateService.IsLegacyEsp(target)&&target.Online&&_serial.PortName is not null&&device.UsbIdentity is not null,backupBefore:backupBefore),UiText.Get("tray.firmware_upgrade"),"tray.firmware_upgrade");await ShowPanelAsync(key,form);}
             finally{_deviceOperationBusy=false;}
         }
         return true;

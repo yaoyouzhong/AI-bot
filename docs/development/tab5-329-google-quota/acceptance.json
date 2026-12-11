@@ -715,5 +715,21 @@
     "nativeFirmwareBuild": "pending",
     "deviceAcceptance": "pending",
     "notPublished": true
+  },
+  "phase1R4SourcePreparation": {
+    "status": "source_stage_pass_firmware_and_device_pending",
+    "baseCommit": "b2f3499ea673a8f39b971d16d9ea0d8c94919723",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R4",
+    "overlaySha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e",
+    "overlayManifestSha256": "1b87170d429b9b400d7f0ffb34be236d8d98f59a4942363980e201f9edce8fb1",
+    "verifiedPostimages": 1174,
+    "materializedInventorySha256": "a16a2f52ed68292bf459ceb231c1980a6cfc7b85a47679180c6874deff52cb19",
+    "homeReceiptSha256": "085ae3663b7c396f46f49076642858df839431943416b0fc0c1f29402c665e73",
+    "actualLVGLScenarios": 17,
+    "ringIncluded": true,
+    "nativeFirmwareBuild": "pending",
+    "deviceAcceptance": "pending",
+    "notPublished": true
   }
 }

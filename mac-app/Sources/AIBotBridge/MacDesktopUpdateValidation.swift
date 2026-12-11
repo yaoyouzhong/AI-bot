@@ -67,7 +67,7 @@ import Darwin
         app.setActivationPolicy(.prohibited)
         var installedCandidate = false
         let controller = MacUpdateWindow(tab5: nil, registry: registry,
-            upgradeTools: {}, espTools: { _, _, _ in }, installDesktop: { update, version in
+            upgradeTools: {}, espTools: { _, _, _, _ in }, installDesktop: { update, version in
                 guard version == fixture.version, !installedCandidate else { throw MacTab5Error.invalidPacket }
                 try JSONEncoder().encode(receipt).write(to: root.appendingPathComponent("before.json"), options: .atomic)
                 try MacDesktopUpdate.install(update, replacing: Bundle.main.bundleURL, version: version) { target, staging, extracted in

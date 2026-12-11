@@ -3,11 +3,12 @@ using System.Globalization;
 
 namespace AIBotBridge;
 
-internal sealed class AntigravityQuotaForm : Form
+internal sealed class AntigravityQuotaPanel : UserControl
 {
     private readonly Func<AntigravityQuotaSnapshot?> _capture;
     private readonly Func<Task> _refresh;
     private readonly Func<bool> _selected;
+    private readonly Func<AntigravityQuotaDiagnostic?> _diagnostic;
     private readonly Panel _viewport=new(){Name="antigravity-quota-viewport",Dock=DockStyle.Fill,AutoScroll=true};
     private readonly Panel _content=new(){Name="antigravity-quota-content",Dock=DockStyle.Top};
     private readonly Label _title=new(){Name="antigravity-quota-title",Font=SettingsWindow.TitleFont(),ForeColor=SettingsWindow.Ink,UseMnemonic=false};
@@ -19,16 +20,16 @@ internal sealed class AntigravityQuotaForm : Form
         AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.None,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
         ScrollBars=ScrollBars.None,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BorderStyle=BorderStyle.None};
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=1500};
-    private bool _busy,_arranging,_queued,_shown;
+    private bool _busy,_arranging,_queued;
     private AntigravityQuotaSnapshot? _last;
-    private const int MinimumClientWidth=600,InitialClientWidth=700;
     private const TextFormatFlags Wrapped=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl;
     private static Label Note(string name)=>new(){Name=name,AutoSize=false,ForeColor=SettingsWindow.Muted,AutoEllipsis=false,UseMnemonic=false};
 
-    internal AntigravityQuotaForm(Func<AntigravityQuotaSnapshot?> capture,Func<Task> refresh,Func<bool>? selected=null)
+    internal AntigravityQuotaPanel(Func<AntigravityQuotaSnapshot?> capture,Func<Task> refresh,Func<bool>? selected=null,Func<AntigravityQuotaDiagnostic?>? diagnostic=null)
     {
-        _capture=capture;_refresh=refresh;_selected=selected??(()=>true);UiText.SetText(this,"antigravity_quota.title");Font=SettingsWindow.BodyFont();
-        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(InitialClientWidth,500);MinimumSize=new(620,460);
+        _capture=capture;_refresh=refresh;_selected=selected??(()=>true);_diagnostic=diagnostic??(()=>null);
+        Name="antigravity-quota-panel";Dock=DockStyle.Fill;BackColor=Color.White;Font=SettingsWindow.BodyFont();
+        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         Controls.Add(_viewport);_viewport.Controls.Add(_content);
         _content.Controls.AddRange([_title,_scope,_selection,_rows,_status,_api,_studio,_refreshButton]);
         UiText.SetText(_title,"antigravity_quota.title");UiText.SetText(_scope,"antigravity_quota.scope");
@@ -44,27 +45,22 @@ internal sealed class AntigravityQuotaForm : Form
         _rows.TabStop=false;
         _studio.Click+=(_,_)=>Process.Start(new ProcessStartInfo("https://aistudio.google.com/rate-limit"){UseShellExecute=true});
         _refreshButton.Click+=async(_,_)=>await RefreshQuotaAsync();
-        SettingsWindow.StyleButton(_refreshButton,primary:true);SettingsWindow.FitScreen(this,new Size(InitialClientWidth,500));
+        SettingsWindow.StyleButton(_refreshButton,primary:true);
         // Styling normally gives standalone buttons AutoSize. Here the measured
         // layout owns both requested size and position; leave native styling intact.
         _refreshButton.AutoSize=false;_studio.AutoSize=false;
-        UiText.Bind(this,f=>{f.Present(force:true);f.UpdateMinimum();f.QueueReflow();},"quota-rows");
+        UiText.Bind(this,f=>{f.Present(force:true);f.QueueReflow();},"quota-rows");
         foreach(var label in new[]{_title,_scope,_selection,_status,_api})label.TextChanged+=(_,_)=>QueueReflow();
         foreach(Control control in _content.Controls){control.FontChanged+=(_,_)=>QueueReflow();control.DpiChangedAfterParent+=(_,_)=>QueueReflow();}
         _refreshButton.TextChanged+=(_,_)=>QueueReflow();_studio.TextChanged+=(_,_)=>QueueReflow();
-        _viewport.ClientSizeChanged+=(_,_)=>QueueReflow();DpiChanged+=(_,_)=>QueueReflow();
+        _viewport.ClientSizeChanged+=(_,_)=>QueueReflow();DpiChangedAfterParent+=(_,_)=>QueueReflow();
         Load+=(_,_)=>Reflow();
-        Shown+=(_,_)=>{
-            _shown=true;Present(force:true);UpdateMinimum();Reflow();
-            // Fit the initial content once, within the screen bounds.
-            var area=Screen.FromControl(this).WorkingArea;
-            int chrome=Height-ClientSize.Height;
-            int target=Math.Min(area.Height-32-chrome,Math.Max(MinimumSize.Height-chrome,_content.Height));
-            if(target>0&&ClientSize.Height!=target)ClientSize=new(ClientSize.Width,target);
-            if(StartPosition!=FormStartPosition.Manual)Top=Math.Max(area.Top,area.Top+(area.Height-Height)/2);
-            Reflow();_timer.Start();
+        VisibleChanged+=(_,_)=>{
+            if(Visible){Present(force:true);QueueReflow();_timer.Start();}
+            else _timer.Stop();
         };
-        _timer.Tick+=(_,_)=>Present();FormClosed+=(_,_)=>_timer.Dispose();
+        _timer.Tick+=(_,_)=>Present();Disposed+=(_,_)=>_timer.Dispose();
+
     }
 
     private int D(int logical)=>Math.Max(1,LogicalToDeviceUnits(logical));
@@ -73,17 +69,6 @@ internal sealed class AntigravityQuotaForm : Form
     private int LabelHeight(Graphics graphics,Label label,int width)=>TextHeight(graphics,label.Text,label.Font,width)+D(3);
     private int ActionWidth(Graphics graphics,Button button)=>Math.Max(D(84),TextRenderer.MeasureText(graphics,button.Text,button.Font,Size.Empty,TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine).Width+button.Padding.Horizontal+D(18));
     private int ActionHeight(Graphics graphics)=>Math.Max(D(34),Math.Max(MeasureFontHeight(graphics,_studio.Font),MeasureFontHeight(graphics,_refreshButton.Font))+D(14));
-    private int StatusHeight(Graphics graphics,int width,bool worstCase)
-    {
-        int height=LabelHeight(graphics,_status,width);
-        if(!worstCase)return height;
-        // Account transitions should never make the minimum extent depend on
-        // one short status message. Include the longest cached/error receipt.
-        string suffix=" · "+UiText.Format("antigravity_quota.cached_at","2032-01-06 13:00");
-        foreach(var key in new[]{"waiting","off","refreshing","not_installed","unsupported_version","unavailable","unsupported_format","save_failed","ok"})
-            height=Math.Max(height,TextHeight(graphics,UiText.Get("antigravity_quota."+key)+suffix,_status.Font,width)+D(3));
-        return height;
-    }
     private int GridHeight(Graphics graphics,int width,bool apply)
     {
         int usable=Math.Max(D(60),width-D(2));
@@ -112,7 +97,7 @@ internal sealed class AntigravityQuotaForm : Form
         // if the bounded wire contract supplies one in a future compatible host.
         return total+Math.Max(0,5-_rows.Rows.Count)*emptyHeight;
     }
-    private int Arrange(int outerWidth,bool apply,bool worstCase=false)
+    private int Arrange(int outerWidth,bool apply)
     {
         // Measure on this window's device context, not the system monitor's
         // default DC; a per-monitor DPI change reflows the actual native fonts.
@@ -127,7 +112,7 @@ internal sealed class AntigravityQuotaForm : Form
         Place(_selection,LabelHeight(graphics,_selection,width),8);
         int gridHeight=GridHeight(graphics,width,apply);
         Place(_rows,gridHeight,8);
-        Place(_status,StatusHeight(graphics,width,worstCase),12);
+        Place(_status,LabelHeight(graphics,_status,width),12);
         Place(_api,LabelHeight(graphics,_api,width),8);
         int studioWidth=Math.Min(width,ActionWidth(graphics,_studio)),refreshWidth=Math.Min(width,ActionWidth(graphics,_refreshButton));
         int actionHeight=ActionHeight(graphics);
@@ -139,23 +124,11 @@ internal sealed class AntigravityQuotaForm : Form
         }
         return y+inset;
     }
-    private void UpdateMinimum()
-    {
-        if(!_shown||IsDisposed||Disposing)return;
-        var area=Screen.FromControl(this).WorkingArea;
-        int chromeWidth=Width-ClientSize.Width,chromeHeight=Height-ClientSize.Height;
-        int clientWidth=Math.Max(D(300),Math.Min(D(MinimumClientWidth),area.Width-32-chromeWidth));
-        // Measure against the same vertical scrollbar gutter the actual
-        // viewport uses during reflow; never rely on AutoSize row guesses.
-        int height=Arrange(clientWidth-SystemInformation.VerticalScrollBarWidth,apply:false,worstCase:true);
-        var minimum=new Size(Math.Min(area.Width-32,clientWidth+chromeWidth),Math.Min(area.Height-32,height+chromeHeight));
-        if(MinimumSize!=minimum)MinimumSize=minimum;
-    }
     private void QueueReflow()
     {
         if(_queued||!IsHandleCreated||IsDisposed||Disposing)return;
         _queued=true;
-        try{BeginInvoke((Action)(()=>{_queued=false;UpdateMinimum();Reflow();}));}
+        try{BeginInvoke((Action)(()=>{_queued=false;Reflow();}));}
         catch(InvalidOperationException){_queued=false;}
     }
     private void Reflow()
@@ -185,18 +158,24 @@ internal sealed class AntigravityQuotaForm : Form
         if(_busy||!_selected())return;_busy=true;Present(force:true);
         try{await _refresh();}catch(OperationCanceledException){}finally{_busy=false;if(!IsDisposed)Present(force:true);}
     }
-    private void Present(bool force=false)
+    internal void Present(bool force=false)
     {
         var sample=_capture();
         _refreshButton.Enabled=_selected()&&!_busy;
         if(force||sample!=_last){_last=sample;_rows.Rows.Clear();foreach(var row in FormatRows(sample))_rows.Rows.Add(row);_rows.ClearSelection();QueueReflow();}
         var key=_busy?"refreshing":!_selected()?"off":sample?.Status??"waiting";
         string status=UiText.Get("antigravity_quota."+key);
-        if(sample?.UpdatedAt is {} stamp)status+=" · "+UiText.Format(sample.Stale?"antigravity_quota.cached_at":"antigravity_quota.updated_at",stamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture));
+        if(sample?.UpdatedAt is {} stamp)status+=" · "+UiText.Format(sample.Stale||!_selected()?"antigravity_quota.cached_at":"antigravity_quota.updated_at",stamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture));
+        // Only the current failed attempt gets a fixed, bounded technical receipt.
+        // No process output, OS paths, arbitrary exception strings or account data.
+        if(!_busy&&_selected()&&_diagnostic() is {} diagnostic&&diagnostic.NormalizedStatus==sample?.Status&&diagnostic.Failure is {} failure)
+            status+="\n"+UiText.Format("antigravity_quota.diagnostic_note",AntigravityQuotaDiagnostic.PhaseId(failure.Phase),
+                AntigravityQuotaDiagnostic.OutcomeId(failure.Outcome),failure.ElapsedMs.ToString(CultureInfo.InvariantCulture),
+                failure.ExitCode?.ToString(CultureInfo.InvariantCulture)??"—");
         UiText.SetRawText(_status,status);
     }
     internal static string[][] FormatRows(AntigravityQuotaSnapshot? sample)=>sample?.Groups.SelectMany(group=>group.Windows.Select(window=>new[]{
         UiText.Get("antigravity_quota.group."+group.Id)+" · "+UiText.Get(window.DurationSeconds==18000?"antigravity_quota.five_hour":"antigravity_quota.weekly"),
-        window.Disabled==true?UiText.Get("antigravity_quota.unreported"):window.RemainingPercent is double percent?(percent is >0 and <0.01?"<0.01":percent.ToString("0.##",CultureInfo.InvariantCulture))+"%":window.RemainingCount is double count?(count is >0 and <0.01?"<0.01":count.ToString("0.##",CultureInfo.InvariantCulture)):"—",
+        LocalSubscriptionQuotaPresentation.Amount(window.RemainingPercent,window.RemainingCount,window.Disabled==true,UiText.Get("antigravity_quota.unreported")),
         window.ResetAt?.ToLocalTime().ToString("MM-dd HH:mm",CultureInfo.InvariantCulture)??"—"})).ToArray()??[];
 }

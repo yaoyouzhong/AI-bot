@@ -36,10 +36,10 @@ enum MacTab5UIValidation {
         center.managementMenu(for:"tab5").performActionForItem(at:1)
         guard registry.enabled("tab5"),galleryCard.isEnabled else { throw MacTab5Error.invalidPacket }
         try validateDeviceCenter(center, output: output)
-        guard invoked == ["weather", "stocks", "quotas", "quotaHistory", "antigravityQuota", "status", "updates", "configuration", "notifications", "permissions", "runtime", "about", "cycle", "appearance", "espData", "espConnection"] else { throw MacTab5Error.invalidPacket }
+        guard invoked == ["weather", "stocks", "quotas", "quotaHistory", "status", "updates", "configuration", "notifications", "permissions", "runtime", "about", "cycle", "appearance", "espData", "espConnection"] else { throw MacTab5Error.invalidPacket }
         let deviceButtons = descendants(center.window!.contentView!).compactMap { $0 as? NSButton }
-        guard !deviceButtons.contains(where: { ["device-update-tab5","gallery-update"].contains($0.identifier?.rawValue ?? "") })
-        else { throw MacTab5LocalError.invalid("Device cards duplicate the update entry") }
+        guard !deviceButtons.contains(where: { ["device-update-tab5","gallery-update","antigravity-quota"].contains($0.identifier?.rawValue ?? "") })
+        else { throw MacTab5LocalError.invalid("Device/account cards duplicate an existing entry") }
 
         let store = MacDataStore(defaults: defaults)
         try MacModelAccountValidation.runUI(store:store,defaults:defaults)
@@ -133,12 +133,13 @@ enum MacTab5UIValidation {
         let espZip = root.appendingPathComponent("test-release.zip")
         _ = try MacTab5LocalProcess.run("/usr/bin/zip", ["-q", espZip.path, "VERSION", "firmware.bin"], directory: espPayload)
         var handedOff = 0, changeWhileDownloading = false
+        var backupChoices: [Bool] = []
         let updates = MacUpdateWindow(tab5: service, registry: registry, espConnection: { espUpdate }, upgradeTools: {},
-            espTools: { path, port, device in
+            espTools: { path, port, device, backupBefore in
                 guard path == espZip, port == targetPort, device == targetID else {
                     throw MacTab5LocalError.invalid("Downloaded update did not bind the selected target")
                 }
-                handedOff += 1
+                handedOff += 1; backupChoices.append(backupBefore)
             }, installDesktop: { _, _ in throw MacTab5Error.unavailable }, now: { catalogNow },
             catalogPage: { _ in
                 catalogRequests += 1
@@ -195,20 +196,59 @@ enum MacTab5UIValidation {
                     throw MacTab5LocalError.invalid("The selected firmware did not show clean release notes and one-click action")
                 }
                 try validateSettings(window, name: "updates-firmware", output: output)
+                guard let backupOption = controls.first(where: { $0.identifier?.rawValue == "esp8266-update-backup-before" }),
+                      backupOption.state == .off, !backupOption.isHidden, backupOption.isEnabled else {
+                    throw MacTab5LocalError.invalid("ESP8266 backup choice is not optional and default off")
+                }
+                // Targeted bilingual visual evidence for the actual update
+                // checkbox; no device or download is touched by rendering.
+                do {
+                    let language=UiText.language, size=content.bounds.size
+                    defer { UiText.apply(language); window.setContentSize(size); content.layoutSubtreeIfNeeded() }
+                    guard let page=descendants(content).compactMap({$0 as? MacBridgeSettingsPage}).first else {
+                        throw MacTab5Error.invalidPacket
+                    }
+                    for locale in ["zh-CN","en"] {
+                        UiText.apply(locale)
+                        for (name,layout) in [("normal",size),("minimum",window.contentMinSize)] {
+                            window.setContentSize(layout);content.layoutSubtreeIfNeeded();page.fitDocument();content.layoutSubtreeIfNeeded()
+                            page.contentView.scroll(to:.zero);page.reflectScrolledClipView(page.contentView)
+                            guard backupOption.title == UiText.get("flash.backup_before"), backupOption.title != "flash.backup_before",
+                                  backupOption.state == .off, !backupOption.isHidden, backupOption.isEnabled,
+                                  backupOption.bounds.width+1 >= backupOption.fittingSize.width,
+                                  page.contentView.bounds.contains(backupOption.convert(backupOption.bounds,to:page.contentView)) else {
+                                throw MacTab5LocalError.invalid("ESP8266 optional backup choice clipped or unavailable at \(locale) \(name)")
+                            }
+                            try render(content,to:output.appendingPathComponent("updates-esp-backup-\(locale)-\(name).png"))
+                        }
+                    }
+                }
                 oneClick.performClick(nil)
                 try pump { !updates.busy }
-                guard handedOff == 1 else { throw MacTab5LocalError.invalid("One click did not hand off the validated ESP8266 update") }
+                guard handedOff == 1, backupChoices == [false], backupOption.state == .off else {
+                    throw MacTab5LocalError.invalid("Unchecked ESP8266 update did not hand off the explicit no-backup choice")
+                }
+                backupOption.state = .on
+                oneClick.performClick(nil)
+                try pump { !updates.busy }
+                guard handedOff == 2, backupChoices == [false,true], backupOption.state == .off else {
+                    throw MacTab5LocalError.invalid("Checked ESP8266 update did not preserve or reset the backup choice")
+                }
                 changeWhileDownloading = true
+                backupOption.state = .on
                 oneClick.performClick(nil)
                 try pump { !updates.busy }
-                guard handedOff == 1 else { throw MacTab5LocalError.invalid("A changed USB target received a firmware upgrade") }
+                guard handedOff == 2, backupChoices == [false,true], backupOption.state == .off else {
+                    throw MacTab5LocalError.invalid("A changed USB target received a firmware upgrade or retained a backup choice")
+                }
                 espUpdate.firmware = "9.0.0"
                 updates.open(component: "esp8266")
                 guard controls.contains(where: { $0.title == "一键升级" && !$0.isEnabled && $0.isHidden }) else {
                     throw MacTab5LocalError.invalid("Installed firmware still offered an upgrade")
                 }
                 updates.open(component: "tab5")
-                guard table.rows.indices.contains(table.selectedRow), table.rows[table.selectedRow].first == "M5Stack TAB5" else {
+                guard backupOption.isHidden,backupOption.state == .off,
+                      table.rows.indices.contains(table.selectedRow), table.rows[table.selectedRow].first == "M5Stack TAB5" else {
                     throw MacTab5LocalError.invalid("An open update window did not select the requested component")
                 }
                 updates.open()
@@ -834,7 +874,7 @@ enum MacTab5UIValidation {
             }
         }
         window.appearance = NSAppearance(named: .aqua); window.setContentSize(NSSize(width: 920, height: 620))
-        for (index, name, actions) in [(1, "accounts", ["account-weather-stocks", "account-stocks", "account-quotas", "quota-trend", "antigravity-quota"]),
+        for (index, name, actions) in [(1, "accounts", ["account-weather-stocks", "account-stocks", "account-quotas", "quota-trend"]),
                                        (2, "bridge", ["bridge-status", "updates", "configuration-backup", "notifications", "system-permissions", "runtime-health", "about"])] {
             tabs.selectTabViewItem(at: index); try checkPages()
             for id in actions { try click(id) }

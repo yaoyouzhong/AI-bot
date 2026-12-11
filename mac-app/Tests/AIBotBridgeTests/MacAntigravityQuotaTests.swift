@@ -217,11 +217,24 @@ final class MacAntigravityQuotaTests: XCTestCase {
         }
         for language in ["zh-CN","en"] {
             UiText.apply(language)
-            let panel=MacAntigravityQuotaWindow(store:store,defaults:defaults,refresh:{XCTFail("Fixture attempted CLI invocation")})
-            defer {panel.window?.close()}
-            let rows=MacAntigravityQuotaWindow.formatRows(q),window=try XCTUnwrap(panel.window),content=try XCTUnwrap(window.contentView)
+            let collection=MacQuotaCollectionPolicy(defaults:defaults,devices:{[]})
+            let accounts=MacDomesticQuotaWindow(service:.init(store:store),store:store,collection:collection,
+                refreshAntigravity:{XCTFail("Fixture attempted CLI invocation")},defaults:defaults,loadPages:false)
+            defer {accounts.stop();accounts.window?.close()}
+            let window=try XCTUnwrap(accounts.window),content=try XCTUnwrap(window.contentView)
+            let entry=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="model-antigravity-detail"} as? NSButton)
+            let originalDomestic=accounts.selectedProviderID,originalOrder=accounts.providerDisplayOrder
+            XCTAssertEqual(entry.title,"Gemini")
+            entry.performClick(nil)
+            XCTAssertTrue(accounts.antigravityDetailVisible)
+            XCTAssertEqual(accounts.providerCount,14)
+            XCTAssertEqual(accounts.providerDisplayOrder,originalOrder)
+            let summary=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="model-local-summary"} as? NSTextField)
+            XCTAssertTrue(summary.stringValue.contains("Gemini"));XCTAssertFalse(summary.stringValue.contains("Google / Gemini"))
+            XCTAssertTrue(summary.stringValue.contains("37.5%"));XCTAssertTrue(summary.stringValue.contains("0%"))
+            let rows=MacAntigravityQuotaPanel.formatRows(q)
             XCTAssertEqual(rows.count,5);XCTAssertEqual(rows[0][1],"37.5%");XCTAssertEqual(rows[1][1],"0%");XCTAssertEqual(rows[3][1],"14.25");XCTAssertEqual(rows[4][1],"—")
-            for (size,dimensions) in [("normal",NSSize(width:680,height:510)),("minimum",NSSize(width:600,height:420))] {
+            for (size,dimensions) in [("normal",NSSize(width:1160,height:800)),("minimum",NSSize(width:940,height:620))] {
                 window.setContentSize(dimensions);window.appearance=NSAppearance(named:.aqua);window.displayIfNeeded();content.layoutSubtreeIfNeeded()
                 let context="\(language)-\(size)"
                 func view(_ id:String)throws->NSView {
@@ -261,6 +274,9 @@ final class MacAntigravityQuotaTests: XCTestCase {
                     labels.append(["id":id,"frame":rect(local),"neededHeight":Double(needed)])
                 }
                 XCTAssertFalse(descendants(content).contains{$0.identifier?.rawValue == "antigravity-quota-enabled"},context+" no separate Google collection switch")
+                XCTAssertTrue(entry.state == .on,context+" local quota detail selected")
+                XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(entry.convert(entry.bounds,to:content)),context+" entry outside viewport")
+                XCTAssertGreaterThanOrEqual(entry.bounds.width+2,entry.intrinsicContentSize.width,context+" entry label clipped")
                 for id in ["studio","refresh"] {
                     let button=try XCTUnwrap(try view(id) as? NSButton)
                     XCTAssertTrue(content.bounds.insetBy(dx:-1,dy:-1).contains(button.convert(button.bounds,to:content)),context+" button outside viewport: "+id)
@@ -270,11 +286,60 @@ final class MacAntigravityQuotaTests: XCTestCase {
                                  "tableVisibleRect":rect(documentVisible),"allRows":rect(allRows),"allRowsVisible":rowsVisible,"columns":measured,"labels":labels])
                 if let output {try MacTab5UIValidation.render(content,to:output.appendingPathComponent("antigravity-quota-\(language)-\(size).png"))}
             }
+            accounts.selectProvider(originalDomestic,userAction:false)
+            XCTAssertFalse(accounts.antigravityDetailVisible)
+            XCTAssertFalse(descendants(content).contains{$0.identifier?.rawValue=="antigravity-quota-detail"})
+            XCTAssertEqual(accounts.providerDisplayOrder,originalOrder)
+            XCTAssertEqual(entry.state,.off)
+            XCTAssertNil(defaults.string(forKey:"domestic_source_antigravity"))
         }
         if let output {
             let bytes=try JSONSerialization.data(withJSONObject:geometry,options:[.prettyPrinted,.sortedKeys])
             try bytes.write(to:output.appendingPathComponent("antigravity-quota-layout.json"),options:.atomic)
         }
+    }
+
+    @MainActor func testUnifiedQuotaManualRefreshRespectsDeviceSelection() async throws {
+        _ = NSApplication.shared
+        let suite="GoogleUnifiedQuota-"+UUID().uuidString,defaults=UserDefaults(suiteName:suite)!,original=UiText.language
+        defer {defaults.removePersistentDomain(forName:suite);UiText.apply(original)}
+        UiText.apply("en")
+        let store=MacDataStore(defaults:defaults)
+        let q=MacAntigravityQuota.parse(Data(fixture.utf8),now:Date())
+        var device=MacRegisteredDevice(kind:"tab5",name:"Synthetic",quotaProviderOverrides:["antigravity":true])
+        let collection=MacQuotaCollectionPolicy(defaults:defaults,devices:{[device]})
+        collection.observeLocalAuthorization("antigravity",true)
+        var refreshCount=0
+        let controller=MacDomesticQuotaWindow(service:.init(store:store),store:store,collection:collection,
+            refreshLocal:{XCTFail("Gemini refresh must not query other providers")},refreshAntigravity:{refreshCount+=1;store.mergeAntigravityQuota(q)},
+            defaults:defaults,loadPages:false)
+        defer {controller.stop();controller.window?.close()}
+        let content=try XCTUnwrap(controller.window?.contentView)
+        func descendants(_ view:NSView)->[NSView]{[view]+view.subviews.flatMap(descendants)}
+        let entry=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="model-antigravity-detail"} as? NSButton)
+        entry.performClick(nil)
+        let panel=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-detail"} as? MacAntigravityQuotaPanel)
+        let button=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-refresh"} as? NSButton)
+        let status=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-status"} as? NSTextField)
+        let table=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="antigravity-quota-table"} as? MacSettingsTable)
+        XCTAssertEqual(refreshCount,0);XCTAssertTrue(table.rows.isEmpty);XCTAssertTrue(status.stringValue.contains(UiText.get("antigravity_quota.waiting")))
+        XCTAssertTrue(button.isEnabled)
+        button.performClick(nil)
+        for _ in 0..<40 where refreshCount==0 || !button.isEnabled {try await Task.sleep(nanoseconds:25_000_000)}
+        XCTAssertEqual(refreshCount,1);XCTAssertTrue(button.isEnabled)
+        guard table.rows.count==5 else{XCTFail("Expected the actual five official fixture windows");return}
+        XCTAssertEqual(table.rows[1][1],"0%");XCTAssertEqual(table.rows[4][1],"—")
+        XCTAssertTrue(status.stringValue.contains(UiText.get("antigravity_quota.ok")))
+        store.markAntigravityQuotaPaused();panel.present()
+        XCTAssertTrue(status.stringValue.contains(UiText.get("antigravity_quota.cached_at").replacingOccurrences(of:"{0}",with:"").trimmingCharacters(in:.whitespaces)))
+        device.quotaProviderOverrides=["antigravity":false];panel.present()
+        XCTAssertFalse(button.isEnabled)
+        XCTAssertTrue(status.stringValue.contains(UiText.get("antigravity_quota.off")))
+        XCTAssertEqual(table.rows[1][1],"0%") // retained, explicitly cached
+        panel.requestRefresh()
+        XCTAssertEqual(refreshCount,1)
+        XCTAssertEqual(device.quotaProviderOverrides,["antigravity":false])
+        XCTAssertNil(defaults.object(forKey:MacAntigravityQuota.setting))
     }
 
 }

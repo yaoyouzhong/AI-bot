@@ -39,7 +39,7 @@ import AppKit
         let before=MacConfigurationArchive(settings:settings,birthdays:[.init(name:"原始姓名 Draft {0}",month:1,day:2,lunar:false,leap:false,remind:3)])
         let after=MacConfigurationArchive(settings:settings,birthdays:[.init(name:"备份姓名 Backup {1}",month:2,day:3,lunar:true,leap:false,remind:1)])
         try backup.showBackup(after,current:before)
-        let updates=MacUpdateWindow(tab5:service,registry:registry,defaults:defaults,upgradeTools:{ counters.actions += 1 },espTools:{ _,_,_ in counters.actions += 1 },installDesktop:{ _,_ in counters.actions += 1 },catalogPage:{ _ in Data("[]".utf8) },downloadPackage:{ _,_ in counters.actions += 1;throw MacTab5Error.unavailable })
+        let updates=MacUpdateWindow(tab5:service,registry:registry,defaults:defaults,upgradeTools:{ counters.actions += 1 },espTools:{ _,_,_,_ in counters.actions += 1 },installDesktop:{ _,_ in counters.actions += 1 },catalogPage:{ _ in Data("[]".utf8) },downloadPackage:{ _,_ in counters.actions += 1;throw MacTab5Error.unavailable })
         self.notifications=notifications;self.runtime=runtime;self.updates=updates
         let controllers: [NSWindowController]=[account,notifications,runtime,backup,updates];self.controllers=controllers
         let windows=try controllers.map { guard let window=$0.window else { throw MacTab5Error.unavailable };return window }

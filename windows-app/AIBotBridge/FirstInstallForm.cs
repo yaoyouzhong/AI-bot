@@ -16,6 +16,7 @@ internal sealed class FirstInstallForm : Form
     private readonly Label _instruction = new() { AutoSize = true, Margin = new(0, 0, 0, 12) };
     private readonly Label _usbStatus = new() { AutoSize = true, Margin = new(0, 0, 0, 8), Padding = new(9, 3, 9, 3) };
     private readonly Label _status = new() { AutoSize = true, Visible = false, Margin = new(0, 0, 0, 6), Padding = new(9, 3, 9, 3) };
+    private readonly CheckBox? _backupBefore;
     private readonly Label _backup = new() { AutoSize = true, Visible = false, ForeColor = SettingsWindow.Muted, Margin = new(0, 4, 0, 8) };
     private readonly Button _install = Button("install.action", true), _check = Button("install.check", true),
         _done = Button("install.pair", true), _cancel = Button("install.close");
@@ -47,10 +48,10 @@ internal sealed class FirstInstallForm : Form
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
-        if (preview && previewRestart) { _installed = true; StageUi(UiText.Message("install.verified"), confirmed: true); }
+        if (preview && previewRestart) { _installed = true; StageUi(UiText.Message(kind == HardwareKind.Tab5 ? "install.verified" : "install.esp_verified_direct"), confirmed: true); }
         UiText.SetText(this,"install.title"); Icon = _appIcon; Font = SettingsWindow.BodyFont();
         AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(508, 306); MinimumSize = new Size(466, 365); StartPosition = FormStartPosition.CenterParent;
+        ClientSize = new Size(508, kind == HardwareKind.Tab5 ? 306 : 340); MinimumSize = new Size(466, kind == HardwareKind.Tab5 ? 365 : 395); StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = MaximizeBox = false;
         BackColor = Color.White;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
@@ -64,7 +65,12 @@ internal sealed class FirstInstallForm : Form
             AutoScroll = true, Margin = new Padding(22, 20, 14, 10) };
         layout.Controls.Add(content, 0, 0); SettingsWindow.FitFlow(content);
         _options = Row(FlowDirection.LeftToRight, _local, _restore);
-        content.Controls.AddRange([_heading, _instruction, _usbStatus, _ports, _status, _backup, _options]);
+        content.Controls.AddRange([_heading, _instruction, _usbStatus, _ports]);
+        if (kind == HardwareKind.Esp8266) {
+            _backupBefore = UiText.Localize(new CheckBox { Name = "esp-backup-before", AutoSize = true, Margin = new(0, 0, 0, 8) }, "flash.backup_before");
+            content.Controls.Add(_backupBefore);
+        }
+        content.Controls.AddRange([_status, _backup, _options]);
         _progress.Margin = new Padding(22, 0, 22, 12);
         layout.Controls.Add(_progress, 0, 1);
         layout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = SettingsWindow.Border, Margin = Padding.Empty }, 0, 2);
@@ -73,6 +79,7 @@ internal sealed class FirstInstallForm : Form
         layout.Controls.Add(footer, 0, 3);
         _ports.SelectionChangeCommitted += (_, _) => {
             _selectedIdentity = (_ports.SelectedItem as FlashUsbDevice)?.Identity;
+            if (_backupBefore is not null) _backupBefore.Checked = false;
             UpdateUsbStatus();
             UpdateButtons();
         };
@@ -126,14 +133,17 @@ internal sealed class FirstInstallForm : Form
                 : _discover().Where(d => d.Identity.Contains("VID_303A", StringComparison.OrdinalIgnoreCase) == tab5 &&
                     (tab5 || !_installed || d.Identity.Equals(_selectedIdentity, StringComparison.OrdinalIgnoreCase))).ToArray();
             if (reselection || !_devices.SequenceEqual(devices)) {
+                string? previousIdentity = (_ports.SelectedItem as FlashUsbDevice)?.Identity;
                 _devices = devices;
                 _ports.DataSource = devices;
                 int selected = Array.FindIndex(devices, d => d.Identity.Equals(_selectedIdentity, StringComparison.OrdinalIgnoreCase));
                 _ports.SelectedIndex = selected >= 0 ? selected : (_selectedIdentity is null && devices.Length == 1 ? 0 : -1);
+                if (_backupBefore is not null && previousIdentity != (_ports.SelectedItem as FlashUsbDevice)?.Identity) _backupBefore.Checked = false;
             }
             UpdateUsbStatus();
         } catch (Exception ex) {
             _devices = [];
+            if (_backupBefore is not null) _backupBefore.Checked = false;
             _ports.DataSource = null;
             UiText.SetText(_usbStatus,"install.usb_failure",ex.Message);
             StyleStatus(_usbStatus, false);
@@ -165,6 +175,10 @@ internal sealed class FirstInstallForm : Form
         bool needsPortChoice = _devices.Length > 1 || _devices.Length == 1 && !device;
         _usbStatus.Visible = !_busy && !complete && (!restart || !device || needsPortChoice);
         _ports.Visible = !_busy && !complete && needsPortChoice;
+        if (_backupBefore is not null) {
+            _backupBefore.Visible = !_busy && !restart && !complete;
+            _backupBefore.Enabled = !_busy && device;
+        }
         _install.Visible = !restart && !complete;
         _install.Enabled = !_busy && device;
         bool showLocal = !_busy && !restart && (!_returnToAdd || _downloadFailed);
@@ -222,12 +236,15 @@ internal sealed class FirstInstallForm : Form
     private async Task RunInstallAsync(string? packagePath, string? backupRecord) {
         if (_busy || _preview || _ports.SelectedItem is not FlashUsbDevice device) return;
         bool tab5 = _kind == HardwareKind.Tab5;
+        bool backupBefore = _backupBefore?.Checked == true;
         bool restore = backupRecord is not null;
         bool download = packagePath is null && !restore;
         string directory = Path.Combine(FirmwareFlasher.CacheDirectory, "first-install-" + Guid.NewGuid().ToString("N"));
         Tab5Installer? installer = null;
         _busy = true; _installed = false; VerifiedDevice = null; VerifiedEsp = null;
-        _mac = _version = _elfSha = null; _operation = new(); UpdateButtons();
+        _mac = _version = _elfSha = null; _operation = new();
+        if (!tab5) { _backup.Visible = false; UiText.SetRawText(_backup, ""); }
+        UpdateButtons();
         try {
             if (download) {
                 StageUi(UiText.Message("install.download"));
@@ -252,18 +269,23 @@ internal sealed class FirstInstallForm : Form
             string model = tab5 ? "TAB5" : UiText.Get("desktop.esp8266_display");
             string version = package?.Manifest.Version ?? (download ? UpdateService.EspFirstInstallVersion : Path.GetFileName(packagePath) ?? "");
             var action = restore ? UiText.Message("install.confirm_restore") : UiText.Message("install.confirm_action",version);
-            if (MessageBox.Show(this, UiText.Format("install.confirm_body",model,device.Port,action), UiText.Get("install.confirm_title"),
+            var confirmation = tab5 ? "install.confirm_body" : backupBefore ? "install.esp_confirm_body_backup" : "install.esp_confirm_body_direct";
+            if (MessageBox.Show(this, UiText.Format(confirmation,model,device.Port,action), UiText.Get("install.confirm_title"),
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) {
                 StageUi(UiText.Message("install.cancelled")); return;
             }
             void Writing() { _writing = true; UpdateButtons(); }
             if (!tab5) {
-                await FirmwareFlasher.RunUsbAsync(device, packagePath!, bridgeRunning: true, requireCurrentFirmware: false,
-                    text => Stage(text), RunToolAsync, Writing, _ => { }, _operation.Token, PresentFirmware);
+                var (backup, _) = await FirmwareFlasher.RunUsbAsync(device, packagePath!, bridgeRunning: true, requireCurrentFirmware: false,
+                    text => Stage(text), RunToolAsync, Writing, _ => { }, _operation.Token, PresentFirmware, backupBefore: backupBefore);
                 // The USB adapter keeps its identity on ESP8266 even when the COM number changes.
                 _selectedIdentity = device.Identity;
                 _installed = true;
-                StageUi(UiText.Message("install.verified"), confirmed: true);
+                if (backup is not null) {
+                    UiText.SetText(_backup, UiText.Message("install.backup_path", backup));
+                    _backup.Visible = true;
+                }
+                StageUi(UiText.Message(backup is null ? "install.esp_verified_direct" : "install.verified"), confirmed: true);
                 return;
             }
             using var tool = await FirmwareFlasher.PrepareToolAsync(text => Stage(text), _operation.Token, PresentFirmware);
@@ -292,6 +314,7 @@ internal sealed class FirstInstallForm : Form
                 _backup.Visible = !_installed || !_returnToAdd;
             }
             _writing = _busy = false; _operation?.Dispose(); _operation = null;
+            if (_backupBefore is not null) _backupBefore.Checked = false;
             try { FirmwareFlasher.CleanupTemporaryDirectory(directory, "first-install-"); } catch (IOException) { }
             RefreshDevices(reselection: _installed);
         }

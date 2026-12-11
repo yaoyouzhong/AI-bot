@@ -8,8 +8,17 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Explicit real account diagnostic, never part of public synthetic tests.
+        if(args.Length>0&&args[0]=="--diagnose-antigravity-quota-real"){
+            if(args is ["--diagnose-antigravity-quota-real","--confirm-local-read-only"])AntigravityQuotaDiagnosticCommand.Run(observeThreePolls:false);
+            else if(args is ["--diagnose-antigravity-quota-real","--confirm-local-read-only","--observe-three-polls"])AntigravityQuotaDiagnosticCommand.Run(observeThreePolls:true);
+            else {Console.WriteLine(AntigravityQuotaDiagnostic.Json(AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.GuardRejected)));Environment.ExitCode=2;}
+            return;
+        }
+        if(args is ["--self-test-antigravity-quota-diagnostics"]){AppPaths.BeginPublicSelfTest();AntigravityQuotaDiagnosticsSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args is ["--self-test-quota-provider-selection"]){AppPaths.BeginPublicSelfTest();QuotaProviderSelectionSelfTest.Run();return;}
         if(args is ["--self-test-quota-provider-selection-ui",var quotaSelectionUi]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();QuotaProviderSelectionSelfTest.Preview(quotaSelectionUi);return;}
+        if(args is ["--self-test-unified-local-quota"]){AppPaths.BeginPublicSelfTest();LocalSubscriptionQuotaSelfTest.Run();return;}
         if(args is ["--self-test-antigravity-quota"]){AppPaths.BeginPublicSelfTest();AntigravityQuotaSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args is ["--self-test-antigravity-overview-ui",var overviewUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();Tab5OverviewHintUiSelfTest.Run(overviewUiOutput);return;}
         if(args is ["--self-test-antigravity-quota-ui",var googleUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityQuotaUiSelfTest.Preview(googleUiOutput);return;}
@@ -525,6 +534,19 @@ internal static class Program
         if (args.Length == 2 && args[0] == "--test-flasher-backup")
         {
             FirmwareFlashSelfTest.RunDeviceBackupAsync(args[1]).GetAwaiter().GetResult(); return;
+        }
+        if (args.Length == 1 && args[0] == "--self-test-esp-backup-option")
+        {
+            AppPaths.BeginPublicSelfTest(); EspBackupOptionSelfTest.RunAsync().GetAwaiter().GetResult(); return;
+        }
+        if (args.Length == 1 && args[0] == "--self-test-esp-flash-diagnostics")
+        {
+            AppPaths.BeginPublicSelfTest(); EspFlashDiagnosticSelfTest.RunAsync().GetAwaiter().GetResult(); return;
+        }
+        if (args.Length == 2 && args[0] == "--self-test-esp-backup-option-ui")
+        {
+            AppPaths.BeginPublicSelfTest(); Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); ApplicationConfiguration.Initialize();
+            EspBackupOptionUiSelfTest.Run(Path.GetFullPath(args[1])); return;
         }
         if (args.Length == 1 && args[0] == "--self-test-flasher")
         {

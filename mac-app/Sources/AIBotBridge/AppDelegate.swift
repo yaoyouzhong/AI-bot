@@ -26,7 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private let devices = MacDeviceRegistry.shared
     private var stocksWindow: MacStocksWindow?
     private var quotaHistoryWindow: MacQuotaHistoryWindow?
-    private var antigravityQuotaWindow: MacAntigravityQuotaWindow?
     private var runtimeWindow: MacRuntimeWindow?
     private var informationWindows: [String: MacInformationWindow] = [:]
     private let notifications = MacNotifications(), runtimeHealth = MacRuntimeHealth()
@@ -579,8 +578,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         case .espFallback: testWiFiFallback()
         case .espData, .tab5Data:
             do { _ = try devices.edit(action == .espData ? "esp8266":"tab5",dataOnly:true); updateTitle() } catch { show(UiText.get("app.data_failed"),error.localizedDescription) }
-        case .antigravityQuota:
-            if antigravityQuotaWindow == nil { antigravityQuotaWindow = MacAntigravityQuotaWindow(store:dataStore,collection:devices.quotaCollection,refresh:{ [weak self] in guard let self else{return};await self.quotaService.refreshAntigravity() }) }; antigravityQuotaWindow?.open()
         case .quotaHistory:
             if quotaHistoryWindow == nil { quotaHistoryWindow = MacQuotaHistoryWindow(store:dataStore) }; quotaHistoryWindow?.open()
         case .configuration:
@@ -627,9 +624,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }, upgradeTools: { [weak self] in
             guard let self, !self.deviceOperationBusy, !self.tab5ToolsBusy else { throw MacTab5Error.busy }
             self.openTab5(); self.tab5Window?.showUpgradeTools()
-        }, espTools: { [weak self] url, port, automaticDevice in
+        }, espTools: { [weak self] url, port, automaticDevice, backupBefore in
             guard let self, !self.deviceOperationBusy, !self.tab5ToolsBusy else { throw MacTab5Error.busy }
-            try self.flashWindow().installDownloaded(url, port: port, automaticDevice: automaticDevice)
+            try self.flashWindow().installDownloaded(url, port: port, automaticDevice: automaticDevice, backupBefore: backupBefore)
         }, installDesktop: { [weak self] app, version in
             guard let self, !self.deviceOperationBusy, self.applicationShouldTerminate(NSApp) == .terminateNow else {
                 throw MacTab5Error.busy
@@ -1009,7 +1006,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         show(UiText.get("app.saved"), UiText.get("app.weather_saved"))
     }
     private func prepareDomesticQuotas() {
-        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service:domesticQuotaService,store:dataStore,collection:devices.quotaCollection,refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } }) }
+        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service:domesticQuotaService,store:dataStore,collection:devices.quotaCollection,refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } },refreshAntigravity:{ [weak self] in guard let self else{return};await self.quotaService.refreshAntigravity() }) }
     }
     @objc private func openDomesticQuotas() {
         prepareDomesticQuotas()

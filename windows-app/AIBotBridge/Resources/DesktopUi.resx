@@ -180,7 +180,7 @@
     <value>最近成功：{0}{1}</value>
   </data>
   <data xml:space="preserve" name="accounts.local_note">
-    <value>Claude／Codex 沿用本机授权；国产模型使用官方来源。</value>
+    <value>Codex／Claude 沿用本机授权；Gemini 读取官方 CLI 订阅额度；其他模型使用官方来源。</value>
   </data>
   <data xml:space="preserve" name="accounts.mimo_api_note">
     <value>官方 API 直接读取个人 Token Plan 额度，无需网页登录。</value>
@@ -459,7 +459,7 @@
     <value>{0}已用 {1}%</value>
   </data>
   <data xml:space="preserve" name="accounts.windows_title">
-    <value>国产模型额度设置</value>
+    <value>模型额度设置</value>
   </data>
   <data xml:space="preserve" name="accounts.zhipu_finance">
     <value>请登录智谱 GLM 并进入财务总览；自动缓存可用余额和累计消费金额，不读取 Coding Plan 额度。</value>
@@ -791,6 +791,9 @@
   <data xml:space="preserve" name="antigravity_quota.card_note">
     <value>查看本机 CLI 订阅额度</value>
   </data>
+  <data xml:space="preserve" name="antigravity_quota.diagnostic_note">
+    <value>本机诊断：{0} / {1} · {2} ms · 退出 {3}</value>
+  </data>
   <data xml:space="preserve" name="antigravity_quota.enable">
     <value>启用本机 CLI 只读额度采集（每 5 分钟）</value>
   </data>
@@ -840,7 +843,7 @@
     <value>打开 AI Studio 限额页面</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.tab5_overview_hint">
-    <value>先在账户设置启用 Google / Antigravity 额度采集，并在设备数据设置勾选模型额度。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（5 小时及每周剩余）。</value>
+    <value>在设备数据设置中启用模型额度并勾选 Google / Antigravity。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（5 小时及每周剩余）。</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.title">
     <value>Google / Antigravity 额度</value>
@@ -3171,6 +3174,9 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="flash.backup">
     <value>只备份设备</value>
   </data>
+  <data xml:space="preserve" name="flash.backup_before">
+    <value>刷机前备份</value>
+  </data>
   <data xml:space="preserve" name="flash.backup_ok">
     <value>备份完成</value>
   </data>
@@ -3187,7 +3193,7 @@ USB 配对结果未确认，请重新配对。</value>
     <value>取消</value>
   </data>
   <data xml:space="preserve" name="flash.cancelled">
-    <value>已取消，未写入新固件。重新开始会重新完整备份。</value>
+    <value>已取消，未写入新固件。</value>
   </data>
   <data xml:space="preserve" name="flash.closing.busy">
     <value>请先取消并等待操作结束，再关闭窗口。</value>
@@ -3268,13 +3274,13 @@ USB 配对结果未确认，请重新配对。</value>
     <value>更多 ▾</value>
   </data>
   <data xml:space="preserve" name="flash.mac.prepared">
-    <value>固件已校验。确认目标为当前小屏后，点开始刷机。</value>
+    <value>固件已校验。确认目标为当前小屏及备份选项后，点开始刷机。</value>
   </data>
   <data xml:space="preserve" name="flash.mac.section">
     <value>设备与固件</value>
   </data>
   <data xml:space="preserve" name="flash.mac.subtitle">
-    <value>连接 USB，选择固件；写入前自动备份。</value>
+    <value>连接 USB，选择固件；可选刷机前备份。</value>
   </data>
   <data xml:space="preserve" name="flash.mac.title">
     <value>ESP8266 固件升级</value>
@@ -3301,7 +3307,7 @@ USB 配对结果未确认，请重新配对。</value>
     <value>选择固件</value>
   </data>
   <data xml:space="preserve" name="flash.prepared">
-    <value>更新已下载并校验。连接小屏后点击开始刷机；先备份，再写入。</value>
+    <value>更新已下载并校验。连接小屏后选择是否备份，再点击开始刷机。</value>
   </data>
   <data xml:space="preserve" name="flash.refresh">
     <value>刷新</value>
@@ -4030,10 +4036,25 @@ USB 配对结果未确认，请重新配对。</value>
     <value>下载失败，可以重试或使用本地首刷 ZIP。未写入设备。</value>
   </data>
   <data xml:space="preserve" name="install.esp_confirm">
-    <value>请确认这台小屏和目标版本 {0}。升级前会自动备份。</value>
+    <value>请确认这台小屏和目标版本 {0}，继续后可在刷机窗口选择是否备份。</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_confirm_body_backup">
+    <value>{0}（{1}）
+{2}
+
+本次会在刷机前备份原固件，备份成功后才写入。写入时请保持 USB 连接。</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_confirm_body_direct">
+    <value>{0}（{1}）
+{2}
+
+本次不创建完整备份。程序仍会校验设备和固件后写入。写入时请保持 USB 连接。</value>
   </data>
   <data xml:space="preserve" name="install.esp_identity">
     <value>小屏未上报 USB 身份</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_verified_direct">
+    <value>写入校验通过，本次未创建完整备份。</value>
   </data>
   <data xml:space="preserve" name="install.esp_version">
     <value>小屏未上报当前版本</value>
@@ -6072,7 +6093,7 @@ ESP32-P4 镜像结构和内置校验通过。
   <data xml:space="preserve" name="tray.prepare_esp_body">
     <value>小屏固件未上报版本，无法判断 {0} 是否比当前版本更新，也可能是同版本或更旧版本。
 
-继续后将打开 USB 刷机工具，先完整备份，再由你点击开始刷机。是否继续？</value>
+继续后将打开 USB 刷机工具，选择是否备份，再由你点击开始刷机。是否继续？</value>
   </data>
   <data xml:space="preserve" name="tray.prepare_esp_title">
     <value>手动准备小屏升级</value>
@@ -6711,16 +6732,19 @@ ESP32-P4 镜像结构和内置校验通过。
     <value>ESP8266 小屏</value>
   </data>
   <data xml:space="preserve" name="updates.esp_note">
-    <value>通过 USB 升级，写入前自动备份。请保持连接和供电。</value>
+    <value>通过 USB 升级，可选择刷机前备份。请保持连接和供电。</value>
   </data>
   <data xml:space="preserve" name="updates.esp_preparing">
     <value>校验通过，正在打开安装工具…</value>
   </data>
   <data xml:space="preserve" name="updates.esp_ready">
-    <value>固件已校验，请在刷机窗口开始。</value>
+    <value>固件已校验，请在刷机窗口确认备份选项后开始。</value>
   </data>
   <data xml:space="preserve" name="updates.esp_started">
-    <value>小屏升级已开始，正在准备完整备份。</value>
+    <value>小屏升级已开始，正在校验设备与固件。</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp_usb_requirement">
+    <value>连接 USB 后确认升级</value>
   </data>
   <data xml:space="preserve" name="updates.failed">
     <value>更新未继续：{0}</value>
@@ -6762,10 +6786,10 @@ ESP32-P4 镜像结构和内置校验通过。
     <value>最新发布</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_note">
-    <value>旧固件未提供版本号，无法比较版本。连接 USB 后先完整备份，再手动确认刷机。</value>
+    <value>旧固件未提供版本号，无法比较版本。连接 USB 后手动确认刷机，可选择先备份。</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_note_mac">
-    <value>无法比较旧固件版本。请在刷机窗口确认目标后开始。</value>
+    <value>无法比较旧固件版本。请在刷机窗口确认目标和备份选项后开始。</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_prepare">
     <value>手动准备小屏升级</value>

@@ -8,7 +8,7 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
+    "sha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
@@ -19,7 +19,7 @@
       {
         "path": "firmware/main/ui_dashboard.h",
         "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
-        "afterSha256": "caa1ab44d78fbcf7b8b525e63c8e1030c31d2a4c913beec214e6411832e29c08"
+        "afterSha256": "8027c25f8e61fa5561f8de721613c06c9cd673751addb712191ace70a3da8016"
       },
       {
         "path": "firmware/main/ui_google_quota.h",
@@ -34,12 +34,12 @@
       {
         "path": "tests/ui-preview/preview.c",
         "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
-        "afterSha256": "8409dd4955c89954eb4623bc2b7f9ca72c4dcd70d5ba0c9485c98c877bf811ff"
+        "afterSha256": "491bfa08488d0ceb0cc87e88c2e6c5fba84d3c7a6b9e155796d66b3bed67c348"
       },
       {
         "path": "tests/ui-preview/google_quota_test.h",
         "beforeSha256": null,
-        "afterSha256": "724a77a69039cf8c6b4e2ad28153fadb2f0ae70960f9c11abdd978263ec761b6"
+        "afterSha256": "97d373127877e07cb16b38af642203826904f8709e986ee871e32bfcee1f1bc7"
       },
       {
         "path": "tests/ui-preview/saver_prefs_test.c",
@@ -145,6 +145,11 @@
         "path": "tests/ui-preview/gemini_review_v2_core_test.c",
         "beforeSha256": null,
         "afterSha256": "b07f30dcc8bf0f13bf907f14a29346e6caee500d260cbe1d118f237d950e1982"
+      },
+      {
+        "path": "firmware/main/build_revision.h",
+        "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
+        "afterSha256": "2e795212b1178117e36570937383addcc4cd0c7468fa7a6133f0a0b7d492b22a"
       }
     ]
   },
@@ -161,14 +166,18 @@
   },
   "target": {
     "publicVersion": "0.2.330-ui",
-    "internalRevision": "R3",
+    "internalRevision": "R4",
     "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
-    "previousCandidateCommit": "d71c2876d48cc20ac9acef09e12ea3efd8399c39",
+    "previousCandidateCommit": "b2f3499ea673a8f39b971d16d9ea0d8c94919723",
     "priorR2OverlaySha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
     "phase1SourcePatchSha256": "2655c063e1c8fb6e1c26c65747881998535c945f72bfa82a89f068d3ef0eb255",
     "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
-    "revisionDeltaSha256": "f85e97a8d0992884ad502a66aa4e99d7d19f44642585d635f1b9e874a8527c55",
-    "revisionSourceSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
-    "revisionSourceNote": "R3 marker matches the archived 329-R3 byte string; PROJECT_VER is independently changed to 0.2.330-ui. Relative to the tested 330-R2 phase1 source, only this revision marker differs."
+    "revisionDeltaSha256": "8a3eabf5e318ef2c99d2662a7f303fef0b755d2dc0753a18bfe8daa82233db40",
+    "revisionSourceSha256": "2e795212b1178117e36570937383addcc4cd0c7468fa7a6133f0a0b7d492b22a",
+    "revisionSourceNote": "Public version unchanged 0.2.330-ui. Internal AIBOT_INTERNAL_REVISION changes from R3 to R4. Relative to verified R3 materialized source only the approved home display cumulative delta and this revision marker differ.",
+    "priorR3OverlaySha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
+    "homeDisplayCumulativePatchSha256": "8afc8a6f134ba1448cae93540ada07edb36571d48cec58d4af262f1084f1d1ac",
+    "homeDisplayReceiptSha256": "085ae3663b7c396f46f49076642858df839431943416b0fc0c1f29402c665e73",
+    "sourceInventorySha256": "a16a2f52ed68292bf459ceb231c1980a6cfc7b85a47679180c6874deff52cb19"
   }
 }

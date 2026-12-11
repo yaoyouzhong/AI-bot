@@ -13,15 +13,26 @@ internal sealed record AntigravityQuotaSnapshot(string Source,string Status,Date
 internal sealed class AntigravityQuota
 {
     internal const string Setting = "antigravity_quota_enabled";
+    internal const int NormalPollIntervalMs=300000;
     private static readonly Version MinimumVersion = new(1,5,22);
     private readonly SemaphoreSlim _gate = new(1,1);
     private readonly object _lock = new();
     private AntigravityQuotaSnapshot? _snapshot;
     private long _nextPoll;
     private long _enableGeneration;
+    private AntigravityQuotaDiagnostic? _diagnostic;
+    private readonly Func<string[],CancellationToken,Task<CliResult?>>? _syntheticRunner;
+    private readonly AntigravityQuotaPhaseBudgets _budgets=AntigravityQuotaPhaseBudgets.Production;
+    internal AntigravityQuotaDiagnostic? LastDiagnostic {get{lock(_lock)return _diagnostic;}}
+    internal AntigravityQuota(){}
+    private AntigravityQuota(Func<string[],CancellationToken,Task<CliResult?>> runner,AntigravityQuotaPhaseBudgets budgets){_syntheticRunner=runner;_budgets=budgets;}
+    internal static AntigravityQuota ForSyntheticTest(Func<string[],CancellationToken,Task<CliResult?>> runner,AntigravityQuotaPhaseBudgets budgets){
+        if(!AppPaths.IsPublicSelfTest)throw new InvalidOperationException("Synthetic quota fixture requires isolation.");
+        return new(runner,budgets);
+    }
     private MigratedDomestic.ProviderConfigurationStatus _configuration=MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;
     internal MigratedDomestic.ProviderConfigurationStatus ConfigurationStatus {get{lock(_lock)return _configuration;}}
-    internal void StopCollection(){lock(_lock){if(_snapshot is {} old)_snapshot=old with {Stale=true};_nextPoll=0;_enableGeneration++;}}
+    internal void StopCollection(){lock(_lock){if(_snapshot is {} old)_snapshot=old with {Stale=true};_nextPoll=0;_enableGeneration++;_diagnostic=null;}}
     internal AntigravityQuotaSnapshot? Snapshot { get { lock(_lock) return _snapshot; } }
 
     internal static AntigravityQuotaSnapshot Missing(string status) => new("agy_usage",status,null,true,[]);
@@ -119,45 +130,146 @@ internal sealed class AntigravityQuota
         using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);budget.CancelAfter(TimeSpan.FromSeconds(10));
         try {return await ProbeConfigurationAsync((args,ct)=>RunAsync(executable,args,ct,discardOutput:args.Length==2),budget.Token).ConfigureAwait(false);}
         catch(OperationCanceledException) when(!token.IsCancellationRequested){return MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;}
-        catch(Exception ex) when(ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException){return MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;}
+        catch(Exception ex) when(ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException or RunnerFailure){return MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;}
     }
 
-    internal static async Task<(AntigravityQuotaSnapshot Quota,MigratedDomestic.ProviderConfigurationStatus Configuration)> ReadSelectedAsync(
-        Func<string[],CancellationToken,Task<CliResult?>> invoke,bool legacyUsageAllowed,CancellationToken token)
+    private sealed class RunnerFailure(AntigravityQuotaOutcome outcome) : Exception
     {
-        var version=await invoke(["--version"],token);token.ThrowIfCancellationRequested();
-        if(version is null)return (Missing("not_installed"),MigratedDomestic.ProviderConfigurationStatus.NotConfigured);
-        if(version.ExitCode!=0||ReadVersion(version.Output) is not {} installed||installed<MinimumVersion)
-            return (Missing("unsupported_version"),MigratedDomestic.ProviderConfigurationStatus.Unconfirmed);
+        internal AntigravityQuotaOutcome Outcome {get;}=outcome;
+    }
+    private static void ObserveFault(Task task){
+        _=task.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,TaskContinuationOptions.OnlyOnFaulted|TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
+    }
+    private static async Task<(CliResult? Result,AntigravityQuotaOutcome Outcome)> RunPhaseAsync(
+        AntigravityQuotaPhase phase,string[] args,Func<string[],CancellationToken,Task<CliResult?>> invoke,
+        Func<CliResult?,AntigravityQuotaOutcome> classify,List<AntigravityQuotaPhaseReceipt> receipts,
+        AntigravityQuotaPhaseBudgets budgets,CancellationToken token)
+    {
+        long started=Stopwatch.GetTimestamp();CliResult? result=null;
+        AntigravityQuotaOutcome outcome=AntigravityQuotaOutcome.UnexpectedFailure;
+        using var stage=CancellationTokenSource.CreateLinkedTokenSource(token);stage.CancelAfter(budgets.For(phase));
+        Task<CliResult?>? running=null;
+        try {
+            token.ThrowIfCancellationRequested();
+            running=invoke(args,stage.Token);
+            result=await running.ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if(stage.IsCancellationRequested)outcome=AntigravityQuotaOutcome.Timeout;
+            else outcome=classify(result);
+        }catch(OperationCanceledException) when(token.IsCancellationRequested){outcome=AntigravityQuotaOutcome.Cancelled;throw;}
+        catch(OperationCanceledException) when(stage.IsCancellationRequested){outcome=AntigravityQuotaOutcome.Timeout;}
+        catch(OperationCanceledException){outcome=AntigravityQuotaOutcome.Cancelled;}
+        catch(RunnerFailure ex){outcome=ex.Outcome;}
+        catch(UnauthorizedAccessException){outcome=AntigravityQuotaOutcome.AccessDenied;}
+        catch(Win32Exception){outcome=AntigravityQuotaOutcome.StartFailed;}
+        catch(IOException){outcome=AntigravityQuotaOutcome.OutputReadFailed;}
+        catch(Exception){outcome=AntigravityQuotaOutcome.UnexpectedFailure;}
+        finally {
+            if(running is not null)ObserveFault(running);
+            if(token.IsCancellationRequested)outcome=AntigravityQuotaOutcome.Cancelled;
+            else if(stage.IsCancellationRequested)outcome=AntigravityQuotaOutcome.Timeout;
+            receipts.Add(new(phase,outcome,(long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,result?.ExitCode));
+        }
+        token.ThrowIfCancellationRequested();
+        return (result,outcome);
+    }
+    internal static Task<(AntigravityQuotaSnapshot Quota,MigratedDomestic.ProviderConfigurationStatus Configuration)> ReadSelectedAsync(
+        Func<string[],CancellationToken,Task<CliResult?>> invoke,bool legacyUsageAllowed,CancellationToken token)=>
+        ReadSelectedStagesAsync(invoke,legacyUsageAllowed,[],AntigravityQuotaPhaseBudgets.Production,token);
+
+    private static async Task<(AntigravityQuotaSnapshot Quota,MigratedDomestic.ProviderConfigurationStatus Configuration)> ReadSelectedStagesAsync(
+        Func<string[],CancellationToken,Task<CliResult?>> invoke,bool legacyUsageAllowed,List<AntigravityQuotaPhaseReceipt> receipts,
+        AntigravityQuotaPhaseBudgets budgets,CancellationToken token)
+    {
         var configuration=MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;
+        var version=await RunPhaseAsync(AntigravityQuotaPhase.Version,["--version"],invoke,v=>v is null?AntigravityQuotaOutcome.MissingExecutable:
+            v.ExitCode!=0?AntigravityQuotaOutcome.NonzeroExit:
+            ReadVersion(v.Output) is not {} ver||ver<MinimumVersion?AntigravityQuotaOutcome.UnsupportedVersion:
+            ver<new Version(1,5,28)&&!legacyUsageAllowed?AntigravityQuotaOutcome.LegacyNotAuthorized:AntigravityQuotaOutcome.Success,receipts,budgets,token).ConfigureAwait(false);
+        if(version.Outcome!=AntigravityQuotaOutcome.Success){
+            string state=version.Outcome switch {
+                AntigravityQuotaOutcome.MissingExecutable=>"not_installed",
+                AntigravityQuotaOutcome.UnsupportedVersion or AntigravityQuotaOutcome.NonzeroExit or AntigravityQuotaOutcome.LegacyNotAuthorized=>"unsupported_version",
+                _=>"unavailable"
+            };
+            return (Missing(state),version.Outcome==AntigravityQuotaOutcome.MissingExecutable?MigratedDomestic.ProviderConfigurationStatus.NotConfigured:configuration);
+        }
+        Version installed=ReadVersion(version.Result!.Output)!;
         if(installed>=new Version(1,5,28)){
-            var login=await invoke(["login","--status"],token);token.ThrowIfCancellationRequested();
-            configuration=login?.ExitCode switch {0=>MigratedDomestic.ProviderConfigurationStatus.Configured,1=>MigratedDomestic.ProviderConfigurationStatus.NotConfigured,_=>MigratedDomestic.ProviderConfigurationStatus.Unconfirmed};
-            if(configuration!=MigratedDomestic.ProviderConfigurationStatus.Configured)return (Missing("unavailable"),configuration);
-        }else if(!legacyUsageAllowed)return (Missing("unsupported_version"),configuration);
-        // Only an explicit old opt-in can retain the pre-1.5.28 supported usage
-        // path; neither that path nor a cached result is a configured badge.
-        var usage=await invoke(["usage","--json"],token);token.ThrowIfCancellationRequested();
-        var quota=usage is null||usage.ExitCode!=0?Missing("unavailable"):Parse(usage.Output,DateTimeOffset.UtcNow,installed>=new Version(1,5,28));
+            var login=await RunPhaseAsync(AntigravityQuotaPhase.LoginStatus,["login","--status"],invoke,l=>l?.ExitCode switch {
+                0=>AntigravityQuotaOutcome.Success,1=>AntigravityQuotaOutcome.LoginRequired,null=>AntigravityQuotaOutcome.StartFailed,_=>AntigravityQuotaOutcome.NonzeroExit
+            },receipts,budgets,token).ConfigureAwait(false);
+            configuration=login.Outcome switch {
+                AntigravityQuotaOutcome.Success=>MigratedDomestic.ProviderConfigurationStatus.Configured,
+                AntigravityQuotaOutcome.LoginRequired=>MigratedDomestic.ProviderConfigurationStatus.NotConfigured,
+                _=>MigratedDomestic.ProviderConfigurationStatus.Unconfirmed
+            };
+            if(login.Outcome!=AntigravityQuotaOutcome.Success)return (Missing("unavailable"),configuration);
+        }
+        // Old supported versions retain only the original explicitly authorized path.
+        var usage=await RunPhaseAsync(AntigravityQuotaPhase.Usage,["usage","--json"],invoke,u=>u is null?AntigravityQuotaOutcome.StartFailed:
+            u.ExitCode!=0?AntigravityQuotaOutcome.NonzeroExit:AntigravityQuotaOutcome.Success,receipts,budgets,token).ConfigureAwait(false);
+        var quota=Missing("unavailable");
+        if(usage.Outcome==AntigravityQuotaOutcome.Success){
+            token.ThrowIfCancellationRequested();
+            long started=Stopwatch.GetTimestamp();
+            AntigravityQuotaOutcome normalized;
+            try {
+                quota=Parse(usage.Result!.Output,DateTimeOffset.UtcNow,installed>=new Version(1,5,28));
+                normalized=quota.Status switch {
+                    "ok"=>AntigravityQuotaOutcome.Success,"unsupported_format"=>AntigravityQuotaOutcome.UnsupportedFormat,_=>AntigravityQuotaOutcome.ProviderUnavailable
+                };
+            }catch(Exception){quota=Missing("unavailable");normalized=AntigravityQuotaOutcome.UnexpectedFailure;}
+            receipts.Add(new(AntigravityQuotaPhase.Normalize,token.IsCancellationRequested?AntigravityQuotaOutcome.Cancelled:normalized,
+                (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,null));
+            token.ThrowIfCancellationRequested();
+        }
+        // A verified successful login remains configured even when usage fails.
         if(configuration==MigratedDomestic.ProviderConfigurationStatus.Configured&&quota.Status!="ok")configuration=MigratedDomestic.ProviderConfigurationStatus.ConfiguredUnavailable;
         return (quota,configuration);
     }
-    internal async Task RefreshAsync(CancellationToken token,bool force=false,bool legacyUsageAllowed=false)
+    internal async Task<AntigravityQuotaDiagnostic> RefreshAsync(CancellationToken token,bool force=false,bool legacyUsageAllowed=false)
     {
-        if(AppPaths.IsPublicSelfTest||token.IsCancellationRequested)return;
-        if(!await _gate.WaitAsync(0,token).ConfigureAwait(false))return;
+        if(AppPaths.IsPublicSelfTest&&_syntheticRunner is null)return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.GuardRejected);
+        if(token.IsCancellationRequested)return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.Cancelled);
+        try{if(!await _gate.WaitAsync(0,token).ConfigureAwait(false))return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.Busy);}
+        catch(OperationCanceledException){return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.Cancelled);}
         try {
             long generation;
-            lock(_lock){if(!force&&Environment.TickCount64<_nextPoll)return;generation=_enableGeneration;}
-            var executable=FindExecutable();
+            lock(_lock){
+                if(!force&&Environment.TickCount64<_nextPoll)return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.NotDue).WithSnapshot(_snapshot);
+                generation=_enableGeneration;
+            }
+            var receipts=new List<AntigravityQuotaPhaseReceipt>(5);
+            AntigravityQuotaDiagnostic Finish(AntigravityQuotaOutcome outcome,string? status=null)=>new(outcome,status,receipts.ToArray());
             (AntigravityQuotaSnapshot Quota,MigratedDomestic.ProviderConfigurationStatus Configuration) fresh;
-            using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);budget.CancelAfter(TimeSpan.FromSeconds(15));
-            try {fresh=executable is null?(Missing("not_installed"),MigratedDomestic.ProviderConfigurationStatus.NotConfigured):
-                await ReadSelectedAsync((args,ct)=>RunAsync(executable,args,ct,discardOutput:args[0]=="login"),legacyUsageAllowed,budget.Token).ConfigureAwait(false);}
-            catch(OperationCanceledException) when(token.IsCancellationRequested){return;}
-            catch(OperationCanceledException){fresh=(Missing("unavailable"),MigratedDomestic.ProviderConfigurationStatus.Unconfirmed);}
-            catch(Exception ex) when(ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException){fresh=(Missing("unavailable"),MigratedDomestic.ProviderConfigurationStatus.Unconfirmed);}
-            lock(_lock){if(generation==_enableGeneration&&!token.IsCancellationRequested){_snapshot=Merge(fresh.Quota,_snapshot);_configuration=fresh.Configuration;_nextPoll=Environment.TickCount64+300000;}}
+            try{
+                token.ThrowIfCancellationRequested();
+                long resolveAt=Stopwatch.GetTimestamp();
+                // Diagnostic injection is exclusively available in an isolated
+                // public synthetic test; the real collector always resolves agy normally.
+                string? executable=null;AntigravityQuotaOutcome resolution=AntigravityQuotaOutcome.Success;
+                try{
+                    if(_syntheticRunner is null&& (executable=FindExecutable()) is null)resolution=AntigravityQuotaOutcome.MissingExecutable;
+                }catch(UnauthorizedAccessException){resolution=AntigravityQuotaOutcome.AccessDenied;}
+                catch(Exception){resolution=AntigravityQuotaOutcome.StartFailed;}
+                receipts.Add(new(AntigravityQuotaPhase.ResolveExecutable,token.IsCancellationRequested?AntigravityQuotaOutcome.Cancelled:resolution,(long)Stopwatch.GetElapsedTime(resolveAt).TotalMilliseconds,null));
+                token.ThrowIfCancellationRequested();
+                if(resolution==AntigravityQuotaOutcome.MissingExecutable)fresh=(Missing("not_installed"),MigratedDomestic.ProviderConfigurationStatus.NotConfigured);
+                else if(resolution!=AntigravityQuotaOutcome.Success)fresh=(Missing("unavailable"),MigratedDomestic.ProviderConfigurationStatus.Unconfirmed);
+                else fresh=await ReadSelectedStagesAsync(_syntheticRunner??((args,ct)=>RunAsync(executable!,args,ct,discardOutput:args[0]=="login")),
+                    legacyUsageAllowed,receipts,_budgets,token).ConfigureAwait(false);
+            }catch(OperationCanceledException) when(token.IsCancellationRequested){
+                lock(_lock)return Finish(generation!=_enableGeneration?AntigravityQuotaOutcome.Revoked:AntigravityQuotaOutcome.Cancelled);
+            }
+            lock(_lock){
+                if(generation!=_enableGeneration)return Finish(AntigravityQuotaOutcome.Revoked);
+                if(token.IsCancellationRequested)return Finish(AntigravityQuotaOutcome.Cancelled);
+                var result=Finish(receipts.LastOrDefault(p=>p.Outcome!=AntigravityQuotaOutcome.Success)?.Outcome??AntigravityQuotaOutcome.Success,fresh.Quota.Status);
+                _snapshot=Merge(fresh.Quota,_snapshot);_configuration=fresh.Configuration;_nextPoll=Environment.TickCount64+NormalPollIntervalMs;
+                result=result.WithSnapshot(_snapshot);
+                _diagnostic=result;return result;
+            }
         }finally{_gate.Release();}
     }
     private static string? FindExecutable()
@@ -168,24 +280,46 @@ internal sealed class AntigravityQuota
         candidates.AddRange((Environment.GetEnvironmentVariable("PATH")??"").Split(Path.PathSeparator,StringSplitOptions.RemoveEmptyEntries).Select(p=>p.Trim('"')).Where(Path.IsPathFullyQualified).Select(p=>Path.Combine(p,"agy.exe")));
         return candidates.FirstOrDefault(File.Exists);
     }
+    private static void Terminate(Process process)
+    {
+        try{if(!process.HasExited)process.Kill(entireProcessTree:true);}
+        catch(Exception){} // Best effort; cancellation callbacks must never throw or expose process details.
+    }
     private static async Task<CliResult?> RunAsync(string executable,string[] arguments,CancellationToken token,bool discardOutput=false)
     {
         using var process=new Process {StartInfo=new ProcessStartInfo(executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true,WorkingDirectory=Path.GetDirectoryName(executable)!}};
         process.StartInfo.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]="true";
         foreach(var arg in arguments)process.StartInfo.ArgumentList.Add(arg);
-        if(!process.Start())return null;
-        process.StandardInput.Close();
-        // Discard stderr without logging, and bound stdout before attempting JSON parse.
-        var drain=process.StandardError.BaseStream.CopyToAsync(Stream.Null,token);
-        async Task<string> DiscardOutputAsync(){await process.StandardOutput.BaseStream.CopyToAsync(Stream.Null,token).ConfigureAwait(false);return "";}
-        var output=discardOutput?DiscardOutputAsync():ReadBoundedAsync(process.StandardOutput,token);
-        try {string text=await output.ConfigureAwait(false);await process.WaitForExitAsync(token).ConfigureAwait(false);await drain.ConfigureAwait(false);return new(process.ExitCode,text);}
-        finally {if(!process.HasExited)try{process.Kill(entireProcessTree:true);}catch(InvalidOperationException){} }
+        token.ThrowIfCancellationRequested();
+        try{if(!process.Start())throw new RunnerFailure(AntigravityQuotaOutcome.StartFailed);}
+        catch(UnauthorizedAccessException){throw new RunnerFailure(AntigravityQuotaOutcome.AccessDenied);}
+        catch(Win32Exception ex){throw new RunnerFailure(ex.NativeErrorCode==5?AntigravityQuotaOutcome.AccessDenied:AntigravityQuotaOutcome.StartFailed);}
+        catch(InvalidOperationException){throw new RunnerFailure(AntigravityQuotaOutcome.StartFailed);}
+        Task? drain=null;Task<string>? output=null;
+        try{
+            // Kill on external cancellation/individual stage expiry, including
+            // a child that is stuck reading or leaves a redirected pipe open.
+            using var stop=token.Register(()=>Terminate(process));
+            token.ThrowIfCancellationRequested();
+            process.StandardInput.Close();
+            drain=process.StandardError.BaseStream.CopyToAsync(Stream.Null,token);
+            async Task<string> DiscardOutputAsync(){await process.StandardOutput.BaseStream.CopyToAsync(Stream.Null,token).ConfigureAwait(false);return "";}
+            output=discardOutput?DiscardOutputAsync():ReadBoundedAsync(process.StandardOutput,token);
+            string text=await output.WaitAsync(token).ConfigureAwait(false);
+            await process.WaitForExitAsync(token).ConfigureAwait(false);
+            await drain.WaitAsync(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return new(process.ExitCode,text);
+        }finally{
+            Terminate(process);
+            if(output is not null)ObserveFault(output);
+            if(drain is not null)ObserveFault(drain);
+        }
     }
-    private static async Task<string> ReadBoundedAsync(StreamReader reader,CancellationToken token)
+    internal static async Task<string> ReadBoundedAsync(StreamReader reader,CancellationToken token)
     {
         char[] buffer=new char[4096];var output=new System.Text.StringBuilder();int n;
-        while((n=await reader.ReadAsync(buffer.AsMemory(),token).ConfigureAwait(false))>0){if(output.Length+n>262144)throw new IOException("Quota output exceeds the supported size.");output.Append(buffer,0,n);}
+        while((n=await reader.ReadAsync(buffer.AsMemory(),token).ConfigureAwait(false))>0){if(output.Length+n>262144)throw new RunnerFailure(AntigravityQuotaOutcome.OutputTooLarge);output.Append(buffer,0,n);}
         return output.ToString();
     }
 }

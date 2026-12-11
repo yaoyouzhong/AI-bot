@@ -20,9 +20,10 @@ internal sealed class FirmwareFlasher
     private readonly Runner _run;
     private readonly Action<string> _stage;
     private readonly Action<FirmwareStage>? _present;
+    private readonly string? _diagnosticPath;
     private void Report(string code,string diagnostic,params object?[] arguments) { _stage(diagnostic); _present?.Invoke(new(code,arguments)); }
 
-    internal FirmwareFlasher(Runner run, Action<string> stage, Action<FirmwareStage>? present = null) { _run = run; _stage = stage; _present = present; }
+    internal FirmwareFlasher(Runner run, Action<string> stage, Action<FirmwareStage>? present = null, string? diagnosticPath = null) { _run = run; _stage = stage; _present = present; _diagnosticPath = diagnosticPath; }
 
     internal sealed record ToolInstall(string Executable, string Directory) : IDisposable
     {
@@ -81,9 +82,9 @@ internal sealed class FirmwareFlasher
         return target;
     }
 
-    internal static async Task<(string Backup, bool BridgeResumed)> RunUsbAsync(FlashUsbDevice device, string? package, bool bridgeRunning,
+    internal static async Task<(string? Backup, bool BridgeResumed)> RunUsbAsync(FlashUsbDevice device, string? package, bool bridgeRunning,
         bool requireCurrentFirmware, Action<string> stage, ToolRunner run, Action writing, Action<string> log,
-        CancellationToken token, Action<FirmwareStage>? present = null)
+        CancellationToken token, Action<FirmwareStage>? present = null, bool backupBefore = true)
     {
         bool backupOnly = package is null;
         using var bridge = new Mutex(false, @"Local\AIBotBridge.Instance." + WindowsIdentity.GetCurrent().User!.Value);
@@ -107,8 +108,8 @@ internal sealed class FirmwareFlasher
                 if (args.Contains("--port")) touchedDevice = true;
                 return await run(tool.Executable, args, cancellation);
             }, stage, present);
-            string backup = await flasher.ExecuteAsync(device.Port, firmware, BackupDirectory, backupOnly,
-                () => { writeStarted = true; writing(); }, token, requireCurrentFirmware);
+            string? backup = await flasher.ExecuteAsync(device.Port, firmware, BackupDirectory, backupOnly,
+                () => { writeStarted = true; writing(); }, token, requireCurrentFirmware, backupBefore);
             if (!backupOnly && !BridgeSettings.Load().SaveEditable(new Dictionary<string, string> {
                 ["display_mode"] = "auto", ["display_cycle_enabled"] = "1"
             }, out var error)) throw new IOException("固件已写入并校验，但恢复自动轮播失败：" + error);
@@ -139,8 +140,8 @@ internal sealed class FirmwareFlasher
         }
     }
 
-    internal async Task<string> ExecuteAsync(string port, string firmware, string backupDirectory,
-        bool backupOnly, Action writing, CancellationToken cancellation, bool requireCurrentFirmware = false)
+    internal async Task<string?> ExecuteAsync(string port, string firmware, string backupDirectory,
+        bool backupOnly, Action writing, CancellationToken cancellation, bool requireCurrentFirmware = false, bool backupBefore = true)
     {
         if (!Regex.IsMatch(port, @"^COM[1-9][0-9]*$", RegexOptions.IgnoreCase)) throw new IOException("请选择有效的 COM 端口。");
         var baud = "460800";
@@ -166,21 +167,51 @@ internal sealed class FirmwareFlasher
         var info = await ReadWithFallback("正在检查设备…", new("device"), "flash_id");
         var capacity = ParseFlashSize(info);
         if (!backupOnly && new FileInfo(firmware).Length > capacity) throw new IOException("固件超过设备存储容量，已停止。");
-        Directory.CreateDirectory(backupDirectory);
-        var backup = Path.Combine(backupDirectory, $"backup-{port}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bin");
-        await ReadWithFallback($"正在备份（{capacity / 1048576.0:0.#} MB），请保持连接…",new("backup_size",(capacity / 1048576.0).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)),
-            "read_flash", "0", capacity.ToString(System.Globalization.CultureInfo.InvariantCulture), backup);
-        if (!File.Exists(backup) || new FileInfo(backup).Length != capacity)
-            throw new IOException("备份不完整，已停止，未写入新固件。请重试备份。");
-        using (var input = File.OpenRead(backup))
-            await File.WriteAllTextAsync(backup + ".sha256", Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant() + "  " + Path.GetFileName(backup) + "\n", cancellation);
-        if (backupOnly) return backup;
+        string? backup = null;
+        if (backupOnly || backupBefore)
+        {
+            try
+            {
+                Directory.CreateDirectory(backupDirectory);
+                backup = Path.Combine(backupDirectory, $"backup-{port}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bin");
+            }
+            catch
+            {
+                EspFlashDiagnostics.BackupFailure(EspFlashDiagnostics.Stage.backup_prepare, EspFlashDiagnostics.Category.backup_io, _diagnosticPath);
+                throw;
+            }
+            await ReadWithFallback($"正在备份（{capacity / 1048576.0:0.#} MB），请保持连接…",new("backup_size",(capacity / 1048576.0).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)),
+                "read_flash", "0", capacity.ToString(System.Globalization.CultureInfo.InvariantCulture), backup);
+            var category = EspFlashDiagnostics.Category.backup_io;
+            try
+            {
+                if (!File.Exists(backup) || new FileInfo(backup).Length != capacity)
+                {
+                    category = EspFlashDiagnostics.Category.incomplete_backup;
+                    throw new IOException("备份不完整，已停止，未写入新固件。请重试备份。");
+                }
+                using (var input = File.OpenRead(backup))
+                    await File.WriteAllTextAsync(backup + ".sha256", Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant() + "  " + Path.GetFileName(backup) + "\n", cancellation);
+            }
+            catch (OperationCanceledException)
+            {
+                EspFlashDiagnostics.BackupFailure(EspFlashDiagnostics.Stage.backup_validate, EspFlashDiagnostics.Category.cancelled, _diagnosticPath);
+                throw;
+            }
+            catch
+            {
+                EspFlashDiagnostics.BackupFailure(EspFlashDiagnostics.Stage.backup_validate, category, _diagnosticPath);
+                throw;
+            }
+        }
+        if (backupOnly) return backup ?? throw new IOException("备份未完成。");
         cancellation.ThrowIfCancellationRequested();
         if (requireCurrentFirmware)
         {
             Report("current","正在确认与设备当前固件一致…");
             await _run(Command("verify_flash", "0x0", firmware), cancellation);
         }
+        cancellation.ThrowIfCancellationRequested();
         writing();
         Report("write","正在刷机，请勿拔线…");
         await _run(Command("write_flash", "0x0", firmware), CancellationToken.None);
@@ -198,8 +229,9 @@ internal sealed class FirmwareFlasher
         return size;
     }
 
-    internal static async Task<string> RunProcessAsync(string executable, string[] arguments, Action<string> log, CancellationToken cancellation, TimeSpan? readIdleTimeout = null)
+    internal static async Task<string> RunProcessAsync(string executable, string[] arguments, Action<string> log, CancellationToken cancellation, TimeSpan? readIdleTimeout = null, string? diagnosticPath = null)
     {
+        var diagnostic = EspFlashDiagnostics.ForCommand(arguments);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var idleLimit = arguments.Contains("read_flash") ? readIdleTimeout ?? TimeSpan.FromSeconds(30) : readIdleTimeout;
         timeout.CancelAfter(idleLimit ?? TimeSpan.FromMinutes(15));
@@ -213,9 +245,20 @@ internal sealed class FirmwareFlasher
         void Line(string line) {
             if (idleLimit is { } idle) timeout.CancelAfter(idle);
             lock (sync) { if (result.Length > 2_000_000) result.Clear(); result.AppendLine(line); }
+            diagnostic?.Observe(line);
             log(line);
         }
-        process.Start();
+        int? ExitCodeIfAvailable()
+        {
+            try { return process.HasExited ? process.ExitCode : null; }
+            catch { return null; }
+        }
+        try { process.Start(); }
+        catch
+        {
+            diagnostic?.Failure(EspFlashDiagnostics.Category.process_start, null, diagnosticPath);
+            throw;
+        }
         // esptool read_flash flushes progress followed by backspaces, not newlines.
         // Read chunks so progress reaches the UI before the full backup completes.
         var stdout = ReadOutputAsync(process.StandardOutput, Line);
@@ -223,15 +266,34 @@ internal sealed class FirmwareFlasher
         try { await process.WaitForExitAsync(timeout.Token); await Task.WhenAll(stdout, stderr); }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync();
-            await Task.WhenAll(stdout, stderr);
+            try
+            {
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+                await Task.WhenAll(stdout, stderr);
+            }
+            finally
+            {
+                if (diagnostic is not null)
+                    diagnostic.Failure(cancellation.IsCancellationRequested ? EspFlashDiagnostics.Category.cancelled :
+                        idleLimit is not null ? EspFlashDiagnostics.Category.idle_timeout : EspFlashDiagnostics.Category.timeout,
+                        ExitCodeIfAvailable(), diagnosticPath);
+            }
             if (!cancellation.IsCancellationRequested) throw new IOException(idleLimit is not null
                 ? "备份读取长时间没有新进度，已停止本次读取，未写入固件。"
                 : "操作超时。请检查连接；如已开始写入，请重新刷写，不要全片擦除。");
             throw;
         }
-        if (process.ExitCode != 0) throw new IOException("刷机工具执行失败。请查看下方详细记录；检查数据线、端口占用与设备型号后重试。");
+        catch
+        {
+            if (diagnostic is not null) diagnostic.Failure(EspFlashDiagnostics.Category.process_io, ExitCodeIfAvailable(), diagnosticPath);
+            throw;
+        }
+        if (process.ExitCode != 0)
+        {
+            diagnostic?.Failure(EspFlashDiagnostics.Category.nonzero_exit, process.ExitCode, diagnosticPath);
+            throw new IOException("刷机工具执行失败。请查看下方详细记录；检查数据线、端口占用与设备型号后重试。");
+        }
         return result.ToString();
     }
 

@@ -35,7 +35,7 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
         defaults.set(true, forKey: MacUpdateWindow.automaticKey)
         defaults.set("0.1.0", forKey: "update_notified_bridge")
         let updates = MacUpdateWindow(tab5: service, registry: registry, defaults: defaults, espConnection: { esp },
-                                      upgradeTools: { XCTFail("Unexpected upgrade") }, espTools: { _, _, _ in XCTFail("Unexpected upgrade") },
+                                      upgradeTools: { XCTFail("Unexpected upgrade") }, espTools: { _, _, _, _ in XCTFail("Unexpected upgrade") },
                                       installDesktop: { _, _ in XCTFail("Unexpected install") }, catalogPage: { _ in catalogRequests += 1; return catalog },
                                       notificationSender: { request, completed in notifications.append(request.identifier); completed(nil) }, installedBridgeVersion: { "0.6.45" })
         defer { updates.window?.close() }

@@ -35,6 +35,9 @@ internal sealed class BridgeRuntime : IDisposable
         _stocks = new StockService(settings);
         _quotas = new QuotaService();
         _domesticQuotas = new MigratedDomesticBridge();
+        _domesticQuotas.LocalSubscriptionQuotas = new(
+            ()=>_quotas.Snapshot,()=>_quotas.ConfigurationSnapshot,ReadConfigurationForSettings,
+            ()=>GoogleQuotaSelected,RefreshGoogleQuotaAsync,()=>_quotas.Antigravity.LastDiagnostic);
         _systemMetrics = new SystemMetricsService();
         _music = new NowPlayingService();
         _health = new RuntimeHealthService(()=>_systemMetrics.Snapshot);

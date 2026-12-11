@@ -117,7 +117,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private let espConnection: () -> ESPConnection
     private let installedBridgeVersion: () -> String?
     private let upgradeTools: () throws -> Void
-    private let espTools: (URL, String, String?) throws -> Void
+    private let espTools: (URL, String, String?, Bool) throws -> Void
     private let installDesktop: (URL, String) throws -> Void
     static let galleryID = "gallery"
     private let table = MacSettingsTable(keys:["updates.item","updates.current","updates.latest","updates.state"], minimumHeight: 162), detail = MacUpdateNotesView(), status = MacBridgeSettingsStyle.note("")
@@ -196,9 +196,37 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private var automaticTimer: Timer?, rowTimer: Timer?
     private var downloadButton: MacSettingsButton!, cancelButton: MacSettingsButton!, checkButton: MacSettingsButton!
     private let requirement = MacBridgeSettingsStyle.note("")
+    private let espBackupBefore = UiText.checkbox("flash.backup_before")
+    // The checkbox is a transient operation choice, never a preference or an
+    // authorization for another connected device or another release artifact.
+    private struct ESPBackupTarget: Equatable {
+        let registryID: String?
+        let port: String?
+        let device: String?
+        let firmware: String?
+        let release: String?
+        let version: String?
+        let asset: URL?
+        let checksum: URL?
+    }
+    private var espBackupTarget: ESPBackupTarget?
+    private func backupTarget(_ key: String, _ esp: ESPConnection, _ release: MacComponentRelease?) -> ESPBackupTarget? {
+        guard key == "esp8266" else { return nil }
+        return ESPBackupTarget(registryID:registry.device(key)?.id,port:esp.port,device:esp.id,firmware:esp.firmware,
+                               release:release?.tag,version:release?.version,asset:release?.asset.url,checksum:release?.checksum?.url)
+    }
+    private func updateESPBackupChoice(_ key: String, _ esp: ESPConnection, _ release: MacComponentRelease?) {
+        let target = backupTarget(key,esp,release)
+        if target != espBackupTarget {
+            espBackupBefore.state = .off
+            espBackupTarget = target
+        }
+        espBackupBefore.isHidden = key != "esp8266"
+        espBackupBefore.isEnabled = key == "esp8266" && !busy && downloadButton?.isEnabled == true
+    }
     init(tab5: MacTab5Service?, registry: MacDeviceRegistry = .shared, defaults: UserDefaults = .standard,
          espConnection: @escaping () -> ESPConnection = { .init() },
-         upgradeTools: @escaping () throws -> Void, espTools: @escaping (URL, String, String?) throws -> Void,
+         upgradeTools: @escaping () throws -> Void, espTools: @escaping (URL, String, String?, Bool) throws -> Void,
          installDesktop: @escaping (URL, String) throws -> Void,
          now: @escaping () -> Date = Date.init,
          catalogPage: ((Int) async throws -> Data)? = nil,
@@ -226,7 +254,12 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         table.table.headerView = MacUpdateTableHeader(frame: NSRect(x: 0, y: 0, width: 0, height: 26))
         table.heightAnchor.constraint(equalToConstant:162).isActive = true
         progress.isIndeterminate = false; progress.maxValue = 100; progress.isHidden = true; page.add(progress)
-        page.section(UiText.text("updates.selected_notes")); page.add(detail); page.add(requirement)
+        page.section(UiText.text("updates.selected_notes"))
+        espBackupBefore.identifier = NSUserInterfaceItemIdentifier("esp8266-update-backup-before")
+        espBackupBefore.state = .off; espBackupBefore.isHidden = true
+        // Keep the operation option at the top of the selected details, not
+        // below potentially long release notes in the scrollable body.
+        page.add(espBackupBefore); page.add(detail); page.add(requirement)
         downloadButton = MacSettingsButton(UiText.text("updates.upgrade")) { [weak self] in self?.download() }
         downloadButton.bezelColor = .controlAccentColor
         cancelButton = MacSettingsButton(UiText.text("updates.cancel")) { [weak self] in self?.operation?.cancel() }
@@ -277,6 +310,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
             key == "tab5" ? UiText.get("updates.tab5_note_mac") :
             UiText.get("updates.esp_note")
         requirement.isHidden = requirement.stringValue.isEmpty
+        updateESPBackupChoice(key,esp,release)
     }
     func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text(canCancel ? "updates.busy":"updates.preparing_install")) }; return !busy }
     private func validESPVersion(_ version: String) -> Bool {
@@ -468,11 +502,18 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         guard release.asset.size <= 256 * 1024 * 1024 else { UiText.set(status,UiText.text("updates.too_large")); return }
         if key == "esp8266" && esp.port == nil { return }
         if key == "tab5" && (pair == nil || (tab5?.bootTransport == nil && tab5?.usbActive != true)) { return }
+        // Re-evaluate target at click time as well as during row refresh, so a
+        // checked option cannot be carried over when USB identity/version changed.
+        updateESPBackupChoice(key,esp,release)
+        let backupBefore = key == "esp8266" && espBackupBefore.state == .on
         busy = true; canCancel = true; progress.isHidden = false; progress.doubleValue = 0; controls()
         UiText.set(status,UiText.text("updates.downloading",UiText.get("updates."+(key=="bridge" ? "bridge_mac":key=="esp8266" ? "esp":"tab5"))))
         operation = Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { busy = false; canCancel = false; progress.isHidden = true; refreshRows() }
+            defer {
+                if key == "esp8266" { espBackupBefore.state = .off; espBackupTarget = nil }
+                busy = false; canCancel = false; progress.isHidden = true; refreshRows()
+            }
             do {
                 let request = MacGalleryRelease(category:key,version:release.version,asset:release.asset,checksum:checksum)
                 let path = try await downloadPackage(request) { [weak self] value in
@@ -550,7 +591,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                             throw MacTab5LocalError.invalid("USB 小屏已改变，请重新检查更新。")
                         }
                     }
-                    try espTools(path, port, automatic ? esp.id : nil)
+                    try espTools(path, port, automatic ? esp.id : nil, backupBefore)
                     UiText.set(status,UiText.text(automatic ? "updates.esp_started":"updates.esp_ready"))
                 }
             } catch {

@@ -217,7 +217,7 @@ final class MacBridgeNavigationButton: NSButton {
 
 enum MacBridgeAction {
     case status, cycle, screenSaver, mirror, petGallery, deviceInfo, flash, reprovisionLAN, pairingToken, copyAddress
-    case appearance, espConnection, espFallback, espData, tab5Data, quotaHistory, antigravityQuota, updates, configuration, notifications, permissions, runtime, about
+    case appearance, espConnection, espFallback, espData, tab5Data, quotaHistory, updates, configuration, notifications, permissions, runtime, about
 }
 
 enum MacBridgeSettingsStyle {

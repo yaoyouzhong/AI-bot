@@ -217,6 +217,7 @@ internal sealed class MigratedDomesticBridge : IDisposable
             provider => provider == "deepseek-web" || provider != "deepseek" && _plan.Web.Contains(provider)
                 ? TimeSpan.FromSeconds(WebQuotaSchedule.WebStaleSeconds) : _service.RefreshHealth.WarningDelay);
     }
+    internal LocalSubscriptionQuotaAccess? LocalSubscriptionQuotas {get=>_service.LocalSubscriptionQuotas;set=>_service.LocalSubscriptionQuotas=value;}
     internal void OpenAuthorization(string provider = "qwen") => _service.OpenAuthorization(provider);
     internal void ApplyCapturedResponse(string provider, string json)
     {

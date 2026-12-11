@@ -1,27 +1,28 @@
 import AppKit
 
-final class MacAntigravityQuotaWindow: NSWindowController {
+// The account window owns this native detail view; there is no separate
+// Google quota window or second collection setting.
+final class MacAntigravityQuotaPanel: NSView {
     private let store: MacDataStore, refresh: () async -> Void
     private let collection: MacQuotaCollectionPolicy
     private let rows = MacSettingsTable(keys:["antigravity_quota.group_window","antigravity_quota.remaining","antigravity_quota.reset"],minimumHeight:144)
     private let status = MacBridgeSettingsStyle.note("")
     private lazy var refreshButton = MacSettingsButton(key:"antigravity_quota.refresh",role:.primary) { [weak self] in self?.requestRefresh() }
-    private var timer: Timer?, busy=false
+    private var busy=false
     init(store:MacDataStore,defaults:UserDefaults = .standard,collection:MacQuotaCollectionPolicy? = nil,refresh:@escaping () async -> Void) {
         self.store=store;self.collection=collection ?? MacQuotaCollectionPolicy(defaults:defaults,devices:{[]});self.refresh=refresh
-        super.init(window:MacBridgeSettingsStyle.window(UiText.text("antigravity_quota.title"),width:680,height:510,minimumHeight:420))
-        // Subscription source, collection status and API-project note must remain visible
-        // at the actual 600×420 content minimum. Keep the table as the only
-        // flexible/scrollable region; all five documented windows fit with
-        // compact native rows. No fixed 220-point body inside a second scroll.
-        let body=NSView(), stack=NSStackView()
-        stack.orientation = .vertical;stack.alignment = .leading;stack.distribution = .fill;stack.spacing = 8
-        stack.translatesAutoresizingMaskIntoConstraints=false;body.addSubview(stack)
+        super.init(frame:.zero)
+        identifier = .init("antigravity-quota-detail")
+        // The model-account detail host supplies its native margins. Keep
+        // the table as the only flexible/scrollable region.
+        let stack=NSStackView()
+        stack.orientation = .vertical;stack.alignment = .leading;stack.distribution = .fill;stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints=false;addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo:body.leadingAnchor,constant:24),
-            stack.trailingAnchor.constraint(equalTo:body.trailingAnchor,constant:-24),
-            stack.topAnchor.constraint(equalTo:body.topAnchor,constant:16),
-            stack.bottomAnchor.constraint(equalTo:body.bottomAnchor,constant:-12)
+            stack.leadingAnchor.constraint(equalTo:leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo:trailingAnchor),
+            stack.topAnchor.constraint(equalTo:topAnchor),
+            stack.bottomAnchor.constraint(equalTo:bottomAnchor)
         ])
         func add(_ view:NSView,id:String) {
             view.identifier = .init("antigravity-quota-"+id);stack.addArrangedSubview(view)
@@ -52,38 +53,49 @@ final class MacAntigravityQuotaWindow: NSWindowController {
         let studio=MacSettingsButton(key:"antigravity_quota.studio") { NSWorkspace.shared.open(URL(string:"https://aistudio.google.com/rate-limit")!) }
         studio.identifier = .init("antigravity-quota-studio")
         refreshButton.identifier = .init("antigravity-quota-refresh")
-        status.identifier = .init("antigravity-quota-status")
-        status.setContentCompressionResistancePriority(.required,for:.vertical)
-        window?.contentView=MacBridgeSettingsShell(body:body,status:status,actions:[studio,refreshButton])
+        add(status,id:"status")
+        let spacer=NSView()
+        spacer.setContentHuggingPriority(.defaultLow,for:.horizontal)
+        add(MacBridgeSettingsStyle.row([studio,spacer,refreshButton]),id:"actions")
         UiText.bind(self,slot:"quota-rows") { $0.present() };present()
     }
     required init?(coder:NSCoder) { fatalError() }
-    deinit { timer?.invalidate() }
-    func open() { present();MacSettingsControls.open(self);timer?.invalidate();timer=Timer.scheduledTimer(withTimeInterval:1.5,repeats:true) { [weak self] t in guard let self,self.window?.isVisible == true else {t.invalidate();return};self.present() } }
-    private func requestRefresh() {
+    func requestRefresh() {
         guard !busy,collection.mayCheckAuthorization("antigravity") else { return };busy=true;present()
         Task { [weak self] in guard let self else{return};await self.refresh();self.busy=false;self.present() }
     }
-    private func present() {
+    func present() {
         let sample=store.snapshot().quotas?.antigravity, selected=collection.selected("antigravity")
         refreshButton.isEnabled=collection.mayCheckAuthorization("antigravity") && !busy
         rows.updateLiveRows(Self.formatRows(sample))
         let key=busy ? "refreshing":!selected ? "off":sample?.status ?? "waiting"
         var text=UiText.get(collection.configuration("antigravity").key)+" · "+UiText.get("antigravity_quota."+key)
-        if let stamp=sample?.updatedAt { let date=DateFormatter();date.dateFormat="yyyy-MM-dd HH:mm";text += " · "+UiText.format(sample?.stale == true ? "antigravity_quota.cached_at":"antigravity_quota.updated_at",date.string(from:stamp)) }
+        if let stamp=sample?.updatedAt { let date=DateFormatter();date.dateFormat="yyyy-MM-dd HH:mm";text += " · "+UiText.format((sample?.stale == true || !selected) ? "antigravity_quota.cached_at":"antigravity_quota.updated_at",date.string(from:stamp)) }
         UiText.raw(status,text)
+    }
+    static func formatRemaining(_ window:AntigravityQuotaWindow?) -> String {
+        guard let window else{return "—"}
+        if window.disabled == true { return UiText.get("antigravity_quota.unreported") }
+        let number=NumberFormatter();number.locale=Locale(identifier:"en_US_POSIX");number.maximumFractionDigits=2;number.minimumFractionDigits=0;number.usesGroupingSeparator=false
+        if let percent=window.remainingPercent{return (percent > 0 && percent < 0.01 ? "<0.01":(number.string(from:NSNumber(value:percent)) ?? "—"))+"%"}
+        if let count=window.remainingCount{return count > 0 && count < 0.01 ? "<0.01":(number.string(from:NSNumber(value:count)) ?? "—")}
+        return "—"
+    }
+    static func geminiSummary(_ sample:AntigravityQuotaSnapshot?,selected:Bool) -> String {
+        // The compact summary uses the actual Gemini group, not a synthesized
+        // aggregate of Google, third-party or API project quotas.
+        let windows=sample?.groups.first{$0.id=="gemini"}?.windows ?? []
+        let five=formatRemaining(windows.first{ $0.durationSeconds==18000 })
+        let weekly=formatRemaining(windows.first{ $0.durationSeconds==604800 })
+        var text=UiText.get("antigravity_quota.remaining")+" · "+UiText.get("antigravity_quota.five_hour")+" "+five+" · "+UiText.get("antigravity_quota.weekly")+" "+weekly
+        if sample?.updatedAt != nil && (sample?.stale == true || !selected){text += UiText.get("accounts.stale")}
+        return text
     }
     static func formatRows(_ sample:AntigravityQuotaSnapshot?) -> [[String]] {
         let date=DateFormatter();date.dateFormat="MM-dd HH:mm"
-        let number=NumberFormatter();number.locale=Locale(identifier:"en_US_POSIX");number.maximumFractionDigits=2;number.minimumFractionDigits=0;number.usesGroupingSeparator=false
         return sample?.groups.flatMap { group in group.windows.map { window in
             let label=UiText.get("antigravity_quota.group."+group.id)+" · "+UiText.get(window.durationSeconds == 18000 ? "antigravity_quota.five_hour":"antigravity_quota.weekly")
-            let value:String
-            if window.disabled == true { value=UiText.get("antigravity_quota.unreported") }
-            else if let percent=window.remainingPercent { value=(percent > 0 && percent < 0.01 ? "<0.01":(number.string(from:NSNumber(value:percent)) ?? "—"))+"%" }
-            else if let count=window.remainingCount { value=count > 0 && count < 0.01 ? "<0.01":(number.string(from:NSNumber(value:count)) ?? "—") }
-            else { value="—" }
-            return [label,value,window.resetAt.map {date.string(from:$0)} ?? "—"]
+            return [label,formatRemaining(window),window.resetAt.map {date.string(from:$0)} ?? "—"]
         }} ?? []
     }
 }

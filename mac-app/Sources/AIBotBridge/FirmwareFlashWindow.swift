@@ -18,6 +18,7 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
     private var backupButton: NSButton!
     private var refreshButton: NSButton!
     private var browseButton: NSButton!
+    private let backupBefore = UiText.checkbox("flash.backup_before")
     private var firmware: URL?
     private var stageText = ""
     private var lastProgressUpdate = ProcessInfo.processInfo.systemUptime
@@ -53,6 +54,9 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
         let files = NSStackView(views: [MacBridgeSettingsStyle.label(UiText.text("flash.firmware")), file, browseButton]); files.distribution = .fill
         files.spacing = 12; files.alignment = .centerY
         stack.addArrangedSubview(files); files.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        backupBefore.identifier = NSUserInterfaceItemIdentifier("esp8266-flash-backup-before")
+        backupBefore.state = .off
+        page.add(backupBefore)
         progress.style = .bar; progress.isIndeterminate = false; progress.maxValue = 100; progress.isHidden = true
         stack.addArrangedSubview(progress); progress.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         moreButton = button("flash.mac.more", #selector(toggleDetails)); moreButton.isBordered = false; stack.addArrangedSubview(moreButton)
@@ -72,15 +76,16 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     private func button(_ key: String, _ action: Selector) -> NSButton { let button=NSButton(title:UiText.get(key),target:self,action:action);UiText.set(button,UiText.text(key));return button }
     func open() { showWindow(nil); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
-    func installDownloaded(_ url: URL, port: String, automaticDevice: String?) throws {
+    func installDownloaded(_ url: URL, port: String, automaticDevice: String?, backupBefore choice: Bool = false) throws {
         guard !busy else { throw FlashError.failed(UiText.get("flash.mac.busy")) }
         selection = MacFlashDeviceSelection(bridgePort: port)
         refreshPorts()
         guard selection.selected == port else {
-            firmware = nil; UiText.set(file,UiText.text("flash.mac.file")); updateButtons()
+            firmware = nil; backupBefore.state = .off; UiText.set(file,UiText.text("flash.mac.file")); updateButtons()
             throw FlashError.failed(UiText.get("flash.mac.disconnected"))
         }
         firmware = url; UiText.raw(file,url.lastPathComponent)
+        backupBefore.state = choice ? .on : .off
         updateButtons(); open()
         if let automaticDevice {
             guard run(backupOnly: false, expectedDevice: automaticDevice) else { throw FlashError.failed(UiText.get("flash.mac.device_busy")) }
@@ -88,6 +93,7 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if busy { UiText.set(status,UiText.text("flash.mac.close")) }
+        else { backupBefore.state = .off }
         return !busy
     }
     @objc private func refreshPorts() {
@@ -110,6 +116,7 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
     }
     @objc private func updateButtons() {
         refreshButton.isEnabled = !busy; browseButton.isEnabled = !busy
+        backupBefore.isEnabled = !busy
         backupButton.isEnabled = !busy && selection.selected != nil
         startButton.isEnabled = backupButton.isEnabled && firmware != nil
     }
@@ -117,6 +124,7 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
         let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.zip, UTType(filenameExtension: "bin") ?? .data]
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        if let firmware, firmware != url { backupBefore.state = .off }
         firmware = url; UiText.raw(file,url.lastPathComponent); updateButtons()
     }
     @objc private func openBackups() {
@@ -148,12 +156,14 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
         guard !busy, let port = selection.selected, begin() else { return false }
         busy = true; updateButtons(); log.string = ""; progress.isHidden = false; progress.isIndeterminate = true; progress.startAnimation(nil)
         let selected = firmware
+        // Freeze the visible operation choice before the worker starts.
+        let shouldBackup = backupOnly || backupBefore.state == .on
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             let work = MacFirmwareFlasher.root.appendingPathComponent("flash-tools/firmware-" + UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: work) }
             var success = false
             var message = ""
-            var presentation=UiText.text("flash.mac.backup_ok")
+            var presentation=UiText.text(backupOnly ? "flash.mac.backup_ok" : "flash.mac.write_ok")
             func stage(_ text: String) { DispatchQueue.main.async { self.stagePresentation=nil;self.stageText = text; self.lastProgressPercent = -1; UiText.raw(self.status,text); self.append(text); self.progress.isIndeterminate = true; self.progress.startAnimation(nil) } }
             let present: (MacFirmwareStage) -> Void = { value in DispatchQueue.main.async { self.stagePresentation=value.presentation;self.presentStage() } }
             do {
@@ -165,16 +175,21 @@ final class MacFirmwareFlashWindow: NSWindowController, NSWindowDelegate {
                 defer { tool.cleanup() }
                 stage("正在连接设备…");present(MacFirmwareStage(code:"connect"))
                 suspend()
-                let flasher = MacFirmwareFlasher(run: { args in try MacFirmwareFlasher.process(tool.executable.path, args, log: { text in DispatchQueue.main.async { self.append(text) } }) }, stage: stage,present:present)
-                let backup = try flasher.execute(port: port, firmware: prepared, expectedDevice: expectedDevice)
-                DispatchQueue.main.async { self.append("备份保存到：" + backup.path) }
+                let flasher = MacFirmwareFlasher(run: { args in try MacFirmwareFlasher.process(tool.executable.path, args, log: { text in DispatchQueue.main.async { self.append(text) } }) }, stage: stage,present:present, diagnostic: { event in
+                    MacESPFlashDiagnostic.append(event)
+                    DispatchQueue.main.async { self.append(event.line) }
+                })
+                let backup = try flasher.execute(port: port, firmware: prepared, expectedDevice: expectedDevice, backupBefore: shouldBackup)
+                if let backup { DispatchQueue.main.async { self.append("备份保存到：" + backup.path) } }
                 success = true
                 message = backupOnly ? "备份完成。" : "刷机完成，小屏正在重新连接。"
                 presentation=UiText.text(backupOnly ? "flash.mac.backup_ok" : "flash.mac.write_ok")
             } catch { message = "操作未完成：" + error.localizedDescription;presentation=UiText.text("flash.failure",error.localizedDescription) }
             DispatchQueue.main.async { [success, message, presentation] in
                 self.finish(success && !backupOnly)
-                self.busy = false; self.updateButtons(); self.progress.stopAnimation(nil); self.progress.isIndeterminate = false
+                self.busy = false
+                self.backupBefore.state = .off
+                self.updateButtons(); self.progress.stopAnimation(nil); self.progress.isIndeterminate = false
                 self.progress.doubleValue = success ? 100 : 0; UiText.set(self.status,presentation); self.append(message)
             }
         }

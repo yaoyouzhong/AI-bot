@@ -180,7 +180,7 @@ This build protects local desktop permissions and Keychain credentials. Features
     <value>Last success: {0}{1}</value>
   </data>
   <data xml:space="preserve" name="accounts.local_note">
-    <value>Claude/Codex use this computer’s authorization. Other models use official sources.</value>
+    <value>Codex/Claude: local authorization. Gemini: official CLI subscription quota. Other models: official sources.</value>
   </data>
   <data xml:space="preserve" name="accounts.mimo_api_note">
     <value>The official API reads personal Token Plan quota without website sign-in.</value>
@@ -791,6 +791,9 @@ This build protects local desktop permissions and Keychain credentials. Features
   <data xml:space="preserve" name="antigravity_quota.card_note">
     <value>View local CLI subscription quota</value>
   </data>
+  <data xml:space="preserve" name="antigravity_quota.diagnostic_note">
+    <value>Local diagnostic: {0} / {1} · {2} ms · exit {3}</value>
+  </data>
   <data xml:space="preserve" name="antigravity_quota.enable">
     <value>Enable local read-only CLI quota polling (every 5 minutes)</value>
   </data>
@@ -840,7 +843,7 @@ This build protects local desktop permissions and Keychain credentials. Features
     <value>Open AI Studio rate limits</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.tab5_overview_hint">
-    <value>Enable Google / Antigravity quota polling in Accounts and Model quota under device data. On updated TAB5 firmware: Settings &gt; Pages &amp; cycle &gt; Overview models &gt; Gemini (5-hour and weekly remaining).</value>
+    <value>Enable Model quota under device data and select Google / Antigravity. On updated TAB5 firmware: Settings &gt; Pages &amp; cycle &gt; Overview models &gt; Gemini (5-hour and weekly remaining).</value>
   </data>
   <data xml:space="preserve" name="antigravity_quota.title">
     <value>Google / Antigravity quota</value>
@@ -3171,6 +3174,9 @@ Recent session requests (local diagnostics; excludes transfer time):
   <data xml:space="preserve" name="flash.backup">
     <value>Back up only</value>
   </data>
+  <data xml:space="preserve" name="flash.backup_before">
+    <value>Back up before flashing</value>
+  </data>
   <data xml:space="preserve" name="flash.backup_ok">
     <value>Backup complete</value>
   </data>
@@ -3187,7 +3193,7 @@ Recent session requests (local diagnostics; excludes transfer time):
     <value>Cancel</value>
   </data>
   <data xml:space="preserve" name="flash.cancelled">
-    <value>Cancelled. No new firmware was written. Restarting creates a new full backup.</value>
+    <value>Cancelled. No new firmware was written.</value>
   </data>
   <data xml:space="preserve" name="flash.closing.busy">
     <value>Cancel and wait for the operation to finish before closing.</value>
@@ -3268,13 +3274,13 @@ Recent session requests (local diagnostics; excludes transfer time):
     <value>More ▾</value>
   </data>
   <data xml:space="preserve" name="flash.mac.prepared">
-    <value>Firmware verified. Confirm the target is the current display, then choose Start writing.</value>
+    <value>Firmware verified. Confirm the current display and backup option, then choose Start writing.</value>
   </data>
   <data xml:space="preserve" name="flash.mac.section">
     <value>Device and firmware</value>
   </data>
   <data xml:space="preserve" name="flash.mac.subtitle">
-    <value>Connect USB and choose firmware. A backup is created before writing.</value>
+    <value>Connect USB and choose firmware. Backup before flashing is optional.</value>
   </data>
   <data xml:space="preserve" name="flash.mac.title">
     <value>ESP8266 firmware tool</value>
@@ -3301,7 +3307,7 @@ Recent session requests (local diagnostics; excludes transfer time):
     <value>Choose firmware</value>
   </data>
   <data xml:space="preserve" name="flash.prepared">
-    <value>Update downloaded and verified. Connect the display, then choose Start writing. A backup is created first.</value>
+    <value>Update downloaded and verified. Connect the display, choose whether to back up, then choose Start writing.</value>
   </data>
   <data xml:space="preserve" name="flash.refresh">
     <value>Refresh</value>
@@ -4030,10 +4036,25 @@ The app will back up the device before replacing its firmware. Keep USB connecte
     <value>Download failed. Retry or use a local first-install ZIP. Nothing was written to the device.</value>
   </data>
   <data xml:space="preserve" name="install.esp_confirm">
-    <value>Confirm this display and target version {0}. A backup is created before upgrading.</value>
+    <value>Confirm this display and target version {0}. You can choose whether to back up in the flashing window.</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_confirm_body_backup">
+    <value>{0} ({1})
+{2}
+
+This operation backs up the original firmware before flashing and writes only after backup succeeds. Keep USB connected while writing.</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_confirm_body_direct">
+    <value>{0} ({1})
+{2}
+
+No full backup will be created. The app still checks the device and firmware before writing. Keep USB connected while writing.</value>
   </data>
   <data xml:space="preserve" name="install.esp_identity">
     <value>The display did not report its USB identity</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_verified_direct">
+    <value>Write verified. No full backup was created.</value>
   </data>
   <data xml:space="preserve" name="install.esp_version">
     <value>The display did not report its current version</value>
@@ -6072,7 +6093,7 @@ Bridge</value>
   <data xml:space="preserve" name="tray.prepare_esp_body">
     <value>The display did not report a firmware version. Version {0} may be newer, the same or older.
 
-Continuing opens the USB firmware tool. It creates a full backup before you choose Start writing. Continue?</value>
+Continuing opens the USB firmware tool, where you can choose whether to back up and then choose Start writing. Continue?</value>
   </data>
   <data xml:space="preserve" name="tray.prepare_esp_title">
     <value>Prepare a manual display upgrade</value>
@@ -6711,16 +6732,19 @@ Keyboard-only checks disconnect without unlocking.</value>
     <value>ESP8266 display</value>
   </data>
   <data xml:space="preserve" name="updates.esp_note">
-    <value>Upgrades over USB and backs up before writing. Keep it connected and powered.</value>
+    <value>Upgrade over USB, with an optional backup before flashing. Keep it connected and powered.</value>
   </data>
   <data xml:space="preserve" name="updates.esp_preparing">
     <value>Verified. Opening installation tools…</value>
   </data>
   <data xml:space="preserve" name="updates.esp_ready">
-    <value>Firmware verified. Start from the flashing window.</value>
+    <value>Firmware verified. Confirm the backup option and start from the flashing window.</value>
   </data>
   <data xml:space="preserve" name="updates.esp_started">
-    <value>Display upgrade started. Preparing a full backup.</value>
+    <value>Display upgrade started. Checking the device and firmware.</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp_usb_requirement">
+    <value>Connect USB, then confirm the upgrade</value>
   </data>
   <data xml:space="preserve" name="updates.failed">
     <value>Update could not continue: {0}</value>
@@ -6762,10 +6786,10 @@ Keyboard-only checks disconnect without unlocking.</value>
     <value>Latest release</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_note">
-    <value>The old firmware reports no version, so versions cannot be compared. Connect USB, create a full backup, then confirm flashing manually.</value>
+    <value>The old firmware reports no version, so versions cannot be compared. Connect USB and confirm flashing manually; backup is optional.</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_note_mac">
-    <value>The old firmware version cannot be compared. Confirm the target in the flashing window before starting.</value>
+    <value>The old firmware version cannot be compared. Confirm the target and backup option in the flashing window before starting.</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_prepare">
     <value>Prepare small display upgrade</value>

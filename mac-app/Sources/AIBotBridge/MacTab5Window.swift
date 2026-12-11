@@ -222,8 +222,7 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
             cardKeys("desktop.model_accounts", "desktop.authorization_for_claude_codex_and_other_model_providers", id: "account-quotas", #selector(openQuotas)),
             cardKeys("desktop.weather_location", "desktop.city_location_and_weather_source", id: "account-weather-stocks", #selector(openWeather)),
             cardKeys("desktop.watchlist", "desktop.manage_stocks_and_indices_you_follow", id: "account-stocks", #selector(openStocks)),
-            commonCardKeys("desktop.quota_history", "desktop.7_30_day_quota_charts_and_details", id: "quota-trend", .quotaHistory),
-            commonCardKeys("antigravity_quota.title", "antigravity_quota.card_note", id: "antigravity-quota", .antigravityQuota)
+            commonCardKeys("desktop.quota_history", "desktop.7_30_day_quota_charts_and_details", id: "quota-trend", .quotaHistory)
         ])
         accounts.add(headingKey("desktop.data_updates")); dataNote.font = .systemFont(ofSize: 12); dataNote.textColor = .secondaryLabelColor; accounts.add(dataNote)
         addTabKey("nav.bridge_settings", id: "bridge-settings", view: bridge)

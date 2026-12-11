@@ -21,12 +21,26 @@ internal sealed class QuotaService
         lock(_sync){if(_snapshot is {} old)_snapshot=new(selected.Contains("claude")?old.Claude:Stale(old.Claude),selected.Contains("codex")?old.Codex:Stale(old.Codex));}
     }
     internal void Stop()=>SetSelection([],false);
-    internal async Task RefreshGoogleAsync(CancellationToken token,bool force=false){using var lease=_collection.Lease("antigravity",token);if(lease is null)return;try{await Antigravity.RefreshAsync(lease.Token,force,_legacyGoogleUsageAllowed);}catch(OperationCanceledException) when(lease.IsCancellationRequested){}}
-
-    internal AntigravityQuota Antigravity { get; } = new();
-
-    internal QuotaService()
+    internal async Task<AntigravityQuotaDiagnostic> RefreshGoogleAsync(CancellationToken token,bool force=false)
     {
+        using var lease=_collection.Lease("antigravity",token);
+        if(lease is null)return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.NotSelected);
+        var diagnostic=await Antigravity.RefreshAsync(lease.Token,force,_legacyGoogleUsageAllowed).ConfigureAwait(false);
+        if(lease.IsCancellationRequested&&!token.IsCancellationRequested)return diagnostic with{Outcome=AntigravityQuotaOutcome.Revoked,NormalizedStatus=null,SnapshotState=AntigravityQuotaSnapshotState.NoSnapshot,KnownWindowCount=0};
+        return diagnostic;
+    }
+    internal AntigravityQuota Antigravity { get; }
+
+    internal QuotaService():this(null){}
+    private QuotaService(AntigravityQuota? inMemoryGoogleCollector)
+    {
+        Antigravity=inMemoryGoogleCollector??new();
+        if(inMemoryGoogleCollector is not null){
+            // Same selected lease + actual collector, but no unrelated settings,
+            // profile/cache/history or device mutations and no other providers.
+            SetSelection(["antigravity"],legacyGoogleUsageAllowed:false);
+            return;
+        }
         bool? legacyGoogle=QuotaProviderSelection.LegacyGoogleChoice(BridgeSettings.Load());
         SetSelection(DeviceRegistryStore.ProviderIds.Where(id=>id!="antigravity"||legacyGoogle!=false),legacyGoogle==true);
         var cached = SnapshotCache.Load<QuotaSnapshot>("usage-cache.json");
@@ -34,6 +48,29 @@ internal sealed class QuotaService
         cached = new(cached?.Claude ?? legacy?.Claude, cached?.Codex ?? legacy?.Codex);
         if (cached is not null)
             _snapshot = new QuotaSnapshot(Stale(cached.Claude), Stale(cached.Codex));
+    }
+
+    internal static QuotaService InMemoryGoogleCollector(AntigravityQuota collector)=>new(collector);
+    internal static async Task DiagnoseGoogleCollectorAsync(bool observeThreePolls,Action<AntigravityQuotaDiagnostic> emit,CancellationToken token)
+    {
+        using var gate=new QuotaDiagnosticLease(new QuotaService(new AntigravityQuota()));
+        int count=observeThreePolls?3:1;
+        for(int i=0;i<count;i++){
+            if(i>0){
+                // Same five-minute cooldown as normal collection; no retries,
+                // early forced refresh, additional account checks or escalation.
+                await Task.Delay(AntigravityQuota.NormalPollIntervalMs+100,token).ConfigureAwait(false);
+            }
+            token.ThrowIfCancellationRequested();
+            var receipt=await gate.Service.RefreshGoogleAsync(token,force:i==0).ConfigureAwait(false);
+            emit(receipt);
+            if(token.IsCancellationRequested)break;
+        }
+    }
+    private sealed class QuotaDiagnosticLease(QuotaService service):IDisposable
+    {
+        internal QuotaService Service {get;}=service;
+        public void Dispose()=>Service.Stop();
     }
 
     internal QuotaSnapshot? Snapshot

@@ -15,6 +15,7 @@ internal sealed class FirmwareFlashForm : Form
     private readonly TextBox _firmware = new() { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = UiText.Get("flash.access.file") };
     private readonly Button _browse = UiText.Localize(new Button() { Text = "", AutoSize = true },"flash.browse");
     private readonly Button _start = UiText.Localize(new Button() { Text = "", AutoSize = true, Enabled = false },"flash.start");
+    private readonly CheckBox _backupBefore = UiText.Localize(new CheckBox { Name = "esp-backup-before", AutoSize = true, Margin = new Padding(0, 8, 0, 0) }, "flash.backup_before");
     private readonly Button _backup = UiText.Localize(new Button() { Text = "", AutoSize = true },"flash.backup");
     private readonly Button _cancel = UiText.Localize(new Button() { Text = "", AutoSize = true, Enabled = false },"flash.cancel");
     private readonly Label _status = new() { Text = "", AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.DimGray };
@@ -41,7 +42,7 @@ internal sealed class FirmwareFlashForm : Form
     // button handler, bridge handoff and pipeline. No alternate flashing path.
     internal void AcceptCurrentFirmware(string firmware, string evidencePath)
     {
-        _acceptance = true; _evidencePath = evidencePath;
+        _acceptance = true; _evidencePath = evidencePath; _backupBefore.Checked = true; _backupBefore.Enabled = false;
         _firmwarePath = Path.GetFullPath(firmware); _firmware.Text = Path.GetFileName(firmware);
         Shown += async (_, _) => {
             while (_scanning) await Task.Delay(50);
@@ -51,7 +52,7 @@ internal sealed class FirmwareFlashForm : Form
         };
     }
 
-    internal FirmwareFlashForm(bool preview = false, string? preferredPort = null, string? preparedFirmware = null, bool bridgeRunning = false, string? expectedUsbIdentity = null, bool startAutomatically = false)
+    internal FirmwareFlashForm(bool preview = false, string? preferredPort = null, string? preparedFirmware = null, bool bridgeRunning = false, string? expectedUsbIdentity = null, bool startAutomatically = false, bool backupBefore = false)
     {
         SuspendLayout();_preview = preview;_bridgeRunning=bridgeRunning;
         _selection = new FlashDeviceSelection(preferredPort,expectedUsbIdentity);
@@ -63,7 +64,7 @@ internal sealed class FirmwareFlashForm : Form
         Font = SettingsWindow.BodyFont();
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(560, 300); MinimumSize = new Size(500, 290);
+        ClientSize = new Size(560, 340); MinimumSize = new Size(500, 330);
         BackColor = Color.White;
         ForeColor = Color.FromArgb(32, 44, 55);
         StartPosition = FormStartPosition.CenterScreen;
@@ -84,7 +85,8 @@ internal sealed class FirmwareFlashForm : Form
         fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _firmware.BackColor = Color.White; _firmware.BorderStyle = BorderStyle.FixedSingle; _firmware.Margin = new Padding(0, 5, 10, 0);
         UiText.SetText(_browse,"flash.pick");
-        fileRow.Controls.Add(_firmware); fileRow.Controls.Add(_browse); fileGroup.Controls.Add(fileRow); root.Controls.Add(fileGroup);
+        fileRow.Controls.Add(_firmware); fileRow.Controls.Add(_browse); fileGroup.Controls.Add(fileRow);
+        _backupBefore.Checked = backupBefore; fileGroup.Controls.Add(_backupBefore); root.Controls.Add(fileGroup);
         _firmware.PlaceholderText = UiText.Get("flash.placeholder");
         if(preparedFirmware is not null){_firmwarePath=Path.GetFullPath(preparedFirmware);_firmware.Text=Path.GetFileName(preparedFirmware);UiText.SetText(_status,"flash.prepared");}
         var actionRow = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
@@ -158,7 +160,7 @@ internal sealed class FirmwareFlashForm : Form
     {
         var scale = DeviceDpi / 96f;
         var area = Screen.FromControl(this).WorkingArea;
-        ClientSize = new Size(Math.Min((int)(560 * scale), area.Width - 80), Math.Min((int)((_details.Visible ? 480 : 300) * scale), area.Height - 100));
+        ClientSize = new Size(Math.Min((int)(560 * scale), area.Width - 80), Math.Min((int)((_details.Visible ? 520 : 340) * scale), area.Height - 100));
     }
 
     private async Task RefreshDevicesAsync()
@@ -189,6 +191,7 @@ internal sealed class FirmwareFlashForm : Form
     private void UpdateButtons()
     {
         _refresh.Enabled = _browse.Enabled = !_busy;
+        _backupBefore.Enabled = !_busy && !_acceptance;
         _backup.Enabled = !_busy && (_preview || _selection.Selected is not null);
         _start.Enabled = _backup.Enabled && (_preview || File.Exists(_firmwarePath));
         _start.BackColor = _start.Enabled ? SettingsWindow.Accent : Color.FromArgb(232, 237, 240);
@@ -225,6 +228,7 @@ internal sealed class FirmwareFlashForm : Form
     private async Task RunAsync(bool backupOnly)
     {
         if (_preview || _busy || _selection.Selected is not { } selected) return;
+        bool backupBefore = _acceptance || _backupBefore.Checked;
         _busy = true; _writing = false; _log.Clear(); _progress.Visible = true;
         LastSucceeded = false;
         using var cancellation = new CancellationTokenSource(); _cancelSource = cancellation;
@@ -234,10 +238,10 @@ internal sealed class FirmwareFlashForm : Form
         {
             var (backup, resumed) = await FirmwareFlasher.RunUsbAsync(selected, backupOnly ? null : _firmwarePath, _bridgeRunning, _acceptance,
                 Stage, (exe, args, token) => FirmwareFlasher.RunProcessAsync(exe, args, Log, token),
-                () => { _writing = true; UpdateButtons(); }, Log, cancellation.Token,stage=>{_stagePresentation=stage.Presentation;PresentStage();});
+                () => { _writing = true; UpdateButtons(); }, Log, cancellation.Token,stage=>{_stagePresentation=stage.Presentation;PresentStage();}, backupBefore: backupBefore);
             UiText.SetText(_status,backupOnly ? "flash.backup_ok" : resumed ? "flash.write_reconnect" : "flash.write_start_bridge");
             _status.ForeColor = Color.FromArgb(18, 116, 94);
-            Log("备份保存到：" + backup);
+            if (backup is not null) Log(UiText.Format("install.backup_path",backup));
             _progress.Style = ProgressBarStyle.Continuous; _progress.Value = 100;
             LastSucceeded = true;
         }
@@ -246,6 +250,7 @@ internal sealed class FirmwareFlashForm : Form
         finally
         {
             _busy = false; _writing = false; _cancelSource = null;
+            if (!_acceptance) _backupBefore.Checked = false;
             if (_progress.Style == ProgressBarStyle.Marquee) { _progress.Style = ProgressBarStyle.Continuous; _progress.Value = 0; }
             UpdateButtons();
             if (_acceptance && _evidencePath is not null)
