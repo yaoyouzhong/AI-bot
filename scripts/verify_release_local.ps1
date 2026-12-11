@@ -1,7 +1,8 @@
-param([switch]$Firmware, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$SnapshotOnly)
+param([switch]$Firmware, [string]$ScratchDirectory, [switch]$ScratchWorker, [switch]$SnapshotOnly, [switch]$LegacySnapshotOnly)
 $ErrorActionPreference = 'Stop'
 $repoPath = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'release_scratch.ps1')
+if ($LegacySnapshotOnly -and (!$SnapshotOnly -or $Firmware)) { throw 'LegacySnapshotOnly is exclusively a bridge snapshot benchmark' }
 if ($SnapshotOnly -and (!$ScratchDirectory -or $ScratchWorker)) { throw 'SnapshotOnly is for the isolated package worker only' }
 if ($ScratchWorker) { Enter-ReleaseScratchWorker $ScratchDirectory }
 if (!$ScratchDirectory) {
@@ -11,6 +12,14 @@ if (!$ScratchDirectory) {
     return
 }
 $auditPath = Join-Path $ScratchDirectory 'src'
+if ($SnapshotOnly -and !$Firmware -and !$LegacySnapshotOnly) {
+    # Clean bridge package worker: same audits, one batched snapshot/manifest.
+    # No package can proceed until every parallel check actually exits 0.
+    python (Join-Path $PSScriptRoot 'snapshot_release_source.py') --repo $repoPath --output $auditPath
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated source audit or snapshot failed' }
+    Write-Output "LOCAL_RELEASE_SNAPSHOT_OK snapshot=$auditPath firmware=$Firmware; nativeAcceptance=false"
+    return
+}
 
 # Never build over the resident bridge's files or send it an exit signal.
 Push-Location $repoPath

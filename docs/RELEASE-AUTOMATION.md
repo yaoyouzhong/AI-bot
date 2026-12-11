@@ -14,6 +14,10 @@
 
 四项交付是 Windows 桥接、Mac 桥接、ESP8266 和 TAB5；使用桥接、ESP8266、TAB5 三条版本线。未变化的组件不重新编号、不构建、不刷机。
 
+## 自动协调与 Work 交接（独立工具候选）
+
+[协调器、原生请求/回执合同、Gitee adapter及实际待验](development/RELEASE-COORDINATOR.md)：一份被冻结的计划，明确授权范围，正常准备/真实回执自动消费；Gitee、主页媒体收尾不阻断公开。
+
 ## 正式候选快速晋级（opt-in）
 
 先登记最终版本并在实际 GitHub PR head 预构建正式原包；从用户验收的原件直接晋级，不再在确认后创建新的组件版本。参见[快速晋级合同、计时与边界](development/RELEASE-FASTPATH-1057.md)。仅带 `fastPath` 的 release-set plan 使用额外门禁；TAB5 独立工程暂沿用既有完整流程。确认后公开下载 ≤5 分钟是有条件目标，不是冷构建保证。确认时间、首次请求时间及收尾分别如实记录。

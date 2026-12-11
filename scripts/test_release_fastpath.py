@@ -263,6 +263,12 @@ class FastPathTests(unittest.TestCase):
         with patch("download_catalog.request",side_effect=request):
             with self.assertRaisesRegex(ValueError,"wrong size"):fast.verify_public("owner/repo","v1.0.57",manifest)
     def test_staged_same_bytes_publish_without_second_upload(self):
+        self.check_staged_promotion(False)
+
+    def test_failed_handoff_does_not_prevent_public_download(self):
+        self.check_staged_promotion(True)
+
+    def check_staged_promotion(self,handoff_fails):
         from product_release import render_product
         from types import SimpleNamespace
         from contextlib import ExitStack
@@ -283,7 +289,8 @@ class FastPathTests(unittest.TestCase):
             mock(fast,"live_gate",return_value=target)
             mock(fast,"assert_target")
             ctx.enter_context(patch("native_release_preflight.publisher_probe",return_value={"publisherAccount":"fixture"}))
-            ctx.enter_context(patch("release_handoff.update_pr",return_value={}))
+            communication=ctx.enter_context(patch("release_handoff.update_pr",return_value="https://example.invalid/comment",
+                side_effect=ValueError("fixture comment permission unavailable") if handoff_fails else None))
             mock(pipeline,"require_release_scope",return_value={})
             reserve=mock(promotion,"reserve_product",side_effect=lambda *a,**k:(product,deepcopy(release)))
             mock(promotion,"orphan_matches",return_value=True)
@@ -303,6 +310,8 @@ class FastPathTests(unittest.TestCase):
             self.assertTrue(result["published"])
             self.assertEqual(sending.call_count,1)
             self.assertEqual(publish.call_count,1)
+            self.assertEqual(communication.call_count,2 if handoff_fails else 1)
+            self.assertEqual(result["handoff"]["completed"],not handoff_fails)
             self.assertEqual(reserve.call_args.kwargs,{"expected_tag":"v1.0.57","expected_source":target})
             clock=pipeline.read(self.root/"timing.json")
             self.assertEqual(clock["confirmedAt"],approved)

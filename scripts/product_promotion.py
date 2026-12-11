@@ -242,10 +242,15 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
     if fast:
         report['fastPath'] = {'productTag':fast['lock']['productTag'],'bindingId':fast['binding']['bindingId'],
                               'liveVerified':execute}
+    handoff_summary = None
     if handoff_pr is not None:
         from release_handoff import render_verified, update_pr
-        summary = render_verified((c['directory'], c['candidate'], c['acceptance'], c['pending']) for c in components)
-        report['handoff'] = update_pr(repository, handoff_pr, summary) if execute else summary
+        handoff_summary = render_verified((c['directory'], c['candidate'], c['acceptance'], c['pending']) for c in components)
+        # A communication receipt is not a publication gate. Preserve legacy
+        # behavior, but in fast mode defer the remote comment until the draft
+        # is verified/published. The immutable acceptance gate already ran.
+        if not execute or not fast:
+            report['handoff'] = update_pr(repository, handoff_pr, handoff_summary) if execute else handoff_summary
     if not execute: return report
     from contextlib import nullcontext
     stage = fast['clock'].stage if fast else lambda name: nullcontext()
@@ -319,6 +324,24 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
             fast['clock'].public_verified(report['publishedAt'])
     report['published'] = not release['draft']
     report['url'] = release['html_url']
+    if fast and handoff_summary is not None:
+        # Record one successful handoff per immutable binding. Updating an
+        # informational PR comment is not required to make downloads public.
+        clock=fast['clock']
+        previous=clock.data.get('handoff')
+        if previous and previous.get('completed') and previous.get('bindingId')==fast['binding']['bindingId']:
+            report['handoff']={**previous,'reused':True}
+        else:
+            try:
+                with stage('handoff_nonblocking'):
+                    from release_handoff import update_pr
+                    url=update_pr(repository,handoff_pr,handoff_summary)
+                receipt={'completed':True,'bindingId':fast['binding']['bindingId'],'url':url}
+            except (ValueError,OSError,subprocess.SubprocessError) as error:
+                receipt={'completed':False,'bindingId':fast['binding']['bindingId'],'errorClass':type(error).__name__}
+            clock.data['handoff']=receipt
+            pipeline.write(clock.path,clock.data)
+            report['handoff']=receipt
     try:
         if publish:
             with stage('github_closeout'):
