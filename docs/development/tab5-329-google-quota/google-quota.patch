@@ -1012,14 +1012,14 @@ index 0000000000000000000000000000000000000000..efe3421cb87983aeb919686417ff862a
 +    .data = brand_gemini_pixels,
 +};
 diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
-index 28b0cb54c248eff371c8d10f87b5a9a4b9d979b2..2b46d0dbd970d06b59a3705f068bd46cd089f066 100644
+index 28b0cb54c248eff371c8d10f87b5a9a4b9d979b2..c581647dac4b59b5e5bf7e6a07b2e75f9fa3bc1d 100644
 --- a/firmware/main/build_revision.h
 +++ b/firmware/main/build_revision.h
 @@ -1,4 +1,4 @@
  // Internal candidates keep the public/protocol version unchanged.
  // This marker also binds the package's revision metadata to the image bytes.
 -static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
-+static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R5";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R6";
  #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
 diff --git a/firmware/main/gemini_review_remote.c b/firmware/main/gemini_review_remote.c
 new file mode 100644
