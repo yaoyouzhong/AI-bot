@@ -59,7 +59,8 @@ def plan_identity(components):
     identities = []
     for item in components:
         candidate = item["candidate"]
-        identities.append({"candidateId": candidate["candidateId"],
+        identities.append({**({"publicAssetProfile": item["profile"]} if item.get("profile") else {}),
+                           "candidateId": candidate["candidateId"],
                            "minimalBridgeAssets": bool(item.get("minimal_bridge_assets")),
                            "minimalTab5Assets": bool(item.get("minimal_tab5_assets"))})
     if not identities or len({item['candidateId'] for item in identities}) != len(identities):
