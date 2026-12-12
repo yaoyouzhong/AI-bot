@@ -212,6 +212,7 @@ internal static class DeviceCenterSelfTest
         using var form=new LegacyDeviceSettingsForm(view:()=>new(ready,"","USB",""),resetNetwork:()=>{},
             usbReady:()=>ready,details:()=>queries++,fallback:()=>prompts++);
         Capture(form,directory,"esp-connection-tools");
+        form.Show();Application.DoEvents();
         var selector=(ComboBox)form.Controls.Find("esp-connection-mode",true).Single();
         var details=(Button)form.Controls.Find("esp-details",true).Single();
         var fallback=(Button)form.Controls.Find("esp-wifi-fallback",true).Single();
