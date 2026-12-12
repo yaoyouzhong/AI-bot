@@ -305,6 +305,7 @@ DesktopHashFailed=.NET 下载文件未通过校验，未运行。请重试或重
 DesktopDownloadCancelled=已取消 .NET 下载。点击重试可重新下载，也可以退出安装。
 DesktopDownloadFailed=.NET 下载失败或文件校验未通过。请检查网络后重试。
 UnlockIncompleteTitle=AI-bot 已安装，解锁配置尚未完成
+UnlockDeferredBody=当前会话未连接到本机控制台，已跳过一键解锁配置。如需使用，请在电脑本机登录后打开 AI-bot，在“一键解锁”中点击保存。
 UnlockIncompleteBody=请启动 AI-bot，在一键解锁页面点击保存完成配置。USB／蓝牙和 Wi-Fi 全部检查通过后才会显示设置完成。
 LoginTaskFailed=无法注册固定路径的 AI-bot 登录任务。
 ConfiguringUnlock=正在默认配置电脑解锁，请完成 Windows 管理员确认…

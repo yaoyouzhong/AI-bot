@@ -77,6 +77,29 @@ class PackageLanguageTests(unittest.TestCase):
         language_file = (ROOT / 'windows-app/installer/language_selection.iss').read_text()
         self.assertLess(language_file.index('Name: "zhcn"'), language_file.index('Name: "en"'))
 
+    def test_windows_first_install_unlock_outcomes(self):
+        setup = (ROOT / 'windows-app/installer/setup.iss').read_text(encoding='utf-8-sig')
+        program = (ROOT / 'windows-app/AIBotBridge/Program.cs').read_text()
+        child = program.split('"--complete-unlock-setup"', 1)[1].split('return;', 1)[0]
+        self.assertIn('Environment.ExitCode=InstallerUnlock.Run();', child)
+        self.assertNotIn('MessageBox', child)
+        self.assertIn('PreserveUnlockSettings := BridgeStoppedForInstall or BridgeUpdateRequested or ExistingBridgeInstallation;', setup)
+        first = setup.split('if PreserveUnlockSettings then', 1)[1].split("Args := '--complete-installer register'", 1)[0]
+        self.assertIn('ExecAsOriginalUser', first.split('else begin', 1)[1])
+        self.assertNotIn('MsgBox', first)
+        self.assertIn('INSTALLER_UNLOCK result=', first)
+        self.assertIn('UnlockSetupDeferred := Started and ((Code = 4101) or (Code = 4102));', first)
+        self.assertIn('UnlockSetupIncomplete := (not Started) or ((Code <> 0) and not UnlockSetupDeferred);', first)
+        self.assertIn('InstallationCompleted and UnlockSetupDeferred', setup)
+        self.assertIn("CustomMessage('UnlockDeferredBody')", setup)
+        self.assertIn("CustomMessage('UnlockIncompleteBody')", setup)
+        completion = setup.split("Args := '--complete-installer register'", 1)[1]
+        failed, success = completion.split('InstallationCompleted := True;', 1)
+        self.assertIn('if not Started or (Code <> 0) then begin', failed)
+        self.assertIn('RollbackPayload;', failed)
+        self.assertIn('if UnlockSetupIncomplete then InstallationExitCode := 1 else InstallationExitCode := 0;', success)
+        self.assertIn('if (Result = 0) and InstallationCompleted and RuntimeRestartRequired then Result := 3010;', success)
+
     def test_mac_purposes_only_and_root_resources(self):
         c = catalog(); info = plistlib.loads((ROOT / 'mac-app/Info.plist').read_bytes())
         baseline = json.loads((ROOT / 'scripts/fixtures/desktop-package-ui-baseline.json').read_text())

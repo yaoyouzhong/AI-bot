@@ -567,6 +567,10 @@
       "zh-CN": "AI-bot 已安装，解锁配置尚未完成",
       "en": "AI-bot installed; unlock setup incomplete"
     },
+    "UnlockDeferredBody": {
+      "zh-CN": "当前会话未连接到本机控制台，已跳过一键解锁配置。如需使用，请在电脑本机登录后打开 AI-bot，在“一键解锁”中点击保存。",
+      "en": "One-click unlock setup was skipped because this session is not on the physical console. To enable it, sign in locally, open AI-bot and select Save under One-click unlock."
+    },
     "UnlockIncompleteBody": {
       "zh-CN": "请启动 AI-bot，在一键解锁页面点击保存完成配置。USB／蓝牙和 Wi-Fi 全部检查通过后才会显示设置完成。",
       "en": "Start AI-bot and save the one-click unlock settings to finish setup. Setup is complete only after USB/Bluetooth and Wi-Fi checks all pass."

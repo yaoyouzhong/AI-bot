@@ -843,9 +843,8 @@ internal static class Program
 
         if(args.Length==2&&args[0]=="--self-test-unlock-setup"){AppPaths.BeginPublicSelfTest();ComputerUnlockSetupSelfTest.RunAsync(args[1]).GetAwaiter().GetResult();return;}
         if(args.Length==1&&args[0]=="--complete-unlock-setup") {
-            var state=new ComputerUnlockSetup().EnsureAsync(message=>Console.WriteLine(message),CancellationToken.None).GetAwaiter().GetResult();
-            Environment.ExitCode=state.Ready?0:1;
-            if(!state.Ready)MessageBox.Show(state.Message+"\n请在一键解锁页面点击保存重试。","解锁配置未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            // The installer owns the finished page and logging, including silent installs.
+            Environment.ExitCode=InstallerUnlock.Run();
             return;
         }
         if(args.Length==2&&args[0]=="--configure-login-helper"&&args[1] is "install" or "uninstall") {
