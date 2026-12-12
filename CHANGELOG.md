@@ -2,25 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## 0.6.52 - 2026-12-12
+## 0.6.48 - 2026-12-12
 
-- On paired TAB5 devices, browse Gemini CLI titles and load only the conversation you open. Windows also supports local device screenshots.
-
-## 0.6.51 - 2026-12-12
-
-- Request locally approved, read-only Gemini project history from paired TAB5 devices. Align Gemini mirrors with the small screen. Add local backup folder selection, bounded transfer retries and accurate reconnection status for ESP8266.
-
-## 0.6.50 - 2026-12-11
-
-### Windows and Mac
-
-- Add Antigravity subscription quota details from the official CLI, with distinct 5H and weekly model-group allowance values. Gemini API key project quotas remain separate from subscription values.
-- Make model quota collection follow the selected providers for enabled devices, prioritizing configured providers in the bilingual picker. Preserve explicit selections, settings and unavailable/unknown distinctions.
-- Retain the TAB5 read-only Gemini conversation layout for explicitly reviewed, authorized content. The bridge has no separate Gemini account or conversation entry; without a specifically authorized conversation, the device shows no conversation. No private history access, sending or execution.
-- Send compatible Antigravity quota values to TAB5 and ESP8266. Keep existing providers, device display settings and prior controls.
-- Treat Gemini like the other local subscription providers: keep the shared device quota selection and device display, with no Gemini-specific account or tray menu.
-- On Windows, bound the version, login and usage stages independently. Keep stale and unknown values distinguishable; real provider stability is still subject to native acceptance.
-- Make the whole-device ESP8266 backup optional (off by default). When selected, require a valid backup before writing. Keep device verification and write checks; record bounded, non-sensitive local failure diagnostics.
+- Manage Gemini subscription quotas alongside other models in Device Center. The small screen and TAB5 show separate five-hour and weekly allowances.
+- On paired TAB5 devices, preview Gemini CLI session titles and open a selected conversation in read-only mode. End-to-end testing on both platforms is pending. Existing desktop and IDE sessions are unsupported.
+- Windows can save TAB5 previews and small-screen mirrors as PNG files.
 
 ## 0.6.47 - 2026-12-10
 
