@@ -52,7 +52,10 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         var first=new FirstInstallForm(HardwareKind.Tab5,_service,preview:true,returnToAdd:false);
         var restart=new FirstInstallForm(HardwareKind.Tab5,_service,preview:true,returnToAdd:false,previewRestart:true);
         var flash=new FirmwareFlashForm(preview:true);
-        _snapshot=new(1,"12:34:56",2000,0,new DateTimeOffset(2026,12,8,12,34,56,TimeSpan.Zero),new("working",2),new("idle",4),Music:new(Raw,Raw,Raw,true,25,120,DateTimeOffset.UnixEpoch));
+        // Fixed RGB565 artwork avoids rasterizing the "No Art" placeholder during pixel comparisons.
+        var cover=new byte[PetAnimation.FrameBytes];
+        for(int i=0;i<cover.Length;i++)cover[i]=(byte)(i%251);
+        _snapshot=new(1,"12:34:56",2000,0,new DateTimeOffset(2026,12,8,12,34,56,TimeSpan.Zero),new("working",2),new("idle",4),Music:new(Raw,Raw,Raw,true,25,120,DateTimeOffset.UnixEpoch){CoverRgb565=cover});
         var mirror=new MirrorForm(()=>{_mirrorReads++;return _snapshot;},()=>"music",_=>{_actions++;return false;},_=>{_actions++;return false;},watch:false);
         _preview=new(_service,()=>{_actions++;return false;},watch:false);
         var approval=new ClaudeApprovalForm(new("offline-request","offline-task",Raw,JsonSerializer.SerializeToElement(new { path=Raw,body=Raw })));
