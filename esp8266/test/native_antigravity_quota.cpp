@@ -153,10 +153,10 @@ int main(int argc,char** argv) {
     paint.update(dynamic,differentOther,language,now+1,200,1);
     assert(dynamic.drawOperations==originalOps);
     paint.update(dynamic,fresh,language,now+2,4880,1);
-    assert(dynamic.drawOperations>originalOps && changesOnly(initial,dynamic,64,64,176,176)==96);
+    assert(dynamic.drawOperations>originalOps && changesOnly(initial,dynamic,64,54,176,166)==96);
     dynamic.save(output+(zh?"/blink-zh.ppm":"/blink-en.ppm"));
     paint.update(dynamic,fresh,language,now+2,5020,1);
-    assert(changesOnly(initial,dynamic,64,64,176,176)==0);
+    assert(changesOnly(initial,dynamic,64,54,176,166)==0);
     paint.update(dynamic,fresh,language,now+60,6000,1);
     assert(changesOnly(initial,dynamic,20,178,220,222)>0);
     dynamic.save(output+(zh?"/countdown-zh.ppm":"/countdown-en.ppm"));

@@ -230,7 +230,7 @@ inline constexpr bool blinkFrame(uint32_t millisNow) {
 }
 constexpr uint16_t Bg=0,White=0xFFFF,Cyan=0x07FF,Gray=0x9492,Track=0x2104,
                    Green=0x07E0,Orange=0xFDA0,Panel=0x1082,Outline=0x29A5;
-constexpr int PetX=64,PetY=64,BarLeft=27,BarWidth=186;
+constexpr int PetX=64,PetY=54,BarLeft=27,BarWidth=186;
 // Same geometry as the existing 232x10 Codex perimeter. The exact same valid
 // 5H value drives the perimeter and horizontal 5H bar; Weekly is independent.
 template<class Display> void renderRing(Display& d,const Window& w,bool cached) {
