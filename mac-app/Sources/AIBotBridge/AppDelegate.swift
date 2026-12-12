@@ -661,11 +661,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let window = MacAboutWindow.make(version:version,system:ProcessInfo.processInfo.operatingSystemVersionString)
         informationWindows["about"] = window; window.open()
     }
+    private var espUSBReady: Bool {
+        guard let device = devices.device("esp8266") else { return false }
+        return device.enabled && device.connection != "wifi" && serial?.portName != nil &&
+            !deviceOperationBusy && !flashSerialStopped
+    }
+    private var canTestESPFallback: Bool {
+        let device = devices.device("esp8266")
+        return MacESPConnectionTools.canTest(enabled:device?.enabled == true, mode:device?.connection,
+                                              usb:serial?.portName != nil, busy:deviceOperationBusy || flashSerialStopped)
+    }
+
     private func openESPConnection() {
-        let window = MacInformationWindow(UiText.text("app.esp_connection"),subtitle:UiText.text("app.esp_connection_help"),live:true,actions:[MacSettingsButton(UiText.text("app.connection_mode")) { [weak self] in do { _ = try self?.devices.edit("esp8266") } catch { self?.show(UiText.get("app.esp_connection"),error.localizedDescription) } },MacSettingsButton(UiText.text("app.screensaver_wait")) { [weak self] in self?.configureScreenSaver() },MacSettingsButton(UiText.text("app.copy_lan")) { [weak self] in self?.copyAddress() },MacSettingsButton(UiText.text("app.pairing_token")) { [weak self] in self?.setPairingToken() },MacSettingsButton(UiText.text("app.provision_lan")) { [weak self] in self?.reprovisionLan() },MacSettingsButton(UiText.text("app.fallback")) { [weak self] in self?.testWiFiFallback() },MacSettingsButton(UiText.text("app.discovery_test")) { [weak self] in self?.testESPDiscovery() },MacSettingsButton(UiText.text("app.reset_network")) { [weak self] in self?.resetDeviceWiFi() }],presentationCapture:{ [weak self] in
-            guard let self else { return UiText.text("app.esp_snapshot",UiText.text("tab5.connection.offline"),UiText.text("app.esp_no_address"),0,"","") }
-            return UiText.text("app.esp_snapshot",self.serial?.portName.map { $0 as Any } ?? UiText.text("tab5.connection.offline"),self.serial?.deviceHost.map { $0 as Any } ?? UiText.text("app.esp_no_address"),self.port,self.serial?.connectionDetail ?? "",self.networkDiagnostics.summary)
-        },capture:{ "" }); informationWindows["esp-connection"] = window; window.open()
+        let tools = MacESPConnectionTools(available: { [weak self] in self?.canTestESPFallback == true },
+            details: { [weak self] in self?.showDeviceInfo() },
+            test: { [weak self] in self?.testWiFiFallback() })
+        let window = MacInformationWindow(UiText.text("app.esp_connection"), subtitle:UiText.text("app.esp_connection_help"), live:true, actions:[
+            MacSettingsButton(key:"app.connection_mode") { [weak self] in
+                defer { tools.refresh() }
+                do { _ = try self?.devices.edit("esp8266") }
+                catch { self?.show(UiText.get("app.esp_connection"),error.localizedDescription) }
+            },
+            MacSettingsButton(key:"app.screensaver_wait") { [weak self] in self?.configureScreenSaver() },
+            tools.details,
+            MacSettingsButton(key:"app.copy_lan") { [weak self] in self?.copyAddress() },
+            MacSettingsButton(key:"app.pairing_token") { [weak self] in self?.setPairingToken() },
+            MacSettingsButton(key:"app.provision_lan") { [weak self] in self?.reprovisionLan() },
+            MacSettingsButton(key:"app.reset_network") { [weak self] in self?.resetDeviceWiFi() },
+            MacSettingsButton(key:"app.discovery_test") { [weak self] in self?.testESPDiscovery() },
+            tools.fallback
+        ],presentationCapture:{ [weak self] in
+            tools.refresh()
+            let usb = self?.serial?.portName != nil
+            let ip = self?.serial?.deviceHost.flatMap { PrivateIPv4Address.isValid($0) ? $0 : nil }
+            return UiText.text("connection.esp_summary",UiText.text(usb ? "tab5.connection.online":"tab5.connection.offline"),ip ?? "—",self?.port ?? 0)
+        },capture:{ "" })
+        informationWindows["esp-connection"] = window
+        window.open()
     }
     private func openAppearance() {
         let window=MacAppearanceWindow(animation:UserDefaults.standard.string(forKey:"weather_animation") ?? "robot",selectAnimation:{ [weak self] id in
@@ -763,9 +795,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     @objc private func showDeviceInfo() {
-        guard !deviceOperationBusy else { return }
-        guard serial?.portName != nil else {
-            show(UiText.get("app.cannot_read"), UiText.get("app.read_requirements"))
+        let title = UiText.get("connection.esp_details")
+        guard espUSBReady, let port = serial?.portName else {
+            show(title, UiText.get("connection.esp_offline"))
             return
         }
         deviceOperationBusy = true
@@ -773,14 +805,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         Task { @MainActor [weak self] in
             defer { self?.deviceOperationBusy = false }
             do {
-                let info = try await service.fetchInfo()
-                await MainActor.run { [weak self] in
-                    self?.show(UiText.get("app.device_info"), UiText.text("app.device_info_body",info.device,info.version,info.ip,UiText.text(info.usbActive ? "app.active":"app.inactive"),UiText.text(info.bridgeOnline ? "tab5.connection.online":"tab5.connection.offline"),info.mode,info.brightness).text)
-                }
+                let info = try await service.fetchInfo(usbOnly:true)
+                guard let self, self.serial?.portName == port, self.devices.enabled("esp8266"),
+                      self.devices.device("esp8266")?.connection != "wifi" else { throw DeviceAdminError.unavailable }
+                self.show(title,info.connectionDetails)
             } catch {
-                await MainActor.run { [weak self] in
-                    self?.show(UiText.get("app.read_failed"), error.localizedDescription)
-                }
+                self?.show(title,UiText.get("connection.esp_offline"))
             }
         }
     }
@@ -838,13 +868,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     @objc private func testWiFiFallback() {
-        guard !deviceOperationBusy, let serial else { return }
+        guard canTestESPFallback, let serial, let port = serial.portName else { return }
         let alert = NSAlert()
-        alert.messageText = UiText.get("app.fallback_title")
+        alert.messageText = UiText.get("tray.fallback_title")
         alert.informativeText = UiText.get("app.fallback_body")
         alert.addButton(withTitle: UiText.get("app.start"))
         alert.addButton(withTitle: UiText.get("app.cancel"))
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard MacESPConnectionTools.confirm(ready:{ self.canTestESPFallback && serial.portName == port },
+                                            ask:{ alert.runModal() == .alertFirstButtonReturn }) else { return }
         deviceOperationBusy = true
         let service = deviceAdminService()
         Task { @MainActor [weak self] in
