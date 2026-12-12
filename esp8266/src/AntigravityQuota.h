@@ -9,6 +9,7 @@
 #include "ResetCountdown.h"
 #include "StarlightPet.h"
 #include "SingleQuotaTypography.h"
+#include "DualQuotaLayout.h"
 
 // Bounded, device-owned subscription display. Never accept arbitrary names,
 // credentials, project balances or durations that aren't in the wire contract.
@@ -230,7 +231,9 @@ inline constexpr bool blinkFrame(uint32_t millisNow) {
 }
 constexpr uint16_t Bg=0,White=0xFFFF,Cyan=0x07FF,Gray=0x9492,Track=0x2104,
                    Green=0x07E0,Orange=0xFDA0,Panel=0x1082,Outline=0x29A5;
-constexpr int PetX=64,PetY=54,BarLeft=27,BarWidth=186;
+using DualQuotaLayout::PetX;
+using DualQuotaLayout::PetY;
+constexpr int BarLeft=27,BarWidth=186;
 // Same geometry as the existing 232x10 Codex perimeter. The exact same valid
 // 5H value drives the perimeter and horizontal 5H bar; Weekly is independent.
 template<class Display> void renderRing(Display& d,const Window& w,bool cached) {
@@ -273,10 +276,10 @@ template<class Display> void renderRows(Display& d,const Snapshot& sample,uint32
   const auto& group=sample.group[0];
   const bool cached=cachedGemini(sample);
   for(int row=0;row<2;++row) {
-    int y=178+row*23;
+    const int y=DualQuotaLayout::panelTop(row);
     const auto& w=group.window[row];
-    d.fillRoundRect(20,y,200,21,6,Panel);
-    d.drawRoundRect(20,y,200,21,6,Outline);
+    d.fillRoundRect(20,y,200,DualQuotaLayout::PanelHeight,6,Panel);
+    d.drawRoundRect(20,y,200,DualQuotaLayout::PanelHeight,6,Outline);
     // Same TFT font and two-pass face as Codex/Claude. The center is
     // three pixels above the old text-only rows. One pixel above the
     // previous Gemini text origin keeps Weekly descenders clear of the
