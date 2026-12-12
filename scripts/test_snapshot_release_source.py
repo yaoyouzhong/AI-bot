@@ -8,7 +8,8 @@ class SnapshotTests(unittest.TestCase):
     def test_inventory_same_exclusions_and_exact_actual_bytes(self):
         raw=b"VERSION\0scripts/a.py\0docs/README.md\0tab5/unused\0docs/art-guides/excluded\0"
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);repo=root/"repo";repo.mkdir()
+            # Match snapshot() even when Windows uses an 8.3 temp directory.
+            root=Path(temp).resolve();repo=root/"repo";repo.mkdir()
             for n in ("VERSION","scripts/a.py","docs/README.md"):
                 target=repo/n;target.parent.mkdir(exist_ok=True,parents=True);target.write_bytes(n.encode())
             with patch.object(snap,"git",return_value=raw):
@@ -28,6 +29,21 @@ class SnapshotTests(unittest.TestCase):
             with patch.object(snap,"git",return_value=b"Foo\0foo\0"):
                 with self.assertRaisesRegex(ValueError,"case-colliding"):snap.inventory(repo)
             with self.assertRaisesRegex(ValueError,"Missing"):snap.copy_snapshot(repo,root/"out",["missing"])
+    def test_only_previously_excluded_firmware_zips_are_omitted(self):
+        archives = ["docs/development/TAB5-0.2.89-ui-source.zip",
+                    "docs/development/tab5-327-source/AI-bot-tab5-0.2.327-ui-source.zip",
+                    "docs/development/tab5-318-r4-source/source-overlay.zip"]
+        retained = ["VERSION", archives[1] + ".sha256", "docs/development/tab5-327-source/README.md",
+                    "docs/development/tab5-329-google-quota/google-quota.patch", "docs/other.zip"]
+        def inventory(paths):
+            with patch.object(snap, "git", return_value="\0".join(paths).encode()):
+                return snap.inventory(Path("."))
+        self.assertEqual(inventory(archives + retained), sorted(retained))
+        with self.assertRaisesRegex(ValueError, "case-colliding"):
+            inventory(archives + [archives[0].upper()] + retained)
+        with self.assertRaisesRegex(ValueError, "Empty"):
+            inventory(archives)
+
     def test_dirty_checkout_stops(self):
         with patch.object(snap,"git",side_effect=[b"a"*40+b"\n",b" M file\0"]):
             with self.assertRaisesRegex(ValueError,"clean"):snap.clean_source(Path("."))

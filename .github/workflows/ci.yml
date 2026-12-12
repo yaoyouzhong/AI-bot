@@ -96,6 +96,8 @@ jobs:
           python scripts/test_native_release_preflight.py
           python scripts/test_github_cli.py
           python scripts/test_release_packaging.py
+          python scripts/test_distribution_materials.py
+          python scripts/test_art_reading_contract.py
           python scripts/test_download_catalog.py
           python scripts/test_extract_release_notes.py
           python scripts/test_component_versions.py
@@ -118,6 +120,8 @@ jobs:
           python-version: "3.12"
       - name: Build Windows bridge
         run: dotnet build windows-app/AIBotBridge/AIBotBridge.csproj -c Release
+      - name: Check shared desktop wire cases against the Windows bridge
+        run: dotnet run -c Release --project tools/bridge-contracts/AIBotBridge.WireTests.csproj
       - name: Validate Windows status snapshot
         run: dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --status-once
       - name: Validate installer transaction core
@@ -283,6 +287,16 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -I "$LIB/TFT_eSPI" \
             esp8266/test/native_display_language.cpp -o "$RUNNER_TEMP/esp-antigravity/language-test"
           "$RUNNER_TEMP/esp-antigravity/language-test" "$RUNNER_TEMP/esp-antigravity"
+      - name: Check ESP8266 transitions, resource deduplication, stock rendering and backlight
+        shell: bash
+        run: |
+          for test in native_page_transition native_resource_dedup native_stock_code native_stock_refresh native_credit_text; do
+            echo "Running $test"
+            g++ -std=c++17 -Wall -Wextra -Iesp8266/src -Iesp8266/.pio/libdeps/nodemcuv2/TFT_eSPI \
+              "esp8266/test/$test.cpp" -o "$RUNNER_TEMP/$test"
+            "$RUNNER_TEMP/$test"
+          done
+          python esp8266/test/test_backlight_ownership.py
 
   alignment-check:
     if: always() && github.event_name == 'pull_request'

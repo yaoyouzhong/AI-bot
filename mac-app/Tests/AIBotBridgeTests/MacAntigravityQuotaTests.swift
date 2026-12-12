@@ -146,7 +146,8 @@ final class MacAntigravityQuotaTests: XCTestCase {
             let encoder=JSONEncoder();encoder.dateEncodingStrategy = .iso8601
             let lan=try XCTUnwrap(JSONSerialization.jsonObject(with:encoder.encode(filtered)) as? [String:Any])
             let bytes=try XCTUnwrap(SerialBridge.statusFrame(filtered))
-            XCTAssertLessThanOrEqual(bytes.count,6144)
+            XCTAssertEqual(bytes.last, 10)
+            XCTAssertLessThanOrEqual(bytes.dropLast().count,6144)
             let frame=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(bytes.dropFirst(7).dropLast())) as? [String:Any])
             let usb=try XCTUnwrap(frame["data"] as? [String:Any])
             return [lan,usb]

@@ -18,7 +18,9 @@ def classify(paths, desktop_platform="all"):
     for path in paths:
         path = path.replace('\\', '/')
         result["tools"] = True
-        if path.startswith("windows-app/"):
+        if path == "protocol/fixtures/desktop-wire-v1.json":
+            result["windows"] = result["macos"] = True
+        elif path.startswith(("windows-app/", "tools/bridge-contracts/")):
             result["windows"] = True
         elif path.startswith("mac-app/"):
             result["macos"] = True

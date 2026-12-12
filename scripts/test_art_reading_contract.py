@@ -91,7 +91,7 @@ class ReadingContractTests(unittest.TestCase):
         self.assertEqual(before, row)
         self.assertEqual(calligraphy, untouched)
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             path = root / 'museum.txt'
             path.write_text(review['text'], encoding='utf-8')
             self.assertEqual(verify_reading_evidence({row['id']: review}, root, []), 0)

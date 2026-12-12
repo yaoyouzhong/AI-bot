@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-from collect_distribution_materials import filesystem_path
+from collect_distribution_materials import HISTORICAL_TAB5_SOURCE, filesystem_path
 
 EXCLUDED = re.compile(
     r"^(?:tab5/|windows-app/AIBotBridge/Assets/DailyArt/|docs/art-guides/|"
@@ -46,7 +46,14 @@ def inventory(repo):
     names=sorted({n for n in files if n and not EXCLUDED.match(n)})
     if not names or len({n.casefold() for n in names})!=len(names):
         raise ValueError("Empty inventory or case-colliding release source paths")
-    return names
+    # Full-tree audits still check these bytes. They never enter archive_source.
+    # Filter after collision detection so excluded paths cannot mask collisions.
+    selected = [name for name in names if not (
+        name.lower().endswith(".zip") and HISTORICAL_TAB5_SOURCE.fullmatch(name)
+    )]
+    if not selected:
+        raise ValueError("Empty bridge snapshot")
+    return selected
 
 def copy_snapshot(repo,output,names):
     # Batch within one Python process and hash the *actual copied* file bytes

@@ -203,6 +203,20 @@ internal static class GalleryPackSelfTest
         var delta=gallery.Handle(JsonSerializer.SerializeToElement(new{category="painting",op="guideDelta",from=guideRevision,revision=targetRevision}),true,true);
         var deltaBody=JsonSerializer.SerializeToElement(delta.Body,JsonDefaults.Options);
         Check(delta.Status==200&&deltaBody.GetProperty("changed").EnumerateArray().Single().GetInt32()==0,"Text-only update did not produce one changed work");
+        var batchPlan = gallery.Handle(JsonSerializer.SerializeToElement(new {
+            category = "painting", op = "guideBatch", from = guideRevision, revision = targetRevision
+        }), true, true);
+        Check(batchPlan.Status == 200, "Guide batch unavailable after text-only update");
+        var planBody = JsonSerializer.SerializeToElement(batchPlan.Body, JsonDefaults.Options);
+        var batchSha = planBody.GetProperty("sha").GetString();
+        int batchSize = planBody.GetProperty("bytes").GetInt32();
+        int ReadBatch(string source, int count) => gallery.Handle(JsonSerializer.SerializeToElement(new {
+            category = "painting", op = "guideBatchRead", from = source, revision = targetRevision,
+            sha256 = batchSha, offset = 0, count
+        }), true, true).Status;
+        Check(ReadBatch(new string('0', 64), batchSize) == 409, "Guide batch read used a different base");
+        Check(ReadBatch(guideRevision, batchSize + 1) == 400, "Guide batch read exceeded the plan");
+        Check(ReadBatch(guideRevision, batchSize) == 200, "Valid guide batch retry failed");
         var workGuide=gallery.Handle(JsonSerializer.SerializeToElement(new{category="painting",op="workGuide",date="2026-10-07",revision=targetRevision}),true,true);
         Check(workGuide.Status==200&&JsonSerializer.SerializeToElement(workGuide.Body,JsonDefaults.Options).GetProperty("guide").GetProperty("overview").GetString()=="更新简介","Work guide did not return updated text");
         Check(gallery.Handle(JsonSerializer.SerializeToElement(new{category="painting",op="guideDelta",from=new string('0',64),revision=targetRevision}),true,true).Status==409,"Unknown TF base revision accepted");
