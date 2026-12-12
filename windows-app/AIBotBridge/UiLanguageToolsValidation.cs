@@ -52,7 +52,10 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         var first=new FirstInstallForm(HardwareKind.Tab5,_service,preview:true,returnToAdd:false);
         var restart=new FirstInstallForm(HardwareKind.Tab5,_service,preview:true,returnToAdd:false,previewRestart:true);
         var flash=new FirmwareFlashForm(preview:true);
-        _snapshot=new(1,"12:34:56",2000,0,new DateTimeOffset(2026,12,8,12,34,56,TimeSpan.Zero),new("working",2),new("idle",4),Music:new(Raw,Raw,Raw,true,25,120,DateTimeOffset.UnixEpoch));
+        // Fixed RGB565 artwork avoids rasterizing the "No Art" placeholder during pixel comparisons.
+        var cover=new byte[PetAnimation.FrameBytes];
+        for(int i=0;i<cover.Length;i++)cover[i]=(byte)(i%251);
+        _snapshot=new(1,"12:34:56",2000,0,new DateTimeOffset(2026,12,8,12,34,56,TimeSpan.Zero),new("working",2),new("idle",4),Music:new(Raw,Raw,Raw,true,25,120,DateTimeOffset.UnixEpoch){CoverRgb565=cover});
         var mirror=new MirrorForm(()=>{_mirrorReads++;return _snapshot;},()=>"music",_=>{_actions++;return false;},_=>{_actions++;return false;},watch:false);
         _preview=new(_service,()=>{_actions++;return false;},watch:false);
         var approval=new ClaudeApprovalForm(new("offline-request","offline-task",Raw,JsonSerializer.SerializeToElement(new { path=Raw,body=Raw })));
@@ -75,17 +78,42 @@ internal sealed class UiLanguageToolsValidation : IDisposable
     }
     private string CanvasDigest(){using var image=MirrorForm.RenderSnapshot(_snapshot,"music");using var stream=new MemoryStream();image.Save(stream,ImageFormat.Png);return Convert.ToHexString(SHA256.HashData(stream.ToArray()));}
     private void RunStageContract() {
-        int probes=0;
+        var rates=new List<string>();
         var root=Path.Combine(_directory,"fake-flasher-backup");
         var flasher=new FirmwareFlasher((args,_)=>{
             Require(!args.Contains("write_flash"),"Backup-only simulation attempted a write");
-            if(args.Contains("flash_id")){if(++probes==1)throw new IOException("simulated read retry");return Task.FromResult("Detected flash size: 256 KB");}
+            int baud=Array.IndexOf(args,"--baud");
+            Require(baud>=0 && baud+1<args.Length,"Missing read speed");
+            rates.Add(args[baud+1]);
+            if(args.Contains("flash_id")){
+                if(rates.Count==1)throw new EspToolFailure(EspFlashDiagnostics.Reason.stream_stopped,true,"simulated read interruption");
+                return Task.FromResult("Detected flash size: 256 KB");
+            }
             if(args.Contains("read_flash")){var path=args[^1];Require(Path.GetFullPath(path).StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal),"Fake runner escaped isolated backup directory");File.WriteAllBytes(path,new byte[256*1024]);return Task.FromResult("raw tool output {0}");}
             throw new InvalidOperationException("Unexpected fake command: "+string.Join(' ',args));
         },_stages.Add,_stageMetadata.Add);
         flasher.ExecuteAsync("COM7","",root,true,()=>{_actions++;throw new InvalidOperationException("Write callback forbidden");},CancellationToken.None).GetAwaiter().GetResult();
-        Require(_stageMetadata.Select(v=>v.Code).SequenceEqual(new[]{"device","retry","backup_size"}),"Stage IDs differ from the raw read-only sequence");
-        Require(_stages.Count==3&&_stages[0]=="正在检查设备…"&&_stages[1]=="正在以兼容速度重试，正在检查设备…"&&_stages[2].StartsWith("正在备份（",StringComparison.Ordinal),"Presentation changed legacy diagnostics");
+        Require(rates.SequenceEqual(new[]{"460800","230400","230400"}),"Unexpected probe or backup speed");
+        Require(_stageMetadata.Select(v=>v.Code).SequenceEqual(new[]{"device","retry_rate","backup_size"}) &&
+                _stageMetadata[1].Arguments is ["230400", FirmwareStage { Code: "device" }],"Incorrect retry stage or speed");
+        Require(_stages.Count==3&&_stages[0]=="正在检查设备…"&&_stages[1]=="正在以 230400 bps 重试，正在检查设备…"&&_stages[2].StartsWith("正在备份（",StringComparison.Ordinal),"Presentation changed legacy diagnostics");
+
+        foreach(var failure in new Exception[]{new IOException("simulated local IO failure"),
+                    new EspToolFailure(EspFlashDiagnostics.Reason.unknown,true,"unclassified tool failure"),
+                    new InvalidOperationException("unexpected failure")}) {
+            int calls=0;
+            var stages=new List<FirmwareStage>();
+            var rejected=new FirmwareFlasher((args,_)=>{
+                Require(++calls==1 && args.Contains("flash_id") && !args.Contains("write_flash"),"Unexpected command after non-retryable failure");
+                throw failure;
+            },_=>{},stages.Add);
+            try {
+                rejected.ExecuteAsync("COM7","",root,true,()=>throw new InvalidOperationException("Write callback forbidden"),CancellationToken.None).GetAwaiter().GetResult();
+                throw new InvalidOperationException("Non-retryable failure was swallowed");
+            } catch(Exception ex) when(ReferenceEquals(ex,failure)) {
+                Require(calls==1 && stages is [{ Code: "device" }],"Non-retryable failure retried");
+            }
+        }
     }
     internal void Check() {
         var summary=_connection.Controls.Find("connection-summary",true).Single();Require(UiText.Language!="en"||!summary.Text.Contains("待连接",StringComparison.Ordinal),"Firmware placeholder did not follow the selected UI language");
@@ -105,7 +133,13 @@ internal sealed class UiLanguageToolsValidation : IDisposable
     internal void Capture(string prefix) {
         for(int index=0;index<_forms.Length;index++)Capture(_forms[index],Path.Combine(_directory,$"{prefix}-tools-{index}-{_forms[index].GetType().Name}.png"));
         var tabs=(TabControl)_connection.Controls.Find("connection-tabs",true).Single();int selected=tabs.SelectedIndex;
-        for(int i=1;i<tabs.TabPages.Count;i++){tabs.SelectedIndex=i;Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-{i}.png"));}tabs.SelectedIndex=selected;
+        tabs.SelectedIndex=1;Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-1.png"));
+        _connection.SelectTools(true);
+        Require(tabs.TabCount==1&&tabs.SelectedTab?.Text==UiText.Get("tab5.connection.upgrade"),"Firmware tool not localized");
+        Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-2.png"));
+        _connection.SelectTools(false);
+        tabs.SelectedIndex=2;Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-3.png"));
+        tabs.SelectedIndex=selected;
     }
     private static void Capture(Form form,string path){form.PerformLayout();Application.DoEvents();using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new Rectangle(Point.Empty,form.Size));image.Save(path,ImageFormat.Png);}
     internal void Complete(){Check();foreach(var form in _forms)form.Close();Console.WriteLine("DESKTOP_UI_TOOLS_OK add notes connection first_install flash approval microphone mirror preview actual_windows stable_drafts_choices_content_pixels zero_actions_no_reread raw_stage_benchmark_compatibility");}

@@ -8,7 +8,7 @@ internal static class Tab5StatusRecovery
     // Reserve space for clocks, connection health and stale flags even when
     // an earlier valid frame was already close to the transport ceiling.
     internal const int Budget=Tab5Protocol.MaximumFrame-28-512;
-    private static readonly string[] LiveFields=["time","epochUtc","epochMilliseconds","utcOffsetSeconds","capturedAt","pcInput","codex","claude","cloudActivity","claudeSession","imageChunkRetry"];
+    private static readonly string[] LiveFields=["time","epochUtc","epochMilliseconds","utcOffsetSeconds","capturedAt","pcInput","codex","claude","cloudActivity","claudeSession","antigravitySession","imageChunkRetry"];
     internal static byte[] Build(ReadOnlySpan<byte> incoming,byte[]? previous,out string[] deferred,int maximum=Tab5Protocol.MaximumFrame)
     {
         var current=JsonNode.Parse(incoming)!.AsObject();
@@ -21,17 +21,28 @@ internal static class Tab5StatusRecovery
         foreach(string field in new[]{"weather","stocks","music"})
             if(kept[field] is JsonObject value)value["stale"]=true;
         if(kept["quotas"] is JsonObject quotas)
+        {
+            // Google quota is opt-in. A current host omission (disabled or
+            // unavailable capability) must not revive the previous observation
+            // even if the current quota section cannot fit the recovery frame.
+            if((data["quotas"] as JsonObject)?["antigravity"] is not JsonObject) quotas.Remove("antigravity");
             foreach(var quota in quotas)if(quota.Value is JsonObject value)value["stale"]=true;
+        }
         if(kept["quotaDetails"] is JsonArray details)
             foreach(var detail in details)if(detail is JsonObject value)value["stale"]=true;
         kept["resource"]=null;kept["ota"]=null;kept["connectionHealth"]=null;
-        foreach(string field in LiveFields)kept[field]=data[field]?.DeepClone();
+        foreach(string field in LiveFields){
+            // Local ACP consent is live-only, never replay a previous summary.
+            if(field=="antigravitySession"&&data[field] is null)kept.Remove(field);else kept[field]=data[field]?.DeepClone();
+        }
         byte[] Encode()=>JsonSerializer.SerializeToUtf8Bytes(result,Tab5Protocol.StatusJson);
         // An old frame from a previous software version might lack the reserve.
         // Bootstrap core status instead of allowing it to wedge recovery too.
         if(Encode().Length>maximum-28) {
             kept=new JsonObject();result["data"]=kept;
-            foreach(string field in LiveFields)kept[field]=data[field]?.DeepClone();
+            foreach(string field in LiveFields){
+                if(field=="antigravitySession"&&data[field] is null)kept.Remove(field);else kept[field]=data[field]?.DeepClone();
+            }
         }
         var skipped=new List<string>();
         // Current commands, task selection and quota values take precedence;

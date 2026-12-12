@@ -139,6 +139,239 @@ is a Windows host feature. Conversation text is not transmitted.
 
 ## Compatibility
 
+### Unreleased Google / Antigravity subscription observation
+
+`quotas.antigravity` is optional and independent of `quotas.claude`,
+`quotas.codex` and `domesticQuotas`. Its sole source in this candidate is an
+explicitly enabled, locally installed Antigravity CLI v1.5.22+ read-only
+`agy usage --json` call. It is not a model invocation, an AI credits balance,
+or a Gemini API-key/Google Cloud project quota. The latter is not fetched.
+
+```json
+{"source":"agy_usage","status":"ok","updatedAt":"2032-01-06T13:00:00Z","stale":false,"groups":[{"id":"gemini","name":"Gemini Models","windows":[{"durationSeconds":18000,"remainingPercent":37.5,"resetAt":"2032-01-06T14:09:00Z","disabled":false},{"durationSeconds":604800,"remainingPercent":0}]}]}
+```
+
+This is a synthetic normalized wire object, **not** the vendor's stdout schema.
+`status` is `ok`, `not_installed`, `unsupported_version`, `unavailable` or
+`unsupported_format`; unavailable includes unclassified authentication,
+API-key mode and command failures, not a prediction of login status. Absent
+observation (including disabled opt-in, older bridge and unavailable source)
+means unknown; on supported transient failures the host may retain its last
+successful in-memory observation with `stale:true`, original `updatedAt`, and
+the new failure status. No persistence of Google account data/identifiers.
+Three known group IDs are allowlisted: `gemini`, `claude_gpt`, `gemini_argon`;
+the last group currently supports a weekly window only. Unknown IDs are
+ignored, not merged into known groups. Durations are exactly 18000 or 604800
+seconds. Values are **remaining**, not used percentages: `remainingPercent`
+0–100 or `remainingCount` ≥0 (no denominator). A window must not contain both;
+null/omitted values remain unknown, disabled overrides observations. Explicit
+zero percentage is valid, but count zero from CLI versions before 1.5.28 is
+ambiguous per the provider's release notes and remains unknown. `resetAt`
+is optional ISO 8601 UTC. The wire never contains CLI stdout, account IDs,
+tokens, credentials, session data or arbitrary upstream model labels.
+
+Both bridges project the same additive value into existing authenticated
+ESP8266 USB/LAN and TAB5 status traffic. USB may omit nulls or group `name`
+(receivers use the allowlisted `id`), and unrendered legacy metadata only
+when needed to remain below the existing 6144-byte line limit. All rendered
+older quota values and stock rows are retained; TAB5 retains the existing
+11 `quotaDetails` indices, with Google read from the optional separate field.
+No change to protocol version, pairing, encryption, baud rate or transport
+policy. `antigravity` is an opt-in ESP8266 display/cycle mode, not a default
+cycle member. TAB5 uses the existing quota picker and, in the overview follow-up,
+the local overview model selector. Older hosts without the
+field render unknown; old firmware will need the corresponding new source
+to offer the page. No Antigravity session operations are added to any wire.
+
+中文：`quotas.antigravity` 表示 Antigravity CLI 订阅模型组**剩余**额度，
+与 Claude/Codex、国内模型及 Gemini API Key 项目限额完全独立。默认关闭，
+主动启用后通过官方命令采样。未知、未安装、版本过低、不可用或未知格式均不
+推算 0/100；失败保留最近成功值时显式标注缓存，保留原采样时间。最多三个已知
+模型组，5 小时或每周窗口，百分比与绝对数量互斥，停用不显示可用数值。旧 CLI 的
+歧义计数零为未知。USB 必要时删除空字段/不显示的元数据和组名（以 ID 映射），
+不得丢失原有页面实际渲染值。小屏手动/自选轮播 `antigravity`，大屏额度下拉新增
+末项，并在设备本地总览模型选择中新增 Gemini。总览选择网格首排为 Codex、Claude、Gemini，其余旧项相对顺序不变；原索引、默认自动优先级与通道不变。真实账号字段及设备验收尚待完成；不传输凭据、私密会话或
+ACP 请求，不提供远程 Antigravity 会话控制。
+
+### Unreleased TAB5 Gemini read-only connection status
+
+The separately authorized Gemini logo-selector candidate for the TAB5
+session page accepts one optional field in the existing authenticated
+`tab5_status` v1 `data` object. The R9 development candidate enables the
+third logo/view at the maintainer's explicit instruction after reviewing
+Google's icon guidance; the mark is an attributed compatibility identifier,
+not an assertion of Google endorsement or verified formal approval.
+The optional wire contract remains safe with receivers that ignore it:
+
+```json
+{"antigravitySession":{"scope":"owned_cli_acp","state":"connected"}}
+```
+
+This is **connection metadata only**, from the exact, locally chosen
+bridge-owned Antigravity CLI/ACP connection. The object contains exactly
+two string fields: fixed `scope:"owned_cli_acp"` and one of the following
+case-sensitive `state` strings. These are transport/session establishment
+states, not conversation, model, assistant-work or billing states.
+
+| State | Meaning |
+| --- | --- |
+| `idle` | No ACP connection has been established in the selected local panel. |
+| `connecting` | Local user initiated ACP setup; not yet confirmed. |
+| `connected` | The current owned subprocess completed ACP v1 setup and returned a nonempty new session ID; it is still connected. The ID itself is discarded and never sent. |
+| `missing_executable` | The selected CLI executable was unavailable. |
+| `missing_workspace` | The selected local workspace was unavailable. |
+| `login_required` | Recognized ACP authentication-required response; no sign-in action is performed. |
+| `incompatible` | Incompatible or invalid ACP protocol/response. |
+| `unavailable` | Setup failed or timed out, without enough evidence to claim a more specific state. |
+| `disconnected` | The observed owned connection was closed/lost while status sharing remained in scope. |
+
+No arbitrary upstream string, raw session identifier, title, workspace path,
+account, prompt, draft, reply, model/activity, credential, permission request,
+or timestamp is a member of this object. There is no new RPC operation,
+request type, remote selection, sending, approval, or execution capability.
+Quota observation cannot stand in for session status. Existing App/IDE
+conversations remain unsupported; the Gemini name identifies the local UI
+entry, not a verified current model.
+
+A desktop must omit this field by default. A local, explicit, non-persistent
+choice to share the status of the selected connection with the currently
+registered and confirmed paired TAB5 is required, and that device's
+activity data source must be enabled. Selection/connection owner and
+pairing identity are checked at publication time. Closing the window,
+revoking the local choice, replacing the selection/owner or pairing, or
+disabling the device/source invalidates that grant. No stale callback or
+new paired device inherits it. In-memory generation/ownership checks must
+prevent an older publication from replaying a state after a change or
+revoke, including capacity recovery, cached resource/plain variants, and
+Wi-Fi encryption races. Omitted state is not a cacheable quota or task:
+explicit omission clears the previous projection; no grace-period
+retention of connected is permitted. Transport framing, pairing and
+authentication remain unchanged.
+
+The receiver only displays a recognized value from a current authenticated
+status frame (active link, nonnegative frame age no greater than 6000 ms).
+Missing field (including old host and opt-out), malformed shape, wrong
+scope, unknown state or stale link yields unknown/unavailable, not the
+last connected state, inferred offline status, or a model result. The
+Gemini logo switch is independent of Codex/Claude workspace selectors and offers no composer or other session action. Switching to/from it must preserve
+the original clients' drafts, selection and operation routing. ESP8266,
+generic loopback/LAN status and older firmware receive no new control
+capability. No protocol version bump. See the
+[shared synthetic wire contract](development/ANTIGRAVITY-SESSION-WIRE-FIXTURES.json).
+
+中文：经用户另外确认，TAB5 会话页候选的客户端切换区为三个可点击的
+品牌 logo（Codex、Claude、Gemini），Gemini 不使用文字标签替代。R9 经用户
+明确指示采用官方标识作兼容服务识别，保留来源及权利归属，不声称 Google 正式批准或背书。
+只读视图仅显示
+用户在 Windows/Mac 本机窗口主动选择并明确同意共享的 **Antigravity CLI/ACP
+新建连接** 状态。协议 v1 的已认证 `tab5_status.data.antigravitySession` 为可选的双字符串
+对象，固定 `scope:"owned_cli_acp"`，`state` 只允许上表九项（未连接、连接中、
+已连接、CLI 不可用、工作目录不可用、需登录、接口不兼容、失败/超时、已断开）。
+“已连接”只对应当前桥接自建的 ACP 新会话握手成功且连接仍有效，不表示
+Gemini 正在处理、已完成任务或已访问既有 App/IDE 会话；不从额度推算会话状态。
+默认省略，不持久化共享授权；当前本机关联、已登记并确认配对的 TAB5、设备活动
+来源开关三者均有效才可投影。撤销、关闭窗口、替换本机选中连接或配对、停用
+设备/来源均清除旧授权；新回调、容量恢复和缓存不得复活旧状态。无有效链路、
+帧龄负数或超过 6000 ms、字段缺失/结构无效或未知枚举显示未知/不可用，不保留
+旧“已连接”。字段不含会话标识、标题、路径、正文、草稿、账号、凭据或任何操作。
+不新增 RPC、远程发送、自动许可/执行，旧 Codex/Claude 草稿、读取、发送和语音
+路由不变。小屏和通用状态接口无新字段；真实客户端账号和真机验收另行进行。
+
+### 330-R3: reviewed Gemini history (read-only phase one)
+
+The status-only subsection above describes the earlier R9/R2 contract. In
+330-R3 / bridge 0.6.48, the same optional status object and paired link
+remain compatible; a separate bounded, read-only version-2 history view is
+available **only over the existing authenticated direct Wi-Fi pair**.
+The desktop user selects an official CLI/ACP workspace and individual
+sessions, reviews ordinary text locally, then explicitly shares immutable
+snapshots with that current recipient. No generic status field, raw ACP ID,
+workspace path, secret, automatic history fetch, prompt, sending, tool action
+or approval is exposed. Existing App/IDE conversations are not supported.
+
+The reviewed-read channel supports list, history and content-free lease
+only. It correlates a current grant, opaque session/snapshot identity,
+logical turn and page; pages are bounded to 4096 decoded bytes and no more
+than four text fragments of 768 UTF-8 bytes each. An authorized grant can
+contain up to four reviewed sessions. The device can move between retained
+turns and separately paginate a long turn, without triggering an ACP request.
+The visible pane renews an authorization-only lease about every two seconds;
+connection change, revocation, expiry (six seconds), wrong binding or
+leaving the pane clears the view. The desktop rechecks the current local
+owner, device registration, pair, grant and recipient before delivering
+data. No fallback to an unpaired, USB/BLE, public or legacy history channel.
+An older host/firmware shows unavailable rather than inventing content.
+
+中文：此段补充早期仅连接状态的契约。330-R3/桥接 0.6.48 支持本机用户明确
+选择、逐项审核并共享的 CLI/ACP 普通文本快照，只在当前已配对加密直连 Wi-Fi
+下通过独立 v2 只读列表、历史及无内容授权续期读取。最多四个会话；每页解码
+上限 4096 字节，最多四段每段不超过 768 UTF-8 字节。逐轮浏览与轮内分页分离；
+撤销、连接变化、授权过期、离开页面均清理显示。没有后台同步、远程输入、发送、
+工具执行、权限处理或既有 App/IDE 私密会话接入。原 Codex/Claude 路由不变。
+ESP8266 继续仅收兼容的额度值，不收会话内容。
+
+### Gemini project selection from the existing TAB5 conversation page (unreleased source)
+
+The user's approved first-stage follow-up restores a reachable **read-only** path
+after removal of the dedicated desktop menu. It does not restore that menu or
+add a permanent provider setting. The action inside the existing Gemini pane
+requests a *local authorization UI*, not an ACP operation.
+
+- Existing authenticated, encrypted direct Wi-Fi RPC `kind: "antigravity-read"`,
+  `v: 2` remains the only transport. A fresh current registered pair and existing
+  activity-source permission are required. On an explicit user tap only,
+  `op: "request"` has exactly the same five fields as list
+  (`kind,v,op,session,issuedAt`); there are no paths, commands, provider IDs,
+  project or message strings supplied by the device. The encrypted application
+  response is status 202 with exactly `{"v":2,"pending":true}`. Pending is not
+  consent. The user must choose and confirm locally before any official CLI
+  startup, list, load or reviewed share. Duplicates are bounded and do not
+  create additional dialogs; local cancellation or request expiry exposes no
+  content. A newly accepted replacement request revokes the prior grant.
+- A nonpersistent desktop dialog is opened only for this current request. The
+  local user selects the trusted installed official CLI, an explicit workspace
+  and individual saved sessions. Capability-checked ACP v1 scoped list and
+  selected load are the only possible history methods in this workflow. No
+  project-wide authority is inferred from a pair. Existing local review of
+  ordinary text and explicit current-device recipient approval remain required.
+  Current scope is a single user-selected project (up to four individually
+  reviewed sessions); switching project or replacing the local session selection
+  revokes the old scope and requires new local consent.
+- `op: "project-list"` has the same five request fields. With a current grant,
+  encrypted application status 200 body has exactly four top-level fields:
+  `{"v":2,"share":"<32 lower-case hex opaque>","project":{"id":"<32 lower-case hex opaque>","title":"<reviewed display label>"},"sessions":[...]}`.
+  Project identity is freshly generated per grant, not a path or vendor ID;
+  its label is locally reviewed, max 48 UTF-8 bytes, and contains no private
+  path or arbitrary upstream metadata. The original session entry fields and
+  history/lease requests, response bounds (4096 bytes), nonce/current-session,
+  local grant generation, issuedAt and final delivery checks remain unchanged.
+  The old `list` operation retains its exact three-field body for older readers.
+  New firmware uses the project-aware operation and does not silently fall back
+  to a less specific authorization path. Within the approved project, known
+  official optional activity timestamps may inform local ordering only; absent
+  timestamps retain deterministic order, not invented activity.
+- The existing Gemini pane shows its authorized project's session list, explicit
+  refresh and the existing turn/page detail view. Project replacement, pane
+  switch, disconnect, pair change, stale lease or authorization failure clears
+  prior view/aliases. No automatic request for consent, discovery, load,
+  model prompt, tools, terminal, remote filesystem, authorization approval,
+  execution, draft or sending is added. Unsupported CLI or unverified existing
+  App/IDE sessions remain unavailable. Official `agy conversations list` now
+  documents App-active entries but can include private titles/first-prompt
+  metadata; this global enumeration is **not used** by this workflow.
+
+中文：新入口仍只在现有 TAB5 对话→Gemini 内，主动点击授权/更换项目只发固定的
+无内容 `request`；电脑端临时确认，不恢复专属菜单，不自动启动 CLI 或读取。工作区及
+具体会话由本机用户显式选定，原只读审核、当前设备共享、认证和撤销仍必需。
+一次授权一个项目、最多四个已审核会话，项目 ID 仅当次随机别名，名称为本机确认的有界
+显示标签，绝不发送真实路径/原会话ID。只有已授权目录可用 `project-list`，原 list、
+详情、轮次、分页和 lease 保持安全契约。项目切换或断开清旧内容；未确认、旧桥接、
+官方未验证 App/IDE 会话如实不可用。仍无发送、执行、自动权限、全盘私人历史读取。
+
+额度采集按启用设备的已选模型取联合需求，并按设备自身选择过滤；保留明确旧选择，
+无设备时采用电脑当前配置默认，真实 0、未知、停用和缓存不混同。Google 订阅与
+API Key 项目用量分离。
+
 Domestic providers add optional `planPercent` (used percentage of the whole plan)
 and `planResetsAt` (ISO 8601 timestamp). These are independent of `primaryPercent`
 (5H) and `weeklyPercent` (WK). The legacy-cache adapter must not fill WK from PLAN.
@@ -620,6 +853,47 @@ Each visible quota bar independently computes elapsed time as `(nowUtc - (resetE
 每条可见额度进度条独立用 `(nowUtc - (resetEpoch - windowSeconds)) / windowSeconds` 计算已过时间，当前 UTC 来自桥接采样与设备经过时间。以小表盘和竖线表示位置，不增加文字或底部刻度；短周期按分钟、周及套餐周期按小时比对，内部保留秒级精度。信息不足、无效、尚未开始或已到期时隐藏标记；保留的额度缓存不表示开始了新周期。所有供应商统一使用条内等分：套餐百分比分 5 份，周额度分 7 份；明确为 1 至 7 个整小时的短周期每小时一份，其他短周期仍为 5 份，原有标签按实际小时／分钟显示。这些分隔表示用量比例，不推断套餐周期。按量余额页面不显示额度条或时间标记。
 
 ### TAB5 overview provider selection / 总览供应商选择（0.2.158-ui）
+
+#### Unreleased Gemini overview addition
+
+The local TAB5 selector in Settings → Pages & cycle → Overview models adds
+`Gemini` at index/bit 11. The visible grid, in both model settings and the
+corresponding overview card names, uses service brands: Codex / Claude /
+Gemini; Bailian / Kimi / MiniMax; DeepSeek / GLM / StepFun; Qianfan / MiMo /
+Volcengine. The grid order is independent of persisted IDs, detail indices,
+and automatic selection priority; these are presentation labels only.
+It still stores a `home_providers` u16 mask with zero meaning automatic,
+maximum three selections, unchanged old bits and legacy `home_models`
+migration. Auto retains previous provider priority; an observed Google weekly
+value may fill an otherwise empty slot, while a deliberate Google selection
+remains visible even with unknown data. The two-row Gemini card denotes
+**Gemini Models group 5-hour and weekly remaining quota** separately: use only
+the recognized `gemini` group and exact 18000/604800-second windows in
+`quotas.antigravity`. Claude likewise uses its independent named five-hour
+and seven-day **used** percentages. Each row labels its period and direction;
+no copying values between windows or division by an inferred limit. Gemini
+shows either the reported percentage with its own bar or an absolute count
+with distinct units and without a percentage fill; missing/disabled values remain
+unknown/disabled. No substitution from API project balance. Explicit cached
+data remains labelled cached. The Gemini card opens the existing
+Antigravity quota detail (index 11). All original `quotaDetails` entries and
+the authenticated wire schema are unchanged. Desktop display/data settings
+point to the local device selector and the existing account quota opt-in;
+there is no new remote overview-preferences setter. No change to the fixed
+ESP8266 Claude+Codex dual page or to session/companion selection.
+
+中文：设备「设置 → 内容轮播 → 总览显示的模型」新增 Gemini（索引／位
+11），可见网格依次为 Codex、Claude、Gemini；百炼、Kimi、MiniMax；
+DeepSeek、GLM、阶跃；千帆、MiMo、火山方舟。总览卡片名称同步统一，
+仅改变显示品牌，其余原有项相对顺序不变。网格顺序
+与持久化 ID、详情索引及自动选择优先级独立；旧位掩码、旧三位配置迁移、
+默认自动与最多三项逻辑不变。
+Gemini 卡片（含缓存标题）分两条独立显示 Gemini 模型组**5 小时和每周剩余**
+（18000／604800 秒窗口）；Claude 两条显示各窗口**已用**比例。每条明确周期和方向，
+百分比独立进度条、计数无百分比填充，停用、未知与缓存区分；不可跨周期补齐或使用
+API 项目余额。自动选择仍按原优先级，已知 Gemini 周额度仅填空位；手选未知仍展示。
+Gemini 卡片点击进入原 Antigravity 详情。
+不新增电脑远程设置协议，不修改小屏 Claude+Codex 双模型页，也不增加会话操作。
 
 Windows appends an optional eleventh `quotaDetails` entry with `id="volcengine"`, `name="火山方舟"` and `plan="待接入"`. Existing indices 0–9 remain unchanged. The quota fields are null: the existing console entry has no verified model-specific quota adapter. Do not substitute whole-cloud wallets or local token counts. Older TAB5 firmware ignores the appended entry; the new UI also accepts a ten-entry payload and shows Ark as pending when manually selected. macOS currently does not produce TAB5 `quotaDetails` payloads.
 
@@ -1773,3 +2047,17 @@ capability and identity, send once, and read back after success or uncertainty. 
 status headers support Wi-Fi observation. English resource catalogs omit only legacy weather kinds
 4, 7 and 8 (28536 bytes); Chinese/unknown restores the full catalog with existing CRC deduplication.
 No control, pairing, authorization, content, resource ID or desktop language preference changes.
+
+## TAB5 按需查看 Gemini CLI 会话（Windows / macOS）
+
+本节取代旧的逐项目审核和整页预载流程。沿用加密的 `antigravity-read` v2 认证、时效和防重放检查，仅允许已配对、启用会话活动且有新鲜直连 Wi-Fi 心跳的设备。USB、BLE、小屏和公开状态不承载历史。无需桌面弹窗。每次打开 Gemini 页从新目录请求开始。
+
+1. `catalog` 仅含 `kind,v,op,session,issuedAt`。成功为 202 和 `{"v":2,"pending":true}`。电脑通过官方 ACP `session/list` 获取有界元数据，按有效本地工作目录分组，每页至多四项。下一页再次发 `catalog`，旧页失效。没有本地 CLI 记录时返回空数组。
+2. 连接就绪后以同样五个字段发送 `project-list`。响应为 `{v,share,project:{id,title},sessions:[{id,snapshot,title}]}`。初始列表不读正文，计数未知时省略所有计数及过滤标记。标识为 32 位小写十六进制临时别名，设备不能提交本机路径或 ACP 会话 ID。
+3. 点击行或「查看回复」才允许对未知条目发送 `select`，在五个公共字段外仅带 `share,id,snapshot`。share 绑定当前项目和页，id 与 snapshot 必须来自此页同一行。返回严格 202 后轮询 `project-list`，加载中可返回 403。自动轮询间隔至少 1.2 秒，等待上限 120 秒，无自动重发选择。电脑按原目录重新核实会话 ID，只对选定项调用 `session/load`。没有发送、工具批准、命令或私有 App/IDE 读取。
+4. 选择时旧详情和排队响应失效，所有行轮换 snapshot。完成后 share、项目和行 id 保持不变，仅选中行增加 `messageCount,turnCount,pageCount,filtered,truncated`。真实空结果三个计数为 0。设备核对项目、页、行和新快照后，有内容才从最后一轮的第 0 页开始按既有 `history` 和 `lease` 读取，仍支持上一轮、下一轮和长文本分页。
+5. 换页、停用、解绑、重配对、失联或代次失效会阻断旧数据。离开设备页面清空本地显示并停止续租。旧版 `request`、`browse` 在新生产桥接中不启动读取。旧桥接不支持 `catalog` 时设备显示升级提示，不退回预读路径。完整交互需要匹配的桥接和 TAB5 固件。
+
+### 只读交互验收
+
+沿用 1280×720 对话页、现有列表、48 像素按钮、字体、颜色和全屏阅读器。未知计数时允许点击，不显示零。确认真空会话后保留无可读文本提示。Windows 与 Mac 原生分别验证配对、轮换、拒绝过期请求及两条不同内容的会话。TAB5 使用双语 `TAB5_GEMINI_REVIEW_ONLY` 离屏触控测试核对无预读、读者切换、断连清空和旧端升级提示。实机和真实账号另验。

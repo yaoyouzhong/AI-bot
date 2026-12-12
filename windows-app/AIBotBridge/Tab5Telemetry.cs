@@ -45,7 +45,12 @@ internal sealed partial class Tab5Service
     // carries the bridge's once-per-second snapshot with measured 250 ms raw
     // samples. Duplicate sample sequences leave numbers and curves unchanged.
     internal byte[]? TelemetryFrame(int channel,bool supported,bool compressionSafe=true,bool preferMetrics=false,bool deltaSupported=false,int maximum=Tab5Protocol.MaximumFrame)
-        =>SelectTelemetryFrame(CurrentFrameForMaximum(maximum),channel,supported,compressionSafe,preferMetrics,deltaSupported,maximum);
+    {
+        long generation=StatusConsentGeneration();
+        var frame=SelectTelemetryFrame(CurrentFrameForMaximum(maximum),channel,supported,compressionSafe,preferMetrics,deltaSupported,maximum);
+        if(StatusConsentGeneration()!=generation){ResetTelemetryChannel(channel);return null;}
+        return frame;
+    }
 
     private byte[]? SelectTelemetryFrame(byte[]? full,int channel,bool supported,bool compressionSafe,bool preferMetrics,bool deltaSupported,int maximum)
     {
@@ -58,13 +63,14 @@ internal sealed partial class Tab5Service
             // before metrics or interactive pacing can refer to that session.
             bool fullDue=_lastTelemetryFull[channel] is not null&&!ReferenceEquals(_lastTelemetryFull[channel],full)&&
                 TelemetryClock()-_lastTelemetryFullAt[channel]>=4000;
-            bool musicUrgent=_lastTelemetryFull[channel] is {} previous && MusicChangedUrgently(previous,full);
-            if(!settingsPending&&_lastTelemetryFull[channel] is not null&&preferMetrics&&!fullDue&&MetricsFrame(compressionSafe) is {} interactiveMetrics)return interactiveMetrics;
+            bool consentUrgent=false;
+            bool musicUrgent=_lastTelemetryFull[channel] is {} previous && MusicChangedUrgently(previous,full,out consentUrgent);
+            if(!settingsPending&&_lastTelemetryFull[channel] is not null&&preferMetrics&&!fullDue&&!consentUrgent&&MetricsFrame(compressionSafe) is {} interactiveMetrics)return interactiveMetrics;
             // Even if a slow radio transfer spans a full-state publication,
             // give current metrics a turn before sending another catalog.
             if(_metricsTurn[channel]) {
                 _metricsTurn[channel]=false;
-                if(!settingsPending&&!fullDue&&!musicUrgent) {
+                if(!settingsPending&&!fullDue&&!musicUrgent&&!consentUrgent) {
                     // Music publishes every 500 ms. Give pending artwork this
                     // turn even when a newer full frame is already waiting.
                     if(!preferMetrics&&ResourceFrame(channel) is {} resources)return resources;
@@ -100,9 +106,12 @@ internal sealed partial class Tab5Service
             sequence=Interlocked.Increment(ref _sequence),resources
         },JsonDefaults.Options);
     }
-    private static bool MusicChangedUrgently(byte[] previous,byte[] current) {
+    private static bool MusicChangedUrgently(byte[] previous,byte[] current,out bool consentUrgent) {
+        consentUrgent=false;
         if(ReferenceEquals(previous,current))return false;
         using var before=JsonDocument.Parse(previous);using var after=JsonDocument.Parse(current);
+        static string? Summary(JsonDocument doc)=>doc.RootElement.GetProperty("data").TryGetProperty("antigravitySession",out var value)?value.GetRawText():null;
+        consentUrgent=Summary(before)!=Summary(after);
         var old=before.RootElement.GetProperty("data").GetProperty("music");
         var next=after.RootElement.GetProperty("data").GetProperty("music");
         if(old.ValueKind!=JsonValueKind.Object||next.ValueKind!=JsonValueKind.Object)return old.ValueKind!=next.ValueKind;

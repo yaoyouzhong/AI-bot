@@ -1,5 +1,8 @@
 """Exercise product-release orchestration without GitHub mutations."""
 from copy import deepcopy
+import json
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -107,6 +110,92 @@ class ProductPromotionTests(unittest.TestCase):
         self.assertEqual(manifest[flash + '.sha256'], candidate['files'][flash + '.sha256'])
         self.assertEqual(manifest[legacy], candidate['files'][full])
         self.assertIn(f'{sha}  {legacy}', (output / 'SHA256SUMS.txt').read_text(encoding='ascii'))
+
+    def test_canonical_five_offline_and_inventory_guards(self):
+        f = fixtures.CandidateTests(methodName='runTest')
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        entries = []
+        for kind in ('bridge', 'tab5'):
+            folder, candidate = f.candidate(platform='all', suffix=kind, component=kind)
+            entries.append(dict(directory=folder.name, sourceCommit=fixtures.SOURCE,
+                                acceptance=f.accepted(folder, candidate, kind).name))
+        version = fixtures.versions()['esp8266']
+        full, legacy = names('esp8266', version)
+        flash = ESP_FLASH_TEMPLATE.format(version=version)
+        raw = f.root / 'raw'
+        raw.mkdir()
+        with zipfile.ZipFile(raw / full, 'w') as archive:
+            archive.writestr('firmware.bin', b'\xe9' + bytes(2047))
+            archive.writestr('VERSION', version)
+            archive.writestr('COMPONENT.json', '{"component":"esp8266","version":"' + version + '"}')
+            archive.writestr('LICENSE', 'Fixture license')
+            archive.writestr('THIRD_PARTY_NOTICES.md', 'Fixture notices')
+        sha = promotion.pipeline.digest(raw / full)
+        (raw / (full + '.sha256')).write_text(f'{sha}  {full}\n', encoding='ascii')
+        prepare_flash(raw / full, raw / flash, sha)
+        promotion.pipeline.stamp(raw, fixtures.SOURCE, 'esp8266')
+        folder, notes = f.root / 'sealed', f.root / 'esp-notes.md'
+        notes.write_text(f'## ESP8266 {version}\n\n- 小屏更新\n\n## English\n\n- Display update\n', encoding='utf-8')
+        candidate = promotion.pipeline.assemble(raw, folder, 'esp8266', 'all', fixtures.SOURCE,
+                                                require_stamps=True, notes=notes)
+
+        entries.append(dict(directory=folder.name, sourceCommit=fixtures.SOURCE,
+                            acceptance=f.accepted(folder, candidate, 'esp').name))
+        path = f.root / 'plan.json'
+        plan = dict(schemaVersion=2, repository='owner/repo', publicAssetProfile=promotion.FIVE,
+                    candidates=entries)
+        promotion.pipeline.write(path, plan)
+        cli = Path(promotion.pipeline.__file__)
+        report = json.loads(subprocess.check_output(
+            [sys.executable, '-B', str(cli), 'promote-set', str(path)], encoding='utf-8'))
+        self.assertFalse(report['execute'])
+        self.assertEqual(report, promotion.promote_product_set(path))
+        _, parsed = promotion.release_entries(path)
+        parts = [promotion.component_plan(e) for e in parsed]
+        expected = {'SHA256SUMS.txt', flash, flash + '.sha256'}
+        for key in ('windows', 'macos', 'tab5-first', 'tab5-upgrade'):
+            expected.add(names(key, fixtures.versions()['tab5' if key.startswith('tab5') else 'bridge'])[0])
+        self.assertEqual(set(report['assets']), expected)
+        self.assertNotEqual(report['identity'], plan_identity([dict(p, profile=None) for p in parts]))
+        out = f.root / 'public'
+        self.assertEqual(report['assets'], promotion.stage_product(parts, out))
+        self.assertEqual(report['assets'], promotion.stage_product(parts, out))
+        with patch.object(promotion, 'reserve_product') as reserve:
+            with self.assertRaisesRegex(ValueError, 'compatibility'):
+                promotion.promote_product_set(path, execute=True)
+            promotion.pipeline.write(f.root / 'updater-compatibility.json', {'identity':'old','result':'passed'})
+            with self.assertRaisesRegex(ValueError, 'compatibility'):
+                promotion.promote_product_set(path, execute=True)
+            reserve.assert_not_called()
+        for change in ({'schemaVersion':1}, {'publicAssetProfile':'typo'}, {'candidates':entries[:2]}):
+            promotion.pipeline.write(path, {**plan, **change})
+            with self.assertRaises(ValueError):
+                promotion.promote_product_set(path)
+        for key in (legacy, full, 'source.zip'):
+            bad = deepcopy(parts)
+            bad[-1]['sources'][key] = full
+            with self.assertRaises(ValueError):
+                promotion.stage_product(bad, out)
+        bad = deepcopy(parts)
+        del bad[-1]['sources'][flash + '.sha256']
+        with self.assertRaises(ValueError):
+            promotion.stage_product(bad, out)
+        remote = [dict(name=k, size=r['bytes'], digest='sha256:' + r['sha256'])
+                  for k, r in report['assets'].items()]
+        promotion.pipeline.verify_remote({'assets':remote}, report['assets'])
+        for bad in (remote[:-1], remote + remote[:1], remote + [dict(name=legacy)],
+                    [dict(remote[0], digest='sha256:' + '0'*64)] + remote[1:]):
+            with self.assertRaises(ValueError):
+                promotion.pipeline.verify_remote({'assets':bad}, report['assets'])
+        (out / 'SHA256SUMS.txt').write_text('incorrect')
+        with self.assertRaises(ValueError):
+            promotion.stage_product(parts, out)
+        sc = folder / (flash + '.sha256')
+        sc.write_text('0'*64 + '  ' + flash)
+        parts[-1]['candidate']['files'][sc.name] = promotion.pipeline.file_record(sc)
+        with self.assertRaisesRegex(ValueError, 'ESP checksum'):
+            promotion.stage_product(parts, f.root / 'bad-sidecar')
 
     def test_dry_run_is_offline_and_reports_only_selected_component(self):
         with patch.object(promotion, 'component_plan', return_value=self.tab5), patch.object(promotion.pipeline, 'require_release_scope', return_value={}), patch.object(promotion, 'reserve_product') as reserve:

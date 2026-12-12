@@ -1,0 +1,325 @@
+using System.Text.Json;
+
+namespace AIBotBridge;
+
+internal sealed partial class Tab5Service
+{
+    private readonly AntigravityTab5ReviewedShare _reviewedAntigravity = new();
+
+    private readonly object _reviewedLanGate = new();
+    private long _reviewedLanGeneration;
+    private Tab5Pairing? _reviewedWifiPair;
+    private long _reviewedWifiAt;
+    // Only authenticated device intent. No source discovery or provider call.
+    private sealed record ReadRequest(Tab5Pairing Pair,string Registration,long LanGeneration,long Revocation,long Created,int Page)
+    {
+        internal long LastRead=Created;
+        internal bool Lazy;
+        internal AntigravityTab5ReviewedShare.Selection? Selection;
+    }
+    private long _reviewedRequestRevocation;
+    private ReadRequest? _readRequest;
+    private bool _readRequestTaken,_readRequestGranted;
+    private ReadRequest? _reviewedGrantRequest;
+    private long _lastReadRequest=-1;
+    private Tab5Pairing? _lastReadPair;
+    private const long RequestQueueMilliseconds=120000,RequestThrottleMilliseconds=10000;
+    internal Func<long> ReviewedRequestClock {get;set;}=()=>Environment.TickCount64;
+    internal Func<long> ReviewedWifiClock {get;set;}=()=>Environment.TickCount64;
+    internal Func<long> ReviewedWallClock { get; set; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    private sealed record ReviewedBinding(Tab5Pairing Pair, string Registration, long StatusGeneration, long LanGeneration)
+    {
+        internal string Key => $"{Registration.Length}:{Registration}|{StatusGeneration}|{LanGeneration}";
+    }
+    private sealed record ReviewedRecipient(object Owner, ReviewedBinding Binding);
+
+    // This independent LAN epoch changes only when the actual binding changes;
+    // never perturb the general status/telemetry generation or other clients.
+    private long ReviewedLanGeneration() { lock (_reviewedLanGate) return _reviewedLanGeneration; }
+    private void ReviewedLanBindingChangedLocked()
+    {
+        _reviewedLanGeneration++;
+        _reviewedWifiPair = null; _reviewedWifiAt = 0;
+        _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
+    }
+    private void ObserveReviewedWifi(Tab5Pairing pair, long generation)
+    {
+        lock (_reviewedLanGate)
+            if (_reviewedLanGeneration == generation && _host is not null && _port > 0 && ReferenceEquals(_store.Current, pair))
+            {
+                long now=ReviewedWifiClock();
+                if(!ReferenceEquals(_reviewedWifiPair,pair)||!WifiBridgeReady(now,_reviewedWifiAt)){
+                    // Even when nobody observed the intervening disconnect,
+                    // the returning status heartbeat cannot revive a grant
+                    // or a previously opened recipient confirmation.
+                    if(_reviewedWifiPair is not null)_reviewedLanGeneration++;
+                    _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
+                }
+                _reviewedWifiPair = pair;
+                _reviewedWifiAt = now;
+            }
+    }
+
+    private string? ReadRegistrationLocked(Tab5Pairing? pair)
+    {
+        if(pair is null || !ReferenceEquals(_store.Current,pair) || _host is null || _port<=0 ||
+            !ReferenceEquals(_reviewedWifiPair,pair)||!WifiBridgeReady(ReviewedWifiClock(),_reviewedWifiAt))return null;
+        var registration=AntigravityRegistration(pair);
+        return string.IsNullOrEmpty(registration)?null:registration;
+    }
+    private void ClearReadRequestLocked(){_readRequest=null;_readRequestTaken=_readRequestGranted=false;_reviewedGrantRequest=null;}
+    private bool RequestCurrentLocked(ReadRequest request,bool requireTaken)
+    {
+        long now=ReviewedRequestClock();
+        return ReferenceEquals(_readRequest,request)&&(!requireTaken||_readRequestTaken)&&
+            request.LanGeneration==_reviewedLanGeneration&&request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&ReadRegistrationLocked(request.Pair)==request.Registration&&
+            request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&now>=request.Created&&(_readRequestGranted||now-request.Created<RequestQueueMilliseconds);
+    }
+    private bool QueueReadRequest(Tab5Pairing pair)
+    {
+        lock(_reviewedLanGate){
+            long revocation=Interlocked.Read(ref _reviewedRequestRevocation);
+            var registration=ReadRegistrationLocked(pair);if(registration is null)return false;
+            if(_readRequest is {} previous){
+                if(RequestCurrentLocked(previous,false)&&!_readRequestGranted)return true; // one in-flight read
+                if(!RequestCurrentLocked(previous,false)){_reviewedAntigravity.RevokeAll();ClearReadRequestLocked();}
+            }
+            long now=ReviewedRequestClock();
+            // Completed pages can advance immediately. Coalesce pending reads above.
+            if(now<0||!(_readRequest?.Lazy==true&&_readRequestGranted)&&ReferenceEquals(_lastReadPair,pair)&&_lastReadRequest>=0&&
+                (now<_lastReadRequest||now-_lastReadRequest<RequestThrottleMilliseconds))return false;
+            int page=_readRequestGranted&&_readRequest is {} prior?prior.Page+1:0;
+            _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
+            _readRequest=new(pair,registration,_reviewedLanGeneration,revocation,now,page);_readRequestTaken=false;
+            _lastReadPair=pair;_lastReadRequest=now;return true;
+        }
+    }
+    internal object? TakeAntigravityReadRequest()
+    {
+        lock(_reviewedLanGate){
+            if(_readRequest is not {} request)return null;
+            if(!RequestCurrentLocked(request,false)){ClearReadRequestLocked();return null;}
+            if(_readRequestTaken)return null;
+            _readRequestTaken=true;return request;
+        }
+    }
+    internal bool AntigravityReadRequestCurrent(object ticket)
+    {
+        lock(_reviewedLanGate)return ticket is ReadRequest request&&RequestCurrentLocked(request,true);
+    }
+    internal void EndAntigravityReadRequest(object ticket)
+    {
+        lock(_reviewedLanGate)if(ReferenceEquals(_readRequest,ticket)){ClearReadRequestLocked();_reviewedAntigravity.RevokeAll();}
+    }
+    internal bool ShareAntigravityRequestedStatus(object owner,AntigravitySessionState state,bool begin,object ticket)
+    {
+        long previous=_antigravityShare.Generation;
+        bool success=false;
+        lock(_reviewedLanGate){
+            if(ticket is ReadRequest request&&RequestCurrentLocked(request,true)){
+                long now=PublicationClock();
+                success=begin?_antigravityShare.Begin(owner,request.Pair,request.Registration,state,now):
+                    _antigravityShare.Observe(owner,request.Pair,request.Registration,state,now);
+                if(!RequestCurrentLocked(request,true)){_antigravityShare.Clear(owner);success=false;}
+            }else _antigravityShare.Clear(owner);
+        }
+        if(_antigravityShare.Generation!=previous)Republish();
+        return success;
+    }
+    private void RevokeReviewedAndRequests()
+    {
+        // Registry change notifications may already hold the registry lock.
+        // Never acquire the LAN gate from that callback: invalidate by epoch
+        // first, then revoke the independent immutable-history lease.
+        Interlocked.Increment(ref _reviewedRequestRevocation);
+        _reviewedAntigravity.RevokeAll();
+    }
+
+    // Called with the independent LAN lock to capture/verify the exact recipient.
+    private ReviewedBinding? ReviewedBindingLocked(Tab5Pairing? pair, object? owner = null)
+    {
+        var registration=ReadRegistrationLocked(pair);
+        if(registration is null||pair is null)return null;
+        var tick = PublicationClock();
+        var status = _antigravityShare.Capture(pair, registration, tick);
+        if (registration is null || status.Summary?.State != "connected" ||
+            owner is not null && _antigravityShare.ConnectedGeneration(owner, pair, registration, tick) != status.Generation) return null;
+        return new(pair, registration, status.Generation, _reviewedLanGeneration);
+    }
+
+    internal object? CaptureAntigravityPreviewRecipient(object owner)
+    {
+        lock (_reviewedLanGate)
+            return ReviewedBindingLocked(_store.Current, owner) is { } binding ? new ReviewedRecipient(owner, binding) : null;
+    }
+
+    internal bool ShareAntigravityPreview(object owner, AntigravityApprovedPreview preview, object recipient) =>
+        ShareAntigravityHistory(owner, new[] { preview }, recipient);
+
+    internal bool ShareAntigravityHistory(object owner, IReadOnlyList<AntigravityApprovedPreview> snapshots, object recipient,string? projectTitle=null,object? readRequest=null)
+    {
+        lock (_reviewedLanGate)
+        {
+            if((projectTitle is null)!=(readRequest is null) ||
+                readRequest is not null && (readRequest is not ReadRequest request || !RequestCurrentLocked(request,true)))return false;
+            var binding = ReviewedBindingLocked(_store.Current, owner);
+            // This token was captured BEFORE the local confirmation modal. A
+            // changed pair/status owner/registration/LAN connection cannot
+            // inherit approval intended for a different recipient.
+            if (recipient is not ReviewedRecipient selected || !ReferenceEquals(selected.Owner, owner) ||
+                binding is null || !ReferenceEquals(binding.Pair, selected.Binding.Pair) || binding.Key != selected.Binding.Key)
+                return false;
+            long wall = ReviewedWallClock();
+            if (wall < 0 || wall > long.MaxValue - 1000) return false;
+            // Device issuedAt may have only second-level precision: reject any
+            // request timestamp from the same or an earlier second as approval.
+            long notBefore = (wall / 1000 + 1) * 1000;
+            if (!_reviewedAntigravity.Begin(owner, binding.Pair, binding.Key, connected: true,
+                    snapshots, PublicationClock(), notBefore,projectTitle)) return false;
+            var confirmed = ReviewedBindingLocked(_store.Current, owner);
+            if (confirmed is null || !ReferenceEquals(confirmed.Pair, binding.Pair) || confirmed.Key != binding.Key ||
+                readRequest is ReadRequest selectedRequest&&!RequestCurrentLocked(selectedRequest,true))
+            { _reviewedAntigravity.Revoke(owner); return false; }
+            _reviewedGrantRequest=readRequest as ReadRequest;
+            if(_reviewedGrantRequest is not null)_readRequestGranted=true;
+            return true;
+        }
+    }
+
+    internal bool ObserveAntigravityPreview(object owner, bool connected)
+    {
+        lock (_reviewedLanGate)
+        {
+            if(_reviewedGrantRequest is {} request&&!RequestCurrentLocked(request,true)){
+                _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();return false;
+            }
+            var binding = ReviewedBindingLocked(_store.Current, owner);
+            return _reviewedAntigravity.Observe(owner, binding?.Pair, binding?.Key, connected, PublicationClock());
+        }
+    }
+
+    internal void StopAntigravityPreview(object owner) => _reviewedAntigravity.Revoke(owner);
+
+    private bool ReviewedDeliveryCurrent(Tab5Pairing pair, string share,long revision)
+    {
+        lock (_reviewedLanGate)
+        {
+            if(_reviewedGrantRequest is {} request&&!RequestCurrentLocked(request,true)){
+                _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();return false;
+            }
+            var binding = ReviewedBindingLocked(pair);
+            return _reviewedAntigravity.IsCurrent(binding?.Pair, binding?.Key, share, PublicationClock()) && revision==_reviewedAntigravity.Revision;
+        }
+    }
+
+    private (int Status, byte[]? Packet) ReadReviewedAntigravity(JsonElement root, Tab5Pairing pair, byte[] key,
+        string nonce, string transport, Action<Func<bool>>? deliveryGuard, CancellationToken token)
+    {
+        long revision=_reviewedAntigravity.Revision;
+        // USB/BLE mailbox responses can outlive a revoked lease while queued.
+        // No fallback to those transports, public projections or legacy RPCs.
+        if (transport != "Wi-Fi" || deliveryGuard is null)
+            return Reply(403, new { error = "review_wifi_required" });
+
+        string op = Text(root, "op");
+        bool detailLease = op == "lease" && (root.TryGetProperty("id", out _) || root.TryGetProperty("snapshot", out _));
+        string[] allowed = op is "list" or "project-list" or "catalog" ? ["kind", "v", "op", "session", "issuedAt"] :
+            op == "history" ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot", "turn", "page"] :
+            op == "select" || detailLease ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot"] :
+            op == "lease" ? ["kind", "v", "op", "session", "issuedAt", "share"] : [];
+        var fields = root.EnumerateObject().Select(item => item.Name).ToArray();
+        if (allowed.Length == 0 || fields.Length != allowed.Length ||
+            !fields.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(allowed.OrderBy(x => x, StringComparer.Ordinal)) ||
+            !root.GetProperty("v").TryGetInt32(out int version) || version != AntigravityTab5ReviewedShare.ProtocolVersion)
+            return Reply(400, new { error = "invalid_review_read" });
+
+        // In addition to the generic RPC session, time and replay checks,
+        // reject queued requests that could disclose a newer local grant.
+        long now = ReviewedWallClock();
+        if (!root.GetProperty("issuedAt").TryGetInt64(out long issued) || issued < now - 6000 || issued > now + 2000)
+            return Reply(409, new { error = "review_request_expired" });
+
+        if(op=="catalog"){
+            token.ThrowIfCancellationRequested();
+            return QueueReadRequest(pair)?Reply(202,new{v=2,pending=true}):Reply(403,new{error="review_unavailable"});
+        }
+
+        ReviewedBinding? binding;
+        lock (_reviewedLanGate) binding = ReviewedBindingLocked(pair);
+        long tick = PublicationClock();
+        if (op is "list" or "project-list")
+        {
+            var catalog = _reviewedAntigravity.ReadCatalog(binding?.Pair, binding?.Key, tick, issued);
+            if (catalog is null || op=="project-list" && catalog.Project is null) return Reply(403, new { error = "review_unavailable" });
+            if(op=="project-list")
+            {
+                var rows=_reviewedAntigravity.ProjectRows(catalog);
+                if(rows is null)return Reply(403,new{error="review_unavailable"});
+                return Reply(200,new {v=2,share=catalog.Share,project=catalog.Project,sessions=rows},catalog.Share);
+            }
+            lock(_reviewedLanGate)if(_reviewedGrantRequest?.Lazy==true)return Reply(400,new{error="invalid_review_read"});
+            return Reply(200, new { v = 2, share = catalog.Share, sessions = catalog.Sessions }, catalog.Share);
+        }
+
+        static bool Alias(string value) => value.Length == 32 && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+        string share = Text(root, "share");
+        string? id = op is "history" or "select" || detailLease ? Text(root, "id") : null;
+        string? snapshot = op is "history" or "select" || detailLease ? Text(root, "snapshot") : null;
+        if (!Alias(share) || id is not null && !Alias(id) || snapshot is not null && !Alias(snapshot))
+            return Reply(400, new { error = "invalid_review_read" });
+
+        if(op=="select")
+        {
+            token.ThrowIfCancellationRequested();
+            lock(_reviewedLanGate)
+            {
+                if(_reviewedGrantRequest is not {Lazy:true} request || !RequestCurrentLocked(request,true) ||
+                   ReviewedBindingLocked(pair,request) is not {} current || binding!=current ||
+                   _reviewedAntigravity.Select(request,pair,current.Key,share,id!,snapshot!,PublicationClock(),issued) is not {} selection)
+                    return Reply(403,new{error="review_unavailable"});
+                request.Selection=selection;
+                Interlocked.Exchange(ref request.LastRead,ReviewedRequestClock());
+            }
+            return Reply(202,new{v=2,pending=true});
+        }
+
+        if (op == "lease")
+        {
+            // Only echoes opaque current grant/selection tokens. This check
+            // cannot renew local consent, discover sessions or read history.
+            if (!_reviewedAntigravity.CanLease(binding?.Pair, binding?.Key, share, id, snapshot, tick, issued))
+                return Reply(403, new { error = "review_unavailable" });
+            return id is null ? Reply(200, new { v = 2, share }, share)
+                : Reply(200, new { v = 2, share, id, snapshot }, share);
+        }
+
+        if (!root.GetProperty("turn").TryGetInt32(out int turn) || turn < 0 || turn >= AntigravityTab5ReviewedShare.MaximumMessages ||
+            !root.GetProperty("page").TryGetInt32(out int page) || page < 0 || page >= AntigravityTab5ReviewedShare.MaximumPages)
+            return Reply(400, new { error = "invalid_review_read" });
+        var history = _reviewedAntigravity.ReadHistory(binding?.Pair, binding?.Key, share, id!, snapshot!, turn, page, tick, issued);
+        if (history is null) return Reply(403, new { error = "review_unavailable" });
+        return Reply(200, new { v = 2, share = history.Share, id = history.Id, snapshot = history.Snapshot,
+            turn = history.Turn, turnCount = history.TurnCount, page = history.Page, pageCount = history.PageCount, entries = history.Entries }, history.Share);
+
+        (int Status, byte[]? Packet) Reply(int code, object body, string? grant = null)
+        {
+            token.ThrowIfCancellationRequested();
+            if (grant is not null && !ReviewedDeliveryCurrent(pair, grant,revision)) return (401, null);
+            if(grant is not null)lock(_reviewedLanGate)
+                if(_reviewedGrantRequest is {} current)Interlocked.Exchange(ref current.LastRead,ReviewedRequestClock());
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { status = code, body }, JsonDefaults.Options);
+            if (bytes.Length > AntigravityTab5ReviewedShare.MaximumResponseBytes)
+                return (401, null); // Defensive invariant: never return a partial reviewed excerpt.
+            var encrypted = Tab5Protocol.Encrypt(key, nonce, bytes, Tab5Protocol.MaximumFrame);
+            if (grant is not null)
+            {
+                if (!ReviewedDeliveryCurrent(pair, grant,revision)) return (401, null);
+                // The direct HTTP writer checks this again just before its one
+                // bounded socket write. No response or content is cached.
+                deliveryGuard!(() => !token.IsCancellationRequested && ReviewedDeliveryCurrent(pair, grant,revision));
+            }
+            return (200, encrypted);
+        }
+    }
+}

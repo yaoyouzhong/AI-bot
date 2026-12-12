@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// The same five modules as the Windows connection dialog, sharing native spacing.
+/// One controller preserves Wi-Fi drafts when switching between connection and upgrade.
 final class MacTab5ToolsWindow: NSWindowController, NSWindowDelegate {
     enum Page: Int { case wifi, usbPairing, firmware, benchmark }
     private let service: MacTab5Service, usb: MacTab5USB
@@ -52,13 +52,27 @@ final class MacTab5ToolsWindow: NSWindowController, NSWindowDelegate {
         UiText.bind(benchmarkResult,slot:"benchmark-display") { [weak self] _ in self?.renderBenchmark() }
         UiText.bind(saved,slot:"network-status") { [weak self] _ in self?.presentNetworks() }
         if let initialNetworks { networks=initialNetworks;presentNetworks() }
-        refreshPorts(); updateBenchmarkHint(); refresh()
+        refreshPorts(); updateBenchmarkHint(); selectPage(.wifi)
         if watch { timer = Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self] _ in self?.refresh() } }
     }
     required init?(coder:NSCoder) { fatalError() }
     deinit { timer?.invalidate(); benchmarkTask?.cancel() }
-    func selectPage(_ page: Page) { tabs.select(page.rawValue); refresh() }
-    func open(page:Page? = nil) { if let page { selectPage(page) } else { refresh() }; MacSettingsControls.open(self); if service.usbActive, !busy { refreshNetworks() } }
+    func selectPage(_ page: Page) {
+        let upgrade = page == .firmware
+        for i in pages.indices { tabs.setNavigationVisible((i == Page.firmware.rawValue) == upgrade, at:i) }
+        if let window {
+            let title = upgrade ? "tab5.connection.upgrade" : "tab5.connection.title"
+            UiText.bind(window) { $0.title = "AI-bot · " + UiText.get(title) }
+        }
+        tabs.select(page.rawValue); refresh()
+    }
+    func open(page:Page? = nil) {
+        if let page { selectPage(page) }
+        else if tabs.selectedIndex == Page.firmware.rawValue { selectPage(.wifi) }
+        else { refresh() }
+        MacSettingsControls.open(self)
+        if page != .firmware, service.usbActive, !busy { refreshNetworks() }
+    }
     func windowShouldClose(_ sender:NSWindow) -> Bool { if busy || service.firmwareControl.busy { UiText.set(result,UiText.text("tab5.tools.close_busy")); return false }; return true }
     private func button(_ key:String,_ action:Selector) -> NSButton { let b = UiText.button(key,target:self,action:action); actions.append(b); return b }
     private func row(_ items:[(String,Selector)]) -> NSView { MacBridgeSettingsStyle.row(items.map { button($0.0,$0.1) }) }

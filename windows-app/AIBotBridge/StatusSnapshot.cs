@@ -77,7 +77,9 @@ internal sealed record ProviderQuotaSnapshot(
 
 internal sealed record QuotaSnapshot(
     ProviderQuotaSnapshot? Claude,
-    ProviderQuotaSnapshot? Codex);
+    ProviderQuotaSnapshot? Codex,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    AntigravityQuotaSnapshot? Antigravity = null);
 
 internal sealed record DomesticProviderQuotaSnapshot(
     string Provider,
@@ -168,7 +170,12 @@ internal sealed record StatusSnapshot(
     DisplayPolicy? DisplayPolicy = null,
     DomesticActivitySnapshot? DomesticActivity = null,
     string? FollowApp = null,
-    RuntimeHealthSnapshot? RuntimeHealth = null);
+    RuntimeHealthSnapshot? RuntimeHealth = null)
+{
+    // Local transport projection only; never expose the device's settings.
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal IReadOnlySet<string>? QuotaProviderSelection {get;init;}
+}
 
 internal static class JsonDefaults
 {

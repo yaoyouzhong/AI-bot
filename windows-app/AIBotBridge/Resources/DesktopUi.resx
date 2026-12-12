@@ -266,11 +266,26 @@
   <data xml:space="preserve" name="accounts.plan_used">
     <value>套餐已用 {0}%</value>
   </data>
+  <data xml:space="preserve" name="accounts.provider_configured">
+    <value>已配置</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_configured_note">
+    <value>本地已保存配置，不代表当前登录状态或订阅额度有效。</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_configured_unavailable">
+    <value>已配置 · 暂不可用</value>
+  </data>
   <data xml:space="preserve" name="accounts.provider_entry">
     <value>{0}已提供统一登录入口；当前版本暂不读取其额度数字。</value>
   </data>
   <data xml:space="preserve" name="accounts.provider_login">
     <value>请登录{0}；捕获到准确用量后会自动缓存百分比。</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_not_configured">
+    <value>未配置</value>
+  </data>
+  <data xml:space="preserve" name="accounts.provider_unconfirmed">
+    <value>未确认</value>
   </data>
   <data xml:space="preserve" name="accounts.providers">
     <value>模型厂商</value>
@@ -444,7 +459,7 @@
     <value>{0}已用 {1}%</value>
   </data>
   <data xml:space="preserve" name="accounts.windows_title">
-    <value>国产模型额度设置</value>
+    <value>模型额度设置</value>
   </data>
   <data xml:space="preserve" name="accounts.zhipu_finance">
     <value>请登录智谱 GLM 并进入财务总览；自动缓存可用余额和累计消费金额，不读取 Coding Plan 额度。</value>
@@ -622,6 +637,249 @@
   </data>
   <data xml:space="preserve" name="agenda.workdays_paused">
     <value>工作日安排待更新，提醒暂停</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.assistant">
+    <value>助手</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.browse">
+    <value>选择…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.browse_confirm">
+    <value>仅在选定本机工作目录列出最多 4 页官方 CLI 会话，不读取正文、不发送消息。继续？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.browse_saved">
+    <value>选择已有 CLI 会话…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.confirm">
+    <value>确认</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.connect_confirm">
+    <value>启动选中的官方 CLI，使用该 CLI 自身的登录状态与本地配置，新建一个 ACP 会话。AI-bot 不发送提示词、不读取历史、不修改授权设置。确认继续？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy">
+    <value>确认并复制草稿…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy_confirm">
+    <value>确定把这段草稿复制到本机系统剪贴板？内容不会由 AI-bot 自动粘贴或发送；系统剪贴板同步设置仍然生效。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.copy_failed">
+    <value>剪贴板不可用，未确认复制。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.discard_confirm">
+    <value>关闭会断开本次连接并丢弃临时草稿。确认关闭？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.disconnect">
+    <value>断开连接</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.draft_help">
+    <value>本机临时草稿（最多 2000 UTF-8 字节，不与任何会话绑定；复制后请自行在官方客户端粘贴和提交）。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.executable">
+    <value>已安装的官方 Antigravity CLI（agy）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.guide">
+    <value>官方客户端指南…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.guide_failed">
+    <value>无法打开指南，请在浏览器中访问 antigravity.google/docs/cli/acp/。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.history_filtered">
+    <value>已省略非普通文本或潜在敏感内容</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.history_truncated">
+    <value>历史超出安全上限，部分消息已省略</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.list_empty">
+    <value>未找到匹配的 CLI 会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.list_partial">
+    <value>部分结果因范围或安全上限未显示</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.load_confirm">
+    <value>仅载入你选中的最多 4 个 CLI/ACP 会话用于本机只读历史预览。不发送消息或批准操作。继续？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.project_label">
+    <value>共享项目名称：{0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.project_unknown">
+    <value>项目</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.request_scope">
+    <value>已配对的 TAB5 请求查看会话。请选择本机已安装的 CLI（1.5.28+）、一个工作区及具体会话，审阅后明确共享。仅只读，不新建会话、不发送、不执行。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.request_title">
+    <value>Gemini 会话查看授权</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_history">
+    <value>预览并核对会话历史…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_note">
+    <value>显示选定会话安全范围内的普通文本历史。逐个核对并确认共享，请勿共享凭据或私密信息。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_skip">
+    <value>跳过此会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.review_title">
+    <value>本机历史预览</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.reviewed_empty">
+    <value>没有可预览的普通文本</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.scope">
+    <value>本机 CLI/ACP（1.5.28+）连接及已选 CLI 历史的只读预览。不接入未经验证的 App/IDE 原会话。发送与操作仍须在官方客户端手动完成。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.select_saved_title">
+    <value>选择本机会话（最多 4 个）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed">
+    <value>共享已核对会话…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_confirm">
+    <value>确认仅向当前已配对 TAB5 共享这些已逐个核对的会话历史（只读）？</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_note">
+    <value>仅在线配对 TAB5 可经 Wi-Fi 只读已授权会话。关闭共享、改选、断开或失效后撤销。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_reviewed_unavailable">
+    <value>需要当前配对 TAB5 通过有效 Wi-Fi 鉴权在线。此功能暂不支持 USB、蓝牙。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_tab5_status">
+    <value>向已配对 TAB5 共享会话连接状态</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.share_tab5_status_note">
+    <value>仅共享当前本机 ACP 连接状态，不包含会话内容或操作。关闭、改选或配对变化后停止。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.start">
+    <value>新建 ACP 会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.connected">
+    <value>新会话已连接（未发送）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.connecting">
+    <value>正在协商 ACP…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.disconnected">
+    <value>已断开</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.idle">
+    <value>未连接</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.incompatible">
+    <value>ACP 版本或接口不兼容</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.loading">
+    <value>正在载入已选会话…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.loginrequired">
+    <value>请先在官方 CLI 登录</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.missingexecutable">
+    <value>未找到 CLI</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.missingworkspace">
+    <value>工作目录不可用</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.state.unavailable">
+    <value>连接失败或超时</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.title">
+    <value>Antigravity 会话…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.untitled">
+    <value>未命名会话</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.user">
+    <value>用户</value>
+  </data>
+  <data xml:space="preserve" name="antigravity.session.workspace">
+    <value>本机工作目录（用户选择）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.api_note">
+    <value>Gemini API Key 属独立项目口径。项目用量 / 额度请前往 Google AI Studio；这里不显示推算余额。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.cached_at">
+    <value>旧缓存 {0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.card_note">
+    <value>查看本机 CLI 订阅额度</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.diagnostic_note">
+    <value>本机诊断：{0} / {1} · {2} ms · 退出 {3}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.enable">
+    <value>启用本机 CLI 只读额度采集（每 5 分钟）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.five_hour">
+    <value>5 小时</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.claude_gpt">
+    <value>Claude / GPT 模型组</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.gemini">
+    <value>Gemini 模型组</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group.gemini_argon">
+    <value>Gemini Argon</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.group_window">
+    <value>模型组 / 周期</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.not_installed">
+    <value>未找到 Antigravity CLI。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.off">
+    <value>未选择 Google 额度采集；已缓存数据保留。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.ok">
+    <value>数据来自本机 CLI 订阅模型组。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.refresh">
+    <value>刷新额度</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.refreshing">
+    <value>正在读取 CLI 额度…</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.remaining">
+    <value>剩余</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.reset">
+    <value>重置（本地时间）</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.save_failed">
+    <value>无法保存额度采集设置。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.scope">
+    <value>订阅额度来自本机 Antigravity CLI（1.5.22+），按模型组共享，不代表 Gemini API 项目余额。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.studio">
+    <value>打开 AI Studio 限额页面</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.tab5_overview_hint">
+    <value>在设备数据设置中启用模型额度并勾选 Google / Antigravity。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（5 小时及每周剩余）。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.title">
+    <value>Google / Antigravity 额度</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unavailable">
+    <value>额度无法读取：请在 CLI 确认登录／网络，API Key 登录不提供订阅额度。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unreported">
+    <value>不可用</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unsupported_format">
+    <value>未识别 CLI 额度响应；不推算剩余额度。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.unsupported_version">
+    <value>不支持的 CLI 版本（需要 1.5.22+）。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.updated_at">
+    <value>更新于 {0}</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.waiting">
+    <value>等待第一次额度采集。</value>
+  </data>
+  <data xml:space="preserve" name="antigravity_quota.weekly">
+    <value>每周</value>
   </data>
   <data xml:space="preserve" name="app.active">
     <value>活动</value>
@@ -1649,13 +1907,16 @@ Claude：{1}</value>
     <value>账户余额</value>
   </data>
   <data xml:space="preserve" name="data.codex_auto">
-    <value>Codex 额度自动采集。</value>
+    <value>勾选需要采集的模型。</value>
   </data>
   <data xml:space="preserve" name="data.collection">
     <value>采集内容</value>
   </data>
+  <data xml:space="preserve" name="data.configuration_status">
+    <value>配置状态</value>
+  </data>
   <data xml:space="preserve" name="data.cycle_note">
-    <value>小屏轮播中已选的模型也会采集。</value>
+    <value>轮播仅控制展示，不覆盖额度采集选择。</value>
   </data>
   <data xml:space="preserve" name="data.enable_quota">
     <value>勾选“模型额度”后可选择；已选模型保留。</value>
@@ -1676,7 +1937,13 @@ Claude：{1}</value>
     <value>资源包余量</value>
   </data>
   <data xml:space="preserve" name="data.providers">
-    <value>国产模型</value>
+    <value>模型额度采集</value>
+  </data>
+  <data xml:space="preserve" name="data.quota_balance">
+    <value>额度 / 余额</value>
+  </data>
+  <data xml:space="preserve" name="data.quota_selection_note">
+    <value>已配置或已登录的模型默认勾选。取消不删除授权或缓存；任一启用设备选择后才自动采集。</value>
   </data>
   <data xml:space="preserve" name="data.quotas">
     <value>模型额度</value>
@@ -2554,6 +2821,9 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="display.mode">
     <value>显示方式</value>
   </data>
+  <data xml:space="preserve" name="display.mode.antigravity">
+    <value>Gemini</value>
+  </data>
   <data xml:space="preserve" name="display.mode.claude">
     <value>Claude</value>
   </data>
@@ -2916,6 +3186,15 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="flash.backup">
     <value>只备份设备</value>
   </data>
+  <data xml:space="preserve" name="flash.backup_before">
+    <value>刷机前备份</value>
+  </data>
+  <data xml:space="preserve" name="flash.backup_directory_invalid">
+    <value>备份保存目录不可用，请选择可写入的本地目录。</value>
+  </data>
+  <data xml:space="preserve" name="flash.backup_directory_title">
+    <value>选择备份保存目录</value>
+  </data>
   <data xml:space="preserve" name="flash.backup_ok">
     <value>备份完成</value>
   </data>
@@ -2932,7 +3211,7 @@ USB 配对结果未确认，请重新配对。</value>
     <value>取消</value>
   </data>
   <data xml:space="preserve" name="flash.cancelled">
-    <value>已取消，未写入新固件。重新开始会重新完整备份。</value>
+    <value>已取消，未写入新固件。</value>
   </data>
   <data xml:space="preserve" name="flash.closing.busy">
     <value>请先取消并等待操作结束，再关闭窗口。</value>
@@ -3013,13 +3292,13 @@ USB 配对结果未确认，请重新配对。</value>
     <value>更多 ▾</value>
   </data>
   <data xml:space="preserve" name="flash.mac.prepared">
-    <value>固件已校验。确认目标为当前小屏后，点开始刷机。</value>
+    <value>固件已校验。确认目标为当前小屏及备份选项后，点开始刷机。</value>
   </data>
   <data xml:space="preserve" name="flash.mac.section">
     <value>设备与固件</value>
   </data>
   <data xml:space="preserve" name="flash.mac.subtitle">
-    <value>连接 USB，选择固件；写入前自动备份。</value>
+    <value>连接 USB，选择固件；可选刷机前备份。</value>
   </data>
   <data xml:space="preserve" name="flash.mac.title">
     <value>ESP8266 固件升级</value>
@@ -3046,7 +3325,7 @@ USB 配对结果未确认，请重新配对。</value>
     <value>选择固件</value>
   </data>
   <data xml:space="preserve" name="flash.prepared">
-    <value>更新已下载并校验。连接小屏后点击开始刷机；先备份，再写入。</value>
+    <value>更新已下载并校验。连接小屏后选择是否备份，再点击开始刷机。</value>
   </data>
   <data xml:space="preserve" name="flash.refresh">
     <value>刷新</value>
@@ -3096,6 +3375,9 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="flash.stage.retry">
     <value>正在以兼容速度重试，{0}</value>
   </data>
+  <data xml:space="preserve" name="flash.stage.retry_rate">
+    <value>正在以 {0} bps 重试：{1}</value>
+  </data>
   <data xml:space="preserve" name="flash.stage.verify">
     <value>即将完成，请保持连接…</value>
   </data>
@@ -3126,11 +3408,20 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="flash.title">
     <value>AI-bot · 小屏刷机</value>
   </data>
+  <data xml:space="preserve" name="flash.write_confirming">
+    <value>刷机完成，正在确认连接…</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_connected">
+    <value>刷机完成，小屏已连接</value>
+  </data>
   <data xml:space="preserve" name="flash.write_reconnect">
     <value>刷机完成，小屏正在重新连接</value>
   </data>
   <data xml:space="preserve" name="flash.write_start_bridge">
     <value>刷机完成，请启动桥接连接小屏</value>
+  </data>
+  <data xml:space="preserve" name="flash.write_unconfirmed">
+    <value>刷机完成，连接待确认</value>
   </data>
   <data xml:space="preserve" name="gallery.annual">
     <value>年度版</value>
@@ -3775,10 +4066,25 @@ USB 配对结果未确认，请重新配对。</value>
     <value>下载失败，可以重试或使用本地首刷 ZIP。未写入设备。</value>
   </data>
   <data xml:space="preserve" name="install.esp_confirm">
-    <value>请确认这台小屏和目标版本 {0}。升级前会自动备份。</value>
+    <value>请确认这台小屏和目标版本 {0}，继续后可在刷机窗口选择是否备份。</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_confirm_body_backup">
+    <value>{0}（{1}）
+{2}
+
+本次会在刷机前备份原固件，备份成功后才写入。写入时请保持 USB 连接。</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_confirm_body_direct">
+    <value>{0}（{1}）
+{2}
+
+本次不创建完整备份。程序仍会校验设备和固件后写入。写入时请保持 USB 连接。</value>
   </data>
   <data xml:space="preserve" name="install.esp_identity">
     <value>小屏未上报 USB 身份</value>
+  </data>
+  <data xml:space="preserve" name="install.esp_verified_direct">
+    <value>写入校验通过，本次未创建完整备份。</value>
   </data>
   <data xml:space="preserve" name="install.esp_version">
     <value>小屏未上报当前版本</value>
@@ -5817,7 +6123,7 @@ ESP32-P4 镜像结构和内置校验通过。
   <data xml:space="preserve" name="tray.prepare_esp_body">
     <value>小屏固件未上报版本，无法判断 {0} 是否比当前版本更新，也可能是同版本或更旧版本。
 
-继续后将打开 USB 刷机工具，先完整备份，再由你点击开始刷机。是否继续？</value>
+继续后将打开 USB 刷机工具，选择是否备份，再由你点击开始刷机。是否继续？</value>
   </data>
   <data xml:space="preserve" name="tray.prepare_esp_title">
     <value>手动准备小屏升级</value>
@@ -6456,16 +6762,19 @@ ESP32-P4 镜像结构和内置校验通过。
     <value>ESP8266 小屏</value>
   </data>
   <data xml:space="preserve" name="updates.esp_note">
-    <value>通过 USB 升级，写入前自动备份。请保持连接和供电。</value>
+    <value>通过 USB 升级，可选择刷机前备份。请保持连接和供电。</value>
   </data>
   <data xml:space="preserve" name="updates.esp_preparing">
     <value>校验通过，正在打开安装工具…</value>
   </data>
   <data xml:space="preserve" name="updates.esp_ready">
-    <value>固件已校验，请在刷机窗口开始。</value>
+    <value>固件已校验，请在刷机窗口确认备份选项后开始。</value>
   </data>
   <data xml:space="preserve" name="updates.esp_started">
-    <value>小屏升级已开始，正在准备完整备份。</value>
+    <value>小屏升级已开始，正在校验设备与固件。</value>
+  </data>
+  <data xml:space="preserve" name="updates.esp_usb_requirement">
+    <value>连接 USB 后确认升级</value>
   </data>
   <data xml:space="preserve" name="updates.failed">
     <value>更新未继续：{0}</value>
@@ -6507,10 +6816,10 @@ ESP32-P4 镜像结构和内置校验通过。
     <value>最新发布</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_note">
-    <value>旧固件未提供版本号，无法比较版本。连接 USB 后先完整备份，再手动确认刷机。</value>
+    <value>旧固件未提供版本号，无法比较版本。连接 USB 后手动确认刷机，可选择先备份。</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_note_mac">
-    <value>无法比较旧固件版本。请在刷机窗口确认目标后开始。</value>
+    <value>无法比较旧固件版本。请在刷机窗口确认目标和备份选项后开始。</value>
   </data>
   <data xml:space="preserve" name="updates.legacy_prepare">
     <value>手动准备小屏升级</value>

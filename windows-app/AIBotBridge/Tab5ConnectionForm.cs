@@ -5,7 +5,18 @@ internal sealed class Tab5ConnectionForm : Form
     private readonly CancellationTokenSource _stop=new();
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=1000};
     private bool _resourcesDisposed;
-    internal void ShowUpgrade(){if(Controls.Find("connection-tabs",true).FirstOrDefault() is TabControl tabs)tabs.SelectedIndex=2;}
+    private readonly TabControl _tabs;
+    private readonly TabPage[] _connectionPages;
+    private readonly TabPage _upgradePage;
+    internal void SelectTools(bool upgrade) {
+        if(_tabs.TabPages.Count!=0 && _tabs.TabPages.Contains(_upgradePage)==upgrade)return;
+        _tabs.SuspendLayout();
+        _tabs.TabPages.Clear();
+        if(upgrade)_tabs.TabPages.Add(_upgradePage);
+        else _tabs.TabPages.AddRange(_connectionPages);
+        _tabs.SelectedIndex=0;
+        _tabs.ResumeLayout(true);
+    }
     internal Tab5ConnectionForm(Tab5Service service,bool loadNetworks=true,bool showUpgrade=false,Func<IReadOnlyList<FlashUsbDevice>>? discover=null,bool watch=true,Func<CancellationToken,Task<Tab5Service.SavedWifiNetwork[]>>? readNetworks=null)
     {
         discover ??= FlashDeviceDiscovery.Read;readNetworks ??= service.ReadWifiNetworksAsync;
@@ -26,8 +37,10 @@ internal sealed class Tab5ConnectionForm : Form
             tab.Controls.Add(panel);if(panel is FlowLayoutPanel flow&&panel is not WifiPage)SettingsWindow.FitFlow(flow);return panel;
         }
         var network=Page("tab5.connection.wifi");var usb=Page("tab5.connection.usb");var upgrade=Page("tab5.connection.upgrade",true);
-        if(showUpgrade)tabs.SelectedIndex=2;
         var benchmark=Page("tab5.connection.benchmark",true);
+        _tabs=tabs;_upgradePage=(TabPage)upgrade.Parent!;
+        _connectionPages=[(TabPage)network.Parent!,(TabPage)usb.Parent!,(TabPage)benchmark.Parent!];
+        SelectTools(showUpgrade);
         var benchmarkMode=new UiTextComboBox{Name="benchmark-mode",DropDownStyle=ComboBoxStyle.DropDownList,Width=150};
         UiText.Options(benchmarkMode,"tab5.benchmark.gallery","tab5.benchmark.transport");UiText.FitOptions(benchmarkMode);benchmarkMode.SelectedIndex=0;
         var benchmarkStart=UiText.Localize(new Button{Text=""},"tab5.benchmark.start");var benchmarkStop=UiText.Localize(new Button{Text="",Enabled=false},"tab5.benchmark.stop");
@@ -190,9 +203,9 @@ internal sealed class Tab5ConnectionForm : Form
             UpdateConnection();
             UpdateOffer();
             benchmarkStart.Enabled=benchmarkCancel is null&&!service.Busy&&service.DeviceView.Usb=="已连接";
-            if(loadNetworks&&!busy&&!fields.ContainsFocus&&tabs.SelectedIndex==0&&Environment.TickCount64>=nextRefresh){nextRefresh=Environment.TickCount64+10000;await Run(RefreshNetworks,null,true);}
+            if(loadNetworks&&!busy&&!fields.ContainsFocus&&tabs.SelectedTab==network.Parent&&Environment.TickCount64>=nextRefresh){nextRefresh=Environment.TickCount64+10000;await Run(RefreshNetworks,null,true);}
         };
-        if(loadNetworks)Shown+=async(_,_)=>await Run(RefreshNetworks,null);
+        if(loadNetworks)Shown+=async(_,_)=>{if(tabs.SelectedTab==network.Parent)await Run(RefreshNetworks,null);};
         if(watch)_timer.Start();RefreshPorts();SettingsWindow.FitScreen(this);ResumeLayout(true);
     }
     // FlowLayoutPanel's implicit scroll extent can omit the bottom of a nested
@@ -256,5 +269,12 @@ internal sealed class Tab5ConnectionForm : Form
     private static void StyleCompactButton(Button button,bool primary=false) {
         SettingsWindow.StyleButton(button,primary);
     }
-    protected override void Dispose(bool disposing){if(disposing&&!_resourcesDisposed){_resourcesDisposed=true;_timer.Stop();_stop.Cancel();_timer.Dispose();_stop.Dispose();}base.Dispose(disposing);}
+    protected override void Dispose(bool disposing) {
+        if(disposing&&!_resourcesDisposed) {
+            _resourcesDisposed=true;_timer.Stop();_stop.Cancel();_timer.Dispose();_stop.Dispose();
+            // Only attached pages are disposed by the TabControl.
+            foreach(var page in _connectionPages.Append(_upgradePage))if(page.Parent is null)page.Dispose();
+        }
+        base.Dispose(disposing);
+    }
 }

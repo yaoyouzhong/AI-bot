@@ -82,6 +82,7 @@ DesktopHashFailed=The .NET download failed verification and was not run. Retry o
 DesktopDownloadCancelled=.NET download cancelled. Retry the download or exit setup.
 DesktopDownloadFailed=.NET download or file verification failed. Check your connection and retry.
 UnlockIncompleteTitle=AI-bot installed; unlock setup incomplete
+UnlockDeferredBody=One-click unlock setup was skipped because this session is not on the physical console. To enable it, sign in locally, open AI-bot and select Save under One-click unlock.
 UnlockIncompleteBody=Start AI-bot and save the one-click unlock settings to finish setup. Setup is complete only after USB/Bluetooth and Wi-Fi checks all pass.
 LoginTaskFailed=Could not register the AI-bot sign-in task at its fixed path.
 ConfiguringUnlock=Setting up unlock; respond to the Windows admin prompt…

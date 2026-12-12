@@ -12,7 +12,7 @@ namespace AIBotBridge;
 internal sealed class Tab5BleClient(Tab5PairingStore store,Func<int,byte[]?> capture,Action<string> status,Action<string> assets,Action<string>? diagnostic=null,
     Func<string,string,byte[],CancellationToken,Task<(int Status,byte[]? Packet)>>? voiceHandler=null,
     Func<string,string,byte[],CancellationToken,Task<(int Status,byte[]? Packet)>>? rpcHandler=null,
-    Func<int,bool,int,byte[]?>? telemetryCapture=null,Action<string>? rpcDiagnostic=null,Action? resetTelemetry=null,Func<bool>? imageUploadActive=null,Action<string>? voiceDiagnostic=null,Action<long>? telemetryAcknowledged=null,Action<string>? firmwareObserved=null,Tab5BleProbeTrace? probeTrace=null,Func<int>? nativeLimit=null,Func<int>? bulkWriteLimit=null,Action<int>? bulkWriteSupported=null,Func<bool>? standby=null,Func<bool>? queueComparisonActive=null,Action<Tab5Pairing,string?>? updateFirmwareObserved=null)
+    Func<int,bool,int,byte[]?>? telemetryCapture=null,Action<string>? rpcDiagnostic=null,Action? resetTelemetry=null,Func<bool>? imageUploadActive=null,Action<string>? voiceDiagnostic=null,Action<long>? telemetryAcknowledged=null,Action<string>? firmwareObserved=null,Tab5BleProbeTrace? probeTrace=null,Func<int>? nativeLimit=null,Func<int>? bulkWriteLimit=null,Action<int>? bulkWriteSupported=null,Func<bool>? standby=null,Func<bool>? queueComparisonActive=null,Action<Tab5Pairing,string?>? updateFirmwareObserved=null,Func<long>? statusConsentGeneration=null)
 {
     // Read-only acceptance probe: no status write, pairing change or key event.
     internal static async Task<object> ProbePairedAsync() {
@@ -196,7 +196,9 @@ internal sealed class Tab5BleClient(Tab5PairingStore store,Func<int,byte[]?> cap
                                     long telemetryStarted=Environment.TickCount64,traceTicket=probeTrace?.Ticket(telemetryStarted)??0;
                                     bool sentTelemetry=await SendTelemetryAsync(transferGate,
                                     ()=>DeferTelemetry(Environment.TickCount64,telemetryAt,rpc?.InteractivePriorityActive(Environment.TickCount64)==true,imageUploadActive?.Invoke()==true,standby?.Invoke()==true),async ()=> {
+                                    long? consent=statusConsentGeneration?.Invoke();
                                     if((telemetryCapture is null?capture(statusMaximum):telemetryCapture(telemetry,rpc is not null&&rpc.LastActive>0&&Environment.TickCount64-rpc.LastActive<3000,statusMaximum)) is not {} clear)return false;
+                                    if(statusConsentGeneration?.Invoke()!=consent){resetTelemetry?.Invoke();return false;}
                                     telemetryAt=Environment.TickCount64;
                                     using var doc=JsonDocument.Parse(clear);var seq=doc.RootElement.GetProperty("sequence").GetInt64();
                                     string frameType=doc.RootElement.TryGetProperty("type",out var kind)?kind.GetString()??"unknown":"status";
@@ -208,6 +210,7 @@ internal sealed class Tab5BleClient(Tab5PairingStore store,Func<int,byte[]?> cap
                                     try {
                                         await SendStatusFrameAsync(transferGate,bytes,size,
                                             async (part,ct)=> {
+                                                if(statusConsentGeneration?.Invoke()!=consent){resetTelemetry?.Invoke();throw new IOException("TAB5 status consent changed before BLE fragment");}
                                                 using var writer=new DataWriter();writer.WriteBytes(part.ToArray());
                                                 stage=$"发送状态分片 {sent}/{bytes.Length} 字节，等待分片确认，已用 {started.ElapsedMilliseconds}ms";
                                                 long operationStarted=Environment.TickCount64;
@@ -246,7 +249,7 @@ internal sealed class Tab5BleClient(Tab5PairingStore store,Func<int,byte[]?> cap
                                         int nextMaximum=ReadAssets(confirmed!.RootElement,pairing,nonce,confirmed:true);
                                         if(nextMaximum!=statusMaximum)resetTelemetry?.Invoke();
                                         statusMaximum=nextMaximum;
-                                        telemetryAcknowledged?.Invoke(seq);
+                                        if(statusConsentGeneration?.Invoke()==consent)telemetryAcknowledged?.Invoke(seq);else resetTelemetry?.Invoke();
                                         statusRecovery.Confirmed();
                                         string link=confirmed.RootElement.TryGetProperty("link",out var ld)&&ld.ValueKind==JsonValueKind.Array&&ld.GetArrayLength()==10?"; link="+ld.GetRawText():"";
                                         if(confirmed.RootElement.TryGetProperty("mailboxStats",out var ms)&&ms.ValueKind==JsonValueKind.Array&&ms.GetArrayLength()==4)link+="; mailboxStats="+ms.GetRawText();

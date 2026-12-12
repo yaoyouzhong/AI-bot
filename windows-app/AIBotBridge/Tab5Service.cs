@@ -20,7 +20,7 @@ internal sealed partial class Tab5Service : IDisposable
     internal bool BackgroundAssetTransferPaused=>BackgroundTransferPaused||(_voice as Tab5VoiceHost)?.Busy==true||
         (_voice is not Tab5VoiceHost {SettingsEnabled:false}&&_voiceTransportPriority.Active)||_usbRpcPump?.ExchangeActive==true;
     internal CancellationToken LifetimeToken=>_lifetime.Token;
-    internal void BeginStop(){lock(_lifecycle){if(Busy)throw new InvalidOperationException("TAB5 正在录音、升级或安装，请结束后再试。");_stopping=true;_lifetime.Cancel();}}
+    internal void BeginStop(){lock(_lifecycle){if(Busy)throw new InvalidOperationException("TAB5 正在录音、升级或安装，请结束后再试。");_stopping=true;RevokeReviewedAndRequests();_lifetime.Cancel();}}
 
     private readonly SemaphoreSlim _usbGate = new(1,1);
     private SerialPort? _usbPort;
@@ -33,13 +33,18 @@ internal sealed partial class Tab5Service : IDisposable
     // Only an explicitly constructed diagnostic service injects test activity.
     internal Func<long?>? DiagnosticInputClock {get;init;}
     private readonly string _session=Guid.NewGuid().ToString("N");
-    private sealed record StatusPublication(byte[] Frame, byte[] LegacyFrame, byte[] PlainFrame, byte[] PlainLegacyFrame, long PublishedAt, bool ActivityEnabled, bool MusicActive)
+    private sealed record StatusPublication(byte[] Frame, byte[] LegacyFrame, byte[] PlainFrame, byte[] PlainLegacyFrame, long PublishedAt, bool ActivityEnabled, bool MusicActive,long AntigravityGeneration,long QuotaGeneration)
     {
         internal byte[] ForMaximum(int maximum, bool plain = false) => plain
             ? (PlainFrame.Length <= maximum - 28 ? PlainFrame : PlainLegacyFrame)
             : (Frame.Length <= maximum - 28 ? Frame : LegacyFrame);
     }
     private StatusPublication? _publishedStatus;
+    internal Func<StatusSnapshot,StatusSnapshot>? QuotaProjection {get;set;}
+    internal Func<long>? QuotaSelectionGeneration {get;set;}
+    private long QuotaGeneration()=>QuotaSelectionGeneration?.Invoke()??0;
+    private long StatusConsentGeneration()=>AntigravityGeneration()+QuotaGeneration();
+    private bool PublicationCurrent(StatusPublication status)=>AntigravityCurrent(status.AntigravityGeneration)&&status.QuotaGeneration==QuotaGeneration();
     private int _statusMaximum=Tab5Protocol.MaximumFrame,_usbStatusMaximum=Tab5Protocol.MaximumFrame;
     private StatusSnapshot? _lastSnapshot;
     private long _sequence;
@@ -49,12 +54,30 @@ internal sealed partial class Tab5Service : IDisposable
     private readonly ClaudeSessionSampler _claudeSessions=new();
     internal ClaudeReplyReader ClaudeReplies { get; }
     internal ClaudeWorkspace ClaudeWorkspace { get; }
+    // This optional data source is separate from the public StatusSnapshot and
+    // all ESP/loopback projections. The manager supplies the live registry gate.
+    private readonly AntigravityTab5SessionShare _antigravityShare=new();
+    internal Func<string,string?>? AntigravityRegistryAllows {get;set;}
+    private string? AntigravityRegistration(Tab5Pairing? pair)=>pair is not null && ActivitySourceEnabled && !Volatile.Read(ref _stopping) ? AntigravityRegistryAllows?.Invoke(pair.DeviceId) : null;
+    internal bool AntigravitySharingAvailable=>AntigravityRegistration(_store.Current) is not null;
+    private (long Generation,AntigravitySessionSummary? Summary) CaptureAntigravityShare()=>CaptureAntigravityShare(_store.Current);
+    private (long Generation,AntigravitySessionSummary? Summary) CaptureAntigravityShare(Tab5Pairing? pair)=>_antigravityShare.Capture(pair,AntigravityRegistration(pair),PublicationClock());
+    internal long AntigravityGeneration()=>CaptureAntigravityShare().Generation;
+    private bool AntigravityCurrent(long generation)=>AntigravityGeneration()==generation;
+    internal bool ShareAntigravity(object owner,AntigravitySessionState state,bool begin){
+        var pair=_store.Current;string? registration=AntigravityRegistration(pair);long now=PublicationClock();
+        long previous=_antigravityShare.Generation;
+        bool success=begin?_antigravityShare.Begin(owner,pair,registration,state,now):_antigravityShare.Observe(owner,pair,registration,state,now);
+        if(AntigravityGeneration()!=previous)Republish();return success;
+    }
+    internal void RevokeAntigravityShare(){_antigravityShare.ClearAll();RevokeReviewedAndRequests();Republish();}
+    internal void StopAntigravityShare(object owner){StopAntigravityPreview(owner);long previous=_antigravityShare.Generation;_antigravityShare.Clear(owner);if(AntigravityGeneration()!=previous)Republish();}
     private volatile bool _activitySourceEnabled;
     internal bool ActivitySourceEnabled {
         get=>_activitySourceEnabled;
         set {
             bool changed=_activitySourceEnabled!=value;_activitySourceEnabled=value;
-            if(!value){_claudeSessions.Capture(false,DateTimeOffset.Now);ClaudeReplies?.Invalidate();ClaudeWorkspace?.StopOwners();}
+            if(!value){RevokeReviewedAndRequests();_claudeSessions.Capture(false,DateTimeOffset.Now);ClaudeReplies?.Invalidate();ClaudeWorkspace?.StopOwners();_ = CaptureAntigravityShare();}
             if(changed)Republish();
         }
     }
@@ -304,6 +327,10 @@ internal sealed partial class Tab5Service : IDisposable
         _lastSnapshot=snapshot;
         var pairing=_store.Current; if(pairing is null) return;
         bool activityEnabled=ActivitySourceEnabled;
+        var google=CaptureAntigravityShare(pairing);
+        long quotaGeneration=QuotaGeneration();
+        snapshot=QuotaProjection?.Invoke(snapshot)??snapshot;
+        if(quotaGeneration!=QuotaGeneration()){Republish();return;}
         var resource=BackgroundAssetTransferPaused?null:_assets.Next(snapshot);var sequence=Interlocked.Increment(ref _sequence);
         var advertisedImage=Volatile.Read(ref _ota);
         var health=ConnectionHealthFor(snapshot,advertisedImage);
@@ -318,7 +345,7 @@ internal sealed partial class Tab5Service : IDisposable
         int maximum=Volatile.Read(ref _statusMaximum),budget=Tab5StatusCapacity.Budget(maximum);
         var codexProjection=_codexTasks.CaptureProjection(StatusTaskLimits[0]);
         object? ClaudeProjection(int limit)=>ClaudeWorkspace.Snapshot(limit,claudeSession?.GetValueOrDefault("taskId") as string,pairing.DeviceId);
-        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock,_codexTasks.CloudSnapshot(activityEnabled));
+        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock,_codexTasks.CloudSnapshot(activityEnabled),google.Summary);
         int level=0;
         var codex=codexProjection(StatusTaskLimits[level]);
         var claude=ClaudeProjection(64);
@@ -352,6 +379,7 @@ internal sealed partial class Tab5Service : IDisposable
             return degraded?Tab5StatusRecovery.Build(scratch.WrittenSpan,prior,out deferredFields,cap):scratch.WrittenSpan.ToArray();
         }
         var previous=Volatile.Read(ref _publishedStatus);
+        if(previous?.QuotaGeneration!=quotaGeneration)previous=null; // Never recover deselected quotas from an older full frame.
         var frame=Fit(maximum,previous?.Frame,out bool degraded,out var skipped);
         int taskLimit=StatusTaskLimits[level];
         var plain=resource is null?frame:WithoutResource(frame);
@@ -367,8 +395,9 @@ internal sealed partial class Tab5Service : IDisposable
         _statusFrameDiagnostic=$"bytes={frame.Length}; initialBytes={initialBytes}; maximum={maximum-28}; target={budget}; legacyBytes={legacy.Length}; taskLimit={taskLimit}; degraded={_statusFrameDegraded}; fallbacks={_statusFallbacks}; recoveries={_statusRecoveries}"+deferred;
         long tick=PublicationClock();
         var plainLegacy=ReferenceEquals(frame,legacy)?plain:resource is null?legacy:WithoutResource(legacy);
+        if(quotaGeneration!=QuotaGeneration()){Republish();return;}
         Volatile.Write(ref _publishedStatus,new(frame,legacy,plain,plainLegacy,_snapshotAt,activityEnabled,
-            snapshot.Music is {Title.Length:>0,TimelineAvailable:true}));
+            snapshot.Music is {Title.Length:>0,TimelineAvailable:true},google.Generation,quotaGeneration));
         Interlocked.Exchange(ref _musicPublishedAt,tick);
         }
     }
@@ -379,8 +408,9 @@ internal sealed partial class Tab5Service : IDisposable
     internal Func<long> PublicationClock {get;set;}=()=>Environment.TickCount64;
     private StatusPublication? FreshPublication() {
         var status=Volatile.Read(ref _publishedStatus);
-        return status is not null && status.ActivityEnabled==ActivitySourceEnabled &&
-            PublicationClock()-status.PublishedAt is >=0 and <6000 ? status : null;
+        if(status is null)return null;
+        if(!PublicationCurrent(status)){Republish();return null;}
+        return status.ActivityEnabled==ActivitySourceEnabled && PublicationClock()-status.PublishedAt is >=0 and <6000 ? status : null;
     }
     private static byte[] WithoutResource(byte[] frame) {
         var root=JsonNode.Parse(frame)!;
@@ -413,7 +443,7 @@ internal sealed partial class Tab5Service : IDisposable
             var legacy=ReferenceEquals(previous.PlainFrame,previous.PlainLegacyFrame)&&frame.Length<=Tab5Protocol.MaximumFrame-28
                 ?frame:Refresh(previous.PlainLegacyFrame,Tab5Protocol.MaximumFrame);
             Volatile.Write(ref _publishedStatus,new(frame,legacy,frame,legacy,previous.PublishedAt,previous.ActivityEnabled,
-                music is {Title.Length:>0,TimelineAvailable:true}));
+                music is {Title.Length:>0,TimelineAvailable:true},previous.AntigravityGeneration,previous.QuotaGeneration));
             Interlocked.Exchange(ref _musicPublishedAt,PublicationClock());
         }
     }
@@ -426,13 +456,20 @@ internal sealed partial class Tab5Service : IDisposable
            !address.Equals(LanPairingFactory.FindPrivateAddress(peer.ToString(),requireSubnet:true)))return null;
         return Tab5DiscoveryProtocol.Respond(packet,pair.DeviceId,Convert.FromBase64String(pair.Key),host,port);
     }
-    internal void SetBinding(LanPairing? binding) { _host=binding?.Address.ToString(); _port=binding?.Port??0; }
+    internal void SetBinding(LanPairing? binding) {
+        var host=binding?.Address.ToString();int port=binding?.Port??0;
+        lock(_reviewedLanGate) {
+            if(_host!=host||_port!=port)ReviewedLanBindingChangedLocked();
+            _host=host;_port=port;
+        }
+    }
     internal string? UiAutomationOwner=>_store.Current is {} pair?Tab5HostBinding.Id(pair):null;
     internal bool WifiUiAutomationAvailable=>UiAutomationOwner is {} owner&&UIAutomation.WifiAvailable(owner);
     internal bool UsbUiAutomationActive=>_usbDataActive=="USB";
     internal byte[]? Respond(string id,string nonce,string proof,string? assets=null,string? assetsProof=null,string? firmware=null,string? firmwareProof=null,
         string? uiAutomation=null,string? uiAutomationProof=null)
     {
+        long reviewedLan=ReviewedLanGeneration();
         var pairing=_store.Current;
         if(pairing is null || pairing.DeviceId!=id || !Tab5Protocol.ValidNonce(nonce)) return null;
         var key=Convert.FromBase64String(pairing.Key);
@@ -458,7 +495,13 @@ internal sealed partial class Tab5Service : IDisposable
         _wifiUpdateReport=new(pairing,verifiedFirmware?firmware:null,updateAt);
         Interlocked.Exchange(ref _wifiRequestAt,updateAt);
         if(Tab5Assets.ValidIds(assets)&&Tab5Protocol.Verify(key,"ASSETS|"+nonce+"|"+assets,assetsProof))_assets.Acknowledge(assets);
-        return Tab5Protocol.Encrypt(key,nonce,frame,maximum);
+        // Revocation or a pairing change can race compressed frame selection.
+        // Do not return bytes from the superseded ACP consent generation.
+        if(!ReferenceEquals(_store.Current,pairing)||!PublicationCurrent(status)){ResetTelemetryChannel(1);return null;}
+        var encrypted=Tab5Protocol.Encrypt(key,nonce,frame,maximum);
+        if(!ReferenceEquals(_store.Current,pairing)||!PublicationCurrent(status)){ResetTelemetryChannel(1);return null;}
+        ObserveReviewedWifi(pairing,reviewedLan);
+        return encrypted;
     }
     internal byte[]? OtaImage(string id,string nonce,string proof,string sha) {
         var pairing=_store.Current;var image=Volatile.Read(ref _ota);
@@ -626,7 +669,7 @@ internal sealed partial class Tab5Service : IDisposable
             var port=GetOrOpenUsbPort(device.Port);
             var id=await ReadIdentityAsync(port,token);
             if(_store.Current is { } existing&&existing.DeviceId!=id&&replacementId!=id)throw new Tab5IdentityConflictException(id);
-            var pairing=_store.Pair(id,device.Identity);
+            _reviewedAntigravity.RevokeAll();var pairing=_store.Pair(id,device.Identity);
             Send(port,new {version=1,type="tab5_pair",deviceId=id,key=pairing.Key,hostId=Tab5HostBinding.Id(pairing),name=Tab5HostBinding.Name(Environment.MachineName),host=_host,port=_port});
             await RequireAckAsync(port,"tab5_paired",token);
             _usbAuthenticationRejected=false;CloseUsbPort();
@@ -764,7 +807,7 @@ internal sealed partial class Tab5Service : IDisposable
                                 _usbDelta=Tab5UsbState.SupportsDelta(hello,pairing.DeviceId);
                             })!=pairing.DeviceId)throw new IOException("USB 设备身份不匹配");
                         }
-                        if(!device.Identity.Equals(pairing.UsbIdentity,StringComparison.OrdinalIgnoreCase))_store.Pair(pairing.DeviceId,device.Identity);
+                        if(!device.Identity.Equals(pairing.UsbIdentity,StringComparison.OrdinalIgnoreCase)){_reviewedAntigravity.RevokeAll();_store.Pair(pairing.DeviceId,device.Identity);}
                         Stage("host");
                         // Accepted status renews USB ownership. If the device has
                         // already expired it, recover from its explicit reply.
@@ -782,7 +825,10 @@ internal sealed partial class Tab5Service : IDisposable
                             long statusStarted=Environment.TickCount64;
                             var stopProbe=CaptureOtaStopProbe(statusSequence.ToString(System.Globalization.CultureInfo.InvariantCulture),statusStarted,statusSequence);
                             var result=await Tab5UsbStatus.SendAsync(frame,wire,
-                                bytes=>Tab5UsbShortPacket.Line(port,Tab5Protocol.Prefix+Encoding.UTF8.GetString(bytes)),
+                                bytes=>{
+                                    if(!PublicationCurrent(status)){_usbState.Reset();throw new IOException("TAB5 status consent changed before USB write");}
+                                    Tab5UsbShortPacket.Line(port,Tab5Protocol.Prefix+Encoding.UTF8.GetString(bytes));
+                                },
                                 ()=>ReadReplyAsync(port,"tab5_ack",token),next=>{
                                     if(next=="status_recovery_write")Interlocked.Increment(ref _usbStatusRecoveryAttempts);
                                     Stage(next);
@@ -791,7 +837,7 @@ internal sealed partial class Tab5Service : IDisposable
                             if(ack.RootElement.GetProperty("deviceId").GetString()!=pairing.DeviceId ||
                                 ack.RootElement.GetProperty("sequence").GetInt64()!=sent.RootElement.GetProperty("sequence").GetInt64()) throw new IOException("TAB5 数据确认不匹配。");
                             ObserveOtaRebootUsb(ack.RootElement,statusSequence,statusStarted,Environment.TickCount64);
-                            _usbState.Confirm(frame,result.Retried?frame:wire);
+                            if(PublicationCurrent(status))_usbState.Confirm(frame,result.Retried?frame:wire);else _usbState.Reset();
                             if(refreshHost||result.Retried)_usbHostFullStatusAt=statusStarted;
                             if(result.Retried)Interlocked.Increment(ref _usbStatusRecoverySucceeded);
                             _usbPacked=ack.RootElement.TryGetProperty("usbPacked",out var packed)&&packed.TryGetInt32(out int pv)&&pv==1;
@@ -862,7 +908,7 @@ internal sealed partial class Tab5Service : IDisposable
         (nonce,proof,packet,ct)=>VoiceAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,compact:true,transport:"BLE"),
         (nonce,proof,packet,ct)=>RpcAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,transport:"BLE"),
         (capability,interactive,maximum)=>Volatile.Read(ref _otaTransfers)>0?null:TelemetryFrame(2,capability>0,capability>=2,interactive,capability>=3,maximum),
-        s=>_bleRpcDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,()=>ResetTelemetryChannel(2),()=>ImageUploadActive||BleGalleryTransferActive,s=>_bleVoiceDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,seq=>AcknowledgeTelemetry(2,seq),version=>ObserveFirmware(_store.Current?.DeviceId??"",version),probeTrace:_bleProbeTrace,nativeLimit:()=>_bleQueueComparison.NativeLimit,bulkWriteLimit:()=>_bleQueueComparison.WriteWindow,bulkWriteSupported:n=>Volatile.Write(ref _bleWriteWindowSupported,n),standby:()=>Tab5BleClient.UsbOwnsActiveState(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),_usbDataActive),queueComparisonActive:()=>_bleQueueComparison.Active,updateFirmwareObserved:(pair,version)=>_bleUpdateReport=new(pair,version,Environment.TickCount64)).RunAsync(token);
+        s=>_bleRpcDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,()=>ResetTelemetryChannel(2),()=>ImageUploadActive||BleGalleryTransferActive,s=>_bleVoiceDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,seq=>AcknowledgeTelemetry(2,seq),version=>ObserveFirmware(_store.Current?.DeviceId??"",version),probeTrace:_bleProbeTrace,nativeLimit:()=>_bleQueueComparison.NativeLimit,bulkWriteLimit:()=>_bleQueueComparison.WriteWindow,bulkWriteSupported:n=>Volatile.Write(ref _bleWriteWindowSupported,n),standby:()=>Tab5BleClient.UsbOwnsActiveState(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),_usbDataActive),queueComparisonActive:()=>_bleQueueComparison.Active,updateFirmwareObserved:(pair,version)=>_bleUpdateReport=new(pair,version,Environment.TickCount64),statusConsentGeneration:StatusConsentGeneration).RunAsync(token);
     private static SerialPort Open(string name) {
         var port=new SerialPort(name,460800) {NewLine="\n",ReadTimeout=500,WriteTimeout=2500,DtrEnable=true,RtsEnable=false,Encoding=Encoding.UTF8};
         // Separate short transfer drains any old bulk DMA completion after
@@ -941,7 +987,7 @@ internal sealed partial class Tab5Service : IDisposable
         }finally{Interlocked.Decrement(ref _voiceRequests);}
     }
     public void Dispose() {
-        lock(_lifecycle){_stopping=true;_lifetime.Cancel();}
+        lock(_lifecycle){_stopping=true;RevokeReviewedAndRequests();_lifetime.Cancel();}
         ClaudeReplies.Invalidate();
         ClaudeWorkspace.Dispose();
         UIAutomation.Cancel();ScreenPreview.Stop();_voice?.Dispose();_codexTasks.Dispose();_wifiUnlock?.Dispose();

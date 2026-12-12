@@ -5,9 +5,12 @@ import CoreFoundation
 actor MacQuotaService {
     private let store: MacDataStore
     private let session: URLSession
+    private let antigravity: MacAntigravityQuota
+    private let collection: MacQuotaCollectionPolicy?
 
-    init(store: MacDataStore) {
-        self.store = store
+    init(store: MacDataStore, collection: MacQuotaCollectionPolicy? = nil) {
+        self.store = store; self.collection = collection
+        self.antigravity = MacAntigravityQuota(store:store,defaults:store.quotaDefaults,collection:collection)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 20
@@ -15,11 +18,16 @@ actor MacQuotaService {
     }
 
     func refresh() async {
+        async let google: Void = antigravity.refresh()
         async let claude = fetchClaude()
         async let codex = fetchCodex()
         let values = await (claude, codex)
-        store.mergeQuotas(claude: values.0, codex: values.1)
+        store.mergeQuotas(claude: collection?.selected("claude") == false ? nil:values.0,
+                          codex: collection?.selected("codex") == false ? nil:values.1)
+        await google
     }
+
+    func refreshAntigravity() async { await antigravity.refresh(force:true) }
 
     static func parseClaude(_ data: Data, credentialPlan: String? = nil,
                             now: Date = Date()) throws -> ProviderQuotaSnapshot {
@@ -88,7 +96,10 @@ actor MacQuotaService {
     }
 
     private func fetchClaude() async -> ProviderQuotaSnapshot? {
-        guard let credential = Self.readClaudeCredential() else { return nil }
+        guard collection?.mayCheckAuthorization("claude") != false else { return nil }
+        let local = Self.readClaudeCredential()
+        collection?.observeLocalAuthorization("claude",local != nil)
+        guard let credential = local, collection?.selected("claude") != false else { return nil }
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
         request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -96,18 +107,31 @@ actor MacQuotaService {
         request.setValue("claude-code/2.1.0", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await session.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            return try Self.parseClaude(data, credentialPlan: credential.plan)
+            guard collection?.selected("claude") != false else { return nil }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { collection?.observeReadAvailability("claude",available:false);return nil }
+            let value=try Self.parseClaude(data,credentialPlan:credential.plan)
+            collection?.observeReadAvailability("claude",available:true)
+            return value
         } catch {
+            if collection?.selected("claude") != false { collection?.observeReadAvailability("claude",available:false) }
             return nil
         }
     }
 
     private func fetchCodex() async -> ProviderQuotaSnapshot? {
-        guard let credential = Self.readCodexCredential() else { return nil }
-        return await collectCodex(credentialPlan: credential.plan, accountID: credential.accountID) { address in
-            try await self.sendCodex(address, credential: credential)
+        guard collection?.mayCheckAuthorization("codex") != false else { return nil }
+        let local = Self.readCodexCredential()
+        collection?.observeLocalAuthorization("codex",local != nil)
+        guard let credential = local, collection?.selected("codex") != false else { return nil }
+        let value = await collectCodex(credentialPlan: credential.plan, accountID: credential.accountID) { address in
+            guard self.collection?.selected("codex") != false else { throw CancellationError() }
+            let result = try await self.sendCodex(address,credential:credential)
+            guard self.collection?.selected("codex") != false else { throw CancellationError() }
+            return result
         }
+        guard collection?.selected("codex") != false else { return nil }
+        collection?.observeReadAvailability("codex",available:value != nil)
+        return value
     }
 
     // Keep valid usage even when the independent optional reset-credit request fails.

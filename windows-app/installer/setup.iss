@@ -90,6 +90,7 @@ var
   RuntimeRestartRequired: Boolean;
   PreserveUnlockSettings: Boolean;
   UnlockSetupIncomplete: Boolean;
+  UnlockSetupDeferred: Boolean;
   BridgeStoppedForInstall: Boolean;
   TransactionDirectory: String;
   InstallationCompleted: Boolean;
@@ -198,7 +199,7 @@ begin
   if CurPageID = DependencyPage.ID then DependencyPage.MsgLabel.Caption := DependencyStatus;
   if CurPageID = wpFinished then
     WizardForm.FinishedLabel.Height := WizardForm.FinishedPage.Height - WizardForm.FinishedLabel.Top - ScaleY(16);
-  if (CurPageID = wpFinished) and (InstallationExitCode <> 0) and not UnlockSetupIncomplete then begin
+  if (CurPageID = wpFinished) and (InstallationExitCode <> 0) and not InstallationCompleted then begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallFailedTitle');
     WizardForm.FinishedLabel.Caption := CustomMessage('InstallFailedBody');
   end;
@@ -206,7 +207,13 @@ begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallRestartTitle');
     WizardForm.FinishedLabel.Caption := CustomMessage('InstallRestartBody');
   end;
-  if (CurPageID = wpFinished) and UnlockSetupIncomplete then begin
+  if (CurPageID = wpFinished) and InstallationCompleted and UnlockSetupDeferred then begin
+    if RuntimeRestartRequired then
+      WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + CustomMessage('UnlockDeferredBody')
+    else
+      WizardForm.FinishedLabel.Caption := CustomMessage('UnlockDeferredBody');
+  end;
+  if (CurPageID = wpFinished) and InstallationCompleted and UnlockSetupIncomplete then begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UnlockIncompleteTitle');
     WizardForm.FinishedLabel.Caption := CustomMessage('UnlockIncompleteBody');
   end;
@@ -264,6 +271,28 @@ begin
   end;
 end;
 
+{ First-install child protocol. A process launch error is never a child exit. }
+function UnlockResult(Started: Boolean; Code: Integer): String;
+begin
+  Result := 'unexpected_exit';
+  if not Started then begin
+    Result := 'launch_failed';
+    Exit;
+  end;
+  case Code of
+    0: Result := 'ready';
+    4101: Result := 'no_console';
+    4102: Result := 'other_session';
+    4110: Result := 'session_unknown';
+    4111: Result := 'session_changed';
+    4112: Result := 'locked';
+    4113: Result := 'lock_unknown';
+    4120: Result := 'login_method_failed';
+    4121: Result := 'wifi_failed';
+    4122: Result := 'setup_exception';
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var Code: Integer; Started: Boolean; Args: String;
 begin
@@ -279,10 +308,15 @@ begin
     else begin
       Log('Configuring computer unlock components during first installation.');
       WizardForm.StatusLabel.Caption := CustomMessage('ConfiguringUnlock');
+      Code := 1;
       Started := ExecAsOriginalUser(ExpandConstant('{app}\AIBotBridge.exe'),
         '--complete-unlock-setup', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code);
-      UnlockSetupIncomplete := not Started or (Code <> 0);
-      if UnlockSetupIncomplete then begin
+      Log('INSTALLER_UNLOCK result=' + UnlockResult(Started, Code) + ' exit=' + IntToStr(Code));
+      UnlockSetupDeferred := Started and ((Code = 4101) or (Code = 4102));
+      UnlockSetupIncomplete := (not Started) or ((Code <> 0) and not UnlockSetupDeferred);
+      if UnlockSetupDeferred then
+        Log('Optional unlock setup deferred until local console configuration.')
+      else if UnlockSetupIncomplete then begin
         Log('Computer unlock setup incomplete; exit=' + IntToStr(Code));
         InstallationExitCode := 1;
       end else Log('Computer unlock setup completed.');

@@ -60,12 +60,12 @@ import AppKit
         let directory=root.appendingPathComponent("tools-fake-flasher");var probes=0
         let flasher=MacFirmwareFlasher(run:{ args in
             try require(!args.contains("write_flash"),"Backup simulation attempted a write")
-            if args.contains("flash_id") { probes += 1;if probes == 1 { throw FlashError.failed("simulated read retry") };return "Detected flash size: 256 KB" }
-            if args.contains("read_flash"),let path=args.last { try require(path.hasPrefix(directory.path+"/"),"Fake runner escaped isolated directory");try Data(repeating:0,count:256*1024).write(to:URL(fileURLWithPath:path));return "raw tool output {0}" }
+            if args.contains("flash_id") { probes += 1;if probes == 1 { throw MacESPFlashToolFailure(reason:.streamStopped) };return "Detected flash size: 256 KB" }
+            if args.contains("read_flash"),let path=args.last { try require(URL(fileURLWithPath:path).standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(directory.standardizedFileURL.resolvingSymlinksInPath().path+"/"),"Fake runner escaped isolated directory");try Data(repeating:0,count:256*1024).write(to:URL(fileURLWithPath:path));return "raw tool output {0}" }
             throw MacTab5Error.unsupported
         },stage:{ counters.rawStages.append($0) },present:{ counters.stages.append($0) })
         _=try flasher.execute(port:"/dev/cu.fixture",firmware:nil,backupDirectory:directory)
-        try require(counters.stages.map(\.code)==["device","retry","backup"] && counters.rawStages==["正在检查设备…","正在以兼容速度重试，正在检查设备…","正在备份，请保持连接…"],"UI metadata changed legacy diagnostics or fake read sequence")
+        try require(counters.stages.map(\.code)==["device","retry_rate","backup"] && counters.rawStages==["正在检查设备…","正在以 230400 bps 重试：正在检查设备…","正在备份，请保持连接…"],"UI metadata changed legacy diagnostics or fake read sequence")
     }
     func check() throws {
         let currentImage=Self.descendants(contents[5]).compactMap { $0 as? NSImageView }.first?.image

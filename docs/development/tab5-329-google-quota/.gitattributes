@@ -1,0 +1,2 @@
+# Retain the exact replayed patch bytes and blank context-line prefixes.
+google-quota.patch -text -whitespace

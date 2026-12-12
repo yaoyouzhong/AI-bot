@@ -2,6 +2,22 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
+## 0.5.11 - 2026-12-12
+
+### Added
+- Choose Gemini in display settings for separate 5H and Weekly bars. The border follows the remaining 5H allowance. Cached or unavailable data is labeled.
+
+### Improvements
+- The mascot sits higher, with eight pixels between the quota rows. Windows and Mac previews use the same layout.
+
+### Other
+- If the small display update is missing, upgrade the desktop bridge first, then check for firmware updates again.
+- Back up before flashing is off by default. If selected, a failed backup blocks the write. Full 4 MiB backups may still fail on some devices. Verify your backup before proceeding if you need to retain existing data.
+
+## 0.5.10 - 2026-12-11
+
+- Add the optional bilingual Antigravity subscription quota page with 5H and weekly model-group values, separate remaining/unknown/cached states. Use the compatible companion bridge; preserve existing pages, carousel choices and transport behavior.
+
 ## 0.5.9 - 2026-12-09
 
 - Support an independent Chinese or English interface language, selected through the companion bridge and retained on the display.

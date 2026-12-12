@@ -17,6 +17,32 @@ LABELS = {'windows': 'Windows 安装器', 'macos': 'Mac 应用', 'esp8266': 'ESP
           'tab5-first': 'TAB5 首次安装', 'tab5-upgrade': 'TAB5 升级'}
 
 
+FIVE = 'canonical-five-v1'
+
+
+def compact_names(candidate):
+    version = candidate['version']
+    if candidate['component'] == 'esp8266':
+        flash = ESP_FLASH_TEMPLATE.format(version=version)
+        return [flash, flash + '.sha256']
+    keys = {'bridge': ('windows', 'macos'), 'tab5': ('tab5-first', 'tab5-upgrade')}
+    return [names(key, version)[0] for key in keys[candidate['component']]]
+
+
+def compact_scope(components):
+    if not any(item.get('profile') for item in components):
+        return False
+    if (sorted(item['candidate']['component'] for item in components) != ['bridge', 'esp8266', 'tab5']
+            or any(item.get('profile') != FIVE or item['pending'] for item in components)):
+        raise ValueError('Compact release requires three fully accepted components')
+    for item in components:
+        required = compact_names(item['candidate'])
+        if (item['sources'] != {n: n for n in required}
+                or [d['name'] for d in item['downloads']] != [n for n in required if not n.endswith('.sha256')]):
+            raise ValueError('Compact asset scope mismatch')
+    return True
+
+
 def component_plan(entry):
     directory = Path(entry['directory'])
     candidate, acceptance, pending = pipeline.readiness(directory, entry['acceptance'], expected_source=entry.get('expected_source'))
@@ -46,7 +72,16 @@ def component_plan(entry):
         source = build['tab5Source']['file']
         downloads.append({'name': source, 'label': 'TAB5 对应源码'})
         sources[source] = available[source]
-    return {'candidate': candidate, 'downloads': downloads, 'acceptance': acceptance, 'pending': pending,
+    profile = entry.get('profile')
+    if profile:
+        if profile != FIVE or pending:
+            raise ValueError('Invalid or pending compact release')
+        required = compact_names(candidate)
+        if any(sources.get(n) != n for n in required):
+            raise ValueError('Missing canonical compact asset')
+        sources = {n: n for n in required}
+        downloads = [d for d in downloads if d['name'] in sources]
+    return {'candidate': candidate, 'profile': profile, 'downloads': downloads, 'acceptance': acceptance, 'pending': pending,
             'notes': (directory / 'RELEASE-NOTES.md').read_text(encoding='utf-8-sig'),
             'directory': directory, 'sources': sources,
             'minimal_bridge_assets': bridge, 'minimal_tab5_assets': tab5}
@@ -185,6 +220,7 @@ def stage_product(components, output):
     """Copy only accepted install/update packages and create a product checksum list."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
+    compact = compact_scope(components)
     selected = {}
     for item in components:
         candidate = item['candidate']
@@ -195,6 +231,13 @@ def stage_product(components, output):
             if name in selected or pipeline.file_record(source) != expected:
                 raise ValueError('Product package duplicates or differs from accepted bytes: ' + name)
             selected[name] = (source, expected)
+    if compact:
+        sidecar = next(n for n in selected if n.endswith('.sha256'))
+        package = sidecar.removesuffix('.sha256')
+        if selected[sidecar][0].read_text(encoding='ascii') != f"{selected[package][1]['sha256']}  {package}\n":
+            raise ValueError('ESP checksum does not match compact package')
+        if any(p.is_symlink() for p in output.iterdir()):
+            raise ValueError('Unexpected link in compact payload')
     if not selected: raise ValueError('Product release has no accepted install or update packages')
     if {p.name for p in output.iterdir()} - (set(selected) | {'SHA256SUMS.txt'}):
         raise ValueError('Unexpected product publication payload')
@@ -239,6 +282,26 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
     report = {'execute': execute, 'publish': publish, 'identity': preview['identity'],
               'productVersion': 'resolved from existing product tags' if not execute else None,
               'components': [candidate['tag'] for candidate in candidates], 'releaseScope': scope}
+    compact = compact_scope(components)
+    if compact:
+        if fast or scope_reason:
+            raise ValueError('Compact release requires the regular complete workflow')
+        if scope is None:
+            report['releaseScope'] = pipeline.require_release_scope(candidates, online=False, reason=None)
+        with tempfile.TemporaryDirectory() as folder:
+            report['assets'] = stage_product(components, folder)
+        report['publicAssetProfile'] = FIVE
+        report['manifestId'] = pipeline.canonical_id(report['assets'])
+        if execute:
+            if not entries[0].get('compatibility') or not entries[0]['compatibility'].is_file():
+                raise ValueError('Missing updater compatibility evidence')
+            proof = pipeline.read(entries[0]['compatibility'])
+            if (proof.get('identity') != preview['identity']
+                    or proof.get('manifestId') != report['manifestId']
+                    or not all(isinstance(proof.get(k), str) and proof[k].strip()
+                               for k in ('windowsBridgeFirst', 'macBridgeFirst', 'windowsCurrent', 'macCurrent'))
+                    or proof.get('result') != 'passed'):
+                raise ValueError('Missing or stale updater compatibility evidence')
     if fast:
         report['fastPath'] = {'productTag':fast['lock']['productTag'],'bindingId':fast['binding']['bindingId'],
                               'liveVerified':execute}
@@ -257,6 +320,8 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
     payload = Path(entries[0]['directory']).resolve().parent / ('publication-product-' + preview['identity'][:16])
     with stage('stage_local'):
         manifest = stage_product(components, payload)
+        if compact and manifest != report['assets']:
+            raise ValueError('Compact payload changed after preflight')
     with stage('reserve_draft'):
         if fast:
             from release_fastpath import assert_target
@@ -277,7 +342,7 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
             if {a['name'] for a in release['assets']} - set(manifest):
                 raise ValueError('Product draft contains assets outside the accepted scope')
             already_complete = False
-            if fast:
+            if fast or compact:
                 assets = release['assets']
                 if len({a['name'] for a in assets}) != len(assets):
                     raise ValueError('Duplicate draft asset identity')
@@ -292,7 +357,7 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
                                 payload.parent / (payload.name + '-upload-state.json'), workers=2, require_draft=True)
                 release = pipeline.remote_identity(repository, product['tag'])
         if not release['draft'] and PRODUCT_ONLY_MARKER not in release['body']:
-            if fast: raise ValueError('Fast path requires exact current asset inventory')
+            if fast or compact: raise ValueError('Exact current asset inventory required')
             manifest = historical_manifest(components, manifest)
         pipeline.verify_remote(release, manifest)
     if publish and release['draft']:
@@ -357,11 +422,18 @@ def promote_product(entries, repository, *, execute=False, publish=False, commit
 def release_entries(plan, allow_deferred=False):
     plan = Path(plan).resolve()
     data = pipeline.read(plan)
-    if data.get('schemaVersion') != 1 or not data.get('candidates'):
+    if data.get('schemaVersion') != (2 if 'publicAssetProfile' in data else 1) or not data.get('candidates'):
         raise ValueError('Expected a nonempty release-set plan')
+    profile = data.get('publicAssetProfile')
+    if 'publicAssetProfile' in data and (profile != FIVE or 'fastPath' in data or allow_deferred):
+        raise ValueError('Invalid public asset profile or incompatible mode')
     entries = []
     for item in data['candidates']:
-        entries.append({'directory': (plan.parent / item['directory']).resolve(),
+        options = {}
+        if profile:
+            pipeline.sha(item.get('sourceCommit') or '')
+            options = {'profile': profile, 'compatibility': plan.parent / 'updater-compatibility.json'}
+        entries.append({**options, 'directory': (plan.parent / item['directory']).resolve(),
                         'acceptance': (plan.parent / item['acceptance']).resolve(),
                         'expected_source': item.get('sourceCommit'), 'allow_deferred': allow_deferred,
                         'minimal_bridge_assets': item.get('minimalBridgeAssets', False),

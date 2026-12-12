@@ -230,6 +230,7 @@ internal static class MirrorSelfTest
             }
         }
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath) ?? ".");
+        AntigravityMirrorUiSelfTest.Preview(Path.Combine(Path.GetDirectoryName(outputPath)??".","antigravity-mirror-self-test.png"));
         using(var weatherCases=new Bitmap(720,240))
         using(var weatherGraphics=Graphics.FromImage(weatherCases)) {
             var epoch=new DateTimeOffset(2026,9,9,23,59,58,TimeSpan.Zero).ToUnixTimeSeconds();

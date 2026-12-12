@@ -41,8 +41,9 @@ sealed partial class DomesticQuotaService
         }
     }
     internal static int KimiPort => int.TryParse(Settings.Get("kimi_usage_port"), out var port) && port is >=1024 and <=65535 ? port : 58627;
-    internal async Task<(bool Success, string Message)> RefreshOfficialApi(string provider)
+    internal async Task<(bool Success, string Message)> RefreshOfficialApi(string provider,CancellationToken cancellationToken=default)
     {
+        if(cancellationToken.IsCancellationRequested)return (false,"已停止自动采集。");
         lock (_lock) {
             if (_backoffUntil.TryGetValue(provider,out var until) && until > DateTime.UtcNow) return (false,"接口限流退避中，请稍后重试。");
             if (!_apiBusy.Add(provider)) return (false,"正在查询，请稍候。");
@@ -57,7 +58,7 @@ sealed partial class DomesticQuotaService
             (bool Success, string Message) result;
             if (provider == "deepseek")
             {
-                var response = await DeepSeekBalanceApi.FetchAsync(key, Snapshot.DeepSeekCurrency == "USD" ? "USD" : "CNY");
+                var response = await DeepSeekBalanceApi.FetchAsync(key, Snapshot.DeepSeekCurrency == "USD" ? "USD" : "CNY",cancellationToken:cancellationToken);
                 if (response.RateLimited) BackOff(provider);
                 if (key != ApiKey(provider) || Product(provider) != selectedProduct) return (false,"配置已更换，请重新查询。");
                 if (response.Success) SetDeepSeek(response.Balance!.Value, response.Currency, fromApi:true);
@@ -65,13 +66,13 @@ sealed partial class DomesticQuotaService
             }
             else if (provider == "kimi")
             {
-                var value = await KimiUsageApi.FetchAsync(key, KimiPort);
+                var value = await KimiUsageApi.FetchAsync(key, KimiPort,cancellationToken:cancellationToken);
                 if (key != ApiKey(provider) || Product(provider) != selectedProduct) return (false,"配置已更换，请重新查询。");
                 SetKimi(value);
                 result = (true,"Kimi Code 官方本地服务已更新账户提供的额度窗口。");
             }
             else if (provider == "zhipu") {
-                var value = await QuotaSourceApi.FetchAsync(provider, key);
+                var value = await QuotaSourceApi.FetchAsync(provider, key,cancellationToken:cancellationToken);
                 if (key != ApiKey(provider) || Product(provider) != "coding") return (false,"配置已更换，请重新查询。");
                 SetPlan(provider, "coding", value);
                 result = (true,"智谱 Coding Plan 额度已更新（个人版）。");
@@ -80,7 +81,7 @@ sealed partial class DomesticQuotaService
             {
                 xiaomiKey = key;
                 if (!XiaomiPlanApi.IsPersonalKey(key)) return (false, "请输入个人 Token Plan 的 tp- Key。");
-                var value = await QuotaSourceApi.FetchAsync(provider, key, _xiaomiTestClient);
+                var value = await QuotaSourceApi.FetchAsync(provider, key, _xiaomiTestClient,cancellationToken);
                 lock (_lock)
                 {
                     if (!XiaomiRequestCurrent(key)) return (false, "额度来源或凭据已更换，请重新查询。");
@@ -92,16 +93,17 @@ sealed partial class DomesticQuotaService
                 return (true, "小米 Token Plan 额度已更新。");
             }
             else if (provider is "stepfun" or "baidu") {
-                var value = await AdditionalQuotaApi.FetchAsync(provider, key);
+                var value = await AdditionalQuotaApi.FetchAsync(provider, key,cancellationToken:cancellationToken);
                 if (key != ApiKey(provider) || Product(provider) != selectedProduct) return (false,"配置已更换，请重新查询。");
                 SetAdditional(value);
                 result = (true, provider == "stepfun" ? $"阶跃星辰开放平台余额：CNY {value.Balance:0.00}（不是 Step Plan 额度）" : $"千帆模型资源包 {value.Plan}：已用 {value.PlanPercent:0.##}%；不包含云余额。");
             }
-            else result = await RefreshMiniMaxCore();
+            else result = await RefreshMiniMaxCore(cancellationToken);
             if (result.Success) RefreshHealth.Recover(provider);
             else RefreshHealth.Fail(provider,result.Message);
             return result;
         }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested){return (false,"已停止自动采集。");}
         catch (Exception) when (xiaomiKey != null && !XiaomiRequestCurrent(xiaomiKey))
         {
             return (false, "额度来源或凭据已更换，请重新查询。");

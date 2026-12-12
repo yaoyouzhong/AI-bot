@@ -8,14 +8,14 @@ namespace AIBotBridge;
 internal static class KimiUsageApi
 {
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) };
-    internal static async Task<DomesticProviderQuotaSnapshot> FetchAsync(string token, int port, HttpClient? client = null)
+    internal static async Task<DomesticProviderQuotaSnapshot> FetchAsync(string token, int port, HttpClient? client = null,CancellationToken cancellationToken=default)
     {
         if (port is < 1024 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/api/v1/oauth/usage");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
-        using var response = await (client ?? Client).SendAsync(request);
+        using var response = await (client ?? Client).SendAsync(request,cancellationToken);
         if (!response.IsSuccessStatusCode) throw new HttpRequestException("Kimi local API failed.", null, response.StatusCode);
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         return Parse(doc.RootElement);
     }
     internal static DomesticProviderQuotaSnapshot Parse(JsonElement root)

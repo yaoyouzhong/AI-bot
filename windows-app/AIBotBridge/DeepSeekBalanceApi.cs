@@ -22,12 +22,12 @@ internal static class DeepSeekBalanceApi
     })
         { Timeout = TimeSpan.FromSeconds(15) };
 
-    internal static async Task<DeepSeekBalanceResult> FetchAsync(string key, string currency = "CNY", HttpClient? client = null)
+    internal static async Task<DeepSeekBalanceResult> FetchAsync(string key, string currency = "CNY", HttpClient? client = null,CancellationToken cancellationToken=default)
     {
-        var result = await FetchOnceAsync(key, currency, client);
+        var result = await FetchOnceAsync(key, currency, client,cancellationToken);
         if (IsTransient(result)) {
-            await Task.Delay(1000);
-            result = await FetchOnceAsync(key, currency, client);
+            await Task.Delay(1000,cancellationToken);
+            result = await FetchOnceAsync(key, currency, client,cancellationToken);
         }
         return result;
     }
@@ -36,7 +36,7 @@ internal static class DeepSeekBalanceApi
         (result.HttpStatus is 408 or 500 or 502 or 503 or 504 ||
          result.Category is "timeout" or "NameResolutionError" or "ConnectionError" or "ResponseEnded");
 
-    private static async Task<DeepSeekBalanceResult> FetchOnceAsync(string key, string currency, HttpClient? client)
+    private static async Task<DeepSeekBalanceResult> FetchOnceAsync(string key, string currency, HttpClient? client,CancellationToken cancellationToken)
     {
         var started = System.Diagnostics.Stopwatch.StartNew();
         int? status = null;
@@ -46,7 +46,7 @@ internal static class DeepSeekBalanceApi
             using var request = new HttpRequestMessage(HttpMethod.Get, Endpoint);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key.Trim());
             request.Headers.Accept.ParseAdd("application/json");
-            using var response = await (client ?? Client).SendAsync(request);
+            using var response = await (client ?? Client).SendAsync(request,cancellationToken);
             status = (int)response.StatusCode;
             category = response.IsSuccessStatusCode ? "schema" : status == 401 ? "authentication" : status == 403 ? "forbidden" : status == 429 ? "rate_limit" : "http";
             if (!response.IsSuccessStatusCode)
@@ -56,12 +56,12 @@ internal static class DeepSeekBalanceApi
                     HttpStatusCode.TooManyRequests => "DeepSeek 查询限流，5 分钟后重试。",
                     _ => $"DeepSeek 余额查询失败（HTTP {(int)response.StatusCode}），将自动重试。"
                 }, response.StatusCode == HttpStatusCode.TooManyRequests, category, status);
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
             var parsed = Parse(document.RootElement, currency);
             category = "success";
             return parsed with { HttpStatus = status };
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or FormatException)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested&&ex is (HttpRequestException or TaskCanceledException or JsonException or FormatException))
         {
             category = ex is TaskCanceledException ? "timeout" : ex is HttpRequestException requestError ? requestError.HttpRequestError.ToString() : "schema";
             // Never expose request credentials, response bodies or exception fragments.

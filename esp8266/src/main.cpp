@@ -21,6 +21,8 @@
 #include "StockPaintState.h"
 #include "PageTransition.h"
 #include "DisplayLanguage.h"
+#include "AntigravityQuota.h"
+#include "SingleQuotaTypography.h"
 
 namespace {
 
@@ -44,22 +46,24 @@ constexpr char kBrightnessPath[] = "/brightness.txt";
 constexpr size_t kMaxBinaryEncoded = 820;
 constexpr size_t kMaxBinaryDecoded = 800;
 
-enum class DisplayMode { Auto, Dual, Weather, Stocks, Quotas, Domestic, System, Music, Pet, ScreenSaver, Claude, Codex, Activity, DomesticAlibaba, DomesticKimi, DomesticMinimax, DomesticDeepseek, DomesticZhipu, DomesticStepfun, DomesticBaidu, DomesticXiaomi };
-enum class RenderPage { Dashboard, Weather, Stocks, Quotas, Domestic, System, Music, Pet, ScreenSaver, Claude, Codex };
+enum class DisplayMode { Auto, Dual, Weather, Stocks, Quotas, Domestic, System, Music, Pet, ScreenSaver, Claude, Codex, Activity, DomesticAlibaba, DomesticKimi, DomesticMinimax, DomesticDeepseek, DomesticZhipu, DomesticStepfun, DomesticBaidu, DomesticXiaomi, Antigravity };
+enum class RenderPage { Dashboard, Weather, Stocks, Quotas, Domestic, System, Music, Pet, ScreenSaver, Claude, Codex, Antigravity };
 struct ModeName { const char* name; DisplayMode mode; };
 const ModeName modeNames[] = {
   {"auto",DisplayMode::Auto},{"dual",DisplayMode::Dual},{"weather",DisplayMode::Weather},{"stocks",DisplayMode::Stocks},
   {"quotas",DisplayMode::Quotas},{"domestic",DisplayMode::Domestic},{"system",DisplayMode::System},{"music",DisplayMode::Music},
   {"pet",DisplayMode::Pet},{"screensaver",DisplayMode::ScreenSaver},{"claude",DisplayMode::Claude},{"codex",DisplayMode::Codex},
   {"activity",DisplayMode::Activity},{"domestic_alibaba",DisplayMode::DomesticAlibaba},{"domestic_kimi",DisplayMode::DomesticKimi},
-  {"domestic_minimax",DisplayMode::DomesticMinimax},{"domestic_deepseek",DisplayMode::DomesticDeepseek},{"domestic_zhipu",DisplayMode::DomesticZhipu},{"domestic_stepfun",DisplayMode::DomesticStepfun},{"domestic_baidu",DisplayMode::DomesticBaidu},{"domestic_xiaomi",DisplayMode::DomesticXiaomi}
+  {"domestic_minimax",DisplayMode::DomesticMinimax},{"domestic_deepseek",DisplayMode::DomesticDeepseek},{"domestic_zhipu",DisplayMode::DomesticZhipu},{"domestic_stepfun",DisplayMode::DomesticStepfun},{"domestic_baidu",DisplayMode::DomesticBaidu},{"domestic_xiaomi",DisplayMode::DomesticXiaomi},
+  {"antigravity",DisplayMode::Antigravity}
 };
 DisplayMode parseDisplayMode(const String& name) {
   for (const auto& entry : modeNames) if (name == entry.name) return entry.mode;
   return DisplayMode::Auto;
 }
 DisplayMode effectiveDisplayMode = DisplayMode::Auto;
-DisplayMode cyclePages[16] = {DisplayMode::Codex,DisplayMode::Claude,DisplayMode::Weather,DisplayMode::Stocks};
+constexpr int kCycleCapacity = 24;
+DisplayMode cyclePages[kCycleCapacity] = {DisplayMode::Codex,DisplayMode::Claude,DisplayMode::Weather,DisplayMode::Stocks};
 int cycleCount = 4, cycleInterval = 15;
 bool cycleEnabled = true;
 int64_t cycleStartedAt = 0;
@@ -156,6 +160,7 @@ int stockCount = 0;
 int stockPage = 0;
 ProviderQuotaState claudeQuota;
 ProviderQuotaState codexQuota;
+AntigravityQuota::Snapshot antigravityQuota;
 DomesticQuotaState alibabaQuota;
 DomesticQuotaState kimiQuota;
 DomesticQuotaState miniMaxQuota;
@@ -472,7 +477,7 @@ void updateStatus(JsonObjectConst data) {
       int count = 0;
       for (auto page : policy["pages"].as<JsonArrayConst>()) {
         auto mode = parseDisplayMode(page.as<String>());
-        if (mode != DisplayMode::Auto && mode != DisplayMode::ScreenSaver && count < 16) cyclePages[count++] = mode;
+        if (mode != DisplayMode::Auto && mode != DisplayMode::ScreenSaver && count < kCycleCapacity) cyclePages[count++] = mode;
       }
       if (count > 0) cycleCount = count;
     }
@@ -546,6 +551,10 @@ void updateStatus(JsonObjectConst data) {
     if (quotas["codex"].is<JsonObjectConst>())
       updateQuota(quotas["codex"].as<JsonObjectConst>(), codexQuota);
   }
+
+  // Legacy hosts or explicit omission mean unknown, not a stale prior account.
+  // Any last-good cache is supplied explicitly by the host with stale=true.
+  antigravityQuota = AntigravityQuota::parse(data["quotas"]["antigravity"].as<JsonObjectConst>());
 
   if (data["domesticQuotas"].is<JsonObjectConst>()) {
     JsonObjectConst quotas = data["domesticQuotas"].as<JsonObjectConst>();
@@ -1097,7 +1106,7 @@ void drawSingleQuota(bool claude) {
   display.setTextDatum(TL_DATUM);
   display.setTextColor(claude ? TFT_ORANGE : TFT_CYAN, TFT_BLACK);
   if(!drawRgb565File(claude?"/claude-logo.rgb565":"/codex-logo.rgb565",14,18,40,40))
-    display.drawString(claude ? "CLAUDE" : "CODEX", 14, 31, 1);
+    SingleQuotaTypography::brand(display,claude ? "CLAUDE" : "CODEX",claude ? TFT_ORANGE : TFT_CYAN,TFT_BLACK);
   if (q.plan.length()) {
     uint16_t color=q.plan=="PLUS" ? TFT_CYAN : q.plan=="MAX"||q.plan=="MAX 5X"||q.plan=="MAX 20X"||q.plan=="PRO"||q.plan=="PRO LITE" ? TFT_ORANGE :
       q.plan=="TEAM" || q.plan=="BUSINESS" || q.plan=="ENTERPRISE" ? TFT_MAGENTA : TFT_LIGHTGREY;
@@ -1106,8 +1115,7 @@ void drawSingleQuota(bool claude) {
     int planFont = display.textWidth(q.plan,2)+12 <= available ? 2 : 1;
     int width=constrain(display.textWidth(q.plan,planFont)+12,34,available);
     display.drawRoundRect(61,29,width,18,5,color);
-    display.setTextDatum(MC_DATUM);display.setTextColor(color,TFT_BLACK);display.drawString(q.plan,61+width/2,38,planFont);
-    display.setTextDatum(TL_DATUM);
+    SingleQuotaTypography::badgeText(display,q.plan,width,planFont,color,TFT_BLACK);
   }
   staticPetAvailable = false;
   if (!drawPetAnimation(64, 64, true, animate, claude)) {
@@ -1122,10 +1130,8 @@ void drawSingleQuota(bool claude) {
     display.fillRoundRect(20, y, 200, weeklyOnly?24:21, weeklyOnly?7:6, 0x1082);
     display.drawRoundRect(20, y, 200, weeklyOnly?24:21, weeklyOnly?7:6, 0x29A5);
     int centerY=y+(weeklyOnly?12:11);
-    display.setTextDatum(MC_DATUM);
     auto bold=[&](const String& text,int centerX,uint16_t color) {
-      display.setTextColor(color);
-      display.drawString(text,centerX,centerY,2);display.drawString(text,centerX+1,centerY,2);
+      SingleQuotaTypography::boldCentered(display,text,centerX,centerY,2,color);
     };
     bold(row == 0 ? "5H" : "WK",53,0x9492);
     bold(known ? String(constrain(static_cast<int>(row == 0 ? q.primaryPercent : q.weeklyPercent),0,100)) + "%" : "--",120,TFT_WHITE);
@@ -1161,6 +1167,15 @@ bool domesticScaledText(const String& text,int font,int sourceW,int sourceH,int 
     display.pushImage(x,y+dy,w,1,row);
   }
   mask.deleteSprite();return true;
+}
+
+void drawAntigravityQuota() {
+  static AntigravityQuota::PaintState paint;
+  AntigravityQuota::Snapshot shown=antigravityQuota;
+  if(!bridgeFresh())shown.stale=true;
+  display.setTextDatum(TL_DATUM);
+  paint.update(display,shown,displayLanguage,currentEpochUtc(),millis(),visualGeneration);
+  screenDirty = false;
 }
 
 void drawDomesticBalance(const String& amount,const String& currency) {
@@ -1925,11 +1940,12 @@ void fillDeviceInfo(JsonObject response) {
   pages["stock_draws"] = stockDraws;
   for (const auto& entry : modeNames)
     if (entry.mode == effectiveDisplayMode) pages["effective_mode"] = entry.name;
-  static const char* pageNames[] = {"activity", "weather", "stocks", "quotas", "domestic", "system", "music", "pet", "screensaver", "claude", "codex"};
+  static const char* pageNames[] = {"activity", "weather", "stocks", "quotas", "domestic", "system", "music", "pet", "screensaver", "claude", "codex", "antigravity"};
   pages["rendered_page"] = displayFresh() ? pageNames[static_cast<int>(lastRenderedPage)] : "offline";
   pages["display_cached"] = displayFresh() && !bridgeFresh();
   pages["claude"] = claudeQuota.available;
   pages["codex"] = codexQuota.available;
+  pages["antigravity"] = antigravityQuota.hasGroups();
   pages["alibaba"] = alibabaQuota.available;
   pages["kimi"] = kimiQuota.available;
   pages["minimax"] = miniMaxQuota.available;
@@ -2362,6 +2378,7 @@ RenderPage desiredPage() {
   if (mode == DisplayMode::Quotas || mode == DisplayMode::Dual) return RenderPage::Quotas;
   if (mode == DisplayMode::Claude) return RenderPage::Claude;
   if (mode == DisplayMode::Codex) return RenderPage::Codex;
+  if (mode == DisplayMode::Antigravity) return RenderPage::Antigravity;
   if (mode == DisplayMode::Domestic || mode == DisplayMode::DomesticAlibaba ||
       mode == DisplayMode::DomesticKimi || mode == DisplayMode::DomesticMinimax || mode == DisplayMode::DomesticDeepseek || mode == DisplayMode::DomesticZhipu || mode == DisplayMode::DomesticStepfun || mode == DisplayMode::DomesticBaidu || mode == DisplayMode::DomesticXiaomi) return RenderPage::Domestic;
   if (mode == DisplayMode::System) return RenderPage::System;
@@ -2419,9 +2436,17 @@ void renderCurrentPage() {
     lastPetFrame = -1;
     screenDirty = true;
   }
-  const bool quotaPage = page == RenderPage::Quotas || page == RenderPage::Claude || page == RenderPage::Codex || page == RenderPage::Domestic;
+  static bool antigravityBridgeFresh = false;
+  if(page == RenderPage::Antigravity && antigravityBridgeFresh != bridgeFresh()) {
+    antigravityBridgeFresh = bridgeFresh(); screenDirty = true;
+  }
+  static bool antigravityBlink=false;
+  if(page == RenderPage::Antigravity && antigravityBlink != AntigravityQuota::blinkFrame(now)) {
+    antigravityBlink=AntigravityQuota::blinkFrame(now);screenDirty=true;
+  }
+  const bool quotaPage = page == RenderPage::Quotas || page == RenderPage::Claude || page == RenderPage::Codex || page == RenderPage::Domestic || page == RenderPage::Antigravity;
   if (quotaPage && currentEpochUtc() != lastQuotaSecond) { lastQuotaSecond = currentEpochUtc(); screenDirty = true; }
-  if (fresh && (page == RenderPage::Quotas || page == RenderPage::Domestic || page == RenderPage::Music) && !screenDirty) {
+  if (fresh && (page == RenderPage::Quotas || page == RenderPage::Domestic || page == RenderPage::Antigravity || page == RenderPage::Music) && !screenDirty) {
     if (bridgeFresh()) drawSignalRing(page);
     return;
   }
@@ -2433,6 +2458,7 @@ void renderCurrentPage() {
   else if (page == RenderPage::Claude) drawSingleQuota(true);
   else if (page == RenderPage::Codex) drawSingleQuota(false);
   else if (page == RenderPage::Domestic) drawDomestic();
+  else if (page == RenderPage::Antigravity) drawAntigravityQuota();
   else if (page == RenderPage::System) drawSystem();
   else if (page == RenderPage::Music) drawMusic();
   else if (page == RenderPage::Pet) drawPet();

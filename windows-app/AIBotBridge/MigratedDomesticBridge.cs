@@ -13,6 +13,21 @@ internal sealed class MigratedDomesticBridge : IDisposable
     private string[] _apiProviders = [];
     private DateTimeOffset _nextApiRefresh;
     private static readonly string[] Providers = ["qwen", "kimi", "minimax", "deepseek", "zhipu", "stepfun", "baidu", "xiaomi"];
+    private HashSet<string>? _selected;
+    private HashSet<string> _legacyWeb=[];
+    private IReadOnlyDictionary<string,MigratedDomestic.ProviderConfigurationStatus> _configuration=new Dictionary<string,MigratedDomestic.ProviderConfigurationStatus>();
+    private readonly QuotaCollectionGate _collection=new();
+    internal IReadOnlyDictionary<string,MigratedDomestic.ProviderConfigurationStatus> ConfigurationSnapshot=>Volatile.Read(ref _configuration);
+    internal MigratedDomestic.ProviderConfigurationStatus LocalConfigurationStatus(string id)=>_service.LocalConfigurationStatus(id);
+    internal void SetCollectionSelection(IEnumerable<string> selected,IEnumerable<string> legacyWeb){
+        var ids=selected.Where(Providers.Contains).ToHashSet(StringComparer.Ordinal);
+        _legacyWeb=legacyWeb.Where(ids.Contains).ToHashSet(StringComparer.Ordinal);
+        var previous=Volatile.Read(ref _selected);
+        Volatile.Write(ref _selected,ids);_collection.Set(ids);
+        if(previous is null||!previous.SetEquals(ids))lock(_displayLock)_display=null;
+        _service.AutomaticCollectionAllowed=id=>_collection.Contains(id);
+        _service.StopDisabledBackgroundCollection();
+    }
     internal Func<HashSet<string>>? DeviceProviders {get;set;}
     internal Func<bool> Tab5Paired { get; set; } = () => false;
 
@@ -81,7 +96,9 @@ internal sealed class MigratedDomesticBridge : IDisposable
     private DomesticProviderQuotaSnapshot DisplayState(DomesticProviderQuotaSnapshot value, string? healthKey,
         DateTimeOffset now, int staleSeconds)
     {
-        bool stale = (value.Provider == "xiaomi" && value.Stale) ||
+        string id=value.Provider=="alibaba"?"qwen":value.Provider;
+        bool stale = (Volatile.Read(ref _selected) is not null&&!_collection.Contains(id))||
+            (value.Provider == "xiaomi" && value.Stale) ||
             _service.RefreshHealth.Failed(healthKey ?? (value.Provider == "alibaba" ? "qwen" : value.Provider)) ||
             value.UpdatedAt < _startedAt || now - value.UpdatedAt >= TimeSpan.FromSeconds(staleSeconds);
         return value with { Plan = CodingPlanSources.DisplayName(value.Plan), Stale = stale };
@@ -101,6 +118,7 @@ internal sealed class MigratedDomesticBridge : IDisposable
     // Called by the tray's UI timer: WebView2 and its window remain on the STA.
     private HashSet<string> Requested(DisplayPolicy policy, bool paired)
     {
+        if(Volatile.Read(ref _selected) is {} selected)return new(selected,StringComparer.Ordinal);
         if (DeviceProviders is not null) return DeviceProviders();
         return QuotaMonitoringPolicy.Monitored(policy, BridgeSettings.Load().Get("domestic_provider", "alibaba"), _ => true, paired);
     }
@@ -113,9 +131,13 @@ internal sealed class MigratedDomesticBridge : IDisposable
 
     private ProviderPlan CheckProviders(HashSet<string> requested, bool paired, long settings, long data)
     {
+        var configuration=Providers.ToDictionary(p=>p,p=>_service.LocalConfigurationStatus(p),StringComparer.Ordinal);
+        Volatile.Write(ref _configuration,configuration);
         var api = Providers.Where(p => requested.Contains(p) && _service.HasOfficialApi(p)).ToHashSet();
-        var monitored = requested.Where(p => api.Contains(p) || _service.WasAuthorized(p)).ToHashSet();
-        var web = QuotaMonitoringPolicy.OrderWeb(Providers.Where(p => monitored.Contains(p) &&
+        var legacy=_legacyWeb;
+        bool AuthorizedWeb(string p)=>_service.HasWebAuthorizationEvidence(p)||(Volatile.Read(ref _selected) is null||legacy.Contains(p))&&_service.WasAuthorized(p);
+        var monitored = Providers.Where(p=>requested.Contains(p)&&(api.Contains(p)||AuthorizedWeb(p))).ToHashSet();
+        var web = QuotaMonitoringPolicy.OrderWeb(Providers.Where(p => monitored.Contains(p) && AuthorizedWeb(p) &&
             (p == "deepseek" || (p == "xiaomi" ? !_service.XiaomiUsesApi : !api.Contains(p))) &&
             !(p is "stepfun" or "baidu" && !_service.SelectedIsPlan(p))), paired);
         return new(requested, paired, settings, data, monitored, api.ToArray(), web);
@@ -155,20 +177,25 @@ internal sealed class MigratedDomesticBridge : IDisposable
         }
         if (now >= _nextApiRefresh) {
             _nextApiRefresh = now.AddMinutes(2);
-            foreach (var provider in _plan.Api) _service.Refresh(provider);
+            foreach (var provider in _plan.Api) RefreshSelected(provider);
         }
-        if (_webSchedule.TakeDue(web, now) is { } due) _service.Refresh(due, webOnly: true);
+        if (_webSchedule.TakeDue(web, now) is { } due) RefreshSelected(due, webOnly: true);
     }
     internal void RefreshNow()
     {
         var paired = Tab5Paired();
         var plan = CheckProviders(Requested(_monitorPolicy ?? DisplayModes.Load(BridgeSettings.Load()), paired), paired, BridgeSettings.Revision, _service.Revision);
-        foreach (var provider in plan.Api) _service.Refresh(provider,force:true);
+        foreach (var provider in plan.Api) RefreshSelected(provider,force:true);
         var web=plan.Web.FirstOrDefault();
         if (web is not null) {
             _webSchedule.Record(web, DateTimeOffset.UtcNow);
-            _service.Refresh(web,force:true,webOnly:true);
+            RefreshSelected(web,force:true,webOnly:true);
         }
+    }
+    private void RefreshSelected(string provider,bool force=false,bool webOnly=false){
+        if(Volatile.Read(ref _selected) is null){_service.Refresh(provider,force,webOnly);return;}
+        var lease=_collection.Lease(provider);if(lease is null)return;
+        _service.Refresh(provider,force,webOnly,lease);
     }
     internal string? TakeRefreshWarning(DomesticQuotaSnapshot? snapshot)
     {
@@ -190,6 +217,7 @@ internal sealed class MigratedDomesticBridge : IDisposable
             provider => provider == "deepseek-web" || provider != "deepseek" && _plan.Web.Contains(provider)
                 ? TimeSpan.FromSeconds(WebQuotaSchedule.WebStaleSeconds) : _service.RefreshHealth.WarningDelay);
     }
+    internal LocalSubscriptionQuotaAccess? LocalSubscriptionQuotas {get=>_service.LocalSubscriptionQuotas;set=>_service.LocalSubscriptionQuotas=value;}
     internal void OpenAuthorization(string provider = "qwen") => _service.OpenAuthorization(provider);
     internal void ApplyCapturedResponse(string provider, string json)
     {
@@ -208,5 +236,5 @@ internal sealed class MigratedDomesticBridge : IDisposable
             case "deepseek": _service.SetDeepSeekWeb(value.Balance!.Value, value.Currency, null, null, value.UsedCost); break;
         }
     }
-    public void Dispose() => _service.DisposeBrowser();
+    public void Dispose(){_collection.Dispose();_service.DisposeBrowser();}
 }

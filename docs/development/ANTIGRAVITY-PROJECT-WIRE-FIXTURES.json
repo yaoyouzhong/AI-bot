@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "sourceOnly": true,
+  "protocol": {
+    "kind": "antigravity-read",
+    "v": 2,
+    "transport": "authenticated direct Wi-Fi",
+    "maxDecodedResponseBytes": 4096,
+    "maxProjectsPerGrant": 1,
+    "maxSessionsPerGrant": 4,
+    "maxProjectTitleUtf8Bytes": 48,
+    "newRequestFields": ["kind", "v", "op", "session", "issuedAt"],
+    "projectListFields": ["v", "share", "project", "sessions"],
+    "projectFields": ["id", "title"],
+    "legacyListFields": ["v", "share", "sessions"],
+    "sessionFields": ["id", "snapshot", "title", "messageCount", "turnCount", "pageCount", "filtered", "truncated"]
+  },
+  "syntheticSuccess": {
+    "request": {
+      "kind": "antigravity-read",
+      "v": 2,
+      "op": "request",
+      "session": "00112233445566778899aabbccddeeff",
+      "issuedAt": 1800000000000
+    },
+    "requestResponse": {"status": 202, "body": {"v": 2, "pending": true}},
+    "projectListResponse": {
+      "status": 200,
+      "body": {
+        "v": 2,
+        "share": "aabbccddeeff00112233445566778899",
+        "project": {"id": "112233445566778899aabbccddeeff00", "title": "Example project"},
+        "sessions": [
+          {"id": "2233445566778899aabbccddeeff0011", "snapshot": "33445566778899aabbccddeeff001122", "title": "Example latest session", "messageCount": 2, "turnCount": 1, "pageCount": 1, "filtered": false, "truncated": false},
+          {"id": "445566778899aabbccddeeff00112233", "snapshot": "5566778899aabbccddeeff0011223344", "title": "Example earlier session", "messageCount": 2, "turnCount": 1, "pageCount": 1, "filtered": false, "truncated": false}
+        ]
+      }
+    }
+  },
+  "requiredIndependentChecks": [
+    {"id": "fresh_pair_explicit_request", "expect": "202 pending only, zero ACP invocations, one local authorization opportunity"},
+    {"id": "pairing_not_consent", "expect": "project-list/history/lease denied before local approved grant"},
+    {"id": "transport_or_scope_invalid", "expect": "reject USB/BLE, stale or wrong pair/registration, disabled activity, noncurrent session, and missing delivery guard"},
+    {"id": "malformed_or_extra_request_fields", "expect": "reject provider IDs, paths, text, commands, duplicate fields, unsupported operation, bad time/nonce"},
+    {"id": "pending_duplicate", "expect": "does not create a second local window or auto-start any provider"},
+    {"id": "pending_changed_binding", "expect": "queued/late callback cannot authorize after disconnect, pair/registration change or timeout"},
+    {"id": "explicit_local_selection", "expect": "only selected workspace and selected saved sessions can be loaded; no new session, prompt, MCP, tool, draft or clipboard operation in the requested read-only window"},
+    {"id": "approved_project", "expect": "bounded reviewed label and fresh opaque project ID, no raw workspace/vendor ID; deterministic approved session order"},
+    {"id": "legacy_list_compatibility", "expect": "original exact three-field list body; new device does not fall back from rejected project-list"},
+    {"id": "replacement", "expect": "new explicit project request revokes old grant; stale list/history/lease and old window callbacks fail even if new consent is declined"},
+    {"id": "grant_delivery", "expect": "post-approval issue time and current grant/recipient rechecked at final delivery; revocation wipes data"},
+    {"id": "device_pending", "expect": "visible pending after actual click only, bounded duration, no automatic repeat, no fabricated approval"},
+    {"id": "device_project_list", "expect": "strict response schema, alias and label bounds, no data before grant; project and sessions selection/refresh/turn paging"},
+    {"id": "device_switch_or_loss", "expect": "old locally displayed content cleared on project/client/pair change, denial, disconnect and lease expiry"},
+    {"id": "separate_tier_research", "expect": "no additional Google configuration or account/tier data collected in this task"}
+  ]
+}

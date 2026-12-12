@@ -192,8 +192,9 @@ internal sealed class LanStatusServer
             long received=Environment.TickCount64;var service=_tab5;
             var galleryProfile=rpc?service?.ActiveGalleryHostProfile:null;
             long profileStart=Tab5GalleryHostProfile.Now;
+            Func<bool>? reviewedDelivery=null;
             var reply=service is null?(Status:401,Packet:(byte[]?)null):rpc?
-                await service.RpcAsync(Header("X-AIBot-Device"),Header("X-AIBot-Nonce"),Header("X-AIBot-Proof"),packet,cancellationToken,allowOta:true,transport:"Wi-Fi"):
+                await service.RpcAsync(Header("X-AIBot-Device"),Header("X-AIBot-Nonce"),Header("X-AIBot-Proof"),packet,cancellationToken,allowOta:true,transport:"Wi-Fi",reviewedDelivery:guard=>reviewedDelivery=guard):
                 await service.VoiceAsync(Header("X-AIBot-Device"),Header("X-AIBot-Nonce"),Header("X-AIBot-Proof"),packet,cancellationToken);
             long handled=Environment.TickCount64;
             long profileHandled=Tab5GalleryHostProfile.Now;
@@ -202,7 +203,10 @@ internal sealed class LanStatusServer
                 if(rpc)service?.RecordTcpUpload(ackPolicy,length,received-started,handled-received,Environment.TickCount64-handled,reply.Status);
                 return;
             }
-            await WriteBytesAsync(stream,"200 OK",reply.Packet,cancellationToken,keepAlive:true);
+            if(reviewedDelivery is not null&&!reviewedDelivery()){
+                await WriteResponseAsync(stream,"401 Unauthorized","{}",cancellationToken);return;
+            }
+            await WriteBytesAsync(stream,"200 OK",reply.Packet,cancellationToken,keepAlive:true,reviewedDelivery:reviewedDelivery);
             long profileWritten=Tab5GalleryHostProfile.Now;
             // Socket Write completion only means queued locally. Inspect again
             // after the next peer request, when its previous response was read.
@@ -228,7 +232,7 @@ internal sealed class LanStatusServer
         var payload = Encoding.UTF8.GetBytes(body);
         await WriteBytesAsync(stream, status, payload, cancellationToken, "application/json; charset=utf-8");
     }
-    private static async Task WriteBytesAsync(NetworkStream stream, string status, byte[] payload, CancellationToken cancellationToken, string contentType="application/octet-stream", bool keepAlive=false)
+    private static async Task WriteBytesAsync(NetworkStream stream, string status, byte[] payload, CancellationToken cancellationToken, string contentType="application/octet-stream", bool keepAlive=false, Func<bool>? reviewedDelivery=null)
     {
         var headers = Encoding.ASCII.GetBytes(
             $"HTTP/1.1 {status}\r\nContent-Type: {contentType}\r\n" +
@@ -239,6 +243,7 @@ internal sealed class LanStatusServer
             var response = new byte[headers.Length + payload.Length];
             Buffer.BlockCopy(headers, 0, response, 0, headers.Length);
             Buffer.BlockCopy(payload, 0, response, headers.Length, payload.Length);
+            if(reviewedDelivery is not null&&!reviewedDelivery())throw new IOException("Reviewed reply revoked.");
             await stream.WriteAsync(response, cancellationToken);
         } else {
             await stream.WriteAsync(headers, cancellationToken);

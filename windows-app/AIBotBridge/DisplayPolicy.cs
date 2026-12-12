@@ -9,7 +9,7 @@ internal static class DisplayModes
         status.Codex.CompletionActive&&status.EpochUtc-status.Codex.CompletionAt>=CompletionNoticeSeconds
             ?status with {Codex=status.Codex with {CompletionActive=false}}:status;
     internal static readonly (string Label, string Mode)[] Pages =
-    [("Claude", "claude"), ("Codex", "codex"), ("Claude + Codex 额度", "dual"),
+    [("Claude", "claude"), ("Codex", "codex"), ("Claude + Codex 额度", "dual"), ("Gemini", "antigravity"),
      ("阿里云", "domestic_alibaba"), ("Kimi", "domestic_kimi"), ("MiniMax", "domestic_minimax"),
      ("DeepSeek", "domestic_deepseek"), ("智谱 GLM", "domestic_zhipu"), ("阶跃星辰余额", "domestic_stepfun"), ("千帆模型资源包", "domestic_baidu"), ("小米 MiMo", "domestic_xiaomi"), ("系统监控", "system"), ("音乐播放", "music"),
      ("股票行情", "stocks"), ("天气时钟", "weather"), ("桌宠", "pet")];

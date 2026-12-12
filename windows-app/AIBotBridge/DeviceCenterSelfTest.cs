@@ -37,13 +37,14 @@ internal static class DeviceCenterSelfTest
         foreach(float scale in new[]{1F,1.25F,1.5F,2F})using(var status=new BridgeStatusForm(()=>statusView)){
             status.Scale(new SizeF(scale,scale));Capture(status,directory,$"service-status-{scale:0.00}");status.Size=status.MinimumSize;Capture(status,directory,$"service-status-{scale:0.00}-minimum");
         }
-        foreach(var (key,devices) in new (string,RegisteredDevice[])[]{("empty",[]),("tab5",[tab]),("esp8266",[esp]),("both",[esp,tab]),("disabled",[tab with {Enabled=false}])}) {
+        foreach(var (key,devices) in new (string,RegisteredDevice[])[]{("empty",[]),("tab5",[tab]),("esp8266",[esp]),("both",[esp,tab]),("disabled",[tab with {Enabled=false}]),("disabled-esp",[esp with {Enabled=false}])}) {
             var store=new DeviceRegistryStore(Path.Combine(directory,key+".json"));store.Migrate(null,false,false);foreach(var d in devices)store.Add(d);
             string? target=null,action=null;
             using(var menu=DeviceCenterMenu.Build(store.Snapshot,(id,a)=>{target=id;action=a;},a=>action=a)) {
                 var roots=menu.Items.OfType<ToolStripMenuItem>().ToArray();
                 Check(roots.Length==2+devices.Length+(devices.Any(d=>d.Enabled)?1:0),"Tray menu contains unexpected entries");
                 menu.Items["devices"]!.PerformClick();Check(action=="devices","Device center entry lost");
+                Check(menu.Items["antigravity-session"] is null,"Antigravity-specific session entry leaked into tray");
                 menu.Items["exit"]!.PerformClick();Check(action=="exit","Exit entry lost");
                 var preview=menu.Items["mirror"];
                 var previews=devices.Where(d=>d.Enabled).OrderBy(d=>d.Kind).ToArray();
@@ -86,11 +87,12 @@ internal static class DeviceCenterSelfTest
                 if(devices.Length>1){var list=Descendants(form).OfType<ListBox>().Single();list.SelectedIndex=1;Application.DoEvents();Check(Descendants(form).OfType<Button>().Any(b=>b.Text=="语音设置"),"Switch did not show TAB5 capabilities");Check(!Descendants(form).OfType<Button>().Any(b=>b.Text=="画面预览"),"ESP action leaked into TAB5");}
                 form.Size=form.MinimumSize;Capture(form,directory,$"{key}-{scale:0.00}-minimum");
                 foreach(var card in Descendants(Descendants(form).OfType<TabControl>().Single().SelectedTab!).OfType<DeviceActionButton>())
-                    Check(TextRenderer.MeasureText(card.AccessibleDescription,card.Font,Size.Empty,TextFormatFlags.SingleLine).Width<=card.ClientSize.Width-24,"Device card subtitle truncated at minimum size: "+card.Text);
+                    Check(card.ContentFits,"Device card title/detail clipped at actual minimum size: "+card.Text);
                 form.ShowPage("accounts");Capture(form,directory,$"{key}-{scale:0.00}-accounts");
                 var tabs=Descendants(form).OfType<TabControl>().Single();
                 Check(tabs.SelectedTab?.Name=="accounts","Shared settings did not navigate inside main window");
                 form.Show();Application.DoEvents();
+                Check(!Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().Any(b=>b.Text==UiText.Get("antigravity_quota.title")),"Duplicate standalone Google quota route");
                 foreach(var (label,route) in new[]{("模型账号","authorize"),("天气定位","weather-settings"),("自选股票","stocks-settings"),("额度历史","quota-trend")}) {
                     Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().Single(b=>b.Text==label).PerformClick();Check(action==route,"Shared action route lost: "+label);
                 }
@@ -121,7 +123,19 @@ internal static class DeviceCenterSelfTest
                         "Device cards should not duplicate the update entry");
                     Check(((RegisteredDevice)Descendants(form).OfType<ListBox>().Single().SelectedItem!).Id==d.Id,"Direct device navigation selected wrong target");
                     var cards=Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().OrderBy(b=>b.PointToScreen(Point.Empty).Y).ThenBy(b=>b.PointToScreen(Point.Empty).X).Select(b=>b.Text).ToArray();
-                    Check(cards.SequenceEqual(d.Kind==HardwareKind.Tab5?new[]{"显示设置","语音设置","日历生日","日程待办","电脑控制","屏保图库","常用任务","数据设置","连接设置"}:new[]{"显示设置","外观设置","数据设置","连接设置"}),"Device action order or duplicate entry regressed: "+key+" scale="+scale+" actual="+string.Join(" / ",cards));
+                    Check(cards.SequenceEqual(d.Kind==HardwareKind.Tab5?new[]{"显示设置","数据设置","连接设置","语音设置","日历生日","日程待办","电脑控制","屏保图库","常用任务"}:new[]{"显示设置","数据设置","连接设置","外观设置"}),"Device action order or duplicate entry regressed: "+key+" scale="+scale+" actual="+string.Join(" / ",cards));
+                    var management=(ContextMenuStrip)typeof(DeviceCenterForm).GetField("_manage",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(form)!;
+                    var commands=management.Items.OfType<ToolStripMenuItem>().Where(item=>item.Tag is string).ToArray();
+                    string[] routes=d.Kind==HardwareKind.Tab5?["upgrade-tab5"]:["flash","backup","info","fallback"];
+                    Check(commands.Select(item=>(string)item.Tag!).SequenceEqual(routes),"Management order");
+                    Check(commands[0].Text=="固件升级"&&(d.Kind==HardwareKind.Tab5||commands[1].Text=="只备份设备"),"Management captions");
+                    foreach(var command in commands) {
+                        string route=(string)command.Tag!;
+                        Check(command.Enabled==(d.Enabled && route is not ("info" or "fallback")),"Offline gate: "+route);
+                        if(!command.Enabled)continue;
+                        target=null;action=null;command.PerformClick();
+                        Check(target==d.Id&&action==route,"Management dispatch: "+route);
+                    }
                     var control=Descendants(tabs.SelectedTab!).OfType<Button>().SingleOrDefault(b=>b.Text=="电脑控制");
                     Check((control is not null)==(d.Kind==HardwareKind.Tab5),"Computer control capability leaked or disappeared");
                     if(control is not null) {
@@ -150,7 +164,7 @@ internal static class DeviceCenterSelfTest
             var providers=Descendants(settings).OfType<ComboBox>().Single(c=>c.Name=="voice-provider");
             Check(providers.Items.Count==2&&Descendants(settings).OfType<ComboBox>().Single(c=>c.Name=="voice-inputs") is not null,"Voice settings expose one microphone choice and both supported recognition backends");
         }
-        var names=new DeviceRegistryStore(Path.Combine(directory,"device-names.json"));names.Migrate(null,false,false);names.Add(tab with {Name="M5Stack TAB5"});names.Add(esp with {Name="ESP8266 小屏"});
+        var names=new DeviceRegistryStore(Path.Combine(directory,"device-names.json"));names.Migrate(null,false,false);names.Add(tab with {Name="M5Stack TAB5",Providers=["deepseek","zhipu"],QuotaProviderOverrides=null});names.Add(esp with {Name="ESP8266 小屏"});
         CheckDataSettings(names,directory);
         using(var namesForm=new DeviceCenterForm(names,_=>new(false,"离线","等待设备数据","待连接读取"),(_,_)=>{},(_,_)=>Task.CompletedTask,()=>{},_=>{})){
             Capture(namesForm,directory,"device-names");namesForm.Size=namesForm.MinimumSize;Capture(namesForm,directory,"device-names-minimum");
@@ -246,7 +260,7 @@ internal static class DeviceCenterSelfTest
                 Check(form.ClientRectangle.Contains(form.RectangleToClient(control.RectangleToScreen(control.ClientRectangle))),"Onboarding routes/status/close must remain visible at minimum size");
             var model=form.Controls.Find("add-device-model",true).Single();
             var port=form.Controls.Find("add-device-ports",true).Single();
-            var viewport=Descendants(form).OfType<FlowLayoutPanel>().Single();
+            var viewport=Descendants(form).OfType<FlowLayoutPanel>().Single(p=>p.AutoScroll&&p.Contains(model)&&p.Contains(port));
             foreach(var input in new[]{model,port})
                 Check(viewport.ClientRectangle.Contains(viewport.RectangleToClient(input.RectangleToScreen(input.ClientRectangle))),"USB and model inputs must remain visible at minimum size");
         }
@@ -259,8 +273,12 @@ internal static class DeviceCenterSelfTest
                 form.Show();Application.DoEvents();
                 Check(Descendants(form).OfType<Button>().Where(b=>b.Visible).Select(b=>b.Text)
                     .SequenceEqual(new[]{restart?"验证并添加":"安装 AI-bot","关闭"}),"First install must present one next action per phase");
-                Check(!Descendants(form).Any(c=>c.Visible&&c is ComboBox or LinkLabel or CheckBox),
+                Check(!Descendants(form).Any(c=>c.Visible&&c is ComboBox or LinkLabel),
                     "First-install participants with one detected device should not need port, file or recovery options");
+                var backupOptions=Descendants(form).OfType<CheckBox>().Where(c=>c.Visible).ToArray();
+                bool expectBackup=hardware==HardwareKind.Esp8266&&!restart;
+                Check(backupOptions.Length==(expectBackup?1:0)&&(!expectBackup||backupOptions[0].Name=="esp-backup-before"&&!backupOptions[0].Checked),
+                    "Only ESP connect may offer the optional backup, and it must default off");
                 var viewport=Descendants(form).OfType<FlowLayoutPanel>().Single(p=>p.AutoScroll);
                 Check(!viewport.HorizontalScroll.Visible&&!viewport.VerticalScroll.Visible,
                     "Default first-install instructions and status should fit without scrolling");
@@ -318,13 +336,13 @@ internal static class DeviceCenterSelfTest
         }
         var saved=new DeviceRegistryStore(Path.Combine(directory,"device-names.json")).Snapshot.Devices;
         var updated=saved.Single(d=>d.Id==tab.Id);
-        Check(updated.Name=="新设备名称"&&updated.Providers.SequenceEqual(new[]{"qwen","deepseek"})&&!updated.Sources.Contains("music"),"Localized UI did not persist stable IDs or overwrote latest metadata");
+        Check(updated.Name=="新设备名称"&&updated.Providers.SequenceEqual(tab.Providers)&&updated.QuotaProviderOverrides is {} updatedChoices&&updatedChoices.GetValueOrDefault("qwen")&&updatedChoices.GetValueOrDefault("deepseek")&&!updatedChoices.GetValueOrDefault("zhipu")&&!updated.Sources.Contains("music"),"Localized UI did not persist stable IDs or overwrote latest metadata");
         var other=saved.Single(d=>d.Id==esp.Id);Check(other.Sources.SequenceEqual(esp.Sources)&&other.Providers.SequenceEqual(esp.Providers),"Saving TAB5 modified ESP selections");
         using(var form=new DeviceDataForm(store,tab.Id)) {
             form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new(-30000,-30000);form.Show();Application.DoEvents();
             Descendants(form).OfType<CheckBox>().Single(c=>c.Name=="provider-deepseek").Checked=false;
             Descendants(form).OfType<Button>().Single(b=>b.Name=="cancel-data").PerformClick();
-            Check(store.Snapshot.Devices.Single(d=>d.Id==tab.Id).Providers.SequenceEqual(updated.Providers),"Cancel saved changes");
+            Check(store.Snapshot.Devices.Single(d=>d.Id==tab.Id).QuotaProviderOverrides!.OrderBy(p=>p.Key).SequenceEqual(updated.QuotaProviderOverrides!.OrderBy(p=>p.Key)),"Cancel saved changes");
         }
         store.Update(tab);
         bool clicked=false;
@@ -345,7 +363,7 @@ internal static class DeviceCenterSelfTest
         Check(await Tab5UsbRecovery.FindAsync(oldPair,[changed],(_,_)=>throw new TimeoutException(),CancellationToken.None) is null,"Unresponsive USB device was accepted");
         var starts=new ConcurrentDictionary<string,int>();var stops=new ConcurrentDictionary<string,int>();
         async Task Worker(string name,CancellationToken token){starts.AddOrUpdate(name,1,(_,v)=>v+1);try{await Task.Delay(Timeout.Infinite,token);}finally{stops.AddOrUpdate(name,1,(_,v)=>v+1);}}
-        var tab=DeviceRegistryStore.Create(HardwareKind.Tab5,"TAB5","001122334455") with {Sources=["weather","quotas"],Providers=["zhipu"]};
+        var tab=DeviceRegistryStore.Create(HardwareKind.Tab5,"TAB5","001122334455") with {Sources=["weather","quotas"],Providers=["zhipu"],QuotaProviderOverrides=DeviceRegistryStore.ProviderIds.ToDictionary(id=>id,id=>id=="zhipu")};
         var esp=DeviceRegistryStore.Create(HardwareKind.Esp8266,"ESP8266",null) with {Sources=["stocks"],Providers=[]};
         var empty=new DeviceRegistry(1,true,false,false,[]);var both=empty with{Devices=[esp,tab]};var policy=DisplayModes.Load(BridgeSettings.CreatePublicSelfTestSettings(),"weather");
         var demand=DeviceDataDemand.From(both,policy,"qwen");Check(demand.Sources.SetEquals(["stocks","weather","quotas"])&&demand.Providers.SetEquals(["zhipu"]),"Device demand still coupled to ESP pages");

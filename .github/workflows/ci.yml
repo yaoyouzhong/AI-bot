@@ -138,6 +138,20 @@ jobs:
         run: |
           dotnet run --no-build -c Release --project windows-app/AIBotBridge/AIBotBridge.csproj -- --self-test-public
           python scripts/test_tab5_cloud_cli_capture.py
+      - name: Validate Google quota and ACP fixtures without account access
+        shell: pwsh
+        run: |
+          $bridge = "windows-app/AIBotBridge/AIBotBridge.csproj"
+          foreach ($flag in @("--self-test-antigravity-quota", "--self-test-antigravity-acp", "--self-test-antigravity-transport", "--self-test-antigravity-tab5-session")) {
+            dotnet run --no-build -c Release --project $bridge -- $flag
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          dotnet run --no-build -c Release --project $bridge -- --self-test-antigravity-quota-ui "$env:RUNNER_TEMP/google-quota-ui"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project $bridge -- --self-test-antigravity-acp-ui "$env:RUNNER_TEMP/google-acp-ui"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build -c Release --project $bridge -- --self-test-antigravity-overview-ui "$env:RUNNER_TEMP/google-tab5-overview-ui"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate desktop UI language and native switch
         shell: pwsh
         run: |
@@ -252,6 +266,23 @@ jobs:
         run: python -m pip install platformio==6.1.18
       - name: Build firmware
         run: python -m platformio run -d esp8266
+      - name: Validate ESP8266 Antigravity quota parser and bilingual renderer
+        run: |
+          mkdir -p "$RUNNER_TEMP/esp-antigravity"
+          LIB=esp8266/.pio/libdeps/nodemcuv2
+          g++ -std=c++17 -Wall -Wextra -Werror -I esp8266/include \
+            -I "$LIB/ArduinoJson/src" -I "$LIB/TFT_eSPI" \
+            esp8266/test/native_antigravity_quota.cpp -o "$RUNNER_TEMP/esp-antigravity/test"
+          "$RUNNER_TEMP/esp-antigravity/test" "$RUNNER_TEMP/esp-antigravity"
+          python esp8266/scripts/generate_starlight_pet.py --mirror-output mac-app/Sources/AIBotBridge/Resources/StarlightPet.png --check
+          g++ -std=c++17 -Wall -Wextra -Werror esp8266/test/native_starlight_pet.cpp -o "$RUNNER_TEMP/esp-antigravity/starlight"
+          "$RUNNER_TEMP/esp-antigravity/starlight" "$RUNNER_TEMP/esp-antigravity"
+          g++ -std=c++17 -Wall -Wextra -Werror -I "$LIB/TFT_eSPI" \
+            esp8266/test/native_single_quota_typography.cpp -o "$RUNNER_TEMP/esp-antigravity/typography"
+          "$RUNNER_TEMP/esp-antigravity/typography" "$RUNNER_TEMP/esp-antigravity"
+          g++ -std=c++17 -Wall -Wextra -Werror -I "$LIB/TFT_eSPI" \
+            esp8266/test/native_display_language.cpp -o "$RUNNER_TEMP/esp-antigravity/language-test"
+          "$RUNNER_TEMP/esp-antigravity/language-test" "$RUNNER_TEMP/esp-antigravity"
 
   alignment-check:
     if: always() && github.event_name == 'pull_request'

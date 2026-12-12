@@ -37,6 +37,17 @@ internal sealed class Tab5ScreenPreview
     internal Tab5ScreenPreview(Func<long>? tick=null,Func<long>? epoch=null) {
         _tick=tick??(()=>Environment.TickCount64);_epoch=epoch??(()=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
+    // Borrow a visible preview without renewing or closing its lease. A
+    // one-shot owner can be superseded by the UI at any point.
+    internal (string Token,bool Owned,Frame? Previous) JoinScreenshot(Context context)
+    {
+        lock(_gate)
+        {
+            if(_stream.Length==0||_tick()>_lease)return (Start(context),true,null);
+            if(_context?.Device!=context.Device||_context.Host!=context.Host)throw new InvalidOperationException();
+            return (_stream,false,_frame);
+        }
+    }
     internal string Start(Context? context) {
         lock(_gate) {
             _context=context;_stream=Guid.NewGuid().ToString("N");_lease=_tick()+5000;

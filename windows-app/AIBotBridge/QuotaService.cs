@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using AIBotBridge.MigratedDomestic;
 
 namespace AIBotBridge;
 
@@ -8,9 +9,40 @@ internal sealed class QuotaService
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly object _sync = new();
     private QuotaSnapshot? _snapshot;
-
-    internal QuotaService()
+    private readonly QuotaCollectionGate _collection=new();
+    private readonly Dictionary<string,ProviderConfigurationStatus> _configuration=new(StringComparer.Ordinal);
+    private volatile bool _legacyGoogleUsageAllowed;
+    internal IReadOnlyDictionary<string,ProviderConfigurationStatus> ConfigurationSnapshot { get {lock(_sync){var values=new Dictionary<string,ProviderConfigurationStatus>(_configuration,StringComparer.Ordinal);values["antigravity"]=Antigravity.ConfigurationStatus;return values;}} }
+    internal bool IsSelected(string provider)=>_collection.Contains(provider);
+    internal void SetSelection(IEnumerable<string> providers,bool legacyGoogleUsageAllowed){
+        var selected=providers.ToHashSet(StringComparer.Ordinal);_legacyGoogleUsageAllowed=legacyGoogleUsageAllowed;
+        _collection.Set(selected.Where(id=>id is "claude" or "codex" or "antigravity"));
+        if(!selected.Contains("antigravity"))Antigravity.StopCollection();
+        lock(_sync){if(_snapshot is {} old)_snapshot=new(selected.Contains("claude")?old.Claude:Stale(old.Claude),selected.Contains("codex")?old.Codex:Stale(old.Codex));}
+    }
+    internal void Stop()=>SetSelection([],false);
+    internal async Task<AntigravityQuotaDiagnostic> RefreshGoogleAsync(CancellationToken token,bool force=false)
     {
+        using var lease=_collection.Lease("antigravity",token);
+        if(lease is null)return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.NotSelected);
+        var diagnostic=await Antigravity.RefreshAsync(lease.Token,force,_legacyGoogleUsageAllowed).ConfigureAwait(false);
+        if(lease.IsCancellationRequested&&!token.IsCancellationRequested)return diagnostic with{Outcome=AntigravityQuotaOutcome.Revoked,NormalizedStatus=null,SnapshotState=AntigravityQuotaSnapshotState.NoSnapshot,KnownWindowCount=0};
+        return diagnostic;
+    }
+    internal AntigravityQuota Antigravity { get; }
+
+    internal QuotaService():this(null){}
+    private QuotaService(AntigravityQuota? inMemoryGoogleCollector)
+    {
+        Antigravity=inMemoryGoogleCollector??new();
+        if(inMemoryGoogleCollector is not null){
+            // Same selected lease + actual collector, but no unrelated settings,
+            // profile/cache/history or device mutations and no other providers.
+            SetSelection(["antigravity"],legacyGoogleUsageAllowed:false);
+            return;
+        }
+        bool? legacyGoogle=QuotaProviderSelection.LegacyGoogleChoice(BridgeSettings.Load());
+        SetSelection(DeviceRegistryStore.ProviderIds.Where(id=>id!="antigravity"||legacyGoogle!=false),legacyGoogle==true);
         var cached = SnapshotCache.Load<QuotaSnapshot>("usage-cache.json");
         var legacy = LegacyDisplayCache.Usage();
         cached = new(cached?.Claude ?? legacy?.Claude, cached?.Codex ?? legacy?.Codex);
@@ -18,9 +50,32 @@ internal sealed class QuotaService
             _snapshot = new QuotaSnapshot(Stale(cached.Claude), Stale(cached.Codex));
     }
 
+    internal static QuotaService InMemoryGoogleCollector(AntigravityQuota collector)=>new(collector);
+    internal static async Task DiagnoseGoogleCollectorAsync(bool observeThreePolls,Action<AntigravityQuotaDiagnostic> emit,CancellationToken token)
+    {
+        using var gate=new QuotaDiagnosticLease(new QuotaService(new AntigravityQuota()));
+        int count=observeThreePolls?3:1;
+        for(int i=0;i<count;i++){
+            if(i>0){
+                // Same five-minute cooldown as normal collection; no retries,
+                // early forced refresh, additional account checks or escalation.
+                await Task.Delay(AntigravityQuota.NormalPollIntervalMs+100,token).ConfigureAwait(false);
+            }
+            token.ThrowIfCancellationRequested();
+            var receipt=await gate.Service.RefreshGoogleAsync(token,force:i==0).ConfigureAwait(false);
+            emit(receipt);
+            if(token.IsCancellationRequested)break;
+        }
+    }
+    private sealed class QuotaDiagnosticLease(QuotaService service):IDisposable
+    {
+        internal QuotaService Service {get;}=service;
+        public void Dispose()=>Service.Stop();
+    }
+
     internal QuotaSnapshot? Snapshot
     {
-        get { lock (_sync) return _snapshot; }
+        get { lock (_sync) { var google=Antigravity.Snapshot; return google is null?_snapshot:(_snapshot??new QuotaSnapshot(null,null)) with {Antigravity=google}; } }
     }
 
     internal async Task RunAsync(CancellationToken cancellationToken)
@@ -33,19 +88,26 @@ internal sealed class QuotaService
 
     internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        var claudeTask = FetchClaudeAsync(cancellationToken);
-        var codexTask = FetchCodexAsync(cancellationToken);
-        await Task.WhenAll(claudeTask, codexTask);
-
-        lock (_sync)
-        {
-            var claude = claudeTask.Result ?? Stale(_snapshot?.Claude);
-            var codex = MergeCodex(codexTask.Result, _snapshot?.Codex);
-            if (claude is null && codex is null) return;
-            _snapshot = new QuotaSnapshot(claude, codex);
-            if (claude?.Stale == false || codex?.Stale == false)
-                SnapshotCache.Save("usage-cache.json", _snapshot);
+        using var claudeLease=_collection.Lease("claude",cancellationToken);
+        using var codexLease=_collection.Lease("codex",cancellationToken);
+        var googleTask=RefreshGoogleAsync(cancellationToken);
+        async Task<ProviderQuotaSnapshot?> Collect(string id,CancellationTokenSource? lease,Func<CancellationToken,Task<ProviderQuotaSnapshot?>> fetch){
+            if(lease is null)return null;
+            var configuration=LocalConfigurationStatus(id);
+            lock(_sync)_configuration[id]=configuration;
+            if(!ProviderConfigurationPresentation.IsConfigured(configuration)||lease.IsCancellationRequested)return null;
+            var result=await fetch(lease.Token);
+            if(!lease.IsCancellationRequested)lock(_sync)_configuration[id]=result is null?ProviderConfigurationStatus.ConfiguredUnavailable:ProviderConfigurationStatus.Configured;
+            return lease.IsCancellationRequested?null:result;
         }
+        var claudeTask=Collect("claude",claudeLease,FetchClaudeAsync);var codexTask=Collect("codex",codexLease,FetchCodexAsync);
+        await Task.WhenAll(claudeTask,codexTask);
+        lock(_sync){
+            var claude=claudeLease?.IsCancellationRequested==false?claudeTask.Result??Stale(_snapshot?.Claude):Stale(_snapshot?.Claude);
+            var codex=MergeCodex(codexLease?.IsCancellationRequested==false?codexTask.Result:null,_snapshot?.Codex);
+            if(claude is not null||codex is not null){_snapshot=new(claude,codex);if(claude?.Stale==false||codex?.Stale==false)SnapshotCache.Save("usage-cache.json",_snapshot);}
+        }
+        await googleTask;
     }
 
     internal static ProviderQuotaSnapshot? MergeCodex(ProviderQuotaSnapshot? fresh, ProviderQuotaSnapshot? previous)
@@ -146,7 +208,7 @@ internal sealed class QuotaService
     private static async Task<ProviderQuotaSnapshot?> FetchClaudeAsync(CancellationToken cancellationToken)
     {
         var credential = ReadClaudeCredential();
-        if (credential is null) return null;
+        if (credential is null||cancellationToken.IsCancellationRequested) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
         request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + credential.Value.Token);
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
@@ -158,7 +220,7 @@ internal sealed class QuotaService
             if (!response.IsSuccessStatusCode) return null;
             return ParseClaude(await response.Content.ReadAsStringAsync(cancellationToken), credential.Value.Plan);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         {
             return null;
         }
@@ -167,7 +229,7 @@ internal sealed class QuotaService
     private static async Task<ProviderQuotaSnapshot?> FetchCodexAsync(CancellationToken cancellationToken)
     {
         var credential = ReadCodexCredential();
-        if (credential is null) return null;
+        if (credential is null||cancellationToken.IsCancellationRequested) return null;
         try
         {
             // Bind history to the account actually used for this response, not a later auth-file read.
@@ -179,7 +241,7 @@ internal sealed class QuotaService
             if(result is not null)CodexConnectionHealth.Shared.Observe("usage","ok",DateTimeOffset.UtcNow);
             return result;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         {
             if(!cancellationToken.IsCancellationRequested)CodexConnectionHealth.Shared.Observe("usage",ex is TaskCanceledException?"timeout":ex is HttpRequestException?"network":"unknown",DateTimeOffset.UtcNow);
             return null;
@@ -190,6 +252,7 @@ internal sealed class QuotaService
         Func<string, CancellationToken, Task<string?>> send, string? plan, string? fingerprint,
         QuotaHistory history, CancellationToken cancellationToken, DateTimeOffset? pollStartedAt = null)
     {
+        if(cancellationToken.IsCancellationRequested)return null;
         var local = TimeZoneInfo.ConvertTime(pollStartedAt ?? DateTimeOffset.UtcNow, QuotaHistory.StatisticsZone);
         bool nearMidnight = local is { Hour: 23, Minute: >= 58 } or { Hour: 0, Minute: < 2 };
         string? usage;
@@ -205,17 +268,18 @@ internal sealed class QuotaService
             await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
             usage = await send("usage", cancellationToken);
         }
-        if (usage is null) return null;
+        if (usage is null||cancellationToken.IsCancellationRequested) return null;
         var parsed = ParseCodex(usage, credentialPlan: plan);
         // Persist a successful usage response immediately. Optional credit metadata must
         // never discard it or move its observation time to the end of another request.
         history.Record(parsed, fingerprint);
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var credits = await send("rate-limit-reset-credits", cancellationToken);
             if (credits is not null) parsed = ParseCodex(usage, credits, plan) with { UpdatedAt = parsed.UpdatedAt };
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         {
             // Credits and history are independent optional sources.
         }
@@ -227,6 +291,7 @@ internal sealed class QuotaService
         {
             for (int page=0;page<4;page++)
             {
+                historyBudget.Token.ThrowIfCancellationRequested();
                 var json = await send("rate-limit-reset-credits/history" + (cursor is null ? "" : "?cursor="+Uri.EscapeDataString(cursor)), historyBudget.Token);
                 if (json is null) {historyError="unavailable";break;}
                 var (events,next) = ParseCodexResetHistory(json);
@@ -236,7 +301,7 @@ internal sealed class QuotaService
                 cursor=next;
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         { historyError=ex is JsonException?"invalid_response":ex is TaskCanceledException?"timeout_or_cancelled":"network"; }
         history.ResetHistoryChecked(historyComplete,historyError);
         return parsed;
@@ -273,6 +338,20 @@ internal sealed class QuotaService
         if(!response.IsSuccessStatusCode&&url.EndsWith("/usage",StringComparison.Ordinal))CodexConnectionHealth.Shared.ObserveHttp((int)response.StatusCode,DateTimeOffset.UtcNow);
         return response.IsSuccessStatusCode
             ? await response.Content.ReadAsStringAsync(cancellationToken) : null;
+    }
+
+    // Only normalize existing local credential readiness to a non-secret
+    // presentation status; neither a cached quota nor a new request proves login.
+    internal static MigratedDomestic.ProviderConfigurationStatus LocalConfigurationStatus(string id) {
+        if(id is not ("claude" or "codex"))return MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;
+        try {
+            bool configured=id=="claude"?ReadClaudeCredential() is not null:ReadCodexCredential() is not null;
+            if(configured)return MigratedDomestic.ProviderConfigurationStatus.Configured;
+            string path=Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile),id=="claude"?".claude":".codex",id=="claude"?".credentials.json":"auth.json");
+            // An unreadable/expired file is not evidence that the account is
+            // unconfigured; equally it cannot authorize a quota request.
+            return File.Exists(path)?MigratedDomestic.ProviderConfigurationStatus.Unconfirmed:MigratedDomestic.ProviderConfigurationStatus.NotConfigured;
+        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException){return MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;}
     }
 
     private static (string Token, string? Plan)? ReadClaudeCredential()

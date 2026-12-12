@@ -42,8 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private var preparingPermissions = true
     private let dataStore = MacDataStore(quotaHistory: MacQuotaHistory())
     private lazy var dataService = MacDataService(store: dataStore, demanded: { MacDeviceRegistry.shared.demanded($0) })
-    private lazy var quotaService = MacQuotaService(store: dataStore)
-    private lazy var domesticQuotaService = MacDomesticQuotaService(store: dataStore)
+    private lazy var quotaService = MacQuotaService(store:dataStore,collection:devices.quotaCollection)
+    private lazy var domesticQuotaService = MacDomesticQuotaService(store:dataStore,collection:devices.quotaCollection)
     private var domesticQuotaWindow: MacDomesticQuotaWindow?
     private lazy var musicService = MacMusicService(store: dataStore)
     private let localizedTextResources = MacLocalizedTextResources()
@@ -113,7 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let music = { [dataStore] in dataStore.snapshot().music }
         let tab5 = MacTab5Service(port: port, computer: MacTab5Computer(music: music, musicUpdated: { [dataStore] in dataStore.update(music: $0) }), networkDiagnostics: { [networkDiagnostics] in networkDiagnostics.snapshot() }, music: { [dataStore] in
             let media = dataStore.snapshot(); return (media.music, media.musicTab5Cover ?? media.musicCover)
-        }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared)
+        }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared,
+           antigravityOwner:{ MacDeviceRegistry.shared.antigravityOwner(deviceID:$0) },
+           antigravityCLI:MacAntigravityBrowser.installedCLI)
         self.tab5 = tab5
         tab5.voice.onPermissionRepair = { [weak self] steps in
             DispatchQueue.main.async {
@@ -393,7 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         tab5Window?.busy == true || tab5Window?.toolsBusy == true || tab5?.configurationBusy == true || updatesWindow?.galleryBusy == true
     }
 
-    @objc private func openFlasher() { flashWindow().open() }
+    @objc private func openFlasher() { flashWindow().open(backupOnly:false) }
 
     private func flashWindow() -> MacFirmwareFlashWindow {
         if flasher == nil {
@@ -415,7 +417,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
                 }
                 if self.flashSerialStopped { self.serial?.start(); self.tab5USB?.start(); self.flashSerialStopped = false }
                 self.deviceOperationBusy = false
-            })
+            }, connectionObservation: { [weak self] in self?.serial?.espVerifiedHandshake })
         }
         return flasher!
     }
@@ -483,6 +485,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     private func updateTitle() {
+        // Reflect a collection opt-out immediately in retained desktop data;
+        // do not trigger a new vendor request or remove any authorization.
+        domesticQuotaWindow?.synchronizeCollection()
+        for provider in MacQuotaCollectionPolicy.ids where !devices.quotaCollection.selected(provider) {
+            if provider=="antigravity" { dataStore.markAntigravityQuotaPaused() }
+            else if provider=="codex" || provider=="claude" { dataStore.markLocalQuotaPaused(provider) }
+            else { dataStore.markDomesticQuotaPaused(provider) }
+        }
         let snapshot = reader.capture(extras: dataStore.snapshot())
         tab5?.assets.updatePets([MacPetCache.shared.selection("claude"), MacPetCache.shared.selection("codex")])
         let deviceSnapshot = reader.capture(extras: dataStore.deviceSnapshot())
@@ -554,6 +564,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         case .petGallery: openGallery()
         case .deviceInfo: showDeviceInfo()
         case .flash: openFlasher()
+        case .espBackup: flashWindow().open(backupOnly:true)
         case .reprovisionLAN: reprovisionLan()
         case .pairingToken: setPairingToken()
         case .copyAddress: copyAddress()
@@ -608,9 +619,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }, upgradeTools: { [weak self] in
             guard let self, !self.deviceOperationBusy, !self.tab5ToolsBusy else { throw MacTab5Error.busy }
             self.openTab5(); self.tab5Window?.showUpgradeTools()
-        }, espTools: { [weak self] url, port, automaticDevice in
+        }, espTools: { [weak self] url, port, automaticDevice, backupBefore in
             guard let self, !self.deviceOperationBusy, !self.tab5ToolsBusy else { throw MacTab5Error.busy }
-            try self.flashWindow().installDownloaded(url, port: port, automaticDevice: automaticDevice)
+            try self.flashWindow().installDownloaded(url, port: port, automaticDevice: automaticDevice, backupBefore: backupBefore)
         }, installDesktop: { [weak self] app, version in
             guard let self, !self.deviceOperationBusy, self.applicationShouldTerminate(NSApp) == .terminateNow else {
                 throw MacTab5Error.busy
@@ -990,7 +1001,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         show(UiText.get("app.saved"), UiText.get("app.weather_saved"))
     }
     private func prepareDomesticQuotas() {
-        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service: domesticQuotaService, store: dataStore, refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } }) }
+        if domesticQuotaWindow == nil { domesticQuotaWindow = MacDomesticQuotaWindow(service:domesticQuotaService,store:dataStore,collection:devices.quotaCollection,refreshLocal:{ [weak self] in guard let self else { return }; Task { await self.quotaService.refresh() } }) }
     }
     @objc private func openDomesticQuotas() {
         prepareDomesticQuotas()

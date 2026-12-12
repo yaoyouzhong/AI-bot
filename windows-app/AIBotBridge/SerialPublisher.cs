@@ -18,6 +18,12 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
     private volatile string? _configuredLanHost;
     private volatile int _configuredLanPort;
     private SerialPort? _activePort;
+    private EspFlashUsbHandshake? _flashHandshake;
+    // Read-only receipt for the local flasher. Publication below follows a
+    // successful normal USB pong and registration/identity validation, never
+    // a COM scan, an outgoing heartbeat, or a lease acknowledgement.
+    internal EspFlashUsbHandshake? ObserveFlashHandshake() =>
+        _flashPaused ? null : Volatile.Read(ref _flashHandshake);
     private readonly Action<string>? _writeOverride;
     private readonly EspUsbResourceCache _resourceCache=new();
     private readonly EspUsbDiagnostics _diagnostics=new();
@@ -307,7 +313,10 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
                     ConnectionStatus="已连接 · "+candidate;
                     _deviceHost = deviceHost;
                     _usbFirmwareVersion = firmware;
-                    lock (_portSync) {_resourceCache.Clear();_activePort=port;Volatile.Write(ref _deviceLanguage,language);}
+                    lock (_portSync) {
+                        _resourceCache.Clear();_activePort=port;Volatile.Write(ref _deviceLanguage,language);
+                        Volatile.Write(ref _flashHandshake,connectedDevice is null ? null : new EspFlashUsbHandshake(connectedDevice.Identity,Environment.TickCount64));
+                    }
                     _diagnostics.Connected();
                     LanPairing? sentPairing = null;
                     var nextDeviceProbeAt = DateTime.UtcNow.AddSeconds(deviceHost is null ? 5 : 30);
@@ -362,7 +371,7 @@ internal sealed class SerialPublisher : IUsbFallbackDevice
                 finally
                 {
                     lock (_portSync)
-                        if (ReferenceEquals(_activePort, port)) {_activePort=null;_resourceCache.Clear();Volatile.Write(ref _deviceLanguage,null);}
+                        if (ReferenceEquals(_activePort, port)) {_activePort=null;_resourceCache.Clear();Volatile.Write(ref _deviceLanguage,null);Volatile.Write(ref _flashHandshake,null);}
                     _diagnostics.Disconnected();
                     _portName = null;
                     _deviceHost = null;

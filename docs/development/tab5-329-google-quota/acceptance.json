@@ -1,0 +1,779 @@
+{
+  "schema": 1,
+  "status": "source_and_host_preview_pass_committed_candidate_firmware_pending_native_pending",
+  "mainBaseSha": "f205ffc02219d6159dbc49805b0e0d6b249e7034",
+  "source": {
+    "basis": {
+      "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-source.zip",
+      "sha256": "0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3",
+      "inventorySha256": "50c147899e6b2529288a8c17fa8bd88734a8129322a3e0da0b9e37f18a75986e",
+      "firmwareBuildCommit": "94806d46d81451b42e24813bbb221be94caf10a0",
+      "membersVerified": 1159
+    },
+    "overlay": {
+      "path": "google-quota.patch",
+      "sha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
+      "applyWorkingDirectory": "archive/source",
+      "files": [
+        {
+          "path": "firmware/main/ui.c",
+          "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
+          "afterSha256": "1daaaffe262adaae06db26ffa26f37ea353328ca19a5564c3ebd33880b37304f"
+        },
+        {
+          "path": "firmware/main/ui_dashboard.h",
+          "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
+          "afterSha256": "0d6c80f4419c40a165e46b49f77953b820a8092f5d8a09e95b7d44fa892f3a89"
+        },
+        {
+          "path": "firmware/main/ui_google_quota.h",
+          "beforeSha256": null,
+          "afterSha256": "8ac872daadd3a106ffcf7a82c2e1ac669c7d21b17ac28f5ae0e634b491c44914"
+        },
+        {
+          "path": "firmware/main/ui_prefs.h",
+          "beforeSha256": "e31a1fb79a95f60f8b3a02421d84f5bb283c1ca4bcf66e0aeea214cbb9a7dfc6",
+          "afterSha256": "8ee25b09354aaf6ea56943f2a7cdc79021731af5f2f572bbddf3e4f7bd083b4b"
+        },
+        {
+          "path": "tests/ui-preview/preview.c",
+          "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
+          "afterSha256": "114e3423b683e00d82a4bd70083be1a6a03b8520bb8e244bbd074b94f2253da6"
+        },
+        {
+          "path": "tests/ui-preview/google_quota_test.h",
+          "beforeSha256": null,
+          "afterSha256": "d947ab36fa6d5bb51885ebe734a17f230f15163ff65cf890d45da2c603c7f738"
+        },
+        {
+          "path": "tests/ui-preview/saver_prefs_test.c",
+          "beforeSha256": "bd772027b60fe6ef34baf1905060bcb7eaacfe441fd8276981ffb1315386af39",
+          "afterSha256": "6b9b54f2552882dc70cd9cc976d9515543249261159f99a5d56e0f319cfc5bbf"
+        },
+        {
+          "path": "tests/ui-preview/reading-stubs/nvs.h",
+          "beforeSha256": "79dfad18d7ef0373da939064a96d2c68f1f3b24359acf01e61c14916a1724614",
+          "afterSha256": "5be13737174183c8ccfbc1581af0e5e9c20157244251cf9a007b417a2a54b4f8"
+        },
+        {
+          "path": "firmware/main/gemini_session_state.h",
+          "beforeSha256": null,
+          "afterSha256": "8f0f8b322c2d81326cf255698745724b616ad6f58581f1aa07ddfa48cc7ce3ce"
+        },
+        {
+          "path": "firmware/main/ui_gemini_session.h",
+          "beforeSha256": null,
+          "afterSha256": "057fcb977800451680fb497113fa81844244ac30f5f9c92db80e1240c1460743"
+        },
+        {
+          "path": "tests/ui-preview/gemini_session_test.h",
+          "beforeSha256": null,
+          "afterSha256": "a86cfa5f92a7b487d0a28cb242a1172929500b3c0a80157d9045bff9c838ebe0"
+        },
+        {
+          "path": "tests/ui-preview/workspace_brand_tabs_test.h",
+          "beforeSha256": "e8ebc3dfef8be932759d0e7e6040f68b791834db70d5ff293d6102d501f0ebe0",
+          "afterSha256": "1441dd8e129971b9429fa35d6eb88506096296b705fa29427e76f62694041e7a"
+        },
+        {
+          "path": "firmware/assets/brands/README.md",
+          "beforeSha256": "29c1628033128ea169508a59124e33c81d7190a17a4c52384c4d7d8aa43f0db4",
+          "afterSha256": "186f76c7af145765b4f969c401e4d4bb59e5d2221ee620d83c46cecb9826214e"
+        },
+        {
+          "path": "firmware/assets/brands/providers.json",
+          "beforeSha256": "6f0842d354f2dd037490bea33696352cd30a7954f4dd53aaeffc5a47b7ffb5e5",
+          "afterSha256": "e054a67ba5164b5b37696e44184691fcd37f4a2828be6fde1cd96c66f238e97f"
+        },
+        {
+          "path": "firmware/assets/brands/gemini-source.png",
+          "beforeSha256": null,
+          "afterSha256": "55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a"
+        },
+        {
+          "path": "firmware/assets/brands/gemini.png",
+          "beforeSha256": null,
+          "afterSha256": "091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47"
+        },
+        {
+          "path": "firmware/main/brand_gemini.h",
+          "beforeSha256": null,
+          "afterSha256": "8db3900d1896746c14627e7aa89b51826c8ed1bf4214489437300f049037ba08"
+        },
+        {
+          "path": "scripts/generate-gemini-brand.py",
+          "beforeSha256": null,
+          "afterSha256": "7cf94eb34437fd5545be3bb2860d9c211160c0f78325d2923acd7eec8aade6e2"
+        },
+        {
+          "path": "firmware/CMakeLists.txt",
+          "beforeSha256": "6f1860a27c08e3b128ab4ccdaf90166b7339ae870802bf62b93d15758e29f41a",
+          "afterSha256": "fc8d08640058a15ffc1aa352e33b59cd44b85f92cdee709f069bf5d284e11406"
+        },
+        {
+          "path": "firmware/main/build_revision.h",
+          "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
+          "afterSha256": "a87da3b66c5b5c5edbd9d368fbd289aeeaf20b85a8614c9f5ee66f3e7db61db6"
+        }
+      ]
+    },
+    "geminiMark": {
+      "sourcePage": "https://about.google/products/",
+      "sourceUrl": "https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png",
+      "sourceSha256": "55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a",
+      "normalizedSha256": "091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47",
+      "headerSha256": "8db3900d1896746c14627e7aa89b51826c8ed1bf4214489437300f049037ba08",
+      "generatorSha256": "7cf94eb34437fd5545be3bb2860d9c211160c0f78325d2923acd7eec8aade6e2",
+      "owner": "Google LLC",
+      "rights": "Copyright/trademark retained; service identification only; not relicensed under project MIT. User-authorized candidate integration; vendor permission not independently verified. No endorsement or release authorization.",
+      "generation": "36x36 ARGB8888, 34px optical fit, proportional Lanczos resize only, intact original colors; one descriptor shared by overview, picker and read-only session view."
+    },
+    "target": {
+      "publicVersion": "0.2.330-ui",
+      "internalRevision": "R2",
+      "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
+      "previousCandidateCommit": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
+      "validatedR2FunctionalPatchSha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8"
+    }
+  },
+  "replay": {
+    "status": "passed",
+    "baselineMembers": 1159,
+    "postimagesVerified": 1168,
+    "geminiAssetRegeneration": "previous verified R9 generator and exact mark bytes unchanged"
+  },
+  "firmware": {
+    "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+    "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+    "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
+    "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
+    "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
+    "publishedBaselineBytes": 6794384,
+    "otaSlotBytes": 7208960,
+    "minimumFreeBytes": 65536,
+    "immutableBaselineVersion": "0.2.329-ui",
+    "immutableBaselineRevision": "R3",
+    "status": "pending_unique_build_after_exact_source_commit",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R2",
+    "applicationSha256": null,
+    "elfSha256": null,
+    "applicationBytes": null,
+    "freeBytes": null,
+    "capacityPass": null,
+    "cameraSramPass": null,
+    "galleryStackPass": null,
+    "drawBackendPass": null,
+    "flashSafeElfPass": null,
+    "embeddedAppDescriptorVerified": null,
+    "NulTerminatedRevisionMarkerVerified": null,
+    "firmwareBuildAuthorized": true,
+    "priorR1NotCurrent": true,
+    "buildReceipt": "separate post-commit exact image artifact; no firmware gate result is claimed by this prebuild receipt"
+  },
+  "tests": [
+    {
+      "name": "TAB5_GEMINI_SESSION_ONLY",
+      "status": "passed current default enabled",
+      "entry": "actual LVGL three logo switch and parser",
+      "coverage": "same shared 36x36 mark and selected borders; strict scope and nine fixed states; malformed/extra/duplicate/wrong/missing/unknown fail closed; 6000/6001ms link freshness; explicit disconnected, unknown/status-sharing cue, bilingual; no new remote reads/writes/voice/actions, both Codex/Claude unsent drafts/revisions preserved; workspace_client 0/1 unchanged; in-flight operation blocks switching; exit returns exact old editor",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc",
+      "reusedBecause": "All functional and test postimages byte-identical to R9; identity-only rebuild changes only CMake version and build_revision.h; avoid repeating successful checks."
+    },
+    {
+      "name": "TAB5_WORKSPACE_BRAND_TABS_ONLY",
+      "status": "passed current default enabled",
+      "coverage": "zero/one/two old providers plus read-only Gemini switch; original old client logo identity, availability retention, dense/overflow layout, pointer click/swipe, fixed list position; Gemini-only no automatic selection",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc",
+      "reusedBecause": "All functional and test postimages byte-identical to R9; identity-only rebuild changes only CMake version and build_revision.h; avoid repeating successful checks."
+    },
+    {
+      "name": "TAB5_GOOGLE_OVERVIEW_ONLY",
+      "status": "passed",
+      "entry": "actual LVGL settings checkbox pointer and overview card pointer",
+      "coverage": "Actual R2 source scratch preview passes preferred order Codex, Claude, Gemini then old provider order for auto and exact manual chosen masks; either explicit valid Gemini 5h/weekly percent/count including zero qualifies; both non-null contradictory, disabled, missing, malformed, wrong duration and other groups excluded. Non-PLUS Codex primary and subscription balance-only cannot reserve blank card, PLUS primary valid; Claude wrong explicit duration or unrelated plan/balance excluded, literal zero valid. Manual unknown selection and old persisted IDs, max3/save rollback, detail clicks; independent dual rows, cache, count, source semantics/colors and bilingual names unchanged. Same functional postimages are in R2 overlay; only R2 marker added after host preview.",
+      "validatedFunctionalPatchSha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8"
+    },
+    {
+      "name": "saver-prefs-test (ui_prefs.c with fake NVS)",
+      "status": "passed",
+      "coverage": "every 2048 old mask values validated as before, all seven old migration masks, append bit 11 and mixed mask save/reload, original NVS storage key/u16, max-three/invalid bit rejection, automatic/load/open/set/commit failure behavior",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+      "reusedBecause": "ui_prefs.h, production ui_prefs.c and NVS fixtures are byte-identical to R5; actual R6 checkbox save/rollback rerun via focused preview"
+    },
+    {
+      "name": "TAB5_GOOGLE_QUOTA_ONLY",
+      "status": "passed",
+      "entry": "existing actual firmware LVGL UI via tests/ui-preview/preview.c",
+      "coverage": "12 picker entries with original 11 providers; exclusive remaining percentage OR count, both non-null valid or malformed rejected as unknown, explicit 0/100, independently valid UTC reset, disabled, missing, malformed, duplicate, stale, offline, localized selection/text, legacy host; rerun after shared detail/overview value helper refactor; unaffected by final settings feedback-only typography correction",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876"
+    },
+    {
+      "name": "TAB5_LANGUAGE_ONLY",
+      "status": "passed",
+      "coverage": "206 language switches, existing bindings, preferences and user draft preservation; rerun after overview localization integration; final cap-feedback change covered by focused overview test",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+      "reusedBecause": "Unchanged shared locale resources; new overview-only Qianfan refreshed via focused R8 real language switch assertions, including all 12 picker labels and both renamed three-card renders."
+    },
+    {
+      "name": "TAB5_CLOUD_ACTIVITY_ONLY",
+      "status": "passed",
+      "coverage": "existing Codex cloud status/read-only progress/local priority",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "15a0c345b4c996af2fcfac16af2b03926b3568fbf6f9449be82c8636d710c172"
+    },
+    {
+      "name": "full inherited preview",
+      "status": "baseline_blocked",
+      "detail": "candidate and exact published 329-R3 baseline both abort at same home_term == 秋分 assertion after weather scenarios; not treated as a pass",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "15a0c345b4c996af2fcfac16af2b03926b3568fbf6f9449be82c8636d710c172"
+    },
+    {
+      "name": "generate-gemini-brand.py --check (exact replay)",
+      "status": "passed",
+      "coverage": "pinned official PNG SHA, normalized 36x36 PNG SHA, header exact bytes with verified LZ4 restore, single 2170-byte descriptor payload; no downloads or installs",
+      "reusedPriorUnaffected": true,
+      "priorOverlaySha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc",
+      "reusedBecause": "All functional and test postimages byte-identical to R9; identity-only rebuild changes only CMake version and build_revision.h; avoid repeating successful checks."
+    }
+  ],
+  "visualInspection": {
+    "status": "passed_source_only_host_preview",
+    "resolution": "1280x720",
+    "detail": "Actual R2 selection source preview, no IDF image claimed. Visually inspected preferred order, 5h-only and manual unknown order in bilingual frames. Existing dual window geometry/detail/session checks carry forward.",
+    "screens": [
+      "r2-auto-5h-only-zh",
+      "r2-auto-count-only-zh",
+      "r2-auto-preferred-en",
+      "r2-auto-preferred-zh",
+      "r2-manual-unknown-order-en",
+      "r2-manual-unknown-order-zh"
+    ],
+    "priorR1UnchangedScreensReused": true
+  },
+  "nativeWindows": "pending",
+  "nativeMac": "pending",
+  "physicalTab5": "pending",
+  "realGoogleAccount": "pending",
+  "deploymentAuthorized": false,
+  "publishAuthorized": false,
+  "evidenceRoot": "/workspace/scratch/google-tab5",
+  "artifacts": [
+    {
+      "path": "google-overview-r9-preview.log",
+      "sha256": "b37962af62aba5fc6c2b3c05f3ba86fd30c2d9b7635ccad31a52915286da5880",
+      "bytes": 915
+    },
+    {
+      "path": "google-overview-prefs.log",
+      "sha256": "2f827013bc3836600f90431e0c81c6f6dab664fa847f343f14f4f10e8b135a0b",
+      "bytes": 737
+    },
+    {
+      "path": "google-quota-preview-r5.log",
+      "sha256": "09f0c9b4683bf1da819ea418ed092a7f4f8ddd367f35932f5fe1c2390bb41eb4",
+      "bytes": 358
+    },
+    {
+      "path": "r5-language.log",
+      "sha256": "79476207cd8958e5a96772df5f7d703179f72a724afad1458f16e1585e41538c",
+      "bytes": 1109
+    },
+    {
+      "path": "final-cloud.log",
+      "sha256": "db0012ad3fe7a264caaddbeb4fa66a0a2cfcc79161a76e0aa28080382a7f3370",
+      "bytes": 307
+    },
+    {
+      "path": "full-regression.log",
+      "sha256": "ba5cb81b644ae2abff21a4f2ad45b125035cd4561f5148029ba6a2a0033a92a2",
+      "bytes": 4665
+    },
+    {
+      "path": "baseline-full-regression.log",
+      "sha256": "e43f587f6992e3a5c07ad65eedd601d4d056f212832778466141738d42515aa8",
+      "bytes": 4671
+    },
+    {
+      "path": "firmware-330-r1-final.log",
+      "sha256": "975a3e70c71c58cbf8aa26a86f5be83091a90cc4d362b8edf6b067fceedcd667",
+      "bytes": 19539
+    },
+    {
+      "path": "replay-330-r1.json",
+      "sha256": "d01e23516575b26358e25412b2eb8437cd83464ed4b7faea5165430ba4957d77",
+      "bytes": 257
+    },
+    {
+      "path": "330-r1-retained/display-flash-safe.json",
+      "sha256": "d3a617f5a866e7f6c73f0e2343c2cda8944f9de9205a99b2f6fd510c801d1cb1",
+      "bytes": 2711
+    },
+    {
+      "path": "r9-rendered/google-overview-cached-en.png",
+      "sha256": "758f01877925c85aaeacfa00f23132cbafc9da8dd0c9bc786447b47782d09a16",
+      "bytes": 70303
+    },
+    {
+      "path": "r9-rendered/google-overview-count-zh.png",
+      "sha256": "1bfd6fb1fbebae376e4b9a8ea60c29a07400118e9ec3d196d2ea5c58d2b09380",
+      "bytes": 62882
+    },
+    {
+      "path": "r9-rendered/google-overview-en.png",
+      "sha256": "17ae7da7ea9e7639dfa4605181a1e0a96320939adb8b72c99bedf7715d4ca0e3",
+      "bytes": 71147
+    },
+    {
+      "path": "r9-rendered/google-overview-picker-en.png",
+      "sha256": "f71a256d59a205394325708a95abea2ae64369410912698f7b5622be97e850b3",
+      "bytes": 78538
+    },
+    {
+      "path": "r9-rendered/google-overview-picker-zh.png",
+      "sha256": "20d3b5997c2c7226dd76b8282f9d4ab5e4f43306e2a7f0c182f3a2c7adf3bf32",
+      "bytes": 86398
+    },
+    {
+      "path": "r9-rendered/google-overview-unknown-en.png",
+      "sha256": "14630c241063a1742e8dc7c6cb0ac85ae9ea34b3d17122ac9505990ea2fd499c",
+      "bytes": 67250
+    },
+    {
+      "path": "r9-rendered/google-overview-zero-en.png",
+      "sha256": "3077e44d1ca91fb4b71384da95762f2fd72277c2b386d34a05a561457419c0f8",
+      "bytes": 69236
+    },
+    {
+      "path": "r9-rendered/google-overview-zh.png",
+      "sha256": "8bc92d2da8cad39e06e9fae3b308cd09d28b023b754d2f5fdb6c247e3d00f11e",
+      "bytes": 65801
+    },
+    {
+      "path": "rendered/google-quota-en.png",
+      "sha256": "fdfc3a53f19da943c0e731b17d75d4fe871f1c00cf65a6fb10c495e93c1282c2",
+      "bytes": 60845
+    },
+    {
+      "path": "rendered/google-quota-legacy-zh.png",
+      "sha256": "687566c192b7fd3d6a75a438e75261a71ca8bf4c07e7abea0ac89b75bcbed84c",
+      "bytes": 52209
+    },
+    {
+      "path": "rendered/google-quota-stale-en.png",
+      "sha256": "242fd2bf411b390379bcd5651a51eaf5e93d504ef222c64545ff17108d498350",
+      "bytes": 61911
+    },
+    {
+      "path": "rendered/google-quota-unavailable-en.png",
+      "sha256": "7853feefd3cd493002d1acb7a303adac8dfa43e57e056c088855022fce778526",
+      "bytes": 49392
+    },
+    {
+      "path": "rendered/google-quota-unavailable-zh.png",
+      "sha256": "fbe6095d67d2cb8c6ccc972aba37aea6ca7293180ea3ef60563aa41f6ca27179",
+      "bytes": 52141
+    },
+    {
+      "path": "rendered/google-quota-zh.png",
+      "sha256": "ca11249cff005557a3284b5805b0bcac416c35136d507e0dff3737cf5bc354c1",
+      "bytes": 60037
+    },
+    {
+      "path": "gemini-session-r9-preview.log",
+      "sha256": "37a453f79ac86f950b37068312e8c4b0a5c306a819f0ac587205e0916f9ba000",
+      "bytes": 555
+    },
+    {
+      "path": "workspace-brand-r9-preview.log",
+      "sha256": "e1a7fea53233c22c329ab6fc55593d32cc8b9d187a6dce8ebc707d2152a4f1d0",
+      "bytes": 377
+    },
+    {
+      "path": "r9-rendered/google-overview-cached-zh.png",
+      "sha256": "27905dcde7ed55b2a10b37ae1f50c1f0b8a1c4783cefc144e6a63833052f4094",
+      "bytes": 66943
+    },
+    {
+      "path": "r9-rendered/overview-renamed-providers-zh.png",
+      "sha256": "3264b33baf6559ed3e804c9771ecaca90d4366af54fbac3db5c8d694977ae2cf",
+      "bytes": 55776
+    },
+    {
+      "path": "r9-rendered/overview-renamed-providers-en.png",
+      "sha256": "a1326d4ca785483246bb0d8dff4dad96998ec37dd40a5d6db2295733bb700194",
+      "bytes": 59731
+    },
+    {
+      "path": "gemini-mark-r9-replay.log",
+      "sha256": "584c5e10b08809993067a492ad8f47b194428f5d2774185857d936ca646c63b6",
+      "bytes": 257
+    },
+    {
+      "path": "r9-rendered/google-overview-large-count-en.png",
+      "sha256": "376e174e82ac5c6e2fc071d07f35934f0dd91bbe9d74952fb7354e7f0446046d",
+      "bytes": 69917
+    },
+    {
+      "path": "r9-rendered/google-overview-mixed-zh.png",
+      "sha256": "59b0ecb1f8862eee26bbef426d48f6141c46a9b4d23f033c56c5edec7741601e",
+      "bytes": 64179
+    },
+    {
+      "path": "r9-session-rendered/gemini-session-connected-en.png",
+      "sha256": "8f775a296d94ac35db4103ac18fecbae9c3170aba0eb62477ae36a5bc3404acc",
+      "bytes": 66504
+    },
+    {
+      "path": "r9-session-rendered/gemini-session-connected-zh.png",
+      "sha256": "bff3513f9b6448b53a8a5abafb48237e1f798f322b42d276b240fab2011f8642",
+      "bytes": 74624
+    },
+    {
+      "path": "r9-session-rendered/gemini-session-disconnected-en.png",
+      "sha256": "5f0aa32ca5be0f4b06257b40abb3b006198e5a76c90ccd8fd53865e7ca2e84d6",
+      "bytes": 67295
+    },
+    {
+      "path": "r9-session-rendered/gemini-session-stale-en.png",
+      "sha256": "6cd38efa3adf9039755d919515c3f09b6a66e3909037ec10c3d04285e76dc35f",
+      "bytes": 76099
+    },
+    {
+      "path": "r9-session-rendered/gemini-session-three-switches-codex-zh.png",
+      "sha256": "028af31edee773d3e1f270d4e080b658dada7ace416b38c91d37d09d5be62303",
+      "bytes": 52555
+    },
+    {
+      "path": "r9-session-rendered/gemini-session-unknown-zh.png",
+      "sha256": "ccf57b89ea7bb21432911232b618daccff8e686d5804e90a01d38d640c289e09",
+      "bytes": 89070
+    },
+    {
+      "path": "r9-brand-rendered/provider-tabs-empty.png",
+      "sha256": "4b9b40d87a5d6609dae390459597286e0e06ad3de5e0a63e6fe84b36bef26f4b",
+      "bytes": 37042
+    },
+    {
+      "path": "r9-brand-rendered/provider-tabs-four.png",
+      "sha256": "3e5a2accb5640514528e73a44516da246b97a82171abb3b1ef398eb8221834f6",
+      "bytes": 46951
+    },
+    {
+      "path": "r9-brand-rendered/provider-tabs-one.png",
+      "sha256": "e0b1923ff2f50e8b55d8508983c440a515d14490eff45d47d07a5c6033b3218d",
+      "bytes": 49248
+    },
+    {
+      "path": "r9-brand-rendered/provider-tabs-overflow-end.png",
+      "sha256": "306e52d98ee7ddb9e972002bee7ba4869957e9e2da202c75805778ab70c3b6dc",
+      "bytes": 45126
+    },
+    {
+      "path": "r9-brand-rendered/provider-tabs-overflow.png",
+      "sha256": "8be11b1627a1adea52331c7abeec47c2e1214df4c1cd1edec42f47ad583ebe02",
+      "bytes": 46921
+    },
+    {
+      "path": "r9-brand-rendered/provider-tabs-three.png",
+      "sha256": "d889813945d23f1c1f3b0bbeefaf4e0be595dafd4d0bb2f4475b81153c7dfb9a",
+      "bytes": 47894
+    },
+    {
+      "path": "r9-brand-rendered/provider-tabs-two-unread.png",
+      "sha256": "90363295d60365882b9cd5c34a355f2bb447b81f224e8ad6a68c2a258f31c472",
+      "bytes": 50073
+    },
+    {
+      "path": "firmware-330-r1-identity.json",
+      "sha256": "e7ccdf0e45bd3b506d2ebf6da21a040837a8c01b2012e607d7a4f7808a05350d",
+      "bytes": 558
+    },
+    {
+      "path": "firmware-330-r1-image-info.log",
+      "sha256": "13f6c70720308d8b1ab3942210c6e047a14142a412564c09930d93360d1c1a9b",
+      "bytes": 761
+    },
+    {
+      "path": "replay-330-r2.json",
+      "sha256": "a761b09239e0c3eafd05efee8ae60ad525be377fa378d32c7555343276fe953f",
+      "bytes": 257
+    },
+    {
+      "path": "330-r2-proposed/proposed-r2-home-priority.patch",
+      "sha256": "43778f0190c261bebf3b0c27681d47b36765b33caf695ac1d5fe58a0b90ed2c8",
+      "bytes": 16198
+    },
+    {
+      "path": "330-r2-proposed/proposed-r2-receipt.json",
+      "sha256": "3ef57d359b6baddd022e2b6334dcf79813a5bde559544df9874f6d3fa2205b02",
+      "bytes": 3970
+    },
+    {
+      "path": "330-r2-proposed/focused-preview.log",
+      "sha256": "c44eba2c737b40fccddd1540fb2f9c1e1d2680cac528d37ab22c3f73813e5404",
+      "bytes": 1201
+    },
+    {
+      "path": "330-r2-proposed/host-preview-build.log",
+      "sha256": "8f98ed4bc0c86a5438db164a98de449bacfa186a3eca4ff0e8e945e5d1018873",
+      "bytes": 4899
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-5h-only-zh.png",
+      "sha256": "a9cb5fe1be5891a0a37811c2b0d585d915b78cf0cf3a8ff1292ef70c2e16ac09",
+      "bytes": 65726
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-count-only-zh.png",
+      "sha256": "4236937049300c49cbd93734ca4ef149d411ed162f1ffb655878e9b7ee51aac5",
+      "bytes": 65999
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-preferred-en.png",
+      "sha256": "5cd2d14e475d83908cff123ba5f7ba328ad6d6420a2e0b50bf42a01be448c29a",
+      "bytes": 72857
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-auto-preferred-zh.png",
+      "sha256": "180a7cc392a797f9452ea1bf5218e13559584d611551ee4644c7785ddf86845a",
+      "bytes": 67057
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-manual-unknown-order-en.png",
+      "sha256": "3af68044875019cb0d2b3a8c249b783273bff7a9fd5299c6660c035a1619ae0c",
+      "bytes": 63648
+    },
+    {
+      "path": "330-r2-proposed/rendered/r2-manual-unknown-order-zh.png",
+      "sha256": "81d345dcf9eaf777d4d212fb0ba2578aa7e0e7354fc6361b1c4eac426ae97b77",
+      "bytes": 60377
+    }
+  ],
+  "integrationCorrection": "Maintainer authorized single R2 build after source commit/push. This committed record is PREBUILD only: R1 binary retained and unchanged; R2 application SHA, OTA/SRAM/gate results, version identity only recorded later by separate artifact bound to exact committed SHA.",
+  "incrementalBaseSha": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
+  "scope": "0.2.330-ui R2 candidate: actual overview manual and auto ordering Codex, Claude, Gemini then original old provider order. Auto displayability gate uses actual card metrics; either valid Gemini 5h or weekly percent/count qualifies. Manual exact chosen mask and unknown preserved. Only the two prevalidated source/test files and R2 embedded marker differ from R1; SOURCE/host preview approved, unique actual IDF image build pending committed SHA.",
+  "priorR4Evidence": {
+    "sourceCommit": "cfe1e05b12b2d404b9bc6d0e337025e5a3cf313b",
+    "overlaySha256": "30b1f714de192e816b023abbc4e9473880e28e2e5d385d7e060262fce5319f42",
+    "applicationSha256": "097b039a4cb784acaf8b31782c7843d789cdae78872ff98eef387895a3b0c7cc",
+    "applicationBytes": 6799952,
+    "receiptPath": "docs/development/tab5-329-google-quota/acceptance.json"
+  },
+  "priorR5Evidence": {
+    "sourceCommit": "3ef73063b96ca97e68d6f321044acf3357121e2b",
+    "overlaySha256": "d847e8aebcfaae861a69fcc43256b12597fb7ad053ba06b605cd680632934876",
+    "receiptSha256": "e5f30dfb40987c8b139b80acb0e3576e5eeff116d63e8472c50807b970279510",
+    "applicationSha256": "fd19ee0f48399fb5e79e11a2eec44d59f12a4ce17f19e027adb1bba0101bc8a4",
+    "applicationBytes": 6801600,
+    "receiptPath": "docs/development/tab5-329-google-quota/acceptance.json",
+    "retainedLocalApp": "r5-retained/aibot_tab5.bin"
+  },
+  "priorR6Evidence": {
+    "sourceCommit": "f1e91b00ca89ae82e43e2de5c5d43551a7ad79ea",
+    "overlaySha256": "ef37dea529132f1f074128eea51e98b68f23b385e8308d85c19f564121ee06a7",
+    "receiptSha256": "fbae904612b52b1a2b6849b5b168aec143da28a92b7679eded7e62549ec308cb",
+    "applicationSha256": "029d1c83c8c284bc9597ca266cd94badae2681c646806240b1d34240811eb5b0",
+    "applicationBytes": 6801616,
+    "receiptPath": "docs/development/tab5-329-google-quota/acceptance.json",
+    "retainedLocalApp": "r6-retained/aibot_tab5.bin"
+  },
+  "priorR7LabelOnlyEvidence": {
+    "overlaySha256": "bb4da8fba13426004b5e3a94741797dffa50d23c1d7f7f232050fc8e8966da2f",
+    "receiptSha256": "cc5162aa1f7b9e1b30c6100bec196db3a9589e040c1ae6b3a99b382015f01d87",
+    "applicationSha256": "3d3ac42c891f57e185f65aea18054e2dbf764540feff616caed10fbf868dd27e",
+    "applicationBytes": 6801600,
+    "labelOnlyCandidateRetained": true
+  },
+  "sessionExtension": {
+    "defaultEnabled": true,
+    "currentVisibleTabs": "Codex / Claude / Gemini logo-only switches when old providers available; Gemini remains manually selected, not auto; with no old provider, Gemini entry remains available",
+    "activation": "Default in current candidate; optional explicit TAB5_GEMINI_SESSION_ENABLED=0 compile-out. User authorized mark integration for this candidate; formal Google permission unverified. Source/normalized/descriptor exact in replayed source. No release authorization.",
+    "scope": "Optional paired data.antigravitySession exact scope owned_cli_acp and fixed connection state; no session list/content/remote RPC; connected means handshake, not model execution; stale >6000ms, missing or malformed => unknown; existing workspace_client 0/1 only. Existing App/IDE sessions unsupported.",
+    "status": "passed actual default-enabled offline LVGL and firmware gates; native/live pending",
+    "officialMark": {
+      "sourcePage": "https://about.google/products/",
+      "sourceUrl": "https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png",
+      "sourceSha256": "55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a",
+      "normalizedSha256": "091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47",
+      "headerSha256": "8db3900d1896746c14627e7aa89b51826c8ed1bf4214489437300f049037ba08",
+      "generatorSha256": "7cf94eb34437fd5545be3bb2860d9c211160c0f78325d2923acd7eec8aade6e2",
+      "owner": "Google LLC",
+      "rights": "Copyright/trademark retained; service identification only; not relicensed under project MIT. User-authorized candidate integration; vendor permission not independently verified. No endorsement or release authorization.",
+      "generation": "36x36 ARGB8888, 34px optical fit, proportional Lanczos resize only, intact original colors; one descriptor shared by overview, picker and read-only session view."
+    }
+  },
+  "priorR7GatedEvidence": {
+    "sourceCommit": "31ff0426f36d517dfeea613f128bdf5b41a16d13",
+    "overlaySha256": "356cb1b44e87054fb5f37e8cece9ff57ba655a33f3151090d002d69ec6244074",
+    "receiptSha256": "afc7f81d1911510c1eb659df2b0752aa7820a0697f1a012f85c97c54b2a46239",
+    "applicationSha256": "7328629ce1bde0581ef4cb37c5f740c13a6204c9c3dce10cbf0b1874ae1670b2",
+    "applicationBytes": 6801600,
+    "retainedLocalApp": "r7-gated-retained/aibot_tab5.bin"
+  },
+  "priorR8Evidence": {
+    "sourceCommit": "adf8ba2bfd386d12aae3299a778feee68dd37a66",
+    "overlaySha256": "0e58e3f5b208c9db375aa549faa27549bf731decbf5de9ffd96207829127e650",
+    "receiptSha256": "f48dae770ee3a7464f101b5daa13953147592839e2a730b4d4754948ed599e51",
+    "applicationSha256": "e53dede3b1553e46ac6f573a4141ff1efdf5dfed59b4fd5e711867ca8ec425b9",
+    "applicationBytes": 6801616,
+    "retainedLocalApp": "r8-retained/aibot_tab5.bin"
+  },
+  "priorR7PrivateLocalEvidence": {
+    "status": "private actual three-logo LVGL review and private combined firmware gates passed; NOT public build acceptance",
+    "applicationBytes": 6815488,
+    "otaFreeBytes": 393472,
+    "applicationSha256": "bdd421701f63617bdf51fff52912602314e23db87bb72268fc68d73faa49ad8e",
+    "assetFreePatchSha256": "193f4f9b0a398eb3e83a3ba695d3445b9768570333d88ea300a5d7f27bfa0d45",
+    "privateReceiptSha256": "32878fd02fc1561084606a0d7e8b1c288ccd92c0004bb2039e4eab66fa841872",
+    "includedPrivateAssetBytes": false,
+    "privateArtifactsIncluded": false
+  },
+  "priorR9Evidence": {
+    "sourceCommit": "a0ea7686e4571e70d070af8a7942e73d0b5c28a7",
+    "overlaySha256": "160fc9eae7de69207d115c21d007a4d61432e7203138b9b36a69f706f1777bfc",
+    "receiptSha256": "8d4b4742f1b327ea17601387e4bc505edccc28627cf316a71f103671844c76f7",
+    "applicationSha256": "7e2f53e82b342d76cb0086473232c14d78e18d0549392b029d160e0cf8f14553",
+    "applicationBytes": 6817712,
+    "retainedLocalApp": "r9-retained/aibot_tab5.bin",
+    "embeddedVersion": "0.2.329-ui",
+    "internalRevision": "R3",
+    "notCurrentHandoff": true
+  },
+  "prior330R1Evidence": {
+    "sourceCommit": "4b11a8c109d4a1f5ed3e3958d857f2d42126057d",
+    "overlaySha256": "ed808cd2e9d3fd57ec5394913d663b3d682451152560cb8df838c6ca3b21021f",
+    "receiptSha256": "b9d05cbfddc29133215236035b58f857019959e088cf35cc73b1fd1a32b4c136",
+    "applicationSha256": "d5f071c8078b77512efdc0c914d805f818bc71812c02e73e3a00b2956bfef19b",
+    "applicationBytes": 6817712,
+    "retainedLocalApp": "330-r1-retained/aibot_tab5.bin",
+    "firmware": {
+      "status": "passed",
+      "buildKind": "ESP-IDF Linux cross-build of identical R9 functional source under new 0.2.330-ui R1 identity, actual rebuild; local validation candidate, not release/install",
+      "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+      "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+      "configurationSha256": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
+      "partitionsSha256": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
+      "dependencyLockSha256": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba",
+      "applicationSha256": "d5f071c8078b77512efdc0c914d805f818bc71812c02e73e3a00b2956bfef19b",
+      "elfSha256": "d624bb2f6f6654f8eb518b4a7ef7177631c7daa5baf0591f3e3eb301d5df0e43",
+      "publishedBaselineBytes": 6794384,
+      "applicationBytes": 6817712,
+      "deltaBytes": 23328,
+      "otaSlotBytes": 7208960,
+      "freeBytes": 391248,
+      "minimumFreeBytes": 65536,
+      "capacityPass": true,
+      "cameraSramLow": "0x4ff2b050",
+      "cameraSramHigh": "0x4ff59710",
+      "cameraSramPass": true,
+      "galleryStackPass": true,
+      "drawBackendPass": true,
+      "flashSafeElfPass": true,
+      "deltaFromR4Bytes": 17760,
+      "cameraSramHighSpareToLimitBytes": 32,
+      "deltaFromR5Bytes": 16112,
+      "deltaFromR6Bytes": 16096,
+      "deltaFromR7LabelOnlyBytes": 16112,
+      "deltaFromR7GatedBytes": 16112,
+      "deltaFromR8Bytes": 16096,
+      "publicVersion": "0.2.330-ui",
+      "internalRevision": "R1",
+      "immutableBaselineVersion": "0.2.329-ui",
+      "immutableBaselineRevision": "R3",
+      "deltaFromR9Bytes": 0,
+      "embeddedAppDescriptorVerified": true,
+      "NulTerminatedRevisionMarkerVerified": true,
+      "revisionMarkerOffset": 696736,
+      "embeddedElfSha256Verified": true,
+      "esptoolImageChecksumAndValidationHashPass": true
+    },
+    "notCurrentCandidate": true,
+    "identityTest": {
+      "name": "330-R1 actual embedded app identity and image",
+      "status": "passed",
+      "coverage": "esptool ESP32-P4 image checksum/hash valid; app descriptor magic/version/project; exactly one NUL-terminated R1 revision marker, no R3; embedded ELF SHA verified against actual ELF; exact new app SHA size and OTA gates"
+    }
+  },
+  "phase1R3SourcePreparation": {
+    "status": "source_stage_pass_native_firmware_and_device_pending",
+    "baseCommit": "d71c2876d48cc20ac9acef09e12ea3efd8399c39",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R3",
+    "overlaySha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
+    "overlayManifestSha256": "d343d9066e969ec5e023c71d7d2c5669b997f26a574207b002428be8ca530f31",
+    "verifiedPostimages": 1174,
+    "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
+    "testedSource": "actual bilingual LVGL isolated synthetic, read-only turn paging and revocation, unaffected old workspace regression",
+    "ringIncluded": false,
+    "nativeFirmwareBuild": "pending",
+    "deviceAcceptance": "pending",
+    "notPublished": true
+  },
+  "phase1R4SourcePreparation": {
+    "status": "source_stage_pass_firmware_and_device_pending",
+    "baseCommit": "b2f3499ea673a8f39b971d16d9ea0d8c94919723",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R4",
+    "overlaySha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e",
+    "overlayManifestSha256": "1b87170d429b9b400d7f0ffb34be236d8d98f59a4942363980e201f9edce8fb1",
+    "verifiedPostimages": 1174,
+    "materializedInventorySha256": "a16a2f52ed68292bf459ceb231c1980a6cfc7b85a47679180c6874deff52cb19",
+    "homeReceiptSha256": "085ae3663b7c396f46f49076642858df839431943416b0fc0c1f29402c665e73",
+    "actualLVGLScenarios": 17,
+    "ringIncluded": true,
+    "nativeFirmwareBuild": "pending",
+    "deviceAcceptance": "pending",
+    "notPublished": true
+  },
+  "phase1R5SourcePreparation": {
+    "status": "source_and_targeted_render_pass_build_device_pending",
+    "baseCommit": "3002865a6ea9d40f85df3c7c1401fa921bdd629e",
+    "publicVersion": "0.2.330-ui",
+    "internalRevision": "R5",
+    "overlaySha256": "a0e7a634a3b863b771f1a34f57402acf96302938107185299b5ddf9c18e34d0d",
+    "overlayManifestSha256": "58a971508f61d47dab9bb5581d0f165c963ddbed2b4ad303ac98b2ba65432ee2",
+    "materializedInventorySha256": "dee7a2b7ef74cb459d8a17722f921737ea8f67f02400d77364d57ec592e2a707",
+    "verifiedPostimages": 1174,
+    "noSessionBilingual": "暂无会话 / No sessions",
+    "sourceChange": "Presentation copy only; existing no-session/authorization/reading behavior and geometry retained; marker R5",
+    "actualHostEntrypoints": [
+      "TAB5_GEMINI_SESSION_VIEW_OK",
+      "GEMINI_PHASE1_V2_UI_OK"
+    ],
+    "nativeFirmwareBuild": "pending",
+    "deviceAcceptance": "pending",
+    "notPublished": true
+  },
+  "phase1ProjectReadSourceFollowup": {
+    "baseCommit": "0ac21be71ee6592e561dd984414783d92ce8d174",
+    "status": "source_only_host_preview_and_replay_pass; physical_and_native_pending",
+    "overlaySha256": "06af8e80bbfd5c2a8d17a3b6427beec106f93b602d03f4a95a66c08be83e298e",
+    "resultSourceInventorySha256": "2cf5b6634f59e09c2b329120ebc57d4fda57a1d7f99e8e9c915ca74fd88e398f",
+    "completeSourceFiles": 1073,
+    "fullReplay": {
+      "status": "passed",
+      "baselineSha256": "0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3",
+      "overlaySha256": "06af8e80bbfd5c2a8d17a3b6427beec106f93b602d03f4a95a66c08be83e298e",
+      "baselineMembers": 1159,
+      "verifiedPostimages": 1174
+    },
+    "sameHomeDashboardSha256": "8027c25f8e61fa5561f8de721613c06c9cd673751addb712191ace70a3da8016",
+    "sameRevisionSha256": "a53d074eba0e4dd9d88e3d8f61a7b978fe13cf497e591407b947e0c15de4283b",
+    "validation": {
+      "host": "pass; native LVGL 18 zh/en frames each and unchanged three-logo/draft regression",
+      "protocol": "pass; C core, strict authorization and stale/denied routes",
+      "targetSyntax": "pass; pinned SDK production remote.c and ui.c only"
+    },
+    "productFirmwareBuild": false,
+    "newVersion": false,
+    "deviceAccess": false,
+    "sourceCommitToBeBoundByFinalReceipt": true
+  }
+}

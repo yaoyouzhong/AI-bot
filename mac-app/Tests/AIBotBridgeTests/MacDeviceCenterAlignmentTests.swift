@@ -41,6 +41,8 @@ final class MacDeviceCenterAlignmentTests: XCTestCase {
         let menu = MacDeviceCenterMenu.build(devices: devices, deviceAction: { _, _ in }, common: { _ in })
         XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "|" : $0.title },
                        ["设备中心", "设备预览", "|", "小屏", "TAB5", "|", "退出"])
+        XCTAssertFalse(menu.items.contains { $0.identifier?.rawValue == "antigravity-session" },
+                       "Dedicated Antigravity session entry must be absent")
         try withCenter { center, actions in
             let content = try XCTUnwrap(center.window?.contentView)
             let permission = try XCTUnwrap(descendants(content).compactMap { $0 as? MacBridgeActionCard }

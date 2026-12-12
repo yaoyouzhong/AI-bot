@@ -177,3 +177,23 @@ Native publication opens or resumes the product's closeout PR from a registered 
 New candidate source commits must contain the metadata-only tag workflow. GitHub reads tag workflows from the tagged commit, so promotion refuses to create a new tag on historical source that would trigger the old rebuild flow. Existing correctly sourced tags remain verifiable; historical releases are not republished during rollout.
 
 Keep the current user-approved video order and overall structure. Update only affected pages or shots, or add necessary content without reordering existing sections. Video synchronization does not authorize a major redesign or complete remake without a separate explicit user instruction.
+
+### Optional canonical five-package product
+
+For the regular `release_pipeline.py promote-set PLAN` workflow only, opt in
+with plan `schemaVersion: 2` and `publicAssetProfile: "canonical-five-v1"`.
+Older tooling rejects this schema. Keep the three exact source commits and
+all ordinary acceptance files. Do not use deferred checks or fast mode.
+The dry run reports the product identity, manifestId and seven managed assets
+(Windows installer, Mac ZIP, both TAB5 ZIPs, ESP flash ZIP, its .sha256 and
+SHA256SUMS.txt). GitHub-generated source archives are outside assets[].
+Legacy schema 1 plans retain their original behavior.
+
+Before execution, place reviewed `updater-compatibility.json` beside the plan.
+Bind the exact dry-run `identity` and `manifestId`, and record `result: "passed"`
+only with concrete evidence strings for `windowsBridgeFirst`, `macBridgeFirst`,
+`windowsCurrent` and `macCurrent`. Verify the old updater discovers the new
+bridge, then verify both firmware updates with the new bridge. Older clients
+may only recognize full ESP bundles or require a component tag for flash ZIPs.
+Document the bridge-first route in both languages. Stop on any unresolved route.
+Do not add legacy or internal ZIPs to a compact release.

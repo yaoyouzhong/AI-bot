@@ -130,6 +130,7 @@ final class SerialBridge {
         return (snapshot.port, snapshot.handshake?.deviceId, snapshot.handshake?.firmware)
     }
     var deviceHost: String? { connectionState.snapshot().host }
+    var espVerifiedHandshake: MacESPVerifiedHandshake? { connectionState.verifiedHandshake() }
 
     func start() {
         lock.lock()
@@ -337,7 +338,7 @@ final class SerialBridge {
 
     static let displayModes: Set<String> = [
         "auto", "dual", "weather", "stocks", "quotas", "domestic", "system", "music", "pet", "screensaver",
-        "claude", "codex", "activity", "domestic_alibaba", "domestic_kimi", "domestic_minimax", "domestic_deepseek", "domestic_zhipu", "domestic_stepfun", "domestic_baidu", "domestic_xiaomi"
+        "claude", "codex", "activity", "antigravity", "domestic_alibaba", "domestic_kimi", "domestic_minimax", "domestic_deepseek", "domestic_zhipu", "domestic_stepfun", "domestic_baidu", "domestic_xiaomi"
     ]
 
     static func isCandidateDeviceName(_ name: String) -> Bool {
@@ -349,9 +350,15 @@ final class SerialBridge {
     static func statusFrame(_ snapshot: MacStatusSnapshot) -> Data? {
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
         guard let encoded = try? encoder.encode(snapshot),
-              let raw = try? JSONSerialization.jsonObject(with:encoded) as? [String:Any],
-              let payload = try? JSONSerialization.data(withJSONObject:["version":1,"type":"status","data":MacESPStatus.project(raw)],options:[.sortedKeys]) else { return nil }
-        return line(payload)
+              let raw = try? JSONSerialization.jsonObject(with:encoded) as? [String:Any] else { return nil }
+        func projectedLine(extraCompact:Bool) -> Data? {
+            guard let payload = try? JSONSerialization.data(withJSONObject:["version":1,"type":"status","data":MacESPStatus.project(raw,extraCompact:extraCompact)],options:[.sortedKeys]) else { return nil }
+            return line(payload)
+        }
+        if let normal = projectedLine(extraCompact:false) { return normal }
+        // Keep the existing 6144-byte cap, even after adding subscription
+        // groups. Retry only with omitted non-rendered metadata.
+        return snapshot.quotas?.antigravity == nil ? nil : projectedLine(extraCompact:true)
     }
 
     private static func candidatePorts() -> [String] {
@@ -543,13 +550,22 @@ final class MacSerialConnectionState {
     private let lock = NSLock()
     private var port: String?, host: String?
     private var handshake: SerialHandshake?
+    private var verifiedAt: TimeInterval?
     private var detail = "等待扫描"
     func snapshot() -> (port: String?, host: String?, detail: String, handshake: SerialHandshake?) {
         lock.lock(); defer { lock.unlock() }
         return (port, host, detail, handshake)
     }
+    /// Called only by the existing validated-pong path or disconnect path.
     func setConnection(port: String?, host: String?, handshake: SerialHandshake? = nil) {
-        lock.lock(); defer { lock.unlock() }; self.port = port; self.host = host; self.handshake = handshake
+        lock.lock(); defer { lock.unlock() }
+        self.port = port; self.host = host; self.handshake = handshake
+        verifiedAt = port != nil && handshake != nil ? ProcessInfo.processInfo.systemUptime : nil
+    }
+    func verifiedHandshake() -> MacESPVerifiedHandshake? {
+        lock.lock(); defer { lock.unlock() }
+        guard let port, let id = handshake?.deviceId, let verifiedAt else { return nil }
+        return .init(port: port, deviceId: id, verifiedAt: verifiedAt)
     }
     func setHost(_ host: String?) { lock.lock(); defer { lock.unlock() }; self.host = host }
     func setDetail(_ detail: String) { lock.lock(); defer { lock.unlock() }; self.detail = detail }

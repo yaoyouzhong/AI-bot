@@ -1,5 +1,12 @@
 import AppKit
 
+private final class MacBadgeBlackReferenceView: NSView {
+    override var isFlipped: Bool { true }
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.setFill(); bounds.fill()
+    }
+}
+
 @MainActor enum MacDeviceLanguageUiValidation {
     static func run(_ output: URL) throws {
         _=NSApplication.shared;NSApp.setActivationPolicy(.prohibited)
@@ -29,6 +36,72 @@ import AppKit
             snapshot.displayPolicy = .init(selectedMode:mode,cycleEnabled:false,intervalSeconds:15,pages:[mode]);view.capture={ snapshot };view.deviceLanguage={ "en" }
             try MacTab5UIValidation.render(view,to:output.appendingPathComponent("en-mirror-"+mode+".png"))
         }
+        // Render the real device mirror for both languages and normal, stale, zero, unknown and
+        // count/disabled/error observations. Synthetic values; no CLI or account access.
+        let groups:[AntigravityQuotaGroup] = [
+            .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:94.679,remainingCount:nil,resetAt:now.addingTimeInterval(3600),disabled:false),.init(durationSeconds:604800,remainingPercent:98.67,remainingCount:nil,resetAt:now.addingTimeInterval(86400),disabled:false)]),
+            .init(id:"claude_gpt",name:"Claude and GPT Models",windows:[.init(durationSeconds:18000,remainingPercent:nil,remainingCount:17,resetAt:nil,disabled:false),.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:true)]),
+            .init(id:"gemini_argon",name:"Gemini Argon",windows:[.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:nil)])
+        ]
+        guard MacDisplayPolicy.modes.contains("antigravity"), SerialBridge.displayModes.contains("antigravity"),
+              let petURL=MacAppResources.bundle.url(forResource:"StarlightPet",withExtension:"png"),
+              let petData=try? Data(contentsOf:petURL),let pet=NSBitmapImageRep(data:petData),pet.pixelsWide==112,pet.pixelsHigh==112 else { throw DeviceAdminError.invalidResponse }
+        let observations:[(String,AntigravityQuotaSnapshot?)]=[
+            ("fresh",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:groups)),
+            // Match Windows AntigravityMirrorUiSelfTest's first 240px tile.
+            ("paired",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
+                .init(id:"gemini",name:"Gemini Models",windows:[
+                    .init(durationSeconds:18000,remainingPercent:94.679,remainingCount:nil,resetAt:now.addingTimeInterval(7200),disabled:false),
+                    .init(durationSeconds:604800,remainingPercent:98.67,remainingCount:nil,resetAt:now.addingTimeInterval(259200),disabled:false)])])),
+            ("cached",.init(source:"agy_usage",status:"unavailable",updatedAt:now,stale:true,groups:groups)),
+            ("zero",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
+                .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:0,remainingCount:nil,resetAt:now.addingTimeInterval(3600),disabled:false)])])),
+            ("count-disabled",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
+                .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:nil,remainingCount:17,resetAt:now.addingTimeInterval(3600),disabled:false),.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:true)])])),
+            ("no-cli",.init(source:"agy_usage",status:"not_installed",updatedAt:nil,stale:true,groups:[])),
+            ("unavailable",.init(source:"agy_usage",status:"unavailable",updatedAt:nil,stale:true,groups:[])),
+            ("unknown",nil)
+        ]
+        // Same native rendering and color-management path: compare against a
+        // pure black reference at the exact pixel coordinates, not approximate
+        // numeric black after PNG's display-profile dithering.
+        let blackURL=output.appendingPathComponent("badge-black-reference.png")
+        let blackView=MacBadgeBlackReferenceView(frame:NSRect(x:0,y:0,width:240,height:240))
+        try MacTab5UIValidation.render(blackView,to:blackURL)
+        guard let black=NSBitmapImageRep(data:try Data(contentsOf:blackURL)) else { throw DeviceAdminError.invalidResponse }
+        for language in ["en","zh-CN"] { for (name,quota) in observations {
+            let view=MacMirrorView(frame:NSRect(x:0,y:0,width:240,height:240))
+            let snapshot=MacStatusSnapshot(version:1,time:"00:00:00",epochUtc:1796774400,utcOffsetSeconds:0,capturedAt:now,codex:.init(state:"idle",ageSeconds:nil),claude:.init(state:"idle",ageSeconds:nil),musicPlaying:nil,weather:nil,stocks:nil,systemMetrics:nil,quotas:.init(claude:nil,codex:nil,antigravity:quota),music:nil,displayPolicy:.init(selectedMode:"antigravity",cycleEnabled:false,intervalSeconds:15,pages:["antigravity"]))
+            view.capture={snapshot};view.deviceLanguage={language}
+            let imageURL=output.appendingPathComponent("\(language)-mirror-antigravity-\(name).png")
+            try MacTab5UIValidation.render(view,to:imageURL)
+            // Check the entire former badge area of the actual AppKit rendering, at any scale.
+            guard let decoded=NSBitmapImageRep(data:try Data(contentsOf:imageURL)),
+                  decoded.pixelsWide>=240,decoded.pixelsHigh>=240,
+                  decoded.pixelsWide==black.pixelsWide,decoded.pixelsHigh==black.pixelsHigh else { throw DeviceAdminError.invalidResponse }
+            let sx=Double(decoded.pixelsWide)/240,sy=Double(decoded.pixelsHigh)/240
+            let limit=language=="en" ? 136:110
+            // Verify the entire empty badge, the mascot clearance and all
+            // eight blank rows separating the panels on the real mirror.
+            for (left,right,top,bottom) in [(60,limit,28,49),(20,220,166,172),(20,220,193,201)] {
+                for y in Int(Double(top)*sy)..<Int(Double(bottom)*sy) {
+                    for x in Int(Double(left)*sx)..<Int(Double(right)*sx) {
+                        guard let pixel=decoded.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
+                              let expected=black.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
+                              pixel.redComponent==expected.redComponent,pixel.greenComponent==expected.greenComponent,
+                              pixel.blueComponent==expected.blueComponent,pixel.alphaComponent==expected.alphaComponent else {
+                            throw DeviceAdminError.invalidResponse
+                        }
+                    }
+                }
+            }
+            for y in [110,189,218] {
+                let x = Int(120*sx), row = Int(Double(y)*sy)
+                guard let pixel = decoded.colorAt(x:x,y:row)?.usingColorSpace(.sRGB),
+                      let background = black.colorAt(x:x,y:row)?.usingColorSpace(.sRGB),
+                      pixel != background else { throw DeviceAdminError.invalidResponse }
+            }
+        } }
         print("DEVICE_LANGUAGE_NATIVE_UI_OK isolated; outer language preserves device selection; one write; zero controls; native mirror renders")
     }
 }

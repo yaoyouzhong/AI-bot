@@ -182,14 +182,14 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         overview.add(row)
         overview.addCards([
             cardKeys("desktop.display_settings", "desktop.adjust_brightness_and_sound", id: "tab5-display", #selector(editDisplay)),
+            commonCardKeys("desktop.data_settings", "desktop.choose_data_sources", id: "tab5-data", .tab5Data),
+            cardKeys("desktop.connection_settings", "desktop.wi_fi_and_usb", id: "tab5-connect", #selector(showConnection)),
             cardKeys("desktop.voice_settings", "desktop.configure_voice_and_microphone", id: "tab5-voice", #selector(openVoice)),
             cardKeys("desktop.calendar_and_birthdays", "desktop.configure_calendar_and_reminders", id: "birthday-settings", #selector(openBirthdays)),
             cardKeys("desktop.events_and_reminders", "desktop.manage_events_and_reminders", id: "agenda", #selector(openAgenda)),
             cardKeys("desktop.computer_control", "desktop.favorite_apps_and_folders", id: "computer-control", #selector(openFeatures)),
             cardKeys("desktop.screensaver_gallery", "desktop.browse_paintings_and_calligraphy", id: "gallery-browser", #selector(openGalleryBrowser)),
-            cardKeys("desktop.pinned_tasks", "desktop.prioritize_pinned_tasks", id: "task-pins", #selector(openPins)),
-            commonCardKeys("desktop.data_settings", "desktop.choose_data_sources", id: "tab5-data", .tab5Data),
-            cardKeys("desktop.connection_settings", "desktop.wi_fi_and_usb", id: "tab5-connect", #selector(showConnection))
+            cardKeys("desktop.pinned_tasks", "desktop.prioritize_pinned_tasks", id: "task-pins", #selector(openPins))
         ])
         overview.add(noteKey("devices.display_confirmation_hint"))
     }
@@ -199,9 +199,9 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         smallScreenState.font = .systemFont(ofSize: 12); smallScreenState.textColor = .secondaryLabelColor; smallScreen.add(smallScreenState)
         smallScreen.addCards([
             commonCardKeys("desktop.display_settings", "desktop.choose_rotation_pages_order_and_interval", id: "esp8266-cycle", .cycle),
-            commonCardKeys("desktop.appearance", "desktop.weather_companion_and_character_animations", id: "esp8266-appearance", .appearance),
             commonCardKeys("desktop.data_settings", "desktop.choose_data_sources", id: "esp8266-data", .espData),
-            commonCardKeys("desktop.connection_settings", "desktop.usb_wi_fi_fallback_and_pairing_token", id: "esp8266-connect", .espConnection)
+            commonCardKeys("desktop.connection_settings", "desktop.usb_wi_fi_fallback_and_pairing_token", id: "esp8266-connect", .espConnection),
+            commonCardKeys("desktop.appearance", "desktop.weather_companion_and_character_animations", id: "esp8266-appearance", .appearance)
         ])
     }
 
@@ -403,9 +403,10 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
             let item = NSMenuItem(title:title,action:action,keyEquivalent:""); item.target = self; item.isEnabled = allowed && !busy && canBegin(); menu.addItem(item)
         }
         add(UiText.get("desktop.rename"),#selector(renameDevice)); add(enabled ? UiText.get("desktop.disable_device"):UiText.get("desktop.enable_device"),#selector(toggleDevice))
+        menu.addItem(.separator())
+        add(UiText.get("tab5.connection.upgrade"),kind == "tab5" ? #selector(tab5Upgrade) : #selector(deviceUpgrade),allowed:enabled)
         if kind == "esp8266" {
-            menu.addItem(.separator())
-            add(UiText.get("desktop.install_firmware_manually"),#selector(deviceUpgrade),allowed:enabled)
+            add(UiText.get("flash.backup"),#selector(deviceBackup),allowed:enabled)
             for (title,action) in [(UiText.get("desktop.device_information"),#selector(deviceInformation)),(UiText.get("desktop.connection_diagnostics"),#selector(deviceDiagnostics))] { add(title,action,allowed:enabled && smallScreenOnline()) }
         }
         menu.addItem(.separator()); add(UiText.get("desktop.remove_device"),#selector(removeDevice)); return menu
@@ -427,7 +428,12 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
     }
     @objc private func deviceInformation() { bridgeAction(.deviceInfo) }
     @objc private func deviceDiagnostics() { bridgeAction(.espFallback) }
-    @objc private func deviceUpgrade() { bridgeAction(.flash) }
+    private func canManage(_ kind:String) -> Bool {
+        selectedDevice == (kind == "tab5" ? 0 : 1) && (registry == nil || registry?.device(kind)?.enabled == true) && !busy && canBegin()
+    }
+    @objc private func tab5Upgrade() { if canManage("tab5") { showUpgradeTools() } }
+    @objc private func deviceUpgrade() { if canManage("esp8266") { bridgeAction(.flash) } }
+    @objc private func deviceBackup() { if canManage("esp8266") { bridgeAction(.espBackup) } }
     @objc private func removeDevice() {
         guard let registry else { return }; let kind = selectedDevice == 0 ? "tab5":"esp8266"
         let alert = NSAlert(); alert.messageText = UiText.get("desktop.remove_this_device_from_the_list"); alert.informativeText = UiText.get("devices.remove_hint"); alert.addButton(withTitle:UiText.get("desktop.remove")); alert.addButton(withTitle:UiText.get("common.cancel"))
@@ -533,6 +539,12 @@ final class MacTab5SettingsForm: NSObject {
         let editor = MacBridgeSettingsForm(UiText.get("desktop.tab5_display_settings"), subtitle: UiText.get("desktop.these_are_the_device_settings_saving_waits_for_device_confirmation"), height: 700, confirm: UiText.get("desktop.save_to_tab5"))
         self.editor = editor; editor.fitInitialPageHeight = true
         let page = editor.page; page.stack.spacing = 10
+        // Overview providers are device-local, not part of this eight-page
+        // remote settings transaction. Explain the actual TAB5 selector
+        // and its two host-side quota prerequisites without inventing a control.
+        let overviewHint = MacBridgeSettingsStyle.noteKey("antigravity_quota.tab5_overview_hint")
+        overviewHint.identifier = NSUserInterfaceItemIdentifier("antigravity-tab5-overview-hint")
+        page.add(overviewHint)
         page.section(UiText.get("desktop.display_and_sound"))
         let media = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.brightness_10_100")), brightness], [MacBridgeSettingsStyle.label(UiText.get("desktop.volume_0_100")), volume]])
         media.rowSpacing = 8; media.columnSpacing = 16; page.add(media)

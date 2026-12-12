@@ -94,6 +94,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private var readCompletion: ((Result<Data, Error>) -> Void)?
     private var reading: CBCharacteristic?
     private var writeCompletion: ((Result<Void, Error>) -> Void)?
+    private var writeValidity: (() -> Bool)?
     private var writing: CBCharacteristic?
     private var packets: [Data] = []
     private var packetIndex = 0
@@ -171,7 +172,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         if peer != nil { disconnections += 1 }
         recovery = MacTab5BLERecovery()
         statusDiagnostic = nil; suspendedRPC = nil
-        readCompletion = nil; writeCompletion = nil; reading = nil; writing = nil; packets = []; awaitingWrite = false
+        readCompletion = nil; writeCompletion = nil; writeValidity = nil; reading = nil; writing = nil; packets = []; awaitingWrite = false
         writeSchedule = nil; writeCapabilities = MacTab5BLEWriteSchedule.Capabilities()
         writeYieldScheduled = false
         busy = false; nonce = nil; authenticatedDevice = nil; packedStatus = false; deltaStatus = false; statusDelta.reset(); characteristics = [:]; completed = [:]
@@ -512,11 +513,11 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         else if let data = characteristic.value { service.bleDiagnostics.read(data.count); callback(.success(data)) }
         else { callback(.failure(MacTab5Error.invalidPacket)) }
     }
-    private func write(_ values: [Data], to characteristic: CBCharacteristic, completion: @escaping (Result<Void, Error>) -> Void) {
+    private func write(_ values: [Data], to characteristic: CBCharacteristic, valid: (() -> Bool)? = nil, completion: @escaping (Result<Void, Error>) -> Void) {
         service.bleDiagnostics.stage(.writing)
         guard characteristic.properties.contains(.write), !values.isEmpty else { completion(.failure(MacTab5Error.unsupported)); return }
         let generation = admission.generation
-        packets = values; packetIndex = 0; writing = characteristic; awaitingWrite = false
+        packets = values; packetIndex = 0; writing = characteristic; awaitingWrite = false; writeValidity = valid
         let mailbox = characteristic.uuid == MacTab5BLEWire.rpc && values[0].first == 2 && values[0].count > 9
         let bulk = mailbox && MacTab5Mailbox.u16(values[0], 7) > 12288
         writeSchedule = MacTab5BLEWriteSchedule(count: values.count, mailbox: mailbox, bulk: bulk,
@@ -532,6 +533,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private func writeNext() {
         guard let peer, let characteristic = writing, !awaitingWrite, !probingVoice, !writeYieldScheduled else { return }
         guard admission.accepts(admission.generation, pair: service.currentPairing) else { reset("配对已改变，取消旧传输"); return }
+        guard writeValidity?() != false else { finishWrite(.failure(MacTab5Error.unavailable)); return }
         // Only probe at an acknowledged boundary, without advancing the mailbox
         // cursor or executing its request. A full voice exchange could exceed the
         // device's five-second partial-status limit; it stays after the full frame.
@@ -559,6 +561,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         service.bleDiagnostics.stage(.writing)
         var submitted = 0
         while packetIndex < packets.count {
+            guard writeValidity?() != false else { finishWrite(.failure(MacTab5Error.unavailable)); return }
             // CoreBluetooth's native backpressure replaces WinRT submission
             // completion. Each negotiated window ends with an ATT cursor barrier.
             let fast = writeSchedule?.requiresResponse(at: packetIndex) == false
@@ -587,7 +590,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         finishWrite(.success(()))
     }
     private func finishWrite(_ result: Result<Void, Error>) {
-        let callback = writeCompletion; writing = nil; writeCompletion = nil; packets = []; writeSchedule = nil
+        let callback = writeCompletion; writing = nil; writeCompletion = nil; writeValidity = nil; packets = []; writeSchedule = nil
         callback?(result)
     }
     func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
@@ -622,7 +625,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         // Only the separate voice mailbox can run here.
         suspendedRPC = SuspendedRPC(characteristic: characteristic, packets: packets, index: packetIndex,
                                    schedule: schedule, deadline: deadline, completion: completion)
-        writing = nil; packets = []; writeSchedule = nil; writeCompletion = nil
+        writing = nil; packets = []; writeSchedule = nil; writeCompletion = nil; writeValidity = nil
         service.bleDiagnostics.suspendRPC()
         pump(endpoint, pair: pair)
         return true
@@ -636,16 +639,24 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
             // Keep image bytes out of periodic status even when the dedicated
             // resource turn is deferred for voice. A single idle image chunk
             // also bounds the work ahead of a newly arriving start request.
-            let clear = try (resources ? service.resourceFrame(maximum: 1) : service.frame(includeResources: false))
+            let publication: MacTab5Service.StatusFrame? = resources ? nil : try service.statusFrame(includeResources:false)
+            let clear: Data
+            if let publication { clear = publication.data } else { clear = try service.resourceFrame(maximum:1) }
+            let valid: (() -> Bool)?
+            if let publication, publication.carriesAntigravitySession {
+                valid = { [service = self.service] in service.isCurrentStatusFrame(publication,pair:pair) }
+            } else { valid = nil }
+            guard valid?() != false else { throw MacTab5Error.unavailable }
             let diagnostic = service.bleDiagnostics.begin(resources ? .resource : .status)
             statusDiagnostic = diagnostic
             let root = try MacTab5Protocol.object(clear)
             guard let sequence = MacTab5Protocol.integer(root["sequence"]) else { throw MacTab5Error.invalidPacket }
             let wire = resources ? clear : try statusDelta.wire(clear, packed: packedStatus, supported: deltaStatus)
             let packet = try MacTab5Protocol.encrypt(wire, key: pair.key, challenge: nonce), generation = admission.generation
-            write(try MacTab5BLEWire.fragments(packet, maximum: writeMaximum(peer), lengthPrefix: true), to: input) { [weak self] result in
+            guard valid?() != false else { throw MacTab5Error.unavailable }
+            write(try MacTab5BLEWire.fragments(packet, maximum: writeMaximum(peer), lengthPrefix: true), to: input, valid:valid) { [weak self] result in
                 guard let self else { return }
-                do { try result.get(); self.confirmFrame(pair, nonce: nonce, sequence: sequence, generation: generation, attempts: 0, resources: resources, full: clear, diagnostic: diagnostic) }
+                do { try result.get(); self.confirmFrame(pair, nonce: nonce, sequence: sequence, generation: generation, attempts: 0, resources: resources, full: clear, diagnostic: diagnostic, valid:valid) }
                 catch MacTab5Error.timeout { self.recoverStatus(diagnostic, message: "蓝牙状态写入超时，等待重连") }
                 catch { self.reset("蓝牙发送未确认，等待重连") }
             }
@@ -668,17 +679,19 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         }
         return true
     }
-    private func confirmFrame(_ pair: MacTab5Pairing, nonce: String, sequence: Int64, generation: UInt64, attempts: Int, resources: Bool, full: Data, diagnostic: UInt64) {
+    private func confirmFrame(_ pair: MacTab5Pairing, nonce: String, sequence: Int64, generation: UInt64, attempts: Int, resources: Bool, full: Data, diagnostic: UInt64, valid:(() -> Bool)?) {
         guard self.nonce == nonce, authenticatedDevice == pair.deviceId, enabled, admission.ready,
               statusDiagnostic == diagnostic, admission.accepts(generation, pair: service.currentPairing) else { return }
+        guard valid?() != false else { reset("会话共享状态已改变，取消旧传输"); return }
         guard let info = characteristics[MacTab5BLEWire.info] else { reset("蓝牙服务已断开"); return }
         read(info, recoverable: .statusACK) { [weak self] result in
             guard let self else { return }
             do {
                 let (_, ack, root) = try MacTab5BLEWire.authenticate(result.get(), pair: pair, nonce: nonce)
+                guard valid?() != false else { self.reset("会话共享状态已改变，取消旧传输"); return }
                 if ack != sequence {
                     guard attempts < 15 else { throw MacTab5Error.unconfirmed }
-                    self.queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.confirmFrame(pair, nonce: nonce, sequence: sequence, generation: generation, attempts: attempts + 1, resources: resources, full: full, diagnostic: diagnostic) }; return
+                    self.queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.confirmFrame(pair, nonce: nonce, sequence: sequence, generation: generation, attempts: attempts + 1, resources: resources, full: full, diagnostic: diagnostic,valid:valid) }; return
                 }
                 self.service.observeBLEInfo(root, nonce: nonce, statusConfirmed: true)
                 self.packedStatus = MacTab5BLEStatus.supports(root, pair: pair, nonce: nonce)

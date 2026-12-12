@@ -312,6 +312,26 @@ TAB5 .279 完整源码保留各组件、字体、词库及服务标识的原始�
 依赖修改及 SDK 补丁另附许可记录；未将第三方内容重新许可为项目 MIT。
 
 
+## TAB5 Gemini service identifier (unreleased candidate)
+
+Gemini is a trademark of Google LLC. The official Gemini product icon is from
+[Google's product index](https://about.google/products/) ([original PNG](https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png),
+300×300 RGBA, SHA-256 `55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a`).
+It is resized proportionately to a centered 36×36 transparent canvas and encoded
+for LVGL, without redrawing, recoloring, or stretching. The maintainer directed
+this limited compatibility-identification use in the TAB5 model picker, overview
+card, and read-only session switch. The mark and image remain the property of
+Google LLC, outside AI-bot's MIT license; no affiliation, endorsement, or
+independently verified Google approval is claimed. See Google's
+[product icon guidance](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons)
+and [product compatibility guidance](https://partnermarketinghub.withgoogle.com/brands/google/use-cases/product-co-branding/).
+Source and generated material hashes are recorded in `licenses/materials.json`
+and the TAB5 overlay manifest. No installation or release of this candidate
+has been authorized in this development task.
+
+Gemini 标识及原图权利归 Google LLC。仅用于 TAB5 服务识别，保持原色、比例、
+形状，缩放适配既有 36×36 图标，不纳入本项目 MIT，未声称官方批准或背书。
+
 ## MMKV Core (macOS microphone settings interoperability)
 
 The macOS bridge links Tencent/MMKV Core 2.4.3 from upstream commit

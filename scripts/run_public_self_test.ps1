@@ -44,7 +44,9 @@ public static class AIBotHiddenTestProcess {
                 IntPtr handle=output.SafeFileHandle.DangerousGetHandle();
                 if(!SetHandleInformation(handle,1,1))throw new Win32Exception(Marshal.GetLastWin32Error());
                 var startup=new StartupInfo {Size=Marshal.SizeOf(typeof(StartupInfo)),Desktop=name,
-                    Flags=0x101,Show=0,Output=handle,Error=handle};
+                    // The desktop is isolated and never switched to input. SW_HIDE
+                    // suppresses the first native window and prevents real keyboard focus.
+                    Flags=0x101,Show=1,Output=handle,Error=handle};
                 var command=new StringBuilder("\""+dotnet+"\" \""+dll+"\" --self-test-public");
                 if(!CreateProcessW(dotnet,command,IntPtr.Zero,IntPtr.Zero,true,0x08000000,IntPtr.Zero,
                     Environment.CurrentDirectory,ref startup,out process))

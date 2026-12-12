@@ -8,6 +8,32 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if(args.Length>0&&args[0]=="--device-screenshot"){Environment.ExitCode=DeviceScreenshot.Export(args);return;}
+        if(args is ["--self-test-device-screenshot-client",var fixtureId,var fixtureDevice,var fixturePath]&&Guid.TryParseExact(fixtureId,"N",out _)){
+            AppPaths.BeginPublicSelfTest();
+            Environment.ExitCode=DeviceScreenshot.Export(["--device-screenshot",fixtureDevice,fixturePath],"fixture-"+fixtureId);return;
+        }
+        if(args is ["--self-test-device-screenshot",var captureDirectory]){
+            AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();
+            DeviceScreenshotSelfTest.RunAsync(captureDirectory).GetAwaiter().GetResult();return;
+        }
+        // Explicit real account diagnostic, never part of public synthetic tests.
+        if(args.Length>0&&args[0]=="--diagnose-antigravity-quota-real"){
+            if(args is ["--diagnose-antigravity-quota-real","--confirm-local-read-only"])AntigravityQuotaDiagnosticCommand.Run(observeThreePolls:false);
+            else if(args is ["--diagnose-antigravity-quota-real","--confirm-local-read-only","--observe-three-polls"])AntigravityQuotaDiagnosticCommand.Run(observeThreePolls:true);
+            else {Console.WriteLine(AntigravityQuotaDiagnostic.Json(AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.GuardRejected)));Environment.ExitCode=2;}
+            return;
+        }
+        if(args is ["--self-test-antigravity-quota-diagnostics"]){AppPaths.BeginPublicSelfTest();AntigravityQuotaDiagnosticsSelfTest.RunAsync().GetAwaiter().GetResult();return;}
+        if(args is ["--self-test-quota-provider-selection"]){AppPaths.BeginPublicSelfTest();QuotaProviderSelectionSelfTest.Run();return;}
+        if(args is ["--self-test-quota-provider-selection-ui",var quotaSelectionUi]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();QuotaProviderSelectionSelfTest.Preview(quotaSelectionUi);return;}
+        if(args is ["--self-test-unified-local-quota"]){AppPaths.BeginPublicSelfTest();LocalSubscriptionQuotaSelfTest.Run();return;}
+        if(args is ["--self-test-antigravity-quota"]){AppPaths.BeginPublicSelfTest();AntigravityQuotaSelfTest.RunAsync().GetAwaiter().GetResult();return;}
+        if(args is ["--self-test-antigravity-overview-ui",var overviewUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();Tab5OverviewHintUiSelfTest.Run(overviewUiOutput);return;}
+        if(args is ["--self-test-antigravity-quota-ui",var googleUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityQuotaUiSelfTest.Preview(googleUiOutput);return;}
+        if(args is ["--self-test-antigravity-tab5-session"]){AppPaths.BeginPublicSelfTest();AntigravityTab5SessionSelfTest.Run();return;}
+        if(args is ["--self-test-antigravity-acp"]){AppPaths.BeginPublicSelfTest();AntigravityAcpSelfTest.RunAsync().GetAwaiter().GetResult();return;}
+        if(args is ["--self-test-antigravity-acp-ui",var acpUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityAcpUiSelfTest.Preview(acpUiOutput);return;}
         if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}
         if(args.Length>=1&&args[0] is "--isolated-desktop-ui" or "--isolated-desktop-ui-probe") {
             try {
@@ -210,6 +236,7 @@ internal static class Program
                 days=QuotaHistory.Daily(rows,today,7,QuotaHistory.StatisticsZone)},JsonDefaults.Options));
             return;
         }
+        if(args.Length==2&&args[0]=="--self-test-model-account-provider-status-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();MigratedDomestic.DomesticQuotaAuthForm.ProviderConfigurationUiSelfTest(Path.GetFullPath(args[1]));return;}
         if(args.Length==2&&args[0]=="--self-test-model-account-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();MigratedDomestic.DomesticQuotaAuthForm.AlignmentUiSelfTest(Path.GetFullPath(args[1]));return;}
         if(args.Length==2&&args[0]=="--self-test-coding-plan-ui"){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();MigratedDomestic.DomesticQuotaAuthForm.CodingPlanPreview(Path.GetFullPath(args[1]));return;}
         if(args is ["--self-test-coding-plan-dom"]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();CodingPlanDomSelfTest.Run();return;}
@@ -459,6 +486,10 @@ internal static class Program
             Console.WriteLine("请在设备中心验证并添加 TAB5；旧配对入口已转到设备中心。");
             RunTray(showTab5:true);return;
         }
+        if(args is ["--self-test-antigravity-transport"])
+        { AppPaths.BeginPublicSelfTest(); AntigravityTransportSelfTest.Run(); return; }
+        if(args is ["--self-test-antigravity-mirror",var googleMirrorOutput])
+        { AppPaths.BeginPublicSelfTest(); ApplicationConfiguration.Initialize(); AntigravityMirrorUiSelfTest.Preview(googleMirrorOutput); return; }
         if (args.Length == 1 && args[0] == "--self-test-tab5")
         { AppPaths.BeginPublicSelfTest(); Tab5SelfTest.RunAsync().GetAwaiter().GetResult(); return; }
         if (args.Length == 1 && args[0] == "--quota-history-once")
@@ -512,6 +543,19 @@ internal static class Program
         if (args.Length == 2 && args[0] == "--test-flasher-backup")
         {
             FirmwareFlashSelfTest.RunDeviceBackupAsync(args[1]).GetAwaiter().GetResult(); return;
+        }
+        if (args.Length == 1 && args[0] == "--self-test-esp-backup-option")
+        {
+            AppPaths.BeginPublicSelfTest(); EspBackupOptionSelfTest.RunAsync().GetAwaiter().GetResult(); return;
+        }
+        if (args.Length == 1 && args[0] == "--self-test-esp-flash-diagnostics")
+        {
+            AppPaths.BeginPublicSelfTest(); EspFlashDiagnosticSelfTest.RunAsync().GetAwaiter().GetResult(); return;
+        }
+        if (args.Length == 2 && args[0] == "--self-test-esp-backup-option-ui")
+        {
+            AppPaths.BeginPublicSelfTest(); Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); ApplicationConfiguration.Initialize();
+            EspBackupOptionUiSelfTest.Run(Path.GetFullPath(args[1])); return;
         }
         if (args.Length == 1 && args[0] == "--self-test-flasher")
         {
@@ -799,9 +843,8 @@ internal static class Program
 
         if(args.Length==2&&args[0]=="--self-test-unlock-setup"){AppPaths.BeginPublicSelfTest();ComputerUnlockSetupSelfTest.RunAsync(args[1]).GetAwaiter().GetResult();return;}
         if(args.Length==1&&args[0]=="--complete-unlock-setup") {
-            var state=new ComputerUnlockSetup().EnsureAsync(message=>Console.WriteLine(message),CancellationToken.None).GetAwaiter().GetResult();
-            Environment.ExitCode=state.Ready?0:1;
-            if(!state.Ready)MessageBox.Show(state.Message+"\n请在一键解锁页面点击保存重试。","解锁配置未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            // The installer owns the finished page and logging, including silent installs.
+            Environment.ExitCode=InstallerUnlock.Run();
             return;
         }
         if(args.Length==2&&args[0]=="--configure-login-helper"&&args[1] is "install" or "uninstall") {

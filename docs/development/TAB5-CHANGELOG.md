@@ -2,6 +2,15 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.330-ui - 2026-12-12
+
+### Added
+- Select Gemini on Overview to see separate five-hour and weekly allowances. Automatic selection prioritizes Codex, Claude and Gemini when data is available. Manual choices are preserved.
+- On paired devices with activity enabled, try Dialogue → Gemini over Wi-Fi. Browse authorized Antigravity CLI conversations in read-only mode. Messages load when you open a conversation. Existing desktop app and IDE sessions, sending and task execution are unsupported.
+
+### Improvements
+- Quota cards show whole percentages while bars retain the underlying precision. When the reset time is known, a ring tracks time remaining in the window.
+
 ## 0.2.329-ui - 2026-12-10
 
 - Losslessly optimize built-in font data, companion animation frames and notification audio, increasing free OTA image space while preserving the existing partitions and update mechanism.

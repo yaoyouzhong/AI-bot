@@ -36,6 +36,7 @@ enum MacDeviceCenterMenuValidation {
             let preview = devices.contains { $0.enabled }
             let roots = menu.items.filter { !$0.isSeparatorItem }
             try check("minimal roots", roots.count == devices.count + 2 + (preview ? 1 : 0))
+            try check("no dedicated Antigravity menu", !roots.contains { $0.identifier?.rawValue == "antigravity-session" })
             try check("common labels", roots.first?.title == "设备中心" && roots.last?.title == "退出")
             try check("preview availability", roots.contains { $0.identifier?.rawValue == "mirror" } == preview)
             try check("generic preview label", roots.first { $0.identifier?.rawValue == "mirror" }?.title == (preview ? "设备预览" : nil))

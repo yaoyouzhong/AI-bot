@@ -10,6 +10,7 @@ final class MacDomesticBrowser: NSObject, WKScriptMessageHandler, WKNavigationDe
     private let captureEnabled: () -> Bool
     private let separateDeepSeek: () -> Bool
     private let note: (String) -> Void
+    private let authorizationObserved: (Bool) -> Void
     private let definition: MacModelAccountProvider
     private let contentMode: String?
     private let contentGeneration: Int
@@ -35,8 +36,8 @@ final class MacDomesticBrowser: NSObject, WKScriptMessageHandler, WKNavigationDe
         }
     }
     init(provider: String, store: MacDataStore, persistent: Bool = true, contentMode: String? = nil,
-         captureEnabled: @escaping () -> Bool, separateDeepSeek: @escaping () -> Bool = {false}, note: @escaping (String) -> Void) {
-        self.provider = provider; self.store = store; self.captureEnabled = captureEnabled; self.note = note
+         captureEnabled: @escaping () -> Bool, separateDeepSeek: @escaping () -> Bool = {false}, authorizationObserved: @escaping (Bool)->Void = {_ in}, note: @escaping (String) -> Void) {
+        self.provider = provider; self.store = store; self.captureEnabled = captureEnabled; self.note = note; self.authorizationObserved = authorizationObserved
         self.contentMode = contentMode; contentGeneration = store.domesticGeneration(provider)
         self.separateDeepSeek = separateDeepSeek
         definition = MacModelAccountCatalog.provider(provider)!
@@ -150,6 +151,7 @@ final class MacDomesticBrowser: NSObject, WKScriptMessageHandler, WKNavigationDe
         guard captureActive, url == nil || Self.endpoint(provider:provider,url:url!) else { return }
         if provider == "zhipu", url?.path == MacDomesticQuotaParser.zhipuLegacyPath { return }
         guard status == 200 else {
+            if status == 401 || status == 403 { authorizationObserved(false) }
             refreshState.fail(now.timeIntervalSince1970,login:status == 401 || status == 403)
             markStale()
             note(status == 401 || status == 403 ? "登录已失效或未获授权，请在右侧重新登录；保留上次数据。":status == 429 ? "官方接口限流，5 分钟后重试；保留上次数据。":"官方额度请求失败（HTTP \(status)），保留上次数据。")
@@ -163,6 +165,7 @@ final class MacDomesticBrowser: NSObject, WKScriptMessageHandler, WKNavigationDe
             if let mode = contentMode {
                 guard store.updateDomesticContent(value,provider:provider,mode:mode,generation:contentGeneration) else { return }
             } else if provider != "deepseek" || !separateDeepSeek() { store.updateDomestic(value,validatedGLMPair:provider == "zhipu" && url?.path == MacDomesticQuotaParser.zhipuOverviewPath) }
+            authorizationObserved(true)
             refreshState.success(now.timeIntervalSince1970)
             note("已取得官方账户数据；关闭此窗口后仍会后台刷新。")
         } catch { /* Unrelated JSON never replaces a successful quota sample. */ }

@@ -75,7 +75,7 @@ Solar-term network updates now read public date facts from the Chinese Academy o
 
 节气联网更新改读中国科学院紫金山天文台官方年度日历的公开日期事实，索引读取、年月／节气校验和缓存转换均由本项目独立编写。不捆绑来源文档、排版、标志或发布方代码。Mac 使用系统 PDFKit；Windows 通过 NuGet 使用未修改的 PdfPig 0.1.16 并保留完整原许可。先前试验的日本源在打包及部署前已撤回，不作为产品依赖或联网回退。
 
-Claude, Codex, OpenAI, Anthropic, and other product names are referenced to describe interoperability. AI-bot is not affiliated with or endorsed by those vendors. Application and firmware packages do not bundle vendor logos. The media-only mascot preview described below carries a separately attributed Codex mark.
+Claude, Codex, OpenAI, Anthropic, Gemini, and other product names are referenced to describe interoperability. AI-bot is not affiliated with or endorsed by those vendors. General desktop/ESP application packages do not bundle vendor logos. The separate TAB5 corresponding-source archive already includes sourced service identifiers for model selection and display; as a narrow, maintainer-directed addition, the unreleased Gemini TAB5 candidate uses the official Gemini product mark solely to identify the compatible service in the model picker, overview card, and session switch. Google LLC retains its mark and image rights; no Google endorsement, official approval, or MIT relicensing is claimed. Exact source, transformation, and fingerprints are recorded in the TAB5 candidate overlay and licenses/materials.json. The media-only mascot preview described below carries a separately attributed Codex mark.
 
 The built-in `BYTE SPROUT` pixel pet is drawn from geometric primitives in AI-bot firmware. It does not contain or derive from an imported sprite, screenshot, character, or logo.
 
@@ -184,6 +184,24 @@ The master, GIF and optional ZIP have exact path/hash records in
 `licenses/materials.json`. Runtime APET files remain excluded. The isolated video
 project retains the animation source sheet, generation prompts and conversion
 records for reproduction. Original vendor marks are not claimed as project artwork.
+
+## Original Starlight mascot / 原创星光萌宠
+
+The maintainer-approved Gemini small-screen layout B (2026-12-11) includes
+original AI-bot Starlight pixel art, not vendor character art or a service mark.
+The editable 56×56 palette and indexed grid in
+`esp8266/scripts/generate_starlight_pet.py` deterministically generate the
+two-frame firmware header `esp8266/src/StarlightPet.h` and the shared 112×112
+desktop mirror image `mac-app/Sources/AIBotBridge/Resources/StarlightPet.png`.
+Both bridges use that single generated image. The approved PNG's SHA-256 is
+`0a93dddfba3c8f1271b3c32bcae6e0cdc11c0eefdf563c866a07b483876674e7`; its exact path and digest are
+recorded in `licenses/materials.json` and the existing reviewed-pet-media guard.
+The original art is project MIT artwork; no additional vendor rights are claimed.
+Generation and byte verification require no external artwork or account data:
+
+```sh
+python esp8266/scripts/generate_starlight_pet.py --mirror-output mac-app/Sources/AIBotBridge/Resources/StarlightPet.png --check
+```
 
 ## Artwork collection expansion / 图库扩充 — 2026-10-08
 

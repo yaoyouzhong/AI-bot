@@ -22,24 +22,28 @@ enum MacTab5UIValidation {
         service.usbState("USB 未确认，等待重连（设备发现：串口不可用）")
         let registry = MacDeviceRegistry(directory:root); try registry.add("tab5"); try registry.add("esp8266")
         var invoked: [String] = []
+        var espOnline = false
         let center = MacTab5Window(service: service, usb: usb,
             configureWeather: { invoked.append("weather") }, configureStocks: { invoked.append("stocks") }, configureQuotas: { invoked.append("quotas") },
             dataStatus: { "天气：等待更新\n系统监控：已启用\n网络：等待采样" },
-            bridgeAction: { invoked.append(String(describing: $0)) },registry:registry)
+            bridgeAction: { invoked.append(String(describing: $0)) },registry:registry,smallScreenOnline:{ espOnline })
         let tabMenu = center.managementMenu(for:"tab5"), espMenu = center.managementMenu(for:"esp8266")
-        guard tabMenu.items.map({ $0.isSeparatorItem ? "|":$0.title }) == ["修改名称","停用设备","|","移除设备…"],
-              espMenu.items.map({ $0.isSeparatorItem ? "|":$0.title }) == ["修改名称","停用设备","|","手动刷机…","设备信息","连接诊断","|","移除设备…"],
-              espMenu.items[3].isEnabled,espMenu.items[4...5].allSatisfy({ !$0.isEnabled }) else { throw MacTab5LocalError.invalid("Management menu does not match Windows") }
+        guard tabMenu.items.map({ $0.isSeparatorItem ? "|":$0.title }) == ["修改名称","停用设备","|","固件升级","|","移除设备…"],
+              espMenu.items.map({ $0.isSeparatorItem ? "|":$0.title }) == ["修改名称","停用设备","|","固件升级","只备份设备","设备信息","连接诊断","|","移除设备…"],
+              tabMenu.items[3].isEnabled,espMenu.items[3...4].allSatisfy({ $0.isEnabled }),espMenu.items[5...6].allSatisfy({ !$0.isEnabled }) else { throw MacTab5LocalError.invalid("Management menu does not match Windows") }
+        espOnline = true
+        guard center.managementMenu(for:"esp8266").items[3...6].allSatisfy({ $0.isEnabled }) else { throw MacTab5Error.invalidPacket }
+        espOnline = false
         tabMenu.performActionForItem(at:1)
-        guard !registry.enabled("tab5"),center.managementMenu(for:"tab5").items[1].title == "启用设备",
+        guard !registry.enabled("tab5"),!center.managementMenu(for:"tab5").items[3].isEnabled,center.managementMenu(for:"tab5").items[1].title == "启用设备",
               let galleryCard = descendants(center.window!.contentView!).compactMap({ $0 as? NSButton }).first(where:{ $0.identifier?.rawValue == "gallery-browser" }),!galleryCard.isEnabled else { throw MacTab5LocalError.invalid("Disabled device actions remained enabled") }
         center.managementMenu(for:"tab5").performActionForItem(at:1)
         guard registry.enabled("tab5"),galleryCard.isEnabled else { throw MacTab5Error.invalidPacket }
         try validateDeviceCenter(center, output: output)
-        guard invoked == ["weather", "stocks", "quotas", "quotaHistory", "status", "updates", "configuration", "notifications", "permissions", "runtime", "about", "cycle", "appearance", "espData", "espConnection"] else { throw MacTab5Error.invalidPacket }
+        guard invoked == ["weather", "stocks", "quotas", "quotaHistory", "status", "updates", "configuration", "notifications", "permissions", "runtime", "about", "cycle", "espData", "espConnection", "appearance", "flash", "espBackup"] else { throw MacTab5Error.invalidPacket }
         let deviceButtons = descendants(center.window!.contentView!).compactMap { $0 as? NSButton }
-        guard !deviceButtons.contains(where: { ["device-update-tab5","gallery-update"].contains($0.identifier?.rawValue ?? "") })
-        else { throw MacTab5LocalError.invalid("Device cards duplicate the update entry") }
+        guard !deviceButtons.contains(where: { ["device-update-tab5","gallery-update","antigravity-quota"].contains($0.identifier?.rawValue ?? "") })
+        else { throw MacTab5LocalError.invalid("Device/account cards duplicate an existing entry") }
 
         let store = MacDataStore(defaults: defaults)
         try MacModelAccountValidation.runUI(store:store,defaults:defaults)
@@ -59,8 +63,8 @@ enum MacTab5UIValidation {
         try validatePermissionSetup(output: output)
         let deviceForm = MacBridgeSettingsForm("数据设置",subtitle:"隔离测试设备")
         deviceForm.window?.contentMinSize.height = 520
-        let dataControls = MacDeviceDataControls(page:deviceForm.page,device:.init(kind:"tab5",name:"测试设备"))
-        try validateEditorBehaviors(root:root)
+        let dataControls = MacDeviceDataControls(page:deviceForm.page,device:.init(kind:"tab5",name:"测试设备"),defaults:defaults)
+        try validateEditorBehaviors(root:root,defaults:defaults)
         try validateVoiceSource(service: service, defaults: defaults, output: output)
         try validateDoubaoDraft()
         try validatePinsAndCancel(root: root, codex: codex, service: service, output: output)
@@ -133,12 +137,13 @@ enum MacTab5UIValidation {
         let espZip = root.appendingPathComponent("test-release.zip")
         _ = try MacTab5LocalProcess.run("/usr/bin/zip", ["-q", espZip.path, "VERSION", "firmware.bin"], directory: espPayload)
         var handedOff = 0, changeWhileDownloading = false
+        var backupChoices: [Bool] = []
         let updates = MacUpdateWindow(tab5: service, registry: registry, espConnection: { espUpdate }, upgradeTools: {},
-            espTools: { path, port, device in
+            espTools: { path, port, device, backupBefore in
                 guard path == espZip, port == targetPort, device == targetID else {
                     throw MacTab5LocalError.invalid("Downloaded update did not bind the selected target")
                 }
-                handedOff += 1
+                handedOff += 1; backupChoices.append(backupBefore)
             }, installDesktop: { _, _ in throw MacTab5Error.unavailable }, now: { catalogNow },
             catalogPage: { _ in
                 catalogRequests += 1
@@ -171,7 +176,7 @@ enum MacTab5UIValidation {
             guard let window = controller.window, let content = window.contentView else { throw MacTab5Error.unavailable }
             window.appearance = NSAppearance(named: .aqua); window.displayIfNeeded(); content.layoutSubtreeIfNeeded()
             try render(content, to: output.appendingPathComponent(name + ".png"))
-            if name != "gallery-browser" { try validateSettings(window, name: name, output: output) }
+            if name != "gallery-browser" { try validateSettings(window, name: name, output: output, tools:controller as? MacTab5ToolsWindow) }
             if name == "updates" {
                 let controls = descendants(content).compactMap({ $0 as? NSButton })
                 updates.open(component: "esp8266")
@@ -195,20 +200,59 @@ enum MacTab5UIValidation {
                     throw MacTab5LocalError.invalid("The selected firmware did not show clean release notes and one-click action")
                 }
                 try validateSettings(window, name: "updates-firmware", output: output)
+                guard let backupOption = controls.first(where: { $0.identifier?.rawValue == "esp8266-update-backup-before" }),
+                      backupOption.state == .off, !backupOption.isHidden, backupOption.isEnabled else {
+                    throw MacTab5LocalError.invalid("ESP8266 backup choice is not optional and default off")
+                }
+                // Targeted bilingual visual evidence for the actual update
+                // checkbox; no device or download is touched by rendering.
+                do {
+                    let language=UiText.language, size=content.bounds.size
+                    defer { UiText.apply(language); window.setContentSize(size); content.layoutSubtreeIfNeeded() }
+                    guard let page=descendants(content).compactMap({$0 as? MacBridgeSettingsPage}).first else {
+                        throw MacTab5Error.invalidPacket
+                    }
+                    for locale in ["zh-CN","en"] {
+                        UiText.apply(locale)
+                        for (name,layout) in [("normal",size),("minimum",window.contentMinSize)] {
+                            window.setContentSize(layout);content.layoutSubtreeIfNeeded();page.fitDocument();content.layoutSubtreeIfNeeded()
+                            page.contentView.scroll(to:.zero);page.reflectScrolledClipView(page.contentView)
+                            guard backupOption.title == UiText.get("flash.backup_before"), backupOption.title != "flash.backup_before",
+                                  backupOption.state == .off, !backupOption.isHidden, backupOption.isEnabled,
+                                  backupOption.bounds.width+1 >= backupOption.fittingSize.width,
+                                  page.contentView.bounds.contains(backupOption.convert(backupOption.bounds,to:page.contentView)) else {
+                                throw MacTab5LocalError.invalid("ESP8266 optional backup choice clipped or unavailable at \(locale) \(name)")
+                            }
+                            try render(content,to:output.appendingPathComponent("updates-esp-backup-\(locale)-\(name).png"))
+                        }
+                    }
+                }
                 oneClick.performClick(nil)
                 try pump { !updates.busy }
-                guard handedOff == 1 else { throw MacTab5LocalError.invalid("One click did not hand off the validated ESP8266 update") }
+                guard handedOff == 1, backupChoices == [false], backupOption.state == .off else {
+                    throw MacTab5LocalError.invalid("Unchecked ESP8266 update did not hand off the explicit no-backup choice")
+                }
+                backupOption.state = .on
+                oneClick.performClick(nil)
+                try pump { !updates.busy }
+                guard handedOff == 2, backupChoices == [false,true], backupOption.state == .off else {
+                    throw MacTab5LocalError.invalid("Checked ESP8266 update did not preserve or reset the backup choice")
+                }
                 changeWhileDownloading = true
+                backupOption.state = .on
                 oneClick.performClick(nil)
                 try pump { !updates.busy }
-                guard handedOff == 1 else { throw MacTab5LocalError.invalid("A changed USB target received a firmware upgrade") }
+                guard handedOff == 2, backupChoices == [false,true], backupOption.state == .off else {
+                    throw MacTab5LocalError.invalid("A changed USB target received a firmware upgrade or retained a backup choice")
+                }
                 espUpdate.firmware = "9.0.0"
                 updates.open(component: "esp8266")
                 guard controls.contains(where: { $0.title == "一键升级" && !$0.isEnabled && $0.isHidden }) else {
                     throw MacTab5LocalError.invalid("Installed firmware still offered an upgrade")
                 }
                 updates.open(component: "tab5")
-                guard table.rows.indices.contains(table.selectedRow), table.rows[table.selectedRow].first == "M5Stack TAB5" else {
+                guard backupOption.isHidden,backupOption.state == .off,
+                      table.rows.indices.contains(table.selectedRow), table.rows[table.selectedRow].first == "M5Stack TAB5" else {
                     throw MacTab5LocalError.invalid("An open update window did not select the requested component")
                 }
                 updates.open()
@@ -480,7 +524,7 @@ enum MacTab5UIValidation {
         print("MAC_VOICE_SETTINGS_UI_OK single microphone picker; automatic/system/specific choices; async load; live removal; cancellation; fixtures only")
     }
 
-    private static func validateEditorBehaviors(root:URL) throws {
+    private static func validateEditorBehaviors(root:URL,defaults:UserDefaults) throws {
         let store = MacBirthdays(directory:root.appendingPathComponent("birthday-editor")), window = MacBirthdayWindow(store:store)
         guard let content = window.window?.contentView else { throw MacTab5Error.invalidPacket }
         let all = descendants(content)
@@ -498,7 +542,7 @@ enum MacTab5UIValidation {
         let table = all.compactMap { $0 as? MacSettingsTable }.first!
         guard table.rows.count == 1,try store.file.read().isEmpty else { throw MacTab5Error.invalidPacket }
         window.close()
-        let page = MacBridgeSettingsPage(), controls = MacDeviceDataControls(page:page,device:.init(kind:"tab5",name:"测试"))
+        let page = MacBridgeSettingsPage(), controls = MacDeviceDataControls(page:page,device:.init(kind:"tab5",name:"测试"),defaults:defaults)
         let quota = controls.sources.first { $0.0 == "quotas" }!.1, before = controls.providers.map { $0.1.state }
         quota.performClick(nil)
         guard controls.providers.allSatisfy({ !$0.1.isEnabled }),before == controls.providers.map({ $0.1.state }) else { throw MacTab5Error.invalidPacket }
@@ -678,7 +722,7 @@ enum MacTab5UIValidation {
         window.close()
     }
 
-    private static func validateSettings(_ window: NSWindow, name: String, output: URL) throws {
+    private static func validateSettings(_ window: NSWindow, name: String, output: URL, tools:MacTab5ToolsWindow? = nil) throws {
         guard let content = window.contentView,
               let footer = descendants(content).first(where: { $0.identifier?.rawValue == "settings-footer" }) else { throw MacTab5Error.invalidPacket }
         let tabs = descendants(content).compactMap { $0 as? MacBridgeSettingsTabs }.first
@@ -689,7 +733,14 @@ enum MacTab5UIValidation {
         for index in 0..<(tabs?.pages.count ?? 1) {
             window.setContentSize(original); content.layoutSubtreeIfNeeded()
             let before = window.frame, viewport = tabs?.frame.size
-            tabs?.select(index); content.layoutSubtreeIfNeeded()
+            if let tools, let page = MacTab5ToolsWindow.Page(rawValue:index) {
+                tools.selectPage(page)
+                let visible = descendants(content).compactMap { $0 as? NSButton }.filter {
+                    $0.identifier?.rawValue.hasPrefix("settings-tab-") == true && !$0.isHiddenOrHasHiddenAncestor
+                }
+                guard visible.map({ $0.tag }).sorted() == (page == .firmware ? [2] : [0,1,3]) else { throw MacTab5Error.invalidPacket }
+            } else { tabs?.select(index) }
+            content.layoutSubtreeIfNeeded()
             guard window.frame == before, tabs?.frame.size == viewport else { throw MacTab5LocalError.invalid("Switching settings tabs changed the viewport") }
             for (sizeName, size) in [("default", original), ("minimum", window.contentMinSize)] {
                 window.setContentSize(size); content.layoutSubtreeIfNeeded()
@@ -729,7 +780,7 @@ enum MacTab5UIValidation {
                 }
             }
         }
-        window.setContentSize(original); tabs?.select(0)
+        window.setContentSize(original); if let tools { tools.selectPage(.wifi) } else { tabs?.select(0) }
     }
 
     private static func validatePinsAndCancel(root: URL, codex: MacTab5Codex, service: MacTab5Service, output: URL) throws {
@@ -813,6 +864,9 @@ enum MacTab5UIValidation {
                 page.fitDocument()
                 guard let document = page.documentView, abs(document.frame.width - page.contentSize.width) < 1 else { throw MacTab5Error.invalidPacket }
                 let cards = descendants(document).compactMap { $0 as? MacBridgeActionCard }
+                let ids = cards.compactMap { $0.identifier?.rawValue }
+                if ids.contains("tab5-display") && ids != ["tab5-display","tab5-data","tab5-connect","tab5-voice","birthday-settings","agenda","computer-control","gallery-browser","task-pins"] { throw MacTab5Error.invalidPacket }
+                if ids.contains("esp8266-cycle") && ids != ["esp8266-cycle","esp8266-data","esp8266-connect","esp8266-appearance"] { throw MacTab5Error.invalidPacket }
                 for card in cards {
                     let frame = card.convert(card.bounds, to: document)
                     guard frame.width >= 200, frame.width <= 240.5, document.bounds.insetBy(dx: -1, dy: -1).contains(frame) else {
@@ -853,7 +907,10 @@ enum MacTab5UIValidation {
 
         }
         tabs.selectTabViewItem(at: 0); try click("device-esp8266"); try checkPages()
-        for id in ["cycle", "appearance", "data", "connect"] { try click("esp8266-" + id) }
+        for id in ["cycle", "data", "connect", "appearance"] { try click("esp8266-" + id) }
+        let management = controller.managementMenu(for:"esp8266")
+        management.performActionForItem(at:3)
+        management.performActionForItem(at:4)
         try render(content, to: output.appendingPathComponent("device-center-esp8266.png"))
         try click("device-tab5"); try checkPages()
     }

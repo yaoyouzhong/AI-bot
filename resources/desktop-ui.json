@@ -1647,8 +1647,12 @@
       "en": "System status"
     },
     "data.providers": {
-      "zh-CN": "国产模型",
+      "zh-CN": "模型额度采集",
       "en": "Model providers"
+    },
+    "data.quota_selection_note": {
+      "zh-CN": "已配置或已登录的模型默认勾选。取消不删除授权或缓存；任一启用设备选择后才自动采集。",
+      "en": "Configured or signed-in models are selected by default. Clearing a choice retains authorization and cache; collection runs if any enabled device selects it."
     },
     "data.model_platform": {
       "zh-CN": "模型 / 平台",
@@ -1671,12 +1675,12 @@
       "en": "Resource pack remaining"
     },
     "data.cycle_note": {
-      "zh-CN": "小屏轮播中已选的模型也会采集。",
-      "en": "Models selected in the small-screen rotation are also collected."
+      "zh-CN": "轮播仅控制展示，不覆盖额度采集选择。",
+      "en": "Rotation controls display only and does not override quota collection choices."
     },
     "data.codex_auto": {
-      "zh-CN": "Codex 额度自动采集。",
-      "en": "Codex quota is collected automatically."
+      "zh-CN": "勾选需要采集的模型。",
+      "en": "Choose the models to collect."
     },
     "data.enable_quota": {
       "zh-CN": "勾选“模型额度”后可选择；已选模型保留。",
@@ -2831,8 +2835,8 @@
       "en": "Select a component"
     },
     "updates.legacy_note": {
-      "zh-CN": "旧固件未提供版本号，无法比较版本。连接 USB 后先完整备份，再手动确认刷机。",
-      "en": "The old firmware reports no version, so versions cannot be compared. Connect USB, create a full backup, then confirm flashing manually."
+      "zh-CN": "旧固件未提供版本号，无法比较版本。连接 USB 后手动确认刷机，可选择先备份。",
+      "en": "The old firmware reports no version, so versions cannot be compared. Connect USB and confirm flashing manually; backup is optional."
     },
     "updates.bridge_note": {
       "zh-CN": "自动校验、安装并重新打开 AI-bot。Windows 可能请求授权。",
@@ -2843,8 +2847,8 @@
       "en": "Requests a TAB5 upgrade after verification. Keep it connected and powered."
     },
     "updates.esp_note": {
-      "zh-CN": "通过 USB 升级，写入前自动备份。请保持连接和供电。",
-      "en": "Upgrades over USB and backs up before writing. Keep it connected and powered."
+      "zh-CN": "通过 USB 升级，可选择刷机前备份。请保持连接和供电。",
+      "en": "Upgrade over USB, with an optional backup before flashing. Keep it connected and powered."
     },
     "updates.manual_available": {
       "zh-CN": "可手动升级",
@@ -3047,8 +3051,8 @@
       "en": "M5Stack TAB5"
     },
     "updates.legacy_note_mac": {
-      "zh-CN": "无法比较旧固件版本。请在刷机窗口确认目标后开始。",
-      "en": "The old firmware version cannot be compared. Confirm the target in the flashing window before starting."
+      "zh-CN": "无法比较旧固件版本。请在刷机窗口确认目标和备份选项后开始。",
+      "en": "The old firmware version cannot be compared. Confirm the target and backup option in the flashing window before starting."
     },
     "updates.bridge_note_mac": {
       "zh-CN": "下载安装包并校验，确认后才会安装并重新打开 AI-bot。",
@@ -3103,12 +3107,40 @@
       "en": "Model accounts"
     },
     "accounts.windows_title": {
-      "zh-CN": "国产模型额度设置",
+      "zh-CN": "模型额度设置",
       "en": "Model account quotas"
     },
     "accounts.providers": {
       "zh-CN": "模型厂商",
       "en": "Model providers"
+    },
+    "accounts.provider_configured": {
+      "zh-CN": "已配置",
+      "en": "Configured"
+    },
+    "accounts.provider_configured_unavailable": {
+      "zh-CN": "已配置 · 暂不可用",
+      "en": "Configured · unavailable"
+    },
+    "accounts.provider_not_configured": {
+      "zh-CN": "未配置",
+      "en": "Not configured"
+    },
+    "accounts.provider_unconfirmed": {
+      "zh-CN": "未确认",
+      "en": "Unconfirmed"
+    },
+    "accounts.provider_configured_note": {
+      "zh-CN": "本地已保存配置，不代表当前登录状态或订阅额度有效。",
+      "en": "Local configuration is saved; current sign-in and subscription quota are not guaranteed."
+    },
+    "data.configuration_status": {
+      "zh-CN": "配置状态",
+      "en": "Configuration status"
+    },
+    "data.quota_balance": {
+      "zh-CN": "额度 / 余额",
+      "en": "Quota / balance"
     },
     "accounts.content": {
       "zh-CN": "统计内容",
@@ -3783,8 +3815,8 @@
       "en": "The display did not report its USB identity"
     },
     "install.esp_confirm": {
-      "zh-CN": "请确认这台小屏和目标版本 {0}。升级前会自动备份。",
-      "en": "Confirm this display and target version {0}. A backup is created before upgrading."
+      "zh-CN": "请确认这台小屏和目标版本 {0}，继续后可在刷机窗口选择是否备份。",
+      "en": "Confirm this display and target version {0}. You can choose whether to back up in the flashing window."
     },
     "install.continue": {
       "zh-CN": "继续",
@@ -3811,12 +3843,12 @@
       "en": "TAB5 upgrade requested. Waiting for the device to save drafts and respond."
     },
     "updates.esp_started": {
-      "zh-CN": "小屏升级已开始，正在准备完整备份。",
-      "en": "Display upgrade started. Preparing a full backup."
+      "zh-CN": "小屏升级已开始，正在校验设备与固件。",
+      "en": "Display upgrade started. Checking the device and firmware."
     },
     "updates.esp_ready": {
-      "zh-CN": "固件已校验，请在刷机窗口开始。",
-      "en": "Firmware verified. Start from the flashing window."
+      "zh-CN": "固件已校验，请在刷机窗口确认备份选项后开始。",
+      "en": "Firmware verified. Confirm the backup option and start from the flashing window."
     },
     "updates.cancelled_mac": {
       "zh-CN": "操作已取消。已下载的部分会保留，可重试。",
@@ -5097,6 +5129,10 @@
     "unlock.hello_pin": {
       "zh-CN": "Windows Hello PIN",
       "en": "Windows Hello PIN"
+    },
+    "display.mode.antigravity": {
+      "zh-CN": "Gemini",
+      "en": "Gemini"
     },
     "display.mode.claude": {
       "zh-CN": "Claude",
@@ -6566,6 +6602,10 @@
       "zh-CN": "正在以兼容速度重试，{0}",
       "en": "Retrying at a compatible speed: {0}"
     },
+    "flash.stage.retry_rate": {
+      "zh-CN": "正在以 {0} bps 重试：{1}",
+      "en": "Retrying at {0} bps: {1}"
+    },
     "flash.stage.current": {
       "zh-CN": "正在确认与设备当前固件一致…",
       "en": "Confirming the current device firmware…"
@@ -7039,8 +7079,8 @@
       "en": "Choose firmware"
     },
     "flash.prepared": {
-      "zh-CN": "更新已下载并校验。连接小屏后点击开始刷机；先备份，再写入。",
-      "en": "Update downloaded and verified. Connect the display, then choose Start writing. A backup is created first."
+      "zh-CN": "更新已下载并校验。连接小屏后选择是否备份，再点击开始刷机。",
+      "en": "Update downloaded and verified. Connect the display, choose whether to back up, then choose Start writing."
     },
     "flash.backups": {
       "zh-CN": "查看备份",
@@ -7082,13 +7122,25 @@
       "zh-CN": "刷机完成，小屏正在重新连接",
       "en": "Write complete. The display is reconnecting."
     },
+    "flash.write_confirming": {
+      "zh-CN": "刷机完成，正在确认连接…",
+      "en": "Firmware verified. Checking device connection…"
+    },
+    "flash.write_connected": {
+      "zh-CN": "刷机完成，小屏已连接",
+      "en": "Firmware verified. Display connected."
+    },
+    "flash.write_unconfirmed": {
+      "zh-CN": "刷机完成，连接待确认",
+      "en": "Firmware verified. Connection unconfirmed."
+    },
     "flash.write_start_bridge": {
       "zh-CN": "刷机完成，请启动桥接连接小屏",
       "en": "Write complete. Start the bridge to connect the display."
     },
     "flash.cancelled": {
-      "zh-CN": "已取消，未写入新固件。重新开始会重新完整备份。",
-      "en": "Cancelled. No new firmware was written. Restarting creates a new full backup."
+      "zh-CN": "已取消，未写入新固件。",
+      "en": "Cancelled. No new firmware was written."
     },
     "flash.timeout": {
       "zh-CN": "下载工具超时，未写入新固件。请检查网络后重试。",
@@ -7111,8 +7163,8 @@
       "en": "Choose the downloaded firmware package"
     },
     "flash.mac.subtitle": {
-      "zh-CN": "连接 USB，选择固件；写入前自动备份。",
-      "en": "Connect USB and choose firmware. A backup is created before writing."
+      "zh-CN": "连接 USB，选择固件；可选刷机前备份。",
+      "en": "Connect USB and choose firmware. Backup before flashing is optional."
     },
     "flash.mac.section": {
       "zh-CN": "设备与固件",
@@ -7127,8 +7179,8 @@
       "en": "Less ▴"
     },
     "flash.mac.prepared": {
-      "zh-CN": "固件已校验。确认目标为当前小屏后，点开始刷机。",
-      "en": "Firmware verified. Confirm the target is the current display, then choose Start writing."
+      "zh-CN": "固件已校验。确认目标为当前小屏及备份选项后，点开始刷机。",
+      "en": "Firmware verified. Confirm the current display and backup option, then choose Start writing."
     },
     "flash.mac.close": {
       "zh-CN": "操作正在进行，请保持连接，完成后再关闭。",
@@ -8503,8 +8555,8 @@
       "en": "System monitoring: {0}"
     },
     "tray.prepare_esp_body": {
-      "zh-CN": "小屏固件未上报版本，无法判断 {0} 是否比当前版本更新，也可能是同版本或更旧版本。\n\n继续后将打开 USB 刷机工具，先完整备份，再由你点击开始刷机。是否继续？",
-      "en": "The display did not report a firmware version. Version {0} may be newer, the same or older.\n\nContinuing opens the USB firmware tool. It creates a full backup before you choose Start writing. Continue?"
+      "zh-CN": "小屏固件未上报版本，无法判断 {0} 是否比当前版本更新，也可能是同版本或更旧版本。\n\n继续后将打开 USB 刷机工具，选择是否备份，再由你点击开始刷机。是否继续？",
+      "en": "The display did not report a firmware version. Version {0} may be newer, the same or older.\n\nContinuing opens the USB firmware tool, where you can choose whether to back up and then choose Start writing. Continue?"
     },
     "tray.update_count": {
       "zh-CN": "{0} 项更新可用",
@@ -9633,6 +9685,358 @@
     "service_status.healthy_short": {
       "zh-CN": "通信正常",
       "en": "Connection healthy"
+    },
+    "antigravity.session.request_title": {
+      "zh-CN": "Gemini 会话查看授权",
+      "en": "Gemini history authorization"
+    },
+    "antigravity.session.request_scope": {
+      "zh-CN": "已配对的 TAB5 请求查看会话。请选择本机已安装的 CLI（1.5.28+）、一个工作区及具体会话，审阅后明确共享。仅只读，不新建会话、不发送、不执行。",
+      "en": "The paired TAB5 requests history access. Choose your installed CLI (1.5.28+), one local workspace and specific sessions. Review and explicitly share. Read-only; no new sessions, sending or execution."
+    },
+    "antigravity.session.project_unknown": {
+      "zh-CN": "项目",
+      "en": "Project"
+    },
+    "antigravity.session.project_label": {
+      "zh-CN": "共享项目名称：{0}",
+      "en": "Shared project label: {0}"
+    },
+    "antigravity.session.title": {
+      "zh-CN": "Antigravity 会话…",
+      "en": "Antigravity session…"
+    },
+    "antigravity.session.scope": {
+      "zh-CN": "本机 CLI/ACP（1.5.28+）连接及已选 CLI 历史的只读预览。不接入未经验证的 App/IDE 原会话。发送与操作仍须在官方客户端手动完成。",
+      "en": "Connect local CLI/ACP (1.5.28+) and preview selected CLI history read-only. Existing App/IDE sessions are unverified. Send and act manually in the official client."
+    },
+    "antigravity.session.browse_saved": {
+      "zh-CN": "选择已有 CLI 会话…",
+      "en": "Choose saved CLI sessions…"
+    },
+    "antigravity.session.browse_confirm": {
+      "zh-CN": "仅在选定本机工作目录列出最多 4 页官方 CLI 会话，不读取正文、不发送消息。继续？",
+      "en": "List up to four pages of saved CLI sessions in the selected local workspace. No history or messages are requested. Continue?"
+    },
+    "antigravity.session.load_confirm": {
+      "zh-CN": "仅载入你选中的最多 4 个 CLI/ACP 会话用于本机只读历史预览。不发送消息或批准操作。继续？",
+      "en": "Load up to four selected CLI/ACP conversations for local read-only history review. No messages or approvals. Continue?"
+    },
+    "antigravity.session.select_saved_title": {
+      "zh-CN": "选择本机会话（最多 4 个）",
+      "en": "Choose local sessions (up to 4)"
+    },
+    "antigravity.session.list_empty": {
+      "zh-CN": "未找到匹配的 CLI 会话",
+      "en": "No matching CLI sessions"
+    },
+    "antigravity.session.list_partial": {
+      "zh-CN": "部分结果因范围或安全上限未显示",
+      "en": "Some results are omitted due to scope or safe limits"
+    },
+    "antigravity.session.untitled": {
+      "zh-CN": "未命名会话",
+      "en": "Untitled session"
+    },
+    "antigravity.session.review_history": {
+      "zh-CN": "预览并核对会话历史…",
+      "en": "Review session histories…"
+    },
+    "antigravity.session.review_title": {
+      "zh-CN": "本机历史预览",
+      "en": "Local history preview"
+    },
+    "antigravity.session.review_note": {
+      "zh-CN": "显示选定会话安全范围内的普通文本历史。逐个核对并确认共享，请勿共享凭据或私密信息。",
+      "en": "Review eligible ordinary-text history within safe limits. Approve each session individually; do not share credentials or private information."
+    },
+    "antigravity.session.share_reviewed": {
+      "zh-CN": "共享已核对会话…",
+      "en": "Share reviewed sessions…"
+    },
+    "antigravity.session.share_reviewed_confirm": {
+      "zh-CN": "确认仅向当前已配对 TAB5 共享这些已逐个核对的会话历史（只读）？",
+      "en": "Share only these individually reviewed session histories with the currently paired TAB5, read-only?"
+    },
+    "antigravity.session.share_reviewed_note": {
+      "zh-CN": "仅在线配对 TAB5 可经 Wi-Fi 只读已授权会话。关闭共享、改选、断开或失效后撤销。",
+      "en": "Only an online paired TAB5 may read approved sessions over Wi-Fi. Turning off sharing, changing selection, disconnecting or expiry revokes access."
+    },
+    "antigravity.session.share_reviewed_unavailable": {
+      "zh-CN": "需要当前配对 TAB5 通过有效 Wi-Fi 鉴权在线。此功能暂不支持 USB、蓝牙。",
+      "en": "The paired TAB5 must be online with authenticated Wi-Fi. This feature does not yet support USB or Bluetooth."
+    },
+    "antigravity.session.reviewed_empty": {
+      "zh-CN": "没有可预览的普通文本",
+      "en": "No eligible plain-text messages"
+    },
+    "antigravity.session.history_filtered": {
+      "zh-CN": "已省略非普通文本或潜在敏感内容",
+      "en": "Some nonordinary or potentially sensitive content is omitted"
+    },
+    "antigravity.session.history_truncated": {
+      "zh-CN": "历史超出安全上限，部分消息已省略",
+      "en": "History exceeds safe limits; some messages are omitted"
+    },
+    "antigravity.session.review_skip": {
+      "zh-CN": "跳过此会话",
+      "en": "Skip this session"
+    },
+    "antigravity.session.user": {
+      "zh-CN": "用户",
+      "en": "User"
+    },
+    "antigravity.session.assistant": {
+      "zh-CN": "助手",
+      "en": "Assistant"
+    },
+    "antigravity.session.state.loading": {
+      "zh-CN": "正在载入已选会话…",
+      "en": "Loading selected session…"
+    },
+    "antigravity.session.executable": {
+      "zh-CN": "已安装的官方 Antigravity CLI（agy）",
+      "en": "Installed official Antigravity CLI (agy)"
+    },
+    "antigravity.session.workspace": {
+      "zh-CN": "本机工作目录（用户选择）",
+      "en": "Local workspace (user-selected)"
+    },
+    "antigravity.session.browse": {
+      "zh-CN": "选择…",
+      "en": "Browse…"
+    },
+    "antigravity.session.start": {
+      "zh-CN": "新建 ACP 会话",
+      "en": "Create ACP session"
+    },
+    "antigravity.session.disconnect": {
+      "zh-CN": "断开连接",
+      "en": "Disconnect"
+    },
+    "antigravity.session.draft_help": {
+      "zh-CN": "本机临时草稿（最多 2000 UTF-8 字节，不与任何会话绑定；复制后请自行在官方客户端粘贴和提交）。",
+      "en": "Local temporary draft (up to 2,000 UTF-8 bytes, not bound to a session). After copying, paste and submit manually in the official client."
+    },
+    "antigravity.session.copy": {
+      "zh-CN": "确认并复制草稿…",
+      "en": "Confirm and copy draft…"
+    },
+    "antigravity.session.confirm": {
+      "zh-CN": "确认",
+      "en": "Confirm"
+    },
+    "antigravity.session.connect_confirm": {
+      "zh-CN": "启动选中的官方 CLI，使用该 CLI 自身的登录状态与本地配置，新建一个 ACP 会话。AI-bot 不发送提示词、不读取历史、不修改授权设置。确认继续？",
+      "en": "Start the selected official CLI using its own sign-in and local settings, and create a new ACP session. AI-bot will not send prompts, read history or change permissions. Continue?"
+    },
+    "antigravity.session.copy_confirm": {
+      "zh-CN": "确定把这段草稿复制到本机系统剪贴板？内容不会由 AI-bot 自动粘贴或发送；系统剪贴板同步设置仍然生效。",
+      "en": "Copy this draft to the system clipboard? AI-bot will not paste or send it; system clipboard sync settings still apply."
+    },
+    "antigravity.session.copy_failed": {
+      "zh-CN": "剪贴板不可用，未确认复制。",
+      "en": "Clipboard unavailable; copy was not confirmed."
+    },
+    "antigravity.session.discard_confirm": {
+      "zh-CN": "关闭会断开本次连接并丢弃临时草稿。确认关闭？",
+      "en": "Closing disconnects this session and discards the temporary draft. Close?"
+    },
+    "antigravity.session.share_tab5_status": {
+      "zh-CN": "向已配对 TAB5 共享会话连接状态",
+      "en": "Share connection status with paired TAB5"
+    },
+    "antigravity.session.share_tab5_status_note": {
+      "zh-CN": "仅共享当前本机 ACP 连接状态，不包含会话内容或操作。关闭、改选或配对变化后停止。",
+      "en": "Share only the current local ACP connection state, without conversation contents or actions. Stops on closing, changing selection, or pairing."
+    },
+    "antigravity.session.state.idle": {
+      "zh-CN": "未连接",
+      "en": "Not connected"
+    },
+    "antigravity.session.state.connecting": {
+      "zh-CN": "正在协商 ACP…",
+      "en": "Negotiating ACP…"
+    },
+    "antigravity.session.state.connected": {
+      "zh-CN": "新会话已连接（未发送）",
+      "en": "New session connected (no prompt)"
+    },
+    "antigravity.session.state.missingexecutable": {
+      "zh-CN": "未找到 CLI",
+      "en": "CLI not found"
+    },
+    "antigravity.session.state.missingworkspace": {
+      "zh-CN": "工作目录不可用",
+      "en": "Workspace unavailable"
+    },
+    "antigravity.session.state.loginrequired": {
+      "zh-CN": "请先在官方 CLI 登录",
+      "en": "Sign in to the official CLI first"
+    },
+    "antigravity.session.state.incompatible": {
+      "zh-CN": "ACP 版本或接口不兼容",
+      "en": "Incompatible ACP interface"
+    },
+    "antigravity.session.state.unavailable": {
+      "zh-CN": "连接失败或超时",
+      "en": "Connection failed or timed out"
+    },
+    "antigravity.session.state.disconnected": {
+      "zh-CN": "已断开",
+      "en": "Disconnected"
+    },
+    "antigravity_quota.title": {
+      "zh-CN": "Google / Antigravity 额度",
+      "en": "Google / Antigravity quota"
+    },
+    "antigravity_quota.tab5_overview_hint": {
+      "zh-CN": "在设备数据设置中启用模型额度并勾选 Google / Antigravity。更新后的 TAB5：设置 → 内容轮播 → 总览显示的模型 → Gemini（5 小时及每周剩余）。",
+      "en": "Enable Model quota under device data and select Google / Antigravity. On updated TAB5 firmware: Settings > Pages & cycle > Overview models > Gemini (5-hour and weekly remaining)."
+    },
+    "antigravity_quota.card_note": {
+      "zh-CN": "查看本机 CLI 订阅额度",
+      "en": "View local CLI subscription quota"
+    },
+    "antigravity_quota.scope": {
+      "zh-CN": "订阅额度来自本机 Antigravity CLI（1.5.22+），按模型组共享，不代表 Gemini API 项目余额。",
+      "en": "Subscription quota from the local Antigravity CLI (1.5.22+), shared by model group; not Gemini API project balance."
+    },
+    "antigravity_quota.enable": {
+      "zh-CN": "启用本机 CLI 只读额度采集（每 5 分钟）",
+      "en": "Enable local read-only CLI quota polling (every 5 minutes)"
+    },
+    "antigravity_quota.group_window": {
+      "zh-CN": "模型组 / 周期",
+      "en": "Model group / window"
+    },
+    "antigravity_quota.remaining": {
+      "zh-CN": "剩余",
+      "en": "Remaining"
+    },
+    "antigravity_quota.reset": {
+      "zh-CN": "重置（本地时间）",
+      "en": "Reset (local time)"
+    },
+    "antigravity_quota.api_note": {
+      "zh-CN": "Gemini API Key 属独立项目口径。项目用量 / 额度请前往 Google AI Studio；这里不显示推算余额。",
+      "en": "Gemini API keys use separate project quotas. View project usage / limits in Google AI Studio; no estimated balance is displayed here."
+    },
+    "antigravity_quota.refresh": {
+      "zh-CN": "刷新额度",
+      "en": "Refresh quota"
+    },
+    "antigravity_quota.studio": {
+      "zh-CN": "打开 AI Studio 限额页面",
+      "en": "Open AI Studio rate limits"
+    },
+    "antigravity_quota.save_failed": {
+      "zh-CN": "无法保存额度采集设置。",
+      "en": "Could not save quota polling settings."
+    },
+    "antigravity_quota.waiting": {
+      "zh-CN": "等待第一次额度采集。",
+      "en": "Waiting for the first quota sample."
+    },
+    "antigravity_quota.refreshing": {
+      "zh-CN": "正在读取 CLI 额度…",
+      "en": "Reading CLI quota…"
+    },
+    "antigravity_quota.off": {
+      "zh-CN": "未选择 Google 额度采集；已缓存数据保留。",
+      "en": "Google quota collection is not selected; cached observations are retained."
+    },
+    "antigravity_quota.ok": {
+      "zh-CN": "数据来自本机 CLI 订阅模型组。",
+      "en": "Quota reported by local CLI subscription model groups."
+    },
+    "antigravity_quota.not_installed": {
+      "zh-CN": "未找到 Antigravity CLI。",
+      "en": "Antigravity CLI was not found."
+    },
+    "antigravity_quota.unsupported_version": {
+      "zh-CN": "不支持的 CLI 版本（需要 1.5.22+）。",
+      "en": "Unsupported CLI version (requires 1.5.22+)."
+    },
+    "antigravity_quota.unavailable": {
+      "zh-CN": "额度无法读取：请在 CLI 确认登录／网络，API Key 登录不提供订阅额度。",
+      "en": "Quota unavailable: check CLI sign-in / network; API-key sign-in has no subscription quota."
+    },
+    "antigravity_quota.unsupported_format": {
+      "zh-CN": "未识别 CLI 额度响应；不推算剩余额度。",
+      "en": "Unrecognized CLI quota response; remaining quota is not estimated."
+    },
+    "antigravity_quota.cached_at": {
+      "zh-CN": "旧缓存 {0}",
+      "en": "Cached {0}"
+    },
+    "antigravity_quota.updated_at": {
+      "zh-CN": "更新于 {0}",
+      "en": "Updated {0}"
+    },
+    "antigravity_quota.unreported": {
+      "zh-CN": "不可用",
+      "en": "Unavailable"
+    },
+    "antigravity_quota.group.gemini": {
+      "zh-CN": "Gemini 模型组",
+      "en": "Gemini Models"
+    },
+    "antigravity_quota.group.claude_gpt": {
+      "zh-CN": "Claude / GPT 模型组",
+      "en": "Claude / GPT Models"
+    },
+    "antigravity_quota.group.gemini_argon": {
+      "zh-CN": "Gemini Argon",
+      "en": "Gemini Argon"
+    },
+    "antigravity_quota.five_hour": {
+      "zh-CN": "5 小时",
+      "en": "5 hours"
+    },
+    "antigravity_quota.weekly": {
+      "zh-CN": "每周",
+      "en": "Weekly"
+    },
+    "antigravity.session.guide": {
+      "zh-CN": "官方客户端指南…",
+      "en": "Official client guide…"
+    },
+    "antigravity.session.guide_failed": {
+      "zh-CN": "无法打开指南，请在浏览器中访问 antigravity.google/docs/cli/acp/。",
+      "en": "Could not open the guide. Visit antigravity.google/docs/cli/acp/ in your browser."
+    },
+    "flash.backup_before": {
+      "zh-CN": "刷机前备份",
+      "en": "Back up before flashing"
+    },
+    "flash.backup_directory_title": {
+      "zh-CN": "选择备份保存目录",
+      "en": "Choose backup folder"
+    },
+    "flash.backup_directory_invalid": {
+      "zh-CN": "备份保存目录不可用，请选择可写入的本地目录。",
+      "en": "Backup folder unavailable. Choose a writable local folder."
+    },
+    "install.esp_confirm_body_backup": {
+      "zh-CN": "{0}（{1}）\n{2}\n\n本次会在刷机前备份原固件，备份成功后才写入。写入时请保持 USB 连接。",
+      "en": "{0} ({1})\n{2}\n\nThis operation backs up the original firmware before flashing and writes only after backup succeeds. Keep USB connected while writing."
+    },
+    "install.esp_confirm_body_direct": {
+      "zh-CN": "{0}（{1}）\n{2}\n\n本次不创建完整备份。程序仍会校验设备和固件后写入。写入时请保持 USB 连接。",
+      "en": "{0} ({1})\n{2}\n\nNo full backup will be created. The app still checks the device and firmware before writing. Keep USB connected while writing."
+    },
+    "install.esp_verified_direct": {
+      "zh-CN": "写入校验通过，本次未创建完整备份。",
+      "en": "Write verified. No full backup was created."
+    },
+    "updates.esp_usb_requirement": {
+      "zh-CN": "连接 USB 后确认升级",
+      "en": "Connect USB, then confirm the upgrade"
+    },
+    "antigravity_quota.diagnostic_note": {
+      "zh-CN": "本机诊断：{0} / {1} · {2} ms · 退出 {3}",
+      "en": "Local diagnostic: {0} / {1} · {2} ms · exit {3}"
     }
   }
 }

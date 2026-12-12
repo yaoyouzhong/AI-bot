@@ -35,6 +35,9 @@ internal sealed class BridgeRuntime : IDisposable
         _stocks = new StockService(settings);
         _quotas = new QuotaService();
         _domesticQuotas = new MigratedDomesticBridge();
+        _domesticQuotas.LocalSubscriptionQuotas = new(
+            ()=>_quotas.Snapshot,()=>_quotas.ConfigurationSnapshot,ReadConfigurationForSettings,
+            ()=>GoogleQuotaSelected,RefreshGoogleQuotaAsync,()=>_quotas.Antigravity.LastDiagnostic);
         _systemMetrics = new SystemMetricsService();
         _music = new NowPlayingService();
         _health = new RuntimeHealthService(()=>_systemMetrics.Snapshot);
@@ -47,6 +50,8 @@ internal sealed class BridgeRuntime : IDisposable
         }
     }
     internal async Task ApplyDemandAsync(DeviceDataDemand demand) {
+        _quotas.SetSelection(demand.Providers,demand.LegacyGoogleUsageAllowed);
+        _domesticQuotas.SetCollectionSelection(demand.Providers,demand.LegacyWebProviders);
         await _demandGate.WaitAsync();try {
             foreach(string key in _workers.Keys.Where(k=>!demand.Sources.Contains(k=="health"?"system":k)).ToArray()) {
                 var worker=_workers[key];worker.Stop.Cancel();try{await worker.Run;}catch(OperationCanceledException) when(worker.Stop.IsCancellationRequested){}finally{worker.Stop.Dispose();_workers.TryRemove(key,out _);}
@@ -88,6 +93,20 @@ internal sealed class BridgeRuntime : IDisposable
     internal SystemMetricsSnapshot? SystemMetrics => _systemMetrics.Snapshot;
     internal RuntimeHealthService Health => _health;
     internal MigratedDomesticBridge Domestic => _domesticQuotas;
+    internal AntigravityQuotaSnapshot? GoogleQuota => _quotas.Antigravity.Snapshot;
+    internal bool GoogleQuotaSelected=>_quotas.IsSelected("antigravity");
+    internal Task RefreshGoogleQuotaAsync() => _quotas.RefreshGoogleAsync(_shutdown.Token,force:true);
+    internal IReadOnlyDictionary<string,MigratedDomestic.ProviderConfigurationStatus> QuotaConfiguration {
+        get{var values=new Dictionary<string,MigratedDomestic.ProviderConfigurationStatus>(_domesticQuotas.ConfigurationSnapshot,StringComparer.Ordinal);
+            foreach(var pair in _quotas.ConfigurationSnapshot)values[pair.Key]=pair.Value;return values;}}
+    internal MigratedDomestic.ProviderConfigurationStatus ReadConfigurationForSettings(string id){
+        if(id is "claude" or "codex"){
+            var local=QuotaService.LocalConfigurationStatus(id);
+            return local==MigratedDomestic.ProviderConfigurationStatus.Configured&&_quotas.ConfigurationSnapshot.GetValueOrDefault(id)==MigratedDomestic.ProviderConfigurationStatus.ConfiguredUnavailable
+                ?MigratedDomestic.ProviderConfigurationStatus.ConfiguredUnavailable:local;
+        }
+        return id=="antigravity"?_quotas.Antigravity.ConfigurationStatus:_domesticQuotas.LocalConfigurationStatus(id);
+    }
     internal void ReloadSettings() => _stocks.ReloadSettings(BridgeSettings.Load());
     internal Task RefreshAsync() { var tasks=new List<Task>();if(_sources.Contains("quotas")){_domesticQuotas.RefreshNow();tasks.Add(_quotas.RefreshAsync(_shutdown.Token));}if(_sources.Contains("weather"))tasks.Add(_weather.Monitor.Refresh());if(_sources.Contains("stocks"))tasks.Add(_stocks.RefreshAsync(_shutdown.Token));return Task.WhenAll(tasks); }
 
@@ -96,7 +115,7 @@ internal sealed class BridgeRuntime : IDisposable
 
     public void Dispose()
     {
-        _shutdown.Cancel();
+        _shutdown.Cancel();_quotas.Stop();
         _domesticQuotas.Dispose();
         // Worker token sources are released after cancellation; cached data remains available.
         foreach(var worker in _workers.Values){worker.Stop.Cancel();_=worker.Run.ContinueWith(_=>worker.Stop.Dispose(),TaskScheduler.Default);}

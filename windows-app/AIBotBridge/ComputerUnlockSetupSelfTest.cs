@@ -14,8 +14,38 @@ internal static class ComputerUnlockSetupSelfTest
         Directory.CreateDirectory(directory);var store=new WifiKeyboardAccessStore(Path.Combine(directory,"synthetic-setup-access.dat"));store.Save(true,"Abc12345"u8);
         return new(store,new Component(store),()=>true,()=>Task.FromResult(true),_=>Task.CompletedTask);
     }
+    internal static void CheckInstaller()
+    {
+        // Only synthetic probes. Never invoke the OS or an actual setup action.
+        static void Check(int expected, uint[] samples, bool? locked=false, int session=7,
+            int calls=0, bool method=true, bool wifi=true, bool throws=false)
+        {
+            int reads=0, configured=0;
+            int code=InstallerUnlock.Run(()=>session,()=>samples[reads++],()=>locked,()=>{},()=>{
+                configured++;
+                if(throws)throw new IOException("fixture");
+                return new UnlockSetupStatus(method,wifi);
+            });
+            if(code!=expected || configured!=calls || reads!=samples.Length)
+                throw new InvalidOperationException($"Unexpected installer decision {code}, calls {configured}, reads {reads}");
+        }
+        Check(4101,[uint.MaxValue,uint.MaxValue]);
+        Check(4102,[8,8]);
+        Check(4110,[],session:0);
+        Check(4111,[uint.MaxValue,8]);
+        Check(4111,[7,8]);
+        Check(4112,[7],locked:true);
+        Check(4113,[7],locked:null);
+        Check(0,[7,7],calls:1);
+        Check(0,[uint.MaxValue,7,7],calls:1);
+        Check(4120,[7,7],calls:1,method:false,wifi:false);
+        Check(4121,[7,7],calls:1,wifi:false);
+        Check(4122,[7,7],calls:1,throws:true);
+    }
+
     internal static async Task RunAsync(string directory)
     {
+        CheckInstaller();
         Directory.CreateDirectory(directory);var store=new WifiKeyboardAccessStore(Path.Combine(directory,"automatic-access.dat"));store.Delete();
         var component=new Component(store){State=new(TightVncKind.Missing)};bool helper=false;int installs=0,checks=0;
         var setup=new ComputerUnlockSetup(store,component,()=>helper,()=>{installs++;helper=true;return Task.FromResult(true);},_=>{checks++;return Task.CompletedTask;});
