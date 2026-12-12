@@ -300,7 +300,7 @@
 "app.copy_lan" = "Copy LAN address";
 "app.data_failed" = "Cannot save data settings";
 "app.device_info" = "Device information";
-"app.device_info_body" = "Device: {0}\nProtocol: v{1}\nIP: {2}\nUSB: {3}\nBridge: {4}\nPage: {5}\nBrightness: {6}%";
+"app.device_info_body" = "Firmware: {0}\nDevice ID: {1}\nIP: {2}\nUSB status packets: {3}\nLAN status packets: {4}";
 "app.discovery_failed" = "TAB5 discovery did not start";
 "app.discovery_help" = "USB remains available. For Wi-Fi, send the computer address over USB first.";
 "app.discovery_not_ok" = "Discovery test failed";
@@ -308,7 +308,7 @@
 "app.discovery_recovery" = "Normal USB sending resumed and the original LAN settings were sent again if possible.\n";
 "app.discovery_test" = "Discovery test";
 "app.esp_connection" = "Connection settings";
-"app.esp_connection_help" = "ESP8266 prefers USB and falls back to Wi-Fi. USB-only / Wi-Fi-only modes are available in Device management.";
+"app.esp_connection_help" = "Auto mode prefers USB. Connect via USB to view details or test Wi-Fi fallback.";
 "app.esp_no_address" = "Not discovered";
 "app.esp_snapshot" = "USB: {0}\nDevice address: {1}\nLAN port: {2}\n\nRaw connection diagnostics:\n{3}\n{4}";
 "app.fallback" = "Fallback test";
@@ -609,6 +609,9 @@
 "connection.connected_port" = "Connected · {0}";
 "connection.current" = "Current transport";
 "connection.disconnected" = "Disconnected";
+"connection.esp_details" = "Details";
+"connection.esp_offline" = "Details unavailable. Check that the display is enabled and connected via USB.";
+"connection.esp_summary" = "USB: {0}\nDevice IP: {1}\nLAN port: {2}";
 "connection.esp_title" = "ESP8266 · Connection settings";
 "connection.method" = "Connection mode";
 "connection.minutes_off" = "minutes; 0 means off";

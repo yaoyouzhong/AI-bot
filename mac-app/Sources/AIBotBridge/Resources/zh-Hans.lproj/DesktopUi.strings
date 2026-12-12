@@ -300,7 +300,7 @@
 "app.copy_lan" = "复制 LAN 地址";
 "app.data_failed" = "无法保存数据设置";
 "app.device_info" = "设备信息";
-"app.device_info_body" = "设备: {0}\n协议: v{1}\nIP: {2}\nUSB: {3}\n桥接: {4}\n页面: {5}\n亮度: {6}%";
+"app.device_info_body" = "固件版本：{0}\n设备标识：{1}\nIP：{2}\nUSB 状态包：{3}\nLAN 状态包：{4}";
 "app.discovery_failed" = "TAB5 自动发现未启动";
 "app.discovery_help" = "USB 连接仍可使用；Wi-Fi 请先通过 USB 写入电脑地址。";
 "app.discovery_not_ok" = "自动发现测试未通过";
@@ -308,7 +308,7 @@
 "app.discovery_recovery" = "已恢复常规 USB 发送并尝试重新下发原 LAN 配置。\n";
 "app.discovery_test" = "自动发现测试";
 "app.esp_connection" = "连接设置";
-"app.esp_connection_help" = "ESP8266 使用 USB 优先、Wi-Fi 回退。仅 USB／仅 Wi-Fi 可在设备管理中设置。";
+"app.esp_connection_help" = "自动模式优先使用 USB。连接 USB 后，可查看详细信息或测试 Wi-Fi 回退。";
 "app.esp_no_address" = "未发现";
 "app.esp_snapshot" = "USB：{0}\n设备地址：{1}\nLAN 端口：{2}\n\n原始连接诊断：\n{3}\n{4}";
 "app.fallback" = "回退测试";
@@ -609,6 +609,9 @@
 "connection.connected_port" = "已连接 · {0}";
 "connection.current" = "当前通道";
 "connection.disconnected" = "未连接";
+"connection.esp_details" = "详细信息";
+"connection.esp_offline" = "暂时无法查询，请确认小屏已启用且 USB 已连接。";
+"connection.esp_summary" = "USB：{0}\n设备 IP：{1}\nLAN 端口：{2}";
 "connection.esp_title" = "ESP8266 · 连接设置";
 "connection.method" = "连接方式";
 "connection.minutes_off" = "分钟，0 为关闭";

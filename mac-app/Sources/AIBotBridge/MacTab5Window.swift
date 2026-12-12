@@ -407,7 +407,6 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         add(UiText.get("tab5.connection.upgrade"),kind == "tab5" ? #selector(tab5Upgrade) : #selector(deviceUpgrade),allowed:enabled)
         if kind == "esp8266" {
             add(UiText.get("flash.backup"),#selector(deviceBackup),allowed:enabled)
-            for (title,action) in [(UiText.get("desktop.device_information"),#selector(deviceInformation)),(UiText.get("desktop.connection_diagnostics"),#selector(deviceDiagnostics))] { add(title,action,allowed:enabled && smallScreenOnline()) }
         }
         menu.addItem(.separator()); add(UiText.get("desktop.remove_device"),#selector(removeDevice)); return menu
     }
@@ -426,8 +425,6 @@ final class MacTab5Window: NSWindowController, NSWindowDelegate, NSTabViewDelega
         device.enabled.toggle()
         do { try registry.update(device); refreshStatus(); result.stringValue = device.enabled ? UiText.get("desktop.device_enabled"):UiText.get("desktop.device_disabled_settings_and_pairing_are_retained") } catch { result.stringValue = error.localizedDescription }
     }
-    @objc private func deviceInformation() { bridgeAction(.deviceInfo) }
-    @objc private func deviceDiagnostics() { bridgeAction(.espFallback) }
     private func canManage(_ kind:String) -> Bool {
         selectedDevice == (kind == "tab5" ? 0 : 1) && (registry == nil || registry?.device(kind)?.enabled == true) && !busy && canBegin()
     }

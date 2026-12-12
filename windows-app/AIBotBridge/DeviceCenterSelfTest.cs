@@ -126,12 +126,12 @@ internal static class DeviceCenterSelfTest
                     Check(cards.SequenceEqual(d.Kind==HardwareKind.Tab5?new[]{"显示设置","数据设置","连接设置","语音设置","日历生日","日程待办","电脑控制","屏保图库","常用任务"}:new[]{"显示设置","数据设置","连接设置","外观设置"}),"Device action order or duplicate entry regressed: "+key+" scale="+scale+" actual="+string.Join(" / ",cards));
                     var management=(ContextMenuStrip)typeof(DeviceCenterForm).GetField("_manage",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(form)!;
                     var commands=management.Items.OfType<ToolStripMenuItem>().Where(item=>item.Tag is string).ToArray();
-                    string[] routes=d.Kind==HardwareKind.Tab5?["upgrade-tab5"]:["flash","backup","info","fallback"];
+                    string[] routes=d.Kind==HardwareKind.Tab5?["upgrade-tab5"]:["flash","backup"];
                     Check(commands.Select(item=>(string)item.Tag!).SequenceEqual(routes),"Management order");
                     Check(commands[0].Text=="固件升级"&&(d.Kind==HardwareKind.Tab5||commands[1].Text=="只备份设备"),"Management captions");
                     foreach(var command in commands) {
                         string route=(string)command.Tag!;
-                        Check(command.Enabled==(d.Enabled && route is not ("info" or "fallback")),"Offline gate: "+route);
+                        Check(command.Enabled==d.Enabled,"Offline gate: "+route);
                         if(!command.Enabled)continue;
                         target=null;action=null;command.PerformClick();
                         Check(target==d.Id&&action==route,"Management dispatch: "+route);
@@ -154,6 +154,7 @@ internal static class DeviceCenterSelfTest
             Capture(migration,directory,"migration-banner");migration.Size=migration.MinimumSize;Capture(migration,directory,"migration-banner-minimum");
             Check(Descendants(migration).OfType<Button>().Any(b=>b.Text=="导入 ESP8266"),"Legacy import no longer identifies the hardware");
         }
+        CheckEspTools(directory);
         foreach(var mode in Enum.GetValues<EspConnectionMode>())using(var legacy=new LegacyDeviceSettingsForm(mode:mode,view:()=>new(false,"离线","","",Usb:"未连接",Wifi:"未连接",Transport:"无"))) {
             Capture(legacy,directory,"legacy-settings-"+mode);legacy.Size=legacy.MinimumSize;Capture(legacy,directory,"legacy-settings-"+mode+"-minimum");
             Check(legacy.SelectedMode==mode,"Connection settings did not restore saved mode");
@@ -205,6 +206,33 @@ internal static class DeviceCenterSelfTest
         File.WriteAllText(Path.Combine(directory,"result.txt"),"PASS: registry, migration, device menu matrix, fixed target actions, demand union, collector lifecycle, independent service cancellation, LAN gates, shared action cards, localized data settings persistence/cancel/device isolation, quota dependency and add-limit feedback, UI 100/125/150/200 percent scale and minimum bounds. Hardware acceptance pending.");
         Console.WriteLine("DEVICE_CENTER_OK menu/target/demand/services/LAN/layout; real hardware pending");
     }
+    private static void CheckEspTools(string directory) {
+        bool ready=true;
+        int prompts=0,queries=0;
+        using var form=new LegacyDeviceSettingsForm(view:()=>new(ready,"","USB",""),resetNetwork:()=>{},
+            usbReady:()=>ready,details:()=>queries++,fallback:()=>prompts++);
+        Capture(form,directory,"esp-connection-tools");
+        var selector=(ComboBox)form.Controls.Find("esp-connection-mode",true).Single();
+        var details=(Button)form.Controls.Find("esp-details",true).Single();
+        var fallback=(Button)form.Controls.Find("esp-wifi-fallback",true).Single();
+        foreach(var active in new[]{false,true}) {
+            ready=active;
+            foreach(var mode in new[]{EspConnectionMode.Usb,EspConnectionMode.Wifi,EspConnectionMode.Auto}) {
+                selector.SelectedIndex=(int)mode;
+                Check(fallback.Visible==(active&&mode==EspConnectionMode.Auto)&&details.Visible,"USB fallback visibility");
+                Check(prompts==0&&queries==0,"Mode change ran an ESP operation");
+            }
+        }
+        details.PerformClick();fallback.PerformClick();ready=false;fallback.PerformClick();
+        Check(queries==1&&prompts==1,"Stale USB command or wrong details route");
+        Check(!TrayApplicationContext.ConfirmFallback(()=>true,()=>false),"Fallback cancellation");
+        ready=true;
+        Check(!TrayApplicationContext.ConfirmFallback(()=>ready,()=>{ready=false;return true;}),"Disconnected during prompt");
+        var info=new UsbDeviceInfo("AI-bot",1,"192.168.1.2","auto",80,true,true,5,0,37,
+            System.Text.Json.JsonSerializer.SerializeToElement(new {secret="do-not-display"}),"0.5.11","esp8266-abcdef012345");
+        Check(TrayApplicationContext.EspDetails(info)==UiText.Format("app.device_info_body","0.5.11",info.DeviceId,info.Ip,0,37),"Details field allowlist");
+    }
+
     internal static void RunOnboarding(string directory) {
         AppPaths.BeginPublicSelfTest();Directory.CreateDirectory(directory);CheckAddDiscovery(directory);
         var store=new DeviceRegistryStore(Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"onboarding-guide-devices.json"));

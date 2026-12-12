@@ -4,14 +4,15 @@ internal sealed class LegacyDeviceSettingsForm : Form
 {
     private readonly UiTextComboBox _mode=new(){DropDownStyle=ComboBoxStyle.DropDownList,Name="esp-connection-mode"};
     internal EspConnectionMode SelectedMode=>(EspConnectionMode)_mode.SelectedIndex;
-    internal LegacyDeviceSettingsForm(SerialPublisher? serial=null,EspConnectionMode mode=EspConnectionMode.Auto,Func<DeviceView>? view=null,Action? resetNetwork=null) {
+    internal LegacyDeviceSettingsForm(SerialPublisher? serial=null,EspConnectionMode mode=EspConnectionMode.Auto,Func<DeviceView>? view=null,Action? resetNetwork=null,
+        Func<bool>? usbReady=null,Action? details=null,Action? fallback=null) {
         SuspendLayout();
         var settings=BridgeSettings.Load();UiText.SetText(this,"connection.esp_title");Font=SettingsWindow.BodyFont();AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-        int resetHeight=resetNetwork is null?0:52;
+        int resetHeight=(resetNetwork is null?0:52)+(details is null?0:44);
         ClientSize=new(460,365+resetHeight);MinimumSize=SizeFromClientSize(new(440,360+resetHeight));StartPosition=FormStartPosition.CenterScreen;MaximizeBox=false;MinimizeBox=false;
-        var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new(24),ColumnCount=1,RowCount=7};
+        var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new(24),ColumnCount=1,RowCount=8};
         root.ColumnStyles.Add(new(SizeType.Percent,100));
-        for(int i=0;i<7;i++)root.RowStyles.Add(new(i==5?SizeType.Percent:SizeType.AutoSize,i==5?100:0));
+        for(int i=0;i<8;i++)root.RowStyles.Add(new(i==6?SizeType.Percent:SizeType.AutoSize,i==6?100:0));
         root.Controls.Add(UiText.Localize(SettingsWindow.Title(""),"connection.title"),0,0);
         var modeGroup=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=1,Margin=Padding.Empty};modeGroup.ColumnStyles.Add(new(SizeType.Percent,100));
         modeGroup.Controls.Add(UiText.Localize(new Label{Text="",AutoSize=true,Margin=new(0,0,0,6)},"connection.method"),0,0);
@@ -38,7 +39,26 @@ internal sealed class LegacyDeviceSettingsForm : Form
             reset.Margin=new Padding(0,14,0,0);
             root.Controls.Add(reset,0,4);
         }
+        bool Ready()=>SelectedMode!=EspConnectionMode.Wifi && mode!=EspConnectionMode.Wifi && usbReady?.Invoke()==true;
+        bool CanTest()=>mode==EspConnectionMode.Auto && SelectedMode==EspConnectionMode.Auto && Ready();
+        Button? test=null;
+        if(details is not null) {
+            var tools=DeviceCenterForm.Row();
+            tools.Dock=DockStyle.Fill;tools.Margin=new Padding(0,10,0,0);tools.WrapContents=false;
+            var info=DeviceCenterForm.ButtonKey("connection.esp_details",()=>{
+                if(Ready())details();
+                else MessageBox.Show(this,UiText.Get("connection.esp_offline"),UiText.Get("connection.esp_details"));
+            });
+            info.Name="esp-details";tools.Controls.Add(info);
+            if(fallback is not null) {
+                test=DeviceCenterForm.ButtonKey("tray.fallback_title",()=>{if(CanTest())fallback();});
+                test.Name="esp-wifi-fallback";tools.Controls.Add(test);
+                _mode.SelectedIndexChanged+=(_,_)=>test.Visible=CanTest();
+            }
+            root.Controls.Add(tools,0,5);
+        }
         void RefreshConnection(){
+            if(test is not null)test.Visible=CanTest();
             var current=view?.Invoke();
             if(current?.Transport is {} channel)UiText.SetRawText(transport,channel);else UiText.SetText(transport,serial?.PortName is null?"connection.none":"connection.usb");
             if(current?.Usb is {} usbState)UiText.SetRawText(usb,usbState);else if(serial?.PortName is {} port)UiText.SetText(usb,"connection.connected_port",port);else UiText.SetText(usb,"connection.disconnected");
@@ -58,6 +78,6 @@ internal sealed class LegacyDeviceSettingsForm : Form
             if(!settings.SaveEditable(new Dictionary<string,string>{["screensaver_timeout_minutes"]=((int)saver.Value).ToString()},out string error)){MessageBox.Show(this,error);return;}
             DialogResult=DialogResult.OK;Close();
         },true);var cancel=DeviceCenterForm.ButtonKey("common.cancel",Close);cancel.DialogResult=DialogResult.Cancel;cancel.CausesValidation=false;
-        row.Controls.Add(cancel);row.Controls.Add(save);CancelButton=cancel;AcceptButton=save;root.Controls.Add(row,0,6);Controls.Add(root);SettingsWindow.FitScreen(this);ResumeLayout(false);
+        row.Controls.Add(cancel);row.Controls.Add(save);CancelButton=cancel;AcceptButton=save;root.Controls.Add(row,0,7);Controls.Add(root);SettingsWindow.FitScreen(this);ResumeLayout(false);
     }
 }

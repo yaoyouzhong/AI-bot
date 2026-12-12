@@ -18,6 +18,28 @@ enum MacLoginItem {
     }
 }
 
+final class MacESPConnectionTools {
+    static func canTest(enabled: Bool, mode: String?, usb: Bool, busy: Bool) -> Bool {
+        enabled && mode == "auto" && usb && !busy
+    }
+
+    static func confirm(ready: () -> Bool, ask: () -> Bool) -> Bool {
+        ready() && ask() && ready()
+    }
+
+    let details: MacSettingsButton
+    let fallback: MacSettingsButton
+    private let available: () -> Bool
+
+    init(available: @escaping () -> Bool, details: @escaping () -> Void, test: @escaping () -> Void) {
+        self.available = available
+        self.details = MacSettingsButton(key:"connection.esp_details", details)
+        self.fallback = MacSettingsButton(key:"tray.fallback_title") { if available() { test() } }
+        refresh()
+    }
+    func refresh() { fallback.isHidden = !available() }
+}
+
 final class MacInformationWindow: NSWindowController {
     private let text = MacBridgeSettingsStyle.label(""), capture: () -> String
     private let content:UiText.Value?

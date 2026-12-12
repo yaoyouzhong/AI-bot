@@ -25,6 +25,22 @@ struct DeviceInfo: Decodable {
             after.usbActive && afterUsb > duringUsb && afterTime >= duringTime
     }
 
+    var connectionDetails: String {
+        let version = firmware.flatMap { value -> String? in
+            let parts = value.split(separator: ".", omittingEmptySubsequences: false)
+            guard value.utf8.count <= 32, parts.count == 3,
+                  parts.allSatisfy({ part in Int32(part).map { $0 >= 0 && String($0) == part } == true }) else { return nil }
+            return value
+        }
+        let id = deviceId.flatMap { value in
+            value.utf8.count == 20 && value.range(of: "^esp8266-[0-9a-f]{12}$", options: .regularExpression) != nil &&
+            value != "esp8266-000000000000" && value != "esp8266-ffffffffffff" ? value : nil
+        }
+        return UiText.format("app.device_info_body", version ?? "—", id ?? "—",
+                             PrivateIPv4Address.isValid(ip) ? ip : "—",
+                             usbStatusCount.map { String($0) } ?? "—", lanStatusCount.map { String($0) } ?? "—")
+    }
+
     let device: String
     let version: Int
     let ip: String
@@ -36,11 +52,12 @@ struct DeviceInfo: Decodable {
     let usbStatusCount: UInt32?
     let lanStatusCount: UInt32?
     let deviceId: String?
+    var firmware: String? = nil
     var displayLanguage: String? = nil
     var displayLanguageSupported: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
-        case device, version, ip, mode, brightness
+        case device, version, ip, mode, brightness, firmware
         case usbActive = "usb_active"
         case bridgeOnline = "bridge_online"
         case uptimeMs = "uptime_ms"
@@ -66,7 +83,7 @@ final class DeviceAdminService {
         self.session = session ?? Self.makeSession()
     }
 
-    func fetchInfo() async throws -> DeviceInfo {
+    func fetchInfo(usbOnly: Bool = false) async throws -> DeviceInfo {
         if let serial,serial.portName != nil {
             let reply = try await serial.requestDevice(type: "device_info_request", replyType: "device_info")
             guard reply.ok, let info = reply.data, info.device == "AI-bot", info.version == 1,
@@ -76,6 +93,7 @@ final class DeviceAdminService {
             serial.languageState.observe(info)
             return info
         }
+        if usbOnly { throw DeviceAdminError.unavailable }
         let response = try await perform(path: "/api/info", method: "GET")
         guard let info = try? JSONDecoder().decode(DeviceInfo.self, from: response.data),
               info.device == "AI-bot", info.version == 1, info.ip == response.host,
