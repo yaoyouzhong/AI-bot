@@ -26,6 +26,13 @@ def git(root, *args):
 
 
 class MetadataCITests(unittest.TestCase):
+    def test_shared_wire_vectors_select_only_the_desktop_targets(self):
+        def targets(path):
+            return {name for name, selected in ci_scope.classify([path]).items() if selected}
+        self.assertEqual(targets("protocol/fixtures/desktop-wire-v1.json"), {"tools", "windows", "macos"})
+        self.assertEqual(targets("tools/bridge-contracts/Program.cs"), {"tools", "windows"})
+        self.assertEqual(targets("scripts/test_release_pipeline.py"), {"tools"})
+
     def test_only_verified_merge_and_successful_required_job_can_be_reused(self):
         head, merge = "a" * 40, "b" * 40
         run = {"head_sha": head, "display_title": f"PR 90 {merge} code", "id": 123,

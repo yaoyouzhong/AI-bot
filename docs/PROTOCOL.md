@@ -6,6 +6,10 @@
 
 # `@AIBOT` protocol version 1
 
+ESP8266 USB status lines allow **6144 UTF-8 bytes including `@AIBOT `**, excluding the LF delimiter. The receiver ignores CR. Reject an oversized frame after projection, never truncate JSON. This limit does not apply to HTTP or TAB5. See the [shared desktop test cases](../protocol/fixtures/desktop-wire-v1.json).
+
+ESP8266 的 USB 状态行上限为 **6144 个 UTF-8 字节，包含 `@AIBOT ` 前缀**。行尾 LF 不计入长度，接收端忽略 CR。裁剪可选字段后仍超限时整帧拒发，不截断 JSON。HTTP 和 TAB5 另有各自的限制。
+
 ## Optional TAB5 Wi-Fi connection diagnostics
 
 USB health replies may contain `wifiDiag`, a comma-separated numeric schema with 16 fields:
@@ -50,7 +54,7 @@ An optional `guideDelta:"1"` on the authenticated gallery `catalog` request asks
 
 TAB5 also sends the optional `guideBatch:"1"` on `catalog`. A supporting bridge returns `guideBatch:1`, the `imageRevision` covering image hashes and work order, and any eligible `deltaSources`. When TF has a completed revision with that image digest and a saved work summary, `guideSummary` uploads the ordered 32-byte SHA-256 values through authenticated binary RPC. Each request carries the source and target revisions, image digest, byte offset and complete summary SHA-256. For the first batch, a completed TF catalog can instead match an eligible bridge backup.
 
-`guideBatch` binds the source and target revisions and returns work count, changed count, compressed and decoded lengths, and compressed SHA-256. `guideBatchRead` returns byte ranges, using the authenticated gallery stream over Wi-Fi when available. The zlib payload contains the `AIBGB002` signature, a little-endian work count, 64-byte ASCII source and image digests, and a 40-byte entry per work. Each entry contains a SHA-256 of the full v3 guide record and a little-endian record offset and length. Zero offset and length denote an unchanged work. Changed records include all original-text pages. The device verifies the payload, writes the indexed file once to TF, and commits the target catalog after linking the existing JPEG revision. Bridges may decline the batch if there is no compatible complete base or the packet exceeds supported bounds.
+`guideBatch` binds the source and target revisions and returns work count, changed count, compressed and decoded lengths, and compressed SHA-256. `guideBatchRead` retains the plan's `from`, target `revision` and compressed SHA-256. A changed base requires a new plan (409). It returns byte ranges, using the authenticated gallery stream over Wi-Fi when available. The zlib payload contains the `AIBGB002` signature, a little-endian work count, 64-byte ASCII source and image digests, and a 40-byte entry per work. Each entry contains a SHA-256 of the full v3 guide record and a little-endian record offset and length. Zero offset and length denote an unchanged work. Changed records include all original-text pages. The device verifies the payload, writes the indexed file once to TF, and commits the target catalog after linking the existing JPEG revision. Bridges may decline the batch if there is no compatible complete base or the packet exceeds supported bounds.
 
 For schema-2 packs, macOS uses the Windows category and image digest byte formats, including the effective annual/full scope. Guide hashes cover the Windows v3 JSON field order, escaping and all original-text pages. Mac advertises the legacy raw-PACK identity of the current edition and eligible backups as alternate sources; only an already completed TF catalog with the same images, order and scope can migrate this way. Mac also supports the existing authenticated Wi-Fi `T5S1` stream for `read` and `guideBatchRead`. Older peers retain the catalog and bounded range paths.
 

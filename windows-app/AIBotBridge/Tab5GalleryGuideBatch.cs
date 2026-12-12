@@ -11,7 +11,7 @@ internal sealed partial class Tab5Gallery
     private const int GuideBatchHeader = 140;
     private const int GuideBatchEntry = 40;
     private const int GuideBatchLimit = 3 * 1024 * 1024;
-    private sealed record GuideBatch(string Sha, byte[] Bytes, int Decoded, int Changed);
+    private sealed record GuideBatch(string From, string Sha, byte[] Bytes, int Decoded, int Changed);
     private sealed record GuideSummary(string Revision, string From, string Sha, byte[] Bytes, int Received);
     private readonly Dictionary<string, GuideBatch> _guideBatches = [];
     private readonly Dictionary<string, GuideSummary> _guideSummaries = [];
@@ -26,7 +26,8 @@ internal sealed partial class Tab5Gallery
         if (Text("op") == "guideBatchRead")
         {
             int offset = Number("offset"), count = Number("count");
-            if (!_guideBatches.TryGetValue(category, out var batch) || batch.Sha != Text("sha256")) return Invalid();
+            if (!_guideBatches.TryGetValue(category, out var batch) ||
+                batch.From != from || batch.Sha != Text("sha256")) return Invalid();
             if (!binary || offset < 0 || count < 1 || count > (stream ? Tab5GalleryStream.MaximumImage : bulk ? Tab5RpcBinary.BulkData : 8192) ||
                 offset > batch.Bytes.Length - count) return (400, new { error = "invalid_gallery_range" });
             return (200, new Tab5RpcDataBody(new { offset, count }, batch.Bytes.AsMemory(offset, count)));
@@ -126,6 +127,6 @@ internal sealed partial class Tab5Gallery
         }
         byte[] data = compressed.ToArray();
         if (data.Length > Tab5GalleryStream.MaximumImage) throw new InvalidDataException("Compressed guide batch exceeds transport capacity.");
-        return new(Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant(), data, checked(index.Length + (int)records.Length), changed);
+        return new(from, Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant(), data, checked(index.Length + (int)records.Length), changed);
     }
 }
