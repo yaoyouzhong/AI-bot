@@ -16,6 +16,25 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly DeviceRegistryStore _devices;
     private readonly DeviceServiceManager _services;
     private readonly Task _otaControlTask;
+    private Task _screenshots=Task.CompletedTask;
+
+    private Task<Bitmap> CaptureTab5Async(CancellationToken token)
+    {
+        var service=_tab5??throw new InvalidOperationException();
+        var device=_devices.Snapshot.Devices.SingleOrDefault(d=>d.Enabled&&d.Kind==HardwareKind.Tab5);
+        if(device is null||string.IsNullOrEmpty(device.HardwareId))throw new InvalidOperationException();
+        return DeviceScreenshot.Tab5Async(service.ScreenPreview,()=>
+            ReferenceEquals(service,_tab5)&&service.PairedId==device.HardwareId&&
+            _devices.Snapshot.Devices.Any(d=>d.Id==device.Id&&d.Enabled&&d.HardwareId==device.HardwareId)
+                ?service.ScreenPreviewContext:null,token);
+    }
+
+    private Task<Bitmap> CaptureEspAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if(!_devices.Snapshot.Devices.Any(d=>d.Enabled&&d.Kind==HardwareKind.Esp8266))throw new InvalidOperationException();
+        return Task.FromResult(DeviceScreenshot.Esp(_runtime.Capture(),_selectedMode,_serial.DisplayLanguage));
+    }
     private DeviceCenterForm? _center;
     private QuotaTrendForm? _trend;
     private BridgeStatusForm? _statusForm;
@@ -152,6 +171,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 firstTick = false;
                 _timer.Interval = recurringInterval;
                 startupTiming?.Invoke("first_tick");
+                _screenshots=Task.WhenAll(DeviceScreenshot.ServeAsync("tab5",CaptureTab5Async,_shutdown.Token),
+                    DeviceScreenshot.ServeAsync("esp8266",CaptureEspAsync,_shutdown.Token));
             }
             using var timing=new Tab5UiWorkTiming("tray");
             if(_exitSignal.WaitOne(0)) {
@@ -811,7 +832,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         Tab5VoicePermission.Close();
         _shutdown.Cancel();
         _updates.Dispose();
-        await _otaControlTask;
+        await Task.WhenAll(_otaControlTask,_screenshots);
         await _services.StopAsync();
         _center?.Close();_trend?.Close();_statusForm?.Close();_updatesForm?.Close();
         _displayPower.Dispose();

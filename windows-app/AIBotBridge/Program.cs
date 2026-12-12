@@ -8,6 +8,15 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if(args.Length>0&&args[0]=="--device-screenshot"){Environment.ExitCode=DeviceScreenshot.Export(args);return;}
+        if(args is ["--self-test-device-screenshot-client",var fixtureId,var fixtureDevice,var fixturePath]&&Guid.TryParseExact(fixtureId,"N",out _)){
+            AppPaths.BeginPublicSelfTest();
+            Environment.ExitCode=DeviceScreenshot.Export(["--device-screenshot",fixtureDevice,fixturePath],"fixture-"+fixtureId);return;
+        }
+        if(args is ["--self-test-device-screenshot",var captureDirectory]){
+            AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();
+            DeviceScreenshotSelfTest.RunAsync(captureDirectory).GetAwaiter().GetResult();return;
+        }
         // Explicit real account diagnostic, never part of public synthetic tests.
         if(args.Length>0&&args[0]=="--diagnose-antigravity-quota-real"){
             if(args is ["--diagnose-antigravity-quota-real","--confirm-local-read-only"])AntigravityQuotaDiagnosticCommand.Run(observeThreePolls:false);
