@@ -16,7 +16,7 @@ final class MacAntigravityBrowser {
     private var peer:MacAntigravityAcpConnection?
     private var choices:[String:MacAntigravitySessionChoice]=[:]
     private var rows:[Row]?
-    private var stopped=false
+    private(set) var stopped=false
     private var selection:String?
     private var generation=UUID()
     private var loaded:MacAntigravityApprovedPreview?
@@ -70,29 +70,41 @@ final class MacAntigravityBrowser {
             self.rows=output
         }
     }
+    static func page(_ rows:[Row],index:Int)->[Row] {
+        var groups=[[Row]]()
+        var visited=Set<String>()
+        for first in rows where visited.insert(first.projectID).inserted {
+            let group=rows.filter{$0.projectID==first.projectID}
+            for offset in stride(from:0,to:group.count,by:4) {groups.append(Array(group.dropFirst(offset).prefix(4)))}
+        }
+        return groups.isEmpty ? []:groups[index % groups.count]
+    }
     func catalog()->[Row]? { valid() ? rows:nil }
 
     /// Only an explicit selection may call this method. Revalidate the
     /// directory and ID against a scoped list before asking for the replay.
-    func select(project:String,id:String)->Bool {
+    func select(project:String,id:String,permitted:@escaping ()->Bool = {true},
+                completed:@escaping (MacAntigravityApprovedPreview?)->Void = {_ in})->Bool {
         guard valid(),let choice=choices[id],rows?.contains(where:{$0.id==id && $0.projectID==project})==true,
               MacAntigravityAcp.validLocalDirectory(choice.directory) else{return false}
-        if selection==id,peer != nil{return true}
+        guard permitted() else{return false}
         clearSelection()
         selection=id
         let token=generation
-        let check=MacAntigravityAcpConnection(mayRead:current,changed:{})
+        let allowed={ [current] in current() && permitted() }
+        let check=MacAntigravityAcpConnection(mayRead:allowed,changed:{})
         peer=check
         check.browse(executable:executable,directory:choice.directory){[weak self] result in
             guard let self,self.generation==token,self.valid() else{return}
-            guard result.state == .connected,result.choices.contains(where:{$0.id==choice.id && $0.directory==choice.directory}),
-                  MacAntigravityAcp.validLocalDirectory(choice.directory) else{self.clearSelection();return}
-            let loader=MacAntigravityAcpConnection(mayRead:self.current){[weak self] in
+            guard allowed(),result.state == .connected,result.choices.contains(where:{$0.id==choice.id && $0.directory==choice.directory}),
+                  MacAntigravityAcp.validLocalDirectory(choice.directory) else{self.clearSelection();completed(nil);return}
+            let loader=MacAntigravityAcpConnection(mayRead:allowed){[weak self] in
                 guard let self,self.generation==token,self.valid(),let client=self.peer else{return}
                 if client.state == .connecting{return}
-                guard let replay=client.replay else{self.clearSelection();return}
+                guard allowed(),let replay=client.replay else{self.clearSelection();completed(nil);return}
                 self.loaded = .init(title:choice.title ?? "Gemini",messages:replay.messages,
                                     filtered:replay.filtered,truncated:replay.truncated)
+                completed(self.loaded)
             }
             self.peer=loader
             loader.openSelected(executable:self.executable,directory:choice.directory,choice:choice)

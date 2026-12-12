@@ -196,7 +196,7 @@ enum MacAntigravityAcp {
         return id.rangeOfCharacter(from:.controlCharacters)==nil
     }
     private static func sameDirectory(_ first:String,_ second:String)->Bool {
-        !second.isEmpty && first.hasPrefix("/") && second.hasPrefix("/") &&
+        !second.isEmpty && first.hasPrefix("/") && second.hasPrefix("/") && !second.hasPrefix("//") &&
             first.trimmingCharacters(in:CharacterSet(charactersIn:"/")) == second.trimmingCharacters(in:CharacterSet(charactersIn:"/"))
     }
     static func connect(frames:Frames,write:(Data)throws->Void,directory:String)->MacAntigravitySessionState {

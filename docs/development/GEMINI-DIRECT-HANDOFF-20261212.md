@@ -1,4 +1,6 @@
-# Gemini 配对后直接阅读
+# Gemini 配对后直接阅读（历史交接）
+
+> 下文记录 7bc0aa33 的阶段结果。后续双端按需读取以 docs/PROTOCOL.md 末节为准，旧版整页预载和 browse 不再适用。
 
 Windows 发起，分支 codex/gemini-direct，基线 b357d08597e1cee8297dad4f91dfe111732c03e1。仅本地修复与验收，提交以本文件所在提交为准。未指定发布版本或负责人，未推送、安装或发布。适用范围为 Windows 与 TAB5，ESP8266 不接收会话。
 

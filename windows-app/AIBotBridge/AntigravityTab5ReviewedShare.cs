@@ -25,6 +25,12 @@ internal sealed class AntigravityTab5ReviewedShare
     internal sealed record ListEntry(string Id, string Snapshot, string Title, int MessageCount, int TurnCount, int PageCount, bool Filtered, bool Truncated);
     internal sealed record Project(string Id,string Title);
     internal sealed record Catalog(string Share, IReadOnlyList<ListEntry> Sessions,Project? Project);
+    internal sealed record Metadata(string Id,string Snapshot,string Title);
+    internal sealed record Selection(int Index);
+    private Metadata[]? _rows;
+    private Selection? _loading;
+    private long _revision;
+    internal long Revision { get { lock(_gate)return _revision; } }
     internal sealed record HistoryEntry(string Role, string Text, int Message, int Part, int Parts);
     internal sealed record History(string Share, string Id, string Snapshot, int Turn, int TurnCount, int Page, int PageCount, IReadOnlyList<HistoryEntry> Entries);
     private sealed record Frozen(string Title, int MessageCount, bool Filtered, bool Truncated, int PageCount,
@@ -76,7 +82,7 @@ internal sealed class AntigravityTab5ReviewedShare
         return output;
     }
 
-    private static bool Build(IReadOnlyList<AntigravityApprovedPreview>? source, out IReadOnlyList<Frozen> frozen,string? projectTitle=null)
+    private static bool Build(IReadOnlyList<AntigravityApprovedPreview>? source, out IReadOnlyList<Frozen> frozen,string? projectTitle=null,bool selected=false)
     {
         frozen = Array.Empty<Frozen>();
         if (source is null || source.Count > MaximumSessions || source.Count == 0 && projectTitle is null) return false;
@@ -87,7 +93,7 @@ internal sealed class AntigravityTab5ReviewedShare
         {
             if (preview is null || !ValidText(preview.Title, MaximumTitleBytes, true, out _) ||
                 preview.Messages is null || preview.Messages.Count > MaximumMessages ||
-                preview.Messages.Count == 0 && !preview.Filtered && !preview.Truncated) return false;
+                !selected && preview.Messages.Count == 0 && !preview.Filtered && !preview.Truncated) return false;
             catalogSize += 256 + EscapedBytes(preview.Title);
             if (catalogSize > MaximumResponseBytes) return false;
             int historyBytes = 0, pageSize = 512, totalPages = 0, currentTurn = -1;
@@ -187,12 +193,78 @@ internal sealed class AntigravityTab5ReviewedShare
         }
     }
 
+    // A lazy catalog has no Frozen objects until an authenticated click.
+    // Paths and ACP session IDs remain with the owner and never enter the wire rows.
+    internal bool AttachMetadata(object owner,string[] titles)
+    {
+        lock(_gate)
+        {
+            if(!ReferenceEquals(_owner,owner)||_project is null||_rows is not null||_entries.Count!=0||
+               titles.Length>MaximumSessions||titles.Any(t=>!ValidText(t,MaximumTitleBytes,true,out _)))return false;
+            _rows=titles.Select(t=>new Metadata(Guid.NewGuid().ToString("N"),Guid.NewGuid().ToString("N"),t)).ToArray();
+            return true;
+        }
+    }
+
+    internal Selection? Select(object owner,object pair,string registration,string share,string id,string snapshot,long now,long issued)
+    {
+        lock(_gate)
+        {
+            ValidateLocked(pair,registration,now);
+            if(!ReferenceEquals(owner,_owner)||_share!=share||_rows is null||_loading is not null||issued<_notBeforeIssuedAt)return null;
+            int index=Array.FindIndex(_rows,r=>r.Id==id&&r.Snapshot==snapshot);
+            if(index<0)return null;
+            // Even previously queued deliveries for the same page must fail.
+            _revision++;
+            _entries=Array.Empty<Entry>();
+            _rows=_rows.Select(r=>r with {Snapshot=Guid.NewGuid().ToString("N")}).ToArray();
+            return _loading=new(index);
+        }
+    }
+
+    internal bool StillSelecting(object owner,object pair,string registration,Selection selection,long now)
+    {
+        lock(_gate)
+        {
+            ValidateLocked(pair,registration,now);
+            return ReferenceEquals(owner,_owner)&&ReferenceEquals(selection,_loading);
+        }
+    }
+
+    internal bool CompleteSelection(object owner,object pair,string registration,Selection selection,
+                                    AntigravitySessionReplay replay,long now,long notBefore)
+    {
+        lock(_gate)
+        {
+            ValidateLocked(pair,registration,now);
+            if(!ReferenceEquals(owner,_owner)||_rows is null||!ReferenceEquals(selection,_loading)||
+               replay.State!=AntigravitySessionState.Connected||notBefore<_notBeforeIssuedAt)return false;
+            var row=_rows[selection.Index];
+            var preview=new AntigravityApprovedPreview(row.Title,replay.Messages,replay.Filtered,replay.Truncated);
+            if(!Build([preview],out var frozen,selected:true))return false;
+            _entries=[new Entry(row.Id,row.Snapshot,frozen[0])];
+            _loading=null;
+            _notBeforeIssuedAt=notBefore;
+            return true;
+        }
+    }
+
+    internal object[]? ProjectRows(Catalog catalog)
+    {
+        lock(_gate)
+        {
+            if(_share!=catalog.Share||_loading is not null)return null;
+            if(_rows is null)return catalog.Sessions.Cast<object>().ToArray();
+            return _rows.Select(row=>(object?)catalog.Sessions.SingleOrDefault(e=>e.Id==row.Id&&e.Snapshot==row.Snapshot)??row).ToArray();
+        }
+    }
+
     internal Catalog? ReadCatalog(object? pair, string? registration, long now, long issuedAt = long.MaxValue)
     {
         lock (_gate)
         {
             ValidateLocked(pair, registration, now);
-            if (_share is null || issuedAt < _notBeforeIssuedAt) return null;
+            if (_share is null || _loading is not null || issuedAt < _notBeforeIssuedAt) return null;
             return new(_share, Array.AsReadOnly(_entries.Select(entry => new ListEntry(entry.Id, entry.Snapshot,
                 entry.Preview.Title, entry.Preview.MessageCount, entry.Preview.Turns.Count, entry.Preview.PageCount,
                 entry.Preview.Filtered, entry.Preview.Truncated)).ToArray()),_project);
@@ -248,6 +320,6 @@ internal sealed class AntigravityTab5ReviewedShare
     private void ClearLocked()
     {
         _owner = _pair = null; _registration = _share = null; _observedAt = _notBeforeIssuedAt = 0;
-        _entries = Array.Empty<Entry>();_project=null;
+        _entries = Array.Empty<Entry>();_project=null;_rows=null;_loading=null;_revision++;
     }
 }
