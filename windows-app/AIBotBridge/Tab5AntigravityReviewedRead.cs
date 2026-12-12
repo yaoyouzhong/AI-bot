@@ -11,7 +11,10 @@ internal sealed partial class Tab5Service
     private Tab5Pairing? _reviewedWifiPair;
     private long _reviewedWifiAt;
     // Only authenticated device intent. No source discovery or provider call.
-    private sealed record ReadRequest(Tab5Pairing Pair,string Registration,long LanGeneration,long Revocation,long Created);
+    private sealed record ReadRequest(Tab5Pairing Pair,string Registration,long LanGeneration,long Revocation,long Created,int Page)
+    {
+        internal long LastRead=Created;
+    }
     private long _reviewedRequestRevocation;
     private ReadRequest? _readRequest;
     private bool _readRequestTaken,_readRequestGranted;
@@ -71,20 +74,22 @@ internal sealed partial class Tab5Service
             request.LanGeneration==_reviewedLanGeneration&&request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&ReadRegistrationLocked(request.Pair)==request.Registration&&
             request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&now>=request.Created&&(_readRequestGranted||now-request.Created<RequestQueueMilliseconds);
     }
-    private bool QueueReadRequest(Tab5Pairing pair)
+    private bool QueueReadRequest(Tab5Pairing pair,bool browse)
     {
         lock(_reviewedLanGate){
             long revocation=Interlocked.Read(ref _reviewedRequestRevocation);
             var registration=ReadRegistrationLocked(pair);if(registration is null)return false;
             if(_readRequest is {} previous){
-                if(RequestCurrentLocked(previous,false)&&!_readRequestGranted)return true; // one pending window
+                if(RequestCurrentLocked(previous,false)&&!_readRequestGranted)return true; // one in-flight read
                 if(!RequestCurrentLocked(previous,false)){_reviewedAntigravity.RevokeAll();ClearReadRequestLocked();}
             }
             long now=ReviewedRequestClock();
-            if(now<0||ReferenceEquals(_lastReadPair,pair)&&_lastReadRequest>=0&&
+            // Completed pages can advance immediately. Coalesce pending reads above.
+            if(now<0||!(browse&&_readRequestGranted)&&ReferenceEquals(_lastReadPair,pair)&&_lastReadRequest>=0&&
                 (now<_lastReadRequest||now-_lastReadRequest<RequestThrottleMilliseconds))return false;
+            int page=_readRequestGranted&&_readRequest is {} prior?prior.Page+1:0;
             _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
-            _readRequest=new(pair,registration,_reviewedLanGeneration,revocation,now);_readRequestTaken=false;
+            _readRequest=new(pair,registration,_reviewedLanGeneration,revocation,now,page);_readRequestTaken=false;
             _lastReadPair=pair;_lastReadRequest=now;return true;
         }
     }
@@ -216,7 +221,7 @@ internal sealed partial class Tab5Service
 
         string op = Text(root, "op");
         bool detailLease = op == "lease" && (root.TryGetProperty("id", out _) || root.TryGetProperty("snapshot", out _));
-        string[] allowed = op is "list" or "project-list" or "request" ? ["kind", "v", "op", "session", "issuedAt"] :
+        string[] allowed = op is "list" or "project-list" or "request" or "browse" ? ["kind", "v", "op", "session", "issuedAt"] :
             op == "history" ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot", "turn", "page"] :
             op == "lease" && detailLease ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot"] :
             op == "lease" ? ["kind", "v", "op", "session", "issuedAt", "share"] : [];
@@ -232,9 +237,9 @@ internal sealed partial class Tab5Service
         if (!root.GetProperty("issuedAt").TryGetInt64(out long issued) || issued < now - 6000 || issued > now + 2000)
             return Reply(409, new { error = "review_request_expired" });
 
-        if(op=="request"){
+        if(op is "request" or "browse"){
             token.ThrowIfCancellationRequested();
-            return QueueReadRequest(pair)?Reply(202,new{v=2,pending=true}):Reply(403,new{error="review_unavailable"});
+            return QueueReadRequest(pair,op=="browse")?Reply(202,new{v=2,pending=true}):Reply(403,new{error="review_unavailable"});
         }
 
         ReviewedBinding? binding;
@@ -278,6 +283,8 @@ internal sealed partial class Tab5Service
         {
             token.ThrowIfCancellationRequested();
             if (grant is not null && !ReviewedDeliveryCurrent(pair, grant)) return (401, null);
+            if(grant is not null)lock(_reviewedLanGate)
+                if(_reviewedGrantRequest is {} current)Interlocked.Exchange(ref current.LastRead,ReviewedRequestClock());
             var bytes = JsonSerializer.SerializeToUtf8Bytes(new { status = code, body }, JsonDefaults.Options);
             if (bytes.Length > AntigravityTab5ReviewedShare.MaximumResponseBytes)
                 return (401, null); // Defensive invariant: never return a partial reviewed excerpt.

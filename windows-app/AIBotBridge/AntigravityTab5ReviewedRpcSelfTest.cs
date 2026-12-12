@@ -97,6 +97,26 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         ObserveLink();
         Check(Rpc(Request("request"),"USB").Status==403&&Rpc(Request("request"),"BLE").Status==403&&
             Rpc(Request("request"),guard:false).Status==403,"request only on authenticated direct Wi-Fi");
+        Check(Rpc(Request("browse"),"USB").Status==403&&Rpc(Request("browse")).Status==202,"paired Wi-Fi browse only");
+        var automatic=service.TakeAntigravityReadRequest()!;
+        Check(service.PublishPairedGemini(automatic,"Gemini",[]),"empty paired catalog without desktop confirmation");
+        service.RefreshPublication();ObserveLink();wall+=1000;
+        var emptyCatalog=Rpc(Request("project-list"));
+        Check(emptyCatalog.Status==200&&emptyCatalog.Body.GetProperty("sessions").GetArrayLength()==0,"empty directory is a valid response");
+        service.StopAntigravityShare(automatic);service.EndAntigravityReadRequest(automatic);
+        Check(emptyCatalog.Delivery?.Invoke()==false,"closed catalog cannot be delivered");
+        requestClock+=10000;service.RefreshPublication();ObserveLink();
+        Check(Rpc(Request("browse")).Status==202,"automatic re-entry");
+        automatic=service.TakeAntigravityReadRequest()!;
+        Check(service.PublishPairedGemini(automatic,"Fixture",approved),"paired device can read without a window");
+        service.RefreshPublication();ObserveLink();wall+=1000;
+        var direct=Rpc(Request("project-list"));var selected=direct.Body.GetProperty("sessions")[0];
+        Check(Rpc(History(direct.Body.GetProperty("share").GetString()!,selected.GetProperty("id").GetString()!,
+            selected.GetProperty("snapshot").GetString()!)).Status==200,"direct paired history");
+        Check(Rpc(Request("browse")).Status==202&&direct.Delivery?.Invoke()==false,"next page revokes prior snapshot immediately");
+        service.StopAntigravityShare(automatic);service.EndAntigravityReadRequest(automatic);
+        service.EndAntigravityReadRequest(service.TakeAntigravityReadRequest()!);
+        requestClock+=10000;service.RefreshPublication();ObserveLink();
         var extraRequest=Request("request");extraRequest["path"]=@"C:\Synthetic\Project";
         Check(Rpc(extraRequest).Status==400,"remote project selection rejected");
         var staleRequest=Request("request");staleRequest["issuedAt"]=wall-7000;

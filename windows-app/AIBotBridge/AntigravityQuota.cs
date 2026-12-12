@@ -272,12 +272,12 @@ internal sealed class AntigravityQuota
             }
         }finally{_gate.Release();}
     }
-    private static string? FindExecutable()
+    internal static string? FindExecutable(bool installedOnly=false)
     {
         string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),program=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         // Prefer documented install paths over PATH, and never execute a shell or relative/current-directory entry.
         var candidates=new List<string>{Path.Combine(local,"agy","bin","agy.exe"),Path.Combine(program,"Google","antigravity-cli","agy.exe")};
-        candidates.AddRange((Environment.GetEnvironmentVariable("PATH")??"").Split(Path.PathSeparator,StringSplitOptions.RemoveEmptyEntries).Select(p=>p.Trim('"')).Where(Path.IsPathFullyQualified).Select(p=>Path.Combine(p,"agy.exe")));
+        if(!installedOnly)candidates.AddRange((Environment.GetEnvironmentVariable("PATH")??"").Split(Path.PathSeparator,StringSplitOptions.RemoveEmptyEntries).Select(p=>p.Trim('"')).Where(Path.IsPathFullyQualified).Select(p=>Path.Combine(p,"agy.exe")));
         return candidates.FirstOrDefault(File.Exists);
     }
     private static void Terminate(Process process)
