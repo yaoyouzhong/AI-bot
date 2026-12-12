@@ -4,9 +4,9 @@ TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5`
 
 ## 0.2.330-ui - 2026-12-12
 
-Development candidate 330-R6; device acceptance pending.
+Development candidate 330-R7; device acceptance pending.
 
-- Request read-only Gemini project and session history from the paired device with explicit local approval. Use bridge 0.6.51.
+- Open Gemini CLI conversations on demand over paired Wi-Fi with bridge 0.6.52. Only the selected conversation loads. Read-only.
 
 **Overview and quota**
 - Keep Codex, Claude and Gemini at the top of model selection and automatic eligible overview priority. Preserve manual selections, provider IDs and the three-card maximum. Use the existing meaningful 5H and Weekly values, visible time markers and divisions, and consistent card spacing; unknown or disconnected values do not become zero.
