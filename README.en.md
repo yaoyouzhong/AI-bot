@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/37675bb2-ba13-4d87-bf98-5132362f7dc2
 
 See [model account setup and verification](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts) for details on each Chinese AI service.
 
-> **Development candidate (unreleased):** Google / Antigravity subscription quotas and CLI/ACP session metadata are undergoing offline validation. TAB5 adds an overview choice for Gemini (5-hour and weekly remaining). Existing App/IDE conversations are not accessible through this integration; Gemini API key project limits remain separate. [Sources, scope and acceptance](docs/development/GOOGLE-QUOTA-SOURCE.md).
+**Gemini**　Sign in to the official Antigravity CLI, then select Gemini in the device’s data settings. Subscription allowances are separate from API project usage. A paired TAB5 can browse authorized CLI conversations over Wi-Fi in read-only mode. Messages load on selection. Existing App and IDE conversations and sending are unsupported.
 
 Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a daily display on Tab5 and full-screen viewing on the computer.
 
@@ -98,14 +98,14 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 <tbody>
 <tr>
 <td align="center" valign="middle"><img src="docs/assets/screens/device-center.png" width="240" alt="Windows Device Center: My Devices and device settings"></td>
-<td align="center" valign="middle"><img src="docs/assets/screens/codex.png" width="180" alt="ESP8266 display: Codex status and quotas"></td>
+<td align="center" valign="middle"><img src="docs/assets/screens/esp-gemini-preview.png" width="180" alt="Gemini 5H and Weekly allowances in the ESP8266 preview"></td>
 <td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0327-working.gif" width="260" alt="TAB5 327 overview: working companion, task, quotas, clock and weather"></td>
 </tr>
 <tr><td align="center" nowrap="nowrap">Accounts, devices and updates</td><td align="center" nowrap="nowrap">Status, quotas and daily info</td><td align="center" nowrap="nowrap">Touch controls and overview</td></tr>
 </tbody>
 </table>
 
-<sub>Native interface examples with fixed demo data; desktop management captures include historical views; the feature gallery shows the updated Windows 0.6.47 Bridge Settings layout. The small display uses its computer mirror renderer. <a href="docs/FEATURES.zh.md">Complete feature gallery</a></sub>
+<sub>Sample data. The small display shows the native Mac preview. The Device Center screenshot and TAB5 animation show earlier versions. [Feature gallery](docs/FEATURES.zh.md)</sub>
 
 [Native Mac gallery](docs/FEATURES.zh.md#mac-native): 0.6.15 authorization guide examples plus management-window captures retaining their historical provenance, all using native controls and isolated demo data.
 
@@ -146,15 +146,24 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 <!-- latest-product:start -->
 
-**v1.0.56** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56)
+**v1.0.57** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57)
 
-Current public versions: Windows 0.6.47 · Mac 0.6.46 · TAB5 0.2.329-ui · ESP8266 0.5.9
+Current public versions: Windows 0.6.48 · Mac 0.6.48 · TAB5 0.2.330-ui · ESP8266 0.5.11
 
-- **Windows bridge 0.6.47 · Improvements:** Refined Device Center → Bridge Settings with language and startup on one row, seven clearly arranged action cards, and better narrow-window and high-DPI layouts.
+- **Windows 0.6.48 · Added:** Select Gemini in Device Center → Data settings to see five-hour and weekly allowances from an Antigravity subscription. Sign in to the official CLI first. Gemini API project usage is separate.
+- **Windows 0.6.48 · Improvements:** Both devices list display, data and connection settings first. Open Firmware upgrade from Manage. On the small display, choose Back up only without selecting firmware.
+- **Windows 0.6.48 · Fixes:** When Windows confirms there is no active physical console, Setup defers optional one-click unlock initialization so the bridge can finish installing. Other installation errors still surface.
+- **Mac 0.6.48 · Added:** Choose Gemini quota collection per device. The bridge loads a CLI conversation’s messages only when you open that conversation on TAB5.
+- **Mac 0.6.48 · Improvements:** Device Center uses the same settings order and firmware upgrade entry as Windows. Choose a local folder for a small-display backup. Canceling leaves the device untouched.
+- **TAB5 firmware 330 · Added:** Select Gemini on Overview to see separate five-hour and weekly allowances. Automatic selection prioritizes Codex, Claude and Gemini when data is available. Manual choices are preserved.
+- **TAB5 firmware 330 · Improvements:** Quota cards show whole percentages while bars retain the underlying precision. When the reset time is known, a ring tracks time remaining in the window.
+- **ESP8266 firmware 0.5.11 · Added:** Choose Gemini in display settings for separate 5H and Weekly bars. The border follows the remaining 5H allowance. Cached or unavailable data is labeled.
+- **ESP8266 firmware 0.5.11 · Improvements:** The mascot sits higher, with eight pixels between the quota rows. Windows and Mac previews use the same layout.
+- **ESP8266 firmware 0.5.11 · Other:** If the small display update is missing, upgrade the desktop bridge first, then check for firmware updates again.
 
 <!-- latest-product:end -->
 
-It also reduces the wait during in-place Windows upgrades and improves tray startup after upgrading. Mac, firmware and artwork collections remain on their published versions.
+**v1.0.56 · Windows 0.6.47** Improved Bridge Settings and reduced the wait during in-place upgrades.
 
 **v1.0.55 · Windows / Mac bridge 0.6.46.** Improve bilingual settings, Device Center, computer controls, display settings, common tasks and artwork browser layouts. Fix loss of selection, focus and scroll position during service status refresh, and Mac header alignment. Existing firmware and artwork collections remain unchanged; no reflashing is needed. [Release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55)
 
@@ -183,11 +192,11 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.47 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/AI-bot-bridge-v0.6.47-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.46 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
-| ESP8266 display · first install / upgrade | 0.5.9 | [Download · 386 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.329-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.329-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.48 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.48 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
+| ESP8266 display · first install / upgrade | 0.5.11 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip.sha256) |
+| TAB5 · first install from factory system | 0.2.330-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.330-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
@@ -203,7 +212,7 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 [Artwork downloads and import](docs/GALLERY-PACKS.md#english)
 
-- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. Artwork edition 2026.3 was released with v1.0.52; current bridges are Windows 0.6.47 and Mac 0.6.46, TAB5 is 329, and ESP8266 is 0.5.9. Updating collections does not require reflashing.
+- **Collections**: import ZIPs directly through Windows Software and Firmware Updates → Artwork Collections. App upgrades preserve collections. Artwork edition 2026.3 was released with v1.0.52. Updating collections does not require reflashing.
 - **Choose an edition**: choose standard or complete HD for each collection. HD includes standard previews and guides, so a separate standard import is unnecessary. The computer displays HD originals; TAB5 uses device previews. Follow the HD size links in the table to download, merge and import. Both standard collections are updated.
 
 ## Setup and future updates
@@ -212,13 +221,15 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 2. **Add your device.** Use a USB data cable and follow the [English quick start](docs/QUICKSTART.en.md) for initial flashing, registration and pairing. Devices already running AI-bot can be verified and added directly.
 3. **Choose what to display.** Configure accounts, everyday information and cycling pages. Import a collection before using its TAB5 art screensaver; keep the computer and bridge running during initial synchronization. Completed TF libraries remain available offline.
 
+**Local firmware and backup**　Select the device and open Manage → Firmware upgrade. Use the TAB5 first-install package for a factory device and the upgrade package for an existing installation. For an ESP8266 backup, connect USB and choose Manage → Back up only. No firmware file is needed. Pre-flash backup is off by default. When selected, a failed backup blocks writing. Full 4 MiB backups can still fail on some displays. If you need the data, verify the backup before flashing.
+
 On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware to see versions and release notes. Select an item and click One-Click Update to download and verify the package. For a bridge update, choose Install now on Windows or Install and restart on Mac, or choose Later. Enable automatic checks for new-version notifications. Download and import artwork collections separately as needed. [Full update steps](docs/UPDATES.md)
 
 ## Further reading
 
 **Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 source and builds](tab5/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)

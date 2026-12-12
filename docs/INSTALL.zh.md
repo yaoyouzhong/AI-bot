@@ -2,7 +2,7 @@
 
 第一次安装？请先按[首次安装图文指南](FIRST-INSTALL.zh.md)逐步操作。
 
-适用于 **Windows 桥接 0.6.47、Mac 桥接 0.6.46、TAB5 329、ESP8266 0.5.9**，说明更新于 2026-12-10。Windows 与 Apple Silicon Mac 均支持两类设备。
+适用于 **Windows 桥接 0.6.48、Mac 桥接 0.6.48、TAB5 330、ESP8266 0.5.11**。Windows 与 Apple Silicon Mac 均支持两类设备。
 
 天气来源提供相应数据时，可在 TAB5 查看 PM2.5 单项等级。气压趋势需要积累同地点、同来源、同口径的观测。
 
@@ -15,7 +15,7 @@
 | ESP8266 小屏尚未安装 AI-bot | [ESP8266 首次安装](#esp8266)，使用小屏固件 ZIP |
 | 已在使用 AI-bot，需要更新 TAB5 固件 | [TAB5 后续升级](#tab5-upgrade)，使用升级 ZIP 中的 BIN |
 
-Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择安装或升级。本文电脑窗口示例保留原生历史截图，除标注的 Mac 截图外来自 Windows；Windows 0.6.47 的桥接设置将界面语言与开机启动放在同一行；Mac 保持正式 0.6.46 的布局。
+Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择安装或升级。本文电脑窗口示例保留原生历史截图，除标注的 Mac 截图外来自 Windows。
 
 ## 1. 下载与安装
 
@@ -23,15 +23,15 @@ Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择�
 
 | 你要做什么 | 下载什么 |
 | --- | --- |
-| Windows 安装应用 | [Windows 安装器](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/AI-bot-bridge-v0.6.47-windows-x64-setup.exe) |
-| Mac 安装应用（macOS 13+、M 系列芯片） | [Mac 应用 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-macos-arm64.zip) |
-| ESP8266 首刷或更新 | [ESP8266 精简刷机 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip) |
-| TAB5 从出厂系统首次安装 | [TAB5 首刷 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-first-install.zip) |
-| TAB5 已安装 AI-bot，更新固件 | [TAB5 升级 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-upgrade.zip) |
+| Windows 安装应用 | [Windows 安装器](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-windows-x64-setup.exe) |
+| Mac 安装应用（macOS 13+、M 系列芯片） | [Mac 应用 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-macos-arm64.zip) |
+| ESP8266 首刷或更新 | [ESP8266 精简刷机 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip) |
+| TAB5 从出厂系统首次安装 | [TAB5 首刷 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-first-install.zip) |
+| TAB5 已安装 AI-bot，更新固件 | [TAB5 升级 ZIP](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-upgrade.zip) |
 
 **TAB5 首刷版本是 329。** Windows 首刷会自动下载。手动首刷可直接选择 ZIP；升级包先解压，再选里面的 `aibot_tab5.bin`，同目录保留 `aibot_tab5.bin.notes.json`。两种硬件的固件不可互换；GitHub 的 Source code 不是刷机文件。
 
-桥接、ESP8266 和 TAB5 分别更新，版本号可以不同；以后只升级更新说明要求的部分，无需每次一起刷机。v1.0.56 仅更新 Windows 桥接，Mac、正式固件及图库无需重装。
+桥接、ESP8266 和 TAB5 分别更新，版本号可以不同；以后只升级更新说明要求的部分，无需每次一起刷机。v1.0.57 包含两端桥接、TAB5 和小屏更新。旧桥接找不到小屏更新时，请先更新桥接。图库无需重新导入。
 
 后续更新从「设备中心 → 桥接设置 → 软件固件」进入。有更新时，卡片右上角显示绿底白箭头。选中组件后点「一键升级」。[完整升级步骤](UPDATES.md)。名画／书法是可选的[独立图库](GALLERY-PACKS.md)，不下载也可使用其他功能。
 
@@ -85,7 +85,7 @@ Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择�
 
 ![图 3：小屏连接后点「安装 AI-bot」](assets/screens/esp-first-install.png)
 
-已有设备可从 **桥接设置 → 软件固件** 检查更新。要安装手头的固件，可选中小屏并打开 **管理 → 手动刷机…**，选择对应 ZIP 后点 **开始刷机**。刷机后小屏恢复自动显示与循环展示，并保留原页面、顺序和间隔。
+已有设备可从 **桥接设置 → 软件固件** 检查更新。要安装手头的固件，可选中小屏并打开 **管理 → 固件升级**，选择对应 ZIP 后点 **开始刷机**。如只需备份，选择 **管理 → 只备份设备**，确认 USB 设备并选择本地目录。刷机前备份默认不勾选，勾选后备份失败则停止写入。刷机后小屏恢复自动显示与循环展示，并保留原页面、顺序和间隔。
 
 <a id="tab5-first"></a>
 ### B. TAB5：从出厂系统首次安装 · 3 步
@@ -107,7 +107,7 @@ Mac 用户先看[应用安装与权限](#mac)，再按相同设备状态选择�
 
 日常检查新版请从 **设备中心 → 桥接设置 → 软件固件** 进入。以下步骤用于手动安装已下载的升级包。
 
-1. **解压并打开升级页。** 完整解压 `AI-bot-tab5-0.2.329-ui-upgrade.zip`。设备中心选中 TAB5 → **连接设置 → 固件升级**，保持有效连接和供电。
+1. **解压并打开升级页。** 完整解压 `AI-bot-tab5-0.2.330-ui-upgrade.zip`。设备中心选中 TAB5 → **管理 → 固件升级**，保持有效连接和供电。
 2. **提供固件。** 点 **选择固件…**，选解压后的 `aibot_tab5.bin`，同目录保留更新说明文件；核对版本 **329** 与更新说明，确认提供。
 
 ![图 6：TAB5 固件升级界面示例；升级完成后在状态旁点“核验启动”](assets/screens/tab5-upgrade.png)
@@ -184,9 +184,9 @@ TAB5 需要无线时，在 **连接设置 → Wi-Fi** 保存网络并确认有�
 | 添加或配对超时 | 确认设备已经启动 AI-bot、所选端口属于它，关闭其他串口工具后重试；出厂 TAB5 才走首次安装 |
 | 设备中心在线，某个模型没有额度 | 先在“账号数据 → 模型账号”配置对应来源；设备连接成功不代表模型账号已授权 |
 
-备份保存在 `%LOCALAPPDATA%\AI-bot\device-backups\`，TAB5 的 `.bin` 和 `.bin.json` 一起保留；备份可能包含私人设置，不公开上传。USB 偶发中断仍有历史记录，失败先保留错误，不把重试成功理解为已修复。
+小屏备份保存在所选的本地目录。Windows 的 TAB5 备份保存在 `%LOCALAPPDATA%\AI-bot\device-backups\`，TAB5 的 `.bin` 和 `.bin.json` 一起保留；备份可能包含私人设置，不公开上传。USB 偶发中断仍有历史记录，失败先保留错误，不把重试成功理解为已修复。
 
-使用对应发布页的 SHA-256 清单核对下载完整性。[Windows](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/SHA256SUMS.txt) · [Mac](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) · [TAB5](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) · [标准书画图库](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) · [高清图库校验](GALLERY-HD.md#download) · [ESP8266 精简包](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip.sha256) · [TAB5 开发者源码](../tab5/) · [许可范围](TAB5-LICENSE-SCOPE.md)
+使用对应发布页的 SHA-256 清单核对下载完整性。[Windows](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) · [Mac](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) · [TAB5](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) · [标准书画图库](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) · [高清图库校验](GALLERY-HD.md#download) · [ESP8266 精简包](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip.sha256) · [TAB5 开发者源码](../tab5/) · [许可范围](TAB5-LICENSE-SCOPE.md)
 
 ## 日常功能与更新说明
 
@@ -198,7 +198,7 @@ TAB5 需要无线时，在 **连接设置 → Wi-Fi** 保存网络并确认有�
 - **日程：** 在设备中心或 TAB5 应用页管理，最多 16 项；离线修改在重连后同步。
 - **图库：** 名画与书法各 366 件，按需选择[标准图库](GALLERY-PACKS.md)或[高清完整版](GALLERY-HD.md)，同类无需重复安装。Windows 0.6.24 起可在[软件固件 → 屏保图库 → 管理图库…](UPDATES.md#windows-0624)下载或导入；设备卡片的「屏保图库」用于浏览。字库已在固件中，不必单独下载。
 
-后续版本变化见[当前发布说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56)与[更新日志](../CHANGELOG.zh.md)。界面示例见[截图说明](SCREENSHOTS.md)。
+后续版本变化见[当前发布说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57)与[更新日志](../CHANGELOG.zh.md)。界面示例见[截图说明](SCREENSHOTS.md)。
 
 ## English quick start
 
@@ -211,11 +211,13 @@ For current per-component downloads and platform-specific first-install steps, s
 
 On Mac, setup asks about notifications last. Leaving the top-right prompt unanswered does not hold up other permissions. Open **Device Center → Bridge Settings → System Permissions** to enable notifications or grant other permissions later. Use the current app’s Accessibility authorization button and follow the macOS prompt. If an older entry is still listed, use the Finder button to identify the copy you are running. If Accessibility is granted and input still needs confirmation, use the input permissions button.
 
+For manual upgrades, open **Manage → Firmware upgrade**. For ESP8266, use **Manage → Back up only** to save a backup in a local folder. Pre-flash backup is optional and off by default. Full 4 MiB backups may fail, so verify the result before flashing if you need to retain the data.
+
 For later TAB5 updates, extract the upgrade ZIP and select `aibot_tab5.bin` with its adjacent notes file. Start the upgrade, wait for restart and verify boot. Existing paired settings and artwork stay in place. Firmware ZIPs for the two hardware types are not interchangeable; GitHub Source code archives are not firmware packages.
 
-If no USB device appears, check the data cable, port and appropriate driver. If pairing times out, confirm the device has booted AI-bot and close competing serial tools. For a slow prerequisite download, install the [same Microsoft .NET 8 Desktop Runtime x64](https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/8.0.31/windowsdesktop-runtime-8.0.31-win-x64.exe) separately, then rerun setup; detected components are skipped. The ordinary .NET and ASP.NET runtimes do not replace the desktop runtime. Missing model quota requires account authorization, not reflashing. Keep original firmware backups private in `%LOCALAPPDATA%\AI-bot\device-backups\`.
+If no USB device appears, check the data cable, port and appropriate driver. If pairing times out, confirm the device has booted AI-bot and close competing serial tools. For a slow prerequisite download, install the [same Microsoft .NET 8 Desktop Runtime x64](https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/8.0.31/windowsdesktop-runtime-8.0.31-win-x64.exe) separately, then rerun setup; detected components are skipped. The ordinary .NET and ASP.NET runtimes do not replace the desktop runtime. Missing model quota requires account authorization, not reflashing. Keep backups private. Windows stores TAB5 backups in `%LOCALAPPDATA%\AI-bot\device-backups\`.
 
-Optional sources are configured from Account Data or the selected device: speech, computer controls, agenda and [artwork packs](GALLERY-PACKS.md). Standard and complete HD editions contain the corresponding previews and guides; app upgrades preserve installed packs. See [release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56), [updates](UPDATES.md) and [screenshots](SCREENSHOTS.md) for ongoing features.
+Optional sources are configured from Account Data or the selected device: speech, computer controls, agenda and [artwork packs](GALLERY-PACKS.md). Standard and complete HD editions contain the corresponding previews and guides; app upgrades preserve installed packs. See [release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57), [updates](UPDATES.md) and [screenshots](SCREENSHOTS.md) for ongoing features.
 
 On a fresh install, Mac guides you through location, speech recognition, microphone, notifications, Bluetooth, local network, and applicable Automation permissions at first launch. Terminal Automation can be requested before TAB5 is paired. Reopen the guide under **Device Center → Bridge Settings → System Permissions**.
 

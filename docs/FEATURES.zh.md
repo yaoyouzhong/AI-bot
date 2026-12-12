@@ -231,6 +231,10 @@ The current Windows 0.6.32 and Mac 0.6.34 bridges continue to supply their exist
 
 ## 3. ESP8266 小屏：状态与额度，一眼可见
 
+<img src="assets/screens/esp-gemini-preview.png" width="240" alt="Gemini 5H / Weekly">
+
+Gemini 小屏预览使用演示数据，外框跟随 5H。 / Gemini preview with sample data. The border follows 5H.
+
 ### 整体用法：电脑配置，小屏自动展示
 
 小屏以 **Claude / Codex 状态与额度**为主，电脑端选择固定页、智能跟随或自动轮播。天气、行情、系统负载、音乐和桌宠作为可选轮播页；240×240 页面显示关键信息。
@@ -297,10 +301,10 @@ The current Windows 0.6.32 and Mac 0.6.34 bridges continue to supply their exist
 | 入口 | 能做什么 |
 | --- | --- |
 | **显示设置** | 调节亮度；选择自动轮播、智能跟随或固定页面；勾选轮播页、调整顺序和 10/15/30/60 秒间隔。 |
-| **外观设置** | 天气动画；通用、Claude、Codex 的“选择动画”；各角色“恢复默认”；素材图库。 |
 | **数据设置** | 选择该设备所需的数据来源与模型厂商。 |
 | **连接设置** | 自动、仅 USB、仅 Wi-Fi；屏保等待分钟数，0 为关闭自动屏保；重置网络。 |
-| **管理…** | 修改名称、停用／启用、手动刷机、设备信息、连接诊断和移除设备。 |
+| **外观设置** | 天气动画；通用、Claude、Codex 的“选择动画”；各角色“恢复默认”；素材图库。 |
+| **管理…** | 修改名称、停用／启用、固件升级、只备份设备、设备信息、连接诊断和移除设备。 |
 
 <a href="assets/screens/cycle-settings.png"><img src="assets/screens/cycle-settings.png" width="440" alt="当前显示设置：亮度、显示方式、轮播页面与顺序"></a>
 
@@ -358,7 +362,7 @@ Mac **0.6.15** 从菜单栏 AI-bot 图标进入：授权未完成时首次左键
 
 <a href="assets/screens/mac-menu.png"><img src="assets/screens/mac-menu.png" width="250" alt="Mac 原生 AI-bot 菜单：设备中心、设备预览与双设备分组，演示数据"></a>
 
-**我的设备**列出两类硬件。选择 TAB5 后可进入显示、语音、日历生日、日程待办、电脑控制、屏保图库、常用任务、数据与连接设置；右上角 **管理 ▾**提供名称、启停与移除入口。
+**我的设备**先列显示、数据、连接设置，再列各设备专属功能。两类设备都从 **管理 → 固件升级** 打开本地升级，小屏可直接选择 **只备份设备**。
 
 <a href="assets/screens/mac-device-center.png"><img src="assets/screens/mac-device-center.png" width="720" alt="Mac 原生设备中心：双设备列表与 TAB5 主要操作入口，未配对演示状态"></a>
 

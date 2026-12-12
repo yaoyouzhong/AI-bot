@@ -1,6 +1,6 @@
 # 软件与固件更新 / Software and firmware updates
 
-本页对应 Windows 桥接 0.6.47 与 Mac 桥接 0.6.46。Windows 从托盘打开设备中心，Mac 从菜单栏打开。检查更新统一从「设备中心 → 桥接设置 → 软件固件」进入。旧版 v0.5.0 用户先更新电脑应用。v1.0.56 仅更新 Windows 桥接，Mac、正式固件与图库版本沿用，无需刷机或重复导入。Windows 0.6.47 缩短覆盖升级等待时间；安装器结束后确认托盘程序重新启动、设备重新连接，再继续使用。
+本页对应 Windows 和 Mac 桥接 0.6.48。Windows 从托盘打开设备中心，Mac 从菜单栏打开。检查更新统一从「设备中心 → 桥接设置 → 软件固件」进入。旧版 v0.5.0 用户先更新电脑应用。v1.0.57 更新两端桥接及两款屏幕。找不到小屏固件时先升级桥接。需要备份时从小屏「管理 → 只备份设备」开始，确认备份完整后再刷机。部分设备的完整备份仍可能失败。
 
 [完整下载中心](../DOWNLOADS.md)集中提供 Windows / Mac 桥接、ESP8266 固件、TAB5 首刷与升级包、书法和名画图库。桥接 0.6.10 的「完整下载与安装说明」链接也指向此处。
 
@@ -37,13 +37,13 @@ Mac 0.6.34 asks about notifications after other permissions. You can leave the n
 - macOS 在可写的位置替换现有应用并重新打开。需要系统授权或手动替换时按提示操作。
 - Windows 在旧桥接退出后运行安装器，再重新启动 AI-bot。便携版会打开安装器。
 - 支持电脑端升级的 TAB5 会收到升级请求，先保存草稿，再传输并写入固件。重启后按原流程核验运行镜像和启动分区。旧固件可从设备的「设置 → 固件升级」确认。
-- ESP8266 需连接 USB。识别到目标小屏及其版本后，先完整备份再写入和校验。版本或 USB 身份未知时，使用刷机窗口手动确认。
+- ESP8266 需连接 USB。识别到目标小屏及其版本后，按需勾选刷机前备份，默认关闭。勾选后备份失败会停止写入。版本或 USB 身份未知时，使用刷机窗口手动确认。
 
-When updates are available, a small green update badge appears in the upper-right corner of the Software/Firmware card, with the update count below the title. Select an item to see its release notes, then click One-Click Update to download and verify the package, then follow the app or device prompt. Cancel a download to resume it later. The Mac bridge restarts after the update. macOS may require system approval or a manual replacement for protected locations. Windows closes the installed bridge, runs the installer, and starts AI-bot again. Portable copies open the installer. Supported TAB5 devices save drafts before writing and verify the running image and boot partition after restarting. Connect ESP8266 over USB for automatic backup and flashing. Older TAB5 firmware or an ESP8266 with an unknown version or USB identity still requires manual confirmation.
+When updates are available, a small green update badge appears in the upper-right corner of the Software/Firmware card, with the update count below the title. Select an item to see its release notes, then click One-Click Update to download and verify the package, then follow the app or device prompt. Cancel a download to resume it later. The Mac bridge restarts after the update. macOS may require system approval or a manual replacement for protected locations. Windows closes the installed bridge, runs the installer, and starts AI-bot again. Portable copies open the installer. Supported TAB5 devices save drafts before writing and verify the running image and boot partition after restarting. Connect ESP8266 over USB for flashing. Backup is optional and off by default. Older TAB5 firmware or an ESP8266 with an unknown version or USB identity still requires manual confirmation.
 
 <img src="assets/screens/windows-bridge-update-badge-0632.png" width="650" alt="Windows Device Center with the update badge in the upper-right corner of the Software/Firmware card">
 
-上图为历史原生截图，仅用于示意绿色更新标记；[Windows 0.6.47 当前桥接设置布局](FEATURES.zh.md)。 / Historical native capture illustrating the green update badge; see the [current Windows 0.6.47 Bridge Settings layout](FEATURES.zh.md).
+上图为历史原生截图，仅用于示意绿色更新标记；[Windows 0.6.47 桥接设置布局](FEATURES.zh.md)。 / Historical native capture illustrating the green update badge; see the [Windows 0.6.47 Bridge Settings layout](FEATURES.zh.md).
 
 <sub>Windows 0.6.32 原生界面，更新数量为演示数据。 / Native Windows 0.6.32 with a sample update count.</sub>
 
@@ -58,7 +58,7 @@ When updates are available, a small green update badge appears in the upper-righ
 
 打开「软件固件」时，首次打开或上次成功检查已满 5 分钟会自动刷新。查询失败时页面保留上次成功结果，1 分钟后再次打开可自动重试。「检查更新」可直接刷新。
 
-0.6.2 修复：已连接的旧版 ESP8266 如果未上报固件版本，显示「版本未知（旧固件未上报）」，可以点「手动准备小屏升级」。这不表示发现了更新，不触发自动更新提醒。下载并校验最新正式固件包后，程序会说明无法排除同版本或降级，由用户确认进入 USB 刷机工具；仍需连接该小屏并点击开始刷机，先完整备份，再写入和校验。离线、版本上报无效、下载期间设备或版本改变都会阻止继续。新版固件通过 USB 和已认证的 Wi-Fi 请求上报自身版本。0.6.1 及更早的安装包不包含此修复。
+0.6.2 修复：已连接的旧版 ESP8266 如果未上报固件版本，显示「版本未知（旧固件未上报）」，可以点「手动准备小屏升级」。这不表示发现了更新，不触发自动更新提醒。下载并校验最新正式固件包后，程序会说明无法排除同版本或降级，由用户确认进入 USB 刷机工具；仍需连接该小屏并点击开始刷机，按选择备份后写入和校验。离线、版本上报无效、下载期间设备或版本改变都会阻止继续。新版固件通过 USB 和已认证的 Wi-Fi 请求上报自身版本。0.6.1 及更早的安装包不包含此修复。
 
 TAB5 自动模式下，升级优先选择 Wi-Fi，其次 USB，最后蓝牙。接收和写入结束后，设备先校验固件，通过后才切换启动分区并重启。
 
@@ -77,23 +77,25 @@ TAB5 日常更新只下载升级 ZIP；新购设备首次安装仍使用设备�
 
 - 「桥接设置」的「软件固件」卡片会显示更新数量。Mac 菜单栏也会显示数量。
 - 在「软件固件 → 屏保图库 → 管理图库…」查看新版、下载或导入 ZIP。两套图库都有新版时合计为一项。安装时点退出会回到图库窗口。设备卡片的「屏保图库」用于浏览。
-- TAB5 的 Wi-Fi、USB 配对、固件升级和测速在「连接设置」。ESP8266 的「管理 → 手动刷机…」用于 USB 刷机，「连接设置 → 重置网络…」用于清除已保存的 Wi-Fi。
+- 两类设备从「管理 → 固件升级」打开手动升级。TAB5 的 Wi-Fi、USB 配对与测速保留在连接设置。小屏可单独选择「管理 → 只备份设备」。重置 Wi-Fi 仍使用「连接设置 → 重置网络…」。
 
 - The Software/Firmware card in Bridge Settings shows the available update count. The Mac menu bar also shows it.
 - In Software/Firmware → Artwork Collections → Manage Collections, you can view versions, download, or import a ZIP. Two collection updates count as one item. Quitting during installation returns you to the collection window. The device's artwork card opens the browser.
-- TAB5 Connection Settings contains Wi-Fi, USB pairing, firmware upgrades, and speed tests. For ESP8266, use Manage → Manual Flash for USB flashing and Connection Settings → Reset Network to clear saved Wi-Fi.
+- For either device, open Manage → Firmware upgrade. TAB5 Connection Settings includes Wi-Fi, USB pairing and speed tests. For ESP8266, choose Manage → Back up only to save a local backup or Connection Settings → Reset Network to clear saved Wi-Fi.
 
 ## English
 
 The [complete download center](../DOWNLOADS.en.md) lists both desktop apps, ESP8266 firmware, TAB5 first-install/upgrade packages and both artwork collections. Bridge 0.6.10's manual-download link opens this center.
 
-This guide covers Windows bridge 0.6.47 and Mac bridge 0.6.46. Open Device Center from the Windows tray or Mac menu bar, then go to Bridge Settings → Software/Firmware. Check for updates and select an item to read its notes. Starting with 0.6.26, choose One-Click Update. On earlier versions, choose the download action and follow the installer or device prompts. The bridge verifies SHA-256, package identity, and compatibility before installing. Choose Install now on Windows or Install and restart on Mac after verification, or Later to defer. After updating, check the running version and reconnect the device if needed. For TAB5, use Verify Boot to check the running image and boot partition again. Use the first-install package from Device Center for a first flash and the upgrade package for a TAB5 that already runs AI-bot. Each component can be updated independently. v1.0.56 updates only the Windows bridge; Mac, published firmware and galleries remain unchanged. Windows 0.6.47 reduces the in-place upgrade wait; after Setup completes, confirm the tray app restarts and the device reconnects before continuing.
+This guide covers Windows and Mac bridge 0.6.48. Open Device Center from the Windows tray or Mac menu bar, then go to Bridge Settings → Software/Firmware. Check for updates and select an item to read its notes. Starting with 0.6.26, choose One-Click Update. On earlier versions, choose the download action and follow the installer or device prompts. The bridge verifies SHA-256, package identity, and compatibility before installing. Choose Install now on Windows or Install and restart on Mac after verification, or Later to defer. After updating, check the running version and reconnect the device if needed. For TAB5, use Verify Boot to check the running image and boot partition again. Use the first-install package from Device Center for a first flash and the upgrade package for a TAB5 that already runs AI-bot. Each component can be updated independently. v1.0.57 updates both desktop bridges and both displays. Upgrade the bridge first if the ESP8266 update is missing. Full backups can fail on some devices. If you need a backup, use Manage → Back up only and verify the result before flashing.
 
 Enable Check Automatically and Notify to start background checks after about 30 seconds. On Mac, the delay starts when the launch permission review finishes. The bridge checks again in about an hour after a successful check and retries after about 15 minutes on failure. Each update version is announced once. Windows notifications respect quiet hours. Click a notification to open the relevant item. A grouped Windows notification opens the first item. Use the installer, boot check, and physical display to confirm the update after download.
 
+For local files, choose Manage → Firmware upgrade. On ESP8266, Manage → Back up only needs no firmware file. Pre-flash backup is off by default and blocks the write on failure when enabled.
+
 Opening Software/Firmware starts the first check or refreshes a catalog that is at least five minutes old. The window keeps the last successful results through an error and can retry when reopened a minute later. Use Check for Updates to refresh immediately.
 
-0.6.2 fix: connected legacy ESP8266 devices that omit their firmware version offer a clearly labeled manual preparation action. This does not assert that a newer version exists and never generates an automatic update notification. After downloading and verifying the latest stable package, the user must acknowledge that the version cannot be compared and may be equal or older. The existing USB tool still requires an explicit start, complete backup, write and verification, bound to the selected screen's USB identity when available. Offline devices, malformed versions and target/version changes block continuation. New firmware reports its component version over USB and authenticated Wi-Fi requests. The 0.6.1 and earlier installers do not include this fix.
+0.6.2 fix: connected legacy ESP8266 devices that omit their firmware version offer a clearly labeled manual preparation action. This does not assert that a newer version exists and never generates an automatic update notification. After downloading and verifying the latest stable package, the user must acknowledge that the version cannot be compared and may be equal or older. The existing USB tool still requires an explicit start, optional backup, write and verification, bound to the selected screen's USB identity when available. Offline devices, malformed versions and target/version changes block continuation. New firmware reports its component version over USB and authenticated Wi-Fi requests. The 0.6.1 and earlier installers do not include this fix.
 
 ## 0.6.8：下载续传 / Resumable downloads
 

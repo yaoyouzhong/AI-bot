@@ -28,6 +28,7 @@ REVIEWED_DOC_NAMES = frozenset({
     'tab5-dialogue-0313-preview.png',
     'tab5-dialogue-0318-preview.png',
     'tab5-dialogue-0318-r13-preview.png',
+    'esp-gemini-preview.png',
     'esp8266-stock-058-preview.png',
     'frequent-tasks.png',
     'mac-menu.png',
