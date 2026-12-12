@@ -75,17 +75,42 @@ internal sealed class UiLanguageToolsValidation : IDisposable
     }
     private string CanvasDigest(){using var image=MirrorForm.RenderSnapshot(_snapshot,"music");using var stream=new MemoryStream();image.Save(stream,ImageFormat.Png);return Convert.ToHexString(SHA256.HashData(stream.ToArray()));}
     private void RunStageContract() {
-        int probes=0;
+        var rates=new List<string>();
         var root=Path.Combine(_directory,"fake-flasher-backup");
         var flasher=new FirmwareFlasher((args,_)=>{
             Require(!args.Contains("write_flash"),"Backup-only simulation attempted a write");
-            if(args.Contains("flash_id")){if(++probes==1)throw new IOException("simulated read retry");return Task.FromResult("Detected flash size: 256 KB");}
+            int baud=Array.IndexOf(args,"--baud");
+            Require(baud>=0 && baud+1<args.Length,"Missing read speed");
+            rates.Add(args[baud+1]);
+            if(args.Contains("flash_id")){
+                if(rates.Count==1)throw new EspToolFailure(EspFlashDiagnostics.Reason.stream_stopped,true,"simulated read interruption");
+                return Task.FromResult("Detected flash size: 256 KB");
+            }
             if(args.Contains("read_flash")){var path=args[^1];Require(Path.GetFullPath(path).StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.Ordinal),"Fake runner escaped isolated backup directory");File.WriteAllBytes(path,new byte[256*1024]);return Task.FromResult("raw tool output {0}");}
             throw new InvalidOperationException("Unexpected fake command: "+string.Join(' ',args));
         },_stages.Add,_stageMetadata.Add);
         flasher.ExecuteAsync("COM7","",root,true,()=>{_actions++;throw new InvalidOperationException("Write callback forbidden");},CancellationToken.None).GetAwaiter().GetResult();
-        Require(_stageMetadata.Select(v=>v.Code).SequenceEqual(new[]{"device","retry","backup_size"}),"Stage IDs differ from the raw read-only sequence");
-        Require(_stages.Count==3&&_stages[0]=="正在检查设备…"&&_stages[1]=="正在以兼容速度重试，正在检查设备…"&&_stages[2].StartsWith("正在备份（",StringComparison.Ordinal),"Presentation changed legacy diagnostics");
+        Require(rates.SequenceEqual(new[]{"460800","230400","230400"}),"Unexpected probe or backup speed");
+        Require(_stageMetadata.Select(v=>v.Code).SequenceEqual(new[]{"device","retry_rate","backup_size"}) &&
+                _stageMetadata[1].Arguments is ["230400", FirmwareStage { Code: "device" }],"Incorrect retry stage or speed");
+        Require(_stages.Count==3&&_stages[0]=="正在检查设备…"&&_stages[1]=="正在以 230400 bps 重试，正在检查设备…"&&_stages[2].StartsWith("正在备份（",StringComparison.Ordinal),"Presentation changed legacy diagnostics");
+
+        foreach(var failure in new Exception[]{new IOException("simulated local IO failure"),
+                    new EspToolFailure(EspFlashDiagnostics.Reason.unknown,true,"unclassified tool failure"),
+                    new InvalidOperationException("unexpected failure")}) {
+            int calls=0;
+            var stages=new List<FirmwareStage>();
+            var rejected=new FirmwareFlasher((args,_)=>{
+                Require(++calls==1 && args.Contains("flash_id") && !args.Contains("write_flash"),"Unexpected command after non-retryable failure");
+                throw failure;
+            },_=>{},stages.Add);
+            try {
+                rejected.ExecuteAsync("COM7","",root,true,()=>throw new InvalidOperationException("Write callback forbidden"),CancellationToken.None).GetAwaiter().GetResult();
+                throw new InvalidOperationException("Non-retryable failure was swallowed");
+            } catch(Exception ex) when(ReferenceEquals(ex,failure)) {
+                Require(calls==1 && stages is [{ Code: "device" }],"Non-retryable failure retried");
+            }
+        }
     }
     internal void Check() {
         var summary=_connection.Controls.Find("connection-summary",true).Single();Require(UiText.Language!="en"||!summary.Text.Contains("待连接",StringComparison.Ordinal),"Firmware placeholder did not follow the selected UI language");
