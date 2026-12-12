@@ -209,7 +209,22 @@ enum MacAntigravityAcp {
             return boundedID(session?["sessionId"] as? String) ? .connected:.incompatible
         }catch WireError.malformed{return .incompatible}catch{return .unavailable}
     }
-    static func list(frames:Frames,write:(Data)throws->Void,directory:String,maxPages:Int=maxListPages)->MacAntigravitySessionList {
+    // Unscoped ACP discovery accepts only canonical local workspaces. Never
+    // take a path from the device or traverse provider storage.
+    static func validLocalDirectory(_ path:String)->Bool {
+        guard path.hasPrefix("/"),path != "/", !path.hasPrefix("//"), !path.hasPrefix("/Volumes/"),
+              !path.hasPrefix("/net/"), !path.hasPrefix("/Network/"),
+              !path.split(separator:"/").contains(where:{$0=="." || $0==".."}) else{return false}
+        let url=URL(fileURLWithPath:path,isDirectory:true)
+        guard let resolved=realpath(path,nil) else{return false}
+        defer {free(resolved)}
+        let canonical=String(cString:resolved)
+        // Foundation strips the system /private prefix on /var and /tmp.
+        guard canonical == path || ((path.hasPrefix("/var/") || path.hasPrefix("/tmp/")) && canonical == "/private"+path),
+              let values=try? url.resourceValues(forKeys:[.isDirectoryKey,.volumeIsLocalKey]) else{return false}
+        return values.isDirectory == true && values.volumeIsLocal == true
+    }
+    static func list(frames:Frames,write:(Data)throws->Void,directory:String?,maxPages:Int=maxListPages)->MacAntigravitySessionList {
         do{
             let (state,list,load)=try initialize(frames:frames,write:write)
             guard state == .connected else{return .init(state)}
@@ -217,7 +232,8 @@ enum MacAntigravityAcp {
             var choices=[MacAntigravitySessionChoice](), ids=Set<String>(), cursors=Set<String>()
             var cursor:String?,partial=false
             for page in 1...maxPages {
-                var params:[String:Any]=["cwd":directory]
+                var params:[String:Any]=[:]
+                if let directory { params["cwd"]=directory }
                 if let cursor {params["cursor"]=cursor}
                 try write(request(id:page,method:"session/list",params:params))
                 let (next,result)=try reply(frames:frames,id:page)
@@ -225,7 +241,9 @@ enum MacAntigravityAcp {
                 guard let result,let sessions=result["sessions"] as? [Any] else{return .init(.incompatible)}
                 for raw in sessions {
                     guard let row=raw as? [String:Any],let id=row["sessionId"] as? String,boundedID(id),
-                          let cwd=row["cwd"] as? String,sameDirectory(directory,cwd),ids.insert(id).inserted else{partial=true;continue}
+                          let cwd=row["cwd"] as? String,cwd.hasPrefix("/"),cwd.utf8.count<=4096,
+                          cwd.rangeOfCharacter(from:.controlCharacters)==nil,
+                          directory.map({sameDirectory($0,cwd)}) ?? validLocalDirectory(cwd),ids.insert(id).inserted else{partial=true;continue}
                     if let extra=row["additionalDirectories"],!(extra is NSNull) && ((extra as? [Any])?.isEmpty != true){partial=true;continue}
                     if choices.count>=maxListChoices{partial=true;break}
                     let timestamp=(row["updatedAt"] as? String).flatMap { value -> Date? in
@@ -236,7 +254,7 @@ enum MacAntigravityAcp {
                         iso.formatOptions=[.withInternetDateTime]
                         return iso.date(from:value)
                     }
-                    choices.append(.init(id:id,directory:directory,title:MacAntigravityPreviewText.safe(row["title"] as? String,limit:MacAntigravityPreviewText.titleBytes),updatedAt:timestamp))
+                    choices.append(.init(id:id,directory:directory ?? cwd,title:MacAntigravityPreviewText.safe(row["title"] as? String,limit:MacAntigravityPreviewText.titleBytes),updatedAt:timestamp))
                 }
                 cursor=nil
                 if let next=result["nextCursor"],!(next is NSNull){
@@ -360,7 +378,7 @@ import CoreFoundation
 /// Owned child only. All public state and callbacks are used from the main thread.
 /// The worker emits fixed states and the explicitly selected bounded replay only.
 final class MacAntigravityAcpConnection {
-    private enum Intent { case newSession, selected([MacAntigravitySessionChoice]), list }
+    private enum Intent { case newSession, selected([MacAntigravitySessionChoice]), list, localCatalog }
     private var child: Process?
     private var writer: FileHandle?
     private var storedReplays: [MacAntigravitySessionReplay]?
@@ -373,7 +391,17 @@ final class MacAntigravityAcpConnection {
     var replays: [MacAntigravitySessionReplay]? {publicationState == .connected ? storedReplays:nil}
     var replay: MacAntigravitySessionReplay? {replays?.first}
     private let changed: () -> Void
-    init(changed: @escaping () -> Void) { self.changed = changed }
+    private let mayRead:()->Bool
+    private let cancellationLock=NSLock()
+    private var cancelled=false
+    private func canWrite()->Bool {
+        cancellationLock.lock();defer{cancellationLock.unlock()}
+        return !cancelled && mayRead()
+    }
+    init(mayRead:@escaping ()->Bool = {true},changed: @escaping () -> Void) {
+        self.mayRead=mayRead
+        self.changed=changed
+    }
 
     static func validExecutable(_ path: String) -> Bool {
         path.hasPrefix("/") && URL(fileURLWithPath: path).lastPathComponent == "agy" &&
@@ -385,6 +413,7 @@ final class MacAntigravityAcpConnection {
     }
     private func set(_ value: MacAntigravitySessionState) { state = value; changed() }
     private func launch(executable:String,directory:String,argument:String) throws -> (Process,FileHandle,FileHandle) {
+        guard mayRead() else{throw MacAntigravityAcp.WireError.readFailed}
         let process=Process(),input=Pipe(),output=Pipe()
         process.executableURL=URL(fileURLWithPath:executable)
         process.arguments=[argument]
@@ -405,6 +434,11 @@ final class MacAntigravityAcpConnection {
         guard state == .idle else {completion(.init(.unavailable));return}
         listCompletion=completion
         start(executable:executable,directory:directory,intent:.list)
+    }
+    func browseLocalCatalog(executable:String,completion:@escaping (MacAntigravitySessionList)->Void) {
+        guard state == .idle else{completion(.init(.unavailable));return}
+        listCompletion=completion
+        start(executable:executable,directory:FileManager.default.homeDirectoryForCurrentUser.path,intent:.localCatalog)
     }
     private func start(executable:String,directory:String,intent:Intent) {
         guard state == .idle else{return}
@@ -459,7 +493,10 @@ final class MacAntigravityAcpConnection {
         }
         DispatchQueue.global(qos:.utility).async{[weak self,weak process] in
             let frames=MacAntigravityAcp.Frames(read:{try MacAntigravityAcp.readChunk(from:reader)})
-            let write:(Data)throws->Void={try handle.write(contentsOf:$0)}
+            let write:(Data)throws->Void={data in
+                guard self?.canWrite()==true else{throw MacAntigravityAcp.WireError.readFailed}
+                try handle.write(contentsOf:data)
+            }
             var replays:[MacAntigravitySessionReplay]?, list:MacAntigravitySessionList?
             let result:MacAntigravitySessionState
             switch intent{
@@ -467,8 +504,10 @@ final class MacAntigravityAcpConnection {
             case .selected(let choices):
                 let loaded=MacAntigravityAcp.loadBatch(frames:frames,write:write,directory:directory,choices:choices)
                 replays=loaded.replays;result=loaded.state
-            case .list:
-                let listed=MacAntigravityAcp.list(frames:frames,write:write,directory:directory)
+            case .list, .localCatalog:
+                let scope:String?
+                if case .localCatalog=intent {scope=nil} else {scope=directory}
+                let listed=MacAntigravityAcp.list(frames:frames,write:write,directory:scope)
                 list=listed;result=listed.state
             }
             let selectedReplays=replays, listedSessions=list
@@ -497,6 +536,7 @@ final class MacAntigravityAcpConnection {
         stop(result);completion?(.init(result))
     }
     private func stop(_ result: MacAntigravitySessionState) {
+        cancellationLock.lock();cancelled=true;cancellationLock.unlock()
         let process = child; child = nil; storedReplays=nil
         try? writer?.close(); writer = nil
         if let process, process.isRunning { process.terminate() }

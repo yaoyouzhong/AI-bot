@@ -67,8 +67,9 @@ final class MacTab5Service {
         init(connection:AnyObject,binding:ReviewedAntigravityBinding){self.connection=connection;self.binding=binding}
     }
     private let reviewedAntigravity = MacAntigravityReviewedShare<ReviewedAntigravityBinding>()
-    // A request is only permission to present a local chooser; it cannot
-    // start the provider, authorize metadata or return any session content.
+    // The catalog is scoped to a single registered pair and fresh Wi-Fi generation.
+    private let antigravityCLI:(()->String?)?
+    private(set) var antigravityBrowser:MacAntigravityBrowser? // main queue only
     private struct AntigravityRequestBinding: Equatable {
         let pair: MacTab5Pairing
         let owner: MacAntigravityTab5Status.Owner
@@ -175,9 +176,11 @@ final class MacTab5Service {
          firmwareControl: MacTab5Firmware = MacTab5Firmware(),
          antigravityOwner: @escaping (String) -> MacAntigravityTab5Status.Owner? = { _ in nil },
          reviewedWallClock: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
+         antigravityCLI:(()->String?)? = nil,
          antigravityReadRequest: ((AnyObject)->Void)? = nil) {
         self.localDiagnostics = diagnostics; self.hostInput = hostInput
         self.wifiClock = wifiClock; self.reviewedWallClock = reviewedWallClock; self.firmwareControl = firmwareControl
+        self.antigravityCLI=antigravityCLI
         self.antigravityOwner = antigravityOwner; self.onAntigravityReadRequest = antigravityReadRequest
         antigravityStatus = MacAntigravityTab5Status(clock:wifiClock)
         self.port = port; self.host = host; self.latestMusic = music; self.gallery = gallery; self.computer = computer; self.codex = codex; self.voice = voice; loadPairing = load; savePairing = save
@@ -268,7 +271,7 @@ final class MacTab5Service {
     }
     private func reserveAntigravityReadRequest(_ pair:MacTab5Pairing)->(AntigravityReadRequest,Bool)? {
         lock.lock();defer {lock.unlock()}
-        guard onAntigravityReadRequest != nil,let binding=antigravityRequestBindingLocked(pair) else{return nil}
+        guard antigravityCLI != nil || onAntigravityReadRequest != nil,let binding=antigravityRequestBindingLocked(pair) else{return nil}
         if let existing=pendingAntigravityRead,antigravityRequestCurrentLocked(existing),existing.binding==binding,!existing.authorized {return (existing,false)}
         let now=wifiClock()
         guard now.isFinite,now>=0,now-lastAntigravityRequest>=5 else{return nil}
@@ -377,8 +380,8 @@ final class MacTab5Service {
     }
 
     // Called only after the existing RPC authenticated and replay-checked the
-    // request. No ACP invocation, session loading, remote editing, or other
-    // handler receives this request or its response body.
+    // request. Only an explicit tap can start ACP metadata discovery.
+    // No device-supplied provider arguments or editing commands are accepted.
     private func readReviewedAntigravity(_ root: [String:Any], pair: MacTab5Pairing, nonce: String,
                                          transport: String, reviewedDelivery: MacTab5ReviewedDelivery?) -> (Int,Data) {
         typealias Store = MacAntigravityReviewedShare<ReviewedAntigravityBinding>
@@ -418,7 +421,17 @@ final class MacTab5Service {
             reviewedDelivery? { [weak self] in self?.antigravityReadRequestCurrent(request)==true }
             if isNew { DispatchQueue.main.async { [weak self] in
                 guard let self,self.antigravityReadRequestCurrent(request) else{return}
-                self.onAntigravityReadRequest?(request)
+                if let resolve=self.antigravityCLI {
+                    self.antigravityBrowser?.cancel()
+                    guard let executable=resolve() else{self.finishAntigravityReadRequest(request);return}
+                    let browser=MacAntigravityBrowser(executable:executable){[weak self] in
+                        self?.antigravityReadRequestCurrent(request)==true
+                    }
+                    self.antigravityBrowser=browser
+                    browser.start()
+                } else {
+                    self.onAntigravityReadRequest?(request)
+                }
             }}
             return response
         }

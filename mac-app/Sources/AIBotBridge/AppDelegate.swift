@@ -45,7 +45,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private lazy var quotaService = MacQuotaService(store:dataStore,collection:devices.quotaCollection)
     private lazy var domesticQuotaService = MacDomesticQuotaService(store:dataStore,collection:devices.quotaCollection)
     private var domesticQuotaWindow: MacDomesticQuotaWindow?
-    private var requestedAntigravityWindow: MacAntigravitySessionWindow?
     private lazy var musicService = MacMusicService(store: dataStore)
     private let localizedTextResources = MacLocalizedTextResources()
     private let systemMetrics = MacSystemMetricsService()
@@ -116,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             let media = dataStore.snapshot(); return (media.music, media.musicTab5Cover ?? media.musicCover)
         }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared,
            antigravityOwner:{ MacDeviceRegistry.shared.antigravityOwner(deviceID:$0) },
-           antigravityReadRequest:{ [weak self] request in self?.openRequestedAntigravityReview(request) })
+           antigravityCLI:MacAntigravityBrowser.installedCLI)
         self.tab5 = tab5
         tab5.voice.onPermissionRepair = { [weak self] steps in
             DispatchQueue.main.async {
@@ -313,24 +312,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         if controller.isVoiceRepair || !controller.resumeIfOpen() { controller.open() }
     }
 
-    // Called on main queue only from an authenticated explicit device request.
-    // Present a chooser, never launch the CLI until the user selects locally.
-    private func openRequestedAntigravityReview(_ request:AnyObject) {
-        guard let tab5,tab5.antigravityReadRequestCurrent(request) else{return}
-        requestedAntigravityWindow?.window?.close()
-        guard tab5.antigravityReadRequestCurrent(request) else{return}
-        let chooser=MacAntigravitySessionWindow(tab5:tab5,requestedReadOnly:true,authorizationRequest:request)
-        requestedAntigravityWindow=chooser
-        guard tab5.antigravityReadRequestCurrent(request) else{chooser.window?.close();return}
-        chooser.open()
-    }
-
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
         dataTimer?.invalidate()
         quotaTimer?.invalidate()
         domesticQuotaWindow?.stop()
-        requestedAntigravityWindow?.window?.close()
         metricsTimer?.invalidate()
         networkDiagnostics.stop()
         musicTimer?.invalidate()
@@ -502,7 +488,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         // Reflect a collection opt-out immediately in retained desktop data;
         // do not trigger a new vendor request or remove any authorization.
         domesticQuotaWindow?.synchronizeCollection()
-        requestedAntigravityWindow?.closeIfRequestInvalid()
         for provider in MacQuotaCollectionPolicy.ids where !devices.quotaCollection.selected(provider) {
             if provider=="antigravity" { dataStore.markAntigravityQuotaPaused() }
             else if provider=="codex" || provider=="claude" { dataStore.markLocalQuotaPaused(provider) }
