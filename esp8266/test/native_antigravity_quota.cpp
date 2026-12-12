@@ -126,7 +126,11 @@ int main(int argc,char** argv) {
       // The entire horizontal progress strip must have exactly the same
       // normalized percentage, independently for each window. No count/unknown fill.
       for(int row=0;row<2;++row) for(int x=0;x<BarWidth;++x)
-        assert(pixel(frame,BarLeft+x,178+row*23+17)==(x<quotaPixels(g.window[row],BarWidth)?progress:Track));
+        assert(pixel(frame,BarLeft+x,172+row*29+17)==(x<quotaPixels(g.window[row],BarWidth)?progress:Track));
+      // Both outlines must be visible with exactly eight clear scanlines.
+      assert(pixel(frame,120,172)==Outline && pixel(frame,120,192)==Outline);
+      assert(pixel(frame,120,201)==Outline && pixel(frame,120,221)==Outline);
+      for(int y=193;y<201;++y)for(int x=20;x<220;++x)assert(pixel(frame,x,y)==Bg);
       // The 5H perimeter, including all four sides, never sees Weekly or
       // another model group. Validate with a separately drawn ring-only frame.
       Frame ring;renderRing(ring,g.window[0],cached);
@@ -158,7 +162,7 @@ int main(int argc,char** argv) {
     paint.update(dynamic,fresh,language,now+2,5020,1);
     assert(changesOnly(initial,dynamic,64,54,176,166)==0);
     paint.update(dynamic,fresh,language,now+60,6000,1);
-    assert(changesOnly(initial,dynamic,20,178,220,222)>0);
+    assert(changesOnly(initial,dynamic,20,172,220,222)>0);
     dynamic.save(output+(zh?"/countdown-zh.ppm":"/countdown-en.ppm"));
     auto weeklyChange=fresh;weeklyChange.group[0].window[1].remaining=13.75;
     Frame onlyWeekly;render(onlyWeekly,weeklyChange,language,now);
