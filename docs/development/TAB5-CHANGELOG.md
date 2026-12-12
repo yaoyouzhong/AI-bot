@@ -4,18 +4,12 @@ TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5`
 
 ## 0.2.330-ui - 2026-12-12
 
-Development candidate 330-R7; device acceptance pending.
+### Added
+- Select Gemini on Overview to see separate five-hour and weekly allowances. Automatic selection prioritizes Codex, Claude and Gemini when data is available. Manual choices are preserved.
+- On paired devices with activity enabled, try Dialogue → Gemini over Wi-Fi. Browse authorized Antigravity CLI conversations in read-only mode. Messages load when you open a conversation. Existing desktop app and IDE sessions, sending and task execution are unsupported.
 
-- Open Gemini CLI conversations on demand over paired Wi-Fi with bridge 0.6.52. Only the selected conversation loads. Read-only.
-
-**Overview and quota**
-- Keep Codex, Claude and Gemini at the top of model selection and automatic eligible overview priority. Preserve manual selections, provider IDs and the three-card maximum. Use the existing meaningful 5H and Weekly values, visible time markers and divisions, and consistent card spacing; unknown or disconnected values do not become zero.
-- Add the Antigravity subscription group quota details, separate from API-key project quotas.
-- Use concise localized period labels, truncate displayed percentages to integers without altering the underlying values, and show a small moving ice-blue ring inside each valid period bar. Keep Codex single-period and the original model selection.
-
-**Conversations**
-- Switch using the three brand icons. Open a locally selected and reviewed Gemini conversation, view approved text in the existing full-width conversation reader layout with previous/next turn, paging and return. Read-only, paired direct Wi-Fi; no device sending or permission operations. The attributed Gemini mark identifies compatibility without endorsement.
-- The unavailable or empty Gemini conversation state now says “No sessions” without pointing to a removed desktop menu. Authorization and the read-only layout are unchanged.
+### Improvements
+- Quota cards show whole percentages while bars retain the underlying precision. When the reset time is known, a ring tracks time remaining in the window.
 
 ## 0.2.329-ui - 2026-12-10
 

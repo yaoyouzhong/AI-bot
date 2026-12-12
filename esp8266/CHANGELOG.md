@@ -4,7 +4,15 @@ ESP8266 versions are independent of the desktop bridge and TAB5.
 
 ## 0.5.11 - 2026-12-12
 
-- The Gemini page shows the original Starlight mascot and separate 5H and Weekly bars. The border follows the 5H allowance. Preserve page choices and cached or unavailable states.
+### Added
+- Choose Gemini in display settings for separate 5H and Weekly bars. The border follows the remaining 5H allowance. Cached or unavailable data is labeled.
+
+### Improvements
+- The mascot sits higher, with eight pixels between the quota rows. Windows and Mac previews use the same layout.
+
+### Other
+- If the small display update is missing, upgrade the desktop bridge first, then check for firmware updates again.
+- Back up before flashing is off by default. If selected, a failed backup blocks the write. Full 4 MiB backups may still fail on some devices. Verify your backup before proceeding if you need to retain existing data.
 
 ## 0.5.10 - 2026-12-11
 

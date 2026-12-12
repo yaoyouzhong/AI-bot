@@ -4,9 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## 0.6.48 - 2026-12-12
 
-- Manage Gemini subscription quotas alongside other models in Device Center. The small screen and TAB5 show separate five-hour and weekly allowances.
-- On paired TAB5 devices, preview Gemini CLI session titles and open a selected conversation in read-only mode. End-to-end testing on both platforms is pending. Existing desktop and IDE sessions are unsupported.
-- Windows can save TAB5 previews and small-screen mirrors as PNG files.
+### Windows 0.6.48
+
+#### Added
+- Select Gemini in Device Center → Data settings to see five-hour and weekly allowances from an Antigravity subscription. Sign in to the official CLI first. Gemini API project usage is separate.
+- Save TAB5 previews and small-display mirrors as PNG files.
+
+#### Improvements
+- Both devices list display, data and connection settings first. Open Firmware upgrade from Manage. On the small display, choose Back up only without selecting firmware.
+
+#### Fixes
+- When Windows confirms there is no active physical console, Setup defers optional one-click unlock initialization so the bridge can finish installing. Other installation errors still surface.
+
+### Mac 0.6.48
+
+#### Added
+- Choose Gemini quota collection per device. The bridge loads a CLI conversation’s messages only when you open that conversation on TAB5.
+
+#### Improvements
+- Device Center uses the same settings order and firmware upgrade entry as Windows. Choose a local folder for a small-display backup. Canceling leaves the device untouched.
 
 ## 0.6.47 - 2026-12-10
 
