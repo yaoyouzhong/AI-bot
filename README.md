@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/37675bb2-ba13-4d87-bf98-5132362f7dc2
 
 国产服务的配置方式和验证范围见[模型额度设置](docs/DOMESTIC_QUOTA_SETUP.md)。
 
-> **开发候选（未发布）**：Google / Antigravity 订阅额度及 CLI/ACP 会话元数据接入正在离线验收；TAB5 总览可选择 Gemini（5 小时及每周剩余）；不支持接管已有 App/IDE 会话，Gemini API Key 项目额度仍独立。[来源、接口边界与验收](docs/development/GOOGLE-QUOTA-SOURCE.md)。
+**Gemini**　登录官方 Antigravity CLI 后，在设备的数据设置中选择 Gemini。订阅额度与 API 项目用量分开计算。已配对的 TAB5 可通过 Wi-Fi 试用授权 CLI 会话的只读浏览，点开才加载正文。暂不支持既有 App 或 IDE 会话，也不能从屏幕发送消息。
 
 TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以在电脑上全屏欣赏。
 
@@ -98,14 +98,14 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 <tbody>
 <tr>
 <td align="center" valign="middle"><img src="docs/assets/screens/device-center.png" width="240" alt="Windows 设备中心：我的设备与设备设置入口"></td>
-<td align="center" valign="middle"><img src="docs/assets/screens/codex.png" width="180" alt="ESP8266 小屏：Codex 状态与额度"></td>
+<td align="center" valign="middle"><img src="docs/assets/screens/esp-gemini-preview.png" width="180" alt="ESP8266 小屏预览，Gemini 5H 和 Weekly 额度"></td>
 <td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0327-working.gif" width="260" alt="TAB5 327 总览：工作中萌宠、任务、额度、时钟与天气"></td>
 </tr>
 <tr><td align="center" nowrap="nowrap">配置账号、设备与更新</td><td align="center" nowrap="nowrap">展示状态、额度与日常信息</td><td align="center" nowrap="nowrap">触控操作，集中查看信息</td></tr>
 </tbody>
 </table>
 
-<sub>以上为原生界面示例与固定演示数据；电脑端管理窗口保留原生历史截图，Windows 0.6.47 的桥接设置新布局见完整功能图鉴；小屏画面来自电脑端镜像。<a href="docs/FEATURES.zh.md">完整功能图鉴</a></sub>
+<sub>使用演示数据。小屏为 Mac 原生预览，设备中心截图和 TAB5 动图为历史示例。[完整功能图鉴](docs/FEATURES.zh.md)</sub>
 
 [Mac 原生界面图集](docs/FEATURES.zh.md#mac-native)：包含 0.6.15 授权引导示例，管理窗口保留标注来源的历史截图，均采用原生控件及隔离演示数据。
 
@@ -146,15 +146,24 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 <!-- latest-product:start -->
 
-**v1.0.56** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56)
+**v1.0.57** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57)
 
-当前公开版本：Windows 0.6.47 · Mac 0.6.46 · TAB5 0.2.329-ui · ESP8266 0.5.9
+当前公开版本：Windows 0.6.48 · Mac 0.6.48 · TAB5 0.2.330-ui · ESP8266 0.5.11
 
-- **Windows 桥接 0.6.47 · 优化**：优化「设备中心 → 桥接设置」布局，界面语言与开机启动同一行，七张功能卡片排列清晰，改善窄窗口和高缩放下的显示效果。
+- **Windows 0.6.48 · 新增**：在「设备中心 → 数据设置」选择 Gemini，查看 Antigravity 订阅的 5 小时和每周剩余额度。需要已登录的官方 CLI，Gemini API 项目用量单独计算。
+- **Windows 0.6.48 · 优化**：两种设备都按显示、数据、连接排列常用设置。「管理」中可直接打开固件升级，小屏另有「只备份设备」，无需先选择固件。
+- **Windows 0.6.48 · 修复**：在确认没有活动物理控制台的环境中，安装器会延后可选的一键解锁初始化，避免阻塞桥接安装。其他安装错误仍会报告。
+- **Mac 0.6.48 · 新增**：可按设备选择 Gemini 订阅额度采集。点开 TAB5 上的 Gemini 对话后，才读取所选 CLI 会话的正文。
+- **Mac 0.6.48 · 优化**：「设备中心」与 Windows 使用相同的常用设置顺序和固件升级入口。小屏独立备份支持选择本地目录，取消后不会写入设备。
+- **TAB5 固件 330 · 新增**：总览可选 Gemini，分别显示 5 小时与周额度。自动模式优先显示有数据的 Codex、Claude 和 Gemini，保留手动选择。
+- **TAB5 固件 330 · 优化**：额度卡以整数显示百分比，进度条保留实际精度。重置时间可用时，条内圆环显示该周期的剩余时间。
+- **ESP8266 0.5.11 · 新增**：在显示设置中选择 Gemini，查看 5H 和 Weekly 两条额度。外框跟随 5H 剩余额度，缓存或不可用时显示提示。
+- **ESP8266 0.5.11 · 优化**：萌宠上移，两行额度之间留出 8 像素。Windows 和 Mac 小屏预览采用相同布局。
+- **ESP8266 0.5.11 · 其他**：若旧桥接找不到小屏更新，请先升级到本版桥接，再检查固件更新。
 
 <!-- latest-product:end -->
 
-本次同时缩短 Windows 覆盖升级的等待时间，加快升级后托盘程序重新启动；Mac、固件与图库保持原正式版本，无需重复更新。
+**v1.0.56 · Windows 0.6.47**　优化桥接设置布局，缩短覆盖升级等待时间。
 
 **v1.0.55 · Windows / Mac 桥接 0.6.46**　优化双端中英文设置界面、设备中心、电脑控制、显示设置、常用任务及作品浏览布局；修复服务状态刷新时选择、焦点和滚动位置丢失及 Mac 表头偏移。本次固件及图库沿用原正式版本，无需刷机。[本次更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.55)
 
@@ -183,11 +192,11 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.47 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/AI-bot-bridge-v0.6.47-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.56/SHA256SUMS.txt) |
-| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.46 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/AI-bot-bridge-v0.6.46-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.55/SHA256SUMS.txt) |
-| ESP8266 小屏 · 首刷／升级通用 | 0.5.9 | [下载 · 386 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.53/AI-bot-esp8266-0.5.9-flash.zip.sha256) |
-| TAB5 · 出厂系统首次安装 | 0.2.329-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
-| TAB5 · 已有 AI-bot 升级 | 0.2.329-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.48 | [下载 · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
+| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.48 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
+| ESP8266 小屏 · 首刷／升级通用 | 0.5.11 | [下载 · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip.sha256) |
+| TAB5 · 出厂系统首次安装 | 0.2.330-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
+| TAB5 · 已有 AI-bot 升级 | 0.2.330-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
 
 ### 名画与书法
 
@@ -203,7 +212,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 [图库下载与导入](docs/GALLERY-PACKS.md)
 
-- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。图库 2026.3 随 v1.0.52 发布，当前 Windows 桥接为 0.6.47、Mac 桥接为 0.6.46，TAB5 为 329，ESP8266 为 0.5.9。更新图库无需刷机。
+- **图库**：Windows「软件与固件更新 → 屏保图库」直接导入 ZIP，无需解压；升级电脑软件会保留图库。图库 2026.3 随 v1.0.52 发布。更新图库无需刷机。
 - **图库版本选择**：同一类别选择标准版或高清完整版即可。高清版含对应标准图和导读，无需重复安装；电脑可浏览高清原作，TAB5 使用适配展示图。点击上表高清版的大小链接，按说明下载、合并后导入；普通版与高清版均可从上表选择。
 
 ## 安装与后续更新
@@ -211,6 +220,8 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 1. **安装并打开电脑端。** Windows 用户从托盘右键进入「设备中心」。Windows 覆盖安装会正常退出并重启托盘程序；Mac 用户替换应用前先退出桥接。
 2. **添加自己的设备。** 准备 USB 数据线，按[首次安装图文](docs/FIRST-INSTALL.zh.md)完成首次刷机、添加和配对；已经安装 AI-bot 的设备可直接验证并添加。
 3. **选择想看的内容。** 配置账号、日常信息和轮播页面；TAB5 艺术屏保需先导入对应图库，图片同步时保持电脑与桥接运行。
+
+**本地升级与备份**　选中设备，打开「管理 → 固件升级」。TAB5 首次安装请用首刷包，已有 AI-bot 请用升级包。小屏使用 USB 数据线，选择「管理 → 只备份设备」无需选固件。刷机前备份默认关闭，勾选后如备份失败将停止写入。部分小屏的 4 MiB 完整备份仍可能失败，需要保留数据时请先确认备份成功。
 
 Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查看版本和更新说明。选中项目，点「一键升级」下载并校验。更新桥接时，Windows 点「立即安装」，Mac 点「安装并重启」继续，或点「稍后」留待下次安装。图库按需单独下载与导入。[完整更新步骤](docs/UPDATES.md)
 
@@ -220,7 +231,7 @@ Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查
 
 **源码：** [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
 
-- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.56) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **数据与隐私：** [数据来源](docs/DATA_SOURCES.md) · [额度趋势统计边界](docs/QUOTA_TRENDS.md)。活动统计提取本地状态与 Token 元数据，账户额度来自厂商接口，两者分开统计。
 - **开发与源码：** [开发说明](docs/DEVELOPMENT.md) · [协议](docs/PROTOCOL.md) · [TAB5 源码与构建](tab5/) · [组件独立版本](docs/COMPONENT-VERSIONS.md)
 - **素材与许可：** [来源记录](PROVENANCE.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [截图与作品署名](docs/SCREENSHOTS.md) · [可选桌宠动画包](docs/assets/pet/README.md)

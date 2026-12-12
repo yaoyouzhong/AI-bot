@@ -1,4 +1,9 @@
 # 当前截图来源 / Screenshot provenance
+## 2026-12-12 · ESP8266 Gemini 小屏预览 / Small display preview
+
+`esp-gemini-preview.png` 来自 Mac 桥接 0.6.48 的原生 AppKit 镜像，使用隔离演示数据。截图源提交为 `622cd1345a78e99b825031f97fabce810e846144`，正式版的 Mac 代码与该版本一致。480×480 原图展示 240×240 小屏布局，未拍摄实体设备。项目原创，SHA-256 见 `licenses/materials.json`。
+
+The native Mac 0.6.48 preview uses sample data at twice the display resolution. The Mac source tree is unchanged in the published build. This project screenshot illustrates the layout without claiming physical device verification.
 
 ## 2026-12-10 · Windows 0.6.47 桥接设置 / Bridge Settings
 
