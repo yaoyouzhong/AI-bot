@@ -64,6 +64,13 @@ internal static class AntigravityAcpSelfTest
             var list=await AntigravityAcp.ListAsync(input,output,DirectoryFixture,CancellationToken.None);
             return(list,output.ToString().Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries));
         }
+        using(var input=new StringReader(ListInitialize+"\n"+"""{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"first","cwd":"/C:/Work/A"},{"sessionId":"second","cwd":"C:/Work/B"},{"sessionId":"unsafe","cwd":"../Other"}]}}"""+"\n"))
+        using(var output=new StringWriter()){
+            var catalog=await AntigravityAcp.ListAsync(input,output,DirectoryFixture,CancellationToken.None,pairedCatalog:true);
+            var pages=Tab5Service.GeminiPages(catalog.Choices);
+            Check(pages.Length==2&&pages[0].Directory=="C:/Work/A"&&pages[1].Items.Single().Id=="second"&&
+                !output.ToString().Contains("cwd"),"paired multi-project browse excludes relative directories");
+        }
         var browsed=await Browse(ListInitialize,ListResult);
         Check(browsed.List.State==AntigravitySessionState.Connected&&browsed.List.Choices.Count==2&&browsed.List.Partial,"bounded local list filters cwd/multiple roots/duplicates");
         Check(browsed.List.Choices[0].Title=="A selected conversation"&&browsed.List.Choices[1].Title==null,"sensitive titles not retained");

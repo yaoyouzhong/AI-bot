@@ -79,7 +79,7 @@ internal sealed class AntigravityTab5ReviewedShare
     private static bool Build(IReadOnlyList<AntigravityApprovedPreview>? source, out IReadOnlyList<Frozen> frozen,string? projectTitle=null)
     {
         frozen = Array.Empty<Frozen>();
-        if (source is null || source.Count is < 1 or > MaximumSessions) return false;
+        if (source is null || source.Count > MaximumSessions || source.Count == 0 && projectTitle is null) return false;
         var copies = new List<Frozen>();
         if(projectTitle is not null && !ValidText(projectTitle,MaximumProjectTitleBytes,true,out _))return false;
         int catalogSize = 512 + (projectTitle is null?0:128+EscapedBytes(projectTitle)), shareBytes = 0;

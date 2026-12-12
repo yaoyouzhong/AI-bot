@@ -2047,3 +2047,10 @@ capability and identity, send once, and read back after success or uncertainty. 
 status headers support Wi-Fi observation. English resource catalogs omit only legacy weather kinds
 4, 7 and 8 (28536 bytes); Chinese/unknown restores the full catalog with existing CRC deduplication.
 No control, pairing, authorization, content, resource ID or desktop language preference changes.
+## 已配对 TAB5 直接查看 Gemini CLI 会话
+
+Windows 与 TAB5 开发候选从 b357d08597e1cee8297dad4f91dfe111732c03e1 分出，在此组合下取代旧版逐项目审批流程。已配对且启用会话活动的设备可通过认证直连 Wi-Fi 读取本机官方 ACP 提供的普通会话文本。关闭会话活动、断连或换配对会撤销读取权限。USB、BLE、ESP8266 和公开状态没有历史读取入口。
+
+进入页面后，如果已有连接则读取 project-list，否则发送 v2 的 browse。字段仅有 kind、v、op、session、issuedAt。响应仍为 202 和 {"v":2,"pending":true}。电脑根据 session/list 返回的本地目录分组，每次加载一个项目内至多四条会话。下一页再次发送 browse，按目录和页循环，撤销上一页快照。等待期间只在连接可用时查询 project-list，未就绪时至少间隔 1.2 秒，沿用 120 秒总期限。旧桥接拒绝 browse 时提示升级，不降级为弹窗。R6 的 request 在新版 Windows 上也使用后台读取，旧页面仍需手动点击和刷新。
+
+history、lease、加密和防重放检查不变。目录和会话 ID 均由本机 CLI 提供，设备只拿到项目短名、会话标题和临时别名。没有会话时返回空数组。仅允许读取，不接受远端路径、命令、模型调用或写入。

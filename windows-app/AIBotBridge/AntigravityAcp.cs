@@ -255,7 +255,7 @@ internal static class AntigravityAcp
         catch(InvalidDataException){return AntigravitySessionState.Incompatible;}
         catch(Exception ex) when(ex is IOException or OperationCanceledException or ObjectDisposedException or DecoderFallbackException){return AntigravitySessionState.Unavailable;}
     }
-    internal static async Task<AntigravitySessionList> ListAsync(TextReader input,TextWriter output,string directory,CancellationToken token,int maxPages=MaxListPages)
+    internal static async Task<AntigravitySessionList> ListAsync(TextReader input,TextWriter output,string directory,CancellationToken token,int maxPages=MaxListPages,bool pairedCatalog=false)
     {
         try {
             var variants=ScopedListDirectories(directory);
@@ -268,11 +268,15 @@ internal static class AntigravityAcp
             string? cursor=null;bool partial=false;
             int requestId=0,variant=0;
             // Cursor requests are part of a single explicit user-selected browse
-            // action, never polling, unscoped listing, or background discovery.
+            // action. Only paired device browsing omits the workspace filter.
             for(int page=1;page<=maxPages;page++){
-                await SendAsync(output,ListRequest(variants[variant],++requestId,cursor),token).ConfigureAwait(false);
+                var request=pairedCatalog
+                    ?JsonSerializer.Serialize(new {jsonrpc="2.0",id=++requestId,method="session/list",
+                        @params=cursor is null?(object)new {}:new {cursor}})
+                    :ListRequest(variants[variant],++requestId,cursor);
+                await SendAsync(output,request,token).ConfigureAwait(false);
                 var reply=await ReplyAsync(input,requestId,token).ConfigureAwait(false);
-                while(page==1&&cursor is null&&reply.ErrorCode==-32603&&variant+1<variants.Count){
+                while(!pairedCatalog&&page==1&&cursor is null&&reply.ErrorCode==-32603&&variant+1<variants.Count){
                     variant++;
                     await SendAsync(output,ListRequest(variants[variant],++requestId),token).ConfigureAwait(false);
                     reply=await ReplyAsync(input,requestId,token).ConfigureAwait(false);
@@ -281,7 +285,7 @@ internal static class AntigravityAcp
                 if(!reply.Result.TryGetProperty("sessions",out var sessions)||sessions.ValueKind!=JsonValueKind.Array)return new(AntigravitySessionState.Incompatible,[]);
                 foreach(var session in sessions.EnumerateArray()){
                     var id=StringValue(session,"sessionId");var cwd=StringValue(session,"cwd");
-                    if(!BoundedId(id)||string.IsNullOrWhiteSpace(cwd)||!SameDirectory(directory,cwd)||!ids.Add(id!)){partial=true;continue;}
+                    if(!BoundedId(id)||string.IsNullOrWhiteSpace(cwd)||(pairedCatalog?!TryWindowsWorkspace(cwd,true,out _):!SameDirectory(directory,cwd))||!ids.Add(id!)){partial=true;continue;}
                     if(session.TryGetProperty("additionalDirectories",out var extra)&&!(extra.ValueKind==JsonValueKind.Array&&extra.GetArrayLength()==0)&&extra.ValueKind!=JsonValueKind.Null){partial=true;continue;}
                     if(choices.Count>=MaxListChoices){partial=true;break;}
                     choices.Add(new(id!,cwd!,AntigravityPreviewText.Safe(StringValue(session,"title"),AntigravityPreviewText.TitleBytes),
@@ -468,7 +472,7 @@ internal sealed class AntigravityAcpConnection : IDisposable
         }catch(Exception ex) when(ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException or ArgumentException or OperationCanceledException or DecoderFallbackException){return false;}
         finally{StopChild(child);}
     }
-    internal static async Task<AntigravitySessionList> BrowseAsync(string executable,string directory,CancellationToken cancellation) {
+    internal static async Task<AntigravitySessionList> BrowseAsync(string executable,string directory,CancellationToken cancellation,bool pairedCatalog=false) {
         if(!ValidExecutable(executable))return new(AntigravitySessionState.MissingExecutable,[]);
         if(!AntigravityAcpConnection.ValidWorkspace(directory))return new(AntigravitySessionState.MissingWorkspace,[]);
         Process? child=null;
@@ -477,7 +481,7 @@ internal sealed class AntigravityAcpConnection : IDisposable
             cancellation.ThrowIfCancellationRequested();child=Launch(executable,directory);
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);deadline.CancelAfter(TimeSpan.FromSeconds(12));
             _=DiscardAsync(child.StandardError.BaseStream,deadline.Token);
-            return await AntigravityAcp.ListAsync(child.StandardOutput,child.StandardInput,directory,deadline.Token).ConfigureAwait(false);
+            return await AntigravityAcp.ListAsync(child.StandardOutput,child.StandardInput,directory,deadline.Token,pairedCatalog:pairedCatalog).ConfigureAwait(false);
         }catch(Exception ex) when(ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException or ArgumentException or OperationCanceledException){return new(AntigravitySessionState.Unavailable,[]);}
         finally{StopChild(child);}
     }
