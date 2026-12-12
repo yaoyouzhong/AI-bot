@@ -85,6 +85,7 @@ final class MacAntigravityAcpTests: XCTestCase {
             exit 0
         fi
         [ "$#" -eq 1 ] && [ "$1" = acp ] || exit 90
+        cd -P "$(dirname "$0")" || exit 89
         printf '%s\n' "$$" > fixture.pid
         # Decode the JSON scalar, not its spelling on the wire. Foundation on
         # macOS may legally serialize session/new as session\/new.
@@ -337,6 +338,46 @@ final class MacAntigravityAcpTests: XCTestCase {
         connection.open(executable:directory.appendingPathComponent("agy").path,directory:directory.path)
         XCTAssertTrue(waitUntil(timeout:4){connection.state == .incompatible})
         XCTAssertFalse(FileManager.default.fileExists(atPath:directory.appendingPathComponent("fixture.pid").path),"ACP must not start below 1.5.28")
+    }
+    @MainActor func testDirectCatalogLoadsOnlySelectedLocalSession() throws {
+        let body="printf '%s\\n' '\(listInitialize)'\n" + #"""
+        IFS= read -r request || exit 93
+        if method_is session/list; then
+            printf 'list\n' >> calls
+            printf '{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"selected-fixture","cwd":"%s","title":"First"},{"sessionId":"second","cwd":"%s","title":"Second"},{"sessionId":"remote","cwd":"https://invalid"}]}}\n' "$PWD" "$PWD"
+        elif method_is session/load; then
+            sid=$(printf '%s\n' "$request" | /usr/bin/plutil -extract params.sessionId raw -o - -)
+            [ "$sid" = selected-fixture ] || exit 95
+            printf 'load\n' >> calls
+        """# + "\n" + (replayNotifications+[loadResult]).map{"printf '%s\\n' '\($0)'\n"}.joined() +
+        "else\n echo unexpected >> calls\n exit 99\nfi\n" + awaitNoAdditionalRequests
+        let dir=try makeSyntheticPeer(body:body)
+        let cli=dir.appendingPathComponent("agy").path
+        var registered=true
+        let browser=MacAntigravityBrowser(executable:cli,current:{registered})
+        defer{browser.cancel();try? FileManager.default.removeItem(at:dir)}
+        func calls() throws ->String {try String(contentsOf:dir.appendingPathComponent("calls"),encoding:.utf8)}
+        browser.start()
+        XCTAssertTrue(waitUntil(timeout:5){browser.catalog() != nil})
+        let rows=try XCTUnwrap(browser.catalog())
+        XCTAssertEqual(rows.count,2)
+        let row=try XCTUnwrap(rows.first)
+        XCTAssertNotEqual(row.id,"selected-fixture")
+        XCTAssertFalse(browser.select(project:"wrong",id:row.id))
+        XCTAssertFalse(browser.select(project:row.projectID,id:"selected-fixture"))
+        XCTAssertNil(browser.detail(project:row.projectID,id:row.id))
+        XCTAssertEqual(try calls(),"list\n")
+        XCTAssertTrue(browser.select(project:row.projectID,id:row.id))
+        XCTAssertTrue(waitUntil(timeout:6){browser.detail(project:row.projectID,id:row.id) != nil})
+        XCTAssertEqual(browser.detail(project:row.projectID,id:row.id)?.messages.first?.text,"Hello world")
+        XCTAssertNil(browser.detail(project:row.projectID,id:rows.last!.id))
+        registered=false
+        XCTAssertNil(browser.detail(project:row.projectID,id:row.id))
+        registered=true
+        XCTAssertNil(browser.catalog())
+        XCTAssertFalse(browser.select(project:row.projectID,id:row.id))
+        XCTAssertEqual(try calls(),"list\nlist\nload\n")
+        try assertPeerReaped(dir)
     }
     @MainActor func testLiveSyntheticListAndSelectedLoadNeverPrompt() throws{
         let listBody="printf '%s\\n' '\(listInitialize)'\n" + #"""

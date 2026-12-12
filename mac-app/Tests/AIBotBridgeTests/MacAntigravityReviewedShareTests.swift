@@ -138,7 +138,9 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         XCTAssertNil(store.readCatalog(binding:"pair+reg",now:12.2))
     }
 
-    @MainActor func testAuthenticatedReviewedReadRPC() throws {
+    @MainActor func testAuthenticatedReviewedReadRPC() throws {try authenticatedFixture(direct:false)}
+    @MainActor func testDirectPairedCatalogRPC() throws {try authenticatedFixture(direct:true)}
+    @MainActor private func authenticatedFixture(direct:Bool) throws {
         // Isolated fixture stores, synthetic pairing key and no real transport.
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
@@ -174,13 +176,31 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         let codex = MacTab5Codex(store:privateStore,enabled:{false},sendEnabled:{false},call:{_,_ in throw MacTab5Error.unavailable})
         let claude = MacClaudeWorkspace(store:claudeStore,backend:MacClaudeWorkspaceBackend(root:claudeRoot,
             store:claudeStore,key:{key},executable:{nil},legacyFixture:true),enabled:{false})
+        let cli=directory.appendingPathComponent("agy")
+        if direct {
+            let script = #"""
+            #!/bin/sh
+            [ "$1" = --version ] && { echo 1.5.28; exit 0; }
+            [ "$1" = acp ] || exit 1
+            cd -P "$(dirname "$0")" || exit 2
+            IFS= read -r line || exit 3
+            echo '{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"antigravity-acp-server"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"list":{}}}}}'
+            IFS= read -r line || exit 4
+            method=$(printf '%s' "$line" | /usr/bin/plutil -extract method raw -o - -)
+            echo "$method" >> trace
+            [ "$method" = session/list ] || exit 5
+            printf '{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"fixture","cwd":"%s","title":"Demo"}]}}\n' "$PWD"
+            IFS= read -r line && echo unexpected >> trace
+            """#
+            XCTAssertTrue(FileManager.default.createFile(atPath:cli.path,contents:Data(script.utf8),attributes:[.posixPermissions:0o700]))
+        }
         let service = MacTab5Service(port:0,host:{nil},gallery:MacTab5Gallery(directory:directory),
             computer:MacTab5Computer(defaults:defaults,backend:.init(read:{[:]},perform:{_,_,_ in false})),
             codex:codex,voice:MacTab5Voice(enabled:{false}),birthdays:MacBirthdays(directory:directory),
             agenda:MacAgenda(directory:directory),unlock:MacHostUnlock(defaults:defaults,read:{nil},write:{_ in},remove:{},locked:{nil}),
             sourceEnabled:{state.source($0)},claudeReplies:MacClaudeReplyReader(root:claudeRoot,enabled:{false}),
             load:{pair},save:{_ in},claudeWorkspace:claude,hostInput:{(state.tick(),0)},wifiClock:{state.tick()},
-            antigravityOwner:{state.owner($0)},reviewedWallClock:{state.wall()},antigravityReadRequest:{ token in requested.append(token);requestReady?.fulfill() })
+            antigravityOwner:{state.owner($0)},reviewedWallClock:{state.wall()},antigravityCLI:direct ? {cli.path}:nil,antigravityReadRequest:{ token in requested.append(token);requestReady?.fulfill() })
         defer { service.stop() }
         let date = Date(timeIntervalSince1970:1_800_000_000)
         let snapshot = MacStatusSnapshot(version:1,time:"12:00:00",epochUtc:Int64(date.timeIntervalSince1970),utcOffsetSeconds:0,capturedAt:date,
@@ -262,6 +282,30 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         XCTAssertTrue([400,401].contains(duplicateRejected.0)) // OS JSON parser may reject before strict wire validation
         var expiredRequest=request("request");expiredRequest["issuedAt"]=state.wall()-7000
         XCTAssertEqual(try rpc(expiredRequest).status,409)
+        if direct {
+            state.setRegistration(nil)
+            XCTAssertEqual(try rpc(request("request")).status,403)
+            XCTAssertNil(service.antigravityBrowser)
+            state.setRegistration(2)
+            let tap=try rpc(request("request"))
+            XCTAssertEqual(tap.status,202)
+            let deadline=Date().addingTimeInterval(5)
+            while service.antigravityBrowser?.catalog()==nil && Date()<deadline {
+                RunLoop.current.run(until:Date().addingTimeInterval(0.01))
+            }
+            let browser=try XCTUnwrap(service.antigravityBrowser)
+            let row=try XCTUnwrap(browser.catalog()?.first)
+            XCTAssertEqual(row.title,"Demo")
+            XCTAssertTrue(requested.isEmpty)
+            XCTAssertEqual(try rpc(request("send")).status,400)
+            state.setRegistration(nil)
+            XCTAssertFalse(tap.delivery?() ?? true)
+            XCTAssertNil(browser.catalog())
+            state.setRegistration(3)
+            XCTAssertFalse(browser.select(project:row.projectID,id:row.id))
+            XCTAssertEqual(try String(contentsOf:directory.appendingPathComponent("trace"),encoding:.utf8),"session/list\n")
+            return
+        }
         let firstRequestReady=expectation(description:"one local chooser")
         requestReady=firstRequestReady
         let pending=try rpc(request("request"))
