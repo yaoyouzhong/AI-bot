@@ -2,6 +2,10 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
+## 0.5.11 - 2026-12-12
+
+- The Gemini page shows the original Starlight mascot and separate 5H and Weekly bars. The border follows the 5H allowance. Preserve page choices and cached or unavailable states.
+
 ## 0.5.10 - 2026-12-11
 
 - Add the optional bilingual Antigravity subscription quota page with 5H and weekly model-group values, separate remaining/unknown/cached states. Use the compatible companion bridge; preserve existing pages, carousel choices and transport behavior.

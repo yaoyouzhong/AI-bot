@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.51 - 2026-12-12
+
+- Request locally approved, read-only Gemini project history from paired TAB5 devices. Align Gemini mirrors with the small screen. Add local backup folder selection, bounded transfer retries and accurate reconnection status for ESP8266.
+
 ## 0.6.50 - 2026-12-11
 
 ### Windows and Mac

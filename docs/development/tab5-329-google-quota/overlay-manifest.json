@@ -8,7 +8,7 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "06af8e80bbfd5c2a8d17a3b6427beec106f93b602d03f4a95a66c08be83e298e",
+    "sha256": "e954d88d9264dc97c78bfc3542d208a1d07a0fb8dd57b0692bead347a3f94d25",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
@@ -149,7 +149,7 @@
       {
         "path": "firmware/main/build_revision.h",
         "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
-        "afterSha256": "a53d074eba0e4dd9d88e3d8f61a7b978fe13cf497e591407b947e0c15de4283b"
+        "afterSha256": "c7388b6bf3ccaf061f640628110e9698dc5393f8e5c3f3a97dde60e476fb5af8"
       }
     ]
   },
@@ -166,22 +166,23 @@
   },
   "target": {
     "publicVersion": "0.2.330-ui",
-    "internalRevision": "R5",
+    "internalRevision": "R6",
     "sourceBasisUnchanged": "0.2.329-ui R3 archived 1159 members",
-    "previousCandidateCommit": "3002865a6ea9d40f85df3c7c1401fa921bdd629e",
+    "previousCandidateCommit": "18863362b1add061aed122ffb62e5347f50ebc9b",
     "priorR2OverlaySha256": "a3da1e78cf3ba36021e29363cee842655490430bb5e6a739d6ef9bb61bf50485",
     "phase1SourcePatchSha256": "2655c063e1c8fb6e1c26c65747881998535c945f72bfa82a89f068d3ef0eb255",
     "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
-    "revisionDeltaSha256": "8a3eabf5e318ef2c99d2662a7f303fef0b755d2dc0753a18bfe8daa82233db40",
-    "revisionSourceSha256": "a53d074eba0e4dd9d88e3d8f61a7b978fe13cf497e591407b947e0c15de4283b",
-    "revisionSourceNote": "Source-only project authorization follow-up to exact R5. AIBOT_INTERNAL_REVISION=R5 and public version 0.2.330-ui unchanged; no new firmware revision assigned or built.",
+    "revisionDeltaSha256": "b6ec4415d44e19f0b5e566e9a121e43bf7c383b516f78fb6137f541d94bd3614",
+    "revisionSourceSha256": "c7388b6bf3ccaf061f640628110e9698dc5393f8e5c3f3a97dde60e476fb5af8",
+    "revisionSourceNote": "330-R6 private candidate. Only the embedded revision changed from the approved project-read source.",
     "priorR3OverlaySha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
     "homeDisplayCumulativePatchSha256": "8afc8a6f134ba1448cae93540ada07edb36571d48cec58d4af262f1084f1d1ac",
     "homeDisplayReceiptSha256": "085ae3663b7c396f46f49076642858df839431943416b0fc0c1f29402c665e73",
-    "sourceInventorySha256": "2cf5b6634f59e09c2b329120ebc57d4fda57a1d7f99e8e9c915ca74fd88e398f",
+    "sourceInventorySha256": "94a401d87c7a4511d39a03dcff029ef4b23d0c390eac93aacfb3bb5e666727ed",
     "priorR4OverlaySha256": "1af049717c26c11cd92d029bd555da79fd0bdf193cd6b21c411ccfa2f295496e",
     "projectAuthBaseCommit": "0ac21be71ee6592e561dd984414783d92ce8d174",
     "projectAuthBaseOverlaySha256": "a0e7a634a3b863b771f1a34f57402acf96302938107185299b5ddf9c18e34d0d",
-    "projectAuthSourceDeltaSha256": "c6a2e8cedfea97cc5fe0bdf61f42f23febd0d38e910830a082e4c93263d43c27"
+    "projectAuthSourceDeltaSha256": "c6a2e8cedfea97cc5fe0bdf61f42f23febd0d38e910830a082e4c93263d43c27",
+    "priorProjectReadOverlaySha256": "06af8e80bbfd5c2a8d17a3b6427beec106f93b602d03f4a95a66c08be83e298e"
   }
 }
