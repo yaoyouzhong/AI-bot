@@ -8,7 +8,7 @@
 #include "../src/StarlightPet.h"
 
 namespace {
-constexpr int screen = 240, left = 64, top = 64;
+constexpr int screen = 240, left = 64, top = 54;
 struct TestDisplay {
     std::array<uint16_t, screen * screen> pixels{};
     int rows = 0;
