@@ -104,7 +104,7 @@ internal static class AntigravityMirrorUiSelfTest
                     var layout=AntigravityPageRenderer.Present(samples[variant],lang==1);
                     var track=Color.FromArgb(33,32,33);var fill=layout.Cached?Color.FromArgb(255,182,0):Color.Lime;
                     Pixel(page,70,9,layout.FiveHour.Pixels(928)>66?fill:track,"5H ring, never weekly");
-                    foreach(var (window,y) in new[]{(layout.FiveHour,194),(layout.Weekly,217)}) {
+                    foreach(var (window,y) in new[]{(layout.FiveHour,188),(layout.Weekly,217)}) {
                         int width=window.Pixels(186);
                         Pixel(page,27,y,width>0?fill:track,"row start");
                         if(width>0)Pixel(page,26+width,y,fill,"continuous fill end");
@@ -118,14 +118,16 @@ internal static class AntigravityMirrorUiSelfTest
                     {
                         Ink(page,"Gemini",14,31,1,0x07FF,false,"brand Font1");
                         foreach(var (label,value,reset,y) in new[]{
-                            ("5H","94%","2h 0m",178),("Weekly","98%","3d 0h",201)})
+                            ("5H","94%","2h 0m",172),("Weekly","98%","3d 0h",201)})
                         {
                             CenterInk(page,label,53,y+8,2,0x9492,true,"label "+label);
                             CenterInk(page,value,120,y+8,2,0xFFFF,true,"value "+label);
                             CenterInk(page,reset,187,y+8,2,0x07FF,true,"reset "+label);
                         }
                     }
-                    Pixel(page,120,120,pet.GetPixel(56,56),"shared static mascot");
+                    Pixel(page,120,110,pet.GetPixel(56,56),"shared static mascot");
+                    for(int y=166;y<172;y++)for(int x=20;x<220;x++)Pixel(page,x,y,Color.Black,"mascot clearance");
+                    for(int y=193;y<201;y++)for(int x=20;x<220;x++)Pixel(page,x,y,Color.Black,"eight clear rows");
                     if(layout.Status=="")Pixel(page,200,37,Color.Black,"no redundant healthy status");
                     g.DrawImageUnscaled(page,variant%5*240,(lang*2+variant/5)*240);
                 }

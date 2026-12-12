@@ -107,6 +107,15 @@ final class MacESPFlashPresentationTests: XCTestCase {
             let check = try button("esp8266-flash-backup-before")
             let receipt = try XCTUnwrap(descendants(view).compactMap{$0 as? NSTextField}.first{$0.identifier?.rawValue=="esp8266-flash-status"})
             let package = root.appendingPathComponent("fixture.zip") // never opened
+            controller.setBackupOnly(true)
+            XCTAssertTrue(start.isHidden && !start.isEnabled && check.isHidden)
+            XCTAssertTrue(backup.isEnabled && !backup.isHidden)
+            backup.performClick(nil)
+            XCTAssertEqual(pickCount,1); XCTAssertEqual(beginCount,0)
+            XCTAssertEqual(receipt.stringValue,UiText.get("flash.cancelled"))
+            controller.setBackupOnly(false)
+            XCTAssertFalse(start.isHidden || check.isHidden)
+            pickCount = 0
             backup.performClick(nil)
             XCTAssertEqual(pickCount,1); XCTAssertEqual(beginCount,0)
             XCTAssertEqual(receipt.stringValue,UiText.get("flash.cancelled"))

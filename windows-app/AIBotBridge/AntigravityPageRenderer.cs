@@ -96,9 +96,11 @@ internal static class AntigravityPageRenderer
             else DrawChinese(g,page.Status,221-page.Status.Length*18,29,statusColor);
         }
         // Static original art is decorative, never a claim about agent activity.
-        g.DrawImageUnscaled(Pet.Value,64,64);
-        DrawRow(g,"5H",page.FiveHour,page.Cached,status.EpochUtc,178);
-        DrawRow(g,"Weekly",page.Weekly,page.Cached,status.EpochUtc,201);
+        // esp8266/src/DualQuotaLayout.h, in logical 240x240 pixels.
+        const int petY=54,weeklyTop=201,panelGap=8;
+        g.DrawImageUnscaled(Pet.Value,64,petY);
+        DrawRow(g,"5H",page.FiveHour,page.Cached,status.EpochUtc,weeklyTop-PanelHeight-panelGap);
+        DrawRow(g,"Weekly",page.Weekly,page.Cached,status.EpochUtc,weeklyTop);
     }
     private static void DrawRing(Graphics g,Window window,bool cached)
     {
@@ -119,9 +121,17 @@ internal static class AntigravityPageRenderer
         }
         });
     }
+    private const int PanelHeight=21;
     private static void DrawRow(Graphics g,string label,Window window,bool cached,long epochUtc,int y)
     {
-        DrawPanel(g,new(20,y,200,21),6,Panel,Outline);
+        // GDI+ centers the stroke on the path. Keep the border inside the
+        // panel so the antialias fringe never consumes a gap scanline.
+        var state=g.Save();
+        try {
+            g.SetClip(new Rectangle(20,y,200,PanelHeight),CombineMode.Intersect);
+            DrawPanel(g,new(20,y,199,PanelHeight-1),6,Panel,Outline);
+        }
+        finally { g.Restore(state); }
         ushort valueColor=window.HasValue?cached?(ushort)0xFDA0:(ushort)0xFFFF:(ushort)0x9492;
         var reset=window.Countdown(epochUtc);
         int centerY=y+8;

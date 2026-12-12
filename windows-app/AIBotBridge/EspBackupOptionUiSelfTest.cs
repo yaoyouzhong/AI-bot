@@ -68,6 +68,15 @@ internal static class EspBackupOptionUiSelfTest
                 {
                     UiText.Apply(language);
                     Check(UiText.Get("flash.backup_before") != "flash.backup_before", "Missing localized checkbox label");
+                    using (var only = new FirmwareFlashForm(preview:true,backupOnlyMode:true))
+                    {
+                        ShowOffscreen(only);
+                        var buttons = Descendants(only).OfType<Button>().Where(b=>b.Visible).ToArray();
+                        var backup = buttons.Single(b=>b.Text==UiText.Get("flash.backup"));
+                        Check(backup.Enabled && !FindBox(only,"esp-backup-before").Visible &&
+                            !buttons.Any(b=>b.Text==UiText.Get("flash.start") || b.Text==UiText.Get("flash.pick")), "Backup-only exposed firmware actions");
+                        Save(only,"backup-only-"+language);
+                    }
                     using (var flash = new FirmwareFlashForm(preview: true))
                     {
                         ShowOffscreen(flash);

@@ -335,11 +335,13 @@ final class MacMirrorView:NSView {
         }
         // The approved original mascot is a static 112x112 raster in the
         // mirror; device decoration never reads private session/activity data.
-        Self.starlightPet?.draw(in:NSRect(x:64,y:64,width:112,height:112),from:.zero,operation:.sourceOver,fraction:1,respectFlipped:true,hints:nil)
+        // esp8266/src/DualQuotaLayout.h, in logical 240x240 pixels.
+        let petY:CGFloat=54, weeklyTop=201, panelHeight=21, panelGap=8
+        Self.starlightPet?.draw(in:NSRect(x:64,y:petY,width:112,height:112),from:.zero,operation:.sourceOver,fraction:1,respectFlipped:true,hints:nil)
 
         for (row,window) in [page.five,page.weekly].enumerated() {
-            let y=178+row*23
-            rounded(20,y,200,21,6,fill:panel,stroke:outline)
+            let y = row == 0 ? weeklyTop-panelHeight-panelGap : weeklyTop
+            rounded(20,y,200,panelHeight,6,fill:panel,stroke:outline)
             let centerY=y+8
             boldCentered(row==0 ? "5H":"Weekly",53,centerY,2,gray)
             let amount=MacDeviceAscii.width(window.amount,1)+1>68 ? window.compactAmount:window.amount

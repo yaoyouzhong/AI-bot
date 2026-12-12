@@ -37,7 +37,7 @@ internal static class DeviceCenterSelfTest
         foreach(float scale in new[]{1F,1.25F,1.5F,2F})using(var status=new BridgeStatusForm(()=>statusView)){
             status.Scale(new SizeF(scale,scale));Capture(status,directory,$"service-status-{scale:0.00}");status.Size=status.MinimumSize;Capture(status,directory,$"service-status-{scale:0.00}-minimum");
         }
-        foreach(var (key,devices) in new (string,RegisteredDevice[])[]{("empty",[]),("tab5",[tab]),("esp8266",[esp]),("both",[esp,tab]),("disabled",[tab with {Enabled=false}])}) {
+        foreach(var (key,devices) in new (string,RegisteredDevice[])[]{("empty",[]),("tab5",[tab]),("esp8266",[esp]),("both",[esp,tab]),("disabled",[tab with {Enabled=false}]),("disabled-esp",[esp with {Enabled=false}])}) {
             var store=new DeviceRegistryStore(Path.Combine(directory,key+".json"));store.Migrate(null,false,false);foreach(var d in devices)store.Add(d);
             string? target=null,action=null;
             using(var menu=DeviceCenterMenu.Build(store.Snapshot,(id,a)=>{target=id;action=a;},a=>action=a)) {
@@ -123,7 +123,19 @@ internal static class DeviceCenterSelfTest
                         "Device cards should not duplicate the update entry");
                     Check(((RegisteredDevice)Descendants(form).OfType<ListBox>().Single().SelectedItem!).Id==d.Id,"Direct device navigation selected wrong target");
                     var cards=Descendants(tabs.SelectedTab!).OfType<DeviceActionButton>().OrderBy(b=>b.PointToScreen(Point.Empty).Y).ThenBy(b=>b.PointToScreen(Point.Empty).X).Select(b=>b.Text).ToArray();
-                    Check(cards.SequenceEqual(d.Kind==HardwareKind.Tab5?new[]{"显示设置","语音设置","日历生日","日程待办","电脑控制","屏保图库","常用任务","数据设置","连接设置"}:new[]{"显示设置","外观设置","数据设置","连接设置"}),"Device action order or duplicate entry regressed: "+key+" scale="+scale+" actual="+string.Join(" / ",cards));
+                    Check(cards.SequenceEqual(d.Kind==HardwareKind.Tab5?new[]{"显示设置","数据设置","连接设置","语音设置","日历生日","日程待办","电脑控制","屏保图库","常用任务"}:new[]{"显示设置","数据设置","连接设置","外观设置"}),"Device action order or duplicate entry regressed: "+key+" scale="+scale+" actual="+string.Join(" / ",cards));
+                    var management=(ContextMenuStrip)typeof(DeviceCenterForm).GetField("_manage",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(form)!;
+                    var commands=management.Items.OfType<ToolStripMenuItem>().Where(item=>item.Tag is string).ToArray();
+                    string[] routes=d.Kind==HardwareKind.Tab5?["upgrade-tab5"]:["flash","backup","info","fallback"];
+                    Check(commands.Select(item=>(string)item.Tag!).SequenceEqual(routes),"Management order");
+                    Check(commands[0].Text=="固件升级"&&(d.Kind==HardwareKind.Tab5||commands[1].Text=="只备份设备"),"Management captions");
+                    foreach(var command in commands) {
+                        string route=(string)command.Tag!;
+                        Check(command.Enabled==(d.Enabled && route is not ("info" or "fallback")),"Offline gate: "+route);
+                        if(!command.Enabled)continue;
+                        target=null;action=null;command.PerformClick();
+                        Check(target==d.Id&&action==route,"Management dispatch: "+route);
+                    }
                     var control=Descendants(tabs.SelectedTab!).OfType<Button>().SingleOrDefault(b=>b.Text=="电脑控制");
                     Check((control is not null)==(d.Kind==HardwareKind.Tab5),"Computer control capability leaked or disappeared");
                     if(control is not null) {

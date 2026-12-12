@@ -387,7 +387,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if(action.StartsWith("animation:")){MigratedWeather.WeatherMonitor.Animation=action[10..];return;}
             bool Mode(string mode){try{DeviceCapabilities.Require(_devices.Snapshot,id,"mode:"+mode,true);bool applied=SelectDisplayMode(mode);if(applied)_=UpdateDemandAsync();return applied;}catch(Exception ex){MessageBox.Show(ex.Message);return false;}}
             string panelKey="device:"+id+":"+(action=="upgrade-tab5"?"tab5":action);
-            if(_panels.Activate(panelKey)){if(action=="upgrade-tab5")_tab5Form?.ShowUpgrade();return;}
+            if(action is "flash" or "backup" && _panels.Activate("device:"+id+":"+(action=="flash"?"backup":"flash")))
+                throw new InvalidOperationException(UiText.Get("tray.close_upgrade"));
+            if(_panels.Activate(panelKey)){
+                if(action is "tab5" or "upgrade-tab5" && _tab5Form is {} tools) {
+                    tools.SelectTools(action=="upgrade-tab5");
+                    UiText.DeviceTitle(tools,()=>_devices.Snapshot.Devices.FirstOrDefault(item=>item.Id==id)?.Name??d.Name,action=="upgrade-tab5"?"tab5.connection.upgrade":"tray.connection");
+                }
+                return;
+            }
             switch(action) {
                 case "gallery-browser":
                     using(var form=DeviceWindow(d,new GalleryBrowserForm(),UiText.Get("gallery.browser"),"gallery.browser"))await ShowPanelAsync(panelKey,form);
@@ -407,11 +415,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
                         await UpdateDemandAsync();RebuildMenu();}break;
                 case "upgrade-tab5":
                     if(_tab5?.Busy==true)throw new InvalidOperationException(UiText.Get("tray.upgrade_busy"));
-                    if(_tab5Form is not null&&!_tab5Form.IsDisposed){_tab5Form.ShowUpgrade();PresentPanel(panelKey,_tab5Form);break;}
                     goto case "tab5";
                 case "tab5":
                     if(_tab5 is null)throw new InvalidOperationException(_services.Error??UiText.Get("tray.service_restart"));
-                    if(_tab5Form is null||_tab5Form.IsDisposed)_tab5Form=DeviceWindow(d,new Tab5ConnectionForm(_tab5,showUpgrade:action=="upgrade-tab5"),UiText.Get("tray.connection"),"tray.connection");PresentPanel(panelKey,_tab5Form);break;
+                    string toolsTitle=action=="upgrade-tab5"?"tab5.connection.upgrade":"tray.connection";
+                    if(_tab5Form is null||_tab5Form.IsDisposed)_tab5Form=DeviceWindow(d,new Tab5ConnectionForm(_tab5,showUpgrade:action=="upgrade-tab5"),UiText.Get(toolsTitle),toolsTitle);
+                    else _tab5Form.SelectTools(action=="upgrade-tab5");
+                    PresentPanel(panelKey,_tab5Form);break;
                 case "voice": if(_tab5 is null)throw new InvalidOperationException(UiText.Get("tray.not_connected"));_tab5.ShowVoiceSettings(PanelOwner());break;
                 case "birthday-settings": using(var form=DeviceWindow(d,new BirthdaySettingsForm(),UiText.Get("birthday.title"),"birthday.title"))await ShowPanelAsync(panelKey,form);break;
                 case "legacy-settings":
@@ -442,7 +452,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "appearance": await ShowAppearanceAsync(d);break;
                 case "pet-gallery":
                     if(_petGallery is null||_petGallery.IsDisposed)_petGallery=DeviceWindow(d,new PetGalleryForm(mode=>Mode(mode)),UiText.Get("petgallery.assets"),"petgallery.assets");PresentPanel(panelKey,_petGallery);break;
-                case "flash": using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity,observeHandshake:_serial.ObserveFlashHandshake),UiText.Get("tray.flash"),"tray.flash"))await ShowPanelAsync(panelKey,form);break;
+                case "backup":
+                case "flash":
+                    string flashTitle=action=="backup"?"flash.backup":"tray.flash";
+                    using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity,
+                        observeHandshake:_serial.ObserveFlashHandshake,backupOnlyMode:action=="backup"),UiText.Get(flashTitle),flashTitle))await ShowPanelAsync(panelKey,form);
+                    break;
                 case "info": await ManageDeviceAsync(false);break;
                 case "reset": await ManageDeviceAsync(true);break;
                 case "fallback": await TestFallbackAsync();break;
@@ -622,7 +637,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if(_tab5 is null||!_tab5.HasPairedDevice||prepared.Tab5 is null)throw new InvalidOperationException(UiText.Get("tray.pair_connect"));
             if(_tab5Form is not null&&!_tab5Form.IsDisposed){_tab5Form.Close();if(!_tab5Form.IsDisposed&&_tab5Form.Visible)throw new InvalidOperationException(UiText.Get("tray.tab5_window_busy"));}
             _tab5.OfferOta(prepared.Tab5);
-            _tab5Form=DeviceWindow(device,new Tab5ConnectionForm(_tab5,loadNetworks:false,showUpgrade:true),UiText.Get("tray.connection"),"tray.connection");PresentPanel("device:"+device.Id+":tab5",_tab5Form);
+            _tab5Form=DeviceWindow(device,new Tab5ConnectionForm(_tab5,loadNetworks:false,showUpgrade:true),UiText.Get("tab5.connection.upgrade"),"tab5.connection.upgrade");PresentPanel("device:"+device.Id+":tab5",_tab5Form);
             if(Tab5Service.SupportsRemoteOta(target.Version))
                 await _tab5.StartOtaAsync(_shutdown.Token);
         } else {
@@ -632,7 +647,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if(!UpdateService.SameTarget(target,UpdateDevices().SingleOrDefault(d=>d.Id==target.Id),prepared.Release))
                 throw new InvalidOperationException(UiText.Get("tray.changed"));
             _deviceOperationBusy=true;
-            try{string key="device:"+device.Id+":flash";if(_panels.Activate(key))throw new InvalidOperationException(UiText.Get("tray.close_upgrade"));using var form=DeviceWindow(device,new FirmwareFlashForm(preferredPort:_serial.PortName,preparedFirmware:prepared.File,bridgeRunning:true,expectedUsbIdentity:device.UsbIdentity,
+            try{string key="device:"+device.Id+":flash";if(_panels.Activate(key)||_panels.Activate("device:"+device.Id+":backup"))throw new InvalidOperationException(UiText.Get("tray.close_upgrade"));using var form=DeviceWindow(device,new FirmwareFlashForm(preferredPort:_serial.PortName,preparedFirmware:prepared.File,bridgeRunning:true,expectedUsbIdentity:device.UsbIdentity,
                 startAutomatically:!UpdateService.IsLegacyEsp(target)&&target.Online&&_serial.PortName is not null&&device.UsbIdentity is not null,backupBefore:backupBefore,observeHandshake:_serial.ObserveFlashHandshake),UiText.Get("tray.firmware_upgrade"),"tray.firmware_upgrade");await ShowPanelAsync(key,form);}
             finally{_deviceOperationBusy=false;}
         }

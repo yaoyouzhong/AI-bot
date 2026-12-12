@@ -216,7 +216,7 @@ final class MacBridgeNavigationButton: NSButton {
 }
 
 enum MacBridgeAction {
-    case status, cycle, screenSaver, mirror, petGallery, deviceInfo, flash, reprovisionLAN, pairingToken, copyAddress
+    case status, cycle, screenSaver, mirror, petGallery, deviceInfo, flash, espBackup, reprovisionLAN, pairingToken, copyAddress
     case appearance, espConnection, espFallback, espData, tab5Data, quotaHistory, updates, configuration, notifications, permissions, runtime, about
 }
 
@@ -308,6 +308,10 @@ final class MacBridgeSettingsTabs: NSView {
         select(0)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    func setNavigationVisible(_ visible: Bool, at index: Int) {
+        buttons[index].isHidden = !visible
+        buttons[index].isEnabled = visible
+    }
     func select(_ index: Int) {
         guard pages.indices.contains(index) else { return }; selectedIndex = index
         for i in pages.indices { pages[i].isHidden = i != index; buttons[i].state = i == index ? .on : .off }

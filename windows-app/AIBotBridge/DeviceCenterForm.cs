@@ -122,16 +122,21 @@ internal sealed class DeviceCenterForm : Form
             var manage=ButtonKey("desktop.manage",()=>{});manage.Click+=(_,_)=>_manage.Show(manage,new Point(0,manage.Height));heading.Controls.Add(manage,1,0);_detail.Controls.Add(heading);
             _manage.Items.Add(UiText.Get("desktop.rename"),null,(_,_)=>Rename(d));
             _manage.Items.Add(d.Enabled?UiText.Get("desktop.disable_device"):UiText.Get("desktop.enable_device"),null,async(_,_)=>await Change(d,false));
+            _manage.Items.Add(new ToolStripSeparator());
+            void ManageAction(string label,string key) {
+                var item=new ToolStripMenuItem(UiText.Get(label)){Tag=key};
+                item.Click+=(_,_)=>_action(d.Id,key);_manage.Items.Add(item);
+            }
+            ManageAction("tab5.connection.upgrade",d.Kind==HardwareKind.Tab5?"upgrade-tab5":"flash");
             if(d.Kind==HardwareKind.Esp8266){
-                _manage.Items.Add(new ToolStripSeparator());
-                foreach(var (label,key) in new[]{(UiText.Get("desktop.install_firmware_manually"),"flash"),(UiText.Get("desktop.device_information"),"info"),(UiText.Get("desktop.connection_diagnostics"),"fallback")}){
-                    var item=new ToolStripMenuItem(label){Tag=key};item.Click+=(_,_)=>_action(d.Id,key);_manage.Items.Add(item);
-                }
+                ManageAction("flash.backup","backup");
+                ManageAction("desktop.device_information","info");
+                ManageAction("desktop.connection_diagnostics","fallback");
             }
             _manage.Items.Add(new ToolStripSeparator());_manage.Items.Add(UiText.Get("desktop.remove_device"),null,async(_,_)=>await Change(d,true));
             _connection.Margin=new Padding(0,0,0,12);_detail.Controls.Add(_health);_detail.Controls.Add(_transport);_detail.Controls.Add(_connection);
             var grid=ActionGrid(_detail,wrapDetails:true);
-            string[] actions=d.Kind==HardwareKind.Esp8266?["cycle","appearance","data","legacy-settings"]:["tab5-display","voice","birthday-settings","agenda","computer-control","gallery-browser","task-pins","data","tab5"];
+            string[] actions=d.Kind==HardwareKind.Esp8266?["cycle","data","legacy-settings","appearance"]:["tab5-display","data","tab5","voice","birthday-settings","agenda","computer-control","gallery-browser","task-pins"];
             foreach(string action in actions) {
                 if(action=="data"){
                     Card(grid,UiText.Get("desktop.data_settings"),Description(action),()=>{using var dialog=new DeviceDataForm(_store,d.Id);if(dialog.ShowDialog(this)==DialogResult.OK){_action(d.Id,"data-changed");Reload();}});continue;

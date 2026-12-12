@@ -72,7 +72,7 @@ internal static class DeviceCenterStyleSelfTest
                 ("esp-install",()=>new FirstInstallForm(HardwareKind.Esp8266,preview:true),null),
                 ("esp-install-restart",()=>new FirstInstallForm(HardwareKind.Esp8266,preview:true,previewRestart:true),null)
             };
-            foreach(int index in Enumerable.Range(0,4)) {int selected=index;pages.Add(("tab5-connection-"+index,()=>new Tab5ConnectionForm(tab5,loadNetworks:false),f=>Descendants(f).OfType<TabControl>().Single().SelectedIndex=selected));}
+            foreach(int index in Enumerable.Range(0,4)) {int selected=index;pages.Add(("tab5-connection-"+index,()=>new Tab5ConnectionForm(tab5,loadNetworks:false,showUpgrade:selected==2),f=>Descendants(f).OfType<TabControl>().Single().SelectedIndex=selected switch {2=>0,3=>2,_=>selected}));}
             var pairingStore=new Tab5PairingStore(Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"style-fixtures","remote-pair.dat"));
             var pairing=pairingStore.Pair("001122aabbcc",@"USB\OFFLINE-STYLE");
             using var remoteTab5=new Tab5Service(pairingStore);remoteTab5.UsbDevices=()=>[];
@@ -87,11 +87,11 @@ internal static class DeviceCenterStyleSelfTest
                     typeof(Tab5Service).GetField("_otaTransferDiagnostic",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
                         .SetValue(remoteTab5,fixture=="reported-usb"?"USB；已提供：6686880/6686880；等待设备校验":fixture is "reported" or "verified"?"Wi-Fi 分块压缩；镜像：7175664；实际传输：4565309/4565309；耗时毫秒：13407；等待设备校验":"尚无升级传输");
                     if(fixture=="verified")remoteTab5.RecordVerifiedBoot(JsonSerializer.SerializeToElement(new{type="tab5_ota_diagnostic",firmware=image.Version,elfSha256=image.ElfSha256,partition="ota_0",address=0x20000,state=2,stateError=0}),image,pairing.DeviceId);
-                    return new Tab5ConnectionForm(remoteTab5,loadNetworks:false);
-                },f=>Descendants(f).OfType<TabControl>().Single().SelectedIndex=2));
+                    return new Tab5ConnectionForm(remoteTab5,loadNetworks:false,showUpgrade:true);
+                },f=>Descendants(f).OfType<TabControl>().Single().SelectedIndex=0));
             }
             foreach(bool detail in new[]{false,true})pages.Add(("tab5-speed-"+(detail?"details":"summary"),()=>new Tab5ConnectionForm(tab5,loadNetworks:false),f=> {
-                Descendants(f).OfType<TabControl>().Single().SelectedIndex=3;
+                Descendants(f).OfType<TabControl>().Single().SelectedIndex=2;
                 string sample="complete;gallery,Wi-Fi,8,2199663,7876,6900,1800,42,0;gallery_rpc,10,5800,120,5,8;gallery_io,2199663,2199663,200,900,80,8,4194304,128";
                 ((TextBox)f.Controls.Find("benchmark-result",true).Single()).Text=detail?Tab5Service.FormatBenchmark(sample):Tab5Service.FormatBenchmarkOverview(sample);
                 if(detail)Descendants(f).OfType<LinkLabel>().Single().Text="收起详细数据";
@@ -167,7 +167,7 @@ internal static class DeviceCenterStyleSelfTest
                 if(page.Name is "devices" or "devices-work-area") {
                     var grid=Descendants(form).OfType<TableLayoutPanel>().Single(c=>c.Name=="device-actions"&&c.Visible);
                     var cards=grid.Controls.OfType<DeviceActionButton>().OrderBy(c=>grid.GetRow(c)).ThenBy(c=>grid.GetColumn(c)).ToArray();
-                    Check(cards.Select(c=>c.Text).SequenceEqual(new[]{"显示设置","语音设置","日历生日","日程待办","电脑控制","屏保图库","常用任务","数据设置","连接设置"}),"Device action missing or reordered: "+name);
+                    Check(cards.Select(c=>c.Text).SequenceEqual(new[]{"显示设置","数据设置","连接设置","语音设置","日历生日","日程待办","电脑控制","屏保图库","常用任务"}),"Device action missing or reordered: "+name);
                     var viewport=(FlowLayoutPanel)grid.Parent!;
                     File.WriteAllText(Path.Combine(directory,name+"-bounds.json"),JsonSerializer.Serialize(new {dpi=form.DeviceDpi,font=form.Font.Height,workArea=Screen.PrimaryScreen!.WorkingArea,viewport=viewport.Bounds,client=viewport.ClientRectangle,display=viewport.DisplayRectangle,scroll=viewport.AutoScrollPosition,children=viewport.Controls.Cast<Control>().Select(c=>new{type=c.GetType().Name,c.Text,c.Bounds,c.MinimumSize,c.MaximumSize,c.Visible})},new JsonSerializerOptions{WriteIndented=true}));
                     Check(!viewport.HorizontalScroll.Visible,"Horizontal scrolling required: "+name);
@@ -177,7 +177,7 @@ internal static class DeviceCenterStyleSelfTest
                         Check(cards.All(c=>visible.Contains(c.RectangleToScreen(c.ClientRectangle))),"Default viewport hides device actions: "+name);
                     }
                     viewport.AutoScrollPosition=new Point(0,viewport.VerticalScroll.Maximum);await Task.Delay(20);Application.DoEvents();
-                    Check(viewport.RectangleToScreen(viewport.ClientRectangle).Contains(cards[^1].RectangleToScreen(cards[^1].ClientRectangle)),"Connection/upgrade cannot be reached: "+name);
+                    Check(viewport.RectangleToScreen(viewport.ClientRectangle).Contains(cards[^1].RectangleToScreen(cards[^1].ClientRectangle)),"Last device setting cannot be reached: "+name);
                     if(minimum){using var scrolled=new Bitmap(form.Width,form.Height);form.DrawToBitmap(scrolled,new(Point.Empty,form.Size));scrolled.Save(Path.Combine(directory,name+"-scrolled.png"));}
                     viewport.AutoScrollPosition=Point.Empty;await Task.Delay(20);Application.DoEvents();
                 }

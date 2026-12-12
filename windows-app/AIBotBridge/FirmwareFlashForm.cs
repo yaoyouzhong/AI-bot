@@ -55,11 +55,13 @@ internal sealed class FirmwareFlashForm : Form
         };
     }
 
-    internal FirmwareFlashForm(bool preview = false, string? preferredPort = null, string? preparedFirmware = null, bool bridgeRunning = false, string? expectedUsbIdentity = null, bool startAutomatically = false, bool backupBefore = false, Func<EspFlashUsbHandshake?>? observeHandshake = null)
+    private readonly bool _backupOnlyMode;
+    internal FirmwareFlashForm(bool preview = false, string? preferredPort = null, string? preparedFirmware = null, bool bridgeRunning = false, string? expectedUsbIdentity = null, bool startAutomatically = false, bool backupBefore = false, Func<EspFlashUsbHandshake?>? observeHandshake = null, bool backupOnlyMode = false)
     {
+        _backupOnlyMode = backupOnlyMode;
         SuspendLayout();_preview = preview;_bridgeRunning=bridgeRunning;_observeHandshake=observeHandshake;
         _selection = new FlashDeviceSelection(preferredPort,expectedUsbIdentity);
-        UiText.SetText(this,"flash.title");
+        UiText.SetText(this,backupOnlyMode?"flash.backup":"flash.title");
         using (var icon = typeof(FirmwareFlashForm).Assembly.GetManifestResourceStream("AIBotBridge.Assets.flash-icon.ico"))
             if (icon is not null) Icon = new Icon(icon);
         foreach(var (control,key) in new (Control,string)[]{(_deviceLabel,"flash.access.device"),(_firmware,"flash.access.file"),(_log,"flash.access.log")}) UiText.Bind(control,c=>c.AccessibleName=UiText.Get(key),"accessibility");
@@ -75,7 +77,7 @@ internal sealed class FirmwareFlashForm : Form
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (var i = 0; i < 6; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.Controls.Add(UiText.Localize(new Label { Text = "", Font = SettingsWindow.TitleFont(), AutoSize = true, Margin = new Padding(0, 0, 0, 16) },"flash.heading"));
+        root.Controls.Add(UiText.Localize(new Label { Text = "", Font = SettingsWindow.TitleFont(), AutoSize = true, Margin = new Padding(0, 0, 0, 16) },backupOnlyMode?"flash.backup":"flash.heading"));
         var portRow = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 3, BackColor = SettingsWindow.Surface, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 0, 0, 18) };
         portRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         portRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -89,7 +91,7 @@ internal sealed class FirmwareFlashForm : Form
         _firmware.BackColor = Color.White; _firmware.BorderStyle = BorderStyle.FixedSingle; _firmware.Margin = new Padding(0, 5, 10, 0);
         UiText.SetText(_browse,"flash.pick");
         fileRow.Controls.Add(_firmware); fileRow.Controls.Add(_browse); fileGroup.Controls.Add(fileRow);
-        _backupBefore.Checked = backupBefore; fileGroup.Controls.Add(_backupBefore); root.Controls.Add(fileGroup);
+        _backupBefore.Checked = backupBefore; fileGroup.Controls.Add(_backupBefore); fileGroup.Visible = !backupOnlyMode; root.Controls.Add(fileGroup);
         _firmware.PlaceholderText = UiText.Get("flash.placeholder");
         if(preparedFirmware is not null){_firmwarePath=Path.GetFullPath(preparedFirmware);_firmware.Text=Path.GetFileName(preparedFirmware);UiText.SetText(_status,"flash.prepared");}
         var actionRow = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
@@ -97,7 +99,8 @@ internal sealed class FirmwareFlashForm : Form
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = Padding.Empty };
         _start.ForeColor = Color.White; _start.FlatStyle = FlatStyle.Flat; _start.FlatAppearance.BorderSize = 0;
         _start.Padding = new Padding(16, 6, 16, 6); _start.Margin = new Padding(0, 0, 8, 0);
-        actions.Controls.Add(_start); actions.Controls.Add(_cancel); actionRow.Controls.Add(actions); actionRow.Controls.Add(_more); root.Controls.Add(actionRow);
+        _start.Visible = !backupOnlyMode;
+        actions.Controls.Add(_start); if (backupOnlyMode) actions.Controls.Add(_backup); actions.Controls.Add(_cancel); actionRow.Controls.Add(actions); actionRow.Controls.Add(_more); root.Controls.Add(actionRow);
         foreach(var button in new[]{_refresh,_browse,_start,_backup,_cancel})SettingsWindow.StyleButton(button,button==_start);
         SettingsWindow.FitScreen(this);
         _status.Margin = new Padding(0, 14, 0, 8); root.Controls.Add(_status);
@@ -124,7 +127,9 @@ internal sealed class FirmwareFlashForm : Form
                 UiText.SetText(_status,"flash.backup_directory_invalid");
             }
         };
-        extra.Controls.Add(_backup); extra.Controls.Add(backups); detailLayout.Controls.Add(_deviceDetails); detailLayout.Controls.Add(extra); detailLayout.Controls.Add(_log);
+        if (backupOnlyMode) SettingsWindow.StyleButton(_backup,true);
+        else extra.Controls.Add(_backup);
+        extra.Controls.Add(backups); detailLayout.Controls.Add(_deviceDetails); detailLayout.Controls.Add(extra); detailLayout.Controls.Add(_log);
         _details.Controls.Add(detailLayout); root.Controls.Add(_details); Controls.Add(root);ResumeLayout(true);
         _more.LinkClicked += (_, _) => { _details.Visible = !_details.Visible; UiText.SetText(_more,_details.Visible ? "flash.less" : "flash.more"); ResizeForDetails(); };
         _refresh.Click += async (_, _) => await RefreshDevicesAsync();
@@ -138,6 +143,7 @@ internal sealed class FirmwareFlashForm : Form
         _backup.Click += async (_, _) => await RunAsync(true);
         _cancel.Click += (_, _) => _cancelSource?.Cancel();
         FormClosing += (_, e) => { if (_busy) { e.Cancel = true; _status.Text = _writing ? UiText.Get("flash.closing.write") : UiText.Get("flash.closing.busy"); } };
+        if (backupOnlyMode) UpdateButtons();
         if (preview) { UiText.SetText(_deviceLabel,"flash.connected"); _deviceLabel.ForeColor = Color.FromArgb(18, 116, 94); _firmware.Text = "firmware.bin"; UpdateButtons(); }
         else Shown += async (_, _) => {
             await RefreshDevicesAsync();
@@ -204,7 +210,7 @@ internal sealed class FirmwareFlashForm : Form
         _refresh.Enabled = _browse.Enabled = !_busy;
         _backupBefore.Enabled = !_busy && !_acceptance;
         _backup.Enabled = !_busy && (_preview || _selection.Selected is not null);
-        _start.Enabled = _backup.Enabled && (_preview || File.Exists(_firmwarePath));
+        _start.Enabled = !_backupOnlyMode && _backup.Enabled && (_preview || File.Exists(_firmwarePath));
         _start.BackColor = _start.Enabled ? SettingsWindow.Accent : Color.FromArgb(232, 237, 240);
         _start.ForeColor = _start.Enabled ? Color.White : Color.FromArgb(132, 143, 151);
         UiText.SetText(_start,_busy ? "flash.busy" : "flash.start");
@@ -281,7 +287,7 @@ internal sealed class FirmwareFlashForm : Form
 
     private async Task RunAsync(bool backupOnly)
     {
-        if (_preview || _busy || _selection.Selected is not { } selected) return;
+        if ((_backupOnlyMode && !backupOnly) || _preview || _busy || _selection.Selected is not { } selected) return;
         bool backupBefore = _acceptance || _backupBefore.Checked;
         _busy = true; _writing = false; _log.Clear(); _progress.Visible = false;
         _reconnectReceipt = null; _reconnectState = null; _status.ForeColor = Color.DimGray;

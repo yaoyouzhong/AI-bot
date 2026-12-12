@@ -48,6 +48,11 @@ private final class MacBadgeBlackReferenceView: NSView {
               let petData=try? Data(contentsOf:petURL),let pet=NSBitmapImageRep(data:petData),pet.pixelsWide==112,pet.pixelsHigh==112 else { throw DeviceAdminError.invalidResponse }
         let observations:[(String,AntigravityQuotaSnapshot?)]=[
             ("fresh",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:groups)),
+            // Match Windows AntigravityMirrorUiSelfTest's first 240px tile.
+            ("paired",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
+                .init(id:"gemini",name:"Gemini Models",windows:[
+                    .init(durationSeconds:18000,remainingPercent:94.679,remainingCount:nil,resetAt:now.addingTimeInterval(7200),disabled:false),
+                    .init(durationSeconds:604800,remainingPercent:98.67,remainingCount:nil,resetAt:now.addingTimeInterval(259200),disabled:false)])])),
             ("cached",.init(source:"agy_usage",status:"unavailable",updatedAt:now,stale:true,groups:groups)),
             ("zero",.init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
                 .init(id:"gemini",name:"Gemini Models",windows:[.init(durationSeconds:18000,remainingPercent:0,remainingCount:nil,resetAt:now.addingTimeInterval(3600),disabled:false)])])),
@@ -76,14 +81,26 @@ private final class MacBadgeBlackReferenceView: NSView {
                   decoded.pixelsWide==black.pixelsWide,decoded.pixelsHigh==black.pixelsHigh else { throw DeviceAdminError.invalidResponse }
             let sx=Double(decoded.pixelsWide)/240,sy=Double(decoded.pixelsHigh)/240
             let limit=language=="en" ? 136:110
-            for y in Int(28*sy)..<Int(49*sy) { for x in Int(60*sx)..<Int(Double(limit)*sx) {
-                guard let pixel=decoded.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
-                      let expected=black.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
-                      pixel.redComponent==expected.redComponent,pixel.greenComponent==expected.greenComponent,
-                      pixel.blueComponent==expected.blueComponent,pixel.alphaComponent==expected.alphaComponent else {
-                    throw DeviceAdminError.invalidResponse
+            // Verify the entire empty badge, the mascot clearance and all
+            // eight blank rows separating the panels on the real mirror.
+            for (left,right,top,bottom) in [(60,limit,28,49),(20,220,166,172),(20,220,193,201)] {
+                for y in Int(Double(top)*sy)..<Int(Double(bottom)*sy) {
+                    for x in Int(Double(left)*sx)..<Int(Double(right)*sx) {
+                        guard let pixel=decoded.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
+                              let expected=black.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
+                              pixel.redComponent==expected.redComponent,pixel.greenComponent==expected.greenComponent,
+                              pixel.blueComponent==expected.blueComponent,pixel.alphaComponent==expected.alphaComponent else {
+                            throw DeviceAdminError.invalidResponse
+                        }
+                    }
                 }
-            } }
+            }
+            for y in [110,189,218] {
+                let x = Int(120*sx), row = Int(Double(y)*sy)
+                guard let pixel = decoded.colorAt(x:x,y:row)?.usingColorSpace(.sRGB),
+                      let background = black.colorAt(x:x,y:row)?.usingColorSpace(.sRGB),
+                      pixel != background else { throw DeviceAdminError.invalidResponse }
+            }
         } }
         print("DEVICE_LANGUAGE_NATIVE_UI_OK isolated; outer language preserves device selection; one write; zero controls; native mirror renders")
     }

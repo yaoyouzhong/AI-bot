@@ -53,7 +53,12 @@ internal static class SettingsLayoutSelfTest
             for(int i=0;i<tabControl.TabCount;i++){tabControl.SelectedIndex=i;Capture(tab5Form,directory,"tab5-tab-"+i);}
             tab5Form.Size=tab5Form.MinimumSize;
             for(int i=0;i<tabControl.TabCount;i++){tabControl.SelectedIndex=i;Capture(tab5Form,directory,"tab5-narrow-tab-"+i);}
-            if(tabControl.TabCount!=4||tabControl.TabPages.Cast<TabPage>().Any(t=>t.Text=="语音"))throw new Exception("Duplicate voice settings entry");
+            if(tabControl.TabCount!=3||tabControl.TabPages.Cast<TabPage>().Any(t=>t.Text=="语音"||t.Text==UiText.Get("tab5.connection.upgrade")))throw new Exception("Duplicate connection entry");
+            tab5Form.SelectTools(true);
+            if(tabControl.TabCount!=1||tabControl.SelectedTab?.Text!=UiText.Get("tab5.connection.upgrade"))throw new Exception("Upgrade route");
+            Capture(tab5Form,directory,"tab5-narrow-upgrade");
+            tab5Form.SelectTools(false);
+            if(tabControl.TabCount!=3||!savedWifi.Visible)throw new Exception("Connection route not restored");
             Tab5Service.ValidateWifiLabel("synthetic-ssid","单位访客网");Tab5Service.ValidateWifiLabel("synthetic-ssid","");
             foreach(string invalid in new[]{new string('x',49),"bad\nlabel"}) {
                 bool rejected=false;try{Tab5Service.ValidateWifiLabel("synthetic-ssid",invalid);}catch(ArgumentException){rejected=true;}

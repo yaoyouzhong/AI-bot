@@ -105,7 +105,13 @@ internal sealed class UiLanguageToolsValidation : IDisposable
     internal void Capture(string prefix) {
         for(int index=0;index<_forms.Length;index++)Capture(_forms[index],Path.Combine(_directory,$"{prefix}-tools-{index}-{_forms[index].GetType().Name}.png"));
         var tabs=(TabControl)_connection.Controls.Find("connection-tabs",true).Single();int selected=tabs.SelectedIndex;
-        for(int i=1;i<tabs.TabPages.Count;i++){tabs.SelectedIndex=i;Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-{i}.png"));}tabs.SelectedIndex=selected;
+        tabs.SelectedIndex=1;Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-1.png"));
+        _connection.SelectTools(true);
+        Require(tabs.TabCount==1&&tabs.SelectedTab?.Text==UiText.Get("tab5.connection.upgrade"),"Firmware tool not localized");
+        Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-2.png"));
+        _connection.SelectTools(false);
+        tabs.SelectedIndex=2;Capture(_connection,Path.Combine(_directory,$"{prefix}-tools-connection-tab-3.png"));
+        tabs.SelectedIndex=selected;
     }
     private static void Capture(Form form,string path){form.PerformLayout();Application.DoEvents();using var image=new Bitmap(form.Width,form.Height);form.DrawToBitmap(image,new Rectangle(Point.Empty,form.Size));image.Save(path,ImageFormat.Png);}
     internal void Complete(){Check();foreach(var form in _forms)form.Close();Console.WriteLine("DESKTOP_UI_TOOLS_OK add notes connection first_install flash approval microphone mirror preview actual_windows stable_drafts_choices_content_pixels zero_actions_no_reread raw_stage_benchmark_compatibility");}

@@ -395,7 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         tab5Window?.busy == true || tab5Window?.toolsBusy == true || tab5?.configurationBusy == true || updatesWindow?.galleryBusy == true
     }
 
-    @objc private func openFlasher() { flashWindow().open() }
+    @objc private func openFlasher() { flashWindow().open(backupOnly:false) }
 
     private func flashWindow() -> MacFirmwareFlashWindow {
         if flasher == nil {
@@ -564,6 +564,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         case .petGallery: openGallery()
         case .deviceInfo: showDeviceInfo()
         case .flash: openFlasher()
+        case .espBackup: flashWindow().open(backupOnly:true)
         case .reprovisionLAN: reprovisionLan()
         case .pairingToken: setPairingToken()
         case .copyAddress: copyAddress()
