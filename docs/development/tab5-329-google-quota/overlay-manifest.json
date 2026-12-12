@@ -8,13 +8,13 @@
   },
   "overlay": {
     "path": "google-quota.patch",
-    "sha256": "011557cdd69c7cdce92f445a89b3b7da7460623110c7da3d6d25f4fa8dc0f3d9",
+    "sha256": "266ca3fb762446c2692708ccce9152e0be140d2790c2efbb6e308829ff1d0573",
     "applyWorkingDirectory": "archive/source",
     "files": [
       {
         "path": "firmware/main/ui.c",
         "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
-        "afterSha256": "5444213065125f09791271ec4c830f395483e4fef143d6cb8321cbfe3602ac44"
+        "afterSha256": "774c771ce44b7afeaabe2da1f9f334856da0365201a939bc7577a786e8e53c49"
       },
       {
         "path": "firmware/main/ui_dashboard.h",
@@ -59,7 +59,7 @@
       {
         "path": "firmware/main/ui_gemini_session.h",
         "beforeSha256": null,
-        "afterSha256": "c4a94b246154cc2f644d21538325efe68c87b53ad95301294ce95e9ebd5a2306"
+        "afterSha256": "7427b28e870b5db099423746964065332af27cc69229484a70e8612b50414135"
       },
       {
         "path": "tests/ui-preview/gemini_session_test.h",
@@ -124,7 +124,7 @@
       {
         "path": "firmware/main/gemini_reviewed_share.h",
         "beforeSha256": null,
-        "afterSha256": "6175ea85f13bcb3c73790b5bc39346e9ed7c14ef5fc45c85750ea078ab8456f3"
+        "afterSha256": "5e14158a5f700978e56c3c1b8001a051fe205ea46f151c6a6882bff721b88cd0"
       },
       {
         "path": "firmware/main/rpc_link.c",
@@ -134,17 +134,17 @@
       {
         "path": "tests/ui-preview/gemini_review_remote_preview.h",
         "beforeSha256": null,
-        "afterSha256": "f9682b4f703282c7419849b37d0a5e88274336b08a259ca308a0b513ce590fad"
+        "afterSha256": "1f0619a53c35e0880244d56deee518d0985a5735fd6254148d4e066dc14a47cd"
       },
       {
         "path": "tests/ui-preview/gemini_reviewed_ui_test.h",
         "beforeSha256": null,
-        "afterSha256": "252db68d12b4f74859cec7c467b04e8c6f0f80ea2344ca5bfdf75999bcce9fbc"
+        "afterSha256": "83fc21fec5d17d5856bb2a61d248fd4d1f1b7d705b4c577e726751e7589a95cb"
       },
       {
         "path": "tests/ui-preview/gemini_review_v2_core_test.c",
         "beforeSha256": null,
-        "afterSha256": "34655f63f7a2a02d827bbfb7406ee2b186edcf24c565732455aed044492a6e3d"
+        "afterSha256": "a90985ea1edd44a80771af8d8fe4c751de5df1ebfe6ccafcabe7c07394cb8b3e"
       },
       {
         "path": "firmware/main/build_revision.h",
@@ -174,7 +174,7 @@
     "phase1SourceReceiptSha256": "313155eeac4415738a73f58748a48d950a0ec6c92089cd02403c89f1e6c1ce81",
     "revisionDeltaSha256": "b6ec4415d44e19f0b5e566e9a121e43bf7c383b516f78fb6137f541d94bd3614",
     "revisionSourceSha256": "c7388b6bf3ccaf061f640628110e9698dc5393f8e5c3f3a97dde60e476fb5af8",
-    "revisionSourceNote": "330-R6 private candidate. Only the embedded revision changed from the approved project-read source.",
+    "revisionSourceNote": "R6 is the previous embedded identity. This unversioned source adds on-demand catalog/select and is not a firmware candidate.",
     "priorR3OverlaySha256": "59c65cbc33cab8789136d5dc192ef3d0495b72480bd397107f259b63a7371ab5",
     "homeDisplayCumulativePatchSha256": "8afc8a6f134ba1448cae93540ada07edb36571d48cec58d4af262f1084f1d1ac",
     "homeDisplayReceiptSha256": "085ae3663b7c396f46f49076642858df839431943416b0fc0c1f29402c665e73",

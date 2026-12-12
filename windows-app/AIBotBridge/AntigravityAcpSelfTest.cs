@@ -114,6 +114,14 @@ internal static class AntigravityAcpSelfTest
             Chunk("agent_message_chunk","a2","api "),Chunk("agent_message_chunk","a2","key example"),
             Chunk("user_message_chunk","u2","A local path /Synthetic/private")
         };
+        using(var input=new StringReader(ListInitialize+"\n"+Loaded+"\n"))
+        using(var output=new StringWriter())
+        {
+            var revoked=await AntigravityAcp.LoadBatchAsync(input,output,DirectoryFixture,[choice],CancellationToken.None,()=>false);
+            Check(revoked.State==AntigravitySessionState.Unavailable&&revoked.Replays.Count==0&&
+                output.ToString().Split('\n',StringSplitOptions.RemoveEmptyEntries).Length==1,
+                "revocation after initialize prevents any session/load");
+        }
         var loaded=await Replay([ListInitialize,..notifications,Loaded]);
         Check(loaded.Replay.State==AntigravitySessionState.Connected&&loaded.Replay.Title=="A selected conversation"&&
             loaded.Replay.Messages.SequenceEqual([new("user","Hello world"),new("assistant","A calm reply")])&&loaded.Replay.Partial,"matching chunks; no tool/thought/credential/path text");

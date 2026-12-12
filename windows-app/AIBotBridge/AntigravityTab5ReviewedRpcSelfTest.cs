@@ -92,12 +92,14 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             return (doc.RootElement.GetProperty("status").GetInt32(), doc.RootElement.GetProperty("body").Clone(), delivery);
         }
 
-        // Device intent alone never selects a project, starts ACP or publishes data.
-        Check(Rpc(Request("request")).Status==403&&service.TakeAntigravityReadRequest() is null,"request without Wi-Fi");
+        // The two previous device operations cannot trigger prefetch or an approval window.
+        Check(Rpc(Request("request")).Status==400&&Rpc(Request("browse")).Status==400&&
+            service.TakeAntigravityReadRequest() is null,"old operations fail closed");
+        Check(Rpc(Request("catalog")).Status==403&&service.TakeAntigravityReadRequest() is null,"request without Wi-Fi");
         ObserveLink();
-        Check(Rpc(Request("request"),"USB").Status==403&&Rpc(Request("request"),"BLE").Status==403&&
-            Rpc(Request("request"),guard:false).Status==403,"request only on authenticated direct Wi-Fi");
-        Check(Rpc(Request("browse"),"USB").Status==403&&Rpc(Request("browse")).Status==202,"paired Wi-Fi browse only");
+        Check(Rpc(Request("catalog"),"USB").Status==403&&Rpc(Request("catalog"),"BLE").Status==403&&
+            Rpc(Request("catalog"),guard:false).Status==403,"request only on authenticated direct Wi-Fi");
+        Check(Rpc(Request("catalog"),"USB").Status==403&&Rpc(Request("catalog")).Status==202,"paired Wi-Fi browse only");
         var automatic=service.TakeAntigravityReadRequest()!;
         Check(service.PublishPairedGemini(automatic,"Gemini",[]),"empty paired catalog without desktop confirmation");
         service.RefreshPublication();ObserveLink();wall+=1000;
@@ -106,22 +108,86 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         service.StopAntigravityShare(automatic);service.EndAntigravityReadRequest(automatic);
         Check(emptyCatalog.Delivery?.Invoke()==false,"closed catalog cannot be delivered");
         requestClock+=10000;service.RefreshPublication();ObserveLink();
-        Check(Rpc(Request("browse")).Status==202,"automatic re-entry");
+        Check(Rpc(Request("catalog")).Status==202,"automatic re-entry");
         automatic=service.TakeAntigravityReadRequest()!;
-        Check(service.PublishPairedGemini(automatic,"Fixture",approved),"paired device can read without a window");
+        const string directory="C:/Fixture";
+        AntigravitySessionChoice[] items=[new("alpha","/C:/Fixture","First"),new("beta","/c/Fixture","Second")];
+        Check(service.PublishPairedGemini(automatic,"Fixture",items),"publish only local catalog metadata");
         service.RefreshPublication();ObserveLink();wall+=1000;
-        var direct=Rpc(Request("project-list"));var selected=direct.Body.GetProperty("sessions")[0];
-        Check(Rpc(History(direct.Body.GetProperty("share").GetString()!,selected.GetProperty("id").GetString()!,
-            selected.GetProperty("snapshot").GetString()!)).Status==200,"direct paired history");
-        Check(Rpc(Request("browse")).Status==202&&direct.Delivery?.Invoke()==false,"next page revokes prior snapshot immediately");
+        var direct=Rpc(Request("project-list"));var directRows=direct.Body.GetProperty("sessions");
+        string pageShare=direct.Body.GetProperty("share").GetString()!;
+        string RowId(JsonElement row)=>row.GetProperty("id").GetString()!;
+        string RowToken(JsonElement row)=>row.GetProperty("snapshot").GetString()!;
+        Dictionary<string,object?> SelectRow(JsonElement row)
+        {
+            var query=Lease(pageShare,RowId(row),RowToken(row));query["op"]="select";return query;
+        }
+        int loads=0;
+        bool LoadSelected(AntigravitySessionChoice[] scoped)=>service.LoadGeminiSelectionAsync(automatic,
+            service.PendingGeminiSelection(automatic)!,directory,items,
+            ()=>Task.FromResult(new AntigravitySessionList(AntigravitySessionState.Connected,scoped)),
+            (choice,current)=>{
+                Check(current(),"current before actual load");
+                loads++;
+                var source=choice.Id=="alpha"?preview:secondPreview;
+                return Task.FromResult<AntigravitySessionReplay?>(new AntigravitySessionReplay(
+                    AntigravitySessionState.Connected,choice.Title,source.Messages,source.Filtered,source.Truncated));
+            }).GetAwaiter().GetResult();
+        Check(directRows.GetArrayLength()==2&&directRows.EnumerateArray().All(row=>row.EnumerateObject().Count()==3&&
+            !row.TryGetProperty("messageCount",out _))&&service.PendingGeminiSelection(automatic) is null&&
+            Rpc(History(pageShare,RowId(directRows[0]),RowToken(directRows[0]))).Status==403,
+            "unknown counts, no selected load or history before tap");
+        var wrongRow=SelectRow(directRows[0]);wrongRow["snapshot"]=RowToken(directRows[1]);
+        var wrongPage=SelectRow(directRows[0]);wrongPage["share"]=new string('0',32);
+        var staleClick=SelectRow(directRows[0]);staleClick["issuedAt"]=wall-7000;
+        Check(Rpc(wrongRow).Status==403&&Rpc(wrongPage).Status==403&&Rpc(staleClick).Status==409&&
+            Rpc(SelectRow(directRows[0]),"USB").Status==403&&service.PendingGeminiSelection(automatic) is null,
+            "stale, foreign, unpaired transport and mixed aliases rejected before load");
+        Check(Rpc(SelectRow(directRows[0])).Status==202&&direct.Delivery?.Invoke()==false&&
+            Rpc(Request("project-list")).Status==403&&Rpc(SelectRow(directRows[0])).Status==403,"single pending selection");
+        Check(!LoadSelected([new("alpha","C:/Other",null)])&&!LoadSelected([items[1]])&&loads==0,
+            "workspace and session must still match before load");
+        Check(LoadSelected(items)&&loads==1,"only clicked session loaded");
+        wall+=1000;
+        var loaded=Rpc(Request("project-list"));var loadedRows=loaded.Body.GetProperty("sessions");
+        Check(loaded.Body.GetProperty("share").GetString()==pageShare&&RowId(loadedRows[0])==RowId(directRows[0])&&
+            RowToken(loadedRows[0])!=RowToken(directRows[0])&&loadedRows[0].GetProperty("turnCount").GetInt32()==2&&
+            loadedRows[1].EnumerateObject().Count()==3&&Rpc(SelectRow(directRows[1])).Status==403,"stable page, fresh generation");
+        var firstHistory=Rpc(History(pageShare,RowId(loadedRows[0]),RowToken(loadedRows[0])));
+        Check(firstHistory.Body.GetProperty("entries")[1].GetProperty("text").GetString()=="Reviewed synthetic answer"&&
+            Rpc(SelectRow(loadedRows[1])).Status==202&&firstHistory.Delivery?.Invoke()==false&&
+            Rpc(History(pageShare,RowId(loadedRows[0]),RowToken(loadedRows[0]))).Status==403,"switch revokes first history");
+        Check(LoadSelected(items)&&loads==2,"second click loads only second");
+        wall+=1000;
+        var switchedPage=Rpc(Request("project-list"));var nextRows=switchedPage.Body.GetProperty("sessions");
+        var nextHistory=Rpc(History(pageShare,RowId(nextRows[1]),RowToken(nextRows[1])));
+        Check(nextRows[0].EnumerateObject().Count()==3&&nextHistory.Body.GetProperty("entries")[0].GetProperty("text").GetString()=="Second session text"&&
+            Rpc(Lease(pageShare,RowId(loadedRows[0]),RowToken(loadedRows[0]))).Status==403,"second result bound to second click only");
+        Check(Rpc(SelectRow(nextRows[0])).Status==202&&nextHistory.Delivery?.Invoke()==false,"switch clears queued result");
+        Check(service.LoadGeminiSelectionAsync(automatic,service.PendingGeminiSelection(automatic)!,directory,items,
+            ()=>Task.FromResult(new AntigravitySessionList(AntigravitySessionState.Connected,items)),
+            (_,_)=>Task.FromResult<AntigravitySessionReplay?>(new AntigravitySessionReplay(
+                AntigravitySessionState.Connected,null,[]))).GetAwaiter().GetResult(),"real empty session");
+        wall+=1000;
+        var emptyPage=Rpc(Request("project-list"));var emptyRow=emptyPage.Body.GetProperty("sessions")[0];
+        Check(emptyRow.GetProperty("turnCount").GetInt32()==0&&!emptyRow.GetProperty("filtered").GetBoolean()&&
+            !emptyRow.GetProperty("truncated").GetBoolean()&&
+            Rpc(History(pageShare,RowId(emptyRow),RowToken(emptyRow))).Status==403,"genuine zero has no fake content or omission");
+        Check(Rpc(SelectRow(emptyPage.Body.GetProperty("sessions")[1])).Status==202,"pending before page switch");
+        var deferred=new TaskCompletionSource<AntigravitySessionList>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pendingLoad=service.LoadGeminiSelectionAsync(automatic,service.PendingGeminiSelection(automatic)!,directory,items,
+            ()=>deferred.Task,(_,_)=>throw new InvalidOperationException("stale load attempted"));
+        Check(Rpc(Request("catalog")).Status==202&&emptyPage.Delivery?.Invoke()==false,"next page revokes prior snapshot immediately");
+        deferred.SetResult(new(AntigravitySessionState.Connected,items));
+        Check(!pendingLoad.GetAwaiter().GetResult(),"late metadata cannot load a session on the next page");
         service.StopAntigravityShare(automatic);service.EndAntigravityReadRequest(automatic);
         service.EndAntigravityReadRequest(service.TakeAntigravityReadRequest()!);
         requestClock+=10000;service.RefreshPublication();ObserveLink();
-        var extraRequest=Request("request");extraRequest["path"]=@"C:\Synthetic\Project";
+        var extraRequest=Request("catalog");extraRequest["path"]=@"C:\Synthetic\Project";
         Check(Rpc(extraRequest).Status==400,"remote project selection rejected");
-        var staleRequest=Request("request");staleRequest["issuedAt"]=wall-7000;
+        var staleRequest=Request("catalog");staleRequest["issuedAt"]=wall-7000;
         Check(Rpc(staleRequest).Status==409,"expired device intent rejected");
-        var sealedIntent=Seal(Request("request"));
+        var sealedIntent=Seal(Request("catalog"));
         var intentResponse=service.RpcAsync(pair.DeviceId,sealedIntent.Nonce,sealedIntent.Proof,sealedIntent.Packet,CancellationToken.None,
             transport:"Wi-Fi",reviewedDelivery:_=>{}).GetAwaiter().GetResult();
         using(var intentJson=JsonDocument.Parse(Tab5Protocol.Decrypt(key,sealedIntent.Nonce,intentResponse.Packet!)))
@@ -136,7 +202,7 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             Check(replayJson.RootElement.GetProperty("status").GetInt32()==409,"replayed device intent rejected");
         var ticket=service.TakeAntigravityReadRequest();
         Check(ticket is not null&&service.AntigravityReadRequestCurrent(ticket)&&service.TakeAntigravityReadRequest() is null&&
-            Rpc(Request("request")).Status==202&&service.TakeAntigravityReadRequest() is null,"one pending window; duplicate deduplication");
+            Rpc(Request("catalog")).Status==202&&service.TakeAntigravityReadRequest() is null,"one pending window; duplicate deduplication");
         Check(Rpc(Request("project-list")).Status==403&&Rpc(Request("list")).Status==403,"pending does not authorize either list");
         Check(service.ShareAntigravityRequestedStatus(owner,AntigravitySessionState.Connected,true,ticket!),"request-bound status consent");
         service.RefreshPublication();ObserveLink();
@@ -157,9 +223,9 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             firstList.Status==200&&firstList.Body.EnumerateObject().Count()==3&&firstList.Body.GetProperty("share").GetString()==firstGrant,
             "new project-list while legacy catalog shape remains intact");
         Check(Rpc(History(firstGrant,firstAlias,firstSnapshot)).Status==200&&Rpc(Lease(firstGrant)).Status==200,"project retains existing history and lease");
-        Check(Rpc(Request("request")).Status==403&&firstProject.Delivery?.Invoke()==true,"short rate limit does not revoke existing consent");
+        Check(Rpc(Request("catalog")).Status==403&&firstProject.Delivery?.Invoke()==true,"short rate limit does not revoke existing consent");
         requestClock+=10000;
-        Check(Rpc(Request("request")).Status==202&&!service.AntigravityReadRequestCurrent(ticket!)&&firstProject.Delivery?.Invoke()==false&&
+        Check(Rpc(Request("catalog")).Status==202&&!service.AntigravityReadRequestCurrent(ticket!)&&firstProject.Delivery?.Invoke()==false&&
             firstList.Delivery?.Invoke()==false&&Rpc(Request("list")).Status==403&&Rpc(Request("project-list")).Status==403&&
             Rpc(History(firstGrant,firstAlias,firstSnapshot)).Status==403&&Rpc(Lease(firstGrant)).Status==403,"replacement revokes old project and all content");
         Check(!service.ShareAntigravityHistory(owner,approved,projectRecipient,"Old project",ticket),"old window approval cannot restore consent");
@@ -178,23 +244,23 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Rpc(Request("project-list")).Status==403&&secondProject.Delivery?.Invoke()==false,"closing form revokes shared project");
         service.StopAntigravityShare(owner);
         requestClock+=10000;
-        Check(Rpc(Request("request")).Status==202,"queued request");
+        Check(Rpc(Request("catalog")).Status==202,"queued request");
         requestClock+=120000;
         Check(service.TakeAntigravityReadRequest() is null&&Rpc(Request("project-list")).Status==403,"pending queue expires");
-        Check(Rpc(Request("request")).Status==202,"new request after expiry");
+        Check(Rpc(Request("catalog")).Status==202,"new request after expiry");
         var takenTicket=service.TakeAntigravityReadRequest()!;
         requestClock+=120000;GrantStatus();
         Check(!service.AntigravityReadRequestCurrent(takenTicket)&&
             !service.ShareAntigravityHistory(owner,approved,service.CaptureAntigravityPreviewRecipient(owner)!,"Timed out",takenTicket),
             "open unapproved window expires and cannot grant late");
         service.StopAntigravityShare(owner);
-        Check(Rpc(Request("request")).Status==202,"new request after open window expires");
+        Check(Rpc(Request("catalog")).Status==202,"new request after open window expires");
         var disabledTicket=service.TakeAntigravityReadRequest()!;
         service.ActivitySourceEnabled=false;service.ActivitySourceEnabled=true;
         Check(!service.AntigravityReadRequestCurrent(disabledTicket)&&service.TakeAntigravityReadRequest() is null,"disable/re-enable revokes pending ticket");
         service.Publish(snapshot);ObserveLink();
         requestClock+=10000;
-        Check(Rpc(Request("request")).Status==202,"request after disable");
+        Check(Rpc(Request("catalog")).Status==202,"request after disable");
         var wifiTicket=service.TakeAntigravityReadRequest()!;
         Check(service.ShareAntigravityRequestedStatus(owner,AntigravitySessionState.Connected,true,wifiTicket),"Wi-Fi gap status consent");
         service.RefreshPublication();ObserveLink();
@@ -213,7 +279,7 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             !service.ShareAntigravityPreview(owner,preview,wifiRecipient),"unobserved reconnect cannot revive window, grant or modal token");
         service.StopAntigravityShare(owner);
         requestClock+=10000;
-        Check(Rpc(Request("request")).Status==202,"request after Wi-Fi recovery");
+        Check(Rpc(Request("catalog")).Status==202,"request after Wi-Fi recovery");
         var lanTicket=service.TakeAntigravityReadRequest()!;
         service.SetBinding(null);service.SetBinding(new LanPairing(IPAddress.Parse("192.0.2.10"),8765,"fixture"));
         // StopAntigravityShare above invalidated the connected status frame.
@@ -223,7 +289,7 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(ReadLink() is null&&service.CurrentFrame is null,"revoked status publication refused after LAN replacement");
         Check(!service.AntigravityReadRequestCurrent(lanTicket)&&service.TakeAntigravityReadRequest() is null,"LAN generation replacement");
         requestClock+=10000;
-        Check(Rpc(Request("request")).Status==403&&service.TakeAntigravityReadRequest() is null,
+        Check(Rpc(Request("catalog")).Status==403&&service.TakeAntigravityReadRequest() is null,
             "rejected status frame cannot establish a new authorization request");
         service.RefreshPublication();
         using(var refreshed=JsonDocument.Parse(service.CurrentFrame!))
@@ -231,13 +297,13 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
                 "fresh publication omits revoked connection status");
         ObserveLink();
         Check(Rpc(Request("project-list")).Status==403,"fresh authenticated link is not project consent");
-        Check(Rpc(Request("request")).Status==202,"request after LAN replacement");
+        Check(Rpc(Request("catalog")).Status==202,"request after LAN replacement");
         var pairTicket=service.TakeAntigravityReadRequest()!;
         store.Pair(pair.DeviceId,@"USB\REQUEST-REPLACEMENT");
         ObserveLink();
         Check(!service.AntigravityReadRequestCurrent(pairTicket)&&service.TakeAntigravityReadRequest() is null,"pair object replacement");
         requestClock+=10000;
-        Check(Rpc(Request("request")).Status==202,"request after pairing");
+        Check(Rpc(Request("catalog")).Status==202,"request after pairing");
         var registryTicket=service.TakeAntigravityReadRequest()!;
         service.RevokeAntigravityShare();
         Check(!service.AntigravityReadRequestCurrent(registryTicket)&&service.TakeAntigravityReadRequest() is null,"registration revocation epoch");
@@ -373,6 +439,6 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Begin(), "new grant before listener loss");
         service.SetBinding(null);
         Check(Rpc(Request("list")).Status == 403 && !service.ObserveAntigravityPreview(owner,true), "listener loss");
-        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated Wi-Fi request/project-list/list/history only; pending dedup/replacement/stale/replay/wrong device/alias/transport/revoke; no public status");
+        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated Wi-Fi catalog/project-list/select/list/history/lease only; pending dedup/replacement/stale/replay/wrong device/alias/transport/revoke; no public status");
     }
 }

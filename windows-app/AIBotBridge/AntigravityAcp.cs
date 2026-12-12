@@ -373,7 +373,7 @@ internal static class AntigravityAcp
         var batch=await LoadBatchAsync(input,output,directory,[choice],token).ConfigureAwait(false);
         return batch.State==AntigravitySessionState.Connected?batch.Replays[0]:new(batch.State,null,[]);
     }
-    internal static async Task<AntigravitySessionBatch> LoadBatchAsync(TextReader input,TextWriter output,string directory,IReadOnlyList<AntigravitySessionChoice> choices,CancellationToken token)
+    internal static async Task<AntigravitySessionBatch> LoadBatchAsync(TextReader input,TextWriter output,string directory,IReadOnlyList<AntigravitySessionChoice> choices,CancellationToken token,Func<bool>? current=null)
     {
         try {
             if(choices.Count is <1 or >AntigravityPreviewText.MaxSelectedSessions||
@@ -385,6 +385,7 @@ internal static class AntigravityAcp
             var replays=new List<AntigravitySessionReplay>();
             for(int i=0;i<choices.Count;i++){
                 var choice=choices[i];int requestId=i+1;
+                if(current is not null&&!current())return new(AntigravitySessionState.Unavailable,[]);
                 await SendAsync(output,LoadRequest(choice.Directory,choice.Id,requestId),token).ConfigureAwait(false);
                 var collector=new ReplayCollector(choice.Id);
                 var reply=await ReplyAsync(input,requestId,token,collector.Notification).ConfigureAwait(false);
@@ -488,7 +489,9 @@ internal sealed class AntigravityAcpConnection : IDisposable
     internal Task OpenAsync(string executable,string directory)=>OpenCoreAsync(executable,directory,null);
     internal Task OpenSelectedAsync(string executable,string directory,AntigravitySessionChoice choice)=>OpenCoreAsync(executable,directory,[choice]);
     internal Task OpenSelectedAsync(string executable,string directory,IReadOnlyList<AntigravitySessionChoice> choices)=>OpenCoreAsync(executable,directory,choices.ToArray());
-    private async Task OpenCoreAsync(string executable,string directory,IReadOnlyList<AntigravitySessionChoice>? choices)
+    internal Task OpenVerifiedAsync(string executable,string directory,AntigravitySessionChoice choice,Func<bool> current)=>
+        OpenCoreAsync(executable,directory,[choice],current);
+    private async Task OpenCoreAsync(string executable,string directory,IReadOnlyList<AntigravitySessionChoice>? choices,Func<bool>? current=null)
     {
         if (state != AntigravitySessionState.Idle || disposed) return;
         if (!ValidExecutable(executable)) { state = AntigravitySessionState.MissingExecutable; return; }
@@ -509,7 +512,7 @@ internal sealed class AntigravityAcpConnection : IDisposable
             IReadOnlyList<AntigravitySessionReplay>? selected=null;
             AntigravitySessionState result;
             if(choices is null)result=await AntigravityAcp.ConnectAsync(child.StandardOutput,child.StandardInput,directory,deadline.Token).ConfigureAwait(false);
-            else {var batch=await AntigravityAcp.LoadBatchAsync(child.StandardOutput,child.StandardInput,directory,choices,deadline.Token).ConfigureAwait(false);result=batch.State;selected=batch.Replays;}
+            else {var batch=await AntigravityAcp.LoadBatchAsync(child.StandardOutput,child.StandardInput,directory,choices,deadline.Token,current).ConfigureAwait(false);result=batch.State;selected=batch.Replays;}
             if (disposed) return;
             replays=result==AntigravitySessionState.Connected?selected:null;
             state = result;

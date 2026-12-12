@@ -14,6 +14,8 @@ internal sealed partial class Tab5Service
     private sealed record ReadRequest(Tab5Pairing Pair,string Registration,long LanGeneration,long Revocation,long Created,int Page)
     {
         internal long LastRead=Created;
+        internal bool Lazy;
+        internal AntigravityTab5ReviewedShare.Selection? Selection;
     }
     private long _reviewedRequestRevocation;
     private ReadRequest? _readRequest;
@@ -74,7 +76,7 @@ internal sealed partial class Tab5Service
             request.LanGeneration==_reviewedLanGeneration&&request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&ReadRegistrationLocked(request.Pair)==request.Registration&&
             request.Revocation==Interlocked.Read(ref _reviewedRequestRevocation)&&now>=request.Created&&(_readRequestGranted||now-request.Created<RequestQueueMilliseconds);
     }
-    private bool QueueReadRequest(Tab5Pairing pair,bool browse)
+    private bool QueueReadRequest(Tab5Pairing pair)
     {
         lock(_reviewedLanGate){
             long revocation=Interlocked.Read(ref _reviewedRequestRevocation);
@@ -85,7 +87,7 @@ internal sealed partial class Tab5Service
             }
             long now=ReviewedRequestClock();
             // Completed pages can advance immediately. Coalesce pending reads above.
-            if(now<0||!(browse&&_readRequestGranted)&&ReferenceEquals(_lastReadPair,pair)&&_lastReadRequest>=0&&
+            if(now<0||!(_readRequest?.Lazy==true&&_readRequestGranted)&&ReferenceEquals(_lastReadPair,pair)&&_lastReadRequest>=0&&
                 (now<_lastReadRequest||now-_lastReadRequest<RequestThrottleMilliseconds))return false;
             int page=_readRequestGranted&&_readRequest is {} prior?prior.Page+1:0;
             _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();
@@ -199,7 +201,7 @@ internal sealed partial class Tab5Service
 
     internal void StopAntigravityPreview(object owner) => _reviewedAntigravity.Revoke(owner);
 
-    private bool ReviewedDeliveryCurrent(Tab5Pairing pair, string share)
+    private bool ReviewedDeliveryCurrent(Tab5Pairing pair, string share,long revision)
     {
         lock (_reviewedLanGate)
         {
@@ -207,13 +209,14 @@ internal sealed partial class Tab5Service
                 _reviewedAntigravity.RevokeAll();ClearReadRequestLocked();return false;
             }
             var binding = ReviewedBindingLocked(pair);
-            return _reviewedAntigravity.IsCurrent(binding?.Pair, binding?.Key, share, PublicationClock());
+            return _reviewedAntigravity.IsCurrent(binding?.Pair, binding?.Key, share, PublicationClock()) && revision==_reviewedAntigravity.Revision;
         }
     }
 
     private (int Status, byte[]? Packet) ReadReviewedAntigravity(JsonElement root, Tab5Pairing pair, byte[] key,
         string nonce, string transport, Action<Func<bool>>? deliveryGuard, CancellationToken token)
     {
+        long revision=_reviewedAntigravity.Revision;
         // USB/BLE mailbox responses can outlive a revoked lease while queued.
         // No fallback to those transports, public projections or legacy RPCs.
         if (transport != "Wi-Fi" || deliveryGuard is null)
@@ -221,9 +224,9 @@ internal sealed partial class Tab5Service
 
         string op = Text(root, "op");
         bool detailLease = op == "lease" && (root.TryGetProperty("id", out _) || root.TryGetProperty("snapshot", out _));
-        string[] allowed = op is "list" or "project-list" or "request" or "browse" ? ["kind", "v", "op", "session", "issuedAt"] :
+        string[] allowed = op is "list" or "project-list" or "catalog" ? ["kind", "v", "op", "session", "issuedAt"] :
             op == "history" ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot", "turn", "page"] :
-            op == "lease" && detailLease ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot"] :
+            op == "select" || detailLease ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot"] :
             op == "lease" ? ["kind", "v", "op", "session", "issuedAt", "share"] : [];
         var fields = root.EnumerateObject().Select(item => item.Name).ToArray();
         if (allowed.Length == 0 || fields.Length != allowed.Length ||
@@ -237,9 +240,9 @@ internal sealed partial class Tab5Service
         if (!root.GetProperty("issuedAt").TryGetInt64(out long issued) || issued < now - 6000 || issued > now + 2000)
             return Reply(409, new { error = "review_request_expired" });
 
-        if(op is "request" or "browse"){
+        if(op=="catalog"){
             token.ThrowIfCancellationRequested();
-            return QueueReadRequest(pair,op=="browse")?Reply(202,new{v=2,pending=true}):Reply(403,new{error="review_unavailable"});
+            return QueueReadRequest(pair)?Reply(202,new{v=2,pending=true}):Reply(403,new{error="review_unavailable"});
         }
 
         ReviewedBinding? binding;
@@ -249,17 +252,37 @@ internal sealed partial class Tab5Service
         {
             var catalog = _reviewedAntigravity.ReadCatalog(binding?.Pair, binding?.Key, tick, issued);
             if (catalog is null || op=="project-list" && catalog.Project is null) return Reply(403, new { error = "review_unavailable" });
-            return op=="project-list"
-                ?Reply(200,new {v=2,share=catalog.Share,project=catalog.Project,sessions=catalog.Sessions},catalog.Share)
-                :Reply(200, new { v = 2, share = catalog.Share, sessions = catalog.Sessions }, catalog.Share);
+            if(op=="project-list")
+            {
+                var rows=_reviewedAntigravity.ProjectRows(catalog);
+                if(rows is null)return Reply(403,new{error="review_unavailable"});
+                return Reply(200,new {v=2,share=catalog.Share,project=catalog.Project,sessions=rows},catalog.Share);
+            }
+            lock(_reviewedLanGate)if(_reviewedGrantRequest?.Lazy==true)return Reply(400,new{error="invalid_review_read"});
+            return Reply(200, new { v = 2, share = catalog.Share, sessions = catalog.Sessions }, catalog.Share);
         }
 
         static bool Alias(string value) => value.Length == 32 && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
         string share = Text(root, "share");
-        string? id = op == "history" || detailLease ? Text(root, "id") : null;
-        string? snapshot = op == "history" || detailLease ? Text(root, "snapshot") : null;
+        string? id = op is "history" or "select" || detailLease ? Text(root, "id") : null;
+        string? snapshot = op is "history" or "select" || detailLease ? Text(root, "snapshot") : null;
         if (!Alias(share) || id is not null && !Alias(id) || snapshot is not null && !Alias(snapshot))
             return Reply(400, new { error = "invalid_review_read" });
+
+        if(op=="select")
+        {
+            token.ThrowIfCancellationRequested();
+            lock(_reviewedLanGate)
+            {
+                if(_reviewedGrantRequest is not {Lazy:true} request || !RequestCurrentLocked(request,true) ||
+                   ReviewedBindingLocked(pair,request) is not {} current || binding!=current ||
+                   _reviewedAntigravity.Select(request,pair,current.Key,share,id!,snapshot!,PublicationClock(),issued) is not {} selection)
+                    return Reply(403,new{error="review_unavailable"});
+                request.Selection=selection;
+                Interlocked.Exchange(ref request.LastRead,ReviewedRequestClock());
+            }
+            return Reply(202,new{v=2,pending=true});
+        }
 
         if (op == "lease")
         {
@@ -282,7 +305,7 @@ internal sealed partial class Tab5Service
         (int Status, byte[]? Packet) Reply(int code, object body, string? grant = null)
         {
             token.ThrowIfCancellationRequested();
-            if (grant is not null && !ReviewedDeliveryCurrent(pair, grant)) return (401, null);
+            if (grant is not null && !ReviewedDeliveryCurrent(pair, grant,revision)) return (401, null);
             if(grant is not null)lock(_reviewedLanGate)
                 if(_reviewedGrantRequest is {} current)Interlocked.Exchange(ref current.LastRead,ReviewedRequestClock());
             var bytes = JsonSerializer.SerializeToUtf8Bytes(new { status = code, body }, JsonDefaults.Options);
@@ -291,10 +314,10 @@ internal sealed partial class Tab5Service
             var encrypted = Tab5Protocol.Encrypt(key, nonce, bytes, Tab5Protocol.MaximumFrame);
             if (grant is not null)
             {
-                if (!ReviewedDeliveryCurrent(pair, grant)) return (401, null);
+                if (!ReviewedDeliveryCurrent(pair, grant,revision)) return (401, null);
                 // The direct HTTP writer checks this again just before its one
                 // bounded socket write. No response or content is cached.
-                deliveryGuard!(() => !token.IsCancellationRequested && ReviewedDeliveryCurrent(pair, grant));
+                deliveryGuard!(() => !token.IsCancellationRequested && ReviewedDeliveryCurrent(pair, grant,revision));
             }
             return (200, encrypted);
         }

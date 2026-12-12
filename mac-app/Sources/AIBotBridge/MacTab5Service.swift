@@ -79,8 +79,10 @@ final class MacTab5Service {
     private final class AntigravityReadRequest {
         let binding: AntigravityRequestBinding
         let createdAt:TimeInterval
+        let page:Int
+        var lastRead:TimeInterval
         var authorized=false // only changed while service lock held
-        init(_ binding:AntigravityRequestBinding,now:TimeInterval) {self.binding=binding;self.createdAt=now}
+        init(_ binding:AntigravityRequestBinding,now:TimeInterval,page:Int) {self.binding=binding;self.createdAt=now;self.page=page;self.lastRead=now}
     }
     private var pendingAntigravityRead: AntigravityReadRequest?
     private var lastAntigravityRequest: TimeInterval = -.infinity
@@ -254,7 +256,7 @@ final class MacTab5Service {
     private func antigravityRequestCurrentLocked(_ token:AnyObject) -> Bool {
         guard let request=token as? AntigravityReadRequest,pendingAntigravityRead === request else{return false}
         let age=wifiClock()-request.createdAt
-        if antigravityRequestBindingLocked(request.binding.pair) != request.binding || !age.isFinite || age<0 || (!request.authorized && age>=120) {
+        if antigravityRequestBindingLocked(request.binding.pair) != request.binding || !age.isFinite || age<0 || (!request.authorized && age>=120) || (antigravityCLI != nil && request.authorized && wifiClock()-request.lastRead>=30) {
             pendingAntigravityRead=nil
             revokeAntigravityStatus()
             return false
@@ -274,8 +276,9 @@ final class MacTab5Service {
         guard antigravityCLI != nil || onAntigravityReadRequest != nil,let binding=antigravityRequestBindingLocked(pair) else{return nil}
         if let existing=pendingAntigravityRead,antigravityRequestCurrentLocked(existing),existing.binding==binding,!existing.authorized {return (existing,false)}
         let now=wifiClock()
-        guard now.isFinite,now>=0,now-lastAntigravityRequest>=5 else{return nil}
-        let request=AntigravityReadRequest(binding,now:now)
+        let previous = antigravityCLI == nil ? nil : pendingAntigravityRead
+        guard now.isFinite,now>=0,previous != nil || now-lastAntigravityRequest>=5 else{return nil}
+        let request=AntigravityReadRequest(binding,now:now,page:(previous?.page ?? -1)+1)
         revokeAntigravityStatus() // no old share may survive a newly accepted request
         lastAntigravityRequest=now;pendingAntigravityRead=request
         return (request,true)
@@ -332,9 +335,72 @@ final class MacTab5Service {
 
     func revokeAntigravityPreview(owner: AnyObject) { reviewedAntigravity.revoke(owner:owner) }
 
-    private func reviewedDeliveryCurrent(pair: MacTab5Pairing, share: String) -> Bool {
+    // Browser and ACP callbacks live on the main queue; the encrypted RPC
+    // can run concurrently. Publish only immutable rows under the same pair,
+    // connection, registration and Wi-Fi generation as the originating tap.
+    private func observeCatalog(_ request:AntigravityReadRequest,_ browser:MacAntigravityBrowser) {
+        guard antigravityBrowser === browser,antigravityReadRequestCurrent(request),!browser.stopped else {
+            browser.cancel();finishAntigravityReadRequest(request);return
+        }
+        if let rows=browser.catalog() {
+            lock.lock();let ready=request.authorized;lock.unlock()
+            if ready {
+                guard updateAntigravityStatus(.connected,connection:request,request:request),
+                      updateAntigravityPreview(owner:request,connected:true,request:request) else {
+                    browser.cancel();finishAntigravityReadRequest(request);return
+                }
+            } else {
+                let page=MacAntigravityBrowser.page(rows,index:request.page)
+                guard enableAntigravityStatus(.connected,connection:request,request:request) else {
+                    browser.cancel();finishAntigravityReadRequest(request);return
+                }
+                lock.lock()
+                let now=wifiClock(),wall=reviewedWallClock()
+                if antigravityRequestCurrentLocked(request),let binding=reviewedBindingLocked(connection:request),
+                   reviewedAntigravity.beginCatalog(owner:request,binding:binding,rows:page,now:now,notBefore:wall) {
+                    request.authorized=true;request.lastRead=now
+                }
+                let success=request.authorized
+                lock.unlock()
+                guard success else{browser.cancel();finishAntigravityReadRequest(request);return}
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.25){[weak self,weak browser] in
+            if let self,let browser { self.observeCatalog(request,browser) }
+        }
+    }
+
+    private func selectCatalogRow(pair:MacTab5Pairing,share:String,id:String,snapshot:String,issued:Int64)->UUID? {
+        lock.lock();defer{lock.unlock()}
+        guard antigravityCLI != nil,let request=pendingAntigravityRead,antigravityRequestCurrentLocked(request),
+              let binding=reviewedBindingLocked(pair,connection:request),
+              let (project,epoch)=reviewedAntigravity.select(owner:request,binding:binding,share:share,id:id,
+                                                            snapshot:snapshot,now:wifiClock(),issued:issued) else{return nil}
+        request.lastRead=wifiClock()
+        let allowed:()->Bool={ [weak self] in
+            guard let self else{return false}
+            return self.reviewedDeliveryCurrent(pair:pair,share:share,epoch:epoch)
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self,allowed(),let browser=self.antigravityBrowser else{return}
+            let started=browser.select(project:project,id:id,permitted:allowed) { [weak self] preview in
+                guard let self,allowed() else{return}
+                guard let preview,self.reviewedAntigravity.complete(owner:request,binding:binding,selection:epoch,
+                                                                     preview:preview,now:self.wifiClock()) else {
+                    self.finishAntigravityReadRequest(request);return
+                }
+            }
+            if !started && allowed(){self.finishAntigravityReadRequest(request)}
+        }
+        return epoch
+    }
+
+    private func reviewedDeliveryCurrent(pair: MacTab5Pairing, share: String,epoch:UUID) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        return reviewedAntigravity.isCurrent(binding:reviewedBindingLocked(pair),share:share,now:wifiClock())
+        if antigravityCLI != nil {
+            guard let request=pendingAntigravityRead,antigravityRequestCurrentLocked(request) else{return false}
+        }
+        return reviewedAntigravity.isCurrent(binding:reviewedBindingLocked(pair),share:share,now:wifiClock(),delivery:epoch)
     }
 
     // These private reviewed RPCs have only scalar fields with literal ASCII
@@ -385,14 +451,18 @@ final class MacTab5Service {
     private func readReviewedAntigravity(_ root: [String:Any], pair: MacTab5Pairing, nonce: String,
                                          transport: String, reviewedDelivery: MacTab5ReviewedDelivery?) -> (Int,Data) {
         typealias Store = MacAntigravityReviewedShare<ReviewedAntigravityBinding>
+        let epoch=reviewedAntigravity.deliveryEpoch()
         func reply(_ status: Int, _ body: [String:Any], grant: String? = nil) -> (Int,Data) {
-            if let grant, !reviewedDeliveryCurrent(pair:pair,share:grant) { return (401,Data()) }
+            if let grant, !reviewedDeliveryCurrent(pair:pair,share:grant,epoch:epoch) { return (401,Data()) }
             guard let clear = try? MacTab5Protocol.json(["status":status,"body":body]),
                   clear.count <= Store.maximumResponseBytes,
                   let packet = try? MacTab5Protocol.encrypt(clear,key:pair.key,challenge:nonce) else { return (401,Data()) }
             if let grant {
-                guard reviewedDeliveryCurrent(pair:pair,share:grant) else { return (401,Data()) }
-                reviewedDelivery? { [weak self] in self?.reviewedDeliveryCurrent(pair:pair,share:grant) == true }
+                guard reviewedDeliveryCurrent(pair:pair,share:grant,epoch:epoch) else { return (401,Data()) }
+                lock.lock()
+                if let request=pendingAntigravityRead,reviewedAntigravity.deliveryEpoch()==epoch { request.lastRead=wifiClock() }
+                lock.unlock()
+                reviewedDelivery? { [weak self] in self?.reviewedDeliveryCurrent(pair:pair,share:grant,epoch:epoch) == true }
             }
             return (200,packet)
         }
@@ -401,9 +471,10 @@ final class MacTab5Service {
         guard transport == "Wi-Fi", reviewedDelivery != nil else { return reply(403,["error":"review_wifi_required"]) }
         let op = root["op"] as? String
         let detailLease = op == "lease" && (root.keys.contains("id") || root.keys.contains("snapshot"))
-        let allowed: Set<String> = ["list","project-list","request"].contains(op ?? "") ? ["kind","v","op","session","issuedAt"]
+        let startOp=antigravityCLI == nil ? "request":"catalog"
+        let allowed: Set<String> = ["list","project-list",startOp].contains(op ?? "") ? ["kind","v","op","session","issuedAt"]
             : op == "history" ? ["kind","v","op","session","issuedAt","share","id","snapshot","turn","page"]
-            : op == "lease" && detailLease ? ["kind","v","op","session","issuedAt","share","id","snapshot"]
+            : (detailLease || op == "select") ? ["kind","v","op","session","issuedAt","share","id","snapshot"]
             : op == "lease" ? ["kind","v","op","session","issuedAt","share"] : []
         guard !allowed.isEmpty, Set(root.keys) == allowed,
               MacTab5Protocol.integer(root["v"]) == Int64(Store.protocolVersion) else {
@@ -413,7 +484,7 @@ final class MacTab5Service {
         guard let issued = MacTab5Protocol.integer(root["issuedAt"]), issued >= now-6000, issued <= now+2000 else {
             return reply(409,["error":"review_request_expired"])
         }
-        if op == "request" {
+        if op == startOp {
             guard let (request,isNew) = reserveAntigravityReadRequest(pair) else {return reply(403,["error":"review_unavailable"])}
             guard antigravityReadRequestCurrent(request) else{return reply(403,["error":"review_unavailable"])}
             let response=reply(202,["v":2,"pending":true])
@@ -429,6 +500,7 @@ final class MacTab5Service {
                     }
                     self.antigravityBrowser=browser
                     browser.start()
+                    self.observeCatalog(request,browser)
                 } else {
                     self.onAntigravityReadRequest?(request)
                 }
@@ -442,7 +514,8 @@ final class MacTab5Service {
             }
             var body:[String:Any]=["v":2,"share":catalog.share,
                 "sessions":catalog.sessions.map { entry -> [String:Any] in
-                    ["id":entry.id,"snapshot":entry.snapshot,"title":entry.title,"messageCount":entry.messageCount,
+                    if !entry.countsKnown {return ["id":entry.id,"snapshot":entry.snapshot,"title":entry.title]}
+                    return ["id":entry.id,"snapshot":entry.snapshot,"title":entry.title,"messageCount":entry.messageCount,
                      "turnCount":entry.turnCount,"pageCount":entry.pageCount,"filtered":entry.filtered,"truncated":entry.truncated]
                 }]
             if op=="project-list" {
@@ -458,6 +531,12 @@ final class MacTab5Service {
         }
         guard let share = alias(root["share"]) else { return reply(400,["error":"invalid_review_read"]) }
         let id = alias(root["id"]), snapshot = alias(root["snapshot"])
+        if op == "select" {
+            guard let id,let snapshot else{return reply(400,["error":"invalid_review_read"])}
+            guard let selection=selectCatalogRow(pair:pair,share:share,id:id,snapshot:snapshot,issued:issued) else{return reply(403,["error":"review_unavailable"])}
+            reviewedDelivery? { [weak self] in self?.reviewedDeliveryCurrent(pair:pair,share:share,epoch:selection)==true }
+            return reply(202,["v":2,"pending":true])
+        }
         if op == "lease" {
             if detailLease && (id == nil || snapshot == nil) { return reply(400,["error":"invalid_review_read"]) }
             // Only opaque tokens; this check cannot refresh local consent,

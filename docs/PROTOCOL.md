@@ -2047,10 +2047,17 @@ capability and identity, send once, and read back after success or uncertainty. 
 status headers support Wi-Fi observation. English resource catalogs omit only legacy weather kinds
 4, 7 and 8 (28536 bytes); Chinese/unknown restores the full catalog with existing CRC deduplication.
 No control, pairing, authorization, content, resource ID or desktop language preference changes.
-## 已配对 TAB5 直接查看 Gemini CLI 会话
 
-Windows 与 TAB5 开发候选从 b357d08597e1cee8297dad4f91dfe111732c03e1 分出，在此组合下取代旧版逐项目审批流程。已配对且启用会话活动的设备可通过认证直连 Wi-Fi 读取本机官方 ACP 提供的普通会话文本。关闭会话活动、断连或换配对会撤销读取权限。USB、BLE、ESP8266 和公开状态没有历史读取入口。
+## TAB5 按需查看 Gemini CLI 会话（Windows / macOS）
 
-进入页面后，如果已有连接则读取 project-list，否则发送 v2 的 browse。字段仅有 kind、v、op、session、issuedAt。响应仍为 202 和 {"v":2,"pending":true}。电脑根据 session/list 返回的本地目录分组，每次加载一个项目内至多四条会话。下一页再次发送 browse，按目录和页循环，撤销上一页快照。等待期间只在连接可用时查询 project-list，未就绪时至少间隔 1.2 秒，沿用 120 秒总期限。旧桥接拒绝 browse 时提示升级，不降级为弹窗。R6 的 request 在新版 Windows 上也使用后台读取，旧页面仍需手动点击和刷新。
+本节取代旧的逐项目审核和整页预载流程。沿用加密的 `antigravity-read` v2 认证、时效和防重放检查，仅允许已配对、启用会话活动且有新鲜直连 Wi-Fi 心跳的设备。USB、BLE、小屏和公开状态不承载历史。无需桌面弹窗。每次打开 Gemini 页从新目录请求开始。
 
-history、lease、加密和防重放检查不变。目录和会话 ID 均由本机 CLI 提供，设备只拿到项目短名、会话标题和临时别名。没有会话时返回空数组。仅允许读取，不接受远端路径、命令、模型调用或写入。
+1. `catalog` 仅含 `kind,v,op,session,issuedAt`。成功为 202 和 `{"v":2,"pending":true}`。电脑通过官方 ACP `session/list` 获取有界元数据，按有效本地工作目录分组，每页至多四项。下一页再次发 `catalog`，旧页失效。没有本地 CLI 记录时返回空数组。
+2. 连接就绪后以同样五个字段发送 `project-list`。响应为 `{v,share,project:{id,title},sessions:[{id,snapshot,title}]}`。初始列表不读正文，计数未知时省略所有计数及过滤标记。标识为 32 位小写十六进制临时别名，设备不能提交本机路径或 ACP 会话 ID。
+3. 点击行或「查看回复」才允许对未知条目发送 `select`，在五个公共字段外仅带 `share,id,snapshot`。share 绑定当前项目和页，id 与 snapshot 必须来自此页同一行。返回严格 202 后轮询 `project-list`，加载中可返回 403。自动轮询间隔至少 1.2 秒，等待上限 120 秒，无自动重发选择。电脑按原目录重新核实会话 ID，只对选定项调用 `session/load`。没有发送、工具批准、命令或私有 App/IDE 读取。
+4. 选择时旧详情和排队响应失效，所有行轮换 snapshot。完成后 share、项目和行 id 保持不变，仅选中行增加 `messageCount,turnCount,pageCount,filtered,truncated`。真实空结果三个计数为 0。设备核对项目、页、行和新快照后，有内容才从最后一轮的第 0 页开始按既有 `history` 和 `lease` 读取，仍支持上一轮、下一轮和长文本分页。
+5. 换页、停用、解绑、重配对、失联或代次失效会阻断旧数据。离开设备页面清空本地显示并停止续租。旧版 `request`、`browse` 在新生产桥接中不启动读取。旧桥接不支持 `catalog` 时设备显示升级提示，不退回预读路径。完整交互需要匹配的桥接和 TAB5 固件。
+
+### 只读交互验收
+
+沿用 1280×720 对话页、现有列表、48 像素按钮、字体、颜色和全屏阅读器。未知计数时允许点击，不显示零。确认真空会话后保留无可读文本提示。Windows 与 Mac 原生分别验证配对、轮换、拒绝过期请求及两条不同内容的会话。TAB5 使用双语 `TAB5_GEMINI_REVIEW_ONLY` 离屏触控测试核对无预读、读者切换、断连清空和旧端升级提示。实机和真实账号另验。

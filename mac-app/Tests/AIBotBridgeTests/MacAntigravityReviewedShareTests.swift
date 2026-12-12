@@ -7,6 +7,33 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         .init(title: title, messages: [.init(role: role, text: text)])
     }
 
+    func testLazyCatalogPagesAndEmptySelection() throws {
+        let owner=NSObject(),store=MacAntigravityReviewedShare<String>()
+        let rows=(0..<6).map { i in
+            MacAntigravityBrowser.Row(projectID:i==2 ? "b":"a",projectTitle:"Workspace",id:"row-\(i)",title:"Chat")
+        }
+        let first=MacAntigravityBrowser.page(rows,index:0)
+        XCTAssertEqual(first.map(\.id),["row-0","row-1","row-3","row-4"])
+        XCTAssertEqual(MacAntigravityBrowser.page(rows,index:1).map(\.id),["row-5"])
+        XCTAssertEqual(MacAntigravityBrowser.page(rows,index:2).map(\.id),["row-2"])
+        XCTAssertEqual(MacAntigravityBrowser.page(rows,index:3).map(\.id),first.map(\.id))
+        XCTAssertTrue(store.beginCatalog(owner:owner,binding:"active",rows:first,now:1,notBefore:100))
+        let page=try XCTUnwrap(store.readCatalog(binding:"active",now:1))
+        let row=try XCTUnwrap(page.sessions.first)
+        XCTAssertFalse(row.countsKnown)
+        XCTAssertNil(store.select(owner:owner,binding:"active",share:page.share,id:row.id,snapshot:row.snapshot,now:1,issued:99))
+        let (_,selection)=try XCTUnwrap(store.select(owner:owner,binding:"active",share:page.share,id:row.id,snapshot:row.snapshot,now:1,issued:100))
+        XCTAssertNil(store.readCatalog(binding:"active",now:1))
+        XCTAssertTrue(store.complete(owner:owner,binding:"active",selection:selection,preview:.init(title:"Chat",messages:[]),now:1))
+        let empty=try XCTUnwrap(store.readCatalog(binding:"active",now:1)?.sessions.first)
+        XCTAssertTrue(empty.countsKnown)
+        XCTAssertEqual(empty.messageCount,0)
+        XCTAssertFalse(empty.filtered || empty.truncated)
+        XCTAssertNil(store.readHistory(binding:"active",share:page.share,id:empty.id,snapshot:empty.snapshot,turn:0,page:0,now:1))
+        XCTAssertNil(store.readCatalog(binding:"rebound",now:1))
+        XCTAssertFalse(store.complete(owner:owner,binding:"active",selection:selection,preview:preview("Chat","late"),now:1))
+    }
+
     func testReviewedShareBoundsAndConsent() throws {
         typealias Store = MacAntigravityReviewedShare<String>
         let quote = String(repeating:"\"",count:16*1024)
@@ -188,8 +215,19 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             IFS= read -r line || exit 4
             method=$(printf '%s' "$line" | /usr/bin/plutil -extract method raw -o - -)
             echo "$method" >> trace
-            [ "$method" = session/list ] || exit 5
-            printf '{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"fixture","cwd":"%s","title":"Demo"}]}}\n' "$PWD"
+            case "$method" in
+              session/list)
+                printf '{"jsonrpc":"2.0","id":1,"result":{"sessions":[{"sessionId":"first","cwd":"%s","title":"Demo"},{"sessionId":"second","cwd":"%s","title":"Other"}]}}\n' "$PWD" "$PWD"
+                ;;
+              session/load)
+                sid=$(printf '%s' "$line" | /usr/bin/plutil -extract params.sessionId raw -o - -)
+                case "$sid" in first|second) ;; *) exit 6;; esac
+                echo "$sid" >> trace
+                printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"%s","update":{"sessionUpdate":"user_message_chunk","messageId":"u","content":{"type":"text","text":"Question %s"}}}}\n' "$sid" "$sid"
+                printf '{"jsonrpc":"2.0","id":1,"result":{}}\n'
+                ;;
+              *) exit 5;;
+            esac
             IFS= read -r line && echo unexpected >> trace
             """#
             XCTAssertTrue(FileManager.default.createFile(atPath:cli.path,contents:Data(script.utf8),attributes:[.posixPermissions:0o700]))
@@ -264,14 +302,13 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             var root=request("lease");root["share"]=share
             if let id{root["id"]=id};if let revision{root["snapshot"]=revision};return root
         }
-        // Explicit request only queues a local chooser; no connected status,
-        // provider/catalog load or grant is created by the authenticated tap.
-        XCTAssertEqual(try rpc(request("request")).status,403) // no fresh Wi-Fi
+        let startOp=direct ? "catalog":"request"
+        XCTAssertEqual(try rpc(request(startOp)).status,403) // no fresh Wi-Fi
         try observeLink()
-        XCTAssertEqual(try rpc(request("request"),transport:"USB").status,403)
-        XCTAssertEqual(try rpc(request("request"),transport:"BLE").status,403)
-        XCTAssertEqual(try rpc(request("request"),guarded:false).status,403)
-        var extraRequest=request("request");extraRequest["cwd"]="/Synthetic/Forbidden"
+        XCTAssertEqual(try rpc(request(startOp),transport:"USB").status,403)
+        XCTAssertEqual(try rpc(request(startOp),transport:"BLE").status,403)
+        XCTAssertEqual(try rpc(request(startOp),guarded:false).status,403)
+        var extraRequest=request(startOp);extraRequest["cwd"]="/Synthetic/Forbidden"
         XCTAssertEqual(try rpc(extraRequest).status,400)
         let duplicateBytes=Data(("{\"kind\":\"antigravity-read\",\"v\":2,\"op\":\"send\",\"op\":\"request\",\"session\":\""+service.session+"\",\"issuedAt\":\(state.wall())}").utf8)
         let duplicateNonce=MacTab5Protocol.identifier()
@@ -280,14 +317,14 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         let duplicateRejected=service.rpc(device:device,nonce:duplicateNonce,proof:duplicateProof,packet:duplicatePacket,
             transport:"Wi-Fi",reviewedDelivery:{_ in XCTFail("duplicate fields delivered")})
         XCTAssertTrue([400,401].contains(duplicateRejected.0)) // OS JSON parser may reject before strict wire validation
-        var expiredRequest=request("request");expiredRequest["issuedAt"]=state.wall()-7000
+        var expiredRequest=request(startOp);expiredRequest["issuedAt"]=state.wall()-7000
         XCTAssertEqual(try rpc(expiredRequest).status,409)
         if direct {
             state.setRegistration(nil)
-            XCTAssertEqual(try rpc(request("request")).status,403)
+            XCTAssertEqual(try rpc(request(startOp)).status,403)
             XCTAssertNil(service.antigravityBrowser)
             state.setRegistration(2)
-            let tap=try rpc(request("request"))
+            let tap=try rpc(request(startOp))
             XCTAssertEqual(tap.status,202)
             let deadline=Date().addingTimeInterval(5)
             while service.antigravityBrowser?.catalog()==nil && Date()<deadline {
@@ -298,12 +335,61 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             XCTAssertEqual(row.title,"Demo")
             XCTAssertTrue(requested.isEmpty)
             XCTAssertEqual(try rpc(request("send")).status,400)
+            XCTAssertEqual(try rpc(request("request")).status,400)
+            XCTAssertEqual(try rpc(request("browse")).status,400)
+            func catalog() throws -> [[String:Any]] {
+                let until=Date().addingTimeInterval(5)
+                repeat {
+                    let result=try rpc(request("project-list"))
+                    if result.status==200 {return try XCTUnwrap(result.body["sessions"] as? [[String:Any]])}
+                    XCTAssertEqual(result.status,403)
+                    RunLoop.current.run(until:Date().addingTimeInterval(0.02))
+                } while Date()<until
+                throw MacTab5Error.unavailable
+            }
+            let rows=try catalog()
+            XCTAssertEqual(rows.count,2)
+            for item in rows { XCTAssertEqual(Set(item.keys),Set(["id","snapshot","title"])) }
+            let firstPage=try rpc(request("project-list"))
+            let share=try XCTUnwrap(firstPage.body["share"] as? String)
+            let trace=directory.appendingPathComponent("trace")
+            XCTAssertEqual(try String(contentsOf:trace,encoding:.utf8),"session/list\n")
+            let firstID=try XCTUnwrap(rows[0]["id"] as? String)
+            let firstSnapshot=try XCTUnwrap(rows[0]["snapshot"] as? String)
+            func select(_ id:String,_ snapshot:String)->[String:Any]{
+                var payload=lease(share,id,snapshot);payload["op"]="select";return payload
+            }
+            XCTAssertEqual(try rpc(select(firstID,MacTab5Protocol.identifier())).status,403)
+            XCTAssertEqual(try rpc(select(firstID,firstSnapshot),transport:"USB").status,403)
+            XCTAssertEqual(try rpc(select(firstID,firstSnapshot)).status,202)
+            XCTAssertFalse(firstPage.delivery?() ?? true)
+            XCTAssertEqual(try rpc(select(firstID,firstSnapshot)).status,403)
+            let loaded=try catalog()
+            XCTAssertEqual(loaded[0]["turnCount"] as? Int,1)
+            XCTAssertNil(loaded[1]["turnCount"])
+            let revision=try XCTUnwrap(loaded[0]["snapshot"] as? String)
+            XCTAssertNotEqual(firstSnapshot,revision)
+            let answer=try rpc(history(share,firstID,revision))
+            XCTAssertEqual((answer.body["entries"] as? [[String:Any]])?.first?["text"] as? String,"Question first")
+            let secondID=try XCTUnwrap(loaded[1]["id"] as? String)
+            let secondSnapshot=try XCTUnwrap(loaded[1]["snapshot"] as? String)
+            XCTAssertNotEqual(secondSnapshot,rows[1]["snapshot"] as? String)
+            XCTAssertEqual(try rpc(select(secondID,secondSnapshot)).status,202)
+            XCTAssertFalse(answer.delivery?() ?? true)
+            XCTAssertEqual(try rpc(history(share,firstID,revision)).status,403)
+            let switched=try catalog()
+            XCTAssertNil(switched[0]["turnCount"])
+            let secondRevision=try XCTUnwrap(switched[1]["snapshot"] as? String)
+            let other=try rpc(history(share,secondID,secondRevision))
+            XCTAssertEqual((other.body["entries"] as? [[String:Any]])?.first?["text"] as? String,"Question second")
+            XCTAssertEqual(try String(contentsOf:trace,encoding:.utf8),"session/list\nsession/list\nsession/load\nfirst\nsession/list\nsession/load\nsecond\n")
             state.setRegistration(nil)
             XCTAssertFalse(tap.delivery?() ?? true)
+            XCTAssertFalse(other.delivery?() ?? true)
             XCTAssertNil(browser.catalog())
             state.setRegistration(3)
             XCTAssertFalse(browser.select(project:row.projectID,id:row.id))
-            XCTAssertEqual(try String(contentsOf:directory.appendingPathComponent("trace"),encoding:.utf8),"session/list\n")
+            XCTAssertEqual(try rpc(history(share,secondID,secondRevision)).status,403)
             return
         }
         let firstRequestReady=expectation(description:"one local chooser")
