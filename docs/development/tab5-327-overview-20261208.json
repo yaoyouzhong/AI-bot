@@ -3,26 +3,27 @@
   "sourceCommit": "1d143d372e5f9eff54e93000fa1469350aafbbc1",
   "archiveSha256": "e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3",
   "unchangedArchiveFiles": 1135,
-  "fixtureOnlyChange": "Before home-full-layout capture, tick production companion and assert visible WORKING. Then capture its six native frames at animation offsets 0,120,240,360,480,600 ms and exit; no production UI/font/asset changes.",
+  "fixtureOnlyChange": "In the isolated home-full-layout preview, render the existing simulated battery and assert 76, 46 px fill and no charging indicator. Capture six visible WORKING companion frames at offsets 0,120,240,360,480,600 ms and exit.",
   "fixtureEnvironment": {
     "TAB5_FONT_PAGES_PREVIEW": "1",
     "TAB5_MONTHLY_TERM_COLOR_PREVIEW": "1",
-    "TAB5_VECTOR_FONT_RAW": "zlib-decompressed published tab5_ui_outline.zlib"
+    "TAB5_VECTOR_FONT_RAW": "zlib-decompressed published tab5_ui_outline.zlib",
+    "TAB5_HOMEPAGE_327_ONLY": "1"
   },
   "outputDimensions": [
     1280,
     720
   ],
-  "pngSha256": "3bb377121ab879ad6e49cb2d714f32614813dd1644b35a94ea070f885eeb421d",
-  "ppmSha256": "4ff80e003808750f1864eb6fb5f412d2aa4bf6afc1445ad8e56da8c74dc97d68",
+  "pngSha256": "0c707bff8b05d6179885799959240df47d240d8ad7fba12247bc0b49b0d2f323",
+  "ppmSha256": "4eddf52dbc4e0ea0eca5ca794043eae82db7b36df99f73c6da1e932e9a34526b",
   "ppmPngPixelsEqual": true,
   "nativeResult": "HOMEPAGE_327_WORKING_COMPANION_OK frames=6 cycle_ms=820",
   "hardwareTested": false,
   "changes": "Documentation, screenshot and provenance only; no product source, firmware, version or release changes.",
   "animation": {
     "path": "docs/assets/screens/tab5-overview-0327-working.gif",
-    "sha256": "ac97297ae8a87f9d64b2e6a4ac8a1e4fa2653e497280d83400ee359e0c43c520",
-    "bytes": 74766,
+    "sha256": "64c776cd1885335fd1587767644fff720fec2bd30dbc6a9dc0fcbae56f6a9a97",
+    "bytes": 75454,
     "frameDurationsMs": [
       120,
       120,
@@ -60,14 +61,27 @@
       ]
     ],
     "nativeFrameSha256": [
-      "4ff80e003808750f1864eb6fb5f412d2aa4bf6afc1445ad8e56da8c74dc97d68",
-      "d386a1f3c0f32b0766ad056dc254341b2cea21b082e9892cb34e0489e1eaf9c4",
-      "5abee4b3e38a02001c01b86f759d0cdbad670948db17fb9dc228cece936a3d55",
-      "7d6ef522cec6ac7859b5ff92fae7a5f9d90b17b38d42db05e829a7e78a3e492f",
-      "4ff80e003808750f1864eb6fb5f412d2aa4bf6afc1445ad8e56da8c74dc97d68",
-      "d386a1f3c0f32b0766ad056dc254341b2cea21b082e9892cb34e0489e1eaf9c4"
+      "4eddf52dbc4e0ea0eca5ca794043eae82db7b36df99f73c6da1e932e9a34526b",
+      "4ebf9ee238176a2ec0e239b6230be339a83afd0e3567444788daf4347b93c8f2",
+      "6ed0dc11066a4d9b3ab76a6ef692baa4e91468246dcbe033372e9127b0688bac",
+      "856f39aa0e05ee198696dc23a7d438ad6bd154dc6ca83dedc7693f45b03da112",
+      "4eddf52dbc4e0ea0eca5ca794043eae82db7b36df99f73c6da1e932e9a34526b",
+      "4ebf9ee238176a2ec0e239b6230be339a83afd0e3567444788daf4347b93c8f2"
     ],
     "encoding": "256-color fixed palette; no resizing, compositing or interpolated frames; timing matches production 820 ms cycle",
     "decodedGifMatchesEncodedPaletteFrames": true
+  },
+  "batteryPreview": {
+    "updated": "2026-12-13",
+    "baseline": "e5abfff8ef48c4a09052804a6d6aecd304b21744",
+    "fixtureSha256": "a311a2369c2a3083d5fac014db28fe0b5a18d8ae96444e1a44cdc72f0e9d1f35",
+    "originalNativeFrameHashesMatched": 6,
+    "changedBoundsXYXYExclusive": [
+      866,
+      19,
+      939,
+      53
+    ],
+    "changedPixelsOutsideBatteryPerFrame": 0
   }
 }
