@@ -11,8 +11,8 @@
 
 [看全部功能](#能做什么) · [给 Agent 的项目速查](docs/for-agents.md) · [English](README.en.md)
 
-<p><img src="docs/assets/screens/tab5-overview-0327-working.gif" width="760" alt="M5Stack TAB5 原生总览，显示工作中萌宠、任务进度、Codex 周额度、模型余额、时钟和天气"></p>
-<sub>TAB5 0.2.327-ui 原生界面，展示工作中的 Codex 萌宠动效，使用演示数据。<a href="docs/SCREENSHOTS.md">截图与动效来源</a></sub>
+<p><img src="docs/assets/screens/tab5-overview-0331-r5-gemini-demo.gif" width="760" alt="TAB5 331-R5 总览演示，展示工作中的萌宠、Codex 和 Gemini 额度及 DeepSeek 余额"></p>
+<sub>TAB5 331-R5 原生界面预览，使用演示数据。<a href="docs/assets/screens/tab5-overview-0331-r5-gemini-demo.png">静态首帧</a> · <a href="docs/SCREENSHOTS.md">预览来源</a></sub>
 
 ## 选择适合你的桌面屏幕
 
@@ -99,7 +99,7 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 <tr>
 <td align="center" valign="middle"><img src="docs/assets/screens/device-center.png" width="240" alt="Windows 设备中心：我的设备与设备设置入口"></td>
 <td align="center" valign="middle"><img src="docs/assets/screens/esp-gemini-preview.png" width="180" alt="ESP8266 小屏预览，Gemini 5H 和 Weekly 额度"></td>
-<td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0327-working.gif" width="260" alt="TAB5 327 总览：工作中萌宠、任务、额度、时钟与天气"></td>
+<td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0331-r5-gemini-demo.gif" width="260" alt="TAB5 331-R5 总览演示，展示工作中的萌宠、Codex 和 Gemini 额度及 DeepSeek 余额"></td>
 </tr>
 <tr><td align="center" nowrap="nowrap">配置账号、设备与更新</td><td align="center" nowrap="nowrap">展示状态、额度与日常信息</td><td align="center" nowrap="nowrap">触控操作，集中查看信息</td></tr>
 </tbody>
