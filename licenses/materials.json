@@ -285,7 +285,9 @@
     "docs/assets/screens/tab5-dialogue-0318-preview.png": "5f90022a697f7840a6cea772a8552f5a69d7d5973b9333a51fe25d175ba11c9c",
     "docs/development/tab5-318-source/AI-bot-tab5-0.2.318-ui-source.zip": "ddecd2141043e615f904a128ce75a16b2568b3000a7bb3624058b4e75b770895",
     "docs/development/tab5-318-r4-source/source-overlay.zip": "6d2e51c089358b52c256eea9548406d56ce8a7ec3d33ed2fa48497c06b9b1aeb",
-    "docs/assets/screens/tab5-overview-0327-working.gif": "64c776cd1885335fd1587767644fff720fec2bd30dbc6a9dc0fcbae56f6a9a97"
+    "docs/assets/screens/tab5-overview-0327-working.gif": "64c776cd1885335fd1587767644fff720fec2bd30dbc6a9dc0fcbae56f6a9a97",
+    "docs/assets/screens/tab5-overview-0331-r5-gemini-demo.gif": "54e75c11747c2d82db5924833bdcdc1cf82756541f46a47cb68f382a3b8e75b4",
+    "docs/assets/screens/tab5-overview-0331-r5-gemini-demo.png": "dadc23cadb076892a6a45a7a7a6bf82e274a9fa43ca44c3c98fd56b0e2f11af8"
   },
   "windowsPackageNotices": {
     "NAudio.Core/2.2.1": "naudio/license.txt",

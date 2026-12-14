@@ -11,8 +11,8 @@ Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your c
 
 [Project reference for agents](docs/for-agents.md) · [简体中文](README.md)
 
-<p><img src="docs/assets/screens/tab5-overview-0327-working.gif" width="760" alt="Native M5Stack Tab5 overview showing the working companion, task progress, Codex weekly quota, model balances, a clock and weather"></p>
-<sub>TAB5 0.2.327-ui native UI showing the working Codex companion animation, with demonstration data. <a href="docs/SCREENSHOTS.md">Screenshot and animation credits</a></sub>
+<p><img src="docs/assets/screens/tab5-overview-0331-r5-gemini-demo.gif" width="760" alt="TAB5 331-R5 demo with the working companion, Codex and Gemini quotas, and DeepSeek balance"></p>
+<sub>TAB5 331-R5 native preview with sample data. <a href="docs/assets/screens/tab5-overview-0331-r5-gemini-demo.png">Static first frame</a> · <a href="docs/SCREENSHOTS.md">Preview source</a></sub>
 
 ## Choose your desktop display
 
@@ -99,7 +99,7 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 <tr>
 <td align="center" valign="middle"><img src="docs/assets/screens/device-center.png" width="240" alt="Windows Device Center: My Devices and device settings"></td>
 <td align="center" valign="middle"><img src="docs/assets/screens/esp-gemini-preview.png" width="180" alt="Gemini 5H and Weekly allowances in the ESP8266 preview"></td>
-<td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0327-working.gif" width="260" alt="TAB5 327 overview: working companion, task, quotas, clock and weather"></td>
+<td align="center" valign="middle"><img src="docs/assets/screens/tab5-overview-0331-r5-gemini-demo.gif" width="260" alt="TAB5 331-R5 demo with the working companion, Codex and Gemini quotas, and DeepSeek balance"></td>
 </tr>
 <tr><td align="center" nowrap="nowrap">Accounts, devices and updates</td><td align="center" nowrap="nowrap">Status, quotas and daily info</td><td align="center" nowrap="nowrap">Touch controls and overview</td></tr>
 </tbody>

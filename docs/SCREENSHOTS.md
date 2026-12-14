@@ -1,4 +1,18 @@
 # 当前截图来源 / Screenshot provenance
+
+## 2026-12-14 · TAB5 331-R5 总览演示 / Overview demo
+
+中英文首页的[动图](assets/screens/tab5-overview-0331-r5-gemini-demo.gif)和[无损首帧](assets/screens/tab5-overview-0331-r5-gemini-demo.png)由 331-R5 原生 LVGL 离屏渲染，展示 Codex、Gemini 和 DeepSeek。项目、任务、额度、余额和地区均为演示数据。实机截图仅用于核对布局。此预览不代表固件发布。
+
+The [animation](assets/screens/tab5-overview-0331-r5-gemini-demo.gif) and [lossless first frame](assets/screens/tab5-overview-0331-r5-gemini-demo.png) show the native TAB5 331-R5 interface rendered offscreen with sample data. Device screenshots served only as layout references. This preview makes no change to the firmware release.
+
+仅调整离屏测试夹具。原生画面为 1280×720，萌宠工作动画六帧依次显示 120、120、120、120、120、220 毫秒，循环周期 820 毫秒。PNG 保留首帧原始像素，GIF 使用固定 256 色调色板。
+
+Only the preview fixture changed. The six native 1280×720 frames run for 120, 120, 120, 120, 120 and 220 ms. Only the working companion moves during the 820 ms loop. The PNG preserves the original first frame. The GIF uses a fixed 256-color palette.
+
+- 331-R5 源码清单 / Source inventory SHA-256 `7f37ad8282f88c790dd5e4ef9c4625a985421ee5de581c8272ce7e2e931e9c48`
+- [素材摘要 / Asset hashes](../licenses/materials.json)
+
 ## 2026-12-12 · ESP8266 Gemini 小屏预览 / Small display preview
 
 `esp-gemini-preview.png` 来自 Mac 桥接 0.6.48 的原生 AppKit 镜像，使用隔离演示数据。截图源提交为 `622cd1345a78e99b825031f97fabce810e846144`，正式版的 Mac 代码与该版本一致。480×480 原图展示 240×240 小屏布局，未拍摄实体设备。项目原创，SHA-256 见 `licenses/materials.json`。
@@ -13,9 +27,9 @@ The native isolated WinForms captures use synthetic settings from the exact froz
 
 ## 2026-12-08 · TAB5 0.2.327-ui 首页总览 / Homepage overview
 
-中英文首页首图、功能表和功能说明现使用 `tab5-overview-0327-working.gif`，取自正式 327-R2 原生 LVGL 连续帧。另保留 `tab5-overview-0324.png` 作为同画面静态图和兼容地址；文件名中的 0324 不再表示当前 PNG 的版本。原生 1280×720 画面清楚显示任务卡内工作中的 Codex 萌宠、查看对话按钮、周额度、余额、日历与天气，未重画、拼接、覆盖或缩放像素。PPM 转 PNG 后逐像素相等，摘要为 `0c707bff8b05d6179885799959240df47d240d8ad7fba12247bc0b49b0d2f323`。
+此前中英文首页首图、功能表和功能说明使用 `tab5-overview-0327-working.gif`，取自正式 327-R2 原生 LVGL 连续帧。另保留 `tab5-overview-0324.png` 作为同画面静态图和兼容地址；文件名中的 0324 不再表示当前 PNG 的版本。原生 1280×720 画面清楚显示任务卡内工作中的 Codex 萌宠、查看对话按钮、周额度、余额、日历与天气，未重画、拼接、覆盖或缩放像素。PPM 转 PNG 后逐像素相等，摘要为 `0c707bff8b05d6179885799959240df47d240d8ad7fba12247bc0b49b0d2f323`。
 
-The Chinese and English homepage hero, feature table and overview illustration now use `tab5-overview-0327-working.gif`, captured as consecutive native frames from published 327-R2. The updated static `tab5-overview-0324.png` remains available at its compatible URL; its legacy filename does not identify the current PNG version. The 1280×720 render shows the working Codex companion inside the task card, conversation action, quotas, balances, calendar and weather. PPM-to-PNG conversion preserves every pixel, without compositing, repainting or resizing.
+The Chinese and English homepage hero, feature table and overview illustration previously used `tab5-overview-0327-working.gif`, captured as consecutive native frames from published 327-R2. The updated static `tab5-overview-0324.png` remains available at its compatible URL; its legacy filename does not identify the current PNG version. The 1280×720 render shows the working Codex companion inside the task card, conversation action, quotas, balances, calendar and weather. PPM-to-PNG conversion preserves every pixel, without compositing, repainting or resizing.
 
 来源为[正式 327 完整源码](development/tab5-327-source/README.md)，冻结源码提交 `1d143d372e5f9eff54e93000fa1469350aafbbc1`，源码 ZIP SHA-256 为 `e4789e239e6a076ce67b21f194f9f9c1dc158d159835851c5d5e4df9e60695b3`。解包后除捕获夹具外的 1135 个文件逐字节相同；生产 UI、字体、萌宠素材均未改动。复用既有 Linux 原生预览依赖与 `tools/tab5-preview-macos` 单调时钟辅助接口，仅构建离屏预览程序，未构建或刷写固件。
 
