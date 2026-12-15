@@ -489,6 +489,7 @@
 "benchmark.failures" = "{0} 个样本失败，请查看详细数据。";
 "benchmark.gallery" = "图库写卡 · {0} · {1}/8 个样本";
 "benchmark.gallery_detail" = "图库 → TF 卡 · {0} · 完成 {1}/8 个样本";
+"benchmark.gallery_memory" = "TAB5 可用内存不足，请稍后重试（-4）。";
 "benchmark.gallery_overlap" = "耗时包含实际样本校验与落盘；接收与写卡有重叠，两项时间不能相加。原图库保留。";
 "benchmark.gallery_phases" = "接收阶段 {0} 秒 · 写卡 {1} 秒 · 写卡期间收到数据 {2} 次";
 "benchmark.gallery_rate" = "实际接收 {0} MiB · 总耗时 {1} 秒 · {2} KiB/s";
@@ -554,6 +555,11 @@
 "birthday.update" = "更新所选";
 "birthday.updated_pending" = "列表已更新，保存后同步。";
 "birthday.updated_pending_mac" = "列表已更新，点击保存并同步后生效。";
+"claude.elevation.countdown" = "AIBotBridge 将在 {0} 秒后请求授权";
+"claude.elevation.scope" = "仅限当前 Claude Code 管理员终端，退出 AI-bot 后失效。";
+"claude.elevation.send.next" = "选“是”立即发送本条消息，后续发送无需再确认。";
+"claude.elevation.title" = "授权 TAB5 语音输入和文字发送";
+"claude.elevation.voice.next" = "选“是”后再点「语音」，后续发送无需电脑确认。";
 "common.add" = "新增";
 "common.cancel" = "取消";
 "common.close" = "关闭";
@@ -1979,6 +1985,7 @@
 "tray.add_incomplete" = "添加设备未完成";
 "tray.bridge_failed" = "桥接操作未完成";
 "tray.changed" = "设备或版本已改变，请重新检查更新。";
+"tray.claude_terminal_integrity" = "未发送。Claude Code 所在终端权限较高。请使用普通权限终端，或在原窗口手动继续。";
 "tray.close_upgrade" = "请先关闭已有的小屏升级窗口，再准备此更新包。";
 "tray.connection" = "连接设置";
 "tray.connection_diagnostic" = "连接诊断";

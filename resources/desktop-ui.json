@@ -10049,6 +10049,34 @@
     "connection.esp_summary": {
       "zh-CN": "USB：{0}\n设备 IP：{1}\nLAN 端口：{2}",
       "en": "USB: {0}\nDevice IP: {1}\nLAN port: {2}"
+    },
+    "benchmark.gallery_memory": {
+      "zh-CN": "TAB5 可用内存不足，请稍后重试（-4）。",
+      "en": "Not enough free memory on TAB5. Try again later (-4)."
+    },
+    "claude.elevation.countdown": {
+      "zh-CN": "AIBotBridge 将在 {0} 秒后请求授权",
+      "en": "AIBotBridge will ask for access in {0} s"
+    },
+    "claude.elevation.scope": {
+      "zh-CN": "仅限当前 Claude Code 管理员终端，退出 AI-bot 后失效。",
+      "en": "This Claude Code admin terminal until AI-bot exits."
+    },
+    "claude.elevation.send.next": {
+      "zh-CN": "选“是”立即发送本条消息，后续发送无需再确认。",
+      "en": "Yes sends this now. No more prompts on this PC."
+    },
+    "claude.elevation.title": {
+      "zh-CN": "授权 TAB5 语音输入和文字发送",
+      "en": "Allow TAB5 voice and text"
+    },
+    "claude.elevation.voice.next": {
+      "zh-CN": "选“是”后再点「语音」，后续发送无需电脑确认。",
+      "en": "Tap Voice again after Yes. No more PC prompts."
+    },
+    "tray.claude_terminal_integrity": {
+      "zh-CN": "未发送。Claude Code 所在终端权限较高。请使用普通权限终端，或在原窗口手动继续。",
+      "en": "Message not sent. Claude Code is running in a higher-privilege terminal. Use a non-elevated terminal or continue in the original window."
     }
   }
 }

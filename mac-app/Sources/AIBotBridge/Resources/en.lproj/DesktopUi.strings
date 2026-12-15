@@ -489,6 +489,7 @@
 "benchmark.failures" = "{0} samples failed. See details.";
 "benchmark.gallery" = "Gallery card writes · {0} · {1}/8 samples";
 "benchmark.gallery_detail" = "Gallery → TF card · {0} · {1}/8 samples complete";
+"benchmark.gallery_memory" = "Not enough free memory on TAB5. Try again later (-4).";
 "benchmark.gallery_overlap" = "Timing includes sample verification and disk flushes. Receiving and card writes overlap; their times cannot be added. Existing galleries are retained.";
 "benchmark.gallery_phases" = "Receive phase {0} s · Card writes {1} s · {2} receives during card writes";
 "benchmark.gallery_rate" = "Received {0} MiB · Total {1} s · {2} KiB/s";
@@ -554,6 +555,11 @@
 "birthday.update" = "Update selected";
 "birthday.updated_pending" = "List updated. Save to sync.";
 "birthday.updated_pending_mac" = "List updated. Choose Save and sync to apply.";
+"claude.elevation.countdown" = "AIBotBridge will ask for access in {0} s";
+"claude.elevation.scope" = "This Claude Code admin terminal until AI-bot exits.";
+"claude.elevation.send.next" = "Yes sends this now. No more prompts on this PC.";
+"claude.elevation.title" = "Allow TAB5 voice and text";
+"claude.elevation.voice.next" = "Tap Voice again after Yes. No more PC prompts.";
 "common.add" = "Add";
 "common.cancel" = "Cancel";
 "common.close" = "Close";
@@ -1979,6 +1985,7 @@
 "tray.add_incomplete" = "Device addition incomplete";
 "tray.bridge_failed" = "Bridge operation incomplete";
 "tray.changed" = "The device or version changed. Check for updates again.";
+"tray.claude_terminal_integrity" = "Message not sent. Claude Code is running in a higher-privilege terminal. Use a non-elevated terminal or continue in the original window.";
 "tray.close_upgrade" = "Close the existing display upgrade window before preparing this update package.";
 "tray.connection" = "Connection settings";
 "tray.connection_diagnostic" = "Connection diagnostics";

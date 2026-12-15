@@ -1502,6 +1502,9 @@ Backup: {1}</value>
   <data xml:space="preserve" name="benchmark.gallery_detail">
     <value>Gallery → TF card · {0} · {1}/8 samples complete</value>
   </data>
+  <data xml:space="preserve" name="benchmark.gallery_memory">
+    <value>Not enough free memory on TAB5. Try again later (-4).</value>
+  </data>
   <data xml:space="preserve" name="benchmark.gallery_overlap">
     <value>Timing includes sample verification and disk flushes. Receiving and card writes overlap; their times cannot be added. Existing galleries are retained.</value>
   </data>
@@ -1516,9 +1519,6 @@ Backup: {1}</value>
   </data>
   <data xml:space="preserve" name="benchmark.invalid_phases">
     <value>Invalid phase timing data</value>
-  </data>
-  <data xml:space="preserve" name="benchmark.gallery_memory">
-    <value>Not enough free memory on TAB5. Try again later (-4).</value>
   </data>
   <data xml:space="preserve" name="benchmark.invalid_sample">
     <value>Invalid sample data. See details.</value>
@@ -1699,6 +1699,21 @@ Backup: {1}</value>
   </data>
   <data xml:space="preserve" name="birthday.updated_pending_mac">
     <value>List updated. Choose Save and sync to apply.</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.countdown">
+    <value>AIBotBridge will ask for access in {0} s</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.scope">
+    <value>This Claude Code admin terminal until AI-bot exits.</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.send.next">
+    <value>Yes sends this now. No more prompts on this PC.</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.title">
+    <value>Allow TAB5 voice and text</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.voice.next">
+    <value>Tap Voice again after Yes. No more PC prompts.</value>
   </data>
   <data xml:space="preserve" name="common.add">
     <value>Add</value>
@@ -6045,6 +6060,9 @@ Bridge</value>
   <data xml:space="preserve" name="tray.changed">
     <value>The device or version changed. Check for updates again.</value>
   </data>
+  <data xml:space="preserve" name="tray.claude_terminal_integrity">
+    <value>Message not sent. Claude Code is running in a higher-privilege terminal. Use a non-elevated terminal or continue in the original window.</value>
+  </data>
   <data xml:space="preserve" name="tray.close_upgrade">
     <value>Close the existing display upgrade window before preparing this update package.</value>
   </data>
@@ -7649,10 +7667,4 @@ SHA-256: {1}
   <data xml:space="preserve" name="window.title">
     <value>AI-bot · {0}</value>
   </data>
-  <data xml:space="preserve" name="tray.claude_terminal_integrity"><value>Message not sent. Claude Code is running in a higher-privilege terminal. Use a non-elevated terminal or continue in the original window.</value></data>
-  <data xml:space="preserve" name="claude.elevation.title"><value>Allow TAB5 voice and text</value></data>
-  <data xml:space="preserve" name="claude.elevation.voice.next"><value>Tap Voice again after Yes. No more PC prompts.</value></data>
-  <data xml:space="preserve" name="claude.elevation.send.next"><value>Yes sends this now. No more prompts on this PC.</value></data>
-  <data xml:space="preserve" name="claude.elevation.scope"><value>This Claude Code admin terminal until AI-bot exits.</value></data>
-  <data xml:space="preserve" name="claude.elevation.countdown"><value>AIBotBridge will ask for access in {0} s</value></data>
 </root>

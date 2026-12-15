@@ -1502,6 +1502,9 @@ Claude：{1}</value>
   <data xml:space="preserve" name="benchmark.gallery_detail">
     <value>图库 → TF 卡 · {0} · 完成 {1}/8 个样本</value>
   </data>
+  <data xml:space="preserve" name="benchmark.gallery_memory">
+    <value>TAB5 可用内存不足，请稍后重试（-4）。</value>
+  </data>
   <data xml:space="preserve" name="benchmark.gallery_overlap">
     <value>耗时包含实际样本校验与落盘；接收与写卡有重叠，两项时间不能相加。原图库保留。</value>
   </data>
@@ -1516,9 +1519,6 @@ Claude：{1}</value>
   </data>
   <data xml:space="preserve" name="benchmark.invalid_phases">
     <value>分段耗时数据无效</value>
-  </data>
-  <data xml:space="preserve" name="benchmark.gallery_memory">
-    <value>TAB5 可用内存不足，请稍后重试（-4）。</value>
   </data>
   <data xml:space="preserve" name="benchmark.invalid_sample">
     <value>样本数据无效，请查看详细数据。</value>
@@ -1699,6 +1699,21 @@ Claude：{1}</value>
   </data>
   <data xml:space="preserve" name="birthday.updated_pending_mac">
     <value>列表已更新，点击保存并同步后生效。</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.countdown">
+    <value>AIBotBridge 将在 {0} 秒后请求授权</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.scope">
+    <value>仅限当前 Claude Code 管理员终端，退出 AI-bot 后失效。</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.send.next">
+    <value>选“是”立即发送本条消息，后续发送无需再确认。</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.title">
+    <value>授权 TAB5 语音输入和文字发送</value>
+  </data>
+  <data xml:space="preserve" name="claude.elevation.voice.next">
+    <value>选“是”后再点「语音」，后续发送无需电脑确认。</value>
   </data>
   <data xml:space="preserve" name="common.add">
     <value>新增</value>
@@ -6045,6 +6060,9 @@ ESP32-P4 镜像结构和内置校验通过。
   <data xml:space="preserve" name="tray.changed">
     <value>设备或版本已改变，请重新检查更新。</value>
   </data>
+  <data xml:space="preserve" name="tray.claude_terminal_integrity">
+    <value>未发送。Claude Code 所在终端权限较高。请使用普通权限终端，或在原窗口手动继续。</value>
+  </data>
   <data xml:space="preserve" name="tray.close_upgrade">
     <value>请先关闭已有的小屏升级窗口，再准备此更新包。</value>
   </data>
@@ -7649,10 +7667,4 @@ SHA-256：{1}
   <data xml:space="preserve" name="window.title">
     <value>AI-bot · {0}</value>
   </data>
-  <data xml:space="preserve" name="tray.claude_terminal_integrity"><value>未发送。Claude Code 所在终端权限较高。请使用普通权限终端，或在原窗口手动继续。</value></data>
-  <data xml:space="preserve" name="claude.elevation.title"><value>授权 TAB5 语音输入和文字发送</value></data>
-  <data xml:space="preserve" name="claude.elevation.voice.next"><value>选“是”后再点「语音」，后续发送无需电脑确认。</value></data>
-  <data xml:space="preserve" name="claude.elevation.send.next"><value>选“是”立即发送本条消息，后续发送无需再确认。</value></data>
-  <data xml:space="preserve" name="claude.elevation.scope"><value>仅限当前 Claude Code 管理员终端，退出 AI-bot 后失效。</value></data>
-  <data xml:space="preserve" name="claude.elevation.countdown"><value>AIBotBridge 将在 {0} 秒后请求授权</value></data>
 </root>
