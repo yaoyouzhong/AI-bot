@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.50 - 2026-12-15
+
+### Windows 0.6.50
+
+**Fixes**
+
+- Fixed an issue where the standalone firmware window kept showing “reconnection unconfirmed” after the small display reconnected. The status now updates when the bridge receives a fresh reply from the same display.
+
 ## 0.6.49 - 2026-12-15
 
 ### Windows 0.6.49 (unreleased candidate)
