@@ -150,10 +150,9 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 Current public versions: Windows 0.6.49 · Mac 0.6.49 · TAB5 0.2.331-ui · ESP8266 0.5.12
 
-- **Windows and Mac bridges 0.6.49 · Fixes:** Fixed an issue that prevented appending a message while Codex was responding in recent versions.
-- **Windows bridge 0.6.49 · Improvements:** In-place upgrades check for conflicts before closing the tray app, preserve settings and pairing, and remove retired files. Unrelated DLLs in the installation folder no longer block startup solely because they are unlisted.
-- **Windows bridge 0.6.49 · Fixes:** Removed an extra empty turn in some Claude Code conversations starting with an attachment.
-- **Mac bridge 0.6.49 · Fixes:** Some TAB5 features no longer require a second unlock after the bridge starts on an unlocked Mac.
+- **Windows 0.6.49 · Improvements:** In-place upgrades check for conflicts before closing the tray app, preserve settings and pairing, and remove retired files. Unrelated DLLs in the installation folder no longer block startup solely because they are unlisted.
+- **Windows 0.6.49 · Fixes:** Fixed an issue that prevented appending a message while Codex was responding in recent versions.
+- **Mac 0.6.49 · Fixes:** Fixed an issue that prevented appending a message while Codex was responding in recent versions.
 - **TAB5 firmware 331 · Improvements:** Configured models appear first in the expanded quota list. Gemini groups show five-hour and weekly usage with synchronized indicators and reset countdowns.
 - **TAB5 firmware 331 · Fixes:** The conversation page now tells you when Gemini conversations are unavailable.
 - **ESP8266 firmware 0.5.12 · Improvements:** The Gemini outer ring shows weekly usage and no longer substitutes five-hour data when weekly data is missing. The 5H and Weekly bars still show remaining quota, rounded to whole percentages.
