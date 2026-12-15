@@ -4,7 +4,7 @@
 
 ## 1. 从 GitHub 取得基线
 
-Windows 发起，macOS 接收。仓库为 `yaoyouzhong/AI-bot`，交接分支 `codex/bridge-0.6.49-r20-handoff`。分支依次包含源码、图标来源登记和本文档。**源码提交为 `a1d0bdee34ada1e2ab77953c767c37108294a836`**，交接起点为当时的 `main`（`762b43eb6a86309d718fe8ef2f127e92b281feac`）。文档提交在其后。仅交接开发源码，未据此合并或发布。
+Windows 发起，macOS 接收。仓库为 `yaoyouzhong/AI-bot`，交接分支 `codex/bridge-0.6.49-r20-handoff`。分支包含 R20 基线、图标来源登记、更新日志、资源同步和本文档。**源码提交为 `8c5224ab0d244820f1dac7ca9d6fedf0cae77f9b`**，交接起点为当时的 `main`（`762b43eb6a86309d718fe8ef2f127e92b281feac`）。文档提交在其后。仅交接开发源码，未据此合并或发布。
 
 在 Mac 终端用下列命令新建独立目录。原目录可能有本机签名配置和没推送的代码，先在原目录看 `git status --short --branch`、`git log -3 --oneline`，原样保留。新目录用 `mktemp` 唯一命名，以下步骤不需要改原仓库或登录钥匙串。
 
@@ -12,14 +12,14 @@ Windows 发起，macOS 接收。仓库为 `yaoyouzhong/AI-bot`，交接分支 `c
 set -eu
 export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
 branch=codex/bridge-0.6.49-r20-handoff
-src=a1d0bdee34ada1e2ab77953c767c37108294a836
+src=8c5224ab0d244820f1dac7ca9d6fedf0cae77f9b
 dest="$(mktemp -d "$HOME/AI-bot-Mac-R20.XXXXXXXX")"
 git clone --quiet --branch "$branch" https://github.com/yaoyouzhong/AI-bot.git "$dest"
 cd "$dest"
 git merge-base --is-ancestor "$src" HEAD
-test "$(git rev-parse HEAD:mac-app)" = e1b5e79ef3ebf142cad799d42dc90dde25c388f1
-test "$(git rev-parse HEAD:windows-app)" = c020d2a3ae8d149cc4fdbd8e2c720c859ef40f06
-test "$(git rev-parse HEAD:resources)" = bc857392592472288fc7b9ba10c382b73eb0c2a7
+test "$(git rev-parse HEAD:mac-app)" = cfa6fadf72c0415f2961fb910f27abf1bd02883c
+test "$(git rev-parse HEAD:windows-app)" = 535b8f6511f7c927d1b4fbe906842137574e782b
+test "$(git rev-parse HEAD:resources)" = 843084b6016ab34dc7ab9e42682175cbadbb99e0
 test "$(git rev-parse HEAD:protocol)" = f1c3a4963acd74bdf4610f8cc10fc69f1316fc41
 test "$(cat VERSION)" = 0.6.49
 git diff --exit-code "$src" HEAD -- mac-app windows-app resources protocol VERSION
@@ -38,7 +38,7 @@ printf 'Mac checkout  %s\n' "$dest"
 
 | 对象 | 已知状态与核对要求 |
 | --- | --- |
-| Windows | 本地安装 `0.6.49-R20+focus.5e3f341a`。原始试装 Git tree `5e3f341aac4b0d36b78db60445081e7a62a5b49b`，安装包 SHA-256 `E1582F5549952D7AA14CB68132D228C90AFAC05343DA4C3681C272FB5645F218`。该 tree 是本地树对象，勿当 GitHub commit 拉取。交接保留线上主页、许可证、CI 和发布资料，根树不同，上述四个组件目录已逐一对齐。试装使用 `AIBOT_USER_TRAY_TRIAL` 和 `AIBOT_REVIEWED_PROMPT_TRIAL`，默认构建不能直接继承实装验收。 |
+| Windows | 本地安装 `0.6.49-R20+focus.5e3f341a`。原始试装 Git tree `5e3f341aac4b0d36b78db60445081e7a62a5b49b`，安装包 SHA-256 `E1582F5549952D7AA14CB68132D228C90AFAC05343DA4C3681C272FB5645F218`。该 tree 是本地树对象，勿当 GitHub commit 拉取。交接保留线上主页、许可证、CI 和发布资料，根树不同，原始 R20 的四个目录可在 `a1d0bdee34ada1e2ab77953c767c37108294a836` 核对。后续将 Windows 已有的 7 条中英文文案补入共享词条表，重新生成 Windows 和 Mac 资源。Windows 仅调整资源顺序，Mac 新增 7 个键。协议、应用逻辑及已有译文不变。请按第 1 节使用同步后的指纹。试装使用 `AIBOT_USER_TRAY_TRIAL` 和 `AIBOT_REVIEWED_PROMPT_TRIAL`，默认构建不能直接继承实装验收。 |
 | Mac | 最后记录的签名实装为 `0.6.49-R4`，树 `7ddc238066a305884c792e98eb46c6f253a3e727`，ZIP SHA-256 `56412477ffaf8f4246b6c3a138576f1b9ac324a6820cab0f584e6ac60d3b584e`。在 Mac 先核对当前应用、运行进程、版本、签名和安装回执，可能已有后续版本。 |
 | Mac 后续候选 | 历史组合树 `cee228e1a0be5cd2d60607cf1466cf6c45c740e1` 的 Mac Release 构建和 12 项定向测试通过。其 `mac-app` 与本次有 25 个文件差异。复用原有证据，单列改动及受影响路径。本次 Windows R20 没有在 Mac 上编译或验收。 |
 | 设备 | 当前 TAB5 已验收镜像为 `0.2.331-ui R9`。独立工程与桥接库中的历史固件分开，勿用库中旧快照替换实机。ESP8266 记录为 `0.5.11-R3`。优先沿用已装设备，保留页面、配对和配置。 |
