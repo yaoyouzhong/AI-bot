@@ -8,9 +8,9 @@
    电脑端标签发布前，将 `release-manifest.json` 中的 `components.bridge.desktopPlatform` 设为本次范围：`windows`、`macos` 或 `all`。缺省为 `all`；此项应随每次发布重新核对。自动候选只构建指定平台，单平台发布不重建另一平台。
 2. 核对源码身份、必要回归、安装及真实设备验收。保留已验收包的字节，不为文档或发布流程修改重复打包。
    - 按[更新明细写法](RELEASE-TEMPLATE.md#writing-the-change-list)对照各组件上一实际公开版本及本次原包，写清用户可感知的变化和新入口，核对中英文内容一致；非用户价值的验收边界、测试过程/日志/覆盖/模拟缩放记录保留在 PR、验收和构建记录，公开仅简短注明实际使用限制。
-   - 核对本次只新增一条标题为 `AI-bot vX.Y.Z` 的公开发布。核对总页下载、组件版本和适用平台，确认更新器可从总页识别本次交付的包。
+   - 分别对照两站上一版合规公开页，核对每站本次只有一条标题为 `AI-bot vX.Y.Z` 的正式发布，无功能副标题。核对总页下载、组件版本和适用平台，确认更新器可从总页识别本次交付的包。
 3. 校验包格式、首刷与升级区别、兼容别名、许可证和 SHA-256。先用 `promote` 或 `promote-set` 上传草稿并核对服务器摘要。发布负责人预览实际草稿的渲染结果，核对标题、版本、平台分组、附件和下载入口，修正后在既有授权内公开同一草稿。把本次审阅结果记入发布记录。一旦公开，保留原附件。
-4. 按[统一 Release 模板](RELEASE-TEMPLATE.md)核对标题、中英文说明、组件版本、Assets 和校验文件是否覆盖所有实际交付的组件。核对已发布桥接能从正式发布列表按平台获取安装包，并按组件获取固件升级包。刷新 `download-catalog.json`，运行 `download_catalog.py sync`，按实际公开正文运行 `homepage_release.py sync --tag <本次产品tag>` 和同参数 `check`，最后 `download_catalog.py check`。自动 closeout 执行这一顺序，同步中英文主页最新摘要和完整下载中心。Windows、Mac、ESP8266、TAB5 和图库按实际附件分别取版本。
+4. 公开后从 GitHub 和 Gitee 实际发布页读回标题、正文层级和下载入口，逐个检查链接，不用草稿替代。按[统一 Release 模板](RELEASE-TEMPLATE.md)核对标题、中英文说明、组件版本、Assets 和校验文件是否覆盖所有实际交付的组件。核对已发布桥接能从正式发布列表按平台获取安装包，并按组件获取固件升级包。刷新 `download-catalog.json`，运行 `download_catalog.py sync`，按实际公开正文运行 `homepage_release.py sync --tag <本次产品tag>` 和同参数 `check`，最后 `download_catalog.py check`。自动 closeout 执行这一顺序，同步中英文主页最新摘要和完整下载中心。Windows、Mac、ESP8266、TAB5 和图库按实际附件分别取版本。
    - Windows 桥接发布后，用 SHA-256 与公开附件一致的正式安装包更新日常使用的 Windows 本机。设备验收期间若临时切换了日常桥接，验收结束后用正式包恢复，并执行同一核验。
    - 确认本机 `/status` 返回新鲜状态，并核对提供该响应的实际进程路径。桥接组件版本和构建提交须匹配候选清单，程序文件 SHA-256 须匹配已验收原包中的对应文件。确认 Windows 登录计划任务已启用且指向同一正式构建。记录发布标签、安装包 SHA-256、运行和登录启动核验结果。任一项未通过或待验证时，本机切换仍待完成。
 5. 全面复核 **GitHub 与 Gitee 各自的中英文公开主页**、最新摘要、项目介绍、功能说明、安装手册、安装说明、更新步骤及组件版本页，更新本次变化。保留正确的兼容性下限和历史验收记录。Gitee 最新发布仅上传必要程序/首刷/升级原包及 SHA256SUMS，不上传图库大包、不重建未变组件；执行 `python scripts/download_catalog.py verify-gitee`，核对其稳定 tag、附件名及摘要与 GitHub catalog 一致。自动 Git 源码归档不是上传附件；历史 release 不因此删除。
