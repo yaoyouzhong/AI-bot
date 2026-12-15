@@ -25,7 +25,7 @@ struct MacCodexStoredSend {
     var owner: (String) -> Owner? = { task in
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier:"com.openai.codex").filter { !$0.isTerminated }
         guard apps.count == 1, let app = apps.first, let launch = app.launchDate,
-              MacScreenLockObservation.shared.displayedValue == false,
+              MacScreenLockObservation.shared.localInteraction == .available,
               MacCodexLocalMetadata.hasWriter(task:task, home:MacCodexLocalMetadata.home),
               let scope = MacCodexReadState.local()?.scope else { return nil }
         return Owner(launch:Int64(launch.timeIntervalSince1970), pid:app.processIdentifier, scope:scope)

@@ -55,6 +55,16 @@ enum MacVNCUnlockTest {
         MacScreenLockObservation.shared.recordStatus(focus:focus,returned:result,windows:windows.summary+"；桌面辅助证据 \(desktopEvidence ? 1:0)",protection:protection.summary)
         return result
     }
+    // Cold-start check for non-credential interaction only. Require the
+    // same regular AX foreground application on both sides of the window scan.
+    static func regularDesktopVerified() -> Bool {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.activationPolicy == .regular, front.isActive,
+              focusedLockState() == false, visibleLoginWindowObservation().absent,
+              focusedLockState() == false, !front.isTerminated, front.isActive else { return false }
+        return NSWorkspace.shared.frontmostApplication?.processIdentifier == front.processIdentifier
+    }
+
     private static func visibleLoginWindowObservation() -> (summary:String,absent:Bool) {
         guard MacLoginPasswordTarget.onConsole(getuid()),
               let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]],

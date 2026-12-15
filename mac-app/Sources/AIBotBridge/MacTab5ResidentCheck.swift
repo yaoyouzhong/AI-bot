@@ -4,7 +4,7 @@ import Foundation
 // No listener, Apple Events, shell, arbitrary touch or fallback to a second USB owner.
 enum MacTab5ResidentCheck {
     enum Denial: String, Error {
-        case local_identity, local_lock, host_unverified, usb_inactive, stale_ack
+        case local_identity, local_lock, local_state_unknown, host_unverified, usb_inactive, stale_ack
         case page_missing, wrong_page, device_mismatch, busy, target_changed
     }
     static func page(_ root: [String:Any], owner: String) -> Result<Int, Denial> {
