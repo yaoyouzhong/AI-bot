@@ -48,6 +48,9 @@ final class MacTab5Codex {
     private var nativeIssued: [String: String] = [:]
     private var journal: [String: Any]?
     // Only request-bound short-lived metadata; never persisted or exported.
+    weak var currentEditor: MacTab5Desktop?
+    var storedSend: MacCodexStoredSend?
+    private var pendingStored: [String:(MacCodexStoredSend.Baseline,TimeInterval)] = [:]
     private var pendingBaselines: [String: (MacCodexSubmissionReceipt, TimeInterval)] = [:]
     private var note = "尚未启用"
     private var sendDiagnostic = ""
@@ -74,6 +77,7 @@ final class MacTab5Codex {
     init(store: MacTab5PrivateStore = MacTab5PrivateStore(), enabled: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: enabledKey) }, sendEnabled: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: sendKey) }, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }, canMutate: @escaping () -> Bool = { true }, desktop: MacCodexDesktopIPC? = nil, controlMonitor: MacTab5LiveControl? = nil, catalogNames: CatalogNames? = nil, call: Call? = nil, taskPins: MacTaskPins? = nil, readState: MacCodexReadState? = nil, taskActivity: MacTaskActivity? = nil, provider: String = "Codex", storedHistory: ((String) -> [[String: Any]]?)? = nil,
          savedProjects: (() -> MacCodexLocalMetadata.Projects)? = nil, localDisplayActivity: ((String) -> String?)? = nil) {
         self.provider = provider
+        if call == nil && provider == "Codex" && desktop == nil { storedSend = MacCodexStoredSend() }
         cloudActivity = call == nil && provider == "Codex" ? MacTab5CloudActivity(executable: MacTab5CodexRPC.locate) : nil
         self.storedHistory = storedHistory ?? (call == nil ? { MacCodexPublicHistory.stored(task: $0) } : nil)
         self.localDisplayActivity = localDisplayActivity ?? (call == nil && provider == "Codex" ? { MacCodexLocalMetadata.displayActivity(task: $0) } : nil)
@@ -91,8 +95,13 @@ final class MacTab5Codex {
             self.rpc = rpc; self.call = rpc.call; self.desktop = desktop; mutable = { canMutate() && desktop.available }
         }
         liveControl = controlMonitor ?? self.desktop.map {
-            MacTab5LiveControl(enabled: enabled, mutable: self.mutable, sendEnabled: sendEnabled, clock: clock, read: $0.read, canAppend: { [weak self] in self?.taskAppend != nil })
+            MacTab5LiveControl(enabled: enabled, mutable: self.mutable, sendEnabled: sendEnabled, clock: clock, read: $0.read, canAppend: { [weak self] in self?.taskAppend != nil },
+                storedTurn: { [weak self] task in self?.storedTurn(task) })
         }
+    }
+    private func storedTurn(_ task: String) -> String? {
+        guard nativeAuthorized(), currentEditor?.canCheckCurrent == true else { return nil }
+        return storedSend?.baseline(task,text:"")?.turn
     }
     var isEnabled: Bool { enabled() }
     func recordUserInteraction(_ task: String) {
@@ -109,6 +118,11 @@ final class MacTab5Codex {
         }
     }
     var canMutate: Bool { enabled() && mutable() }
+    // A preference can opt in to a future checked submission. It cannot
+    // authorize a task, mark IPC as connected or enable other operations.
+    var canConfigureSend: Bool {
+        canMutate || (enabled() && mutationAllowed() && storedSend != nil && currentEditor?.canCheckCurrent == true)
+    }
     // Availability is a short-lived display hint, not an authorization decision.
     // Refresh it on an explicit submission before the caller clears the composer.
     func prepareMutation(task: String) -> Bool {
@@ -414,7 +428,7 @@ final class MacTab5Codex {
             var projects: [[String: Any]] = []; var seen = Set<String>()
             for task in catalog { let id = task["projectId"] as! String; if seen.insert(id).inserted { projects.append(["id": id, "name": task["folder"]!]) } }
             projection["projects"] = projects; projection["overviewTask"] = Self.overview(catalog)
-            note = provider == "Claude" ? "已读取本机 Claude · \(catalog.count) 个会话；外部占用时只读。" : mutable() ? "已连接本机 Codex 桌面 · \(catalog.count) 个近期会话；\(sendEnabled() ? "操作已启用" : "只读使用，操作未启用")。" : "只读已连接本机 Codex · \(catalog.count) 个近期会话；实时状态待确认，发送不可用。临时进程随桥接关闭。"; stateLock.unlock()
+            note = provider == "Claude" ? "已读取本机 Claude · \(catalog.count) 个会话；外部占用时只读。" : mutable() ? "已连接本机 Codex 桌面 · \(catalog.count) 个近期会话；\(sendEnabled() ? "操作已启用" : "只读使用，操作未启用")。" : canConfigureSend && sendEnabled() ? UiText.get("features.current_check") : "只读已连接本机 Codex · \(catalog.count) 个近期会话；实时状态待确认，发送不可用。临时进程随桥接关闭。"; stateLock.unlock()
             if !viewedTask.isEmpty, catalog.contains(where: { $0["id"] as? String == viewedTask }) {
                 // Catalog availability and a background reply refresh are
                 // independent. A failed read must keep the last complete view.
@@ -505,16 +519,17 @@ final class MacTab5Codex {
     }
     private static func pendingDelivery(id: String, receipt: [String: Any], draft: [String: Any], names: [String: String]) throws -> PendingDelivery? {
         guard Self.id(id) != nil, receipt["status"] as? Int == 504,
-              receipt["operation"] as? String == "steer", let expected = receipt["expectedTurn"] as? String, Self.id(expected) != nil,
+              let op = receipt["operation"] as? String, let expected = receipt["expectedTurn"] as? String,
+              (op == "steer" && Self.id(expected) != nil) || (op == "send" && expected.isEmpty && Self.id(receipt["storedTurn"]) != nil),
               let binding = receipt["binding"] as? String, let fingerprint = receipt["fingerprint"] as? String,
               let text = draft["text"] as? String, !text.isEmpty, text.utf8.count <= 2000,
               let images = draft["images"] as? [String], images.isEmpty else { return nil }
         let pieces = binding.split(separator: "|", omittingEmptySubsequences: false)
         guard pieces.count == 2, !pieces[0].isEmpty, let task = Self.id(String(pieces[1])) else { return nil }
         let actual = MacTab5Protocol.sha256(try MacTab5Protocol.json([
-            "binding": binding, "op": "steer", "text": text, "expected": expected, "images": images]))
+            "binding": binding, "op": op, "text": text, "expected": expected, "images": images]))
         guard actual == fingerprint else { return nil }
-        return .init(id: id, binding: binding, fingerprint: fingerprint, expectedTurn: expected,
+        return .init(id: id, binding: binding, fingerprint: fingerprint, expectedTurn: receipt["storedTurn"] as? String ?? expected,
                      title: names[task] ?? task, text: text)
     }
     func confirmDelivered(_ selected: PendingDelivery) throws {
@@ -769,7 +784,12 @@ final class MacTab5Codex {
                     receipts[id] = receipt; data["receipts"] = receipts; try saveJournal(data)
                     return receiptResult(receipt)
                 }
-                if let deliveryReceipt, let turn = deliveryReceipt(task, id, receipt["operation"] as? String ?? "", receipt["expectedTurn"] as? String ?? ""), Self.id(turn) != nil {
+                var acceptedTurn: String?
+                if op == "receipt", nativeAuthorized(), let (before,at) = pendingStored[id],
+                   before.task == task, clock() - at <= 60 {
+                    acceptedTurn = storedSend?.accepted(before)
+                }
+                if let turn = acceptedTurn ?? deliveryReceipt?(task, id, receipt["operation"] as? String ?? "", receipt["expectedTurn"] as? String ?? ""), Self.id(turn) != nil {
                     if provider == "Claude", (receipt["operation"] as? String) != "interrupt" { nativeIssued[task] = turn }
                     receipt["status"] = 202
                     receipt["body"] = ["status":"submitted", "taskId":task, "turnId":turn, "requestId":id]
@@ -779,13 +799,14 @@ final class MacTab5Codex {
                     let fingerprint = MacTab5Protocol.sha256(try MacTab5Protocol.json(["binding":binding,"op":receipt["operation"] as? String ?? "", "text":current["text"] as? String ?? "", "expected":receipt["expectedTurn"] as? String ?? "", "images":current["images"] as? [String] ?? []]))
                     if !preserveDraft, receipt["operation"] as? String != "interrupt", fingerprint == receipt["fingerprint"] as? String { drafts[binding] = ["text":"", "images":[String]()] }
                     data["receipts"] = receipts; data["drafts"] = drafts; try saveJournal(data)
+                    pendingStored[id] = nil
                     return receiptResult(receipt)
                 }
                 let draft = drafts[binding] as? [String: Any] ?? [:]
                 let pending = try Self.pendingDelivery(id: id, receipt: receipt, draft: draft, names: [:])
                 let permitted = enabled() && sendEnabled() && mutationAllowed()
                 var automatic = false
-                if op == "receipt", permitted, let pending, let baseline = pendingBaselines[id],
+                if op == "receipt", permitted, receipt["storedTurn"] == nil, let pending, let baseline = pendingBaselines[id],
                    clock() - baseline.1 <= 60,
                    let after = desktopSubmissionReceipt(task: task, expected: pending.text) {
                     automatic = after.confirms(after: baseline.0) || after.confirmsQueue(after: baseline.0)
@@ -817,7 +838,11 @@ final class MacTab5Codex {
             let nativeAppend = op == "steer" && desktop != nil && taskAppend != nil
             let fingerprint = MacTab5Protocol.sha256(try MacTab5Protocol.json(["binding": binding, "op": op, "text": text, "expected": expected, "images": images]))
             if let receipt = receipts[id] as? [String: Any] { return receipt["fingerprint"] as? String == fingerprint ? receiptResult(receipt) : .error(409, "request_id_conflict") }
-            if deliveryReceipt != nil, op != "interrupt", receipts.values.contains(where: { ($0 as? [String:Any])?["binding"] as? String == binding && ($0 as? [String:Any])?["status"] as? Int == 504 }) { return .error(409,"pending_delivery_requires_receipt") }
+            if op != "interrupt", receipts.values.contains(where: { value in
+                guard let other = value as? [String:Any], other["status"] as? Int == 504,
+                      other["binding"] as? String == binding else { return false }
+                return deliveryReceipt != nil || other["storedTurn"] != nil
+            }) { return .error(409,"pending_delivery_requires_receipt") }
             guard clock() - catalogUpdated <= 30 else { return .error(503, "codex_catalog_stale") }
             guard receipts.count < 4096 else { return .error(429, "receipt_store_full") }
             // Native text submission must never silently omit device photos.
@@ -827,7 +852,24 @@ final class MacTab5Codex {
             catch { return sendUnavailable("image_inputs_unavailable") }
             if !text.isEmpty { inputs.insert(["type": "text", "text": text], at: 0) }
             let thread: [String: Any]
+            var stored: MacCodexStoredSend.Baseline?
             do { thread = try desktop.map { try $0.read(task).thread } ?? readThread(task) }
+            catch is MacCodexDesktopIPC.NoListener {
+                guard provider == "Codex", op == "send", expected.isEmpty, images.isEmpty,
+                      root["images"] == nil || root["images"] is [String],
+                      root["expectedTurn"] == nil || root["expectedTurn"] is String,
+                      id != "00000000-0000-0000-0000-000000000000",
+                      currentEditor?.canCheckCurrent == true, nativeAuthorized(),
+                      let baseline = storedSend?.baseline(task,text:text) else {
+                    return sendUnavailable("desktop_read_unavailable")
+                }
+                guard !receipts.values.contains(where: {
+                    let other = $0 as? [String:Any]
+                    return other?["binding"] as? String == binding && other?["status"] as? Int == 504
+                }) else { return .error(409,"pending_delivery_requires_receipt") }
+                stored = baseline
+                thread = [:] // No owner snapshot. Only the bound send below may proceed.
+            }
             catch MacCodexDesktopError.rejected(let reason) {
                 return sendUnavailable(reason == "desktop_owner_unavailable" ? reason : "desktop_read_unavailable")
             } catch MacCodexDesktopError.timeout { return sendUnavailable("desktop_read_timeout") }
@@ -837,13 +879,16 @@ final class MacTab5Codex {
             let flags = (thread["status"] as? [String: Any])?["activeFlags"] as? [String] ?? []
             if op != "interrupt", flags.contains("waitingOnApproval") || flags.contains("waitingOnUserInput") { return .error(409, "task_waiting_for_input") }
             let running = last["status"] as? String == "inProgress"
-            guard nativeAppend ? (running || Self.threadIdle(thread)) : (op == "send" ? (!running && Self.threadIdle(thread)) : (running && last["id"] as? String == expected)) else { return .error(409, op == "send" ? "task_busy_or_state_unknown" : "turn_changed") }
+            let validTurn = nativeAppend ? (running || Self.threadIdle(thread)) :
+                (op == "send" ? (!running && Self.threadIdle(thread)) : (running && last["id"] as? String == expected))
+            guard stored != nil || validTurn else { return .error(409, op == "send" ? "task_busy_or_state_unknown" : "turn_changed") }
             if provider == "Claude", let capability = thread["nativeControl"] {
                 let key = op == "send" ? "canSend" : op == "steer" ? "canSteer" : "canInterrupt"
                 guard (capability as? [String: Any])?[key] as? Bool == true else { return .error(409, "native_input_unavailable") }
             }
             // Persist the uncertain receipt BEFORE any side effect, including resume.
             var receipt: [String: Any] = ["binding": binding, "fingerprint": fingerprint, "operation": op, "expectedTurn": expected, "status": 504, "body": ["error": "delivery_unknown"]]
+            if let stored { receipt["storedTurn"] = stored.turn }
             if op == "steer", deliveryCancelled != nil { receipt["queuedDraft"] = ["text":text,"images":images] }
             receipts[id] = receipt; data["receipts"] = receipts
             if op != "interrupt" { drafts[binding] = ["text": text, "images": images]; data["drafts"] = drafts }
@@ -861,7 +906,25 @@ final class MacTab5Codex {
             }
             do {
                 let result: [String: Any]
-                if nativeAppend, let taskAppend {
+                if let stored {
+                    guard let storedSend, let currentEditor, let desktop else {
+                        throw MacCodexDesktopError.rejected("desktop_owner_unavailable")
+                    }
+                    try currentEditor.sendCurrent(task:task,text:text) {
+                        self.nativeAuthorized() && self.contains(task) && desktop.emptyQueues(task,text:text)
+                            && storedSend.current(stored,text:text)
+                    }
+                    pendingStored = pendingStored.filter { clock() - $0.value.1 <= 60 }
+                    if pendingStored.count < 64 { pendingStored[id] = (stored,clock()) }
+                    var turn: String?
+                    for attempt in 0..<6 {
+                        if attempt > 0 { Thread.sleep(forTimeInterval:0.15) }
+                        guard nativeAuthorized() else { break }
+                        if let accepted = storedSend.accepted(stored) { turn = accepted; break }
+                    }
+                    guard let turn else { throw MacCodexDesktopError.deliveryUnknown }
+                    result = ["turnId":turn]
+                } else if nativeAppend, let taskAppend {
                     pendingBaselines = pendingBaselines.filter { clock() - $0.value.1 <= 60 }
                     try taskAppend(task, text, { self.enabled() && self.sendEnabled() && self.mutationAllowed() }, { baseline in
                         if self.pendingBaselines.count < 64 { self.pendingBaselines[id] = (baseline, self.clock()) }
@@ -901,6 +964,7 @@ final class MacTab5Codex {
                 data["drafts"] = drafts
                 try saveJournal(data)
                 pendingBaselines.removeValue(forKey: id)
+                pendingStored[id] = nil
                 if op != "interrupt" {
                     if provider == "Claude", let turn = Self.id((receipt["body"] as? [String: Any])?["turnId"]) { nativeIssued[task] = turn }
                     recordUserInteraction(task)
@@ -1023,7 +1087,11 @@ final class MacTab5Codex {
         guard (-1...1).contains(offset), selected.isEmpty || Self.id(selected) != nil else { return .error(400, "invalid_turn") }
         let controlToken = liveControl?.capture(task: task)
         let probedDesktop = desktop != nil && clock() >= nextDesktopReplyProbe
-        let live = try? readDesktopReply(task)
+        let live: MacCodexDesktopIPC.State?
+        var storedHint: String?
+        do { live = try readDesktopReply(task) }
+        catch is MacCodexDesktopIPC.NoListener { live = nil; storedHint = storedTurn(task) }
+        catch { live = nil }
 
         func targetIndex(_ turns: [[String: Any]]) -> Int? {
             if selected.isEmpty { return turns.indices.last }
@@ -1070,7 +1138,7 @@ final class MacTab5Codex {
                 fromStorage = true
             } else { thread = try available ?? fetched.get() }
         }
-        if let controlToken, probedDesktop { liveControl?.accept(controlToken, state: live) }
+        if let controlToken, probedDesktop { liveControl?.accept(controlToken, state: live, stored: storedHint) }
         var turns = thread["turns"] as? [[String: Any]] ?? []
         if let live, !fromStorage {
             if let index = turns.firstIndex(where: { $0["id"] as? String == live.turn }) {

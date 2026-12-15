@@ -1003,7 +1003,8 @@
 "features.codex_enable" = "Enable TAB5 Codex sessions and public replies";
 "features.codex_first" = "Enable Codex session reading first.";
 "features.codex_help" = "Read local tasks and public replies, with manual sending and interruption.";
-"features.codex_safety" = "Only confirmed tasks are used, with their original model and approval settings. Follow-ups respect Codex queue / steer settings and pause for existing desktop drafts, attachments or question cards. Photo follow-ups are unsupported. Drafts are encrypted locally; disabling or quitting disconnects.";
+"features.codex_safety" = "If the desktop connection is unavailable, enable direct access and bring the original idle chat to the front. Only text can be sent. Drafts, attachments or questions block submission. Follow-ups use Codex queue or steer settings and cannot include photos. Drafts are encrypted locally.";
+"features.current_check" = "The original foreground chat will be checked before sending text.";
 "features.collect_music" = "Collect playback information from Apple Music / Spotify";
 "features.computer" = "Computer control";
 "features.computer_enable" = "Enable TAB5 computer control";
