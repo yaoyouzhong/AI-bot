@@ -68,7 +68,12 @@ internal static class Tab5CodexPublicHistory
            status=="interrupted"&&Tab5CodexDesktop.Child(chosen,"completedAt").ValueKind!=JsonValueKind.Number)status="stored";
         long started=(long)Tab5CodexDesktop.Child(chosen,"startedAt").TryGetDoubleSafe();
         var result=JsonSerializer.SerializeToElement(new{turnId,status,turnStartedAtMs=started*1000,items});
-        return new("notLoaded","",result,false) {
+        // A read-only server cannot grant control, but a pending approval or
+        // user question is an explicit reason to withhold it.
+        var flags=Tab5CodexDesktop.Child(Tab5CodexDesktop.Child(thread,"status"),"activeFlags");
+        bool waiting=flags.ValueKind==JsonValueKind.Array&&flags.EnumerateArray().Any(flag=>
+            flag.ValueKind==JsonValueKind.String&&flag.GetString() is "waitingOnApproval" or "waitingOnUserInput");
+        return new("notLoaded","",result,waiting) {
             IsHistory=index!=0,HasPrevious=index+1<turns.Count||cursor is not null,HasNext=index>0,
             PreviousTurnId=index+1<turns.Count?Id(index+1):"",NextTurnId=index>0?Id(index-1):""
         };

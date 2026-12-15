@@ -52,6 +52,13 @@ internal static class Tab5CodexPublicHistorySelfTest
                 _=>throw new Exception("Unexpected App Server operation")
             });
         }
+        foreach(string flag in new[]{"waitingOnApproval","waitingOnUserInput"}) {
+            Task<JsonElement> WaitingCall(string method,object args,CancellationToken token)=>method=="thread/read"?
+                Task.FromResult(Json(new{result=new{thread=new{id="task",status=new{type="active",activeFlags=new[]{flag}}}}})):
+                PageCall(method,args,token);
+            var blocked=await Tab5CodexPublicHistory.ReadPageAsync("task","",0,WaitingCall,CancellationToken.None);
+            if(!blocked.Waiting||blocked.CanSend)throw new Exception("App Server pending interaction must withhold control");
+        }
         var current=await Tab5CodexPublicHistory.ReadPageAsync("task","",0,PageCall,CancellationToken.None);
         var older=await Tab5CodexPublicHistory.ReadPageAsync("task",latest,-1,PageCall,CancellationToken.None);
         if(current.TurnId!=latest||current.Status!="stored"||current.Runtime!="notLoaded"||current.PreviousTurnId!=previous||

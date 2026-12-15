@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Receipt=AIBotBridge.Tab5CodexDeliveryReceipt;
+using Stored=AIBotBridge.Tab5CodexStoredSend;
 using System.Runtime.InteropServices;
 
 namespace AIBotBridge;
@@ -37,8 +39,86 @@ internal static class Tab5CodexSelfTest
         Check(Tab5CodexStoredSend.Match(row,text,before with{Known=[],Local=new([Tab5CodexDeliveryReceipt.Digest(next)],[])}) is null);
         Console.WriteLine("STORED_SEND_OK 20 checks");
     }
+    private static async Task VerifyStoredAppendAsync() {
+        int checks=0;
+        void Check(bool ok,string reason){if(!ok)throw new InvalidOperationException("Stored append: "+reason);checks++;}
+        static string Id()=>Guid.NewGuid().ToString();
+        string task=Id(),turn=Id(),first=Id(),previous=Id(),next=Id(),other=Id(),text="fixture 追加";
+        var home=Directory.CreateTempSubdirectory("tab5-steer-");
+        void Sql(string query) {
+            nint db=0;
+            try {
+                if(sqlite3_open_v2(Path.Combine(home.FullName,"thread_history_1.sqlite"),out db,6,0)!=0||
+                   sqlite3_exec(db,query,0,0,0)!=0)throw new InvalidOperationException("Stored append fixture setup");
+            }finally{if(db!=0)sqlite3_close(db);}
+        }
+        string Body(string id,string value,string? alias=null)=>JsonSerializer.Serialize(new {
+            type="userMessage",id,clientId=alias,content=new[]{new{type="text",text=value}}});
+        Stored.Root? Read(long? after=null)=>Tab5CodexCatalog.ReadSendRoot(task,after,true,home.FullName);
+        try {
+            Sql("CREATE TABLE thread_turns(thread_id TEXT,turn_id TEXT,root_turn_id TEXT,rollout_ordinal INTEGER,started_at INTEGER,status TEXT,completed_at INTEGER,first_user_item_id TEXT);"+
+                "CREATE TABLE thread_items(thread_id TEXT,turn_id TEXT,item_type TEXT,rollout_ordinal INTEGER,item_id TEXT,item_json TEXT);"+
+                $"INSERT INTO thread_turns VALUES('{task}','{turn}','{turn}',3,101,'inProgress',NULL,'{first}');"+
+                $"INSERT INTO thread_items VALUES('{task}','{turn}','userMessage',4,'{first}','old'),"+
+                $"('{task}','{turn}','userMessage',7,'{previous}','old'),('{task}','{turn}','agentMessage',8,'{Id()}','agent'),"+
+                $"('{task}','{other}','userMessage',9,'{next}','{Body(next,text)}'),('{other}','{turn}','userMessage',9,'{next}','{Body(next,text)}');");
+            var root=Read()??throw new InvalidOperationException("Missing synthetic root");
+            Check(root.Latest is {Ordinal:7,Body:""}&&root.Latest.Id==previous&&root.Body=="","latest user metadata only");
+            Check(Stored.Eligible("steer",turn,[],Id())&&!Stored.Eligible("steer",turn,["photo"],Id()),"explicit plain text only");
+            Check(!Stored.Eligible("steer",turn,[],Guid.Empty.ToString())&&!Stored.Eligible("interrupt",turn,[],Id()),"known request required");
+            Check(Stored.CanStart(root,100,103,"steer",turn)&&!Stored.CanStart(root,100,103,"send",""),"busy cannot send");
+            Check(!Stored.CanStart(root,100,103,"steer",other)&&!root.Active(102,103)&&!root.Active(100,99),"stale or other turn");
+            var ended=root with {Status="completed",End=102};
+            Check(!Stored.CanStart(ended,100,103,"steer",turn)&&Stored.CanStart(ended,100,103,"send",""),"ended cannot steer");
+            var before=new Receipt(task,"100","scope",Receipt.Digest(text),turn,101,[Receipt.Digest(first)],[],new([],[]),new([],[])){
+                StoredOrdinal=3,AppendAfter=root.Latest!.Marker};
+            Check(Stored.IsCurrent(root,before,100,103)&&!Stored.IsCurrent(ended,before,100,103),"revalidate activity");
+            Check(!Stored.IsCurrent(root with {Turn=other},before,100,103)&&
+                !Stored.IsCurrent(root with {Latest=root.Latest with {Id=next}},before,100,103),"changed user or turn");
+            foreach(var button in new[]{"Steer","Queue","引导","排队","Send","发送","Stop"}) {
+                Check(Stored.ActionAllowed(before,button)==(button is "Steer" or "Queue" or "引导" or "排队"),"steer button");
+                Check(Stored.ActionAllowed(before with {AppendAfter=null},button)==(button is "Send" or "发送"),"send button");
+            }
+            JsonElement Control(string? active,bool waiting)=>JsonSerializer.SerializeToElement(Tab5CodexTasks.StoredProjection(task,active,waiting));
+            var control=Control(turn,false);
+            Check(control.GetProperty("turnId").GetString()==turn&&control.GetProperty("running").GetBoolean()&&
+                control.GetProperty("canSteer").GetBoolean()&&!control.GetProperty("canInterrupt").GetBoolean(),"only steer");
+            Check(!Control(null,false).GetProperty("running").GetBoolean()&&!Control(turn,true).GetProperty("canSteer").GetBoolean(),"unknown or waiting");
+            int serverReads=0;
+            Task<Receipt?> Observe(Stored.Root? snapshot,Receipt.Queue? local=null,Receipt.Queue? server=null,Receipt? baseline=null)=>
+                Stored.MatchAppendAsync(snapshot,text,baseline??before,()=>local,_=>{serverReads++;return Task.FromResult(server);},default);
+            string fresh=Receipt.Digest(next),old=Receipt.Digest(previous);
+            var queued=new Receipt.Queue([fresh],[[fresh]]);
+            var unchanged=Read(7);
+            Check(unchanged?.Latest?.Body==""&&await Observe(unchanged) is null,"no evidence in unrelated tasks");
+            serverReads=0;
+            Check((await Observe(unchanged,queued))?.Confirm(before)=="message_saved_in_queue"&&serverReads==0,"unique local queue");
+            Check((await Observe(unchanged,null,queued))?.Confirm(before)=="message_saved_in_queue"&&serverReads==1,"unique server queue");
+            Check(await Observe(unchanged,new([old],[[old]])) is null,"queue alias reused");
+            Check(await Observe(unchanged,new([fresh,old],[[fresh]])) is null&&
+                await Observe(unchanged,new([fresh],[[fresh],[fresh]])) is null,"ambiguous queue");
+            Check(await Observe(unchanged,queued,baseline:before with {Local=new([old],[])}) is null&&
+                await Observe(unchanged,queued,baseline:before with {Server=new([old],[])}) is null,"pre-existing queue");
+            Check(await Observe(root with {Turn=other},queued) is null&&await Observe(root with {Ordinal=4},queued) is null,"other root");
+            Check(await Observe(root with {Latest=new(10,next,Body(next,text+" "))},queued) is null,"conflicting message defeats queue");
+            Check(await Observe(root with {Latest=new(10,next,Body(next,text,previous))}) is null,"previous alias");
+            Check(await Observe(root with {Latest=new(10,next,Body(first,text))}) is null,"mismatched body id");
+            var reads=0;
+            var accepted=await Receipt.WaitForConfirmationAsync(before,_=>{
+                if(++reads==3)Sql($"INSERT INTO thread_items VALUES('{task}','{turn}','userMessage',10,'{next}','{Body(next,text)}');");
+                return Observe(Read(7));
+            },default,_=>Task.CompletedTask);
+            Check(reads==3&&accepted?.Confirm(before)=="message_accepted"&&accepted.Turn==turn,"late same-turn receipt");
+            Check(!Stored.IsCurrent(Read(),before,100,103),"staging race");
+            Check(accepted?.Confirm(before with {Scope="other"}) is null&&accepted?.Confirm(before with {TaskId=other}) is null,"other task or identity");
+            Sql($"INSERT INTO thread_items VALUES('{task}','{turn}','userMessage',10,'{Id()}','ambiguous');");
+            Check(Read(7) is null,"ambiguous ordinal");
+            Console.WriteLine($"STORED_STEER_OK {checks} synthetic checks");
+        }finally{home.Delete(true);}
+    }
     internal static async Task RunAsync() {
         VerifyStoredSend();
+        await VerifyStoredAppendAsync();
         await VerifyOverviewFallbackAsync();
         await Tab5QueueTransportSelfTest.RunAsync();
         Tab5CodexCatalogSelfTest.Run();

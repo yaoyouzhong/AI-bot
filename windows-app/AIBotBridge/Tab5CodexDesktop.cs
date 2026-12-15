@@ -14,6 +14,7 @@ internal sealed class Tab5CodexDesktop(string pipeName = "codex-ipc", Func<strin
 {
     internal sealed record NativeAppendRequest(string Task,string Text,string Turn,Action Dispatch,
         Func<CancellationToken,Task<bool>> Current,Action<Tab5CodexDeliveryReceipt> Capture,CancellationToken Token,Func<bool>? Authorized);
+    internal bool CanReadStoredControl => pipeName=="codex-ipc" && !AppPaths.IsPublicSelfTest && Tab5CodexStoredSend.PipeAbsent();
     private readonly Tab5NativeReceiptCache _nativeReceipts=new();
     internal void ForgetNativeReceipt(string id)=>_nativeReceipts.Remove(id);
     internal bool UsesNativeAppend(string operation,string[] images)=>(pipeName=="codex-ipc"||nativeAppend is not null)&&operation is "send" or "steer"&&images.Length==0;
@@ -121,7 +122,7 @@ internal sealed class Tab5CodexDesktop(string pipeName = "codex-ipc", Func<strin
             // Never fall back after connecting, discovery or a submission attempt.
             token.ThrowIfCancellationRequested();
             Tab5LocalDiagnostics.Write("CODEX_SEND stage=stored_preflight");
-            return await Tab5CodexStoredSend.SendAsync(taskId,text,dispatch,
+            return await Tab5CodexStoredSend.SendAsync(taskId,text,operation,expectedTurn,dispatch,
                 baseline=>_nativeReceipts.Put(requestId!,baseline),token,authorized);
         }
         var snapshot=await connection.ReadySnapshotAsync(taskId,token);

@@ -68,7 +68,9 @@ internal static partial class Tab5CodexComposer
         var baselineTask=stored is null?Tab5CodexDeliveryReceipt.ReadAsync(task,text,observation.Token):
             Task.FromResult<Tab5CodexDeliveryReceipt?>(stored);
         try {
-        if(!await Tab5QuickConsole.OpenAsync(task,token))throw new Tab5CodexDesktop.Rejected("desktop_foreground_unconfirmed");
+        // A running turn must already be the foreground editor. Never navigate
+        // on a stale steer, even when the requested title is unique.
+        if(stored?.AppendAfter is null&&!await Tab5QuickConsole.OpenAsync(task,token))throw new Tab5CodexDesktop.Rejected("desktop_foreground_unconfirmed");
         var before=Capture(task);
         if(before is null||!before.Identity.StartsWith("main:",StringComparison.Ordinal)){
             Tab5LocalDiagnostics.Write("CODEX_SEND stage=preflight_capture reason="+CaptureFailureReason(before,EditorDiagnostic));
@@ -89,6 +91,8 @@ internal static partial class Tab5CodexComposer
             throw new Tab5CodexDesktop.Rejected(staged.Error);
         }
         // Revalidate latest turn after staging; never switch to IPC on failure.
+        if(stored?.AppendAfter is not null&&!await Tab5CodexStoredSend.QueuesStillEmptyAsync(task,text,token))
+            throw new Tab5CodexDesktop.Rejected("task_busy_or_state_unknown");
         if(!await current(token))throw new Tab5CodexDesktop.Rejected("turn_changed");
         var result=await SubmitAsync(task,staged.Binding,token,capture,true,Guard,baseline);
         if(result.Submitted)return Guid.TryParse(result.TurnId,out _)?result.TurnId:turn;
