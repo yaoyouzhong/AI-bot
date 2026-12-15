@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.49 - 2026-12-15
+
+### Windows 0.6.49 (unreleased candidate)
+
+- When you start Doubao voice input from TAB5, the bridge waits for the original draft field to be ready. If an elevated Claude Code terminal requires permission, approve the prompt and tap voice input again.
+- While permission for that terminal remains valid, confirming a message on TAB5 sends it without another confirmation on the PC. If the target cannot be verified, the draft is kept.
+- Improved text delivery to the current session in newer Codex clients. You can browse and page through replies that have no text.
+
+### Mac 0.6.49 (candidate pending verification)
+
+- This update includes the Mac candidate source. Codex sessions, Doubao voice input and sending to the original Claude Code terminal still need verification on macOS.
+
 ## 0.6.48 - 2026-12-12
 
 ### Windows 0.6.48
