@@ -1,0 +1,271 @@
+{
+  "basis": {
+    "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.54/AI-bot-tab5-0.2.329-ui-source.zip",
+    "sha256": "0eb19613806b49187a5f7899db0b48633be9d5a3509db02644467ddc0747a5d3",
+    "inventorySha256": "50c147899e6b2529288a8c17fa8bd88734a8129322a3e0da0b9e37f18a75986e",
+    "firmwareBuildCommit": "94806d46d81451b42e24813bbb221be94caf10a0",
+    "membersVerified": 1159
+  },
+  "overlay": {
+    "path": "331.patch",
+    "sha256": "05262bcdcb437e2fbc0d0e0117ff3d20f7a5f9edfdfd179c5bfdf38b9262ef55",
+    "files": [
+      {
+        "path": "STATUS",
+        "beforeSha256": null,
+        "afterSha256": "e59bfa1029343e06f24d8ceebc2f61702728b00da8ce010332e87282d182580e"
+      },
+      {
+        "path": "firmware/CMakeLists.txt",
+        "beforeSha256": "6f1860a27c08e3b128ab4ccdaf90166b7339ae870802bf62b93d15758e29f41a",
+        "afterSha256": "d067cdeed33c4783afbf49504e67ac0173793d3999833c14312717dd3fe4b230"
+      },
+      {
+        "path": "firmware/assets/brands/README.md",
+        "beforeSha256": "29c1628033128ea169508a59124e33c81d7190a17a4c52384c4d7d8aa43f0db4",
+        "afterSha256": "186f76c7af145765b4f969c401e4d4bb59e5d2221ee620d83c46cecb9826214e"
+      },
+      {
+        "path": "firmware/assets/brands/gemini-source.png",
+        "beforeSha256": null,
+        "afterSha256": "55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a"
+      },
+      {
+        "path": "firmware/assets/brands/gemini.png",
+        "beforeSha256": null,
+        "afterSha256": "091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47"
+      },
+      {
+        "path": "firmware/assets/brands/providers.json",
+        "beforeSha256": "6f0842d354f2dd037490bea33696352cd30a7954f4dd53aaeffc5a47b7ffb5e5",
+        "afterSha256": "e054a67ba5164b5b37696e44184691fcd37f4a2828be6fde1cd96c66f238e97f"
+      },
+      {
+        "path": "firmware/main/CMakeLists.txt",
+        "beforeSha256": "d0ddfc29188139f64db8d584463a6b014671e187d201f7b68af813563f9a1b79",
+        "afterSha256": "651771a694dae5ce66c8f949a62b8b8551e84bb3d5df94b0764a970e9e775f2f"
+      },
+      {
+        "path": "firmware/main/brand_gemini.h",
+        "beforeSha256": null,
+        "afterSha256": "8db3900d1896746c14627e7aa89b51826c8ed1bf4214489437300f049037ba08"
+      },
+      {
+        "path": "firmware/main/build_revision.h",
+        "beforeSha256": "69dccd1e4da17999c207791fb2a0ac8685a51d7941345a697f01fa523c8af997",
+        "afterSha256": "59c63918bdcb3dca4dcac9accd14b344fb125fca273de9b546f9bb1527f34199"
+      },
+      {
+        "path": "firmware/main/draw_cache.c",
+        "beforeSha256": "768397ace172facee582b329281e7f7f78d1124dba30e93aca539ea67b596963",
+        "afterSha256": "60113aad4714369843848655419a555b01b1983e158858136657e614932d9e21"
+      },
+      {
+        "path": "firmware/main/gallery_remote.c",
+        "beforeSha256": "fbd6b36aa04286f14c0a0da81c4236bc19e7419204e9ae7701371891d601fbcb",
+        "afterSha256": "f245d0e98f7317d366e1a8995db4fc6fcda63b08bad132553e5843504f23d2a0"
+      },
+      {
+        "path": "firmware/main/gallery_remote.h",
+        "beforeSha256": "d549b101ca5e66a9b9743f792f3670a224650981a33cecfbba4d8870319a0172",
+        "afterSha256": "406df47daee430d737b324d318339db02a3c1d25f50b630b1fa228d509fd45f2"
+      },
+      {
+        "path": "firmware/main/gallery_speed_memory.h",
+        "beforeSha256": null,
+        "afterSha256": "3202bed624ae86c1095401de327f4e52e2d1598f23feba1ddaed3913e8a5f9f5"
+      },
+      {
+        "path": "firmware/main/gallery_store.c",
+        "beforeSha256": "b1284c9bfec0473a48ace68566c4bff10f540d22b90b4137a4abe85c25c8fcec",
+        "afterSha256": "6989e58494244f0b8feaa42250b2993f8ffea8d798fccd93b30129fd73eb9d49"
+      },
+      {
+        "path": "firmware/main/gemini_review_remote.c",
+        "beforeSha256": null,
+        "afterSha256": "c27fe18853da7118bee309aa87e260b03c999a318f3e7f3f7d45d0bdaa4fbe68"
+      },
+      {
+        "path": "firmware/main/gemini_review_remote.h",
+        "beforeSha256": null,
+        "afterSha256": "4add5e7bf9058364e7c24b41a23173d72bfe26a5b06ab76a08aacbe3c92d2036"
+      },
+      {
+        "path": "firmware/main/gemini_reviewed_share.h",
+        "beforeSha256": null,
+        "afterSha256": "5e14158a5f700978e56c3c1b8001a051fe205ea46f151c6a6882bff721b88cd0"
+      },
+      {
+        "path": "firmware/main/gemini_session_state.h",
+        "beforeSha256": null,
+        "afterSha256": "8f0f8b322c2d81326cf255698745724b616ad6f58581f1aa07ddfa48cc7ce3ce"
+      },
+      {
+        "path": "firmware/main/rpc_link.c",
+        "beforeSha256": "25aa406287853761e824e601bfdb98a8e1d3c64281b103a4cc26c7daf6ad8dca",
+        "afterSha256": "3b80faa45c6a139a0e86b4c67af6932b5ad6d8a9a0aa6de2d3e9f5f725768b26"
+      },
+      {
+        "path": "firmware/main/ui.c",
+        "beforeSha256": "2bd85577182b1776bedb4ae1b10677885035829be633d2673f66c6d2c00c5dfa",
+        "afterSha256": "03cac71f5cc3d1ed44c4b1128ac8730df71a05ce44737e40c3e890847d8fa483"
+      },
+      {
+        "path": "firmware/main/ui_automation.h",
+        "beforeSha256": "cc49dbab86c8297f69e8a1632efc7d45835a88020af7962f90d70f22cc33fe09",
+        "afterSha256": "8fda971c4eace9c680ce93e48190a5629e92a404e880c2d32b7a7be217e5b8df"
+      },
+      {
+        "path": "firmware/main/ui_automation.inc",
+        "beforeSha256": "56cbe7030eb20545a64e1158f9c2f64005e575ce7667bd50741ab8baedb4049a",
+        "afterSha256": "8defb577951ac00d4c57c1b728037d18ab31c5df18c9d71d7eaecebcfdf7c51c"
+      },
+      {
+        "path": "firmware/main/ui_dashboard.h",
+        "beforeSha256": "7d83a99d65d94d9e5dc923d2b3c09648d98062156eb39468de14b699ad6ea255",
+        "afterSha256": "6549556421265a4830a0cc97277e8e25cef04b553930c284b51c52698c64a7ff"
+      },
+      {
+        "path": "firmware/main/ui_gallery_saver.h",
+        "beforeSha256": "5a5fe9701c67014b7ad0870b2193f7db59008063eb32d83491aa074442e44123",
+        "afterSha256": "c23fcb0ad6e165bb363399ae180653673a449af04e4c1386660af0cf126cfda5"
+      },
+      {
+        "path": "firmware/main/ui_gemini_session.h",
+        "beforeSha256": null,
+        "afterSha256": "aec1d654fdf7f3c119bce812de01a8ee2cbed9b41f77bb1342a0c96504a18f54"
+      },
+      {
+        "path": "firmware/main/ui_google_quota.h",
+        "beforeSha256": null,
+        "afterSha256": "d68e0e31c5cef46272fb32c0458cc7ac93e719f68a3d0420d5fefa6528c63957"
+      },
+      {
+        "path": "firmware/main/ui_prefs.h",
+        "beforeSha256": "e31a1fb79a95f60f8b3a02421d84f5bb283c1ca4bcf66e0aeea214cbb9a7dfc6",
+        "afterSha256": "8ee25b09354aaf6ea56943f2a7cdc79021731af5f2f572bbddf3e4f7bd083b4b"
+      },
+      {
+        "path": "firmware/main/ui_resident.inc",
+        "beforeSha256": null,
+        "afterSha256": "2f6569fd289f14aed6f4c3f28d319be7bb8314e47906f9b49215d6e4a4455538"
+      },
+      {
+        "path": "firmware/main/usb_link.c",
+        "beforeSha256": "c164b8bcb1b66225b5ea9e24de561ee14c501c512a092a293e16017c7e16efd8",
+        "afterSha256": "709647c7aaf6f1747fe156acc340b80f94423b69e65b2d541e377d31385e6c94"
+      },
+      {
+        "path": "scripts/generate-gemini-brand.py",
+        "beforeSha256": null,
+        "afterSha256": "7cf94eb34437fd5545be3bb2860d9c211160c0f78325d2923acd7eec8aade6e2"
+      },
+      {
+        "path": "tests/ui-preview/gallery_worker_test.c",
+        "beforeSha256": "587d5fd7ff5c5c8f8ae28de81cbbfe6c9328800d2ac87199adb8416e9f52cda8",
+        "afterSha256": "3307a89c5b7fdfcb1d3a883408fad8b0ec4f589c254d3847db3f2ec7e71cf871"
+      },
+      {
+        "path": "tests/ui-preview/gemini_review_remote_preview.h",
+        "beforeSha256": null,
+        "afterSha256": "1f0619a53c35e0880244d56deee518d0985a5735fd6254148d4e066dc14a47cd"
+      },
+      {
+        "path": "tests/ui-preview/gemini_review_v2_core_test.c",
+        "beforeSha256": null,
+        "afterSha256": "a90985ea1edd44a80771af8d8fe4c751de5df1ebfe6ccafcabe7c07394cb8b3e"
+      },
+      {
+        "path": "tests/ui-preview/gemini_reviewed_ui_test.h",
+        "beforeSha256": null,
+        "afterSha256": "83fc21fec5d17d5856bb2a61d248fd4d1f1b7d705b4c577e726751e7589a95cb"
+      },
+      {
+        "path": "tests/ui-preview/gemini_session_test.h",
+        "beforeSha256": null,
+        "afterSha256": "564f8649541e9e4c4c456003b6c8b07246b9f627b726b49475ea4494be6509b2"
+      },
+      {
+        "path": "tests/ui-preview/google_quota_test.h",
+        "beforeSha256": null,
+        "afterSha256": "6c8e2827c3f3bdf5736c498b31274d855103d1ab2bf1710bac57bb07bd0e2984"
+      },
+      {
+        "path": "tests/ui-preview/preview.c",
+        "beforeSha256": "fee7562cf5a007aebd9fb5243c8b9983671c328d58a0fc4a1b3d77516a4aa81a",
+        "afterSha256": "3802c0127897be8b8e8bc78ac0ca1fb9a972a6ebc207f078b75c1d4a3def1e3e"
+      },
+      {
+        "path": "tests/ui-preview/reading-stubs/nvs.h",
+        "beforeSha256": "79dfad18d7ef0373da939064a96d2c68f1f3b24359acf01e61c14916a1724614",
+        "afterSha256": "5be13737174183c8ccfbc1581af0e5e9c20157244251cf9a007b417a2a54b4f8"
+      },
+      {
+        "path": "tests/ui-preview/resident/Check.csproj",
+        "beforeSha256": null,
+        "afterSha256": "1555f94145ad9ee23ff5babb12f7e798d6bce8ea418caffb4486881c2dd581b0"
+      },
+      {
+        "path": "tests/ui-preview/resident/Program.cs",
+        "beforeSha256": null,
+        "afterSha256": "f0f72e6203cbfac2703a96caeac010554f5fdae3b7506c535170a5c54804c260"
+      },
+      {
+        "path": "tests/ui-preview/resident/check.py",
+        "beforeSha256": null,
+        "afterSha256": "a1a90bf08a39f858033134f250d5d42b9ae1526edbe3043916ebde44aabc703a"
+      },
+      {
+        "path": "tests/ui-preview/resident_check_test.h",
+        "beforeSha256": null,
+        "afterSha256": "a644cb2db3e5c76038a12dc4b1fa82f1ab536058f8012a7145c0e2a7f2507890"
+      },
+      {
+        "path": "tests/ui-preview/saver_prefs_test.c",
+        "beforeSha256": "bd772027b60fe6ef34baf1905060bcb7eaacfe441fd8276981ffb1315386af39",
+        "afterSha256": "6b9b54f2552882dc70cd9cc976d9515543249261159f99a5d56e0f319cfc5bbf"
+      },
+      {
+        "path": "tests/ui-preview/speed_cases.h",
+        "beforeSha256": null,
+        "afterSha256": "43796b539587635c469b2181038969a3f55c07450e26faa1d90932bcaefa68b9"
+      },
+      {
+        "path": "tests/ui-preview/speed_host.h",
+        "beforeSha256": null,
+        "afterSha256": "cda9c34ec70a3c95a2c590966c6dcedbdf7aa0fc05b6fc65f782ac97fd79739f"
+      },
+      {
+        "path": "tests/ui-preview/speed_host.py",
+        "beforeSha256": null,
+        "afterSha256": "0a0551a5bdbad2d0b7c5608da595b3ab20d73af6606a92ea347d457f88b3b8dc"
+      },
+      {
+        "path": "tests/ui-preview/workspace_brand_tabs_test.h",
+        "beforeSha256": "e8ebc3dfef8be932759d0e7e6040f68b791834db70d5ff293d6102d501f0ebe0",
+        "afterSha256": "eefbbd16705887c61e58cbc43b0a38ae2adc90cbe820963b6bd2cdb67b8f3f90"
+      }
+    ]
+  },
+  "target": {
+    "version": "0.2.331-ui",
+    "internalRevision": "R8",
+    "sourceCommit": null,
+    "sourceInventorySha256": "1763a317d7bec4c99c2d18fc43b80c570e720b056d81c1ce4bb07aca9057e656",
+    "sourceFiles": 1083,
+    "applicationSha256": "1a6c5b59f7a92adcdaad75b7e339d2bdac44efda2b8c0368748a823f9dbedb77",
+    "applicationElfSha256": "cd0ee8307e586e578ae7ef6c14f2d054c979a892a103fe3c8cf41c4c930934ce",
+    "applicationBytes": 6863824,
+    "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+    "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+    "reproducibleBinaryVerified": false,
+    "edition": "standard",
+    "optionalArt": true,
+    "bundledArt": false,
+    "note": "R8 file inventory, no Git commit assigned. Bootloader and blank otadata generated separately using retained R8 configuration. SDK local deltas from retained checkout."
+  },
+  "sdkPatches": {
+    "ESP-IDF-local-changes.patch": "722d0de09666160be107bcaf958a1888212a8bda1aefc399ecdaa064e37c635f",
+    "ESP-IDF-nimble-local-changes.patch": "4c5596ff7c35a2bd71112f02db65f9a025073040760c42152392630bcecb6873"
+  }
+}

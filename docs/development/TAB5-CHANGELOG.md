@@ -2,6 +2,15 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.331-ui - 2026-12-15
+
+### Improvements
+- Configured models appear first in the Model Quotas dropdown. Gemini shows the percentage used for each group over five hours and a week. Each time marker follows its reset countdown.
+- When the shared Claude and GPT group lacks a reset time, it uses the valid Gemini reset for the same period. Argon appears only with its own quota data, including 0%.
+
+### Fixes
+- Dialogue now tells you when Gemini conversations are unavailable instead of asking you to wait for a sync.
+
 ## 0.2.330-ui - 2026-12-12
 
 ### Added
