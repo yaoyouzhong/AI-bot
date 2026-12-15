@@ -1,4 +1,39 @@
-# Windows R20 交接给 Mac · 2026-12-15
+# Windows 与 Mac 桥接 0.6.49 · R22 内部试装交接
+
+## R22 双端共同起点 · 2026-12-15
+
+Windows 从 Mac 提交 `5443fe6e09a166a430268a1df4b9f6281c38a780` 接入，已包含 PR #150 的 R20 交接头 `dfff9e282e0d447f4cbddebb9eb39e649fbfbd0c` 和 R21 实测回执。Windows 实现提交为 `bae6d6a4c1455f3838548ca73999ed971b1f00a3`。其后随附本交接和中英文候选日志。下文第 1 至 6 节是原 R20 交接记录，不能用其中的旧目录指纹打 R22。
+
+**两端使用协调人给出的同一个完整冻结 SHA**。从 GitHub 取得后，在独立干净目录检出该 SHA，以下校验全部通过再打包。保留日常目录及未推送工作。不要重复应用原 Mac 增量，也不要直接使用分支最新值替代冻结提交。
+
+```bash
+set -eu
+test "$(git rev-parse HEAD)" = "${R22_SHA:?先设置双方确认的完整提交号}"
+test -z "$(git status --porcelain)"
+test "$(cat VERSION)" = 0.6.49
+git merge-base --is-ancestor bae6d6a4c1455f3838548ca73999ed971b1f00a3 HEAD
+test "$(git rev-parse HEAD:windows-app)" = acb727458917959ad3998cae117fef8082f18e3c
+test "$(git rev-parse HEAD:mac-app)" = 25d113aa7b44bd9b7b2273babfbe70eb01384335
+test "$(git rev-parse HEAD:resources)" = e24d691ba00295ccb21c20c6733a4e1cc3d52f26
+test "$(git rev-parse HEAD:protocol)" = f1c3a4963acd74bdf4610f8cc10fc69f1316fc41
+```
+
+- 正式桥接 0.6.48，已装 Windows R20 和 Mac R21 分别保留原验收。R22 为双端内部候选，沿用协议和已装 TAB5，无需刷机。Windows 沿用 R20 的普通托盘和授权配置。Mac 按原机固定身份签名，分别记录实际构建、包内版本、包 SHA-256、签名状态、升级结果和运行版本。按授权安装和实测，合并、发布另行安排。
+- Windows 已完成 Release 构建（0 错误，3 条既有警告）、18 字段状态检查、38 项追加模拟检查、20 项空闲发送检查，以及旧接口、队列、日志恢复、未确认查询和翻页回归。测试使用合成数据。Mac 端原生检查见下方 5443fe6e 的记录。两端仍需对 R22 原包验收。
+
+### Windows 承接结果 · 指定轮次追加
+
+待验收：Windows｜新版 Codex 忙碌原会话的引导和排队
+
+只有旧管道在连接前确实不存在时才使用兼容路径。按当前登录、桌面启动时间、活动写入锁和根轮次判断运行状态，独立于历史页显示。仅对前台原会话主编辑器执行明确的纯文字追加，不新增停止权限。普通发送遇到忙碌会话保留草稿。英文和中文各检查一次直接引导或默认排队，覆盖两种动作。确认只有原会话收到一次、原任务继续、没有新开会话。轮次结束、窗口或条目变化、待用户处理、已有草稿、附件、队列非空或授权撤销时不得点击。已连接的旧接口保持原有分支。
+
+### Windows 承接结果 · 回执与草稿
+
+待验收：Windows｜同轮新增消息、队列确认和迟到回执
+
+按下前记录用户项序号和标识摘要。仅在原轮新增用户项且标识与全文核对通过，或先前为空的本地或服务端队列中新出现唯一匹配项时确认。排队只表示桌面已接收。对照同文其他会话、重复请求、迟到回执和新增草稿，确认查回执不重复发送，送达后只清对应原草稿。保留既有未确认处理。Mac 对照下方两项原交接复测，双方只回传脱敏结果。
+
+## 历史记录 · Windows R20 交接给 Mac · 2026-12-15
 
 **先跑 Mac 原生回归，优先实测新版 Codex 的当前会话发送、空回复翻页、豆包语音和 Claude 原终端。** Windows 已验证的行为列在下方。Mac 先找现有等价实现，复现差异后再改。不要在两台机器之间拷贝整个工作目录。
 
@@ -16,6 +51,7 @@ src=8c5224ab0d244820f1dac7ca9d6fedf0cae77f9b
 dest="$(mktemp -d "$HOME/AI-bot-Mac-R20.XXXXXXXX")"
 git clone --quiet --branch "$branch" https://github.com/yaoyouzhong/AI-bot.git "$dest"
 cd "$dest"
+git switch --detach dfff9e282e0d447f4cbddebb9eb39e649fbfbd0c
 git merge-base --is-ancestor "$src" HEAD
 test "$(git rev-parse HEAD:mac-app)" = cfa6fadf72c0415f2961fb910f27abf1bd02883c
 test "$(git rev-parse HEAD:windows-app)" = 535b8f6511f7c927d1b4fbe906842137574e782b
