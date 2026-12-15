@@ -2,6 +2,8 @@
 
 [Downloads and SHA-256 checksums](../DOWNLOADS.en.md) · [Illustrated first-install guide (简体中文)](FIRST-INSTALL.zh.md)
 
+[v1.0.58](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.58) includes Windows and Mac bridges 0.6.49, TAB5 0.2.331-ui and ESP8266 0.5.12. Update the bridge first if it cannot find the small display update.
+
 ## 1. Install the desktop bridge
 
 Open the [download center](../DOWNLOADS.en.md) and choose your computer. Compare the download’s SHA-256 with the checksum listed there before installing.
