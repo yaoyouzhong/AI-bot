@@ -1,8 +1,12 @@
 # Release 说明模板 / Release notes template
 
-每次产品发布在 Releases 里只有一条产品总页。标题尽量简短，使用「版本号 + 主要变化关键词」，便于仓库主页右侧 Releases 栏显示，例如 `v1.0.53 双语·Mac内存修复`；按实际动作表达（例如「修复覆盖升级」「优化双端设置布局」），无需机械拆成两段；不要堆砌完整句子或内部候选代号。组件实际版本写在正文，历史 `AI-bot vX.Y.Z` 标题继续兼容。图库单独使用 `AI-bot Gallery YYYY.N`。内部交接保留 Draft 状态。
+每站每版只发布一条产品总页。GitHub 和 Gitee 的正式标题只写产品名和版本号，例如 `AI-bot v1.0.58`。标签为 `v1.0.58`。不要省略产品名，不加功能副标题、卖点或内部代号。历史发布保留原记录。
 
-Keep the product title short: version number followed by the main user-facing changes, so it fits the repository's Releases sidebar. Preserve the exact version; historical `AI-bot vX.Y.Z` titles remain compatible. Set the reviewed title with `gh release edit <product-tag> --title '<short title>'`; promotion retries preserve a compatible descriptive title rather than renaming it. This changes only release metadata, not packages or source tags.
+发布前分别打开 GitHub 和 Gitee 上一版已公开的合规 Release，核对实际标题、正文层级、下载链接及其目标。以同站页面为固定对照，保留标题层级、项目符号、空行和分隔线的用法，不重新设计布局。下载置顶，中文依次列桌面桥接（Windows、Mac）、TAB5、ESP8266，英文在后半按相同顺序排列。每个组件只展示有内容的分类。恢复已有功能、解决新版兼容问题均归入「修复」，例如恢复 Codex 忙碌会话中追加消息的能力。
+
+发布前核对本次两站待发布标题、正文及附件目标。公开后从两站用户可见的 Release 页面重新读取标题、正文和标签，逐个打开实际下载链接并比对文件名和校验清单。草稿预览不能代替公开核验。
+
+Use the product name and version alone on both sites, for example `AI-bot v1.0.58`. Keep the Git tag as `v1.0.58`. Compare each site with its previous compliant public release before publishing. Preserve its heading levels, lists, spacing and separators. Put downloads first, then Chinese notes for the desktop bridge (Windows and Mac), TAB5 and ESP8266. Repeat that order under English. Classify restored behavior and compatibility fixes under Fixes. Check the proposed titles, sections and links on both sites, then verify the live pages and downloads after publication.
 
 TAB5 固件的更新标题使用公开简称，例如「TAB5 固件 325」。在下载行同时标明完整镜像版本，例如「TAB5 固件 325（镜像版本 `0.2.325-ui`）」，便于核对附件。镜像版本、附件文件名和组件标签均保留完整版本。桌面桥接使用 Windows 和 Mac 实际发布的完整版本。
 
@@ -19,7 +23,7 @@ Use the short TAB5 display version in the update heading, such as “TAB5 firmwa
 ### 更新明细写法 / Writing the change list
 
 - 对照各平台或组件上一实际公开版本和本次发布的安装包或镜像，逐项核对新增功能、可感知修复和入口变化。
-- 按实际产物分组：Windows 安装器、Apple Silicon Mac 应用、TAB5 固件、ESP8266 固件等。两端共同变化可写在明确的共同小节，平台专属内容写到对应产物。每组依实际内容使用 **新增**、**优化**、**修复**、**其他**，没有内容的分类不列出；不凭空补项。每条先说用户会看到什么变化或哪个问题得到修复。
+- 按实际产物分组：Windows 安装器、Apple Silicon Mac 应用、TAB5 固件、ESP8266 固件等。共同变化分别写入 Windows 和 Mac 小节，平台专属内容只写到对应产物。每组依实际内容使用 **新增**、**优化**、**修复**、**其他**，没有内容的分类不列出；不凭空补项。每条先说用户会看到什么变化或哪个问题得到修复。
 - 公开说明只收录随安装包或固件交付的变化，以及影响用户的必要操作。内部验收边界、模拟缩放、测试过程、日志、测试覆盖和机器特定细节留在 PR、验收报告、构建记录；只有确实影响用户实际使用的已知限制才简短注明，不虚称全部通过。用实际界面名称写最短路径。安装迁移细节放在安装指南，单台电脑上的手动清理、重新固定或临时验收操作留在内部记录。
 - 核对中英文覆盖同一组变化和必要说明。公开前审阅最终草稿的渲染结果，逐个检查标题、版本、平台分组及下载入口，修正重复内容。
 
@@ -28,34 +32,57 @@ Compare the packages and firmware images being shipped with the previous public 
 ```markdown
 ## 下载
 
-从本页 Assets 或[下载中心](下载中心链接)获取本次安装包。[首次安装图文](安装指南链接)
+- 桌面桥接 X.Y.Z：[Windows 安装器](安装器链接) · [Mac 应用](应用链接)
+- TAB5 固件 331（镜像版本 `0.2.331-ui`）：[TAB5 首次安装](首刷包链接) · [TAB5 升级](升级包链接)
+- ESP8266 固件 X.Y.Z：[ESP8266 精简刷机包](刷机包链接)
 
-- TAB5 固件 325（镜像版本 `0.2.325-ui`） · [首次安装](首刷包链接) · [固件升级](升级包链接)
+[本次下载 SHA-256 校验清单](校验链接)
 
-## 本次更新
+## 桌面桥接 X.Y.Z
 
-### Windows 桥接 X.Y.Z
+### Windows X.Y.Z
 
-**修复**
+#### 修复
 - 本次实际修复。
 
-### Mac 桥接 X.Y.Z
+### Mac X.Y.Z
 
-**优化**
+#### 优化
 - 本次实际优化。
 
-### TAB5 固件 325
+## TAB5 固件 331
 
-**新增**
+### 新增
 - 本次实际新增。
 
-### 沿用组件（无需更新）
+## ESP8266 X.Y.Z
 
-- 原实际公开版本及无需更新说明。
+### 优化
+- 本次实际优化。
 
 ## English
 
-English notes follow the same artifact groups and nonempty categories.
+### Desktop bridge X.Y.Z
+
+#### Windows X.Y.Z
+
+##### Fixes
+- Describe the Windows fix.
+
+#### Mac X.Y.Z
+
+##### Improvements
+- Describe the Mac improvement.
+
+### TAB5 firmware 331
+
+#### Added
+- Describe the new TAB5 feature.
+
+### ESP8266 firmware X.Y.Z
+
+#### Improvements
+- Describe the ESP8266 improvement.
 
 <!-- Preserve actual aibot-product-only / release identity / freeze / manifest markers from automation. -->
 ```

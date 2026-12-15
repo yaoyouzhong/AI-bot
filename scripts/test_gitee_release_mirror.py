@@ -47,10 +47,10 @@ class MirrorTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name);self.catalog=deepcopy(dc.load())
-        self.catalog["downloads"]["windows"]["tag"]=TAG
         self.local={}
         for slot in dc.INSTALL_DOWNLOADS:
             item=self.catalog["downloads"][slot]
+            item["tag"]=TAG
             path=self.root/item["file"];data=("fixture:"+slot).encode()
             path.write_bytes(data);item.update(size=len(data),sha256=hashlib.sha256(data).hexdigest())
             self.local[path.name]=path

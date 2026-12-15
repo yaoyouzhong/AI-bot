@@ -233,7 +233,7 @@ The current Windows 0.6.32 and Mac 0.6.34 bridges continue to supply their exist
 
 <img src="assets/screens/esp-gemini-preview.png" width="240" alt="Gemini 5H / Weekly">
 
-Gemini 小屏预览使用演示数据，外框跟随 5H。 / Gemini preview with sample data. The border follows 5H.
+上图为旧版 Gemini 小屏演示，外框跟随 5H。0.5.12 起，外框显示本周已用比例，5H 和 Weekly 两条进度显示剩余额度。 / This earlier Gemini preview shows a 5H border. In 0.5.12 the border shows weekly usage, while the 5H and Weekly bars show remaining quota.
 
 ### 整体用法：电脑配置，小屏自动展示
 

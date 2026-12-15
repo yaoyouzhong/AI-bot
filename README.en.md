@@ -105,7 +105,7 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 </tbody>
 </table>
 
-<sub>Sample data. The small display shows the native Mac preview. The Device Center screenshot and TAB5 animation show earlier versions. [Feature gallery](docs/FEATURES.zh.md)</sub>
+<sub>Sample data. The small display shows an earlier native Mac preview. In 0.5.12 the Gemini border shows weekly usage. The Device Center screenshot and TAB5 animation show earlier versions. [Feature gallery](docs/FEATURES.zh.md)</sub>
 
 [Native Mac gallery](docs/FEATURES.zh.md#mac-native): 0.6.15 authorization guide examples plus management-window captures retaining their historical provenance, all using native controls and isolated demo data.
 
@@ -146,20 +146,16 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 <!-- latest-product:start -->
 
-**v1.0.57** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57)
+**v1.0.58** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.58)
 
-Current public versions: Windows 0.6.48 · Mac 0.6.48 · TAB5 0.2.330-ui · ESP8266 0.5.11
+Current public versions: Windows 0.6.49 · Mac 0.6.49 · TAB5 0.2.331-ui · ESP8266 0.5.12
 
-- **Windows 0.6.48 · Added:** Select Gemini in Device Center → Data settings to see five-hour and weekly allowances from an Antigravity subscription. Sign in to the official CLI first. Gemini API project usage is separate.
-- **Windows 0.6.48 · Improvements:** Both devices list display, data and connection settings first. Open Firmware upgrade from Manage. On the small display, choose Back up only without selecting firmware.
-- **Windows 0.6.48 · Fixes:** When Windows confirms there is no active physical console, Setup defers optional one-click unlock initialization so the bridge can finish installing. Other installation errors still surface.
-- **Mac 0.6.48 · Added:** Choose Gemini quota collection per device. The bridge loads a CLI conversation’s messages only when you open that conversation on TAB5.
-- **Mac 0.6.48 · Improvements:** Device Center uses the same settings order and firmware upgrade entry as Windows. Choose a local folder for a small-display backup. Canceling leaves the device untouched.
-- **TAB5 firmware 330 · Added:** Select Gemini on Overview to see separate five-hour and weekly allowances. Automatic selection prioritizes Codex, Claude and Gemini when data is available. Manual choices are preserved.
-- **TAB5 firmware 330 · Improvements:** Quota cards show whole percentages while bars retain the underlying precision. When the reset time is known, a ring tracks time remaining in the window.
-- **ESP8266 firmware 0.5.11 · Added:** Choose Gemini in display settings for separate 5H and Weekly bars. The border follows the remaining 5H allowance. Cached or unavailable data is labeled.
-- **ESP8266 firmware 0.5.11 · Improvements:** The mascot sits higher, with eight pixels between the quota rows. Windows and Mac previews use the same layout.
-- **ESP8266 firmware 0.5.11 · Other:** If the small display update is missing, upgrade the desktop bridge first, then check for firmware updates again.
+- **Windows 0.6.49 · Improvements:** In-place upgrades check for conflicts before closing the tray app, preserve settings and pairing, and remove retired files. Unrelated DLLs in the installation folder no longer block startup solely because they are unlisted.
+- **Windows 0.6.49 · Fixes:** Fixed an issue that prevented appending a message while Codex was responding in recent versions.
+- **Mac 0.6.49 · Fixes:** Fixed an issue that prevented appending a message while Codex was responding in recent versions.
+- **TAB5 firmware 331 · Improvements:** Configured models appear first in the expanded quota list. Gemini groups show five-hour and weekly usage with synchronized indicators and reset countdowns.
+- **TAB5 firmware 331 · Fixes:** The conversation page now tells you when Gemini conversations are unavailable.
+- **ESP8266 firmware 0.5.12 · Improvements:** The Gemini outer ring shows weekly usage and no longer substitutes five-hour data when weekly data is missing. The 5H and Weekly bars still show remaining quota, rounded to whole percentages.
 
 <!-- latest-product:end -->
 
@@ -192,11 +188,11 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.48 | [Download · 31 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.48 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-bridge-v0.6.48-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
-| ESP8266 display · first install / upgrade | 0.5.11 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-esp8266-0.5.11-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.330-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.330-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/AI-bot-tab5-0.2.330-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.57/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.49 | [Download · 30 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.49 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| ESP8266 display · first install / upgrade | 0.5.12 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
+| TAB5 · first install from factory system | 0.2.331-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-tab5-0.2.331-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.331-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-tab5-0.2.331-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
@@ -229,7 +225,7 @@ On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware 
 
 **Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.57) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.58) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 source and builds](tab5/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)
