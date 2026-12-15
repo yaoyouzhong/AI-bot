@@ -287,7 +287,8 @@
     "docs/development/tab5-318-r4-source/source-overlay.zip": "6d2e51c089358b52c256eea9548406d56ce8a7ec3d33ed2fa48497c06b9b1aeb",
     "docs/assets/screens/tab5-overview-0327-working.gif": "64c776cd1885335fd1587767644fff720fec2bd30dbc6a9dc0fcbae56f6a9a97",
     "docs/assets/screens/tab5-overview-0331-r5-gemini-demo.gif": "54e75c11747c2d82db5924833bdcdc1cf82756541f46a47cb68f382a3b8e75b4",
-    "docs/assets/screens/tab5-overview-0331-r5-gemini-demo.png": "dadc23cadb076892a6a45a7a7a6bf82e274a9fa43ca44c3c98fd56b0e2f11af8"
+    "docs/assets/screens/tab5-overview-0331-r5-gemini-demo.png": "dadc23cadb076892a6a45a7a7a6bf82e274a9fa43ca44c3c98fd56b0e2f11af8",
+    "esp8266/src/GeminiLogo.h": "1936bd615ac2af180003084185147dbc0715c445a7d44e4d428db89f29276666"
   },
   "windowsPackageNotices": {
     "NAudio.Core/2.2.1": "naudio/license.txt",
@@ -431,5 +432,28 @@
     },
     "scope": "Maintainer explicitly directed this official mark for accurate identification of the compatible Gemini service in the TAB5 overview model picker, overview cards, and read-only session switch. Same 36×36 transparent graphic, centered proportional fit, original colors and shape. No Google affiliation, endorsement, verified formal Google approval, or MIT relicensing claimed. This is a development candidate, not authorization to deploy or release.",
     "guidance": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons"
+  },
+  "geminiQuotaDisplayProvenance20261214": {
+    "recordedOn": "2026-12-14",
+    "owner": "Google LLC",
+    "officialSourceUrl": "https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png",
+    "guidance": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons",
+    "sourceRecord": "tab5GeminiServiceMark20261211",
+    "sourceArchiveOverlay": "docs/development/tab5-329-google-quota/google-quota.patch",
+    "inputs": {
+      "firmware/assets/brands/gemini-source.png": "55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a",
+      "firmware/assets/brands/gemini.png": "091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47"
+    },
+    "derivatives": {
+      "esp8266/src/GeminiLogo.h": {
+        "sha256": "1936bd615ac2af180003084185147dbc0715c445a7d44e4d428db89f29276666",
+        "format": "36x36 RGB565 on black, no rescaling",
+        "usedBy": [
+          "esp8266/src/AntigravityQuota.h"
+        ]
+      }
+    },
+    "scope": "Service identification in the ESP8266 quota view only. This record documents provenance and exact bytes.",
+    "thirdPartyApproval": "No evidence of Google approval is on file. This record does not grant permission to publish, imply endorsement or relicense Google artwork under MIT."
   }
 }

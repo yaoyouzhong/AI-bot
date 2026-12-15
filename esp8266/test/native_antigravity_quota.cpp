@@ -30,6 +30,11 @@ int main(int argc,char** argv) {
   assert(sample.group[2].window[0].kind==Kind::Unknown && sample.group[2].window[1].reset==-1);
   char buffer[24];formatRemaining(sample.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"0%"));
   formatRemaining(sample.group[1].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"12003#"));
+  formatRemaining(sample.group[0].window[1],buffer,sizeof(buffer));assert(!strcmp(buffer,"84%"));
+  auto fractional=oneWindow(R"({"durationSeconds":18000,"remainingPercent":92.497})");
+  formatRemaining(fractional.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"92%"));
+  fractional.group[0].window[0].remaining=92.5;
+  formatRemaining(fractional.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"93%"));
   const auto now=static_cast<uint32_t>(quotaResetEpoch("2026-12-11T21:00:00Z"));
   assert(now>0 && sample.group[0].window[0].reset==quotaResetEpoch("2026-12-12T07:00:00+08:00"));
   assert(sample.group[0].window[0].reset==quotaResetEpoch("2026-12-11T18:00:00-05:00"));
@@ -74,17 +79,16 @@ int main(int argc,char** argv) {
   const auto& five=fresh.group[0].window[0];
   const auto& weekly=fresh.group[0].window[1];
   assert(!*statusLabel(fresh,false) && !*statusLabel(fresh,true));
-  assert(membershipLabel(false)==nullptr && membershipLabel(true)==nullptr);
-  formatRemaining(five,buffer,sizeof(buffer));assert(!strcmp(buffer,"94%"));
-  formatRemaining(weekly,buffer,sizeof(buffer));assert(!strcmp(buffer,"98%"));
-  assert(quotaPixels(five,928)==878 && quotaPixels(five,BarWidth)==176);
+  formatRemaining(five,buffer,sizeof(buffer));assert(!strcmp(buffer,"95%"));
+  formatRemaining(weekly,buffer,sizeof(buffer));assert(!strcmp(buffer,"99%"));
+  assert(quotaPixels(five,BarWidth)==176);
   assert(quotaPixels(weekly,BarWidth)==183);
   formatCountdown(countdownMinutes(weekly,now),buffer,sizeof(buffer));assert(!strcmp(buffer,"3d 0h"));
   auto zero=fresh;zero.group[0].window[0].remaining=0;zero.group[0].window[1].remaining=0;
   auto cachedFresh=fresh;cachedFresh.stale=true;cachedFresh.status=Status::Unavailable;
   auto onlyOther=fresh;onlyOther.group[0]=Group{};
   assert(onlyOther.hasGroups() && !hasGeminiData(onlyOther));
-  assert(!strcmp(statusLabel(onlyOther,false),"Unknown"));
+  assert(!*statusLabel(onlyOther,false) && !*statusLabel(onlyOther,true));
   auto counts=fresh;counts.group[0].window[0].kind=Kind::Count;counts.group[0].window[0].remaining=12003;
   counts.group[0].window[1].kind=Kind::Count;counts.group[0].window[1].remaining=1.234567890123e100;
   auto disabled=fresh;disabled.group[0].window[0].kind=Kind::Disabled;
@@ -92,8 +96,8 @@ int main(int argc,char** argv) {
   auto missingFive=fresh;missingFive.group[0].window[0]=Window{};
   auto missingReset=fresh;missingReset.group[0].window[0].reset=-1;
   auto extremes=fresh;extremes.group[0].window[0].remaining=99.9999;extremes.group[0].window[1].remaining=100;
-  assert(quotaPixels(counts.group[0].window[0],928)==0 && quotaPixels(disabled.group[0].window[0],928)==0 && quotaPixels(missingFive.group[0].window[0],928)==0);
-  formatRemaining(extremes.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"99%"));
+  assert(quotaPixels(counts.group[0].window[0],BarWidth)==0 && quotaPixels(disabled.group[0].window[0],BarWidth)==0 && quotaPixels(missingFive.group[0].window[0],BarWidth)==0);
+  formatRemaining(extremes.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"100%"));
   formatRemaining(extremes.group[0].window[1],buffer,sizeof(buffer));assert(!strcmp(buffer,"100%"));
   formatRemaining(counts.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"12003#"));
   formatRemaining(disabled.group[0].window[0],buffer,sizeof(buffer));assert(!strcmp(buffer,"Off"));
@@ -115,6 +119,32 @@ int main(int argc,char** argv) {
     }
     return count;
   };
+  // Exercise wire parsing and the production repaint cache. The expected
+  // green spans use Codex's four overlapping 232px edges.
+  Frame live;PaintState paint;
+  for(int used:{0,5,95,100,5}) {
+    // Fixed 5H remaining 17% cannot produce any of the expected Weekly spans.
+    auto test=oneWindow(std::string(R"({"durationSeconds":18000,"remainingPercent":17},{"durationSeconds":604800,"remainingPercent":)")+std::to_string(100-used)+"}");
+    test.group[0].window[0].reset=now+7200;
+    test.group[0].window[1].reset=weekly.reset;
+    paint.update(live,test,DisplayLanguage::Language::English,now,0,1);
+    const int span=used*928/100;
+    for(int y=4;y<236;++y)for(int x=4;x<236;++x) {
+      if(x>=14 && x<226 && y>=14 && y<226) continue;
+      bool on=(y<14 && x-4<span)||(x>=226 && y-4<span-232)||
+              (y>=226 && 235-x<span-464)||(x<14 && 235-y<span-696);
+      assert(pixel(live,x,y)==(on?Green:Track));
+    }
+    live.save(output+"/used-"+std::to_string(used)+".ppm");
+  }
+  auto disabledWeek=fresh;disabledWeek.group[0].window[1].kind=Kind::Disabled;
+  auto countWeek=fresh;countWeek.group[0].window[1]=counts.group[0].window[1];
+  auto cachedMissing=missingWeek;cachedMissing.stale=true;
+  for(auto noPct:{missingWeek,cachedMissing,countWeek,disabledWeek,Snapshot{}}) {
+    paint.update(live,noPct,DisplayLanguage::Language::English,now,0,1);
+    for(int y=4;y<236;++y)for(int x=4;x<236;++x)
+      if(x<14 || x>=226 || y<14 || y>=226)assert(pixel(live,x,y)==Track);
+  }
   for(auto language:{DisplayLanguage::Language::English,DisplayLanguage::Language::Chinese}) {
     const bool zh=language==DisplayLanguage::Language::Chinese;
     for(const auto& c:cases) {
@@ -131,13 +161,22 @@ int main(int argc,char** argv) {
       assert(pixel(frame,120,172)==Outline && pixel(frame,120,192)==Outline);
       assert(pixel(frame,120,201)==Outline && pixel(frame,120,221)==Outline);
       for(int y=193;y<201;++y)for(int x=20;x<220;++x)assert(pixel(frame,x,y)==Bg);
-      // The 5H perimeter, including all four sides, never sees Weekly or
-      // another model group. Validate with a separately drawn ring-only frame.
-      Frame ring;renderRing(ring,g.window[0],cached);
+      // A missing 5H window must not suppress a valid Weekly perimeter.
+      Frame ring;renderRing(ring,g.window[1],cached);
       for(int y=4;y<236;++y)for(int x=4;x<236;++x)
         if(x<14 || x>=226 || y<14 || y>=226)assert(pixel(frame,x,y)==pixel(ring,x,y));
-      // Former badge bounds must be entirely black: no text or empty outline.
-      for(int y=28;y<49;++y)for(int x=60;x<(zh?110:136);++x)assert(pixel(frame,x,y)==Bg);
+      // Only the logo and actionable status may draw in the header.
+      int logoInk=0;
+      assert(!strstr(statusLabel(c.second,zh),"未知") && !strstr(statusLabel(c.second,zh),"Unknown"));
+      for(int y=14;y<56;++y)for(int x=14;x<(y<54?226:64);++x) {
+        auto px=pixel(frame,x,y);
+        if(x>=16 && x<52 && y>=20) {
+          assert(px==GeminiLogo::Pixels[(y-20)*36+x-16]);
+          logoInk+=px!=Bg;
+        }
+        else if(x<127 || x>=221 || y<29 || y>=48) assert(px==Bg);
+      }
+      assert(logoInk>100);
       if(!*statusLabel(c.second,zh)){
         // Fresh state has no right-hand "Updated"/"有效" pixels.
         for(int y=24;y<51;++y)for(int x=140;x<222;++x)assert(pixel(frame,x,y)==Bg);
@@ -164,10 +203,12 @@ int main(int argc,char** argv) {
     paint.update(dynamic,fresh,language,now+60,6000,1);
     assert(changesOnly(initial,dynamic,20,172,220,222)>0);
     dynamic.save(output+(zh?"/countdown-zh.ppm":"/countdown-en.ppm"));
-    auto weeklyChange=fresh;weeklyChange.group[0].window[1].remaining=13.75;
-    Frame onlyWeekly;render(onlyWeekly,weeklyChange,language,now);
-    assert(changesOnly(initial,onlyWeekly,20,201,220,222)>0);
+    auto fiveChange=fresh;fiveChange.group[0].window[0].remaining=13.75;
+    Frame onlyFive;render(onlyFive,fiveChange,language,now);
+    assert(changesOnly(initial,onlyFive,20,172,220,193)>0);
     paint.update(dynamic,cachedFresh,language,now,6100,1);
+    // Weekly 98.67% remaining -> 12 logical pixels used before label rounding.
+    assert(pixel(dynamic,4,4)==Orange && pixel(dynamic,15,4)==Orange && pixel(dynamic,16,4)==Track);
     Frame expectedCached;render(expectedCached,cachedFresh,language,now);
     assert(!memcmp(dynamic.pixels,expectedCached.pixels,sizeof(dynamic.pixels)));
     paint.update(dynamic,fresh,language,now,6200,2);
@@ -176,5 +217,5 @@ int main(int argc,char** argv) {
     Frame expectedUnknown;render(expectedUnknown,Snapshot{},language,0);
     assert(!memcmp(dynamic.pixels,expectedUnknown.pixels,sizeof(dynamic.pixels)));
   }
-  printf("ANTIGRAVITY_ESP_OK bounded parser, real 0/count/percent, 5H perimeter, weekly independent, no healthy status, hidden membership, countdown/partial blink; %zu bilingual exact-font render files\n",cases.size()*2+4);
+  printf("ANTIGRAVITY_ESP_OK bounded parser, real 0/count/percent, Weekly used perimeter 0/5/95/100, cached fractional, logo only, blank tier, no unknown, 5H independent, no fallback, half-up labels, no healthy status, hidden membership, countdown/partial blink; %zu bilingual exact-font render files + 4 edge cases\n",cases.size()*2+4);
 }

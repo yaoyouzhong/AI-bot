@@ -8,6 +8,7 @@
 #include "DisplayLanguage.h"
 #include "ResetCountdown.h"
 #include "StarlightPet.h"
+#include "GeminiLogo.h"
 #include "SingleQuotaTypography.h"
 #include "DualQuotaLayout.h"
 
@@ -187,25 +188,20 @@ inline bool cachedGemini(const Snapshot& sample) {
 inline const char* statusLabel(const Snapshot& sample,bool chinese) {
   if(cachedGemini(sample)) return chinese ? "缓存" : "Cached";
   switch(sample.status) {
-  case Status::Ok: if(hasGeminiData(sample) && !sample.stale) return "";break;
   case Status::NotInstalled: return chinese?"未装":"No CLI";
   case Status::OldVersion: return chinese?"旧版":"CLI old";
   case Status::Unavailable: return chinese?"不可用":"Unavailable";
-  case Status::UnsupportedFormat: return chinese?"格式未知":"Format?";
+  case Status::UnsupportedFormat: return chinese?"格式不可用":"Format?";
   default: break;
   }
-  return chinese?"未知":"Unknown";
+  return "";
 }
 inline void formatRemaining(const Window& w,char* out,size_t size) {
-  if(w.kind==Kind::Percent) snprintf(out,size,"%d%%",static_cast<int>(w.remaining));
+  if(w.kind==Kind::Percent) snprintf(out,size,"%d%%",static_cast<int>(w.remaining+0.5));
   else if(w.kind==Kind::Count) snprintf(out,size,"%.10g#",w.remaining);
   else if(w.kind==Kind::Disabled) snprintf(out,size,"Off");
   else snprintf(out,size,"--");
 }
-// The official usage response does not guarantee an account plan. Keep
-// the badge absent until a reliable official optional tier is available.
-inline const char* membershipLabel(bool) { return nullptr; }
-
 // Reset countdown uses the same ceil-to-minute convention as the existing
 // Codex quota page. A missing clock/reset or unknown/disabled window stays --.
 inline int64_t countdownMinutes(const Window& w,uint32_t nowUtc) {
@@ -234,12 +230,12 @@ constexpr uint16_t Bg=0,White=0xFFFF,Cyan=0x07FF,Gray=0x9492,Track=0x2104,
 using DualQuotaLayout::PetX;
 using DualQuotaLayout::PetY;
 constexpr int BarLeft=27,BarWidth=186;
-// Same geometry as the existing 232x10 Codex perimeter. The exact same valid
-// 5H value drives the perimeter and horizontal 5H bar; Weekly is independent.
+// The wire and rows carry remaining quota. The perimeter shows Weekly used only, with no 5H fallback.
+// Convert before pixel quantization; never infer a denominator for counts.
 template<class Display> void renderRing(Display& d,const Window& w,bool cached) {
   d.fillRect(4,4,232,10,Track);d.fillRect(226,4,10,232,Track);
   d.fillRect(4,226,232,10,Track);d.fillRect(4,4,10,232,Track);
-  int remaining=quotaPixels(w,928);
+  int remaining=w.kind==Kind::Percent ? static_cast<int>((100.0-w.remaining)*928/100) : 0;
   const uint16_t color=cached?Orange:Green;
   auto take=[&](){int n=remaining<0?0:remaining>232?232:remaining;remaining-=232;return n;};
   int n=take();if(n)d.fillRect(4,4,n,10,color);
@@ -255,20 +251,15 @@ template<class Display> void quotaCentered(Display& d,const char* value,int x,in
 }
 template<class Display> void renderHeader(Display& d,const Snapshot& sample,DisplayLanguage::Language language) {
   const bool zh=language==DisplayLanguage::Language::Chinese;
-  SingleQuotaTypography::brand(d,"Gemini",Cyan,Bg);
-  const int width=zh?48:74;
-  // Reserved placement for a future verified tier; no frame or placeholder now.
-  if(const char* membership=membershipLabel(zh); membership && *membership) {
-    d.drawRoundRect(61,29,width,18,5,Gray);
-    if(zh) zhText(d,membership,61+(width-zhWidth(membership))/2,29,Gray);
-    else SingleQuotaTypography::badgeText(d,membership,width,2,Gray,Bg);
-  }
+  // Center the existing 36px mark within the Codex 40px slot at (14,18).
+  d.pushImage(16,20,GeminiLogo::Size,GeminiLogo::Size,GeminiLogo::Pixels);
+  // Keep the Codex plan slot blank without a verified membership tier.
   const char* label=statusLabel(sample,zh);
   if(!*label) return; // No redundant "Updated"/"有效" in healthy state.
-  const uint16_t color=sample.status==Status::Unknown&&!cachedGemini(sample)?Gray:Orange;
+  const uint16_t color=Orange;
   if(zh) zhText(d,label,221-zhWidth(label),29,color);
   else {
-    const int font=d.textWidth(label,2)<=221-(61+width+5)?2:1;
+    const int font=d.textWidth(label,2)<=221-127?2:1;
     quotaText(d,label,221-d.textWidth(label,font),font==2?30:34,font,color);
   }
 }
@@ -309,7 +300,7 @@ template<class Display> void renderPet(Display& d,bool blink) {
 // Actual production layout, used also by the native RGB565 fixture.
 template<class Display> void render(Display& d,const Snapshot& sample,DisplayLanguage::Language language,uint32_t nowUtc,bool blink=false) {
   d.fillRect(0,0,240,240,Bg);
-  renderRing(d,sample.group[0].window[0],cachedGemini(sample));
+  renderRing(d,sample.group[0].window[1],cachedGemini(sample));
   renderHeader(d,sample,language);
   renderPet(d,blink);
   renderRows(d,sample,nowUtc);
