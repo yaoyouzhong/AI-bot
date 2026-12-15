@@ -952,7 +952,15 @@ enum MacTab5DesktopAX {
         return "question:" + MacTab5Protocol.sha256(bytes)
     }
     static func transcriptContent(_ classes: [String]) -> Bool {
-        classes.contains("[container-name:thread-content]") || classes.contains { $0.hasPrefix("_transcriptContent_") }
+        classes.contains("[container-name:thread-content]") || hasLayoutClass(classes, name: "transcriptContent")
+    }
+    // These are siblings of the composer, never its scroll container. Keep
+    // scanning unknown wrappers and keep the sidebar for navigation checks.
+    static func skipComposerBranch(_ classes: [String]) -> Bool {
+        guard !classes.contains("@container/request-card"),
+              !classes.contains("thread-scroll-container"),
+              !hasComposerClass(classes, role: "Body") else { return false }
+        return classes.contains("sidebar-navigation") || transcriptContent(classes)
     }
     private static func findTarget(_ task: String, window: AXUIElement, app: NSRunningApplication, root: AXUIElement) -> AXUIElement? {
         let resources = app.bundleURL?.appendingPathComponent("Contents/Resources")
@@ -964,7 +972,7 @@ enum MacTab5DesktopAX {
                 let classes = value(node, "AXDOMClassList") as? [String] ?? []
                 // The transcript and footer are siblings in the packaged app.
                 // Historical messages cannot be the active input target.
-                if transcriptContent(classes) { return [] }
+                if skipComposerBranch(classes) { return [] }
                 if classes.contains("@container/request-card"), questionInfo(node) == nil {
                     invalidQuestion = true; return []
                 }
@@ -1042,7 +1050,10 @@ enum MacTab5DesktopAX {
     // Body is already required by checkedComposer and contains both the editor
     // and its adaptive footer controls in the supported desktop layout.
     static func hasComposerClass(_ classes: [String], role: String) -> Bool {
-        let legacy = "_ComposerLayout" + role + "_", current = "ComposerLayout" + role + "-"
+        hasLayoutClass(classes, name: "ComposerLayout" + role)
+    }
+    private static func hasLayoutClass(_ classes: [String], name: String) -> Bool {
+        let legacy = "_" + name + "_", current = name + "-"
         return classes.contains { token in
             let prefix = token.hasPrefix(legacy) ? legacy : current
             guard token.hasPrefix(prefix) else { return false }
