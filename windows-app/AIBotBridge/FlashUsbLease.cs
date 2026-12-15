@@ -1,4 +1,7 @@
+using System.Buffers.Binary;
 using System.IO.Pipes;
+using System.Security.Cryptography;
+using System.Text;
 using System.Security.Principal;
 
 namespace AIBotBridge;
@@ -46,8 +49,39 @@ internal sealed class FlashUsbLease : IDisposable
         return await stream.ReadAsync(data, token) == 0 ? -1 : data[0];
     }
 
+    // Separate first byte from the pause protocol. A read never takes a lease,
+    // probes hardware, or publishes a raw USB instance ID. Both processes use
+    // the same machine's TickCount64 for the receipt's freshness check.
+    private const byte QueryPong = 4;
+    private static byte[] IdentityDigest(string identity) =>
+        SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToUpperInvariant()));
+
+    internal static async Task<EspFlashUsbHandshake?> QueryHandshakeAsync(string identity, string? name = null)
+    {
+        if (string.IsNullOrWhiteSpace(identity)) return null;
+        try
+        {
+            using var timeout = new CancellationTokenSource(500);
+            using var pipe = new NamedPipeClientStream(".", name ?? PipeName, PipeDirection.InOut,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await pipe.ConnectAsync(timeout.Token).ConfigureAwait(false);
+            await pipe.WriteAsync(new byte[] { QueryPong }, timeout.Token).ConfigureAwait(false);
+            var response = new byte[sizeof(long) + SHA256.HashSizeInBytes];
+            await pipe.ReadExactlyAsync(response, timeout.Token).ConfigureAwait(false);
+            long observed = BinaryPrimitives.ReadInt64LittleEndian(response);
+            return observed > 0 && CryptographicOperations.FixedTimeEquals(
+                response.AsSpan(sizeof(long)), IdentityDigest(identity)) ? new(identity, observed) : null;
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or UnauthorizedAccessException)
+        {
+            // Old bridge (EOF), missing bridge, busy lease or denied access.
+            return null;
+        }
+    }
+
     internal static async Task ServeAsync(Func<CancellationToken, Task> pause, Action resume,
-        Func<CancellationToken, Task> restoreCycle, CancellationToken token, string? name = null)
+        Func<CancellationToken, Task> restoreCycle, CancellationToken token, string? name = null,
+        Func<EspFlashUsbHandshake?>? observeHandshake = null)
     {
         while (!token.IsCancellationRequested)
         {
@@ -60,7 +94,19 @@ internal sealed class FlashUsbLease : IDisposable
                 using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(token))
                 {
                     handshake.CancelAfter(TimeSpan.FromSeconds(15));
-                    if (await ReadByteAsync(pipe, handshake.Token) != 1) continue;
+                    int request = await ReadByteAsync(pipe, handshake.Token);
+                    if (request == QueryPong)
+                    {
+                        var response = new byte[sizeof(long) + SHA256.HashSizeInBytes];
+                        if (observeHandshake?.Invoke() is { } pong)
+                        {
+                            BinaryPrimitives.WriteInt64LittleEndian(response, pong.ObservedAt);
+                            IdentityDigest(pong.Identity).CopyTo(response, sizeof(long));
+                        }
+                        await pipe.WriteAsync(response, handshake.Token);
+                        continue;
+                    }
+                    if (request != 1) continue;
                     await pause(handshake.Token);
                     paused = true;
                     await pipe.WriteAsync(new byte[] { 1 }, handshake.Token);

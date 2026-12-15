@@ -25,7 +25,15 @@ internal sealed class FirmwareFlashForm : Form
     private readonly bool _preview;
     private readonly bool _bridgeRunning;
     private readonly Func<EspFlashUsbHandshake?>? _observeHandshake;
+    private Func<string, Task<EspFlashUsbHandshake?>>? _queryHandshake;
+    private bool _queryPending;
     private EspFlashReconnectReceipt? _reconnectReceipt;
+
+    internal static FirmwareFlashForm Standalone(string? preferredPort, bool preview = false, string? testPipe = null) =>
+        new(preview: preview, preferredPort: preferredPort)
+        {
+            _queryHandshake = identity => FlashUsbLease.QueryHandshakeAsync(identity, testPipe)
+        };
     private EspFlashReconnectState? _reconnectState;
     private readonly Panel _details = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly LinkLabel _more = UiText.Localize(new LinkLabel() { Text = "", AutoSize = true, Anchor = AnchorStyles.Right, LinkBehavior = LinkBehavior.NeverUnderline, LinkColor = Color.FromArgb(86, 99, 111) },"flash.more");
@@ -133,7 +141,7 @@ internal sealed class FirmwareFlashForm : Form
         _details.Controls.Add(detailLayout); root.Controls.Add(_details); Controls.Add(root);ResumeLayout(true);
         _more.LinkClicked += (_, _) => { _details.Visible = !_details.Visible; UiText.SetText(_more,_details.Visible ? "flash.less" : "flash.more"); ResizeForDetails(); };
         _refresh.Click += async (_, _) => await RefreshDevicesAsync();
-        _deviceTimer.Tick += async (_, _) => { RefreshReconnectReceipt(Environment.TickCount64); await RefreshDevicesAsync(); };
+        _deviceTimer.Tick += async (_, _) => { await PollReconnectAsync(); await RefreshDevicesAsync(); };
         FormClosed += (_, _) => _deviceTimer.Dispose();
         _browse.Click += (_, _) => {
             using var dialog = new OpenFileDialog { Title = UiText.Get("flash.pick_title"), Filter = UiText.Get("flash.pick_filter") };
@@ -242,10 +250,25 @@ internal sealed class FirmwareFlashForm : Form
         });
     }
 
-    private void RefreshReconnectReceipt(long now)
+    internal async Task PollReconnectAsync()
+    {
+        if (IsDisposed || _queryPending || _reconnectReceipt is not { } receipt) return;
+        if (_queryHandshake is null) { RefreshReconnectReceipt(Environment.TickCount64); return; }
+        _queryPending = true;
+        try
+        {
+            var pong = await _queryHandshake(receipt.Identity);
+            // Starting another operation invalidates any outstanding reply.
+            if (!IsDisposed && ReferenceEquals(receipt, _reconnectReceipt))
+                RefreshReconnectReceipt(Environment.TickCount64, pong);
+        }
+        finally { _queryPending = false; }
+    }
+
+    private void RefreshReconnectReceipt(long now, EspFlashUsbHandshake? remote = null)
     {
         if (IsDisposed || _reconnectReceipt is not { } receipt) return;
-        var state = receipt.Observe(_observeHandshake?.Invoke(), now);
+        var state = receipt.Observe(remote ?? _observeHandshake?.Invoke(), now);
         if (_reconnectState != state) {
             _reconnectState = state;
             UiText.SetText(_status,EspFlashReconnectReceipt.TextKey(state));
@@ -265,7 +288,7 @@ internal sealed class FirmwareFlashForm : Form
         _status.ForeColor = Color.FromArgb(18, 116, 94);
         _progress.Visible = true; _progress.Style = ProgressBarStyle.Continuous; _progress.Value = 100;
         LastSucceeded = true;
-        if (!backupOnly && resumed && _observeHandshake is not null) {
+        if (!backupOnly && resumed && (_observeHandshake is not null || _queryHandshake is not null)) {
             _reconnectReceipt = EspFlashReconnectReceipt.Begin(identity,writeStartedAt,now);
             RefreshReconnectReceipt(now);
         }
