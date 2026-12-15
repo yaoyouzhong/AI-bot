@@ -2,7 +2,20 @@ using System.Text.Json;
 namespace AIBotBridge;
 internal static class Tab5UIAutomationSelfTest
 {
+    internal static void ElevationRegression(){
+        if(Tab5LocalPipe.DecodeElevation(true,4,0)!=0||Tab5LocalPipe.DecodeElevation(true,4,1)!=1)
+            throw new Exception("Elevation levels must remain distinct");
+        foreach(var (ok,used,value) in new[]{(false,4u,0u),(true,0u,0u),(true,3u,0u),(true,5u,1u),(true,512u,0u),(true,4u,2u)}){
+            try {Tab5LocalPipe.DecodeElevation(ok,used,value);throw new Exception("Invalid TOKEN_ELEVATION accepted");}
+            catch(InvalidOperationException ex) when(ex.Message=="local_identity"){}
+        }
+        if(OperatingSystem.IsWindows()){
+            using var me=System.Security.Principal.WindowsIdentity.GetCurrent(System.Security.Principal.TokenAccessLevels.Query);
+            _=Tab5LocalPipe.ReadElevation(me.AccessToken);
+        }
+    }
     internal static void Run(){
+        ElevationRegression();
         var control=new Tab5UIAutomation();const long now=100000;
         using var tap=JsonDocument.Parse("{\"op\":\"tap\",\"width\":1280,\"height\":720,\"rotation\":1,\"x\":100,\"y\":200}");
         var id=control.Begin(tap.RootElement,now);
@@ -14,6 +27,7 @@ internal static class Tab5UIAutomationSelfTest
         Check(control.CommandForFrame(now,now+5000) is null,"expiry");control.Cancel();
         using var invalid=JsonDocument.Parse("{\"op\":\"tap\",\"width\":1280,\"height\":720,\"rotation\":1,\"x\":1280,\"y\":0}");
         bool rejected=false;try{control.Begin(invalid.RootElement);}catch(ArgumentException){rejected=true;}Check(rejected,"bounds");
+        Task.Run(Tab5ResidentCheckSelfTest.RunAsync).GetAwaiter().GetResult();
         MessageLoop();
         RunnerAsync().GetAwaiter().GetResult();
         string current=Guid.NewGuid().ToString(),following=Guid.NewGuid().ToString(),photoId=Guid.NewGuid().ToString();

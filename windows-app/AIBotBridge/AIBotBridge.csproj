@@ -11,10 +11,11 @@
     <AssemblyName>AIBotBridge</AssemblyName>
     <RootNamespace>AIBotBridge</RootNamespace>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
-    <Version>0.6.48</Version>
+    <Version>0.6.49</Version>
     <LocalArt Condition="'$(LocalArt)' == ''">false</LocalArt>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AIBotBridge.WireTests" />
     <PackageReference Include="System.Speech" Version="8.0.0" />
     <ProjectReference Include="../AIBotLoginHelper/AIBotLoginHelper.csproj" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;OutputPath;OutDir;PublishDir;PublishSingleFile" />
     <Compile Include="../AIBotLoginHelper/HelperContract.cs" Link="LoginMethodHelperContract.cs" />
@@ -24,6 +25,7 @@
     <EmbeddedResource Include="../../resources/device-display-ascii.json" LogicalName="AIBotBridge.DeviceDisplayAscii" />
     <EmbeddedResource Include="../../esp8266/src/StockCodeGlyphs.h" LogicalName="AIBotBridge.StockCodeGlyphs" />
     <EmbeddedResource Include="../../mac-app/Sources/AIBotBridge/Resources/StarlightPet.png" LogicalName="AIBotBridge.StarlightPet" />
+    <EmbeddedResource Include="../../mac-app/Sources/AIBotBridge/Resources/GeminiMirrorLogo.png" LogicalName="AIBotBridge.GeminiMirrorLogo" />
     <EmbeddedResource Include="../../licenses/font-awesome/OFL.txt" LogicalName="AIBotBridge.FontAwesome.OFL" />
     <EmbeddedResource Include="../../licenses/font-awesome/LICENSE.txt" LogicalName="AIBotBridge.FontAwesome.Notice" />
     <EmbeddedResource Include="Assets\runtime-health.wav" LogicalName="AIBotBridge.RuntimeHealthSound" />
@@ -55,5 +57,13 @@
   </Target>
   <Target Name="PublishLoginHelper" AfterTargets="Publish" DependsOnTargets="CopyLoginHelper">
     <Copy SourceFiles="@(LoginHelperFiles)" DestinationFolder="$(PublishDir)LoginHelper" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- Compile the installer preflight only for the matching ordinary-tray build. -->
+  <Target Name="PublishTrayPolicy" AfterTargets="Publish">
+    <PropertyGroup>
+      <OrdinaryTray>$([System.String]::Copy(';$(DefineConstants);').Contains(';AIBOT_USER_TRAY_TRIAL;'))</OrdinaryTray>
+    </PropertyGroup>
+    <WriteLinesToFile Condition="'$(OrdinaryTray)' == 'True'" File="$(PublishDir)ordinary-tray.required" Lines="1" Overwrite="true" />
+    <Delete Condition="'$(OrdinaryTray)' != 'True'" Files="$(PublishDir)ordinary-tray.required" />
   </Target>
 </Project>

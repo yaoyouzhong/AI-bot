@@ -95,6 +95,8 @@ final class MacTab5GalleryBatchTests: XCTestCase {
         let request: [String: Any] = ["op": "guideBatchRead", "sha256": sha, "offset": 0, "count": size, "streamReply": true]
         XCTAssertEqual(try reply(request.merging(["count": size + 1]) { _, new in new })["status"] as? Int, 400)
         XCTAssertEqual(try reply(request.merging(["sha256": String(repeating: "a", count: 64)]) { _, new in new })["status"] as? Int, 409)
+        let stale = request.merging(["from": String(repeating: "0", count: 64)]) { _, new in new }
+        XCTAssertEqual(try reply(stale)["status"] as? Int, 409)
         let (packet, nonce) = try rpc(request, wifi: true)
         let compressed = try decodeStream(packet, key: key, nonce: nonce)
         let (usbPacket, usbNonce) = try rpc(request)

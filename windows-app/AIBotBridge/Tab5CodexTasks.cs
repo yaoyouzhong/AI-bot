@@ -20,7 +20,7 @@ internal sealed record Tab5CodexTask(string Id, string Title, string Folder, lon
 internal sealed record Tab5SavedProject(string Id, string Name, string Root, int Order = 0);
 
 // The desktop catalog is only an index. Writes go through its live desktop owner.
-internal static class Tab5CodexCatalog
+internal static partial class Tab5CodexCatalog
 {
     internal static string HomePath => Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } home ? home :
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
@@ -414,7 +414,7 @@ internal sealed class Tab5CodexTasks : IDisposable
         _liveActivity?.ApplyProjection(activity);
         // Publish completed turn identities from both desktop IPC and root logs.
         // Device reads and desktop reads both acknowledge the exact turn.
-        foreach(var task in catalog)if(activity.TryGetValue(task.Id,out var state)&&state.Completed&&state.TurnId.Length>0)
+        foreach(var task in catalog)if(activity.TryGetValue(task.Id,out var state)&&state.ReplyReady)
             _readyReplies[task.Id]=state.TurnId;
         // The overview is independent from a task pinned by the reply reader.
         var overview=SelectOverview(catalog,activity);
@@ -427,7 +427,7 @@ internal sealed class Tab5CodexTasks : IDisposable
         var read=_readState.Synchronize(ready);
         var unread=new Dictionary<string,string>(_readState.Unread);
         var receipts=_receipts.ToArray().ToDictionary(p=>p.Key,p=>p.Value);
-        var draft=Volatile.Read(ref _draftView);var control=fresh?Volatile.Read(ref _control):null;
+        var draft=Volatile.Read(ref _draftView);var control=fresh?SelectedControl():null;
         if(view is not null&&viewed is not null)responses[viewed]=view.Text;
         var ranked = Tab5TaskPins.Rank(catalog, overview?.Id, viewed, ready.Keys.ToHashSet()).Take(maximumTasks)
             .Select(task => CodexCompanionActivity.Project(task, activity.GetValueOrDefault(task.Id))).ToArray();
@@ -491,7 +491,15 @@ internal sealed class Tab5CodexTasks : IDisposable
                     if(desktopState is null) {
                         source="stored";
                         storedSelection=_storedReplies.Read(_rolloutPath(taskId),_historyHome,selectedTurn,turnOffset,page);
-                        if(storedSelection is null)return(503,new {error="reply_unavailable"});
+                        if(storedSelection is null) {
+                            // A busy turn can have no public reply yet. Never
+                            // discard an outstanding wait on a failed read.
+                            if(_desktop.CanReadStoredControl) {
+                                bool waiting=Volatile.Read(ref _control) is StoredControl {Waiting:true} prior&&prior.TaskId==taskId;
+                                Volatile.Write(ref _control,ProbeStoredControl(taskId,waiting));
+                            }
+                            return(503,new {error="reply_unavailable"});
+                        }
                         desktopState=StoredState(storedSelection);
                     }
                 }
@@ -511,7 +519,7 @@ internal sealed class Tab5CodexTasks : IDisposable
                     _viewHistory=desktopState.IsHistory;_viewPrevious=desktopState.HasPrevious;_viewNext=desktopState.HasNext;
                     _view=activityView;_viewedTask=taskId;_responses[taskId]=activityView.Text;_receipts[taskId]=desktopState.Current.Receipt;
                 }
-                UpdateControl(taskId,desktopState.Current);
+                UpdateControl(taskId,desktopState.Current,stored:!ownerReply);
                 var current=desktopState.Current;if(ownerReply)Completed(taskId,current.TurnId,current.Status,FinalResponse(current.Turn));
                 if(includeView) {
                     string readReceipt="";
@@ -728,6 +736,8 @@ internal sealed class Tab5CodexTasks : IDisposable
                 if(existing.Hash!=record.Hash||existing.TaskId!=taskId||existing.Device!=device)return(409,new {error="request_id_conflict"});
                 return await RecoverReceiptAsync(existing,token);
             }
+            if(operation=="steer"&&Volatile.Read(ref _control) is StoredControl {Waiting:true} pending&&
+                pending.TaskId==taskId)throw new Tab5CodexDesktop.Rejected("task_waiting_for_input");
             var imagePaths=_images.Resolve(device,taskId,images,true);
             var turnId=await _desktop!.SendAsync(taskId,message,()=>{
                 // Persist before crossing the process boundary. A crash from this
@@ -761,7 +771,29 @@ internal sealed class Tab5CodexTasks : IDisposable
             return(dispatched?504:503,new {error=reason});
         }finally{_submitGate.Release();}
     }
-    private void UpdateControl(string taskId,Tab5CodexDesktop.State state)=>Volatile.Write(ref _control,
+    // Public history (including an older selected page) does not prove who
+    // owns a live turn. Project only the selected desktop writer, independently
+    // of reply pagination. Recheck the exact turn again on every submission.
+    private sealed record StoredControl(string TaskId,bool Waiting,long CheckedAt,object Value);
+    internal static object StoredProjection(string taskId,string? activeTurn,bool waiting) {
+        bool running=Guid.TryParseExact(activeTurn,"D",out var id)&&id!=Guid.Empty;
+        return new {taskId,turnId=running?activeTurn:"",running,waiting,
+            canSteer=running&&!waiting,canInterrupt=false};
+    }
+    private StoredControl ProbeStoredControl(string taskId,bool waiting) {
+        string? active=_desktop?.CanReadStoredControl==true?Tab5CodexStoredSend.ActiveTurn(taskId):null;
+        return new(taskId,waiting,Environment.TickCount64,StoredProjection(taskId,active,
+            waiting||active is not null&&Tab5CodexStoredSend.Waiting(taskId)));
+    }
+    private object? SelectedControl() {
+        var current=Volatile.Read(ref _control);
+        if(current is not StoredControl stored)return current;
+        if(Environment.TickCount64-stored.CheckedAt<1200)return stored.Value;
+        var refreshed=ProbeStoredControl(stored.TaskId,stored.Waiting);
+        return ReferenceEquals(Interlocked.CompareExchange(ref _control,refreshed,stored),stored)?refreshed.Value:null;
+    }
+    private void UpdateControl(string taskId,Tab5CodexDesktop.State state,bool stored=false)=>Volatile.Write(ref _control,
+        stored&&_desktop?.CanReadStoredControl==true?ProbeStoredControl(taskId,state.Waiting):
         new {taskId,turnId=state.TurnId,running=state.Runtime=="active"&&state.Status=="inProgress",waiting=state.Waiting});
     internal (int Status,object Body) UploadImage(string device,string taskId,string requestId,string base64) {
         try{return UploadImageBytes(device,taskId,requestId,Convert.FromBase64String(base64));}
@@ -864,6 +896,14 @@ internal sealed class Tab5CodexTasks : IDisposable
                 delay=2000;
             }catch(Exception ex) when(ex is IOException or TimeoutException or OperationCanceledException or InvalidOperationException or JsonException) {
                 if(token.IsCancellationRequested)return;
+                // The brokerless send has already been accepted. Settle only
+                // its exact root, without treating an empty answer as unread.
+                if(ex is TimeoutException&&Tab5CodexStoredSend.PipeAbsent()&&
+                    Tab5CodexCatalog.ReadSendRoot(taskId) is {} root&&root.Turn==turnId&&
+                    root.Idle(Tab5CodexCatalog.DesktopLaunchTime(),DateTimeOffset.UtcNow.ToUnixTimeSeconds())){
+                    Completed(taskId,turnId,root.Status);
+                    _journal?.Finish(taskId,turnId);return;
+                }
                 _receipts[taskId]="已发送 · 等待电脑连接恢复";delay=10000;
             }
         }

@@ -128,7 +128,7 @@ final class MacClaudeNativeClient: MacClaudeNativeSession {
         return row["status"] as? String ?? "unknown"
     }
     func scope() throws -> String { _ = try state();return MacClaudeNativeContent.hash(Data("\(session)|\(pid)|\(start)|\(host.processIdentifier)|\(hostStart)".utf8)) }
-    func terminalTarget() throws -> (host: NSRunningApplication, tty: String) {
+    func terminalTarget() throws -> (host: NSRunningApplication, tty: String, started: time_t) {
         _ = try state()
         let info = try Self.process(pid)
         Self.ttyLock.lock()
@@ -139,7 +139,7 @@ final class MacClaudeNativeClient: MacClaudeNativeSession {
               info.pbi_pgid > 1, info.pbi_pgid == info.e_tpgid else {
             throw MacTab5Error.unconfirmed
         }
-        return (host, "/dev/" + tty)
+        return (host, "/dev/" + tty, time_t(info.pbi_start_tvsec))
     }
     private static func readDatabase(_ file:URL,_ key:String) throws -> [String:Any] {
         guard ["Anthropic.claude-code","memento/workbench.parts.editor"].contains(key),try file.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink != true else {throw MacTab5Error.unconfirmed}

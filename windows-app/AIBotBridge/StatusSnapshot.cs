@@ -174,6 +174,8 @@ internal sealed record StatusSnapshot(
 {
     // Local transport projection only; never expose the device's settings.
     [System.Text.Json.Serialization.JsonIgnore]
+    internal IReadOnlyDictionary<string,bool>? Tab5Configuration {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore]
     internal IReadOnlySet<string>? QuotaProviderSelection {get;init;}
 }
 

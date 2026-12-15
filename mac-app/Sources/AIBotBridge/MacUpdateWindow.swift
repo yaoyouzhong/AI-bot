@@ -140,7 +140,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
     private var availableComponents: [String] {
         components.filter { key in
             guard let release = releases[key], release.checksum != nil,
-                  let installed = MacReleaseCatalog.version(current(key)),
+                  let installed = installedNumber(key, current(key)),
                   let available = MacReleaseCatalog.version(release.version) else { return false }
             return installed.lexicographicallyPrecedes(available) && isEnabled(key)
         }
@@ -313,9 +313,17 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         updateESPBackupChoice(key,esp,release)
     }
     func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text(canCancel ? "updates.busy":"updates.preparing_install")) }; return !busy }
-    private func validESPVersion(_ version: String) -> Bool {
-        guard version.utf8.count <= 32, !version.hasSuffix("-ui"), let parts = MacReleaseCatalog.version(version) else { return false }
-        return parts.allSatisfy { $0 <= Int(Int32.max) } && parts.map { String($0) }.joined(separator: ".") == version
+    // Compare only the numeric base. Preserve the original report for display and target identity.
+    private func reportedESPBase(_ value: String) -> [Int]? {
+        guard value.utf8.count <= 32,
+              value.range(of: #"\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-R[1-9][0-9]*)?\z"#, options: .regularExpression) != nil else { return nil }
+        let numeric = String(value.prefix { $0 != "-" })
+        guard let parts = MacReleaseCatalog.version(numeric),
+              parts.allSatisfy({ $0 <= Int(Int32.max) }) else { return nil }
+        return parts
+    }
+    private func installedNumber(_ key: String, _ value: String) -> [Int]? {
+        key == "esp8266" ? reportedESPBase(value) : MacReleaseCatalog.version(value)
     }
     private func current(_ key: String) -> String {
         // Stable identity for comparisons and in-flight target validation.
@@ -324,7 +332,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         case "tab5": return tab5?.updateFirmwareStatus.current ?? "待连接"
         default:
             let esp=espConnection()
-            if esp.online, let version=esp.firmware { return validESPVersion(version) ? version : "版本上报无效" }
+            if esp.online, let version=esp.firmware { return reportedESPBase(version) != nil ? version : "版本上报无效" }
             return esp.port != nil ? "旧固件未上报":"连接设备后查看"
         }
     }
@@ -339,8 +347,8 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         default:
             let esp = espConnection()
             if let version = esp.firmware {
-                if !esp.online { return validESPVersion(version) ? UiText.format("updates.last_report", version) : UiText.get("updates.connect_version") }
-                return validESPVersion(version) ? version : UiText.get("updates.invalid_version")
+                if !esp.online { return reportedESPBase(version) != nil ? UiText.format("updates.last_report", version) : UiText.get("updates.connect_version") }
+                return reportedESPBase(version) != nil ? version : UiText.get("updates.invalid_version")
             }
             return esp.port != nil ? UiText.get("updates.legacy_version") : UiText.get(esp.online ? "updates.unknown_status" : "updates.connect_version")
         }
@@ -350,7 +358,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         guard isEnabled(key) else { return UiText.get("updates.disabled_status") }
         let online = key == "bridge" || (key == "tab5" ? tab5?.updateFirmwareStatus.online == true : espConnection().online)
         guard online else { return UiText.get("updates.offline_status") }
-        guard let installed = MacReleaseCatalog.version(current(key)) else {
+        guard let installed = installedNumber(key, current(key)) else {
             if key == "esp8266", espConnection().port != nil, espConnection().firmware == nil,
                releases[key]?.checksum != nil { return UiText.get("updates.manual_available") }
             return UiText.get("updates.unknown_status")
@@ -473,7 +481,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
             guard defaults.string(forKey: key) != release.version else { continue }
             // Re-evaluate the live version before constructing the notice.
             let version = current(component)
-            guard let installed = MacReleaseCatalog.version(version), let latest = MacReleaseCatalog.version(release.version),
+            guard let installed = installedNumber(component, version), let latest = MacReleaseCatalog.version(release.version),
                   installed.lexicographicallyPrecedes(latest) else { continue }
             let notice = UNMutableNotificationContent()
             notice.title = UiText.get("tray.updates_available")

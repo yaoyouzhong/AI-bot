@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AIBotBridge;
 
-// The product itself is elevated. There is no separate privileged broker.
+// Registration uses the protected installation. No separate privileged broker.
 internal static class BridgeElevation
 {
     internal static string Owner=>WindowsIdentity.GetCurrent().User?.Value??throw new IOException("bridge_owner_unavailable");
@@ -26,6 +26,28 @@ internal static class BridgeElevation
         string? installed=StartupRegistration.InstalledExecutable();
         bool administrator=IsAdministrator;
         bool currentIsInstalled=string.Equals(current,installed,StringComparison.OrdinalIgnoreCase);
+#if AIBOT_USER_TRAY_TRIAL
+        // Never let an unrecognized or legacy registration fall through to
+        // the elevated tray path after a trial installation or failed migration.
+        if(!AcceptOrdinaryRegistration(BridgeInstallation.IsMachineExecutable(current),currentIsInstalled,
+            currentIsInstalled&&StartupRegistration.IsOrdinaryTask(current)))
+            throw new UnauthorizedAccessException("ordinary_registration_required");
+        {
+            var verifiedTray=BridgeInstallation.Read(current,Owner);
+            if(verifiedTray is null||!BridgeInstallation.IsCurrentPayload(verifiedTray))
+                throw new IOException("bridge_installed_payload_unverified");
+            if(administrator){
+                // Never submit the same task again from an elevated instance it just launched.
+                if(arguments.Length!=0||StartupRegistration.IsRunning(current))
+                    throw new UnauthorizedAccessException("ordinary_tray_required");
+                StartupRegistration.StartInstalled(current);
+                return false;
+            }
+            if(Environment.GetEnvironmentVariable("AIBOT_HTTP_PORT") is null&&verifiedTray.HttpPort is {} userPort)
+                Environment.SetEnvironmentVariable("AIBOT_HTTP_PORT",userPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return true;
+        }
+#else
         if(installed is not null&&(!BridgeInstallation.IsMachineExecutable(current)||currentIsInstalled)&&(!administrator||!currentIsInstalled)&&
             (currentIsInstalled||BridgeInstallation.IsMachineExecutable(installed)||!MayInstallOnLaunch(FileVersionInfo.GetVersionInfo(typeof(BridgeElevation).Assembly.Location).FileVersion,
                 FileVersionInfo.GetVersionInfo(Path.ChangeExtension(installed,".dll")).FileVersion))) {
@@ -61,7 +83,12 @@ internal static class BridgeElevation
         var elevatedArgs=new List<string>{"--elevated-tray",Owner};elevatedArgs.AddRange(arguments);
         Start(current,elevatedArgs,true);
         return false;
+#endif
     }
+#if AIBOT_USER_TRAY_TRIAL
+    internal static bool AcceptOrdinaryRegistration(bool machine,bool registered,bool limited) =>
+        machine && registered && limited;
+#endif
     internal static int Start(string path,IEnumerable<string> arguments,bool elevate,bool wait=false){
         var info=new ProcessStartInfo(path){UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Path.GetDirectoryName(path)};
         if(elevate)info.Verb="runas";

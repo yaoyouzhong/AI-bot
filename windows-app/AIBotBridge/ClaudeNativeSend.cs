@@ -45,6 +45,9 @@ internal static class ClaudeNativeSend
                     baseline=ClaudeNativeReceipt.Capture(calls.History(),first.Session,first.Scope,text,calls.ImageDigests);
                     if(baseline.Limited)return new(false,false,null,"native_history_unconfirmed");
                     break;
+                }catch(ClaudeNativeTerminal.ConsoleFailure ex) when(ex.Message=="native_console_elevation_required_unconfirmed"){
+                    // A read retry cannot change the target integrity. Never stage or replay.
+                    return new(false,false,null,"native_session_unavailable"){FailureStage=ex.Message};
                 }catch(Exception e) when(attempt+1<calls.PreflightAttempts&&e is IOException or System.Runtime.InteropServices.COMException or System.Windows.Automation.ElementNotAvailableException){
                     await calls.Wait(token);
                 }

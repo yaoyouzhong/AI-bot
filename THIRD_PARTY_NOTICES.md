@@ -4,6 +4,7 @@ AI-bot's own source code, including its Windows/macOS bridges and ESP8266/TAB5 f
 
 | Component | Use | License/source |
 | --- | --- | --- |
+| Gemini service mark (Google LLC) | Identifies Gemini in the Windows and macOS device previews. No endorsement or affiliation is claimed. | [Original product icon](https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png) · [Source and derivative digests](licenses/materials.json) |
 | TFT_eSPI Fonts 1, 2 and 4 raster subsets | ESP8266 stock-code and device-language glyphs and Windows/macOS mirrors | TFT_eSPI 2.5.43 component notices; [license](licenses/tft-espi/LICENSE.txt); [source](https://github.com/Bodmer/TFT_eSPI/tree/v2.5.43/Fonts) |
 | .NET, `System.IO.Ports`, and `System.Speech` 8.0.0 | Windows bridge runtime, serial transport, and installed Microsoft SAPI speech recognition | MIT, https://github.com/dotnet/runtime |
 | Microsoft.Web.WebView2 1.0.4078.44 | Authorization browser control/loader | Package's Microsoft BSD-style LICENSE.txt; browser Runtime installed separately under its Microsoft terms, https://developer.microsoft.com/microsoft-edge/webview2/ |

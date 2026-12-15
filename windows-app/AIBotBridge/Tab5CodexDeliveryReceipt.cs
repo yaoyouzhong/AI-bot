@@ -12,6 +12,9 @@ internal sealed record Tab5CodexDeliveryReceipt(string TaskId,string Owner,strin
     string Turn,long Started,HashSet<string> Known,List<HashSet<string>> Accepted,
     Tab5CodexDeliveryReceipt.Queue? Local=null,Tab5CodexDeliveryReceipt.Queue? Server=null)
 {
+    internal long? StoredOrdinal {get;init;}
+    internal sealed record Marker(long Ordinal,string Digest);
+    internal Marker? AppendAfter {get;init;}
     internal sealed record Queue(HashSet<string> Known,List<HashSet<string>> Matching);
     internal static string Digest(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     // Codex serializes native composer paragraphs with trailing CR/LF. Compare
@@ -19,13 +22,20 @@ internal sealed record Tab5CodexDeliveryReceipt(string TaskId,string Owner,strin
     // journal fingerprint, internal line breaks, spaces or punctuation.
     internal static string ParagraphText(string value)=>value.TrimEnd('\r','\n');
     internal string? Confirm(Tab5CodexDeliveryReceipt before) {
+        if(before.AppendAfter is {} marker) {
+            if(before.StoredOrdinal is null||StoredOrdinal!=before.StoredOrdinal||AppendAfter!=marker||
+                Turn!=before.Turn||Started!=before.Started||before.Local?.Known.Count!=0||before.Server?.Known.Count!=0)return null;
+        } else if(before.StoredOrdinal is long ordinal && (StoredOrdinal is not long next || next<=ordinal || Turn==before.Turn))return null;
         if(TaskId!=before.TaskId||Owner!=before.Owner||Scope!=before.Scope||TextHash!=before.TextHash||
             before.Local is null||before.Server is null||Started<before.Started||Started==before.Started&&Turn!=before.Turn)return null;
         var known=new HashSet<string>(before.Known);known.UnionWith(before.Local.Known);known.UnionWith(before.Server.Known);
+        if(before.AppendAfter is {} last)known.Add(last.Digest);
         bool New(List<HashSet<string>>? items)=>items?.Any(ids=>ids.Count>0&&!ids.Overlaps(known))==true;
-        return New(Accepted)?"message_accepted":New(Local?.Matching)||New(Server?.Matching)?"message_saved_in_queue":null;
+        bool Queued(Queue? queue)=>queue is not null && New(queue.Matching) &&
+            (before.AppendAfter is null || queue.Matching.Count==1 && queue.Matching[0].SetEquals(queue.Known));
+        return New(Accepted)?"message_accepted":Queued(Local)||Queued(Server)?"message_saved_in_queue":null;
     }
-    private static HashSet<string>? Aliases(JsonElement item,params string[] optional) {
+    internal static HashSet<string>? Aliases(JsonElement item,params string[] optional) {
         string id=Text(item,"id");if(id.Length==0||Encoding.UTF8.GetByteCount(id)>256)return null;
         var aliases=new HashSet<string>{Digest(id)};
         foreach(string key in optional) {
@@ -35,7 +45,7 @@ internal sealed record Tab5CodexDeliveryReceipt(string TaskId,string Owner,strin
         }
         return aliases;
     }
-    private static bool MatchesInput(JsonElement input,string expected) {
+    internal static bool MatchesInput(JsonElement input,string expected) {
         if(input.ValueKind!=JsonValueKind.Array||input.GetArrayLength() is <1 or >16)return false;
         var body=new StringBuilder();
         foreach(var part in input.EnumerateArray()) {
@@ -118,7 +128,8 @@ internal sealed record Tab5CodexDeliveryReceipt(string TaskId,string Owner,strin
     internal static Task<Tab5CodexDeliveryReceipt?> ReadAsync(string task,string expected,CancellationToken token)=>
         ReadCoreAsync(task,expected,null,token);
     internal static Task<Tab5CodexDeliveryReceipt?> ReadAfterAsync(string task,string expected,Tab5CodexDeliveryReceipt before,CancellationToken token)=>
-        ReadCoreAsync(task,expected,before,token);
+        before.StoredOrdinal is null?ReadCoreAsync(task,expected,before,token):
+            Tab5CodexStoredSend.AfterAsync(task,expected,before,token);
     // The pre-action baseline must include both queues. After the action, a new
     // accepted message or committed local queue entry already proves delivery;
     // do not wait for another app-server process to repeat that evidence.

@@ -17,34 +17,57 @@ internal sealed class Tab5VoicePreparation : IDisposable
     private readonly long _started;
     private long _seen;
     private bool _published;
+    private int _committed;
+    internal object? Binding {get;}
+    internal bool TryCommit(bool valid)=>valid&&!Finished&&!Token.IsCancellationRequested&&
+        Interlocked.CompareExchange(ref _committed,1,0)==0;
     private readonly CancellationTokenSource _cancel;
     internal string VoiceId {get;}=Guid.NewGuid().ToString("N");
     internal string TaskId {get;}
     internal string Client {get;}
+    private readonly string _requestedSource;
+    internal bool Superseded(JsonElement request,object? binding)=>ReferenceEquals(binding,Binding)&&
+        Text(request,"op")=="start"&&Guid.TryParseExact(Text(request,"taskId"),"D",out _)&&
+        (Text(request,"client") is "" or "codex" or "claude")&&!SameStart(request,binding);
+    internal bool SameStart(JsonElement request,object? binding)=>!Finished&&!Token.IsCancellationRequested&&
+        ReferenceEquals(binding,Binding)&&Text(request,"op")=="start"&&Text(request,"taskId")==TaskId&&
+        Text(request,"source")==_requestedSource&&(Text(request,"client") is ""?"codex":Text(request,"client"))==Client;
     internal CancellationToken Token=>_cancel.Token;
     internal bool PermissionWaiting {get;set;}
     internal bool Finished {get;private set;}
     private Tab5VoiceReply? _result;
-    internal Tab5VoicePreparation(JsonElement request,CancellationToken token,Func<long>? clock=null)
+    internal Tab5VoicePreparation(JsonElement request,CancellationToken token,Func<long>? clock=null,object? binding=null)
     {
-        TaskId=Text(request,"taskId");Client=Text(request,"client");if(Client.Length==0)Client="codex";
+        Binding=binding;_requestedSource=Text(request,"source");TaskId=Text(request,"taskId");Client=Text(request,"client");if(Client.Length==0)Client="codex";
         if(!Guid.TryParseExact(TaskId,"D",out _)||Client is not ("codex" or "claude"))throw new Tab5VoiceRequestException("请选择有效会话");
         _clock=clock??(()=>Environment.TickCount64);_started=_seen=_clock();
         _cancel=CancellationTokenSource.CreateLinkedTokenSource(token);
     }
     private static string Text(JsonElement request,string name)=>request.TryGetProperty(name,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
-    internal bool Matches(JsonElement request)=>Text(request,"voiceId")==VoiceId&&
+    internal bool Matches(JsonElement request,object? binding=null)=>ReferenceEquals(binding,Binding)&&Text(request,"voiceId")==VoiceId&&
+        (!request.TryGetProperty("taskId",out _)||Text(request,"taskId")==TaskId)&&
         (Text(request,"client") is ""?"codex":Text(request,"client"))==Client;
     internal void Published(){_published=true;_seen=_clock();}
+    internal Func<string,nint,Action,Tab5VoiceUsbFocus?>? ClaudeFocus {private get;set;}
+    internal Tab5VoiceUsbFocus? OpenFocus(string port,nint foreground)=>
+        Client=="claude"&&ClaudeFocus!=null?ClaudeFocus(port,foreground,()=>
+            Cancel("Claude Code 管理员终端需要授权\n请在电脑上确认，再点一次语音")):Tab5VoiceUsbFocus.Open(port);
+    internal Tab5VoiceUsbFocus.Proof? Offer {get;set;}
     internal Tab5VoiceReply Snapshot()=>_result??new(VoiceId,TaskId,"","recording",
-        PermissionWaiting?"请处理电脑上的权限提示，完成后继续录音":"正在准备语音","");
-    internal Tab5VoiceReply Handle(JsonElement request)
+        PermissionWaiting?"请处理电脑上的权限提示，完成后继续录音":"正在准备语音",""){
+            UsbFocus=Token.IsCancellationRequested?null:Offer?.Advertise(_clock())
+        };
+    internal Tab5VoiceReply Handle(JsonElement request,object? binding=null,bool usb=false)
     {
-        if(!Matches(request))throw new Tab5VoiceRequestException("语音会话已失效");
+        if(!Matches(request,binding))throw new Tab5VoiceRequestException("语音会话已失效");
         string op=Text(request,"op");
         if(op is not ("poll" or "cancel" or "stop"))throw new Tab5VoiceRequestException("语音正在准备，请稍候");
         _seen=_clock();
         if(op is "cancel" or "stop")Cancel("已取消");
+        else if(Offer is {} gate){
+            if(!usb)Cancel("已取消");
+            else if(request.TryGetProperty("usbFocusAck",out _))gate.Ack(Text(request,"usbFocusAck"));
+        }
         Tick();return Snapshot();
     }
     internal void Tick()

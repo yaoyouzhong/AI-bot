@@ -27,6 +27,16 @@ internal static class Tab5PinSelfTest
         var pair=new Tab5Pairing("001122aabbcc",@"USB\PIN-TEST",Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         var store=new Tab5PinStore(path);store.Delete();byte[] pin="123456"u8.ToArray();
         Check(!store.Has(pair)&&!store.Enabled(pair)&&!store.IsEnabled(pair),"new store enabled");
+        Check(store.SwitchPreference(pair)&&!store.SwitchPreference(null)&&!store.Exists,"fresh preference must not persist or grant access");
+        store.SaveFromSettings(pair,pin,LoginMethodKind.Pin,true);
+        Check(store.IsEnabled(pair)&&store.Method(pair)==LoginMethodKind.Pin,"first explicit save should activate");
+        store.SetEnabled(pair,false);
+        var reopened=new Tab5PinStore(path);
+        reopened.SaveFromSettings(pair,pin,LoginMethodKind.Password,true);
+        Check(!reopened.SwitchPreference(pair)&&!reopened.IsEnabled(pair),"stale UI replaced an explicit opt-out");
+        reopened.ClearFromSettings(pair);
+        Check(!store.SwitchPreference(pair)&&!store.Has(pair)&&store.Read(pair,true) is null,"removed credential restored");
+        store.Delete();
         store.SetEnabled(pair,true);Check(store.Enabled(pair)&&!store.Has(pair)&&!store.IsEnabled(pair)&&store.Read(pair,true) is null,"switch alone grants unlock");
         store.SetEnabled(pair,false);store.Save(pair,pin);Check(store.Has(pair)&&!store.IsEnabled(pair)&&store.Read(pair,true) is null,"saving enabled switch implicitly");
         store.SetEnabled(pair,true);Check(new Tab5PinStore(path).IsEnabled(pair),"switch not persisted");
@@ -77,6 +87,7 @@ internal static class Tab5PinSelfTest
         Rpc(directory,store).GetAwaiter().GetResult();
         Methods(directory,pair);
         foreach(float scale in new[]{1f,1.5f,2f}){
+            store.Delete(); // each scale starts with a fresh synthetic profile
             using var form=new Tab5PinForm(store,()=>pair,()=>true,ComputerUnlockSetupSelfTest.Ready(Path.Combine(directory,"setup-"+scale)));
             // Layout/font simulation; does not change the user's Windows DPI.
             var fonts=Desc(form).Prepend(form).Select(c=>(control:c,font:c.Font)).ToArray();
@@ -84,8 +95,13 @@ internal static class Tab5PinSelfTest
             form.Show();Application.DoEvents();
             var controls=Desc(form).ToArray();var input=(TextBox)controls.Single(c=>c.Name=="saved-pin");var repeat=(TextBox)controls.Single(c=>c.Name=="repeat-pin");
             Check(input.UseSystemPasswordChar&&repeat.UseSystemPasswordChar,"unmasked credential field");
-            var toggle=(CheckBox)controls.Single(c=>c.Name=="enable-oneclick");Check(!toggle.Checked,"UI default enabled");
+            var toggle=(CheckBox)controls.Single(c=>c.Name=="enable-oneclick");Check(toggle.Checked&&!store.Exists&&!store.IsEnabled(pair),"fresh UI must be checked but not authorized");
+            using(var initial=new Bitmap(form.Width,form.Height)){
+                form.DrawToBitmap(initial,new Rectangle(Point.Empty,form.Size));
+                initial.Save(Path.Combine(directory,$"pin-new-{scale:0.0}.png"));
+            }
             ((ComboBox)controls.Single(c=>c.Name=="login-method")).SelectedIndex=1;
+            toggle.Checked=false;Check(!store.SwitchPreference(pair),"explicit disable ignored");
             toggle.Checked=true;Check(store.Enabled(pair)&&!store.IsEnabled(pair),"UI switch without PIN active");
             var eye=(Button)controls.Single(c=>c.Name=="saved-pin-eye");var repeatEye=(Button)controls.Single(c=>c.Name=="repeat-pin-eye");
             void Event(Control c,string method,object argument)=>c.GetType().GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(c,[argument]);

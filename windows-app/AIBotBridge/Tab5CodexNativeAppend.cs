@@ -58,22 +58,27 @@ internal static partial class Tab5CodexComposer
             ?diagnostic:"target_unavailable";
     }
     internal static async Task<string> AppendTaskAsync(string task,string text,string turn,Action dispatch,
-        Func<CancellationToken,Task<bool>> current,Action<Tab5CodexDeliveryReceipt> capture,CancellationToken token,Func<bool>? authorized=null) {
+        Func<CancellationToken,Task<bool>> current,Action<Tab5CodexDeliveryReceipt> capture,CancellationToken token,Func<bool>? authorized=null,
+        Tab5CodexDeliveryReceipt? stored=null) {
         // This is an explicit user send, not a diagnostic/background navigation.
         if(authorized?.Invoke()==false)throw new Tab5CodexDesktop.Rejected("unauthorized");
         // Overlap read-only evidence with navigation and target validation. Do
         // not write a draft or click Send without a complete pre-action baseline.
         using var observation=CancellationTokenSource.CreateLinkedTokenSource(token);
-        var baselineTask=Tab5CodexDeliveryReceipt.ReadAsync(task,text,observation.Token);
+        var baselineTask=stored is null?Tab5CodexDeliveryReceipt.ReadAsync(task,text,observation.Token):
+            Task.FromResult<Tab5CodexDeliveryReceipt?>(stored);
         try {
-        if(!await Tab5QuickConsole.OpenAsync(task,token))throw new Tab5CodexDesktop.Rejected("desktop_foreground_unconfirmed");
+        // A running turn must already be the foreground editor. Never navigate
+        // on a stale steer, even when the requested title is unique.
+        if(stored?.AppendAfter is null&&!await Tab5QuickConsole.OpenAsync(task,token))throw new Tab5CodexDesktop.Rejected("desktop_foreground_unconfirmed");
         var before=Capture(task);
         if(before is null||!before.Identity.StartsWith("main:",StringComparison.Ordinal)){
             Tab5LocalDiagnostics.Write("CODEX_SEND stage=preflight_capture reason="+CaptureFailureReason(before,EditorDiagnostic));
             throw new Tab5CodexDesktop.Rejected("composer_changed");
         }
         if(before.Text.Length>0)throw new Tab5CodexDesktop.Rejected("desktop_draft_present");
-        string Guard()=>authorized?.Invoke()==false?"unauthorized":NativeLayoutGuard(task,before.Identity);
+        string Guard()=>authorized?.Invoke()==false?"unauthorized":
+            stored is not null&&!Tab5CodexStoredSend.Current(stored)?"turn_changed":NativeLayoutGuard(task,before.Identity);
         string guard=Guard();if(guard.Length>0)throw new Tab5CodexDesktop.Rejected(guard);
         if(!await current(token))throw new Tab5CodexDesktop.Rejected("turn_changed");
         var baseline=await baselineTask;
@@ -86,6 +91,8 @@ internal static partial class Tab5CodexComposer
             throw new Tab5CodexDesktop.Rejected(staged.Error);
         }
         // Revalidate latest turn after staging; never switch to IPC on failure.
+        if(stored?.AppendAfter is not null&&!await Tab5CodexStoredSend.QueuesStillEmptyAsync(task,text,token))
+            throw new Tab5CodexDesktop.Rejected("task_busy_or_state_unknown");
         if(!await current(token))throw new Tab5CodexDesktop.Rejected("turn_changed");
         var result=await SubmitAsync(task,staged.Binding,token,capture,true,Guard,baseline);
         if(result.Submitted)return Guid.TryParse(result.TurnId,out _)?result.TurnId:turn;

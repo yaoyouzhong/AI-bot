@@ -44,7 +44,10 @@ internal interface ITab5VoiceEditor
     bool RecognitionComplete=>false;
     void Clear();
 }
-internal sealed record Tab5VoiceReply(string VoiceId, string TaskId, string Source, string State, string Message, string Text, bool Ready=false,int Level=0,bool Silent=false,bool CanInsert=false,string SourceName="");
+internal sealed record Tab5VoiceReply(string VoiceId, string TaskId, string Source, string State, string Message, string Text, bool Ready=false,int Level=0,bool Silent=false,bool CanInsert=false,string SourceName=""){
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UsbFocus {get;init;}
+}
 internal sealed class Tab5VoiceRequestException(string message) : ArgumentException(message);
 
 // Only the UI owner calls this state machine. Tests use fake audio/editor and a monotonic clock.

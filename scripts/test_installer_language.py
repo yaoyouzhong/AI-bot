@@ -17,11 +17,55 @@ TOOL_SHA='9d67a2b1155ca5bc825475ceb907aa357c5feb42e474cfd5347eddeef5ad92a5'
 PAYLOAD=b'AI-bot read-only compiler fixture; NOT AN EXECUTABLE\n'
 
 
+def verify_shown_frames(output, data, images):
+    # Check the actual converted client captures, not just pre-Show controls.
+    before = int(data['geometry.heightBefore'])
+    trim = int(data['geometry.expectedTrim'])
+    task = int(data['geometry.taskHeight'])
+    if trim <= 0 or trim >= before or not images or task != before - trim:
+        raise AssertionError('Invalid compact target')
+    def rect(key):
+        x, y, right, bottom = map(int, data[key].split(','))
+        if right <= x or bottom <= y:
+            raise AssertionError('Invalid rectangle: ' + key)
+        return x, y, right, bottom
+    outer = rect('outer.welcome')
+    track = rect('track.Installing')
+    if not (outer[0] <= track[0] < track[2] <= outer[2] and outer[1] <= track[1] < track[3] <= outer[3]):
+        raise AssertionError('Track outside installer')
+    width = int(data['geometry.clientWidth'])
+    for name in images:
+        page = name.split('-', 1)[1][:-4]
+        shown = int(data['geometry.shown.' + page])
+        if rect('outer.' + page) != outer:
+            raise AssertionError('Window moved: ' + page)
+        if page.startswith(('prepare-', 'status-')) and page != 'prepare-failed':
+            key = page.split('-', 1)[1]
+            if rect('track.' + key) != track:
+                raise AssertionError('Progress track moved: ' + page)
+            sample = data['sample.' + key]
+            if sample != ('0/100' if page.startswith('prepare-') else '863/1370'):
+                raise AssertionError('Unexpected measured progress: ' + page)
+        with (output / name).open('rb') as image:
+            header = image.read(24)
+        if (len(header) != 24 or header[:8] != b'\x89PNG\r\n\x1a\n' or header[12:16] != b'IHDR'
+                or int.from_bytes(header[16:20], 'big') != width
+                or int.from_bytes(header[20:24], 'big') != shown or shown != before - trim):
+            raise AssertionError(f'Unexpected post-Show height for {name}')
+    return {'before': before, 'shown': before - trim, 'reduction': trim, 'task': task,
+            'outer': outer, 'track': track, 'dpi': int(data['geometry.dpi']),
+            'scaleY100': int(data['geometry.scaleY100'])}
+
+
 def read_isl(path):
     return {name:dict(line.split('=',1) for line in body.splitlines() if '=' in line and not line.startswith(';')) for name,body in sections(path.read_text(encoding='utf-8-sig')).items()}
 
 
 def compile_script(compiler, command):
+    if Path(command[-1]).name == 'setup.iss':
+        from build_installer_checks import build
+        folder = Path(next(s.split('=',1)[1] for s in command if s.startswith('/DOutputDirPath=')))
+        command = build(folder.parent / ('checks-' + uuid.uuid4().hex)) + command
     result=subprocess.run([str(compiler),'/Q']+command,text=True,capture_output=True,timeout=120)
     if result.returncode:raise RuntimeError(result.stdout+'\n'+result.stderr)
     if re.search(r'(?im)^warning:',result.stdout+'\n'+result.stderr):raise RuntimeError('Compiler warning: '+result.stdout+result.stderr)
@@ -59,6 +103,19 @@ def run(output: Path, compiler=None):
             status=report.read_text(encoding='utf-8-sig');assert 'desktopInstalled=' in status
             assert ('.NET 8 Desktop Runtime:' in status) if lang=='en' else ('.NET 8 桌面运行时：' in status)
         template=(ROOT/'tools/installer-ui/resource-preview.iss').read_text(encoding='utf-8')
+        production=(ROOT/'windows-app/installer/setup.iss').read_text(encoding='utf-8-sig')
+        frame=production[production.index('{ Compact frame shared'):production.index('procedure InitializeWizard;')]
+        template=template.replace(';@@FRAME@@',frame)
+        start=production.index('{ Shared by the production wizard')
+        end=production.index('function BridgeUpdateRequested:',start)
+        # Preview drives the real page transition logic explicitly, never as a live event.
+        preview=production[start:end].replace('procedure CurPageChanged(', 'procedure PreviewPageChanged(')
+        template=template.replace(';@@PREPARATION@@',preview)
+        # Only compile the polling loop. Identity, mutex, event and clock are local stand-ins.
+        shutdown=(ROOT/'windows-app/installer/bridge_shutdown.iss').read_text(encoding='utf-8')
+        loop=shutdown[shutdown.index('function RequestBridgeShutdown:'):]
+        assert loop.count('Sleep(100);') == 1 and 'external ' not in loop
+        template=template.replace(';@@WAIT@@',loop.replace('Sleep(100);','AdvanceClock(100);'))
         assert not set(sections(template)) & {'Files','Run','UninstallRun','Registry','Icons','InstallDelete'}
         assert 'PrivilegesRequired=lowest' in template and 'Uninstallable=no' in template and 'CreateAppDir=no' in template
         dumps=[f"RecordValue('standard.{key}', SetupMessage(msg{key}));" for key in c['standardChinese']]
@@ -85,8 +142,19 @@ def run(output: Path, compiler=None):
                     if prefix=='standard' and key=='ButtonNext':value=value.replace(' >','')
                     # The compiler expands message line breaks; macro arguments stay opaque.
                     assert actual==value.replace('%n','\r\n'),(lang,key,actual,value)
-            images=list(output.glob(lang+'-*.png'));assert len(images)==12
-            receipts.append({'language':lang,'standardMessages':len(expected_standard),'customMessages':len(expected_custom),'nativeRenders':len(images),'compiledValuesMatch':True,'productionReadOnlyTests':True})
+            assert data['standard.SelectLanguageLabel'] == ('请选择安装语言' if lang=='zhcn' else defaults['Messages']['SelectLanguageLabel'])
+            assert data['standard.SelectLanguageTitle'] == ('选择安装语言 / Setup Language' if lang=='zhcn' else defaults['Messages']['SelectLanguageTitle'])
+            assert data['custom.WaitingForBridge'] == ('正在关闭旧版本' if lang=='zhcn' else 'Closing the previous version')
+            pages = {'prepare-WaitingForBridge', 'prepare-AfterWait', 'welcome', 'dependencies', 'finished', 'restart-required', 'install-failed',
+                     'unlock-incomplete', 'status-ConfiguringUnlock', 'status-Installing',
+                     'status-StartingBridge', 'status-RegisteringBridge', 'status-RestoringSetup',
+                     'status-FinishingSetup', 'prepare-CheckingDirectory', 'prepare-CheckingRuntimes',
+                     'prepare-InstallingDesktop', 'prepare-CheckingBridge', 'prepare-PreparingRecovery',
+                     'prepare-InstallingWebView', 'prepare-failed', 'failure', 'uninstall-resources'}
+            images = {p.name for p in output.glob(lang+'-*.png') if p.is_file()}
+            assert images == {f'{lang}-{page}.png' for page in pages}
+            dimensions = verify_shown_frames(output, data, images)
+            receipts.append({'language':lang,'clientHeight':dimensions,'standardMessages':len(expected_standard),'customMessages':len(expected_custom),'nativeRenders':len(images),'compiledValuesMatch':True,'productionReadOnlyTests':True})
         report={'result':'INSTALLER_LANGUAGE_NATIVE_OK','languages':receipts,'compiler':'6.4.3','compilerPackageSHA256':TOOL_SHA,'productionSetupCompiled':True,'installed':False,'uninstalled':False,'signed':False,'productionExecutions':'SELFTEST/CHECKONLY only; both return before wizard','preview':'Separate action-free lowest-privilege VCL resource fixture; aborted in InitializeWizard'}
         (output/'installer-language-receipt.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print(json.dumps(report))
 

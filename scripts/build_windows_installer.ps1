@@ -91,8 +91,9 @@ $compileOutput = Join-Path $compileRoot 'out'
 $copyScript = @'
 import hashlib, pathlib, shutil, sys
 sys.path.insert(0, sys.argv[1])
-from collect_distribution_materials import filesystem_path
+from collect_distribution_materials import filesystem_path, verify_windows_stage
 source, target = map(pathlib.Path, sys.argv[2:4])
+verify_windows_stage(source)
 target.mkdir(parents=True, exist_ok=False)
 for original in filesystem_path(source).rglob('*'):
     if original.is_symlink():
@@ -103,11 +104,16 @@ for original in filesystem_path(source).rglob('*'):
         shutil.copyfile(original, destination)
         if hashlib.sha256(original.read_bytes()).digest() != hashlib.sha256(destination.read_bytes()).digest():
             raise ValueError('Installer staging byte mismatch')
+verify_windows_stage(target)
+if (source / 'FILES.sha256').read_bytes() != (target / 'FILES.sha256').read_bytes():
+    raise ValueError('Installer inventory changed during staging')
 print('INSTALLER_SHORT_STAGE_OK')
 '@
 python -c $copyScript (Join-Path $root 'scripts') $stage $compileStage
 if ($LASTEXITCODE -ne 0) { throw 'Installer staging failed' }
-& $compiler[0].FullName "/DAppVersion=$version" "/DStageDir=$compileStage" "/DDependencyDir=$cache" "/DOutputDirPath=$compileOutput" "/DDesktopUrl=$desktopUrl" "/DDesktopSha256=$desktopSha256" (Join-Path $root 'windows-app\installer\setup.iss')
+$checks = @(& python (Join-Path $root 'scripts/build_installer_checks.py') (Join-Path $compileRoot 'checks'))
+if ($LASTEXITCODE -ne 0 -or $checks.Count -ne 3) { throw 'Installer lock inspection compilation failed' }
+& $compiler[0].FullName @checks "/DAppVersion=$version" "/DStageDir=$compileStage" "/DDependencyDir=$cache" "/DOutputDirPath=$compileOutput" "/DDesktopUrl=$desktopUrl" "/DDesktopSha256=$desktopSha256" (Join-Path $root 'windows-app\installer\setup.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed' }
 $setupName = & python (Join-Path $root 'scripts\artifact_names.py') windows $version
 if ($LASTEXITCODE -ne 0) { throw 'Installer naming failed' }

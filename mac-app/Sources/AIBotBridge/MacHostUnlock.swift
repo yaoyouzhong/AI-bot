@@ -76,6 +76,16 @@ final class MacHostUnlock {
     var timingDiagnostic:String { lock.lock(); defer { lock.unlock() }; return recentTimings.reversed().joined(separator:"\n") }
     var enabled:Bool { defaults.bool(forKey:Self.enabledKey) }
     var localEnabled:Bool { defaults.bool(forKey:Self.localEnabledKey) }
+    // UI preference only. Reading the settings must never persist a grant,
+    // read Keychain or implicitly add USB/BLE to an existing Wi-Fi setup.
+    func localSettingsPreference(for pair: MacTab5Pairing?) -> Bool {
+        guard pair?.confirmed == true else { return false }
+        if defaults.object(forKey: Self.localEnabledKey) != nil ||
+           defaults.object(forKey: Self.enabledKey) != nil {
+            return localEnabled
+        }
+        return true
+    }
     var hasCredential:Bool { lock.lock(); defer { lock.unlock() }; return !stopped && (enabled || localEnabled) && credential != nil }
     func configured(_ pair:MacTab5Pairing?,transport:String = "Wi-Fi") -> Bool {
         lock.lock(); defer { lock.unlock() }; return configuredLocked(pair,transport:transport)

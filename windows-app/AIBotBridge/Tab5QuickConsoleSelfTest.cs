@@ -31,6 +31,52 @@ internal static class Tab5QuickConsoleSelfTest
             "anchor at the traversal limit is accepted and deeper anchors are rejected");
         Console.WriteLine("TAB5_EDITOR_ANCESTRY_OK deep editor, question ownership, foreign document, window boundary, missing container, scan limit");
     }
+    private sealed record Branch(ControlType Type,string Classes,params Branch[] Children);
+    private static void CheckLongComposerScan() {
+        static Branch Group(string name,params Branch[] children)=>new(ControlType.Group,name,children);
+        var editor=new Branch(ControlType.Edit,"ProseMirror");
+        var body=Group("ComposerLayoutBody-main",editor);
+        var row=new Branch(ControlType.Text,"");
+        var large=Enumerable.Repeat(row,9050).ToArray();
+        Branch Document(params Branch[] nodes)=>new(ControlType.Document,"RootWebArea",nodes);
+        Branch[] Scan(Branch root)=>Tab5CodexComposer.ComposerNodes(root,
+            n=>(n.Type,n.Classes,n.Type==ControlType.Document&&n.Classes=="RootWebArea"),n=>n.Children);
+        bool Refused(Branch root) {
+            try{Scan(root);return false;}
+            catch(InvalidOperationException ex)when(ex.Message=="uia_scan_limit"){return true;}
+        }
+        foreach(string transcript in new[]{"transcriptContent-l_FOQD","_transcriptContent_old","[container-name:thread-content]"}) {
+            foreach(var (side,history) in new[]{(false,false),(true,false),(false,true),(true,true)}) {
+                var sidebar=Group("sidebar-navigation",side?large:[row]);
+                var messages=Group(transcript,history?large:[row]);
+                var shared=Group("thread-scroll-container",messages,body);
+                var window=Document(sidebar,shared);
+                long began=System.Diagnostics.Stopwatch.GetTimestamp();
+                var nodes=Scan(window);
+                Check(nodes.Length==6&&nodes.Count(n=>n.Type==ControlType.Edit)==1&&nodes.Contains(shared),
+                    "retain the shared scroller and the unique editor");
+                if(transcript.StartsWith("transcriptContent-",StringComparison.Ordinal))
+                    Console.WriteLine($"TAB5_EDITOR_SCAN sidebar={side} history={history} nodes={nodes.Length} ms={System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:F3}");
+                Check(Scan(Document(sidebar,shared,body)).Count(n=>n.Type==ControlType.Edit)==2,"second editor prevents uniqueness");
+            }
+        }
+        var card=Group("@container/request-card sidebar-navigation",editor);
+        Check(Scan(Document(body,card)).Contains(card),"request card not skipped");
+        Check(Scan(Document(Group("thread-scroll-container transcriptContent-X",body))).Contains(editor),"keep shared scroll");
+        Check(Scan(Document(Group("sidebar-navigation ComposerLayoutBody-X",editor))).Contains(editor),"keep editor body");
+        Check(Scan(Document(Group("transcriptContent-X",body))).Contains(editor),"history token outside scroller is not trusted");
+        Check(Scan(Document(new Branch(ControlType.Pane,"sidebar-navigation",body))).Contains(editor),"non-Group remains searchable");
+        Check(Scan(Group("sidebar-navigation",body)).Contains(editor),"sidebar outside document remains searchable");
+        foreach(string unknown in new[]{"not-sidebar-navigation","transcriptContent-","transcriptContent-X:focus","other"}) {
+            Check(Refused(Document(Group("thread-scroll-container",Group(unknown,large)),body)),
+                "unknown oversized branch invalidates even an earlier candidate");
+        }
+        var deep=body;
+        for(int i=0;i<128;i++)deep=Group("",deep);
+        Check(Refused(Document(deep)),"depth budget remains mandatory");
+        Check(Scan(Document(large[..7999])).Length==8000&&Refused(Document(large[..8000])),"exact node limit");
+        Console.WriteLine("TAB5_LONG_COMPOSER_OK short/sidebar/history/combined/ambiguity/question/unknown/bounds");
+    }
     private static async Task CheckInitialObservationAsync() {
         int reads=0,writes=0,waits=0;string draft="";
         var initial=new Tab5CodexComposer.DraftSnapshot("target",draft);
@@ -53,6 +99,7 @@ internal static class Tab5QuickConsoleSelfTest
     }
     internal static async Task RunAsync() {
         CheckEditorAncestry();
+        CheckLongComposerScan();
         await CheckInitialObservationAsync();
         string launchId=Guid.NewGuid().ToString("D"),launchedUri="";
         int explorerLaunches=0,directLaunches=0;

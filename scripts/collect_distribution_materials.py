@@ -204,6 +204,18 @@ def manifest(stage: Path):
     (stage / "FILES.sha256").write_text("\n".join(lines) + "\n", encoding="ascii")
 
 
+def verify_windows_stage(stage: Path):
+    """User state is never a machine payload, even when accidentally inventoried."""
+    count = verify_manifest(stage)
+    private = {"settings.json", "devices.json", "pairing.dat", "tab5-pairing.dat",
+               "codex-quota-history.json", "codex-quota-history.jsonl"}
+    for line in (filesystem_path(stage) / "FILES.sha256").read_text(encoding="ascii").splitlines():
+        name = Path(line[66:]).name.casefold()
+        if name in private or any(name.startswith(item + ".") for item in private):
+            raise ValueError("User profile file in Windows package")
+    return count
+
+
 def verify_manifest(stage: Path):
     stage = filesystem_path(stage)
     entries = {}

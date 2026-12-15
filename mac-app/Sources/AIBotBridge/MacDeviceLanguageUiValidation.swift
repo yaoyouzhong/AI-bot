@@ -44,6 +44,8 @@ private final class MacBadgeBlackReferenceView: NSView {
             .init(id:"gemini_argon",name:"Gemini Argon",windows:[.init(durationSeconds:604800,remainingPercent:nil,remainingCount:nil,resetAt:nil,disabled:nil)])
         ]
         guard MacDisplayPolicy.modes.contains("antigravity"), SerialBridge.displayModes.contains("antigravity"),
+              let markURL=MacAppResources.bundle.url(forResource:"GeminiMirrorLogo",withExtension:"png"),
+              let data=try? Data(contentsOf:markURL),let mark=NSBitmapImageRep(data:data),mark.pixelsWide==36,mark.pixelsHigh==36,
               let petURL=MacAppResources.bundle.url(forResource:"StarlightPet",withExtension:"png"),
               let petData=try? Data(contentsOf:petURL),let pet=NSBitmapImageRep(data:petData),pet.pixelsWide==112,pet.pixelsHigh==112 else { throw DeviceAdminError.invalidResponse }
         let observations:[(String,AntigravityQuotaSnapshot?)]=[
@@ -80,10 +82,9 @@ private final class MacBadgeBlackReferenceView: NSView {
                   decoded.pixelsWide>=240,decoded.pixelsHigh>=240,
                   decoded.pixelsWide==black.pixelsWide,decoded.pixelsHigh==black.pixelsHigh else { throw DeviceAdminError.invalidResponse }
             let sx=Double(decoded.pixelsWide)/240,sy=Double(decoded.pixelsHigh)/240
-            let limit=language=="en" ? 136:110
             // Verify the entire empty badge, the mascot clearance and all
             // eight blank rows separating the panels on the real mirror.
-            for (left,right,top,bottom) in [(60,limit,28,49),(20,220,166,172),(20,220,193,201)] {
+            for (left,right,top,bottom) in [(52,127,28,49),(20,220,166,172),(20,220,193,201)] {
                 for y in Int(Double(top)*sy)..<Int(Double(bottom)*sy) {
                     for x in Int(Double(left)*sx)..<Int(Double(right)*sx) {
                         guard let pixel=decoded.colorAt(x:x,y:y)?.usingColorSpace(.sRGB),
@@ -95,6 +96,9 @@ private final class MacBadgeBlackReferenceView: NSView {
                     }
                 }
             }
+            // The former text origin must now hold the 36px mark, even offline.
+            guard let logo=decoded.colorAt(x:Int(34*sx),y:Int(38*sy))?.usingColorSpace(.sRGB),
+                  logo.blueComponent>0.5 else { throw DeviceAdminError.invalidResponse }
             for y in [110,189,218] {
                 let x = Int(120*sx), row = Int(Double(y)*sy)
                 guard let pixel = decoded.colorAt(x:x,y:row)?.usingColorSpace(.sRGB),

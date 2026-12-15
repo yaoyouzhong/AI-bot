@@ -43,9 +43,17 @@ internal sealed class DeviceServiceManager
         var device=registry.Devices.SingleOrDefault(d=>d.Kind==kind);
         return device is null?[]:QuotaProviderSelection.SelectedForDevice(device,_legacyGoogle,_runtime.QuotaConfiguration);
     }
+    private (HashSet<string> Selected,Dictionary<string,bool> Flags) TabSelection(){
+        var registry=QuotaRegistryCapture?.Invoke()??Volatile.Read(ref _quotaRegistry);
+        var device=registry.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Tab5);
+        if(device is null)return ([],new());
+        var config=_runtime.QuotaConfiguration;
+        return (QuotaProviderSelection.SelectedForDevice(device,_legacyGoogle,config),QuotaProviderSelection.Tab5Flags(device,_legacyGoogle,config));
+    }
     private long TabQuotaSelectionGeneration(){
         lock(_quotaSelectionLock){
-            string stamp=string.Join(",",SelectedQuotas(HardwareKind.Tab5).Order(StringComparer.Ordinal));
+            var selection=TabSelection();
+            string stamp=string.Join(",",selection.Selected.Order(StringComparer.Ordinal))+"|"+string.Join(",",selection.Flags);
             if(stamp!=_tabSelectionStamp){_tabSelectionStamp=stamp;_tabSelectionGeneration++;}
             return _tabSelectionGeneration;
         }
@@ -84,7 +92,10 @@ internal sealed class DeviceServiceManager
                 try{
                 var store=new Tab5PairingStore();if(store.Current?.DeviceId!=tab.HardwareId)throw new InvalidOperationException("TAB5 配对与设备清单不一致，请保留配对资料并重新连接。");
                 var service=new Tab5Service(store);service.AntigravityRegistryAllows=id=>ReferenceEquals(Tab5,service)&&!_shutdown.IsCancellationRequested?AntigravityRegistryAllows?.Invoke(id):null;service.AttachVoice(Environment.GetEnvironmentVariable("AIBOT_TAB5_MIC_DIAGNOSTIC")=="1"?new Tab5MicDiagnostic():new Tab5VoiceHost(physicalToggle:service.TryVoiceHidToggle));Tab5=service;_tabStarted=Environment.TickCount64;
-                service.QuotaProjection=snapshot=>QuotaProviderSelection.Project(snapshot,SelectedQuotas(HardwareKind.Tab5));
+                service.QuotaProjection=snapshot=>{
+                    var selection=TabSelection();
+                    return QuotaProviderSelection.Project(snapshot,selection.Selected) with {Tab5Configuration=selection.Flags};
+                };
                 service.QuotaSelectionGeneration=TabQuotaSelectionGeneration;
                 service.SystemMetricsCapture=()=>_runtime.SystemMetrics;
                 service.MusicCapture=()=>_runtime.Music;

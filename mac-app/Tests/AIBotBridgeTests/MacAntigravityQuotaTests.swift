@@ -109,6 +109,17 @@ final class MacAntigravityQuotaTests: XCTestCase {
             return try XCTUnwrap(root["data"] as? [String:Any])
         }
         let data=try packet(google),quotas=try XCTUnwrap(data["quotas"] as? [String:Any]),wire=try XCTUnwrap(quotas["antigravity"] as? [String:Any])
+        XCTAssertEqual(wire["configured"] as? Bool,true)
+        XCTAssertNil(data["tab5Configuration"])
+        let rows = try XCTUnwrap(data["quotaDetails"] as? [[String:Any]])
+        XCTAssertNil(rows[0]["configured"])
+        XCTAssertEqual(rows[1]["configured"] as? Bool,true)
+        var markerOnly = snapshot(nil)
+        markerOnly.tab5Configuration = ["qwen":true,"zhipu":false]
+        let frame = try MacTab5Protocol.object(MacTab5Protocol.snapshot(markerOnly,device:deviceId,session:"fixture",sequence:2,command:nil))
+        let marked = try XCTUnwrap((frame["data"] as? [String:Any])?["quotaDetails"] as? [[String:Any]])
+        XCTAssertEqual(marked[2]["configured"] as? Bool,true)
+        XCTAssertEqual(marked[6]["configured"] as? Bool,false)
         XCTAssertEqual(wire["source"] as? String,"agy_usage")
         let groups=try XCTUnwrap(wire["groups"] as? [[String:Any]])
         let gemini=try XCTUnwrap(groups.first{$0["id"] as? String=="gemini"})
@@ -122,11 +133,13 @@ final class MacAntigravityQuotaTests: XCTestCase {
         // Provider choice is per device, while another selected device keeps
         // the host union active. Unchecking never replaces cached data.
         tab5.quotaProviderOverrides=["antigravity":false];try registry.update(tab5)
+        XCTAssertEqual((try packet(google)["antigravityConfiguration"] as? [String:Any])?["configured"] as? Bool,false)
         XCTAssertNil((try packet(google)["quotas"] as? [String:Any])?["antigravity"])
         XCTAssertTrue(registry.quotaCollection.selected("antigravity"),"other automatic configured device still selects")
         tab5.quotaProviderOverrides=["antigravity":true];try registry.update(tab5)
         XCTAssertEqual(((try packet(google)["quotas"] as? [String:Any])?["antigravity"] as? [String:Any])?["status"] as? String,"ok")
         // The generic Model quota source and opt-out continue to gate export.
+        XCTAssertEqual((try packet(nil)["antigravityConfiguration"] as? [String:Any])?["configured"] as? Bool,true)
         XCTAssertNil((try packet(nil)["quotas"] as? [String:Any])?["antigravity"])
         tab5.sources.removeAll{$0=="quotas"};try registry.update(tab5)
         XCTAssertNil(try packet(google)["quotas"])
@@ -146,7 +159,8 @@ final class MacAntigravityQuotaTests: XCTestCase {
             let encoder=JSONEncoder();encoder.dateEncodingStrategy = .iso8601
             let lan=try XCTUnwrap(JSONSerialization.jsonObject(with:encoder.encode(filtered)) as? [String:Any])
             let bytes=try XCTUnwrap(SerialBridge.statusFrame(filtered))
-            XCTAssertLessThanOrEqual(bytes.count,6144)
+            XCTAssertEqual(bytes.last, 10)
+            XCTAssertLessThanOrEqual(bytes.dropLast().count,6144)
             let frame=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(bytes.dropFirst(7).dropLast())) as? [String:Any])
             let usb=try XCTUnwrap(frame["data"] as? [String:Any])
             return [lan,usb]

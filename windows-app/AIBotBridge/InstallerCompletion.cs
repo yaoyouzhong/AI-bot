@@ -55,7 +55,16 @@ internal static class InstallerCompletion
             }
             else BridgeInstallation.Configure();
             Timing("configured_and_verified");
-            if (start) StartAndWait(Timing);
+            if (start)
+            {
+                try { StartAndWait(Timing); }
+                catch (Exception failure)
+                {
+                    // A subsequent firewall/task rollback exception must never hide the first failure.
+                    Console.Error.WriteLine($"INSTALLER_TRAY_FAILED {failure.GetType().Name}: {failure.Message}");
+                    throw;
+                }
+            }
             firewall.Commit();
             registration.Commit();
             Timing("registration_committed");

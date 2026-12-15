@@ -73,6 +73,47 @@ internal static partial class Tab5CodexComposer
             buttons.Select(n=>n.Current.Name).ToArray(),nodes.Count(n=>n.Current.ControlType==ControlType.Edit));
         return signature is null?null:(signature,buttons.SingleOrDefault(b=>b.Current.Name==signature.Action));
     }
+    // Windows raw UIA exposes the sidebar and transcript as Group nodes.
+    // The editor shares the thread scroller with the transcript, so pruning
+    // that scroller (or a similarly named unknown wrapper) would lose controls.
+    private static bool Transcript(string token) {
+        const string current="transcriptContent-",legacy="_transcriptContent_";
+        if(token=="[container-name:thread-content]")return true;
+        int prefix=token.StartsWith(current,StringComparison.Ordinal)?current.Length:
+            token.StartsWith(legacy,StringComparison.Ordinal)?legacy.Length:0;
+        return prefix>0&&token.Length>prefix&&token.AsSpan(prefix).IndexOfAnyExcept(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-".AsSpan())<0;
+    }
+    internal static T[] ComposerNodes<T>(T root,Func<T,(ControlType Type,string Classes,bool WebArea)> describe,
+        Func<T,IEnumerable<T>> children) {
+        const int limit=8000;
+        var found=new List<T>();
+        var pending=new Stack<(T Node,int Depth,bool InDocument,bool InScroll,bool Protected)>();
+        pending.Push((root,0,false,false,false));
+        while(pending.TryPop(out var entry)) {
+            if(found.Count>=limit||entry.Depth>TargetTreeDepthLimit)throw new InvalidOperationException("uia_scan_limit");
+            found.Add(entry.Node);
+            var (type,classes,webArea)=describe(entry.Node);
+            bool document=type==ControlType.Document?webArea:entry.InDocument;
+            bool scroll=entry.InScroll,keep=entry.Protected;
+            if(document&&classes.Length>0) {
+                var tokens=classes.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+                bool scroller=tokens.Contains("thread-scroll-container");
+                keep|=tokens.Contains("@container/request-card")||tokens.Contains("ProseMirror")||
+                    IsComposerBodyClass(classes)||IsComposerLayoutClass(classes,"Root");
+                if(!keep&&!scroller&&type==ControlType.Group&&
+                    (!scroll&&tokens.Contains("sidebar-navigation")||scroll&&tokens.Any(Transcript)))continue;
+                scroll|=scroller;
+            }
+            foreach(var child in children(entry.Node)) {
+                if(found.Count+pending.Count>=limit)throw new InvalidOperationException("uia_scan_limit");
+                pending.Push((child,entry.Depth+1,document,scroll,keep));
+            }
+        }
+        // Finish the whole retained tree even after finding an apparent match.
+        return found.ToArray();
+    }
+
     private static Target? FindTarget(string title,bool cachedAncestry=true) {
         if(!ForegroundObserver.CodexVisible()){Volatile.Write(ref _editorDiagnostic,"foreground_not_codex");return null;}
         nint handle=GetForegroundWindow();
@@ -89,15 +130,13 @@ internal static partial class Tab5CodexComposer
                 // One fresh raw-tree snapshot per observation, not a cache
                 // across observations. Parent traversal then stays in-process.
                 cache.TreeScope=TreeScope.Subtree;cache.TreeFilter=Automation.RawViewCondition;
+                cache.Add(AutomationElement.AutomationIdProperty);
                 var root=window.GetUpdatedCache(cache);
-                var found=new List<AutomationElement>();var pending=new Stack<(AutomationElement Node,int Depth)>();
-                pending.Push((root,0));
-                while(pending.TryPop(out var entry)) {
-                    if(found.Count>=8000||entry.Depth>TargetTreeDepthLimit)throw new InvalidOperationException("uia_scan_limit");
-                    found.Add(entry.Node);
-                    foreach(AutomationElement child in entry.Node.CachedChildren)pending.Push((child,entry.Depth+1));
-                }
-                nodes=found.ToArray();
+                nodes=ComposerNodes(root,node=>{
+                    var properties=node.Cached;
+                    return (properties.ControlType,properties.ClassName,
+                        properties.ControlType==ControlType.Document&&properties.AutomationId=="RootWebArea");
+                },node=>node.CachedChildren.Cast<AutomationElement>());
             } else {
                 // Retained only for explicit read-only before/after measurement.
                 window.FindAll(TreeScope.Children,Condition.TrueCondition);

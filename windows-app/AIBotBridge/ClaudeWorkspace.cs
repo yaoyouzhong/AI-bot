@@ -43,12 +43,12 @@ internal sealed partial class ClaudeWorkspace:IDisposable
         if(key.Length!=32)throw new IOException("Private key unavailable");return _key=key;}}
     private static string? Locate(){var paths=new[]{Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","bin","claude.exe"),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Claude","claude.exe")}.Concat((Environment.GetEnvironmentVariable("PATH")??"").Split(Path.PathSeparator).Where(p=>p.Length>0).Select(p=>Path.Combine(p,"claude.exe")));return paths.FirstOrDefault(File.Exists);}
     private void Refresh(){
-        if(!_enabled()){_catalog.Clear();return;}
+        if(!_enabled()){ClaudeSendReview.Revoke(this);_catalog.Clear();return;}
         if(_disposed||Interlocked.Exchange(ref _catalogRefreshing,1)!=0)return;
         long started=Environment.TickCount64;
         try{
             if(!_catalog.Refresh())return;
-            if(!_enabled()){_catalog.Clear();return;}
+            if(!_enabled()){ClaudeSendReview.Revoke(this);_catalog.Clear();return;}
             Volatile.Write(ref _catalogAt,Environment.TickCount64);
         }
         finally{Volatile.Write(ref _catalogRefreshing,0);}
@@ -56,6 +56,7 @@ internal sealed partial class ClaudeWorkspace:IDisposable
         if(elapsed>=1000)Tab5LocalDiagnostics.Write($"CLAUDE_CATALOG elapsedMs={elapsed}");
         if(_nativeClients)RefreshNative();
     }
+    internal Guid? VoiceSession(string task)=>!_disposed&&_nativeClients&&_enabled()?_catalog.Resolve(task)?.Session:null;
     internal string? Alias(Guid session)=>_catalog.Snapshot().FirstOrDefault(e=>e.Session==session)?.Alias;
     internal ClaudeIdentity.Selection? Selection(ClaudeIdentity.Selection? bound,DateTimeOffset now){
         if(_nativeClients)return NativeSelection(bound,now);
@@ -68,7 +69,7 @@ internal sealed partial class ClaudeWorkspace:IDisposable
         }return ClaudeIdentity.Resolve(bound,owned);}
     }
     internal object? Snapshot(int limit=64,string? requiredTask=null,string device=""){
-        if(!_enabled()){_catalog.Clear();return null;}
+        if(!_enabled()){ClaudeSendReview.Revoke(this);_catalog.Clear();return null;}
         var (full,fresh)=_catalog.DisplaySnapshot();
         if(DiagnosticSession is {} selected)full=full.Where(e=>e.Session==selected).ToArray();
         lock(_sync){
@@ -143,7 +144,7 @@ internal sealed partial class ClaudeWorkspace:IDisposable
             lock(_sync)if(_owners.GetValueOrDefault(entry.Alias)?.Messages.FirstOrDefault(m=>m.Id==record.Id) is {} accepted&&!accepted.Accepted){accepted.Accepted=true;accepted.Observed=DateTimeOffset.UtcNow;}
             return Turn(entry,record.Id);}catch(IOException){return null;}}
     internal (int Status,object Body) Upload(string device,string task,string id,byte[] bytes){if(!_enabled()||_catalog.Resolve(task) is null)return(404,new{error="task_not_in_recent_catalog"});try{return(200,_images.Upload(device,task,id,bytes));}catch(Exception e) when(e is IOException or ArgumentException or CryptographicException){return(400,new{error="invalid_image"});}}
-    internal async Task<(int Status,object Body)> HandleAsync(JsonElement root,string device,CancellationToken token,Func<bool>? authorized=null){
+    internal async Task<(int Status,object Body)> HandleAsync(JsonElement root,string device,CancellationToken token,Func<bool>? authorized=null,object? reviewBinding=null){
         if(!_enabled())return(403,new{error="claude_disabled"});await _gate.WaitAsync(token);
         try{
             var journal=Journal(device);
@@ -176,6 +177,10 @@ internal sealed partial class ClaudeWorkspace:IDisposable
             if(op=="read-ack"){lock(_sync){if(!_readReceipts.TryGetValue(request,out var receipt)||receipt.Device!=device||receipt.Task!=task||receipt.Turn!=Text(root,"turnId")||_ready.TryGetValue(task,out var ready)&&ready!=receipt.Turn)return(409,new{error="read_receipt_expired"});_read[task]=receipt.Turn;}return(200,new{accepted=true});}
             var record=journal.Find(request);
             if(op=="receipt-confirm"&&_nativeClients){
+                // A replay after acceptance must still match the original request.
+                if(record is {State:"accepted" or "completed"}&&
+                    record.Hash!=Tab5CodexJournal.Fingerprint(task,text,record.Operation,expected,images))
+                    return(409,new{error="pending_delivery_changed"});
                 var confirmed=journal.ConfirmDelivered(request,task,device,text,expected,images);
                 return confirmed is null?(409,new{error="pending_delivery_changed"}):(202,new{status="submitted",taskId=task,requestId=request,turnId=confirmed.TurnId});
             }
@@ -194,7 +199,7 @@ internal sealed partial class ClaudeWorkspace:IDisposable
             if(op!="interrupt"&&journal.Pending(task) is not null)return(409,new{error="pending_delivery_requires_receipt"});
             if(_nativeClients){
                 lock(_sync)_nativeWriteTask=task;
-                try{return await SendNativeAsync(entry,journal,device,request,op,text,expected,images,token,authorized);}
+                try{return await SendNativeAsync(entry,journal,device,request,op,text,expected,images,token,authorized,reviewBinding);}
                 finally{lock(_sync)_nativeWriteTask=null;}
             }
             Owner? owner;lock(_sync)_owners.TryGetValue(task,out owner);
@@ -284,10 +289,10 @@ internal sealed partial class ClaudeWorkspace:IDisposable
             return(200,new{rpcReplyVersion=1,status="loaded",taskId=entry.Alias,turnId,replyView=view,text=pages[page],receipt});
         }
     }
-    internal void StopOwners(){ClaudeStream[] streams;lock(_sync)streams=_owners.Values.Select(o=>o.Stream).OfType<ClaudeStream>().ToArray();foreach(var stream in streams)stream.Dispose();}
+    internal void StopOwners(){ClaudeSendReview.Revoke(this);ClaudeStream[] streams;lock(_sync)streams=_owners.Values.Select(o=>o.Stream).OfType<ClaudeStream>().ToArray();foreach(var stream in streams)stream.Dispose();}
     internal Approval[] Approvals(){lock(_sync)return _owners.Values.SelectMany(o=>o.Approvals).ToArray();}
     internal async Task DecideAsync(Approval approval,bool allow,CancellationToken token=default){Owner? owner;lock(_sync){owner=_owners.GetValueOrDefault(approval.Task);if(owner?.Approvals.Any(a=>a.Id==approval.Id)!=true)throw new IOException("Approval changed");}
         await owner!.Stream!.RespondAsync(approval.Id,allow?(object)new{behavior="allow",updatedInput=approval.Input}:new{behavior="deny",message="用户拒绝了此操作。"},token);lock(_sync)owner.Approvals.RemoveAll(a=>a.Id==approval.Id);}
-    public void Dispose(){_disposed=true;_timer.Dispose();lock(_sync)foreach(var owner in _owners.Values)owner.Stream?.Dispose();}
+    public void Dispose(){_disposed=true;ClaudeSendReview.Revoke(this);_timer.Dispose();lock(_sync)foreach(var owner in _owners.Values)owner.Stream?.Dispose();}
     private static string Text(JsonElement e,string key)=>ClaudeHistory.Text(e,key)??"";
 }

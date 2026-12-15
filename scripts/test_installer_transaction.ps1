@@ -41,6 +41,67 @@ try {
     $null=Put 'New.dll' 'foreign'
     Must-Fail { New-PayloadPlan $root $old $next @{} } 'Unknown destination accepted'; $checks++
     [IO.File]::Delete((Join-Path $root 'New.dll'))
+    # R20 metadata was omitted from the old manifest.
+    $overlay = $old.Clone()
+    $overlay['AIBotBridge.exe'] = Put 'AIBotBridge.exe' 'old host'
+    $metadata = @('{','  "bundledArt": false,','  "optionalArt": true,','  "edition": "standard",','  "version": "0.6.49"','}','') -join ([string][char]13 + [char]10)
+    $prior = Put 'EDITION.json' $metadata
+    $identical = Put 'unlisted.dat' 'already current'
+    $incoming = @{'EDITION.json'=('3'*64); 'unlisted.dat'=$identical; 'missing.dll'=('4'*64)}
+    Test-PayloadUpgrade $root $overlay $incoming @{}
+    Check ((Get-PayloadHash "$root/EDITION.json") -eq $prior -and !(Test-Path "$root/missing.dll")) 'Preflight mutated payload'; $checks++
+    $null=Put 'EDITION.json' ($metadata + ' ')
+    Must-Fail { New-PayloadPlan $root $overlay $incoming @{} } 'Changed metadata between checks accepted'; $checks++
+    Must-Fail { Test-PayloadUpgrade $root $overlay $incoming @{} } 'Unknown metadata accepted by preflight'; $checks++
+    $null=Put 'EDITION.json' $metadata
+    Must-Fail { Test-PayloadUpgrade $root @{} $incoming @{} } 'Legacy exception allowed on fresh install'; $checks++
+    $tracked=$overlay.Clone(); $tracked['EDITION.json']='5'*64
+    Must-Fail { Test-PayloadUpgrade $root $tracked $incoming @{} } 'Legacy exception superseded old hash'; $checks++
+    Must-Fail { Test-PayloadUpgrade $root $overlay @{'user/settings.json'=('6'*64)} @{} } 'Untracked user settings accepted'; $checks++
+    Check ((Get-PayloadHash "$root/user/settings.json") -eq $unknown) 'User settings changed'; $checks++
+    $upgrade=New-PayloadPlan $root $overlay $incoming @{}
+    Check ($upgrade.Backup['EDITION.json'] -eq $prior -and $upgrade.Backup['unlisted.dat'] -eq $identical -and !$upgrade.Backup.ContainsKey('missing.dll')) 'Incorrect overlay backup'; $checks++
+    $null=Put 'unrelated.dll' 'unrelated library'
+    Test-PayloadUpgrade $root $overlay $incoming @{}
+    $withShadow=$incoming.Clone(); $withShadow['LoginHelper/unrelated.dll']='7'*64
+    Must-Fail { Test-PayloadUpgrade $root $overlay $withShadow @{} } 'Shadow library passed preflight'; $checks++
+    $snapshot=Join-Path $work 'interrupted'
+    $null=New-Item -ItemType Directory $snapshot
+    $upgrade.Next['EDITION.json']=Put 'scratch.bin' 'replacement'
+    Save-PayloadSnapshot $root $snapshot $upgrade
+    $null=Put 'EDITION.json' 'replacement'
+    Restore-PayloadSnapshot $root $snapshot $upgrade
+    Check ((Get-PayloadHash "$root/EDITION.json") -eq $prior -and (Get-PayloadHash "$root/unlisted.dat") -eq $identical) 'Unlisted files not restored'; $checks++
+    # Keep even accidentally inventoried profile data through cleanup and recovery.
+    $savedUsers=@{}
+    foreach ($name in 'settings.json','devices.json','pairing.dat','tab5-pairing.dat','drafts/session.json','Assets/gallery/custom.jpg') {
+        $savedUsers[$name]=Put $name "private fixture $name"
+    }
+    $obsolete=$savedUsers.Clone()
+    foreach ($name in 'docs/retired.md','licenses/obsolete/NOTICE.txt','en/AIBotBridge.resources.dll','previous.dll') {
+        $obsolete[$name]=Put $name 'shipped bytes'
+    }
+    $obsolete['docs/edited.md']=Put 'docs/edited.md' 'shipped'
+    $savedUsers['docs/edited.md']=Put 'docs/edited.md' 'local edits'
+    $cleanup=New-PayloadPlan $root $obsolete @{} @{}
+    Check ($cleanup.Retire.Count -eq 4) 'Unexpected cleanup scope'; $checks++
+    $saved=Join-Path $work 'cleanup'
+    $null=New-Item -ItemType Directory $saved
+    Save-PayloadSnapshot $root $saved $cleanup
+    Remove-RetiredPayload $root $cleanup
+    foreach ($name in $cleanup.Retire.Keys) {
+        Check (!(Test-Path -LiteralPath (Join-Path $root $name))) 'Retired file not cleaned'; $checks++
+    }
+    foreach ($name in $savedUsers.Keys) {
+        Check ((Get-PayloadHash (Join-Path $root $name)) -eq $savedUsers[$name]) 'Profile changed during upgrade'; $checks++
+    }
+    Restore-PayloadSnapshot $root $saved $cleanup
+    foreach ($name in $savedUsers.Keys) {
+        Check ((Get-PayloadHash (Join-Path $root $name)) -eq $savedUsers[$name]) 'Profile changed during rollback'; $checks++
+    }
+    foreach ($name in $cleanup.Retire.Keys) {
+        Check ((Get-PayloadHash (Join-Path $root $name)) -eq $obsolete[$name]) 'Retired file not restored'; $checks++
+    }
     $legacy=@{'runtimes/unix/lib/net8.0/System.IO.Ports.dll'=$old['runtimes/unix/lib/net8.0/System.IO.Ports.dll']}
     $current=@{'AIBotBridge.dll'=$old['AIBotBridge.dll']}
     $migration=New-PayloadPlan $root $current $next $legacy

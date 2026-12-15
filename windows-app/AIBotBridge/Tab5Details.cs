@@ -9,6 +9,7 @@ internal static class Tab5Details
         double? Balance,double? Cost,string? Currency,string PrimaryReset,string WeeklyReset,string PlanReset,
         int? Credits,bool Stale,long TokensToday)
     {
+        [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? Configured {get;init;}
         public string[] CreditExpiries { get; init; } = [];
         public string BillingMode { get; init; } = "subscription";
         public string PlanExpiry { get; init; } = "--";
@@ -52,6 +53,12 @@ internal static class Tab5Details
         // entry, but no verified model-specific quota adapter; never invent
         // account values or substitute the whole-cloud wallet.
         result.Add(new("volcengine","火山方舟","待接入",null,null,null,null,null,null,"--","--","--",null,false,0));
+        if(s.Tab5Configuration is {} flags)
+            for(int i=0;i<result.Count;i++){
+                string id=result[i].Id;
+                if(flags.TryGetValue(id=="alibaba"?"qwen":id,out bool configured))
+                    result[i]=result[i] with {Configured=configured};
+            }
         return result.ToArray();
     }
 }

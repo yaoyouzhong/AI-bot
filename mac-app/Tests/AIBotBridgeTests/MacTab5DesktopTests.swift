@@ -2,6 +2,29 @@ import XCTest
 @testable import AIBotBridge
 
 final class MacTab5DesktopTests: XCTestCase {
+    func testLargeActiveWindowRequiresExactlyOneVerifiedEditor() {
+        func find(_ history: String, editors: [Int] = [3]) -> Int? {
+            MacTab5DesktopAX.uniqueComposer(in: 0,
+                role: { $0 == 0 ? "AXWebArea" : editors.contains($0) ? "AXTextArea" : "AXGroup" },
+                children: { node in
+                    if node == 0 { return [1,2] + editors }
+                    guard node == 1 || node == 2 else { return [] }
+                    let classes = node == 1 ? ["sidebar-navigation"] : [history]
+                    return MacTab5DesktopAX.skipComposerBranch(classes) ? [] : Array(10...5010)
+                }, trustedPage: { $0 == 0 }, validate: { editors.contains($0) }, clock: { 0 })
+        }
+        for history in ["transcriptContent-l_FOQD", "transcriptContent-next_42", "_transcriptContent_old", "[container-name:thread-content]"] {
+            XCTAssertEqual(find(history), 3)
+            XCTAssertNil(find(history, editors:[3,4]))
+        }
+        for unknown in ["transcriptContent-", "transcriptContent-x:other", "thread-scroll-container", "sidebar-navigation-extra"] {
+            XCTAssertNil(find(unknown))
+        }
+        for boundary in ["@container/request-card", "thread-scroll-container", "ComposerLayoutBody-new"] {
+            XCTAssertFalse(MacTab5DesktopAX.skipComposerBranch(["transcriptContent-new", boundary]))
+        }
+    }
+
     func testEmptyComposerDecorationIsNotDraftTextInAnyLanguage() throws {
         for hint in ["和 Codex 一起工作", "Work with Codex"] {
             let nodes: [MacTab5DesktopAX.ComposerTextNode] = [

@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import Carbon
 
 /// Distributed notifications never authorize credential input or prove unlock.
 /// A pending lock observation may veto contradictory desktop focus, since
@@ -56,6 +57,40 @@ final class MacScreenLockObservation {
         if Self.sessionHint == true { return true }
         return value(onConsole:true)
     }
+    // Only for paired local controls. Never seed observed, confirm a
+    // credential operation, or infer an unlock from a missing session hint.
+    enum InteractionState { case available, locked, unknown }
+
+    func interactionState(console: () -> Bool, hint: () -> Bool?, verifyDesktop: () -> Bool) -> InteractionState {
+        guard console() else { return .unknown }
+        if hint() == true { return .locked }
+        lock.lock()
+        let initial = observed, generation = events
+        lock.unlock()
+        if initial == true { return .locked }
+        // Only a fresh process can lack its initial notification. A later
+        // user switch or sleep invalidation must wait for fresh evidence.
+        if initial == nil {
+            guard generation.offConsole == 0, generation.invalidated == 0, verifyDesktop() else { return .unknown }
+        }
+        guard console() else { return .unknown }
+        if hint() == true { return .locked }
+        lock.lock(); defer { lock.unlock() }
+        if observed == true { return .locked }
+        return events == generation ? .available : .unknown
+    }
+
+    var localInteraction: InteractionState {
+        interactionState(console: { Self.onConsole }, hint: { Self.sessionHint }) {
+            guard let session = CGSessionCopyCurrentDictionary() as? [String:Any],
+                  Self.lockHint(session[kCGSessionLoginDoneKey as String]) == true,
+                  CGDisplayIsAsleep(CGMainDisplayID()) == 0, !IsSecureEventInputEnabled(),
+                  MacScreenProtection.read().active == false,
+                  MacVNCUnlockTest.regularDesktopVerified() else { return false }
+            return MacScreenProtection.read().active == false && !IsSecureEventInputEnabled()
+        }
+    }
+
     var diagnostic:String {
         func flag(_ value:Bool?) -> String { value.map { $0 ? "锁定":"未锁定" } ?? "未知" }
         let current = "锁状态观察：通知 \(flag(value(onConsole:Self.onConsole)))；系统兼容标记 \(flag(Self.sessionHint))。标记不授权密码输入。"

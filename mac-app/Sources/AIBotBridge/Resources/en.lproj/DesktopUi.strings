@@ -300,7 +300,7 @@
 "app.copy_lan" = "Copy LAN address";
 "app.data_failed" = "Cannot save data settings";
 "app.device_info" = "Device information";
-"app.device_info_body" = "Device: {0}\nProtocol: v{1}\nIP: {2}\nUSB: {3}\nBridge: {4}\nPage: {5}\nBrightness: {6}%";
+"app.device_info_body" = "Firmware: {0}\nDevice ID: {1}\nIP: {2}\nUSB status packets: {3}\nLAN status packets: {4}";
 "app.discovery_failed" = "TAB5 discovery did not start";
 "app.discovery_help" = "USB remains available. For Wi-Fi, send the computer address over USB first.";
 "app.discovery_not_ok" = "Discovery test failed";
@@ -308,7 +308,7 @@
 "app.discovery_recovery" = "Normal USB sending resumed and the original LAN settings were sent again if possible.\n";
 "app.discovery_test" = "Discovery test";
 "app.esp_connection" = "Connection settings";
-"app.esp_connection_help" = "ESP8266 prefers USB and falls back to Wi-Fi. USB-only / Wi-Fi-only modes are available in Device management.";
+"app.esp_connection_help" = "Auto mode prefers USB. Connect via USB to view details or test Wi-Fi fallback.";
 "app.esp_no_address" = "Not discovered";
 "app.esp_snapshot" = "USB: {0}\nDevice address: {1}\nLAN port: {2}\n\nRaw connection diagnostics:\n{3}\n{4}";
 "app.fallback" = "Fallback test";
@@ -489,6 +489,7 @@
 "benchmark.failures" = "{0} samples failed. See details.";
 "benchmark.gallery" = "Gallery card writes · {0} · {1}/8 samples";
 "benchmark.gallery_detail" = "Gallery → TF card · {0} · {1}/8 samples complete";
+"benchmark.gallery_memory" = "Not enough free memory on TAB5. Try again later (-4).";
 "benchmark.gallery_overlap" = "Timing includes sample verification and disk flushes. Receiving and card writes overlap; their times cannot be added. Existing galleries are retained.";
 "benchmark.gallery_phases" = "Receive phase {0} s · Card writes {1} s · {2} receives during card writes";
 "benchmark.gallery_rate" = "Received {0} MiB · Total {1} s · {2} KiB/s";
@@ -554,6 +555,11 @@
 "birthday.update" = "Update selected";
 "birthday.updated_pending" = "List updated. Save to sync.";
 "birthday.updated_pending_mac" = "List updated. Choose Save and sync to apply.";
+"claude.elevation.countdown" = "AIBotBridge will ask for access in {0} s";
+"claude.elevation.scope" = "This Claude Code admin terminal until AI-bot exits.";
+"claude.elevation.send.next" = "Yes sends this now. No more prompts on this PC.";
+"claude.elevation.title" = "Allow TAB5 voice and text";
+"claude.elevation.voice.next" = "Tap Voice again after Yes. No more PC prompts.";
 "common.add" = "Add";
 "common.cancel" = "Cancel";
 "common.close" = "Close";
@@ -609,6 +615,9 @@
 "connection.connected_port" = "Connected · {0}";
 "connection.current" = "Current transport";
 "connection.disconnected" = "Disconnected";
+"connection.esp_details" = "Details";
+"connection.esp_offline" = "Details unavailable. Check that the display is enabled and connected via USB.";
+"connection.esp_summary" = "USB: {0}\nDevice IP: {1}\nLAN port: {2}";
 "connection.esp_title" = "ESP8266 · Connection settings";
 "connection.method" = "Connection mode";
 "connection.minutes_off" = "minutes; 0 means off";
@@ -1000,12 +1009,13 @@
 "features.codex_enable" = "Enable TAB5 Codex sessions and public replies";
 "features.codex_first" = "Enable Codex session reading first.";
 "features.codex_help" = "Read local tasks and public replies, with manual sending and interruption.";
-"features.codex_safety" = "Only confirmed tasks are used, with their original model and approval settings. Follow-ups respect Codex queue / steer settings and pause for existing desktop drafts, attachments or question cards. Photo follow-ups are unsupported. Drafts are encrypted locally; disabling or quitting disconnects.";
+"features.codex_safety" = "If the desktop connection is unavailable, enable direct access and bring the original idle chat to the front. Only text can be sent. Drafts, attachments or questions block submission. Follow-ups use Codex queue or steer settings and cannot include photos. Drafts are encrypted locally.";
 "features.collect_music" = "Collect playback information from Apple Music / Spotify";
 "features.computer" = "Computer control";
 "features.computer_enable" = "Enable TAB5 computer control";
 "features.computer_help" = "Configure volume, mute, screen locking and shortcuts available to TAB5.";
 "features.configure" = "Complete the macOS permission prompts. Permissions already granted will be reused.";
+"features.current_check" = "The original foreground chat will be checked before sending text.";
 "features.default" = "Standard features are enabled by default. Changes here take effect immediately and are retained.";
 "features.desktop_denied" = "Desktop direct access is enabled; macOS currently does not allow control of the input.";
 "features.desktop_diagnostics" = "Desktop direct access: {0}";
@@ -1976,6 +1986,7 @@
 "tray.add_incomplete" = "Device addition incomplete";
 "tray.bridge_failed" = "Bridge operation incomplete";
 "tray.changed" = "The device or version changed. Check for updates again.";
+"tray.claude_terminal_integrity" = "Message not sent. Claude Code is running in a higher-privilege terminal. Use a non-elevated terminal or continue in the original window.";
 "tray.close_upgrade" = "Close the existing display upgrade window before preparing this update package.";
 "tray.connection" = "Connection settings";
 "tray.connection_diagnostic" = "Connection diagnostics";

@@ -49,7 +49,10 @@ internal static class ClaudeNativeWorkspaceSelfTest
         Guid session=Guid.NewGuid(),initial=Guid.NewGuid();string path=Path.Combine(root,session+".jsonl");
         File.WriteAllText(path,JsonSerializer.Serialize(new{type="user",uuid=initial,sessionId=session,parentUuid=(Guid?)null,cwd=root,message=new{role="user",content="Private initial native input"},timestamp=DateTimeOffset.UtcNow.ToString("O")})+"\n");
         Guid secondSession=Guid.NewGuid(),secondPrompt=Guid.NewGuid();string secondPath=Path.Combine(root,secondSession+".jsonl");
-        File.WriteAllText(secondPath,JsonSerializer.Serialize(new{type="user",uuid=secondPrompt,sessionId=secondSession,parentUuid=(Guid?)null,cwd=root,message=new{role="user",content="Other native fixture"},timestamp=DateTimeOffset.UtcNow.ToString("O")})+"\n");
+        Guid contextRoot=Guid.NewGuid(),contextChild=Guid.NewGuid();
+        string Context(Guid id,Guid? parent)=>JsonSerializer.Serialize(new{type="attachment",uuid=id,sessionId=secondSession,parentUuid=parent,cwd=root});
+        File.WriteAllText(secondPath,Context(contextRoot,null)+"\n"+Context(contextChild,contextRoot)+"\n"+
+            JsonSerializer.Serialize(new{type="user",uuid=secondPrompt,sessionId=secondSession,parentUuid=contextChild,cwd=root,message=new{role="user",content="Other native fixture"},timestamp=DateTimeOffset.UtcNow.ToString("O")})+"\n");
         var native=new Native(session,path,initial);var secondNative=new Native(secondSession,secondPath,secondPrompt){Source=ClaudeSessionSource.Terminal};
         int checks=0,cliLookups=0;bool allowed=true,connected=true;ClaudeWorkspace? workspace=null;
         void Check(bool value,string reason){checks++;if(!value)throw new InvalidOperationException(reason);}
@@ -72,6 +75,10 @@ internal static class ClaudeNativeWorkspaceSelfTest
             var unviewed=JsonSerializer.SerializeToElement(workspace.Snapshot());
             Check(unviewed.GetProperty("tasks").EnumerateArray().Single(t=>t.GetProperty("id").GetString()==task).GetProperty("source").GetProperty("id").GetString()=="claude.vscode"&&
                 unviewed.GetProperty("tasks").EnumerateArray().Single(t=>t.GetProperty("id").GetString()==secondTask).GetProperty("source").GetProperty("id").GetString()=="claude.terminal","Source crossed sessions or depended on title/read");
+            var history=ClaudeHistory.Read(root,secondSession,new byte[32]);
+            Check(!history.Limited&&history.Turns.Count==1&&history.Accepted.SetEquals([secondPrompt.ToString()])&&
+                history.InputDigests.Count==1&&history.InputDigests.ContainsKey(secondPrompt.ToString()),
+                "Leading Claude attachments created a phantom turn or receipt");
             Check(unviewed.GetProperty("controls").GetProperty(task).GetProperty("canSend").GetBoolean()&&unviewed.GetProperty("controls").GetProperty(secondTask).GetProperty("canSend").GetBoolean()&&native.Submits==0&&secondNative.Submits==0,"Unviewed native sessions require a reply read before enabling input");
             async Task<(int Status,JsonElement Body)> Rpc(string op,string text="",string? request=null,string device="native-device-a",string[]? images=null,string expected=""){var result=await workspace!.HandleAsync(JsonSerializer.SerializeToElement(new{op,taskId=task,requestId=request??Guid.NewGuid().ToString(),message=text,images=images??[],expectedTurn=expected}),device,default,()=>allowed);return(result.Status,JsonSerializer.SerializeToElement(result.Body));}
             native.OnType=text=>{string journalPath=Directory.GetFiles(Path.Combine(root,"sealed","devices"),"drafts.dat",SearchOption.AllDirectories).Single();var journal=new Tab5CodexJournal(journalPath);
@@ -111,6 +118,7 @@ internal static class ClaudeNativeWorkspaceSelfTest
             native.Accept=false;string unknown=Guid.NewGuid().ToString();
             var pendingReply=await Rpc("send","Pending native delivery",unknown);
             Check(pendingReply.Status==504&&pendingReply.Body.GetProperty("canConfirmDelivered").GetBoolean()&&native.Types==2&&native.Submits==2,"Unknown native delivery was incorrectly accepted or lost its guarded recovery");
+            Check((await Rpc("send","Pending native delivery",unknown)).Status==504&&native.Submits==2&&native.Types==2,"Re-press must only observe the original receipt");
             Check((await Rpc("send","Do not resend")).Status==409&&native.Types==2,"Pending native request was automatically repeated");
             Check((await Rpc("receipt",request:unknown,device:"native-device-b")).Status==404,"Native receipt crossed devices");
             workspace.Dispose();workspace=null;await Open();Check(workspace!.Alias(session)==task,"Native alias changed across restart");
@@ -128,6 +136,8 @@ internal static class ClaudeNativeWorkspaceSelfTest
             await Rpc("draft-save",manualText);var confirmed=await Rpc("receipt-confirm",manualText,manual);
             Check(confirmed.Status==202&&confirmed.Body.GetProperty("turnId").GetString()==""&&native.Types==3&&native.Submits==3,"User confirmation invented an execution turn or resent input");
             Check((await Rpc("receipt",request:manual)).Status==202&&native.Submits==3,"Confirmed native receipt was not retained");
+            Check((await Rpc("receipt-confirm","Changed after acceptance",manual)).Status==409&&native.Submits==3,"Confirmation replay accepted another body");
+            Check((await Rpc("receipt-confirm",manualText,manual)).Status==202&&native.Submits==3,"Exact confirmation replay lost its receipt");
             native.Accept=true;native.OnType=null;
             var fresh=await Rpc("send","Start current turn");string current=fresh.Body.GetProperty("turnId").GetString()!;native.Runtime="busy";
             int beforeTypes=native.Types,beforeSubmits=native.Submits;
