@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Windows 0.6.49 (unreleased candidate)
 
+- Fixed a case where TAB5 could not find the Codex editor in a long conversation or a window with a large sidebar.
 - While Codex is replying, keep the original chat in front with an empty editor. Use Append on TAB5 to steer the reply or queue text according to your desktop setting. If delivery is uncertain, check the chat before resending.
 - When you start Doubao voice input from TAB5, the bridge waits for the original draft field to be ready. If an elevated Claude Code terminal requires permission, approve the prompt and tap voice input again.
 - While permission for that terminal remains valid, confirming a message on TAB5 sends it without another confirmation on the PC. If the target cannot be verified, the draft is kept.
@@ -13,6 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Mac 0.6.49 (candidate pending verification)
 
+- Fixed a case where TAB5 could not find the Codex editor in a long conversation or a window with a large sidebar.
 - While Codex is replying, keep the original chat in front with an empty editor. Use Append on TAB5 to steer the reply or queue text according to your desktop setting. If delivery is uncertain, check the chat before resending.
 - This update includes the Mac candidate source. Codex sessions, Doubao voice input and sending to the original Claude Code terminal still need verification on macOS.
 
