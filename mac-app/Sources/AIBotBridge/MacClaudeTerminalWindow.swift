@@ -24,17 +24,20 @@ final class MacClaudeTerminalWindow: MacClaudeQueueReceiptSession {
     private let host: NSRunningApplication
     private let tty: String
     private let config: URL
+    private let started: time_t
+    private let bindings: MacClaudeWindowBindings
     private var queueReceiptTarget: String?
 
-    private init(_ native: MacClaudeNativeClient, host: NSRunningApplication, tty: String, config: URL) {
+    private init(_ native: MacClaudeNativeClient, host: NSRunningApplication, tty: String, config: URL, started: time_t) {
         self.native = native; self.host = host; self.tty = tty; session = native.session
-        self.config = config
+        self.config = config; self.started = started
+        bindings = .capture(config: config, before: started)
     }
 
     static func find(_ session: UUID, config: URL = MacClaudeTerminalRegistration.defaultConfig) -> MacClaudeTerminalWindow? {
         guard let native = MacClaudeNativeClient.find(session, entrypoint: "cli", config: config) as? MacClaudeNativeClient,
               let target = try? native.terminalTarget(), target.host.bundleIdentifier == "com.apple.Terminal" else { return nil }
-        return Self(native, host: target.host, tty: target.tty, config: config)
+        return Self(native, host: target.host, tty: target.tty, config: config, started: target.started)
     }
 
     func state() throws -> String {
@@ -50,17 +53,18 @@ final class MacClaudeTerminalWindow: MacClaudeQueueReceiptSession {
         return try native.scope() + ":" + tty
     }
 
-    private var defaultBindings: Bool {
-        !FileManager.default.fileExists(atPath: config.appendingPathComponent("keybindings.json").path)
+    private var bindingsUnchanged: Bool {
+        bindings != .blocked && bindings == .capture(config: config, before: started)
     }
 
-    func inputPermission(observing: Bool) -> Bool {
-        defaultBindings && MacScreenLockObservation.shared.displayedValue != true && MacClaudeWindowPermissions.accessible &&
+    func inputPermission(_ operation: String, images: Bool, observing: Bool) -> Bool {
+        bindings.allows(operation, images: images) && bindingsUnchanged &&
+            MacScreenLockObservation.shared.displayedValue != true && MacClaudeWindowPermissions.accessible &&
             MacClaudeWindowPermissions.automation(host, request: false, observing: observing) == noErr
     }
 
     func allows(_ operation: String, images: Bool) -> Bool {
-        guard inputPermission(observing: false), let state = try? state() else { return false }
+        guard inputPermission(operation, images: images, observing: false), let state = try? state() else { return false }
         if operation == "send" { return state == "idle" }
         return (operation == "steer" || operation == "interrupt" && !images) && ["busy", "working"].contains(state)
     }
@@ -200,7 +204,7 @@ final class MacClaudeTerminalWindow: MacClaudeQueueReceiptSession {
 
     private func key(_ code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil) throws {
         let held = CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskSecondaryFn])
-        guard held.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == host.processIdentifier,
+        guard bindingsUnchanged, held.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == host.processIdentifier,
               let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
               let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else {
             throw KeyNotPosted()
