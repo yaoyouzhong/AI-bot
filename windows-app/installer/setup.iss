@@ -494,7 +494,7 @@ begin
   Args := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
     ExpandConstant('{tmp}\payload_transaction.ps1') + '" -Mode ' + Mode +
     ' -TransactionDirectory "' + TransactionDirectory + '"';
-  if Mode = 'Begin' then
+  if (Mode = 'Preflight') or (Mode = 'Begin') then
     Args := Args + ' -NextInventory "' + ExpandConstant('{tmp}\next-files.sha256') +
       '" -LegacyInventory "' + ExpandConstant('{tmp}\legacy-0.6.43.sha256') +
       '" -ProgramsDirectory "' + ExpandConstant('{userprograms}') +
@@ -799,11 +799,17 @@ begin
   ExtractTemporaryFile('legacy-0.6.43.sha256');
   ExtractTemporaryFile('next-files.sha256');
   Log('INSTALLER_TIMING stage=transaction_inputs_extracted');
-  Result := PrepareBridgeUpgrade;
-  if Result <> '' then Exit;
   TransactionDirectory := ExpandConstant('{app}\.install-') + Lowercase(GetSHA256OfString(ExpandConstant('{tmp}')));
   { Temp directory is unique to this setup instance; use a bounded safe name. }
   TransactionDirectory := Copy(TransactionDirectory, 1, Length(ExpandConstant('{app}\.install-')) + 32);
+  if not RunPayloadTransaction('Preflight') then begin
+    { We do not own an interrupted transaction discovered by Preflight. }
+    TransactionDirectory := '';
+    Result := CustomMessage('DirectoryCheckFailed');
+    Exit;
+  end;
+  Result := PrepareBridgeUpgrade;
+  if Result <> '' then Exit;
   Log('INSTALLER_TIMING stage=transaction_begin');
   ShowPreparationStatus(CustomMessage('PreparingRecovery'));
   if not RunPayloadTransaction('Begin') then begin

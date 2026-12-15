@@ -1,6 +1,6 @@
 ﻿# Runs only from the elevated setup. The core functions are also exercised with
 # isolated fixtures; the command entry point always fixes the Program Files root.
-param([ValidateSet('Library','Begin','Rollback','Commit')][string]$Mode = 'Library',
+param([ValidateSet('Library','Preflight','Begin','Rollback','Commit')][string]$Mode = 'Library',
     [string]$NextInventory, [string]$LegacyInventory, [string]$TransactionDirectory,
     [string]$ProgramsDirectory, [string]$DesktopDirectory, [string]$InstalledUninstaller)
 $ErrorActionPreference = 'Stop'
@@ -63,9 +63,15 @@ function Get-PayloadHash([string]$Path) {
     } finally { if ($sha) { $sha.Dispose() }; $stream.Dispose() }
 }
 function Test-RetiredProgramFile([string]$Name) {
-    # Deliberately exclude Assets, galleries, settings, notices and unknown trees.
-    return $Name -match '^(?i:runtimes|LoginHelper)/' -or
-        $Name -match '^(?i:AIBotBridge\.(exe|dll|deps\.json|runtimeconfig\.json)|[^/]+\.dll)$'
+    # Only shipped paths are eligible, never an entire user-writable tree.
+    # Both an inventory entry and an exact digest are required by the caller.
+    if ($Name -match '(^|/)(settings\.json|devices\.json|(?:tab5-)?pairing\.dat|codex-quota-history\.jsonl?)(\.|$)' -or
+        $Name -match '(^|/)(gallery|galleries|user|profiles|drafts|backups)/') { return $false }
+    return $Name -match '^(runtimes|LoginHelper|licenses|components/tightvnc|flash-tools|TestFixtures)/' -or
+        $Name -match '^(docs/[^/]+\.md|docs/assets/screens/[^/]+\.png|Assets/[^/]+\.ico)$' -or
+        $Name -match '^[a-z]{2,3}(-[a-z0-9]+)*/AIBotBridge\.resources\.dll$' -or
+        $Name -match '^(AIBot(Bridge|LoginHelper)\.(exe|pdb|deps\.json|runtimeconfig\.json)|[^/]+\.dll|Microsoft\.Web\.WebView2\.[^/]+\.xml)$' -or
+        $Name -match '^((EDITION|DEPENDENCIES|INSTALLER_DEPENDENCIES)\.json|ordinary-tray\.required|LICENSE|README\.md|DISTRIBUTION_TERMS\.md|THIRD_PARTY_NOTICES\.md)$'
 }
 function New-PayloadPlan([string]$Root, $Old, $Next, $Legacy) {
     $backup = @{}; $retire = @{}
@@ -73,8 +79,19 @@ function New-PayloadPlan([string]$Root, $Old, $Next, $Legacy) {
         $path = Resolve-PayloadPath $Root $name
         $kind = Get-PayloadPathKind $path
         if ($kind -ne 'Missing') {
-            if ($kind -ne 'File' -or !$Old.ContainsKey($name) -or (Get-PayloadHash $path) -ne $Old[$name]) { throw "Unrecognized destination retained: $name" }
-            $backup[$name] = $Old[$name]
+            if ($kind -ne 'File') { throw "Unrecognized destination retained: $name" }
+            $actual = Get-PayloadHash $path
+            # An interrupted overlay can leave exact new bytes outside the old
+            # inventory. Preserve them in the snapshot, too.
+            if ($actual -ne $Next[$name] -and $actual -ne $Old[$name]) {
+                # Only the verified R20 standard metadata was missing from
+                # its inventory. Never infer ownership from a filename alone.
+                $r20 = $name -ceq 'EDITION.json' -and !$Old.ContainsKey($name) -and
+                    $Old.ContainsKey('AIBotBridge.exe') -and $Old.ContainsKey('AIBotBridge.dll') -and
+                    $actual -eq 'fbcb1da134f3948e35e10367a8d1134e756831907a2dff6271c3982c884d50fc'
+                if (!$r20) { throw "Unrecognized destination retained: $name" }
+            }
+            $backup[$name] = $actual
         }
     }
     foreach ($source in @($Old,$Legacy)) {
@@ -86,11 +103,42 @@ function New-PayloadPlan([string]$Root, $Old, $Next, $Legacy) {
             $path = Resolve-PayloadPath $Root $name
             $kind = Get-PayloadPathKind $path
             if ($kind -eq 'Missing') { continue }
-            if ($kind -ne 'File' -or (Get-PayloadHash $path) -ne $source[$name]) { throw "Changed obsolete candidate retained: $name" }
+            if ($kind -ne 'File' -or (Get-PayloadHash $path) -ne $source[$name]) {
+                # A locally edited retired document is not an upgrade conflict.
+                if ($name -match '^(docs/|README\.md$|DISTRIBUTION_TERMS\.md$|THIRD_PARTY_NOTICES\.md$|LICENSE$)') { continue }
+                throw "Changed obsolete candidate retained: $name"
+            }
             $backup[$name] = $source[$name]; $retire[$name] = $source[$name]
         }
     }
     return @{ Backup=$backup; Retire=$retire; Next=$Next }
+}
+function Test-PayloadUpgrade($Root, $Old, $Next, $Legacy) {
+    # A short-lived exclusive reader should not break an otherwise valid upgrade.
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        try {
+            $plan = New-PayloadPlan $Root $Old $Next $Legacy
+            # Leave unrelated libraries alone. Catch an extra DLL shadowing
+            # a nested product dependency or a system library before shutdown.
+            $reserved = @{}
+            foreach ($entry in $Next.Keys) { $reserved[[IO.Path]::GetFileName($entry)] = $true }
+            foreach ($file in [IO.Directory]::EnumerateFiles($Root)) {
+                $name = [IO.Path]::GetFileName($file)
+                if ([IO.Path]::GetExtension($file) -eq '.dll' -and
+                    !$Next.ContainsKey($name) -and !$plan.Retire.ContainsKey($name) -and
+                    ($reserved.ContainsKey($name) -or [IO.File]::Exists([IO.Path]::Combine([Environment]::SystemDirectory,$name)))) {
+                    throw "Conflicting library retained: $name"
+                }
+            }
+            return
+        } catch {
+            $cause = $_.Exception.GetBaseException()
+            if ($cause -isnot [IO.IOException] -or ($cause.HResult -band 65535) -notin 32,33 -or
+                $timer.ElapsedMilliseconds -ge 5000) { throw }
+            Start-Sleep -Milliseconds 200
+        }
+    }
 }
 function Save-PayloadSnapshot([string]$Root, [string]$Backup, $Plan) {
     $payload = Join-Path $Backup 'payload'
@@ -305,13 +353,13 @@ try {
     Assert-InstallerProtected ([IO.DirectoryInfo]$root)
     if ((Split-Path $TransactionDirectory -Parent) -ne $root -or (Split-Path $TransactionDirectory -Leaf) -cnotmatch '^\.install-[a-f0-9]{32}$') { throw 'Unexpected transaction directory' }
     $keyName = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B24B155-4218-4B40-AD4A-6185901D351B}_is1'
-    if ($Mode -eq 'Begin') {
+    if ($Mode -in 'Preflight','Begin') {
         if (Test-Path -LiteralPath $TransactionDirectory) { throw 'Transaction already exists' }
         # Do not silently reuse an interrupted transaction or destroy its backup.
         foreach ($pending in Get-ChildItem -LiteralPath $root -Directory -Filter '.install-*') {
             if (Test-Path -LiteralPath (Join-Path $pending.FullName 'plan.json')) { throw 'Pending installer recovery requires attention' }
         }
-        Write-TransactionTiming 'root_and_pending_checked'
+        if ($Mode -eq 'Begin') { Write-TransactionTiming 'root_and_pending_checked' }
         $next = Read-PayloadInventory $NextInventory
         foreach ($required in @('AIBotBridge.exe','AIBotBridge.dll','AIBotBridge.deps.json','AIBotBridge.runtimeconfig.json')) {
             if (!$next.ContainsKey($required)) { throw 'Incomplete next inventory' }
@@ -319,6 +367,13 @@ try {
         $old = @{}; $inventory = Join-Path $root 'FILES.sha256'
         if (Test-Path -LiteralPath $inventory) { Assert-InstallerProtected ([IO.FileInfo]$inventory); $old = Read-PayloadInventory $inventory }
         $legacy = Read-PayloadInventory $LegacyInventory
+        if ($Mode -eq 'Preflight') {
+            # No journal, mutation or exclusive access while the tray is live.
+            # Begin always reloads the inventories and hashes again after release.
+            Test-PayloadUpgrade $root $old $next $legacy
+            Write-TransactionTiming 'preflight_passed'
+            exit 0
+        }
         $paths = @(@($old.Keys) + @($next.Keys) + @($legacy.Keys) + @('FILES.sha256') +
             @(Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Name -cmatch '^unins[0-9]{3}\.(exe|dat|msg)$' } | ForEach-Object { $_.Name }) |
             Select-Object -Unique | ForEach-Object { $path=Resolve-PayloadPath $root $_; if ((Get-PayloadPathKind $path) -eq 'File') { $path } })
