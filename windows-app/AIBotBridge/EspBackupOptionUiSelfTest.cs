@@ -14,6 +14,7 @@ internal static class EspBackupOptionUiSelfTest
         Directory.CreateDirectory(directory);
         UiText.Initialize("zh-CN");
         CheckBackupDirectorySelection();
+        CheckStandaloneReceipt();
         byte[] firmware = new byte[2048]; firmware[0] = 0xe9;
         byte[] package = UpdateSelfTest.Zip(new() { ["VERSION"] = "0.6.0"u8.ToArray(), ["firmware.bin"] = firmware });
         const string assetName = "AI-bot-0.6.0-firmware-materials.zip";
@@ -224,6 +225,77 @@ internal static class EspBackupOptionUiSelfTest
     }
 
     private static void Check(bool condition, string reason) { if (!condition) throw new InvalidOperationException(reason); }
+    // Production window factory and real local pipe, no device scan or write.
+    internal static void CheckStandaloneReceipt()
+    {
+        const string identity = @"USB\VID_1A86&PID_7523\TEST";
+        var name = "AIBotBridge.FlashUsb.test." + Guid.NewGuid().ToString("N");
+        using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        int sideEffects = 0, queries = 0;
+        EspFlashUsbHandshake? sample = null;
+        var server = Task.Run(() => FlashUsbLease.ServeAsync(
+            _ => { Interlocked.Increment(ref sideEffects); return Task.CompletedTask; },
+            () => Interlocked.Increment(ref sideEffects),
+            _ => { Interlocked.Increment(ref sideEffects); return Task.CompletedTask; },
+            shutdown.Token, name, () => { Interlocked.Increment(ref queries); return Volatile.Read(ref sample); }));
+        long now = Environment.TickCount64;
+        long start = now - 30_100;
+        using var form = FirmwareFlashForm.Standalone("COM7", preview: true, testPipe: name);
+        void Expect(FirmwareFlashForm window, string key) =>
+            Check(Descendants(window).OfType<Label>().Any(l => l.Text == UiText.Get(key)), key);
+        void Poll()
+        {
+            var tick = form.PollReconnectAsync();
+            long deadline = Environment.TickCount64 + 3000;
+            while (!tick.IsCompleted)
+            {
+                if (Environment.TickCount64 >= deadline) throw new TimeoutException("Receipt query stalled");
+                Application.DoEvents();
+                Thread.Sleep(1);
+            }
+            tick.GetAwaiter().GetResult();
+        }
+        try
+        {
+            Poll();
+            Check(!form.LastSucceeded && queries == 0, "No receipt before verified write");
+            form.PreviewVerifiedOperation(true,true,identity,start,now);
+            Poll(); Expect(form,"flash.backup_ok");
+            form.PreviewVerifiedOperation(false,false,identity,start,now);
+            Poll(); Expect(form,"flash.write_start_bridge");
+            Check(queries == 0, "Backup and absent bridge do not query");
+            form.PreviewVerifiedOperation(false,true,identity,start,now);
+            Poll(); Expect(form,"flash.write_confirming");
+            Volatile.Write(ref sample, new(identity,start));
+            Poll(); Expect(form,"flash.write_confirming");
+            Volatile.Write(ref sample, new(identity+"-OTHER",now));
+            Poll(); Expect(form,"flash.write_confirming");
+            Volatile.Write(ref sample, new(identity,long.MaxValue));
+            Poll(); Expect(form,"flash.write_confirming");
+            Volatile.Write(ref sample, null);
+            form.PreviewVerifiedOperation(false,true,identity,start,now-30000);
+            Poll(); Expect(form,"flash.write_unconfirmed");
+            Volatile.Write(ref sample, new(identity.ToLowerInvariant(),now));
+            Poll(); Expect(form,"flash.write_connected");
+            int seen = queries;
+            Poll();
+            Check(seen == 6 && queries == seen && sideEffects == 0, "Read-only queries stop after success");
+
+            using var local = new FirmwareFlashForm(preview:true,bridgeRunning:true,observeHandshake:()=>sample);
+            local.PreviewVerifiedOperation(false,true,identity,start,now);
+            Expect(local,"flash.write_connected");
+            Check(queries == seen, "Device center uses its resident observer");
+        }
+        finally
+        {
+            shutdown.Cancel();
+            server.GetAwaiter().GetResult();
+        }
+        form.PreviewVerifiedOperation(false,true,identity,start,now-30000);
+        Poll(); Expect(form,"flash.write_unconfirmed");
+        Console.WriteLine("ESP_RECONNECT_OK standalone/device-center/no-write/backup/no-bridge/missing/old/wrong/future/late/no-side-effects/unavailable");
+    }
+
     private static IEnumerable<Control> Descendants(Control parent)
     {
         foreach (Control child in parent.Controls)

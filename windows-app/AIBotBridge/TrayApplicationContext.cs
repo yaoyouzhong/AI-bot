@@ -252,7 +252,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _flashActions.Enqueue(() => { RestartCycle(); done.TrySetResult(); });
                 return done.Task.WaitAsync(token);
-            }, _shutdown.Token));
+            }, _shutdown.Token, observeHandshake: _serial.ObserveFlashHandshake));
         var server = new LocalStatusServer(httpPort, _serial.ReadDeviceInfo, () => _tab5?.DiagnosticSummary ?? _tab5Error ?? "TAB5 未启用",_runtime.AcceptBrowserArtworkAsync,()=>_tab5?.CrashDiagnostic??"[]",()=>_runtime.MusicDiagnostic,tab5LiveInfo: token=>_tab5?.RefreshDiagnosticSummaryAsync(token)??Task.FromResult(_tab5Error??"TAB5 未启用"),espUsbInfo:()=>_serial.Diagnostics);
         _ = Task.Run(() => server.RunAsync(_runtime.Capture, _shutdown.Token));
         try{_services.ApplyAsync(_devices.Snapshot).GetAwaiter().GetResult();UpdateDemandAsync().GetAwaiter().GetResult();}

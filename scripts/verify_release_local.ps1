@@ -45,6 +45,8 @@ try {
     # Optional gallery data and the standalone TAB5 source are packaged separately.
     $files = @($files | Where-Object {
         $_ -notlike 'tab5/*' -and
+        # Match the bridge benchmark inventory. Keep the full source audits above.
+        (!$SnapshotOnly -or $_ -notmatch '^docs/development/(?:tab5-\d+(?:-r\d+)?-source/.+|tab5-[\d.]+-ui-source)\.zip$') -and
         $_ -notlike 'windows-app/AIBotBridge/Assets/DailyArt/*' -and
         $_ -notlike 'docs/art-guides/*' -and
         $_ -notmatch '^docs/development/(?:CALLIGRAPHY-ORIGINALS|ART-LOOKING-AUDIT|TAB5-CALLIGRAPHY-ORIGINALS)' -and

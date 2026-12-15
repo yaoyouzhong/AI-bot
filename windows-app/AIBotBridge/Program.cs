@@ -569,6 +569,13 @@ internal static class Program
             AppPaths.BeginPublicSelfTest(); Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); ApplicationConfiguration.Initialize();
             EspBackupOptionUiSelfTest.Run(Path.GetFullPath(args[1])); return;
         }
+        if (args.Length == 1 && args[0] == "--self-test-esp-reconnect")
+        {
+            AppPaths.BeginPublicSelfTest();
+            ApplicationConfiguration.Initialize();
+            EspBackupOptionUiSelfTest.CheckStandaloneReceipt();
+            return;
+        }
         if (args.Length == 1 && args[0] == "--self-test-flasher")
         {
             FirmwareFlashSelfTest.RunAsync().GetAwaiter().GetResult(); return;
@@ -593,7 +600,7 @@ internal static class Program
             bool acquired;
             try { acquired = instance.WaitOne(0); } catch (AbandonedMutexException) { acquired = true; }
             if (!acquired) { MessageBox.Show("刷机窗口已打开，请先完成当前操作。", "AI-bot"); return; }
-            try { ApplicationConfiguration.Initialize(); Application.Run(new FirmwareFlashForm(preferredPort: args.Length == 2 ? args[1] : null)); }
+            try { ApplicationConfiguration.Initialize(); Application.Run(FirmwareFlashForm.Standalone(args.Length == 2 ? args[1] : null)); }
             finally { instance.ReleaseMutex(); }
             return;
         }
