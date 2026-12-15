@@ -1,0 +1,5 @@
+# Retain original replay hashes and required blank context-line prefixes.
+331.patch -text -whitespace
+ESP-IDF-local-changes.patch -text -whitespace
+ESP-IDF-nimble-local-changes.patch -text -whitespace
+SOURCE-SHA256.txt -text

@@ -2,6 +2,12 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
+## 0.5.12 - 2026-12-15
+
+### Improvements
+- The Gemini border now tracks weekly usage. The 5H and Weekly bars still show remaining quota. If the weekly percentage is missing, the border stays empty.
+- The page shows the Gemini icon and rounds remaining percentages to whole numbers.
+
 ## 0.5.11 - 2026-12-12
 
 ### Added
