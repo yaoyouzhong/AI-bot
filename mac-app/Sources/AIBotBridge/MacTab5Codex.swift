@@ -952,7 +952,8 @@ final class MacTab5Codex {
     private static func threadIdle(_ thread: [String: Any]) -> Bool { (thread["status"] as? [String: Any])?["type"] as? String == "idle" }
     static func publicItems(_ value: Any?, requirePhase: Bool = false) -> [[String: Any]] {
         (value as? [[String: Any]] ?? []).compactMap { item in
-            guard item["type"] as? String == "agentMessage", let text = item["text"] as? String else { return nil }
+            guard item["type"] as? String == "agentMessage", let text = item["text"] as? String,
+                  text.contains(where: { !$0.isWhitespace }) else { return nil }
             let phase = item["phase"] as? String
             guard phase == "commentary" || phase == "final_answer" || (phase == nil && !requirePhase) else { return nil }
             var result: [String: Any] = ["type": "agentMessage", "text": text]
@@ -1061,7 +1062,9 @@ final class MacTab5Codex {
             let expectedTurn = Self.id((liveTurn ?? availableTurn)?["id"])
             if !(liveTurn.map(Self.hasPublicText) ?? false),
                !(availableTurn.map(Self.hasPublicText) ?? false),
-               let saved = storedHistory?(task), let savedTurn = targetTurn(saved), Self.hasPublicText(savedTurn),
+               let saved = storedHistory?(task), let savedTurn = targetTurn(saved),
+               Self.hasPublicText(savedTurn) || (availableTurn == nil && liveTurn == nil &&
+                   Self.isTerminalReply(savedTurn["status"] as? String ?? "")),
                expectedTurn == nil || Self.id(savedTurn["id"]) == expectedTurn {
                 thread = ["turns": saved, "controlUnavailable": true]
                 fromStorage = true

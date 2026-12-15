@@ -217,6 +217,10 @@ if CommandLine.arguments.count == 3, ["--self-test-desktop-update", "--self-test
     } catch { fputs("Mac desktop update acceptance failed: \(error.localizedDescription)\n", stderr); exit(1) }
 }
 
+if CommandLine.arguments.dropFirst().first == "--device-screenshot" {
+    exit(MacDeviceScreenshot.run(Array(CommandLine.arguments.dropFirst(2))))
+}
+
 if CommandLine.arguments.dropFirst().first == "--tab5-resident-check" {
     exit(MacTab5ResidentIPC.run(Array(CommandLine.arguments.dropFirst(2))))
 }

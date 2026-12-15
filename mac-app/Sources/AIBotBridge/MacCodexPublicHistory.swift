@@ -108,7 +108,7 @@ extension MacCodexPublicHistory {
         var current: String?, status = "stored", started: Int64 = 0
         var items: [[String: Any]] = [], bytes = 0, total = 0
         func finish() {
-            if let current, !items.isEmpty, bytes <= 1024 * 1024 {
+            if let current, !items.isEmpty || status == "completed" || status == "interrupted", bytes <= 1024 * 1024 {
                 turns.append(["id": current, "status": status, "startedAt": started, "items": items])
             }
         }

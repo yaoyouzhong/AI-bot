@@ -333,12 +333,12 @@ final class MacClaudeLocalSocket {
         }
     }
 
-    func reply(until: TimeInterval) throws -> [String: Any] {
+    func reply(until: TimeInterval, limit: Int = 4096) throws -> [String: Any] {
         var line = Data()
         var buffer = [UInt8](repeating: 0, count: 1024)
-        while line.count < 4096 {
+        while line.count < limit {
             try wait(POLLIN, until: until)
-            let capacity = min(buffer.count, 4096 - line.count)
+            let capacity = min(buffer.count, limit - line.count)
             let count = Darwin.recv(fd, &buffer, capacity, 0)
             if count < 0 && [EINTR, EAGAIN].contains(errno) { continue }
             guard count > 0 else { throw MacTab5Error.unavailable }
