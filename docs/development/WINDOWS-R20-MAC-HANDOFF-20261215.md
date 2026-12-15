@@ -128,6 +128,17 @@ git status --short --branch
 3. 有修复时，在 Mac 功能分支更新交接记录和定向测试，回报 commit SHA、差异范围、测试和待验项。经授权推送后，Windows 直接 fetch 同一提交审查，不再用整包覆盖。涉及共享字段、发送语义或设备行为变化时，Windows 复测对应路径。
 4. 双端交付前，在同一已审核合并提交上分别原生构建，记录实际候选编号、源码 SHA、包 SHA-256、签名和安装证据。仅晋级已验收的原包。历史本地 R20 及 Mac R4 的实测可供回归参考，不能代替合并后新产物验收。保留未完成项，单独确认发布范围。
 
+### 13:08 基线更新后的 Mac 增量回执 · 2026-12-15
+
+当前分支 `codex/mac-0.6.49-r20-sync`，源码 `77d1e99f70ff8be6de28a241ec3718fba514dc43`，直接父提交为重新拉取的 PR #150 头 `dfff9e282e0d447f4cbddebb9eb39e649fbfbd0c`。确认第 1 节的 `8c5224ab` 是其祖先，四个目录指纹全部吻合，VERSION 为 0.6.49，两提交之间五项输入零差异。
+
+- 已在全新工作树应用 `bf318a21..1c47e04a` 的 Mac 增量。原分支 `codex/mac-0.6.49-alignment` 保留在 `1c47e04a81597f9b023ce1a5be4be9719acf3354`，原工作树、日常目录和历史回执保留。接手时两个目录均无未提交变动。无需再次叠加历史补丁。
+- 接入后 Mac 树 `f14638da3222e6b7aaa035f2bc479fa98b4f071b`，与此前隔离索引预检一致。资源树 `e24d691ba00295ccb21c20c6733a4e1cc3d52f26` 包含 Mac 专用提示。Windows、协议、版本和更新日志与新版基线相同。相比原 Mac 分支，mac-app 仅有中英文资源各增加七条。
+- 资源生成检查和五项跨端资源测试通过。Mac 原生 Debug 编译 42.41 秒，`DesktopUiLanguageTests.testExplicitResourcesAndOpaqueContent` 与 `MacCodexStoredSendTests.testCurrentChatOptInInBothLanguages` 两项通过，合计 0.444 秒。逐项核对两份原生资源包，各 2519 条全部匹配，新增七条与共享目录一致。中英文 Codex 设置页离屏图均与前次核验结果逐字节相同。
+- 本轮未重新跑全量或 Release，未打包、安装、签名、刷机或真实发送。下方旧回执分属原分支及历史安装，只作回归依据。Dot 协调下一次同源候选和授权测试会话，Mac 端再验证 Codex 原会话只送达一次、空轮翻页、豆包实际收音和双终端草稿归属、设备截图及对应设备显示。
+
+### 历史记录 · 原 Mac 分支
+
 ### 办公室 Mac 原生回执 · 2026-12-15
 
 接收 PR #150 文档头 `bf318a21363feffc43a1a3046868597836df2cd3`，以上四个目录、源码祖先和版本全部吻合。Mac 分支 `codex/mac-0.6.49-alignment`，修复提交 `a87b769b1c17d2298889ee62108c0e93ea81b5c5`，修复后 `mac-app` 树 `f92931596ce7c991957934cfaf9a116b79ca5a99`。共享协议、Windows、固件及资源均未修改。
