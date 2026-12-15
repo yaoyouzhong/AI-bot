@@ -51,11 +51,23 @@ struct MacCodexStoredSend {
         return Root(turn:turn, ordinal:n, start:start, status:row[3], end:Int64(row[4]), message:row[5], body:row[6])
     }
 
+    enum Preflight {
+        case ready(Baseline), busy, unavailable
+    }
+
+    func preflight(_ task: String, text: String) -> Preflight {
+        guard let identity = owner(task), let root = read(task,nil) else { return .unavailable }
+        let timestamp = now()
+        if root.status == "inProgress", root.end == nil, identity.launch > 0,
+           root.start >= identity.launch, root.start <= timestamp { return .busy }
+        guard root.idle(launch:identity.launch, now:timestamp) else { return .unavailable }
+        return .ready(Baseline(owner:identity, task:task, turn:root.turn, ordinal:root.ordinal, start:root.start,
+                               previous:Self.digest(root.message), digest:Self.digest(MacCodexSubmissionReceipt.paragraphText(text))))
+    }
+
     func baseline(_ task: String, text: String) -> Baseline? {
-        guard let identity = owner(task), let root = read(task,nil),
-              root.idle(launch:identity.launch, now:now()) else { return nil }
-        return Baseline(owner:identity, task:task, turn:root.turn, ordinal:root.ordinal, start:root.start,
-                        previous:Self.digest(root.message), digest:Self.digest(MacCodexSubmissionReceipt.paragraphText(text)))
+        guard case .ready(let value) = preflight(task, text:text) else { return nil }
+        return value
     }
     func current(_ before: Baseline, text: String) -> Bool {
         guard let value = baseline(before.task,text:text) else { return false }

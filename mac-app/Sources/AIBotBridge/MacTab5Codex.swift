@@ -860,14 +860,18 @@ final class MacTab5Codex {
                       root["expectedTurn"] == nil || root["expectedTurn"] is String,
                       id != "00000000-0000-0000-0000-000000000000",
                       currentEditor?.canCheckCurrent == true, nativeAuthorized(),
-                      let baseline = storedSend?.baseline(task,text:text) else {
+                      let storedSend else {
                     return sendUnavailable("desktop_read_unavailable")
                 }
                 guard !receipts.values.contains(where: {
                     let other = $0 as? [String:Any]
                     return other?["binding"] as? String == binding && other?["status"] as? Int == 504
                 }) else { return .error(409,"pending_delivery_requires_receipt") }
-                stored = baseline
+                switch storedSend.preflight(task,text:text) {
+                case .busy: return .error(409, "task_busy_or_state_unknown")
+                case .unavailable: return sendUnavailable("desktop_read_unavailable")
+                case .ready(let baseline): stored = baseline
+                }
                 thread = [:] // No owner snapshot. Only the bound send below may proceed.
             }
             catch MacCodexDesktopError.rejected(let reason) {

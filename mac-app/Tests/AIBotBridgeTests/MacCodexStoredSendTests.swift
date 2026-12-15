@@ -135,6 +135,21 @@ final class MacCodexStoredSendTests: XCTestCase {
         XCTAssertEqual(f.presses,1)
     }
 
+    func testActiveRootReturnsBusyWithoutWritingOrLosingDraft() {
+        let f = Fixture()
+        f.busy = true
+        XCTAssertEqual(f.run("draft-save").status, 200)
+        let result = f.run()
+        XCTAssertEqual(result.status, 409)
+        XCTAssertEqual(result.body["error"] as? String, "task_busy_or_state_unknown")
+        XCTAssertEqual(f.draft?["text"] as? String, f.text)
+        XCTAssertEqual(f.run("receipt").status, 404)
+        f.owns = false
+        XCTAssertEqual(f.run().status, 503)
+        XCTAssertEqual(f.writes, 0)
+        XCTAssertEqual(f.presses, 0)
+    }
+
     func testRejectBeforeWriteAndNeverFallbackAfterConnection() {
         let faults: [(Fixture)->Void] = [
             { $0.busy = true }, { $0.owns = false }, { $0.queue = true }, { $0.serverQueue = true },
