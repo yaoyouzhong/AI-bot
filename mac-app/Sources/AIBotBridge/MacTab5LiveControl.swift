@@ -3,12 +3,13 @@ import Foundation
 // Observe only the explicitly selected task. Public history pagination must not
 // delay controls. This reader cannot send, resume or interrupt a task.
 final class MacTab5LiveControl {
+    struct Stored { let turn: String, running: Bool }
     struct Token { let task: String, generation: UInt64, began: TimeInterval }
     private struct Value { let task: String, turn: String, running: Bool, sendable: Bool, waiting: Bool; var stored = false }
     private let lock = NSLock(), queue = DispatchQueue(label: "AI-bot.codex-live-control")
     private let read: (String) throws -> MacCodexDesktopIPC.State
     private let enabled: () -> Bool, mutable: () -> Bool, sendEnabled: () -> Bool, clock: () -> TimeInterval
-    private let storedTurn: (String) -> String?
+    private let storedTurn: (String) -> Stored?
     private let canAppend: () -> Bool
     private var timer: DispatchSourceTimer?
     private var task = "", generation: UInt64 = 0, lease: TimeInterval = 0
@@ -18,7 +19,7 @@ final class MacTab5LiveControl {
     private var selectedAt: Int64?
     init(enabled: @escaping () -> Bool, mutable: @escaping () -> Bool, sendEnabled: @escaping () -> Bool,
          clock: @escaping () -> TimeInterval, read: @escaping (String) throws -> MacCodexDesktopIPC.State, canAppend: @escaping () -> Bool = { false },
-         storedTurn: @escaping (String) -> String? = { _ in nil }) {
+         storedTurn: @escaping (String) -> Stored? = { _ in nil }) {
         self.storedTurn = storedTurn
         self.canAppend = canAppend
         self.enabled = enabled; self.mutable = mutable; self.sendEnabled = sendEnabled; self.clock = clock; self.read = read
@@ -67,15 +68,15 @@ final class MacTab5LiveControl {
         catch is MacCodexDesktopIPC.NoListener { accept(token,state:nil,stored:storedTurn(token.task)) }
         catch { accept(token, state: nil) }
     }
-    func accept(_ token: Token, state: MacCodexDesktopIPC.State?, stored: String? = nil) {
+    func accept(_ token: Token, state: MacCodexDesktopIPC.State?, stored: Stored? = nil) {
         guard enabled() else { return }
         lock.lock(); defer { lock.unlock() }
         let now = clock()
         guard !stopped, token.task == task, token.generation == generation, now < lease, token.began >= lastBegan else { return }
         lastBegan = token.began; checked = token.began
         duration = Int((min(180, max(0, now - token.began)) * 1000).rounded())
-        if now - token.began <= 3, state == nil, let turn = MacTab5Codex.id(stored) {
-            value = .init(task:task,turn:turn,running:false,sendable:true,waiting:false,stored:true)
+        if now - token.began <= 3, state == nil, let stored, let turn = MacTab5Codex.id(stored.turn) {
+            value = .init(task:task,turn:turn,running:stored.running,sendable:!stored.running,waiting:false,stored:true)
             note = UiText.get("features.current_check")
             return
         }
@@ -96,7 +97,7 @@ final class MacTab5LiveControl {
         return ["taskId": value.task, "turnId": value.turn, "running": value.running,
                 "canSend": canSend && value.sendable,
                 "canSteer": canSend && value.running && !value.waiting && canAppend(),
-                "canInterrupt": canSend && value.running, "waiting": value.waiting]
+                "canInterrupt": canSend && value.running && !value.stored, "waiting": value.waiting]
     }
     var summary: String {
         lock.lock(); defer { lock.unlock() }

@@ -19,6 +19,8 @@ struct MacCodexStoredSend {
     struct Baseline: Equatable {
         let owner: Owner, task: String, turn: String, ordinal: Int64, start: Int64
         let previous: String, digest: String
+        struct Marker: Equatable { let ordinal: Int64, digest: String }
+        var appendAfter: Marker? = nil
     }
     var owner: (String) -> Owner? = { task in
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier:"com.openai.codex").filter { !$0.isTerminated }
@@ -51,18 +53,44 @@ struct MacCodexStoredSend {
         return Root(turn:turn, ordinal:n, start:start, status:row[3], end:Int64(row[4]), message:row[5], body:row[6])
     }
 
+    // An in-turn steer adds a user item, not necessarily a new root. Read
+    // only its ordinal before dispatch and at most one new body afterwards.
+    var userItem: (String, String, Int64?) -> (ordinal: Int64, id: String, body: String)? = {
+        latestUser($0, turn:$1, after:$2, home:MacCodexLocalMetadata.home)
+    }
+    static func latestUser(_ task: String, turn: String, after: Int64?, home: URL)
+        -> (ordinal: Int64, id: String, body: String)? {
+        guard MacTab5Codex.id(task) == task, MacTab5Codex.id(turn) == turn else { return nil }
+        let body = after.map { "CASE WHEN rollout_ordinal > \($0) THEN item_json END" } ?? "NULL"
+        let rows = MacCodexLocalMetadata.rows(home.appendingPathComponent("thread_history_1.sqlite"), """
+            SELECT rollout_ordinal,item_id,\(body) FROM thread_items
+            WHERE thread_id=?1 AND turn_id='\(turn)' AND item_type='userMessage'
+            ORDER BY rollout_ordinal DESC LIMIT 1
+            """, binding:task)
+        guard let row = rows.first, row.count == 3, let ordinal = Int64(row[0]), ordinal >= 0,
+              MacTab5Codex.id(row[1]) != nil else { return nil }
+        return (ordinal,row[1],row[2])
+    }
+
     enum Preflight {
-        case ready(Baseline), busy, unavailable
+        case ready(Baseline), busy(Baseline), unavailable
     }
 
     func preflight(_ task: String, text: String) -> Preflight {
         guard let identity = owner(task), let root = read(task,nil) else { return .unavailable }
         let timestamp = now()
+        let value = Baseline(owner:identity, task:task, turn:root.turn, ordinal:root.ordinal, start:root.start,
+                             previous:Self.digest(root.message), digest:Self.digest(MacCodexSubmissionReceipt.paragraphText(text)))
         if root.status == "inProgress", root.end == nil, identity.launch > 0,
-           root.start >= identity.launch, root.start <= timestamp { return .busy }
-        guard root.idle(launch:identity.launch, now:timestamp) else { return .unavailable }
-        return .ready(Baseline(owner:identity, task:task, turn:root.turn, ordinal:root.ordinal, start:root.start,
-                               previous:Self.digest(root.message), digest:Self.digest(MacCodexSubmissionReceipt.paragraphText(text))))
+           root.start >= identity.launch, root.start <= timestamp { return .busy(value) }
+        return root.idle(launch:identity.launch, now:timestamp) ? .ready(value) : .unavailable
+    }
+
+    func appendBaseline(_ value: Baseline) -> Baseline? {
+        guard let item = userItem(value.task,value.turn,nil) else { return nil }
+        var result = value
+        result.appendAfter = .init(ordinal:item.ordinal, digest:Self.digest(item.id))
+        return result
     }
 
     func baseline(_ task: String, text: String) -> Baseline? {
@@ -70,28 +98,51 @@ struct MacCodexStoredSend {
         return value
     }
     func current(_ before: Baseline, text: String) -> Bool {
+        if before.appendAfter != nil {
+            guard case .busy(let value) = preflight(before.task,text:text) else { return false }
+            return appendBaseline(value) == before
+        }
         guard let value = baseline(before.task,text:text) else { return false }
         return value == before
     }
     static func digest(_ text: String) -> String { MacTab5Protocol.sha256(Data(text.utf8)) }
 
-    func accepted(_ before: Baseline) -> String? {
+    func accepted(_ before: Baseline, queued: () -> Bool = { false }) -> String? {
+        if let after = before.appendAfter {
+            guard owner(before.task) == before.owner, let root = read(before.task,nil),
+                  root.turn == before.turn, root.ordinal == before.ordinal, root.start == before.start,
+                  Self.digest(root.message) == before.previous else { return nil }
+            guard let next = userItem(before.task,before.turn,after.ordinal) else { return nil }
+            if next.ordinal > after.ordinal {
+                guard match(before, id:next.id, body:next.body) else { return nil }
+            } else {
+                guard next.ordinal == after.ordinal, Self.digest(next.id) == after.digest, queued() else { return nil }
+            }
+            guard owner(before.task) == before.owner, let check = read(before.task,nil),
+                  check.turn == before.turn, check.ordinal == before.ordinal, check.start == before.start else { return nil }
+            return before.turn
+        }
         guard owner(before.task) == before.owner, let next = read(before.task,before.ordinal),
-              next.ordinal > before.ordinal, next.turn != before.turn, next.start >= before.start, next.start <= now(),
-              let item = try? MacTab5Protocol.object(Data(next.body.utf8)),
-              item["type"] as? String == "userMessage", item["id"] as? String == next.message,
-              let content = item["content"] as? [[String:Any]], (1...16).contains(content.count) else { return nil }
+              next.ordinal > before.ordinal, next.turn != before.turn, next.start >= before.start, next.start <= now() else { return nil }
+        return match(before, id:next.message, body:next.body) ? next.turn : nil
+    }
+
+    private func match(_ before: Baseline, id: String, body raw: String) -> Bool {
+        guard Self.digest(id) != before.previous,
+              let item = try? MacTab5Protocol.object(Data(raw.utf8)),
+              item["type"] as? String == "userMessage", item["id"] as? String == id,
+              let content = item["content"] as? [[String:Any]], (1...16).contains(content.count) else { return false }
         for field in ["id","clientId","clientUserMessageId","serverUserMessageId","serverClientUserMessageId"] {
             guard let raw = item[field], !(raw is NSNull) else { continue }
             guard let id = raw as? String, !id.isEmpty, id.utf8.count <= 256,
-                  Self.digest(id) != before.previous else { return nil }
+                  Self.digest(id) != before.previous, Self.digest(id) != before.appendAfter?.digest else { return false }
         }
         var body = ""
         for input in content {
             guard input["type"] as? String == "text", input["truncated"] as? Bool != true,
-                  let part = input["text"] as? String, body.utf8.count + part.utf8.count <= 2000 else { return nil }
+                  let part = input["text"] as? String, body.utf8.count + part.utf8.count <= 2000 else { return false }
             body += part
         }
-        return Self.digest(MacCodexSubmissionReceipt.paragraphText(body)) == before.digest ? next.turn : nil
+        return Self.digest(MacCodexSubmissionReceipt.paragraphText(body)) == before.digest
     }
 }

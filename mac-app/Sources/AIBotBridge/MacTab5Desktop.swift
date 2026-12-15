@@ -26,7 +26,7 @@ struct MacTab5DesktopBackend {
     // An opaque process-local editor identity is separate from the target kind.
     var identity: ((String) -> String?)? = nil
     var writeBoundTarget: ((String, String, String, String, String) -> String?)? = nil
-    var sendBound: ((String, String, String, () -> Bool) -> MacTab5DesktopSubmission)? = nil
+    var sendBound: ((String, String, String, Bool, () -> Bool) -> MacTab5DesktopSubmission)? = nil
     var submitBound: ((String, String, String, String) -> MacTab5DesktopSubmission)? = nil
 }
 
@@ -154,8 +154,8 @@ final class MacTab5Desktop {
     }
     init(codex: MacTab5Codex, enabled: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: enabledKey) }, backend: MacTab5DesktopBackend = MacTab5DesktopAX.backend, diagnostics: MacTab5LocalDiagnostics? = nil) { self.codex = codex; self.enabled = enabled; self.backend = backend; localDiagnostics = diagnostics }
     // Only the verified main editor is eligible. Never use a generic Enter
-    // event or a button that has changed to Queue/Steer.
-    func sendCurrent(task: String, text: String, current: () -> Bool) throws {
+    // event or switch between idle send and active append.
+    func sendCurrent(task: String, text: String, append: Bool = false, current: () -> Bool) throws {
         guard enabled(), backend.preflight() == nil, let send = backend.sendBound,
               let write = backend.writeBoundTarget, lock.try() else { throw MacCodexDesktopError.rejected("composer_changed") }
         defer { lock.unlock() }
@@ -178,7 +178,7 @@ final class MacTab5Desktop {
               MacTab5DesktopAX.matchesReadback(staged,expected:text) else { throw MacCodexDesktopError.deliveryUnknown }
         guard enabled(), backend.identity?(task) == editor, backend.attachmentFree?(task) == true,
               backend.target?(task) == "main", backend.read(task) == staged,
-              send(task,editor,staged,{ self.enabled() && current() }) != .notReady else {
+              send(task,editor,staged,append,{ self.enabled() && current() }) != .notReady else {
             throw MacCodexDesktopError.rejected("composer_changed")
         }
         // Both AX success and AX timeout require independent acceptance evidence.
@@ -481,8 +481,8 @@ enum MacTab5DesktopAX {
     private static func evidence() -> String { diagnosticLock.lock(); defer { diagnosticLock.unlock() }; return lastEvidence }
     static var backend: MacTab5DesktopBackend { .init(open: { task in MacTab5ComputerPlatform.main { guard let url = URL(string: "codex://threads/" + task) else { return false }; return NSWorkspace.shared.open(url) } }, read: read, write: { write($0, $1, $2, target: "main") }, diagnostic: diagnostic, preflight: { AXIsProcessTrusted() ? nil : .permission }, navigation: navigation, evidence: evidence, openOnly: openOnly, focusComposer: focusComposer, target: target, writeTarget: { write($0, $2, $3, target: $1) }, submitQuestion: { submitQuestion($0, $1, $2) }, submitComposer: { submitComposer($0, $1) }, attachmentFree: attachmentFree, appendEvidence: appendEvidence, navigationMetadata: navigationMetadata,
         identity: editorIdentity, writeBoundTarget: { write($0, $3, $4, target: $1, identity: $2) },
-        sendBound: { task, identity, text, current in
-            submitComposer(task, text, identity: identity, sendOnly:true, current:current)
+        sendBound: { task, identity, text, append, current in
+            submitComposer(task, text, identity: identity, boundAppend:append, current:current)
         },
         submitBound: { task, target, identity, text in
             target.hasPrefix("question:") ? submitQuestion(task, target, text, identity: identity) : submitComposer(task, text, identity: identity)
@@ -1220,9 +1220,12 @@ enum MacTab5DesktopAX {
         return true
     }
 
+    static func boundLabel(_ label: String, append: Bool) -> Bool {
+        append ? ["Steer", "Queue", "引导", "排队"].contains(label) : sendLabel(label)
+    }
     static func sendLabel(_ label: String) -> Bool { label == "Send" || label == "发送" }
     private static func submitComposer(_ task: String, _ expectedText: String, identity: String? = nil,
-                                       sendOnly: Bool = false, current: () -> Bool = { true }) -> MacTab5DesktopSubmission {
+                                       boundAppend: Bool? = nil, current: () -> Bool = { true }) -> MacTab5DesktopSubmission {
         func reject(_ reason: MacTab5DesktopCheck) -> MacTab5DesktopSubmission { note(reason); return .notReady }
         guard !expectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return reject(.value) }
         guard let editor = composer(task), matchesIdentity(identity, task: task, editor: editor) else { return .notReady }
@@ -1243,8 +1246,8 @@ enum MacTab5DesktopAX {
         guard CFEqual(currentButton, button), buttonLabel(button) == label, isComposerSubmitLabel(label) else { return reject(.submitButtonChanged) }
         guard value(button, "AXEnabled") as? Bool == true else { return reject(.submitButtonDisabled) }
         guard attachmentFree(task) else { return .notReady }
-        if sendOnly {
-            guard sendLabel(label), let unique = findTarget(task,window:window,app:app,root:root),
+        if let boundAppend {
+            guard boundLabel(label, append:boundAppend), let unique = findTarget(task,window:window,app:app,root:root),
                   CFEqual(unique,editor), current(), attachmentFree(task),
                   let action = composerSubmitButton(container,editor:editor), CFEqual(action,button),
                   buttonLabel(action) == label else { return reject(.submitButtonChanged) }

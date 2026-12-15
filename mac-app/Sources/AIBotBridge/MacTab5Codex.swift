@@ -99,9 +99,13 @@ final class MacTab5Codex {
                 storedTurn: { [weak self] task in self?.storedTurn(task) })
         }
     }
-    private func storedTurn(_ task: String) -> String? {
+    private func storedTurn(_ task: String) -> MacTab5LiveControl.Stored? {
         guard nativeAuthorized(), currentEditor?.canCheckCurrent == true else { return nil }
-        return storedSend?.baseline(task,text:"")?.turn
+        switch storedSend?.preflight(task,text:"") {
+        case .ready(let b): return .init(turn:b.turn,running:false)
+        case .busy(let b) where taskAppend != nil: return .init(turn:b.turn,running:true)
+        default: return nil
+        }
     }
     var isEnabled: Bool { enabled() }
     func recordUserInteraction(_ task: String) {
@@ -787,7 +791,10 @@ final class MacTab5Codex {
                 var acceptedTurn: String?
                 if op == "receipt", nativeAuthorized(), let (before,at) = pendingStored[id],
                    before.task == task, clock() - at <= 60 {
-                    acceptedTurn = storedSend?.accepted(before)
+                    acceptedTurn = storedSend?.accepted(before) {
+                        guard let draft = drafts[binding] as? [String:Any], let text = draft["text"] as? String else { return false }
+                        return self.desktop?.queuedAppend(before,text:text) == true
+                    }
                 }
                 if let turn = acceptedTurn ?? deliveryReceipt?(task, id, receipt["operation"] as? String ?? "", receipt["expectedTurn"] as? String ?? ""), Self.id(turn) != nil {
                     if provider == "Claude", (receipt["operation"] as? String) != "interrupt" { nativeIssued[task] = turn }
@@ -855,7 +862,7 @@ final class MacTab5Codex {
             var stored: MacCodexStoredSend.Baseline?
             do { thread = try desktop.map { try $0.read(task).thread } ?? readThread(task) }
             catch is MacCodexDesktopIPC.NoListener {
-                guard provider == "Codex", op == "send", expected.isEmpty, images.isEmpty,
+                guard provider == "Codex", (op == "send" && expected.isEmpty || nativeAppend), images.isEmpty,
                       root["images"] == nil || root["images"] is [String],
                       root["expectedTurn"] == nil || root["expectedTurn"] is String,
                       id != "00000000-0000-0000-0000-000000000000",
@@ -868,9 +875,17 @@ final class MacTab5Codex {
                     return other?["binding"] as? String == binding && other?["status"] as? Int == 504
                 }) else { return .error(409,"pending_delivery_requires_receipt") }
                 switch storedSend.preflight(task,text:text) {
-                case .busy: return .error(409, "task_busy_or_state_unknown")
+                case .busy(let active):
+                    guard nativeAppend else { return .error(409, "task_busy_or_state_unknown") }
+                    guard active.turn == expected else { return .error(409, "turn_changed") }
+                    guard let baseline = storedSend.appendBaseline(active) else {
+                        return .error(409, "delivery_baseline_unavailable")
+                    }
+                    stored = baseline
                 case .unavailable: return sendUnavailable("desktop_read_unavailable")
-                case .ready(let baseline): stored = baseline
+                case .ready(let baseline):
+                    guard !nativeAppend else { return .error(409, "turn_changed") }
+                    stored = baseline
                 }
                 thread = [:] // No owner snapshot. Only the bound send below may proceed.
             }
@@ -914,7 +929,7 @@ final class MacTab5Codex {
                     guard let storedSend, let currentEditor, let desktop else {
                         throw MacCodexDesktopError.rejected("desktop_owner_unavailable")
                     }
-                    try currentEditor.sendCurrent(task:task,text:text) {
+                    try currentEditor.sendCurrent(task:task,text:text,append:stored.appendAfter != nil) {
                         self.nativeAuthorized() && self.contains(task) && desktop.emptyQueues(task,text:text)
                             && storedSend.current(stored,text:text)
                     }
@@ -924,7 +939,7 @@ final class MacTab5Codex {
                     for attempt in 0..<6 {
                         if attempt > 0 { Thread.sleep(forTimeInterval:0.15) }
                         guard nativeAuthorized() else { break }
-                        if let accepted = storedSend.accepted(stored) { turn = accepted; break }
+                        if let accepted = storedSend.accepted(stored, queued:{ desktop.queuedAppend(stored,text:text) }) { turn = accepted; break }
                     }
                     guard let turn else { throw MacCodexDesktopError.deliveryUnknown }
                     result = ["turnId":turn]
@@ -1092,7 +1107,7 @@ final class MacTab5Codex {
         let controlToken = liveControl?.capture(task: task)
         let probedDesktop = desktop != nil && clock() >= nextDesktopReplyProbe
         let live: MacCodexDesktopIPC.State?
-        var storedHint: String?
+        var storedHint: MacTab5LiveControl.Stored?
         do { live = try readDesktopReply(task) }
         catch is MacCodexDesktopIPC.NoListener { live = nil; storedHint = storedTurn(task) }
         catch { live = nil }

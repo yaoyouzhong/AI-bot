@@ -13,21 +13,29 @@ final class MacCodexStoredSendTests: XCTestCase {
         var editor = "", binding = "editor", target = "main", label = "发送"
         var permitted = true, owns = true, attachments = false, here = true, busy = false
         var scope = "first", queue = false, serverQueue = false, immediate = true, delivered = false
+        var queued = false, serverOnly = false, changedItem = false
         var writes = 0, presses = 0, connection: Error = MacCodexDesktopIPC.NoListener()
         var onStage: (() -> Void)?
         var owner: MacCodexStoredSend.Owner? { owns ? .init(launch:100,pid:1,scope:scope) : nil }
         var root: MacCodexStoredSend.Root {
             let message: [String:Any] = ["id":nextID,"type":"userMessage","content":[["type":"text","text":text]]]
-            return .init(turn:delivered ? next:turn, ordinal:delivered ? 5:3, start:105,
+            return .init(turn:delivered && !busy ? next:turn, ordinal:delivered && !busy ? 5:3, start:105,
                          status:busy ? "inProgress":"completed", end:busy ? nil:108,
-                         message:delivered ? nextID:oldID,
+                         message:delivered && !busy ? nextID:oldID,
                          body:delivered ? String(decoding:try! MacTab5Protocol.json(message),as:UTF8.self):"")
         }
         lazy var adapter = MacCodexStoredSend(owner:{ [unowned self] in $0 == task ? owner:nil },
-            read:{ [unowned self] _,_ in root }, now:{110})
+            read:{ [unowned self] _,_ in root }, now:{110}, userItem:{ [unowned self] _,_,after in
+                if changedItem || (delivered && !queued) { return (8,nextID,after == nil ? "" : root.body) }
+                return (4,oldID,"")
+            })
+        func queueStatus(_ server: Bool) -> MacCodexQueueReceipt {
+            if delivered && queued && serverOnly == server { return .init(known:["new"],matching:[["new"]]) }
+            return .init(known:(server ? serverQueue : queue) ? ["busy"]:[],matching:[])
+        }
         lazy var ipc = MacCodexDesktopIPC(connect:{ [unowned self] in throw connection },
-            queueReceipt:{ [unowned self] _,_ in .init(known:queue ? ["busy"]:[],matching:[]) },
-            serverQueueReceipt:{ [unowned self] _,_ in .init(known:serverQueue ? ["busy"]:[],matching:[]) })
+            queueReceipt:{ [unowned self] _,_ in queueStatus(false) },
+            serverQueueReceipt:{ [unowned self] _,_ in queueStatus(true) })
         lazy var codex = MacTab5Codex(store:.init(root:home,key:{Data(repeating:7,count:32)}),
             enabled:{true}, sendEnabled:{ [unowned self] in permitted }, desktop:ipc, call:{ [unowned self] method,_ in
                 switch method {
@@ -47,8 +55,8 @@ final class MacCodexStoredSendTests: XCTestCase {
             writeBoundTarget:{ [unowned self] id,_,token,previous,value in
                 guard task == id, binding == token, previous == editor else { return nil }
                 writes += 1; editor = value; onStage?(); return value
-            },sendBound:{ [unowned self] id,token,staged,current in
-                guard id == task, binding == token, staged == editor, MacTab5DesktopAX.sendLabel(label), current() else { return .notReady }
+            },sendBound:{ [unowned self] id,token,staged,append,current in
+                guard id == task, binding == token, staged == editor, MacTab5DesktopAX.boundLabel(label,append:append), current() else { return .notReady }
                 presses += 1; editor = ""; delivered = immediate
                 return .unconfirmed
             }))
@@ -58,6 +66,12 @@ final class MacCodexStoredSendTests: XCTestCase {
             codex.refresh()
         }
         deinit { try? FileManager.default.removeItem(at:home) }
+        func active() {
+            codex.taskAppend = { _,_,_,_ in XCTFail("Unexpected legacy append") }
+            busy = true
+            label = "引导"
+        }
+        func steer() -> MacTab5RPCResult { run("steer",["expectedTurn":turn]) }
         func run(_ op: String = "send", _ extra: [String:Any] = [:]) -> MacTab5RPCResult {
             var args: [String:Any] = ["op":op,"taskId":task,"requestId":request,"message":text]
             args.merge(extra) { _,v in v }
@@ -92,16 +106,22 @@ final class MacCodexStoredSendTests: XCTestCase {
     }
 
     func testAuthenticatedDeviceRequestAndDuplicateDoNotPressTwice() throws {
+        try authenticatedRequest(append:false)
+        try authenticatedRequest(append:true)
+    }
+
+    private func authenticatedRequest(append: Bool) throws {
         let f = Fixture()
         let pair = MacTab5Pairing(deviceId:"001122334455",usbPath:"/dev/cu.fixture",key:Data(0..<32),confirmed:true)
         let service = MacTab5Service(port:8765,host:{nil},gallery:.init(directory:f.home),codex:f.codex,
             birthdays:.init(directory:f.home),agenda:.init(directory:f.home),load:{pair},save:{_ in})
         defer { service.stop() }
         f.codex.currentEditor = f.desktop
+        if append { f.busy = true; f.label = "Steer" }
         func send(_ nonce:String, authorized:Bool = true) throws -> Int {
-            let clear = try MacTab5Protocol.json(["kind":"codex","client":"codex","taskId":f.task,"op":"send",
+            let clear = try MacTab5Protocol.json(["kind":"codex","client":"codex","taskId":f.task,"op":append ? "steer":"send",
                 "session":service.session,"issuedAt":Int64(Date().timeIntervalSince1970*1000),
-                "requestId":f.request,"message":f.text,"expectedTurn":"","images":[String]()])
+                "requestId":f.request,"message":f.text,"expectedTurn":append ? f.turn:"","images":[String]()])
             let packet = try MacTab5Protocol.encrypt(clear,key:pair.key,challenge:nonce)
             let proof = MacTab5Protocol.proof(key:pair.key,
                 message:"POST|/tab5/v1/rpc|\(pair.deviceId)|\(nonce)|\(MacTab5Protocol.sha256(packet))")
@@ -133,6 +153,67 @@ final class MacCodexStoredSendTests: XCTestCase {
         XCTAssertEqual(f.run("receipt").body["turnId"] as? String,f.next)
         XCTAssertEqual(f.draft?["text"] as? String,"")
         XCTAssertEqual(f.presses,1)
+    }
+
+    func testStoredSteerProjectsRunningAndConfirmsOnlyNewSameTurnItem() throws {
+        let f = Fixture(); f.active()
+        XCTAssertEqual(f.codex.handle(["op":"read","taskId":f.task],device:"fixture").status,200)
+        let c = try XCTUnwrap(f.codex.snapshot()?["control"] as? [String:Any])
+        XCTAssertEqual(c["turnId"] as? String,f.turn)
+        XCTAssertEqual(c["running"] as? Bool,true)
+        XCTAssertEqual(c["canSteer"] as? Bool,true)
+        XCTAssertEqual(c["canSend"] as? Bool,false)
+        XCTAssertEqual(c["canInterrupt"] as? Bool,false)
+        XCTAssertEqual(f.steer().body["turnId"] as? String,f.turn)
+        XCTAssertEqual(f.steer().status,202)
+        XCTAssertEqual(f.run("receipt").status,202)
+        XCTAssertEqual(f.presses,1)
+        XCTAssertEqual(f.writes,1)
+        XCTAssertEqual(f.draft?["text"] as? String,"")
+    }
+
+    func testStoredSteerQueueAndDelayedReceipt() {
+        for server in [false,true] {
+            let f = Fixture(); f.active(); f.queued = true; f.serverOnly = server
+            f.label = server ? "Queue":"排队"
+            f.immediate = !server
+            if server {
+                XCTAssertEqual(f.steer().status,504)
+                XCTAssertEqual(f.steer().status,504)
+                XCTAssertEqual(f.draft?["text"] as? String,f.text)
+                f.delivered = true
+            } else { XCTAssertEqual(f.steer().status,202) }
+            XCTAssertEqual(f.run("receipt").status,202)
+            XCTAssertEqual(f.presses,1)
+            XCTAssertEqual(f.draft?["text"] as? String,"")
+        }
+    }
+
+    func testStoredSteerRejectsRacesAndUnverifiedInputs() {
+        let faults: [(Fixture)->Void] = [
+            { $0.busy = false }, { $0.owns = false }, { $0.queue = true }, { $0.serverQueue = true },
+            { $0.here = false }, { $0.editor = "draft" }, { $0.attachments = true }, { $0.target = "question" },
+            { $0.connection = MacCodexDesktopError.timeout }, { $0.permitted = false }
+        ]
+        for fault in faults {
+            let f = Fixture(); f.active(); fault(f)
+            XCTAssertGreaterThanOrEqual(f.steer().status,400)
+            XCTAssertEqual(f.writes,0); XCTAssertEqual(f.presses,0)
+        }
+        let f = Fixture(); f.active()
+        XCTAssertEqual(f.run("steer",["expectedTurn":f.next]).status,409)
+        XCTAssertEqual(f.run("steer",["expectedTurn":f.turn,"images":[f.oldID]]).status,409)
+        XCTAssertEqual(f.writes,0)
+        let races: [(Fixture)->Void] = [
+            { $0.busy = false }, { $0.scope = "changed" }, { $0.changedItem = true },
+            { $0.label = "Send" }, { $0.label = "发送" }, { $0.queue = true }, { $0.binding = "other" }
+        ]
+        for change in races {
+            let item = Fixture(); item.active()
+            item.onStage = { [unowned item] in change(item) }
+            XCTAssertEqual(item.steer().status,409)
+            XCTAssertEqual(item.presses,0)
+        }
     }
 
     func testActiveRootReturnsBusyWithoutWritingOrLosingDraft() {
@@ -208,6 +289,34 @@ final class MacCodexStoredSendTests: XCTestCase {
                                          message:f.nextID,body:f.root.body) }
             XCTAssertNil(adapter.accepted(before))
         }
+    }
+
+    func testStoredSteerSQLiteDoesNotReadOldBodyOrCreditUnrelatedActivity() throws {
+        let f = Fixture(); f.active()
+        try FileManager.default.createDirectory(at:f.home,withIntermediateDirectories:true)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(f.home.appendingPathComponent("thread_history_1.sqlite").path,&db),SQLITE_OK)
+        defer { sqlite3_close(db) }
+        func sql(_ q:String) { XCTAssertEqual(sqlite3_exec(db,q,nil,nil,nil),SQLITE_OK) }
+        sql("""
+        CREATE TABLE thread_items(thread_id,turn_id,item_id,item_type,item_json,rollout_ordinal);
+        INSERT INTO thread_items VALUES('\(f.task)','\(f.turn)','\(f.oldID)','userMessage','not selected',4);
+        """)
+        var adapter = f.adapter
+        adapter.userItem = { [unowned f] in MacCodexStoredSend.latestUser($0,turn:$1,after:$2,home:f.home) }
+        guard case .busy(let active) = adapter.preflight(f.task,text:f.text) else { return XCTFail() }
+        let before = try XCTUnwrap(adapter.appendBaseline(active))
+        XCTAssertEqual(adapter.userItem(f.task,f.turn,4)?.body,"")
+        f.delivered = true
+        sql("""
+        INSERT INTO thread_items VALUES('\(f.task)','\(f.next)','\(f.nextID)','userMessage','\(f.root.body)',5);
+        INSERT INTO thread_items VALUES('\(f.task)','\(f.turn)','\(f.nextID)','agentMessage','\(f.root.body)',6);
+        """)
+        XCTAssertNil(adapter.accepted(before))
+        sql("INSERT INTO thread_items VALUES('\(f.task)','\(f.turn)','\(f.nextID)','userMessage','\(f.root.body)',7)")
+        XCTAssertEqual(adapter.accepted(before),f.turn)
+        sql("UPDATE thread_items SET item_json='{}' WHERE rollout_ordinal=7")
+        XCTAssertNil(adapter.accepted(before,queued:{true}))
     }
 
     func testOnlyMissingOrRefusedSocketAllowsAlternateRoute() throws {

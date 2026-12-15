@@ -296,6 +296,16 @@ final class MacCodexDesktopIPC {
     // Thrown only before a connection exists. Handshake, peer validation,
     // timeout and any command failure must never enter the alternate path.
     struct NoListener: Error {}
+    // Both queues were verified empty immediately before the bound press.
+    func queuedAppend(_ before: MacCodexStoredSend.Baseline, text: String) -> Bool {
+        guard let after = before.appendAfter,
+              MacCodexStoredSend.digest(MacCodexSubmissionReceipt.paragraphText(text)) == before.digest else { return false }
+        func matches(_ receipt: MacCodexQueueReceipt?) -> Bool {
+            guard let receipt, receipt.matching.count == 1, let ids = receipt.matching.first else { return false }
+            return !ids.isEmpty && !ids.contains(before.previous) && !ids.contains(after.digest) && ids == receipt.known
+        }
+        return matches(queueReceipt(before.task,text)) || matches(serverQueueReceipt(before.task,text))
+    }
     func emptyQueues(_ task: String, text: String) -> Bool {
         queueReceipt(task,text)?.known.isEmpty == true && serverQueueReceipt(task,text)?.known.isEmpty == true
     }
