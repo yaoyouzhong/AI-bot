@@ -1,4 +1,42 @@
-# Windows 与 Mac 桥接 0.6.49 · R23 内部试装交接
+# 0.6.49-R28 双端共同发布候选
+
+## 冻结范围
+
+本节取代下文 R23、R24 的旧取包指令。产品版本预留 v1.0.58，桥接 0.6.49，Windows x64 和 macOS arm64。仅准备候选，尚未合并、安装 R28 或发布。TAB5 和 ESP8266 固件另行管理。PR #150 所列 **R28 完整提交** 是唯一打包起点，禁止用分支浮动值、合并预览或下面的历史提交打包。两端使用干净检出，保留原工作区、草稿和设备配对。
+
+- Windows R25 来源 `94b4e1bc283551e75bc88549dbea4c8d6f5d33ab`，安装包 SHA-256 `6125b99913e8962757c78b18c10264828659fbb490716a591369513433bea531`。R24 升级 R25 成功，预检在退出托盘前完成，113 个安装文件匹配，设备列表和配对文件一致。设置文件启动时重写，可读但未逐项比较。用户确认 TAB5 普通发送及忙碌追加成功，回执曾延迟，未重复发送。
+- Mac R27 来源 `f1ca7babb33bbd9aaab47eacba24e1196fff89ce`，验收记录 `2a8cbffd1492c296323933d467f0c6573b4c7d5f` 已整合。Mac 目录与 R27 完全一致。冷启动后可用桌面、Claude 发送后清空及两个终端交叉送达的分项证据见文末。R25、R27 原包保留，各自验收按原哈希追溯。
+- Windows 在 `9b47b1359cb9b1db54ef66424487e53c89e6f4b1` 对齐 Mac 附件起点。两条上下文在首条用户输入之前的隔离用例先复现多余空轮次。修复后保留分支追溯，仅一轮真实输入、一个回执，原终端可发送。Release 构建、18 字段状态、Claude 历史、78 项工作区、23 项回执及 55 项发送检查通过。没有向真实终端代发。Mac 不需要反向移植。冷启动和终端定位沿用各自平台机制。
+
+## Mac 原生构建核对
+
+从 PR #150 复制完整冻结 SHA 到 R28_SHA，在独立检出中执行。使用原 Mac 固定签名身份，不在 Git 中记录凭据。先核对本机没有同一候选原件。
+
+```bash
+set -eu
+test "$(git rev-parse HEAD)" = "${R28_SHA:?set frozen commit}"
+test -z "$(git status --porcelain)"
+test "$(cat VERSION)" = 0.6.49
+git merge-base --is-ancestor 2a8cbffd1492c296323933d467f0c6573b4c7d5f HEAD
+git merge-base --is-ancestor 9b47b1359cb9b1db54ef66424487e53c89e6f4b1 HEAD
+test "$(git rev-parse HEAD:mac-app)" = 3abaeb5f7585675dafb3edd146a6aecb263876a7
+test "$(git rev-parse HEAD:windows-app)" = 6600bb64827fb567150978f824caec44c522885b
+test "$(git rev-parse HEAD:resources)" = e24d691ba00295ccb21c20c6733a4e1cc3d52f26
+test "$(git rev-parse HEAD:protocol)" = f1c3a4963acd74bdf4610f8cc10fc69f1316fc41
+(cd mac-app && swift test && swift build -c release)
+AIBOT_RELEASE_SOURCE="$R28_SHA" AIBOT_MAC_SIGN_MODE=fixed bash scripts/package_macos.sh "$HOME/AI-bot-0.6.49-R28"
+(cd "$HOME/AI-bot-0.6.49-R28" && shasum -a 256 -c ./*.zip.sha256)
+```
+
+Windows 保留 R25 的普通托盘和按需授权配置，Release 发布时指定 `AIBOT_USER_TRAY_TRIAL` 和 `AIBOT_REVIEWED_PROMPT_TRIAL` 两个编译常量，核对 ordinary-tray.required。默认构建只用于回归。双方回传完整 SHA、原包文件名、大小、哈希、签名状态和实际测试结论。汇齐后统一冻结，验收后不重打。
+
+待验收：Windows｜R28 原包升级、启动及配置保留。复核原 Claude 终端历史无多余空轮，普通文字送达原会话一次，其他窗口不变。无实发授权时仅用隔离测试。
+
+待验收：macOS｜R28 原包验签、升级、启动及配对保持。按 R27 已验证范围复用功能证据，补齐尚未覆盖的忙碌追加、双窗口语音草稿保护和锁屏拒绝。仅在用户批准的会话执行真实发送。
+
+---
+
+## 早期内部试装记录
 
 ## R23 双端共同起点 · 2026-12-15
 

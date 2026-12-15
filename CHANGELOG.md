@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Windows 0.6.49 (unreleased candidate)
 
+- Fixed an extra empty turn at the start of Claude Code sessions that begin with attachments.
 - Upgrades check for conflicts before closing the tray, keep settings and device pairings, and remove verified obsolete files. Unrelated DLLs in the installation root no longer block startup solely because they are absent from the package inventory.
 - Fixed a case where TAB5 could not find the Codex editor in a long conversation or a window with a large sidebar.
 - While Codex is replying, keep the original chat in front with an empty editor. Use Append on TAB5 to steer the reply or queue text according to your desktop setting. If delivery is uncertain, check the chat before resending.
@@ -17,7 +18,8 @@ All notable changes to this project will be documented in this file.
 
 - Fixed a case where TAB5 could not find the Codex editor in a long conversation or a window with a large sidebar.
 - While Codex is replying, keep the original chat in front with an empty editor. Use Append on TAB5 to steer the reply or queue text according to your desktop setting. If delivery is uncertain, check the chat before resending.
-- This update includes the Mac candidate source. Codex sessions, Doubao voice input and sending to the original Claude Code terminal still need verification on macOS.
+- Fixed a startup issue that could leave TAB5 controls unavailable on an unlocked Mac until the next unlock.
+- Fixed disabled Send buttons for some Claude Code conversations. Messages go to the selected terminal even when another terminal is in front.
 
 ## 0.6.48 - 2026-12-12
 
