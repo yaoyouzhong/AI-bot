@@ -340,6 +340,61 @@ final class MacClaudeNativeTests: XCTestCase {
         }
         func interrupt(_ request:MacClaudeNativeRequest)throws -> Bool {stops += 1;runtime="idle";if changeDraftOnStop{text="later draft"};return confirmsStop}
     }
+    func testTerminalSendWithExplicitAttachmentRootAndStrictAncestry() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let key = Data(0..<32), client = Client(), session = client.session
+        let file = root.appendingPathComponent(session.uuidString + ".jsonl")
+        let store = MacTab5PrivateStore(root: root.appendingPathComponent("store"), key: { key })
+        let backend = MacClaudeWorkspaceBackend(root: root, store: store, key: { key },
+                                                nativeFactory: { $0 == session ? client : nil })
+        let workspace = MacClaudeWorkspace(store: store, backend: backend, enabled: { true })
+        defer { workspace.stop() }
+        let first = UUID().uuidString, second = UUID().uuidString, user = UUID().uuidString.lowercased()
+        let context: [String: Any] = ["type": "attachment", "sessionId": session.uuidString, "uuid": first,
+            "parentUuid": NSNull(), "isSidechain": false, "content": "fixture private context"]
+        let link: [String: Any] = ["type": "attachment", "sessionId": session.uuidString, "uuid": second, "parentUuid": first]
+        func input(_ id: String, _ parent: String, _ text: String) -> [String: Any] {
+            ["type": "user", "sessionId": session.uuidString, "uuid": id, "parentUuid": parent,
+             "cwd": root.path, "timestamp": ISO8601DateFormatter().string(from: Date()),
+             "message": ["role": "user", "content": text]]
+        }
+        func load(_ initial: [String: Any], extra: [[String: Any]] = []) throws -> MacClaudeHistory.Value {
+            var bytes = Data()
+            for row in [initial, link, input(user, second, "fixture")] + extra {
+                bytes.append(try MacTab5Protocol.json(row)); bytes.append(10)
+            }
+            try bytes.write(to: file, options: .atomic)
+            workspace.tasks.refresh()
+            return try MacClaudeHistory.read(root: root, session: session, key: key, backgroundImages: true)
+        }
+        let history = try load(context)
+        let task = try XCTUnwrap(backend.alias(session: session))
+        func canSend() -> Bool {
+            let controls = workspace.tasks.snapshot()?["controls"] as? [String: Any]
+            return (controls?[task] as? [String: Any])?["canSend"] as? Bool == true
+        }
+        XCTAssertTrue(canSend())
+        XCTAssertFalse(history.limited)
+        XCTAssertEqual(history.turns.count, 1)
+        XCTAssertEqual(history.accepted, [user])
+        XCTAssertFalse(String(decoding: try JSONSerialization.data(withJSONObject: history.turns), as: UTF8.self).contains("fixture"))
+        let receipt = MacClaudeNativeReceipt.capture(history, session: session, scope: "original", text: "next", images: [])
+        let next = UUID().uuidString.lowercased()
+        let after = try load(context, extra: [input(next, user, "next")])
+        XCTAssertEqual(receipt.confirm(after, scope: "original"), next)
+        for (field, value): (String, Any?) in [("parentUuid", nil), ("parentUuid", "invalid"),
+            ("parentUuid", UUID().uuidString), ("isSidechain", true), ("sessionId", UUID().uuidString),
+            ("uuid", "invalid"), ("type", "unknown")] {
+            var invalid = context
+            invalid[field] = value
+            XCTAssertTrue(try load(invalid).limited)
+            XCTAssertFalse(canSend())
+        }
+        XCTAssertEqual(client.submits, 0)
+    }
+
     func testHarnessControlsFollowExactOwnersAndTransportLimit() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)

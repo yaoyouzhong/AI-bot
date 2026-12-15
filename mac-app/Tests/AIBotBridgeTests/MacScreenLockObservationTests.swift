@@ -2,6 +2,44 @@ import XCTest
 @testable import AIBotBridge
 
 final class MacScreenLockObservationTests: XCTestCase {
+    func testColdStartRequiresLiveDesktopAndNeverCreatesAnUnlockNotification() {
+        let o = MacScreenLockObservation()
+        for hint: Bool? in [nil,false] {
+            XCTAssertEqual(o.interactionState(console:{true},hint:{hint},verifyDesktop:{false}), .unknown)
+            XCTAssertEqual(o.interactionState(console:{true},hint:{hint},verifyDesktop:{true}), .available)
+            XCTAssertNil(o.value(onConsole:true))
+            XCTAssertNil(MacScreenLockObservation.credentialState(focus:false, observed:o.value(onConsole:true)))
+        }
+        XCTAssertEqual(o.interactionState(console:{false},hint:{nil},verifyDesktop:{true}), .unknown)
+        XCTAssertEqual(o.interactionState(console:{true},hint:{true},verifyDesktop:{true}), .locked)
+        var console = true
+        XCTAssertEqual(o.interactionState(console:{console},hint:{nil},verifyDesktop:{
+            console = false; return true
+        }), .unknown)
+    }
+
+    func testInteractionRejectsLockOrSessionChangesDuringInspection() {
+        let o = MacScreenLockObservation()
+        func check() -> MacScreenLockObservation.InteractionState {
+            o.interactionState(console:{true},hint:{nil},verifyDesktop:{true})
+        }
+        XCTAssertEqual(o.interactionState(console:{true},hint:{nil},verifyDesktop:{
+            o.receive(.locked,onConsole:true); return true
+        }), .locked)
+        XCTAssertEqual(check(), .locked)
+        o.receive(.unlocked,onConsole:true)
+        XCTAssertEqual(check(), .available)
+        XCTAssertEqual(o.interactionState(console:{true},hint:{true},verifyDesktop:{true}), .locked)
+        o.receive(.invalidate,onConsole:false)
+        XCTAssertEqual(check(), .unknown)
+        o.receive(.unlocked,onConsole:true)
+        XCTAssertEqual(check(), .available)
+        let other = MacScreenLockObservation()
+        XCTAssertEqual(other.interactionState(console:{true},hint:{nil},verifyDesktop:{
+            other.receive(.invalidate,onConsole:false); return true
+        }), .unknown)
+    }
+
     func testSessionChangesInvalidateUnlockedEvidenceButRetainObservedLock() {
         let observation = MacScreenLockObservation()
         XCTAssertNil(observation.value(onConsole: true))

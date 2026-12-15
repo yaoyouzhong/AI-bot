@@ -767,7 +767,11 @@ final class MacTab5Service {
     func residentCheck(_ operation:String, device:String, authorized:() -> Bool) async throws -> MacTab5UIAutomation.Result {
         try await MacTab5ResidentCheck.run(operation,device:device,control:uiAutomation) {
             guard authorized() else { throw MacTab5ResidentCheck.Denial.local_identity }
-            guard MacScreenLockObservation.shared.displayedValue == false else { throw MacTab5ResidentCheck.Denial.local_lock }
+            switch MacScreenLockObservation.shared.localInteraction {
+            case .available: break
+            case .locked: throw MacTab5ResidentCheck.Denial.local_lock
+            case .unknown: throw MacTab5ResidentCheck.Denial.local_state_unknown
+            }
             return try self.residentLink()
         }
     }
