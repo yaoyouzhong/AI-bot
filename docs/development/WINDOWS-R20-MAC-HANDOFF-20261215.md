@@ -128,11 +128,25 @@ git status --short --branch
 3. 有修复时，在 Mac 功能分支更新交接记录和定向测试，回报 commit SHA、差异范围、测试和待验项。经授权推送后，Windows 直接 fetch 同一提交审查，不再用整包覆盖。涉及共享字段、发送语义或设备行为变化时，Windows 复测对应路径。
 4. 双端交付前，在同一已审核合并提交上分别原生构建，记录实际候选编号、源码 SHA、包 SHA-256、签名和安装证据。仅晋级已验收的原包。历史本地 R20 及 Mac R4 的实测可供回归参考，不能代替合并后新产物验收。保留未完成项，单独确认发布范围。
 
-| 场景 | Mac 现状 / 是否需改 | 自动化 | 实机与耗时 | 修复提交 / 待办 |
-| --- | --- | --- | --- | --- |
-| 当前 Codex 发送 | 待核查 | 待填 | 待填 | |
-| 空回复、未读、翻页 | 已有部分保护 | 待填 | 待填 | |
-| TAB5 豆包语音 | 平台独立实现 | 待填 | 待填 | |
-| Claude 原终端与多窗口 | 平台独立实现 | 待填 | 待填 | |
-| Gemini 直达、截图 | 分项核对 | 待填 | 待填 | |
-| 常驻检查、解锁、镜像与传输 | 复用未变证据 | 待填 | 待填 | |
+### 办公室 Mac 原生回执 · 2026-12-15
+
+接收 PR #150 文档头 `bf318a21363feffc43a1a3046868597836df2cd3`，以上四个目录、源码祖先和版本全部吻合。Mac 分支 `codex/mac-0.6.49-alignment`，修复提交 `a87b769b1c17d2298889ee62108c0e93ea81b5c5`，修复后 `mac-app` 树 `f92931596ce7c991957934cfaf9a116b79ca5a99`。共享协议、Windows、固件及资源均未修改。
+
+- 办公室 Mac 为 arm64，macOS 27.3，Swift 6.4.2。运行中桥接 0.6.49 的来源标记为 `512d2d830f98b042d371c8664aca39ac7f978b15`，现装应用深度严格验签通过，无法由此认定为历史 R4。Codex 桌面 26.1209.41427（40556），Claude Code 2.1.346，豆包输入法 1.1.2。
+- TAB5 后续已接入。通过现装桥接的 `--tab5-resident-check inspect` 检查原配对 USB 实机，3436 ms 收到 1280×720 确认。随后 12 秒内刷新计数增加 116，刷新错误、LCD 欠载均未增加。该接口未报告完整固件修订号。未切页、刷机、改权限、录音、访问私人会话或真实发送。没有新安装包。
+- 基线 XCTest 778 项，跳过 7 项，0 失败。修复后 `swift test` 用时 107.067 秒，782 项中 775 项通过、7 项跳过、0 失败。最终 `swift build -c release` 通过，用时 186.77 秒，仍有 8 处编译警告，均在本轮未修改的代码行。
+- 跳过的 7 项随后单独补验 6 项通过，按用例去重为 781 项通过、1 项未测。两项 RPC 内存探针各 48 轮，后半段增长率均为 0 MiB/请求。Claude 的 4 个补测使用官方 CLI、一次性配置和本机模拟服务。固定签名迁移需两套隔离签名身份，不在本轮授权范围。
+
+| 场景 | Mac 现状与自动化 | 实机与待办 |
+| --- | --- | --- |
+| 当前 Codex 发送 | `MacCodexDesktopIPCTests` 15 项通过，覆盖兼容状态、身份切换、未知送达去重，新增断连拒绝并保留草稿。原桌面写入仍要求实时确认。 | 本机两次连接标准桌面 socket 均遭拒，未进入握手。原窗口编辑器路径仍依赖相同的会话与回执验证。新版断连时的兼容发送暂未实现，旧版仅模拟。待指定空闲测试会话，验证登录、窗口、唯一空编辑器、轮次、队列、附件、按钮和可用回执，再由用户从 TAB5 单发验证。 |
+| 空回复、未读、翻页 | 修复纯空白生成正文和已读回执、离线历史跳过已完成空轮。修复前 2 例共 9 个断言失败。修复后 `testEmptyTurnRendersStatusWithoutInventingReplyOrReadReceipt` 与 `testStoredEmptyTurnRemainsBetweenPublicRepliesWhenServiceIsDown` 通过，来回翻页保持状态占位和轮次，未生成虚假已读。 | 待 TAB5 实测打开、前后翻页、未读和延迟。 |
+| TAB5 豆包语音 | 复用原生识别就绪、临时输入源和取消恢复逻辑。`MacTab5VoiceTests`、`MacTab5VoiceHTTPTests`、`MacDoubaoMicrophoneSelectionTests` 共 42 项通过，覆盖绑定、停止、取消、迟到回调和输入源。 | 现装程序只读采样 3 次，豆包均已安装、启用并运行，准备信息耗时 680/170/160 ms。VB-CABLE 驱动验签通过，唯一双向音频端点可见。命令行进程未报告 Mac 麦克风和本地语音授权，不能据此判定 TAB5 豆包不可用。待真实收音、首次授权与已授权、跨前台切换、回原草稿和音源恢复。 |
+| Claude 原终端 | `MacClaudeNativeTests`、`MacClaudeTerminalWindowTests`、`MacClaudeCancelledDraftTests` 首次回归共 31 项通过，验证目标窗口、原有输入保护、单次提交和取消后草稿。 | 后台与工作区回环通过，交互终端覆盖 Apple Terminal、iTerm 两种环境标识。专用 Terminal 真窗口 32.186 秒通过，验证草稿、文字、图片、追加与中断，未调用外部模型。待指定两个测试终端，前台 A、选中 B，验证语音只回 B、确认后仅发一次且 A 不变。 |
+| Gemini 直达 | 按现行协议复用配对目录与按需读取。`testDirectPairedCatalogRPC`、`testLazyCatalogPagesAndEmptySelection` 覆盖目录、分页和空选择。历史 `browse` 已废弃，未恢复旧预载。 | 待设备核对直接浏览、停用和撤销，未访问真实账户。 |
+| 截图 | 新增 `--device-screenshot`。复用同一登录会话、同构建的常驻本机接口，输出路径仅在客户端处理。`MacDeviceScreenshotTests` 3 项通过，覆盖合成 640×360 预览、240×240 桌面镜像、来源、拒绝覆盖、临时与已有预览、旧帧、断连、切换和超时。已查看离屏镜像，图标和额度行完整。Release 命令对已有文件、错误设备名和错误扩展名均退出 1，无新增或覆盖。三轮窗口生命周期 27 项检查通过，已查看默认和最小尺寸的深浅两套预览。 | 待同版常驻与客户端跨进程成功导出，核对真机、轮播与预览互不干扰。ESP 镜像不能证明设备在线。 |
+| 常驻、解锁、镜像与传输 | `MacTab5ResidentCheckTests`、`MacUnlockPreferenceTests`、`MacFirmwareUpdateConnectionTests`、`MacAntigravityQuotaTests`、`MacGeminiMirrorPresentationTests`、`DesktopWireTests`、`MacTab5GalleryBatchTests` 共 21 项通过。 | 待隔离配对、断连撤销、真实版本、USB 边界、图库及 ESP 显示核对。 |
+
+待验收：Windows｜复核空轮翻页和截图命令的用户可见行为，核对两端元数据与失败退出码，保留本端现有发送边界。
+
+待验收：macOS｜由 Dot 协调明确授权的测试会话和后续 ESP 实机时段。Mac 端补齐上表实测，未知送达只查回执。合并后的同源候选需另行登记和验收。
