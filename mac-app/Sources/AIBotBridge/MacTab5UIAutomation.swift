@@ -1,7 +1,7 @@
 import Foundation
 
 final class MacTab5UIAutomation {
-    struct Result { let request: String; let status: Int; let width: Int; let height: Int; let rotation: Int; let wifiTestActive: Bool }
+    struct Result { let request: String; let status: Int; let width: Int; let height: Int; let rotation: Int; let wifiTestActive: Bool; var page = -1; var open = false; var provider = -1 }
     private let lock = NSLock()
     private var pending: [String:Any]?, result: Result?
     private var owner: MacTab5Pairing?
@@ -39,6 +39,26 @@ final class MacTab5UIAutomation {
         guard pending == nil else { throw MacTab5Error.busy }
         pending = value; result = nil; self.owner = owner; return value["requestId"] as! String
     }
+    func beginCheck(owner:MacTab5Pairing, step:MacTab5ResidentCheck.Step?, ticket:String?) throws -> String {
+        guard owner.confirmed else {throw MacTab5Error.pairingRequired}
+        let id=MacTab5Protocol.identifier()
+        var command:[String:Any]=["version":1,"requestId":id,"op":step == nil ? "inspect":"control",
+                                  "transport":"USB","expiresAt":Int64(Date().timeIntervalSince1970*1000)+4500]
+        if let step {
+            guard let ticket, MacTab5Protocol.isHex(ticket,count:32) else {throw MacTab5Error.invalidPacket}
+            command["target"]=step.target; command["ticket"]=ticket; command["expectedPage"]=step.from
+            if let provider=step.provider {command["provider"]=provider}
+        }
+        lock.lock(); defer {lock.unlock()}
+        guard pending == nil else {throw MacTab5Error.busy}
+        pending=command; self.owner=owner; result=nil
+        return id
+    }
+    func cancelCheck(_ id:String) {
+        lock.lock(); defer {lock.unlock()}
+        guard (pending?["requestId"] as? String ?? result?.request)==id else {return}
+        pending=nil; result=nil; owner=nil
+    }
     func command(frameEpoch: Int64, owner: MacTab5Pairing? = nil, now: Int64 = Int64(Date().timeIntervalSince1970*1000)) -> [String:Any]? {
         lock.lock(); defer { lock.unlock() }
         guard self.owner == owner, var p = pending, let end = p["expiresAt"] as? Int64, now < end, frameEpoch > 0, frameEpoch <= Int64.max-5000 else { return nil }
@@ -65,13 +85,21 @@ final class MacTab5UIAutomation {
     }
     private func observeLocked(_ parts: [Substring], transport: String, wifiTest: Bool,
                                owner: MacTab5Pairing?, now: Int64) -> Bool {
-        guard parts.count == 6, parts[0] == "1", MacTab5Protocol.isHex(String(parts[1]), count: 32),
+        let semantic = transport=="USB" && ["inspect","control"].contains(pending?["op"] as? String ?? "")
+        var page = -1, provider = -1, open = false
+        if semantic && parts.count==9 {
+            guard let actual=Int(parts[6]), let selected=Int(parts[8]), parts[7]=="0" || parts[7]=="1" else {return false}
+            page=actual; provider=selected; open=parts[7]=="1"
+            if parts[2]=="2" && !((page==0 && !open && provider == -1) || (page==1 && (0..<12).contains(provider))) {return false}
+        } else if parts.count != 6 || (semantic && parts[2] != "3") {return false}
+        guard parts[0] == "1", MacTab5Protocol.isHex(String(parts[1]), count: 32),
               let status = Int(parts[2]), (1...4).contains(status),
               let w = Int(parts[3]), let h = Int(parts[4]), (1...1280).contains(w), (1...1280).contains(h),
               let r = Int(parts[5]), (0...3).contains(r) else { return false }
         if self.owner == owner, pending?["transport"] as? String == transport,
            pending?["requestId"] as? String == String(parts[1]), let expiry = pending?["expiresAt"] as? Int64, now < expiry {
             result = .init(request:String(parts[1]),status:status,width:w,height:h,rotation:r,wifiTestActive:wifiTest)
+            result?.page=page; result?.open=open; result?.provider=provider
             if status != 1 { pending = nil }
         }
         return true

@@ -918,13 +918,11 @@ This build protects local desktop permissions and Keychain credentials. Features
     <value>Device information</value>
   </data>
   <data xml:space="preserve" name="app.device_info_body">
-    <value>Device: {0}
-Protocol: v{1}
+    <value>Firmware: {0}
+Device ID: {1}
 IP: {2}
-USB: {3}
-Bridge: {4}
-Page: {5}
-Brightness: {6}%</value>
+USB status packets: {3}
+LAN status packets: {4}</value>
   </data>
   <data xml:space="preserve" name="app.discovery_failed">
     <value>TAB5 discovery did not start</value>
@@ -949,7 +947,7 @@ Brightness: {6}%</value>
     <value>Connection settings</value>
   </data>
   <data xml:space="preserve" name="app.esp_connection_help">
-    <value>ESP8266 prefers USB and falls back to Wi-Fi. USB-only / Wi-Fi-only modes are available in Device management.</value>
+    <value>Auto mode prefers USB. Connect via USB to view details or test Wi-Fi fallback.</value>
   </data>
   <data xml:space="preserve" name="app.esp_no_address">
     <value>Not discovered</value>
@@ -1519,6 +1517,9 @@ Backup: {1}</value>
   <data xml:space="preserve" name="benchmark.invalid_phases">
     <value>Invalid phase timing data</value>
   </data>
+  <data xml:space="preserve" name="benchmark.gallery_memory">
+    <value>Not enough free memory on TAB5. Try again later (-4).</value>
+  </data>
   <data xml:space="preserve" name="benchmark.invalid_sample">
     <value>Invalid sample data. See details.</value>
   </data>
@@ -1863,6 +1864,17 @@ Backup: {1}</value>
   </data>
   <data xml:space="preserve" name="connection.disconnected">
     <value>Disconnected</value>
+  </data>
+  <data xml:space="preserve" name="connection.esp_details">
+    <value>Details</value>
+  </data>
+  <data xml:space="preserve" name="connection.esp_offline">
+    <value>Details unavailable. Check that the display is enabled and connected via USB.</value>
+  </data>
+  <data xml:space="preserve" name="connection.esp_summary">
+    <value>USB: {0}
+Device IP: {1}
+LAN port: {2}</value>
   </data>
   <data xml:space="preserve" name="connection.esp_title">
     <value>ESP8266 · Connection settings</value>
@@ -7637,4 +7649,10 @@ SHA-256: {1}
   <data xml:space="preserve" name="window.title">
     <value>AI-bot · {0}</value>
   </data>
+  <data xml:space="preserve" name="tray.claude_terminal_integrity"><value>Message not sent. Claude Code is running in a higher-privilege terminal. Use a non-elevated terminal or continue in the original window.</value></data>
+  <data xml:space="preserve" name="claude.elevation.title"><value>Allow TAB5 voice and text</value></data>
+  <data xml:space="preserve" name="claude.elevation.voice.next"><value>Tap Voice again after Yes. No more PC prompts.</value></data>
+  <data xml:space="preserve" name="claude.elevation.send.next"><value>Yes sends this now. No more prompts on this PC.</value></data>
+  <data xml:space="preserve" name="claude.elevation.scope"><value>This Claude Code admin terminal until AI-bot exits.</value></data>
+  <data xml:space="preserve" name="claude.elevation.countdown"><value>AIBotBridge will ask for access in {0} s</value></data>
 </root>

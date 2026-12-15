@@ -54,6 +54,15 @@ class PackageLanguageTests(unittest.TestCase):
         for key, value in c['standardChinese'].items():
             self.assertEqual(placeholders(value), baseline['innoStandardPlaceholders'].get(key, []), key)
 
+    def test_ordinary_tray_preflight(self):
+        code = (ROOT / 'windows-app/installer/setup.iss').read_text(encoding='utf-8')
+        self.assertIn('QueryElevation(-4, 18, Kind, 4, Returned) and (Returned = 4) and (Kind = 2)', code)
+        initialize = code.split('function InitializeSetup: Boolean;', 1)[1].split('#include "bridge_shutdown.iss"', 1)[0]
+        self.assertIn('if Result and not OrdinaryTrayAvailable then begin', initialize)
+        self.assertIn("Result := False;\n    if not WizardSilent then MsgBox(CustomMessage('OrdinaryTrayUnavailable')", initialize.replace('\r', ''))
+        self.assertLess(code.index('not OrdinaryTrayAvailable'), code.index('function PrepareToInstall'))
+        self.assertNotIn('RunPayloadTransaction(', initialize)
+
     def test_installer_behavior_matches_reviewed_baseline(self):
         baseline = json.loads((ROOT / 'scripts/fixtures/desktop-package-ui-baseline.json').read_text(encoding='utf-8'))
         setup = (ROOT / 'windows-app/installer/setup.iss').read_text(encoding='utf-8-sig')

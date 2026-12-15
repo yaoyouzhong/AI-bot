@@ -59,7 +59,7 @@ struct MacGeminiMirrorPresentation {
         }
         var amount: String {
             switch kind {
-            case .percent(let p): return "\(Int(p))%"
+            case .percent(let p): return "\(Int(p+0.5))%"
             case .count(let c): return String(format:"%.10g#",locale:Locale(identifier:"en_US_POSIX"),c)
             case .disabled: return "Off"
             case .unknown: return "--"
@@ -90,7 +90,11 @@ struct MacGeminiMirrorPresentation {
     let weekly: Window
     let status: String
     let cached: Bool
-    let statusUnknown: Bool
+    // The two bars still show remaining quota, even when Weekly is absent.
+    var ringPixels: Int {
+        guard case .percent(let p)=weekly.kind else { return 0 }
+        return Int((100-p)*928/100)
+    }
     init(_ snapshot: AntigravityQuotaSnapshot?, english: Bool) {
         func L(_ zh: String,_ en: String)->String { english ? en : zh }
         let supported=["ok","not_installed","unsupported_version","unavailable","unsupported_format"]
@@ -109,22 +113,18 @@ struct MacGeminiMirrorPresentation {
         five=window(18000);weekly=window(604800)
         let hasData=five.kind != .unknown || weekly.kind != .unknown
         cached=sample?.stale==true && hasData
-        statusUnknown=sample==nil
         if cached { status=L("缓存","Cached") }
-        else if mayReadGroups && groups.count>3 { status=L("格式未知","Format?") }
+        else if mayReadGroups && groups.count>3 { status=L("格式不可用","Format?") }
         else {
             switch sample?.status {
-            case "ok" where hasData && sample?.stale==false: status=""
             case "not_installed":status=L("未装","No CLI")
             case "unsupported_version":status=L("旧版","CLI old")
             case "unavailable":status=L("不可用","Unavailable")
-            case "unsupported_format":status=L("格式未知","Format?")
-            default:status=L("未知","Unknown")
+            case "unsupported_format":status=L("格式不可用","Format?")
+            default:status=""
             }
         }
     }
-    // No reliable official tier yet; do not draw text or an empty badge.
-    static func membership(english: Bool)->String? { nil }
 }
 
 final class MacMirrorView:NSView {
@@ -276,6 +276,10 @@ final class MacMirrorView:NSView {
     private static func providerTitle(_ id:String) -> String { MacDisplayPolicy.pageLabels.first { $0.0 == "domestic_" + id }?.1 ?? id }
     // Keep the independently rendered bridge mirror in the ESP 240x240 page's
     // coordinate system, palette, and native raster text geometry.
+    private static let geminiLogo: NSImage? = {
+        guard let url=MacAppResources.bundle.url(forResource:"GeminiMirrorLogo",withExtension:"png") else { return nil }
+        return NSImage(contentsOf:url)
+    }()
     private static let starlightPet: NSImage? = {
         guard let url=MacAppResources.bundle.url(forResource:"StarlightPet",withExtension:"png") else { return nil }
         return NSImage(contentsOf:url)
@@ -299,7 +303,6 @@ final class MacMirrorView:NSView {
             color(stroke).setStroke();path.stroke()
         }
         func ascii(_ value:String,_ x:Int,_ y:Int,_ font:Int,_ v:UInt16) { MacDeviceAscii.text(value,x,y,font,v) }
-        func atCenter(_ value:String,_ x:Int,_ y:Int,_ font:Int,_ v:UInt16) { ascii(value,x-MacDeviceAscii.width(value,font)/2,y,font,v) }
         // Firmware Font1/Font2 and transparent x+1 double-pass weight.
         // Center Y is the TFT MC datum; keep the Gemini text origin above
         // its approved progress strip rather than shifting the cards.
@@ -311,25 +314,18 @@ final class MacMirrorView:NSView {
         NSGraphicsContext.current?.shouldAntialias=false
         fill(4,4,232,10,track);fill(226,4,10,232,track)
         fill(4,226,232,10,track);fill(4,4,10,232,track)
-        var remaining=page.five.pixels(928)
+        var remaining=page.ringPixels
         func take()->Int { let n=min(232,max(0,remaining));remaining-=232;return n }
         var n=take();fill(4,4,n,10,fillColor)
         n=take();fill(226,4,10,n,fillColor)
         n=take();fill(236-n,226,n,10,fillColor)
         n=take();fill(4,236-n,10,n,fillColor)
 
-        ascii("Gemini",14,31,1,cyan)
-        let badgeWidth=english ? 74:48
-        // Future verified tier may reuse this position, otherwise it stays blank.
-        if let membership=MacGeminiMirrorPresentation.membership(english:english),!membership.isEmpty {
-            rounded(61,29,badgeWidth,18,5,fill:nil,stroke:gray)
-            if english { atCenter(membership,61+badgeWidth/2,30,2,gray) }
-            else { geminiChinese(membership,x:61+(badgeWidth-membership.count*18)/2,y:29,color:color(gray)) }
-        }
+        Self.geminiLogo?.draw(in:NSRect(x:16,y:20,width:36,height:36),from:.zero,operation:.sourceOver,fraction:1,respectFlipped:true,hints:nil)
         if !page.status.isEmpty {
-            let statusColor=page.statusUnknown ? gray:orange
+            let statusColor=orange
             if english {
-                let font=MacDeviceAscii.width(page.status,2)<=221-(61+badgeWidth+5) ? 2:1
+                let font=MacDeviceAscii.width(page.status,2)<=221-127 ? 2:1
                 ascii(page.status,221-MacDeviceAscii.width(page.status,font),font==2 ? 30:34,font,statusColor)
             } else { geminiChinese(page.status,x:221-page.status.count*18,y:29,color:color(statusColor)) }
         }

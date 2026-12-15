@@ -29,6 +29,7 @@ internal static class ClaudeNativeSendSelfTest
     internal static async Task RunAsync()
     {
         ProbeCache();
+        await ClaudeSendReviewTest.RunAsync();
         await ClaudeNativeFocusPreparation.SelfTestAsync();
         const string text="原生用户输入🙂";int count=0;
         void Require(bool ok,string reason){count++;if(!ok)throw new InvalidOperationException(reason);}
@@ -187,6 +188,16 @@ internal static class ClaudeNativeSendSelfTest
         elapsed=0;Require(Rejects(()=>Observe(()=>before))&&elapsed==20000,"Missing image was accepted or wait was unbounded");
         elapsed=0;Require(Rejects(()=>Observe(AfterDelay,()=>{if(elapsed>=600)throw new IOException("Clipboard ownership changed");}))&&elapsed<1000,"Changed clipboard continued to wait or was accepted");
         Require(Rejects(()=>Observe(()=>chip with{Text="later draft"}))&&Rejects(()=>Observe(()=>chip with{Target="another console"})),"Changed target or draft accepted as photo acknowledgement");
+        var elevated=new Fixture();int elevatedReads=0;
+        var blocked=elevated.Calls() with{PreflightAttempts=3,Read=()=>{
+            elevatedReads++;throw new ClaudeNativeTerminal.ConsoleFailure("native_console_elevation_required_unconfirmed");}};
+        result=await ClaudeNativeSend.SendAsync(blocked,text,default);
+        Require(elevatedReads==1&&!result.StagingAttempted&&!result.SubmitAttempted&&elevated.Types==0&&elevated.Submits==0,
+            "Elevated terminal triggered retry or input");
+        ClaudeWorkspace.ObserveExplicitSend(result);
+        Require(ClaudeWorkspace.TakeElevationNotice()&&!ClaudeWorkspace.TakeElevationNotice(),"Expected one notice");
+        ClaudeWorkspace.ObserveExplicitSend(result with{StagingAttempted=true});
+        Require(!ClaudeWorkspace.TakeElevationNotice(),"Uncertain delivery prompted a resend");
         var photoFailure=new Fixture();var failing=photoFailure.Calls() with{Type=_=>throw new ClaudeNativeTerminal.ConsoleFailure("native_console_clipboard_format_unconfirmed")};
         result=await ClaudeNativeSend.SendAsync(failing,text,default);
         Require(result.FailureStage=="native_console_clipboard_format_unconfirmed"&&result.StagingAttempted&&!result.SubmitAttempted&&photoFailure.Submits==0,"Paste stage was lost or submitted");

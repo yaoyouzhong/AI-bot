@@ -8,11 +8,18 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if(args is ["--review-claude-send",var reviewParent,var reviewNonce]){
+            Environment.ExitCode=ClaudeSendReview.Worker(reviewParent,reviewNonce);return;
+        }
+        if(args is ["--self-test-claude-review-ui"]){
+            AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();ClaudeSendReviewTest.Preview();return;
+        }
         if(args.Length>0&&args[0]=="--device-screenshot"){Environment.ExitCode=DeviceScreenshot.Export(args);return;}
         if(args is ["--self-test-device-screenshot-client",var fixtureId,var fixtureDevice,var fixturePath]&&Guid.TryParseExact(fixtureId,"N",out _)){
             AppPaths.BeginPublicSelfTest();
             Environment.ExitCode=DeviceScreenshot.Export(["--device-screenshot",fixtureDevice,fixturePath],"fixture-"+fixtureId);return;
         }
+        if(args.Length>0&&args[0]=="--tab5-resident-check"){Environment.ExitCode=Tab5ResidentWindows.Run(args);return;}
         if(args is ["--self-test-device-screenshot",var captureDirectory]){
             AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();
             DeviceScreenshotSelfTest.RunAsync(captureDirectory).GetAwaiter().GetResult();return;
@@ -81,6 +88,11 @@ internal static class Program
             return;
         }
         if(args.Length==1&&args[0]=="--claude-native-console"){ClaudeNativeConsole.Run();return;}
+        if(args is ["--inspect-claude-reviewed-prompt",var pidText]&&int.TryParse(pidText,out int promptPid)&&promptPid>0){
+            string result=ClaudeNativeTerminal.InspectReviewedPrompt(promptPid);
+            using var report=new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false));
+            report.WriteLine(result);Environment.ExitCode=result=="ready"?0:2;return;
+        }
         if(args.Length==4&&args[0] is "--tab5-foreground-suite" or "--tab5-foreground-suite-probe"){
             Environment.ExitCode=Tab5NativeAcceptance.Run(args[1],"terminal",args[2],args[0].EndsWith("-probe",StringComparison.Ordinal),
                 freshKeyboard:args[3],foregroundRun:true);

@@ -413,6 +413,19 @@ throw 'Owned tray exit event not observed'
                 # an end-to-end restart test. This is a same-candidate overlay
                 # on an isolated runner, NOT a published old->new device result.
                 log = install('real-product-live-overwrite-with-timing', 0)
+                # Cross-process QPC: never substitute a child message for process completion.
+                def counter(pattern):
+                    match = re.search(pattern, log)
+                    assert match, pattern
+                    return int(match[1])
+                launch = counter(r'INSTALLER_DIRECTORY stage=launch qpc=(\d+)')
+                returned = counter(r'INSTALLER_DIRECTORY stage=returned qpc=(\d+)')
+                row = re.search(r'INSTALLER_DIRECTORY entered=(\d+) root=(\d+) walked=(\d+) finished=(\d+) frequency=(\d+)', log)
+                assert row and 'INSTALLER_DIRECTORY started=1 exit=0' in log
+                entered, root_checked, walked, finished, hz = map(int, row.groups())
+                assert hz > 0 and launch <= entered <= root_checked <= walked <= finished <= returned
+                print('INSTALLER_DIRECTORY_MS', [(b-a)*1000/hz for a,b in zip(
+                    (launch,entered,root_checked,walked,finished), (entered,root_checked,walked,finished,returned))])
                 assert_ordered_stages(timing_stages(log, 'INSTALLER_TIMING'), [
                     'prepare_begin', 'directory_prepared', 'prerequisites_checked',
                     'transaction_inputs_extracted', 'shutdown_check_begin', 'bridge_exit_signaled',

@@ -67,6 +67,28 @@ final class MacFirmwareUpdateConnectionTests: XCTestCase {
             XCTAssertEqual(try row("updates.esp")[1],UiText.get("updates.connect_version"))
         }
         UiText.apply("zh-CN")
+        XCTAssertNil(MacReleaseCatalog.version("0.5.11-R2"))
+        for (version, status) in [("0.5.11-R2", "updates.newer_status"), ("0.5.9-R10", "updates.current_status")] {
+            esp = .init(port: "/dev/cu.esp", id: "esp8266-001122334455", firmware: version)
+            check(0, [])
+            XCTAssertEqual(try row("updates.esp")[1], version)
+            XCTAssertEqual(try row("updates.esp").last, UiText.get(status))
+            updates.notifyAvailableUpdates()
+            XCTAssertTrue(notifications.isEmpty)
+        }
+        esp = .init(firmware: "0.5.11-R2")
+        check(0, [])
+        XCTAssertEqual(try row("updates.esp")[1], UiText.format("updates.last_report", "0.5.11-R2"))
+        for bad in ["0.5.11-R0", "0.5.11-R01", "0.5.11-R", "0.5.11-r2", "0.5.11-R-1",
+            "0.5.11-R2-ui", "0.5.11-R2\n", "0.5.11-R２", "0.5.11-R2+meta", "0.5.11-ui",
+            "0.5.11-R2-R3", "0.5.11-R2 ", "0.5.11-R2/extra", "2147483648.0.0-R1", "0.5.11-R1234567890123456789012345"] {
+            esp = .init(firmware: bad, lanOnline: true)
+            check(0, [])
+            XCTAssertEqual(try row("updates.esp")[1], UiText.get("updates.invalid_version"))
+        }
+        esp = .init(firmware: "0.5.8-R2", lanOnline: true)
+        check(1, ["esp8266"])
+        XCTAssertEqual(try row("updates.esp")[1], "0.5.8-R2")
         usb("0.2.327-ui")
         esp = .init(port: "/dev/cu.esp", id: "esp8266-001122334455", firmware: "0.5.8")
         check(2, ["esp8266", "tab5"])

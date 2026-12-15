@@ -111,6 +111,7 @@ internal static class ClaudeNativeWorkspaceSelfTest
             native.Accept=false;string unknown=Guid.NewGuid().ToString();
             var pendingReply=await Rpc("send","Pending native delivery",unknown);
             Check(pendingReply.Status==504&&pendingReply.Body.GetProperty("canConfirmDelivered").GetBoolean()&&native.Types==2&&native.Submits==2,"Unknown native delivery was incorrectly accepted or lost its guarded recovery");
+            Check((await Rpc("send","Pending native delivery",unknown)).Status==504&&native.Submits==2&&native.Types==2,"Re-press must only observe the original receipt");
             Check((await Rpc("send","Do not resend")).Status==409&&native.Types==2,"Pending native request was automatically repeated");
             Check((await Rpc("receipt",request:unknown,device:"native-device-b")).Status==404,"Native receipt crossed devices");
             workspace.Dispose();workspace=null;await Open();Check(workspace!.Alias(session)==task,"Native alias changed across restart");
@@ -128,6 +129,8 @@ internal static class ClaudeNativeWorkspaceSelfTest
             await Rpc("draft-save",manualText);var confirmed=await Rpc("receipt-confirm",manualText,manual);
             Check(confirmed.Status==202&&confirmed.Body.GetProperty("turnId").GetString()==""&&native.Types==3&&native.Submits==3,"User confirmation invented an execution turn or resent input");
             Check((await Rpc("receipt",request:manual)).Status==202&&native.Submits==3,"Confirmed native receipt was not retained");
+            Check((await Rpc("receipt-confirm","Changed after acceptance",manual)).Status==409&&native.Submits==3,"Confirmation replay accepted another body");
+            Check((await Rpc("receipt-confirm",manualText,manual)).Status==202&&native.Submits==3,"Exact confirmation replay lost its receipt");
             native.Accept=true;native.OnType=null;
             var fresh=await Rpc("send","Start current turn");string current=fresh.Body.GetProperty("turnId").GetString()!;native.Runtime="busy";
             int beforeTypes=native.Types,beforeSubmits=native.Submits;

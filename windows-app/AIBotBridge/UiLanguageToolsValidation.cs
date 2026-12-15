@@ -128,6 +128,12 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         Require(!File.Exists(Path.Combine(_directory,"tools-pairing.dat")),"Locale wrote a pairing record");
         foreach(var stage in _stageMetadata)Require(UiText.Format(stage.Presentation.Key,stage.Presentation.Arguments)!=stage.Presentation.Key,"A firmware stage lacks a resource");
         var sample="complete;gallery,USB,8,8388608,8000,6000,3000,42,0";
+        const string lowMemory="failed;gallery,none,0,0,0,0,0,0,-4";
+        var reason=UiText.Get("benchmark.gallery_memory");
+        Require(reason.Contains("-4")&&Tab5Service.FormatBenchmarkOverview(lowMemory,true).Contains(reason)&&
+            Tab5Service.FormatBenchmark(lowMemory,true).Contains(reason),"Gallery memory failure must be visible in both views");
+        Require(Tab5Service.FormatBenchmarkOverview("failed;gallery,USB,2,123,5,4,1,0,-12").Contains("-12")&&
+            Tab5Service.FormatBenchmarkOverview("failed;gallery,USB,2,-1,5,4,1,0,-4").Contains("样本数据无效"),"Only the gallery status may be negative");
         Require(Tab5Service.FormatBenchmark(sample).Contains("图库",StringComparison.Ordinal)&&Tab5Service.FormatBenchmarkOverview(sample,true).Contains(UiText.Get("tab5.benchmark.gallery"),StringComparison.Ordinal),"UI formatting changed raw benchmark output or missed the selected language");
     }
     internal void Capture(string prefix) {

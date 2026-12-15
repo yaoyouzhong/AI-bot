@@ -14,25 +14,34 @@ internal static class AntigravityMirrorUiSelfTest
         foreach(bool english in new[]{false,true})
         {
             var page=AntigravityPageRenderer.Present(fresh,english);
-            Check(page.Status=="" && page.Membership is null && !page.Cached,"healthy header hides unknown membership");
-            Check(page.FiveHour.Value=="94%" && page.Weekly.Value=="98%" && page.FiveHour.Pixels(928)==878 &&
-                page.FiveHour.Pixels(186)==176 && page.Weekly.Pixels(186)==183,"independent integers and continuous 5H ring");
+            Check(page.Status=="" && !page.Cached,"healthy header hides unknown membership");
+            Check(page.FiveHour.Value=="95%" && page.Weekly.Value=="99%" && page.RingPixels==12 &&
+                page.FiveHour.Pixels(186)==176 && page.Weekly.Pixels(186)==183,"rounded labels and raw Weekly ring");
             Check(page.FiveHour.Countdown(now.ToUnixTimeSeconds())=="2h 0m" && page.Weekly.Countdown(now.ToUnixTimeSeconds())=="3d 0h" &&
                 page.FiveHour.Countdown(now.AddHours(2).ToUnixTimeSeconds())=="0m" && page.Weekly.Countdown(0)=="--","real independent countdown");
             var cached=AntigravityPageRenderer.Present(fresh with {Status="unavailable",Stale=true},english);
             Check(cached.Cached && cached.Status==(english?"Cached":"缓存") && cached.FiveHour==page.FiveHour,"stale data explicitly cached");
             var zero=AntigravityPageRenderer.Present(fixture,english);
-            Check(zero.FiveHour.Value=="0%" && zero.FiveHour.Pixels(928)==0 && zero.Weekly.Pixels(186)>0,"zero not missing, no weekly ring fallback");
+            Check(zero.FiveHour.Value=="0%" && zero.RingPixels==327 && zero.Weekly.Pixels(186)>0,"zero 5H does not suppress Weekly");
+            foreach(var (weekly,span) in new (double?,int)[]{(100,0),(95,46),(5,881),(0,928),(null,0),(92.5,69)})
+            {
+                var probe=fresh with {Groups=[fresh.Groups[0] with {Windows=[
+                    new(18000,92.497,null,null,false),new(604800,weekly,null,null,false)]}]};
+                var shown=AntigravityPageRenderer.Present(probe,english);
+                Check(shown.RingPixels==span && shown.FiveHour.Value=="92%" &&
+                      (weekly!=92.5 || shown.Weekly.Value=="93%"),"weekly-only ring and half-up rounding");
+                Check(AntigravityPageRenderer.Present(probe with {Stale=true},english).RingPixels==span,"cached weekly ring");
+            }
             var counts=fresh with {Groups=[fresh.Groups[0] with {Windows=[
                 new(18000,null,12345,now.AddMinutes(61),false),new(604800,null,null,now.AddDays(3),true)]}]};
             var countPage=AntigravityPageRenderer.Present(counts,english);
-            Check(countPage.FiveHour.Value=="12345#" && countPage.FiveHour.Pixels(928)==0 &&
+            Check(countPage.FiveHour.Value=="12345#" && countPage.RingPixels==0 &&
                 countPage.FiveHour.Countdown(now.ToUnixTimeSeconds())=="1h 1m" && countPage.Weekly.Value=="Off" &&
                 countPage.Weekly.Pixels(186)==0 && countPage.Weekly.Countdown(now.ToUnixTimeSeconds())=="--","count and disabled have no false percent");
             var onlyOtherGroups=AntigravityPageRenderer.Present(fresh with {Groups=fresh.Groups.Skip(1).ToArray()},english);
             var none=AntigravityPageRenderer.Present(null,english);
             Check(onlyOtherGroups.FiveHour==none.FiveHour && onlyOtherGroups.Weekly==none.Weekly &&
-                none.FiveHour.Value=="--" && none.FiveHour.Countdown(now.ToUnixTimeSeconds())=="--","no other-group substitution");
+                none.Status=="" && none.FiveHour.Value=="--" && none.FiveHour.Countdown(now.ToUnixTimeSeconds())=="--","no other-group substitution");
             Check(AntigravityPageRenderer.Present(fresh with {Source="other"},english).FiveHour==none.FiveHour &&
                 AntigravityPageRenderer.Present(fresh with {Status="unavailable",Stale=false},english).FiveHour==none.FiveHour,"invalid source or uncached error does not fill");
             var invalid=fresh with {Groups=[fresh.Groups[0] with {Windows=[
@@ -42,14 +51,14 @@ internal static class AntigravityMirrorUiSelfTest
             var duplicate=fresh with {Groups=[fresh.Groups[0],fresh.Groups[0]]};
             Check(AntigravityPageRenderer.Present(duplicate,english).FiveHour==none.FiveHour,"duplicate group not a valid observation");
             var excessive=AntigravityPageRenderer.Present(fresh with {Groups=[..fresh.Groups,fresh.Groups[0]]},english);
-            Check(excessive.Status==(english?"Format?":"格式未知") && excessive.FiveHour==none.FiveHour,"excessive groups format error");
+            Check(excessive.Status==(english?"Format?":"格式不可用") && excessive.FiveHour==none.FiveHour,"excessive groups format error");
             var duplicateWindow=fresh with {Groups=[fresh.Groups[0] with {Windows=[fresh.Groups[0].Windows[0],fresh.Groups[0].Windows[0]]}]};
             Check(AntigravityPageRenderer.Present(duplicateWindow,english).FiveHour==none.FiveHour,"duplicate window not a valid observation");
             foreach(var (key,expectedEn,expectedZh) in new[]{("not_installed","No CLI","未装"),("unsupported_version","CLI old","旧版"),
-                ("unavailable","Unavailable","不可用"),("unsupported_format","Format?","格式未知")})
+                ("unavailable","Unavailable","不可用"),("unsupported_format","Format?","格式不可用")})
             {
                 var missing=AntigravityPageRenderer.Present(AntigravityQuota.Missing(key),english);
-                Check(missing.Status==(english?expectedEn:expectedZh) && missing.StatusWarning &&
+                Check(missing.Status==(english?expectedEn:expectedZh) &&
                     missing.FiveHour==none.FiveHour && missing.Weekly==none.Weekly,"error label "+key);
             }
         }
@@ -103,7 +112,7 @@ internal static class AntigravityMirrorUiSelfTest
                     using var page=MirrorForm.RenderSnapshot(sample,"antigravity",lang==0?"zh-CN":"en");
                     var layout=AntigravityPageRenderer.Present(samples[variant],lang==1);
                     var track=Color.FromArgb(33,32,33);var fill=layout.Cached?Color.FromArgb(255,182,0):Color.Lime;
-                    Pixel(page,70,9,layout.FiveHour.Pixels(928)>66?fill:track,"5H ring, never weekly");
+                    for(int x=4;x<236;x++)Pixel(page,x,9,x-4<layout.RingPixels?fill:track,"Weekly used ring");
                     foreach(var (window,y) in new[]{(layout.FiveHour,188),(layout.Weekly,217)}) {
                         int width=window.Pixels(186);
                         Pixel(page,27,y,width>0?fill:track,"row start");
@@ -111,14 +120,16 @@ internal static class AntigravityMirrorUiSelfTest
                         if(width<186)Pixel(page,27+width,y,track,"unfilled track");
                     }
                     // The complete former badge rectangle must be black in every observation.
-                    if(layout.Membership is not null)throw new InvalidOperationException("Gemini mirror: no unverified membership");
-                    for(int y=28;y<49;y++)for(int x=60;x<(lang==1?136:110);x++)
+                    for(int y=28;y<49;y++)for(int x=52;x<127;x++)
                         Pixel(page,x,y,Color.Black,"no membership text or border");
                     if(variant==0)
                     {
-                        Ink(page,"Gemini",14,31,1,0x07FF,false,"brand Font1");
+                        using var logoStream=typeof(AntigravityPageRenderer).Assembly.GetManifestResourceStream("AIBotBridge.GeminiMirrorLogo")!;
+                        using var logo=new Bitmap(logoStream);
+                        for(int y=0;y<36;y++)for(int x=0;x<36;x++)
+                            Pixel(page,16+x,20+y,logo.GetPixel(x,y),"R3 mark without provider text");
                         foreach(var (label,value,reset,y) in new[]{
-                            ("5H","94%","2h 0m",172),("Weekly","98%","3d 0h",201)})
+                            ("5H","95%","2h 0m",172),("Weekly","99%","3d 0h",201)})
                         {
                             CenterInk(page,label,53,y+8,2,0x9492,true,"label "+label);
                             CenterInk(page,value,120,y+8,2,0xFFFF,true,"value "+label);

@@ -20,7 +20,7 @@ internal sealed record Tab5CodexTask(string Id, string Title, string Folder, lon
 internal sealed record Tab5SavedProject(string Id, string Name, string Root, int Order = 0);
 
 // The desktop catalog is only an index. Writes go through its live desktop owner.
-internal static class Tab5CodexCatalog
+internal static partial class Tab5CodexCatalog
 {
     internal static string HomePath => Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } home ? home :
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
@@ -414,7 +414,7 @@ internal sealed class Tab5CodexTasks : IDisposable
         _liveActivity?.ApplyProjection(activity);
         // Publish completed turn identities from both desktop IPC and root logs.
         // Device reads and desktop reads both acknowledge the exact turn.
-        foreach(var task in catalog)if(activity.TryGetValue(task.Id,out var state)&&state.Completed&&state.TurnId.Length>0)
+        foreach(var task in catalog)if(activity.TryGetValue(task.Id,out var state)&&state.ReplyReady)
             _readyReplies[task.Id]=state.TurnId;
         // The overview is independent from a task pinned by the reply reader.
         var overview=SelectOverview(catalog,activity);
@@ -864,6 +864,14 @@ internal sealed class Tab5CodexTasks : IDisposable
                 delay=2000;
             }catch(Exception ex) when(ex is IOException or TimeoutException or OperationCanceledException or InvalidOperationException or JsonException) {
                 if(token.IsCancellationRequested)return;
+                // The brokerless send has already been accepted. Settle only
+                // its exact root, without treating an empty answer as unread.
+                if(ex is TimeoutException&&Tab5CodexStoredSend.PipeAbsent()&&
+                    Tab5CodexCatalog.ReadSendRoot(taskId) is {} root&&root.Turn==turnId&&
+                    root.Idle(Tab5CodexCatalog.DesktopLaunchTime(),DateTimeOffset.UtcNow.ToUnixTimeSeconds())){
+                    Completed(taskId,turnId,root.Status);
+                    _journal?.Finish(taskId,turnId);return;
+                }
                 _receipts[taskId]="已发送 · 等待电脑连接恢复";delay=10000;
             }
         }

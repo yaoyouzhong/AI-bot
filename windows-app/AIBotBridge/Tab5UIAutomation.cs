@@ -3,7 +3,7 @@ namespace AIBotBridge;
 
 internal sealed class Tab5UIAutomation
 {
-    internal sealed record Result(string Request,int Status,int Width,int Height,int Rotation,bool WifiTestActive=false);
+    internal sealed record Result(string Request,int Status,int Width,int Height,int Rotation,bool WifiTestActive=false,int Page=-1,bool Open=false,int Provider=-1);
     private readonly object _sync=new();
     private Dictionary<string,object>? _pending;
     private Result? _result;
@@ -37,6 +37,22 @@ internal sealed class Tab5UIAutomation
         }
         lock(_sync){if(_pending is not null)throw new InvalidOperationException("TAB5 UI action pending");_pending=p;_pendingOwner=owner;_result=null;return id;}
     }
+    internal string BeginCheck(string owner,Tab5ResidentCheck.Action? action=null,string? ticket=null)
+    {
+        if(!Tab5Protocol.ValidNonce(owner)||action!=null&&(!Tab5Protocol.ValidNonce(ticket)||
+           Tab5ResidentCheck.Resolve(action.Name)!=action))throw new InvalidOperationException("invalid_control");
+        string id=Guid.NewGuid().ToString("N");
+        var command=new Dictionary<string,object>{{"version",1},{"requestId",id},{"transport","USB"},
+            {"op",action==null?"inspect":"control"},{"expiresAt",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+4500}};
+        if(action!=null){
+            command["ticket"]=ticket!;command["target"]=action.Target;command["expectedPage"]=action.From;
+            if(action.Provider>=0)command["provider"]=action.Provider;
+        }
+        lock(_sync){
+            if(_pending!=null)throw new InvalidOperationException("pending");
+            _pending=command;_pendingOwner=owner;_result=null;return id;
+        }
+    }
     internal object? CommandForFrame(long frameEpoch,long? clock=null,string? owner=null)
     {
         lock(_sync){if(_pending is null||(_pendingOwner is not null&&_pendingOwner!=owner)||frameEpoch<=0||frameEpoch>long.MaxValue-5000||(clock??DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())>=(long)_pending["expiresAt"])return null;
@@ -61,7 +77,21 @@ internal sealed class Tab5UIAutomation
     }
     private bool ObserveLocked(string[] fields,string transport,bool wifiTest,string? owner)
     {
-        if(fields.Length!=(transport=="USB"?6:7)||fields[0]!="1"||
+        int page=-1,provider=-1;bool open=false;
+        bool semantic=transport=="USB"&&_pending?.GetValueOrDefault("op") is "inspect" or "control";
+        if(semantic) {
+            if(_pendingOwner!=owner||_pending!["requestId"] as string!=fields.ElementAtOrDefault(1)||
+               DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=(long)_pending["expiresAt"])return false;
+            // A legacy rejection is terminal, but a short success must never authorize a control.
+            if(fields.Length==6&&fields[0]=="1"&&fields[2]=="3"){
+                _result=new(fields[1],3,0,0,0);_pending=null;return true;
+            }
+            if(fields.Length!=9||!int.TryParse(fields[6],out page)||fields[7] is not ("0" or "1")||
+               !int.TryParse(fields[8],out provider))return false;
+            open=fields[7]=="1";
+            if(fields[2]=="2"&&!(page==0&&!open&&provider==-1||page==1&&provider is >=0 and <12))return false;
+        }
+        if(fields.Length!=(semantic?9:transport=="USB"?6:7)||fields[0]!="1"||
             !int.TryParse(fields[2],out int status)||status is <1 or >4||
             !int.TryParse(fields[3],out int width)||width is <1 or >1280||
             !int.TryParse(fields[4],out int height)||height is <1 or >1280||
@@ -70,11 +100,14 @@ internal sealed class Tab5UIAutomation
         if((_pendingOwner is null||_pendingOwner==owner)&&
             _pending?.GetValueOrDefault("requestId") as string==fields[1]&&
             _pending.GetValueOrDefault("transport") as string==transport) {
-            _result=new(fields[1],status,width,height,rotation,wifiTest);
+            _result=new(fields[1],status,width,height,rotation,wifiTest,page,open,provider);
             if(status!=1)_pending=null;
         }
         return true;
     }
     internal Result? Snapshot(){lock(_sync)return _result;}
+    internal void CancelRequest(string id) {
+        lock(_sync)if((_pending?.GetValueOrDefault("requestId") as string??_result?.Request)==id)Cancel();
+    }
     internal void Cancel(){lock(_sync){_pending=null;_pendingOwner=null;_result=null;}}
 }

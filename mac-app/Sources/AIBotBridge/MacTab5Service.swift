@@ -748,10 +748,36 @@ final class MacTab5Service {
         if statusConfirmed { bleUpdateReport = .init(pair: pair, version: version, tick: ProcessInfo.processInfo.systemUptime) }
         firmwareControl.observeVersion(version)
     }
+    private var checkedPage: Result<Int, MacTab5ResidentCheck.Denial> = .failure(.stale_ack)
+    private func residentLink() throws -> MacTab5ResidentCheck.Link {
+        typealias Denial = MacTab5ResidentCheck.Denial
+        lock.lock(); defer { lock.unlock() }
+        guard deviceEnabled(), !stopped, let pair=pairing, pair.confirmed else { throw Denial.device_mismatch }
+        guard !usbAuthenticationRejected else { throw Denial.host_unverified }
+        guard let report=usbUpdateReport, (0.0..<6.0).contains(ProcessInfo.processInfo.systemUptime-report.tick)
+        else { throw Denial.stale_ack }
+        guard report.pair==pair else { throw Denial.device_mismatch }
+        guard usbReportedActive=="USB" else { throw Denial.usb_inactive }
+        let page = try checkedPage.get()
+        guard !maintenance, benchmarkMode==0, displayCompletion==nil,
+              activeOperations==0, !firmwareControl.busy, !voice.busy else { throw Denial.busy }
+        return .init(pair:pair,generation:usbInterruptions,page:page)
+    }
+    func residentCheck(_ operation:String, device:String, authorized:() -> Bool) async throws -> MacTab5UIAutomation.Result {
+        try await MacTab5ResidentCheck.run(operation,device:device,control:uiAutomation) {
+            guard authorized() else { throw MacTab5ResidentCheck.Denial.local_identity }
+            guard MacScreenLockObservation.shared.displayedValue == false else { throw MacTab5ResidentCheck.Denial.local_lock }
+            return try self.residentLink()
+        }
+    }
     func observeUSBInfo(_ root: [String: Any], requestStarted: TimeInterval? = nil, sequence: Int64? = nil) {
         lock.lock(); defer { lock.unlock() }
         guard root["deviceId"] as? String == pairing?.deviceId else { return }
         localDiagnostics?.device(root)
+        checkedPage = .failure(.stale_ack)
+        if let pair=pairing, pair.confirmed, requestStarted != nil, sequence != nil {
+            checkedPage = MacTab5ResidentCheck.page(root, owner: MacTab5HostBinding.id(pair))
+        }
         uiAutomation.observe(root["uiAutomation"], owner: pairing)
         usbReportedActive = (root["active"] as? String).flatMap { ["USB", "Wi-Fi", "BLE", "Offline"].contains($0) ? $0 : nil }
         if let ids = root["assetIds"] as? String { assets.acknowledge(ids) }

@@ -21,9 +21,10 @@ internal static class Tab5OtaControl
         byte[] header=new byte[4];BinaryPrimitives.WriteUInt32LittleEndian(header,(uint)bytes.Length);
         await stream.WriteAsync(header,token);await stream.WriteAsync(bytes,token);await stream.FlushAsync(token);
     }
-    internal static async Task RunAsync(Func<Tab5Service?> service,CancellationToken token,string? name=null) {
+    internal static async Task RunAsync(Func<Tab5Service?> service,CancellationToken token,string? name=null,Func<string,bool>? enabled=null) {
         while(!token.IsCancellationRequested) {
-            using var pipe=new NamedPipeServerStream(name??PipeName,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
+            using var local=new Tab5LocalPipe(name??PipeName);
+            var pipe=local.Stream;
             try {
                 await pipe.WaitForConnectionAsync(token);
                 using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(TimeSpan.FromSeconds(45));
@@ -33,6 +34,20 @@ internal static class Tab5OtaControl
                     var current=service()??throw new InvalidOperationException("没有已启用的 TAB5。");
                     string op=request.RootElement.GetProperty("op").GetString()??"";
                     if(op=="info")response=new{ok=true,body=current.OtaControlInfo};
+                    else if(op.StartsWith("check-",StringComparison.Ordinal)&&Tab5ResidentCheck.Supports(op[6..])) {
+                        string id=request.RootElement.GetProperty("deviceId").GetString()??"";
+                        if(id.Length!=12||!Tab5Protocol.ValidId(id))throw new InvalidOperationException("invalid_target");
+                        Tab5ResidentCheck.State? Live() {
+                            if(!ReferenceEquals(service(),current))throw Tab5ResidentCheck.Denied(Tab5ResidentCheck.Denial.target_changed);
+                            if(enabled?.Invoke(id)!=true)throw Tab5ResidentCheck.Denied(Tab5ResidentCheck.Denial.device_mismatch);
+                            Tab5ResidentWindows.RequireInteractive(local);
+                            return current.ResidentState();
+                        }
+                        try {
+                            var receipt=await Tab5ResidentCheck.RunAsync(op[6..],id,Live,current.UIAutomation,current.ScreenPreview,deadline.Token);
+                            response=new{ok=true,body=receipt};
+                        } catch(OperationCanceledException) when(!deadline.IsCancellationRequested){response=new{ok=false,error="check_timeout"};}
+                    }
                     else if(op=="display-settings"){
                         string id=request.RootElement.GetProperty("deviceId").GetString()??"";
                         if(!Tab5Protocol.ValidId(id)||current.PairedId!=id)throw new InvalidOperationException("设备身份不一致。");

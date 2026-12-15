@@ -54,16 +54,83 @@ internal sealed class Tab5DoubaoVoice(Func<int,int> send,Func<bool> safeFocus,Fu
             _ownsCapture=false;_stopRequested=false;return true;
         }
     }
-    internal bool Start() {
+    // Optional, one failed start only. Keep global observations separate from
+    // QueryState, ownership and stop/recovery. No transport command is supplied
+    // to the sampler other than a closure over Query.
+    internal sealed class IdleProbe(Func<bool> workerBound,Func<bool>? claim=null)
+    {
+        private Func<int>? _query;
+        private Func<bool>? _current;
+        private long _zero;
+        internal long Origin=>_zero;
+        internal bool Pending=>_query!=null;
+        internal void Arm(long zero,Func<int> query,Func<bool> current){
+            if(claim!=null&&!claim())return;
+            _zero=zero;_query=query;_current=current;
+        }
+        internal async Task ObserveAsync(CancellationToken token,Func<long>? clock=null,
+            Func<int,CancellationToken,Task>? delay=null,Action<string>? report=null){
+            var query=Interlocked.Exchange(ref _query,null);
+            var current=_current;_current=null;
+            if(query==null||current==null)return;
+            long Elapsed()=>(clock?.Invoke()??Environment.TickCount64)-_zero;
+            void Log(int slot,string status)=> (report??(line=>Tab5VoiceTiming.Log(line,_zero)))(
+                $"doubao-idle-sample slotMs={slot} actualMs={(slot==0?0:Elapsed())} state={status}");
+            bool Valid()=>!token.IsCancellationRequested&&current();
+            int slot=0;
+            try{
+                Log(0,"idle"); // reuse the immediate query, do not read it twice
+                foreach(int due in new[]{50,150,350}){
+                    slot=due;
+                    if(!Valid()){Log(slot,"interrupted");return;}
+                    long wait=due-Elapsed();
+                    if(wait>0)await (delay?.Invoke((int)wait,token)??Task.Delay((int)wait,token));
+                    if(!Valid()){Log(slot,"interrupted");return;}
+                    // Never make a burst of catch-up queries after a delayed UI dispatch.
+                    if(Elapsed()>due+45){Log(slot,"missed");return;}
+                    // The native RPC has no cancellation argument. Bound the wait,
+                    // abandon an in-flight read on timeout, never issue a follow-up.
+                    int? state=await Task.Run<int?>(()=>{
+                        if(token.IsCancellationRequested||!workerBound()||Elapsed()>due+45||token.IsCancellationRequested)return null;
+                        return query();
+                    },token).WaitAsync(TimeSpan.FromMilliseconds(80),token);
+                    if(!Valid()){Log(slot,"interrupted");return;}
+                    if(state==null){Log(slot,"skipped");return;}
+                    if(Elapsed()>due+90){Log(slot,"timeout");return;}
+                    Log(slot,state<0?"query-error":state==0?"idle":(state&1)!=0?"late-active":"late-other");
+                    if(state!=0)return;
+                }
+            }catch(OperationCanceledException){Log(slot,"interrupted");}
+            catch(TimeoutException){Log(slot,"timeout");}
+            catch(Exception){Log(slot,"query-error");} // never replace the original failed-start result
+        }
+    }
+    internal bool Start(Func<bool>? stillBound=null,IdleProbe? diagnostic=null) {
         if(!safeFocus())return false;
         _takeStarted=Environment.TickCount64;_states.Clear();
         int before=QueryState();
         if(before!=0)throw new InvalidOperationException(before<0?"无法连接豆包语音服务":"豆包正在处理其他语音，请先结束后重试");
         _stopRequested=false;
         if(!safeFocus())return false;
+        if(stillBound!=null&&!stillBound()){
+            Tab5VoiceTiming.Log("start-binding-lost",_takeStarted);
+            return false;
+        }
+        long sentAt=Environment.TickCount64;
         int result=send(StartCapture);
+        long returnedAt=Environment.TickCount64;
         int after=QueryState();
-        Tab5VoiceTiming.Log($"doubao-rpc-start result={result} state={after}",Environment.TickCount64);
+        if(result==0&&after==0&&diagnostic!=null&&stillBound!=null)
+            diagnostic.Arm(Environment.TickCount64,()=>send(Query),()=>stillBound()&&safeFocus());
+        Tab5VoiceTiming.Log($"doubao-rpc-start result={result} state={after} callMs={returnedAt-sentAt} queryMs={Environment.TickCount64-returnedAt}",sentAt);
+        // A synchronous RPC can outlive the verified foreground interval.
+        // An active/unknown global bit after an interruption is not proof
+        // of ownership. Only observe idle for cleanup, never show or stop it.
+        if(result>=0&&(after<0||(after&1)!=0)&&stillBound!=null&&(!safeFocus()||!stillBound())){
+            _ownsCapture=false;_stopRequested=true;
+            Tab5VoiceTiming.Log("start-return-binding-lost",_takeStarted);
+            throw new InvalidOperationException("语音输入焦点已变化，请先检查电脑上的录音");
+        }
         _ownsCapture=result>=0&&after>=0&&(after&1)!=0;
         if(result>=0&&after<0&&safeFocus())send(StopCapture); // explicit cleanup, never toggle/retry
         if(!_ownsCapture)throw new InvalidOperationException("豆包未确认开始录音，请检查网络及输入法状态");

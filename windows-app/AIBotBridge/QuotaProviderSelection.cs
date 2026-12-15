@@ -35,6 +35,17 @@ internal static class QuotaProviderSelection
         DeviceRegistryStore.DomesticProviderIds.Where(id=>registry.Devices.Any(d=>d.Providers.Contains(id)&&Candidate(d,id,legacyGoogle))).ToHashSet(StringComparer.Ordinal);
     internal static HashSet<string> SelectedForDevice(RegisteredDevice device,bool? legacyGoogle,IReadOnlyDictionary<string,ProviderConfigurationStatus> configuration)=>
         device.Enabled&&device.Sources.Contains("quotas")?DeviceRegistryStore.ProviderIds.Where(id=>Checked(device,id,legacyGoogle,configuration.GetValueOrDefault(id,ProviderConfigurationStatus.Unconfirmed))).ToHashSet(StringComparer.Ordinal):[];
+    internal static Dictionary<string,bool> Tab5Flags(RegisteredDevice device,bool? legacyGoogle,IReadOnlyDictionary<string,ProviderConfigurationStatus> configuration)
+    {
+        var choices=Overrides(device,legacyGoogle);
+        var flags=new Dictionary<string,bool>(StringComparer.Ordinal);
+        foreach(var id in DeviceRegistryStore.ProviderIds) {
+            if(!device.Enabled||!device.Sources.Contains("quotas")||!choices.GetValueOrDefault(id,true))flags[id]=false;
+            else if(configuration.TryGetValue(id,out var state)&&state!=ProviderConfigurationStatus.Unconfirmed)
+                flags[id]=ProviderConfigurationPresentation.IsConfigured(state);
+        }
+        return flags;
+    }
     internal static StatusSnapshot Project(StatusSnapshot s,IReadOnlySet<string> ids)
     {
         T? Pick<T>(string id,T? value) where T:class=>ids.Contains(id)?value:null;

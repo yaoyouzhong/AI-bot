@@ -58,7 +58,8 @@ internal static class Tab5CodexPublicHistory
         index=Math.Clamp(index-offset,0,turns.Count-1);
         string Id(int i)=>Tab5CodexDesktop.Text(turns[i],"id");
         var chosen=turns[index];string turnId=Id(index);
-        var items=await ReadItemsAsync(task,turnId,call,token,useDocumentedMethod:true);
+        var items=await ReadItemsAsync(task,turnId,call,token,useDocumentedMethod:true,
+            allowEmptyFinal:Tab5CodexDesktop.Text(chosen,"status")=="completed");
         if(items.Count==0)throw new IOException("No public App Server reply");
         // A separate App Server reads storage, with no ownership of the desktop
         // turn. An unfinished rollout may be reported as interrupted.
@@ -73,7 +74,7 @@ internal static class Tab5CodexPublicHistory
         };
     }
 
-    private static async Task<JsonArray> ReadItemsAsync(string task,string turnId,Call call,CancellationToken token,bool useDocumentedMethod=false) {
+    private static async Task<JsonArray> ReadItemsAsync(string task,string turnId,Call call,CancellationToken token,bool useDocumentedMethod=false,bool allowEmptyFinal=false) {
         var items=new JsonArray();var seen=new HashSet<string>();string? cursor=null;int bytes=0;
         for(int batch=0;batch<1024;batch++) {
             var parameters=new{threadId=task,turnId,limit=16,sortDirection="asc",cursor};
@@ -91,7 +92,15 @@ internal static class Tab5CodexPublicHistory
                 }
                 if(Tab5CodexDesktop.Text(item,"type")!="agentMessage")continue;
                 string value=Tab5CodexDesktop.Text(item,"text"),phase=Tab5CodexDesktop.Text(item,"phase");
-                if(string.IsNullOrWhiteSpace(value)||phase is not ("" or "commentary" or "final_answer"))continue;
+                if(string.IsNullOrWhiteSpace(value)){
+                    // A verified empty final is a real page, not a missing
+                    // record. Keep its turn/neighbors but never claim text.
+                    if(allowEmptyFinal&&phase=="final_answer"&&items.Count==0&&
+                        Tab5CodexDesktop.Child(item,"text").ValueKind==JsonValueKind.String)
+                        items.Add(new JsonObject{["type"]="agentMessage",["text"]="",["phase"]=phase});
+                    continue;
+                }
+                if(phase is not ("" or "commentary" or "final_answer"))continue;
                 bytes+=Encoding.UTF8.GetByteCount(value);
                 if(bytes>1024*1024)throw new IOException("Public reply budget exceeded");
                 items.Add(new JsonObject{["type"]="agentMessage",["text"]=value,["phase"]=phase.Length==0?"final_answer":phase});

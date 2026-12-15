@@ -42,9 +42,11 @@ internal sealed class CodexLifecycleTracker
         if(eventState=="idle") return "idle";
         return age is >=0 and <90 ? "working" : "idle";
     }
-    private sealed class Cursor { internal long Position; internal byte[] Partial = []; internal bool? IsRoot; internal SessionLogStamp? Stamp; internal string Id="",Turn="",State=""; internal bool Completed; internal DateTimeOffset ActivityAt; }
+    private sealed class Cursor { internal long Position; internal byte[] Partial = []; internal bool? IsRoot; internal SessionLogStamp? Stamp; internal string Id="",Turn="",State=""; internal bool Completed,EmptyReply; internal DateTimeOffset ActivityAt; }
     internal sealed record TaskActivity(string Id,string State,long UpdatedAt,string TurnId="",bool Completed=false,
-        string CompanionState="",string WaitingKind="",string Outcome="");
+        string CompanionState="",string WaitingKind="",string Outcome="",bool EmptyReply=false) {
+        internal bool ReplyReady=>Completed&&!EmptyReply&&TurnId.Length>0;
+    }
     private TaskActivity[] _taskActivity=[];
     internal IReadOnlyList<TaskActivity> TaskActivities => Volatile.Read(ref _taskActivity);
     private readonly Dictionary<string, Cursor> _files = new(StringComparer.OrdinalIgnoreCase);
@@ -91,7 +93,7 @@ internal sealed class CodexLifecycleTracker
             bool running=_isRunning();
             Volatile.Write(ref _taskActivity,_files.Values.Where(c=>c.IsRoot==true&&c.Id.Length>0)
                 .Select(c=>new TaskActivity(c.Id,running&&c.State=="working"&&now-c.ActivityAt<TimeSpan.FromMinutes(10)?"working":"idle",c.ActivityAt.ToUnixTimeSeconds(),c.Turn,c.Completed,
-                    CompanionState:running&&(c.State is "working" or "idle")?c.State:"unknown",Outcome:c.Completed?"completed":"")).ToArray());
+                    CompanionState:running&&(c.State is "working" or "idle")?c.State:"unknown",Outcome:c.Completed?"completed":"",EmptyReply:c.Completed&&c.EmptyReply)).ToArray());
             long? age = newest is null ? null : Math.Max(0, (long)(now - newest.Value).TotalSeconds);
             var state = ResolveState(age,_eventState,now-_lastEvent,running);
             return new(state, age, _completionAt, _sequence);
@@ -178,7 +180,13 @@ internal sealed class CodexLifecycleTracker
             if(Text(root,"type")!="event_msg"||!root.TryGetProperty("payload",out var payload))return;
             string kind=Text(payload,"type")??"",turn=Text(payload,"turn_id")??"";
             if(kind=="task_started"&&turn.Length>0){cursor.Turn=turn;cursor.State="working";cursor.Completed=false;}
-            else if(kind is "task_complete" or "turn_aborted" && (cursor.Turn.Length==0||turn==cursor.Turn)) {cursor.State="idle";cursor.Turn=turn;cursor.Completed=kind=="task_complete"&&turn.Length>0;}
+            else if(kind is "task_complete" or "turn_aborted" && (cursor.Turn.Length==0||turn==cursor.Turn)) {
+                cursor.State="idle";cursor.Turn=turn;cursor.Completed=kind=="task_complete"&&turn.Length>0;
+                // Completion is not necessarily a readable reply. Older logs
+                // without this field retain their previous notification behavior.
+                cursor.EmptyReply=payload.TryGetProperty("last_agent_message",out var last)&&
+                    (last.ValueKind==JsonValueKind.Null||last.ValueKind==JsonValueKind.String&&string.IsNullOrWhiteSpace(last.GetString()));
+            }
         }catch(JsonException) { }
     }
 

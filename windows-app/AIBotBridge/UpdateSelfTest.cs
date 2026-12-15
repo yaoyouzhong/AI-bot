@@ -77,12 +77,38 @@ internal static class UpdateSelfTest
             "Internal bridge bypassed the installer checksum requirement");
         var downloaded = await service.DownloadAsync(release, internalVersion, null, default);
         downloaded.VerifyUnchanged();
+#if AIBOT_USER_TRAY_TRIAL
+        int opens=0;
+        Check(DesktopUpdate.OpenInteractive(downloaded,start=>{
+            opens++;
+            Check(start.FileName==downloaded.File&&start.UseShellExecute&&string.IsNullOrEmpty(start.Verb)&&
+                string.IsNullOrEmpty(start.Arguments)&&start.ArgumentList.Count==0,"Unexpected silent or privileged relay");
+            try {using var changed=File.OpenWrite(downloaded.File);return false;}
+            catch(IOException){return true;}
+        }),"Installer handoff must lock the verified bytes");
+        Check(!DesktopUpdate.OpenInteractive(downloaded,_=>{opens++;throw new System.ComponentModel.Win32Exception(1223);}),
+            "Cancellation must leave the current tray running");
+        foreach(var invalid in new[]{downloaded with{Release=release with{Component="esp8266"}},
+            downloaded with{Sha256=new string('a',64)},downloaded with{File=downloaded.File+".old"},
+            downloaded with{Release=release with{Checksums=null}}})
+        {
+            try {DesktopUpdate.OpenInteractive(invalid,_=>{opens++;return true;});throw new Exception("Bad update accepted");}
+            catch(InvalidDataException){}
+        }
+        Check(opens==2,"Invalid package launched a process");
+#endif
         Check(ranges == 4 && checksumRequests==1, "Initial installer transfer or checksum verification failed");
         using var reopened = new UpdateService(new Handler { Reply=handler.Reply });
         await reopened.CheckAsync(default);
         var cached=await reopened.DownloadAsync(reopened.Available["bridge"],internalVersion,null,default);
         Check(cached.File==downloaded.File && ranges==4 && checksumRequests==1, "Restart did not prefer the verified cached installer");
         using(var changed=File.OpenWrite(cached.File)){changed.WriteByte(0);}
+#if AIBOT_USER_TRAY_TRIAL
+        try {DesktopUpdate.OpenInteractive(cached,_=>{opens++;return true;});throw new Exception("Changed package accepted");}
+        catch(InvalidDataException){}
+        Check(opens==2,"Corrupt installer opened");
+        Console.WriteLine("USER_TRAY_UPDATE_HANDOFF_OK synthetic launch, lock, cancellation and 5 rejected packages");
+#endif
         var repaired=await reopened.DownloadAsync(reopened.Available["bridge"],internalVersion,null,default);
         repaired.VerifyUnchanged();
         Check(ranges==8 && checksumRequests==2, "Damaged installer was not downloaded and verified again");

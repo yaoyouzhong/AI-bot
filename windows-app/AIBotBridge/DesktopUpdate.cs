@@ -30,6 +30,40 @@ internal static class DesktopUpdate
         }
     }
 
+#if AIBOT_USER_TRAY_TRIAL
+    // User-clicked foreground installer. Do not stop the existing tray or
+    // invoke the machine-only update relay before Windows accepts the request.
+    internal static bool OpenInteractive(PreparedUpdate package,Func<ProcessStartInfo,bool> open)
+    {
+        var release=package.Release;
+        var asset=release.Package;
+        var expected="AI-bot-bridge-v"+release.Version+"-windows-x64-setup.exe";
+        if(BridgeElevation.IsAdministrator||release.Component!="bridge"||asset is null||
+           release.Checksums is null||!Version.TryParse(release.Version,out var parsed)||parsed!=release.Number||
+           asset.Name!=expected||Path.GetFileName(package.File)!=expected||
+           !Path.IsPathFullyQualified(package.File)||package.Sha256.Length!=64||
+           (asset.Sha256 is not null&&!asset.Sha256.Equals(package.Sha256,StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("bridge_update_identity_invalid");
+        var root=Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AI-bot","updates","package-downloads");
+        var file=new FileInfo(package.File);
+        var parent=file.Directory!;
+        if(!root.Equals(parent.Parent?.FullName,StringComparison.OrdinalIgnoreCase)||
+           parent.Name.Length!=64||!parent.Name.All(Uri.IsHexDigit)||
+           (file.Attributes&FileAttributes.ReparsePoint)!=0)
+            throw new InvalidDataException("bridge_update_path_invalid");
+        for(DirectoryInfo? d=parent;d is not null;d=d.Parent)
+            if((d.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("bridge_update_path_invalid");
+        using var held=new FileStream(file.FullName,FileMode.Open,FileAccess.Read,FileShare.Read);
+        if(held.Length!=asset.Size||!Convert.ToHexString(SHA256.HashData(held)).Equals(package.Sha256,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("bridge_update_content_changed");
+        try
+        {
+            return open(new ProcessStartInfo(file.FullName){UseShellExecute=true,WorkingDirectory=BridgeInstallation.Root});
+        }
+        catch(System.ComponentModel.Win32Exception ex) when(ex.NativeErrorCode==1223){return false;}
+    }
+#endif
+
     internal static void StartAfterExit(PreparedUpdate package,string executable)
     {
         // Only the verified setup runs elevated, from an administrator-owned copy.

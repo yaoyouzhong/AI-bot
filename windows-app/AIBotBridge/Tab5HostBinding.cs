@@ -61,12 +61,12 @@ internal sealed partial class Tab5Service
         string address=_host??"",endpoint=address+":"+_port;
         if(_usbHostClaimed&&_usbHostEndpoint==endpoint)return;
         if((_usbHostClaimed||!Tab5Protocol.ValidNonce(_usbHostNonce))&&
-           (await ReadIdentityAsync(port,token,ReadHostBinding)!=pair.DeviceId||!_usbHostBinding))
+           (await ReadIdentityAsync(port,token,ReadHostBinding).ConfigureAwait(false)!=pair.DeviceId||!_usbHostBinding))
             throw new IOException("USB 设备身份不匹配");
         string nonce=_usbHostNonce;
         long started=Environment.TickCount64;
         Send(port,Tab5HostBinding.Claim(pair,nonce,address,_port,Tab5HostBinding.Name(Environment.MachineName)));
-        using var reply=await ReadReplyAsync(port,"tab5_host_claimed",token);
+        using var reply=await ReadReplyAsync(port,"tab5_host_claimed",token).ConfigureAwait(false);
         try{Tab5HostBinding.Confirm(pair,nonce,reply.RootElement);}
         catch(IOException){if(!reply.RootElement.TryGetProperty("error",out var error)||error.ValueKind!=JsonValueKind.String||error.GetString()!="device_busy")_usbAuthenticationRejected=true;throw;}
         _usbHostClaimed=true;_usbHostEndpoint=endpoint;_usbHostClaimAt=started;_usbAuthenticationRejected=false;

@@ -21,10 +21,19 @@ enum MacHostUnlockValidation {
             progress("untrusted-fixture-stage"); progress("sending"); return backendResult
         },probe:{ cancel,progress in guard !cancel() else { return }; probeCount += 1; progress("public-character-probe") },schedule:{queued.append($0)})
         try check("new feature disabled",!feature.configured(pair))
+        try check("local preset requires confirmed pairing", !feature.localSettingsPreference(for:nil) &&
+            !feature.localSettingsPreference(for:MacTab5Pairing(deviceId:pair.deviceId,usbPath:"/dev/cu.fixture",key:Data(repeating:7,count:32),confirmed:false)))
+        try check("fresh local preference only",feature.localSettingsPreference(for:pair) &&
+            !feature.localEnabled && !feature.enabled && !feature.configured(pair,transport:"USB") &&
+            defaults.object(forKey:MacHostUnlock.localEnabledKey) == nil)
+        do { try feature.setPermissions(wifi:false,local:true,pair:pair); throw MacTab5Error.invalidPacket }
+        catch is MacTab5LocalError { count += 1 }
+        try check("unverified save grants nothing", !feature.enabled && !feature.localEnabled && saved == nil)
         do { try feature.setEnabled(true,pair:pair); throw MacTab5Error.invalidPacket } catch is MacTab5LocalError { count += 1 }
         try feature.saveVerified(Data("Fixture9!".utf8),pair:pair)
         try check("saving alone does not enable",saved != nil && !feature.configured(pair))
         try feature.setEnabled(true,pair:pair)
+        try check("legacy Wi-Fi does not grant local transport", !feature.localSettingsPreference(for:pair))
         try check("explicit enable and matching pairing required",feature.configured(pair) && !feature.configured(other))
         var reads = 0
         let reloaded = MacHostUnlock(defaults:defaults,read:{reads += 1; return saved},write:{_ in},remove:{},locked:{true},execute:{_,_,_,_ in false},schedule:{_ in})
@@ -190,6 +199,7 @@ enum MacHostUnlockValidation {
         try check("accepted Wi-Fi terminal lease behavior unchanged",request("poll",id:delayedWiFiID,offer:delayedWiFiOffer,next:0).body["error"] as? String == "unlock_offer_changed")
         backendAdvance = 0
         feature.cancel(); try feature.delete()
+        try check("deletion preserves local opt out", !feature.localSettingsPreference(for:pair) && !feature.localEnabled && !feature.enabled)
         try check("delete removes secret and disables every transport",saved == nil && !feature.enabled && !feature.localEnabled)
         let before = reads; reloaded.load()
         try check("disabled startup does not read Keychain",reads == before)

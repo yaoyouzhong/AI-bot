@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
@@ -266,21 +265,7 @@ internal static class TightVncMachine
         if(!Native.StartService(service,0,IntPtr.Zero)&&Marshal.GetLastWin32Error()!=1056)throw new Win32Exception();
         for(int i=0;i<40;i++){if(ReadService()?.State==4)return;Thread.Sleep(250);}throw new IOException("组件服务未能启动。");
     }
-    internal static bool VerifyPublisher(string path) {
-        IntPtr file=IntPtr.Zero,filename=IntPtr.Zero;
-        try {
-            filename=Marshal.StringToCoTaskMemUni(path);file=Marshal.AllocCoTaskMem(Marshal.SizeOf<TrustFile>());
-            Marshal.StructureToPtr(new TrustFile{Size=(uint)Marshal.SizeOf<TrustFile>(),Path=filename},file,false);
-            var data=new TrustData{Size=(uint)Marshal.SizeOf<TrustData>(),Ui=2,Revocation=0,Choice=1,File=file,ProviderFlags=0x1000};
-            var action=new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
-            if(Native.WinVerifyTrust(new IntPtr(-1),ref action,ref data)!=0)return false;
-            using var cert=new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
-            return cert.GetNameInfo(X509NameType.SimpleName,false)=="OOO GlavSoft";
-        }catch(Exception ex) when(ex is CryptographicException or IOException){return false;}
-        finally{if(file!=IntPtr.Zero)Marshal.FreeCoTaskMem(file);if(filename!=IntPtr.Zero)Marshal.FreeCoTaskMem(filename);}
-    }
-    [StructLayout(LayoutKind.Sequential)]private struct TrustFile{internal uint Size;internal IntPtr Path,Handle,Subject;}
-    [StructLayout(LayoutKind.Sequential)]private struct TrustData{internal uint Size;internal IntPtr Policy,Sip;internal uint Ui,Revocation,Choice;internal IntPtr File;internal uint StateAction;internal IntPtr State,Url;internal uint ProviderFlags,UiContext;internal IntPtr Signature;}
+    internal static bool VerifyPublisher(string path)=>WindowsPublisher.VerifyPublisher(path,"OOO GlavSoft");
     [StructLayout(LayoutKind.Sequential)]private struct ServiceConfig{internal uint Type,StartType,Error;internal IntPtr Command,Group;internal uint Tag;internal IntPtr Dependencies,Account,Display;}
     [StructLayout(LayoutKind.Sequential)]private struct ServiceStatus{internal uint Type,State,Controls,Exit,SpecificExit,Checkpoint,Wait,Pid,Flags;}
     private sealed class ServiceHandle():SafeHandleZeroOrMinusOneIsInvalid(true){protected override bool ReleaseHandle()=>Native.CloseServiceHandle(handle);}
@@ -295,6 +280,5 @@ internal static class TightVncMachine
         [DllImport("msi.dll",CharSet=CharSet.Unicode)]internal static extern uint MsiConfigureProductEx(string product,int level,int state,string properties);
         [DllImport("msi.dll",CharSet=CharSet.Unicode)]internal static extern int MsiQueryProductState(string product);
         [DllImport("msi.dll")]internal static extern uint MsiSetInternalUI(uint level,IntPtr owner);
-        [DllImport("wintrust.dll",ExactSpelling=true)]internal static extern int WinVerifyTrust(IntPtr window,ref Guid action,ref TrustData data);
     }
 }

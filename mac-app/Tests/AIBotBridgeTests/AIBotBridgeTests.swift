@@ -203,7 +203,8 @@ final class AIBotBridgeTests: XCTestCase {
         XCTAssertEqual(root["version"] as? Int, 1)
         XCTAssertEqual(root["type"] as? String, "status")
         XCTAssertNotNil(root["data"] as? [String: Any])
-        XCTAssertLessThanOrEqual(frame.count, 6_144)
+        XCTAssertEqual(frame.last, 10)
+        XCTAssertLessThanOrEqual(frame.dropLast().count, 6_144)
     }
 
     func testAutomaticScreenSaverEntryAndRestore() {

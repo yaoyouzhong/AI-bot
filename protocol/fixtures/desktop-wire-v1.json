@@ -1,0 +1,10 @@
+{
+  "prefix": "@AIBOT ",
+  "sample": "中文🙂",
+  "statusLines": [
+    { "bytes": 6143, "accepted": true },
+    { "bytes": 6144, "accepted": true },
+    { "bytes": 6145, "accepted": false }
+  ],
+  "rpc": { "mailbox": 65535, "request": 65439, "bulk": 49152 }
+}
