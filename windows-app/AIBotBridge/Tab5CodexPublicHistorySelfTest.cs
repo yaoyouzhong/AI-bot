@@ -52,12 +52,32 @@ internal static class Tab5CodexPublicHistorySelfTest
                 _=>throw new Exception("Unexpected App Server operation")
             });
         }
+        foreach(string flag in new[]{"waitingOnApproval","waitingOnUserInput"}) {
+            Task<JsonElement> WaitingCall(string method,object args,CancellationToken token)=>method=="thread/read"?
+                Task.FromResult(Json(new{result=new{thread=new{id="task",status=new{type="active",activeFlags=new[]{flag}}}}})):
+                PageCall(method,args,token);
+            var blocked=await Tab5CodexPublicHistory.ReadPageAsync("task","",0,WaitingCall,CancellationToken.None);
+            if(!blocked.Waiting||blocked.CanSend)throw new Exception("App Server pending interaction must withhold control");
+        }
         var current=await Tab5CodexPublicHistory.ReadPageAsync("task","",0,PageCall,CancellationToken.None);
         var older=await Tab5CodexPublicHistory.ReadPageAsync("task",latest,-1,PageCall,CancellationToken.None);
         if(current.TurnId!=latest||current.Status!="stored"||current.Runtime!="notLoaded"||current.PreviousTurnId!=previous||
            !Tab5CodexActivity.FromDesktop(current,-1).Text.Contains("公开进度")||
            older.TurnId!=previous||older.Status!="completed"||!older.IsHistory||older.NextTurnId!=latest)
             throw new Exception("App Server reply navigation and runtime isolation");
+        async Task<JsonElement> Blank(string method,object args,CancellationToken token){
+            if(method!="thread/items/list")return await PageCall(method,args,token);
+            return Json(new{result=new{data=new[]{new{turnId=Json(args).GetProperty("turnId").GetString(),
+                item=new{type="agentMessage",phase="final_answer",text=""}}}}});
+        }
+        var empty=await Tab5CodexPublicHistory.ReadPageAsync("task",previous,0,Blank,CancellationToken.None);
+        var view=Tab5CodexActivity.FromDesktop(empty,0);
+        if(empty.TurnId!=previous||!empty.HasNext||empty.NextTurnId!=latest||view.HasText||view.PageCount!=1)
+            throw new Exception("Empty answer broke exact page navigation");
+        try{
+            await Tab5CodexPublicHistory.ReadPageAsync("task",latest,0,Blank,CancellationToken.None);
+            throw new Exception("Unfinished turn returned an empty final");
+        }catch(IOException){}
         var lines=new Tab5BoundedLines(new StringReader("one\r\ntwo\nthree"),10);
         if(await lines.ReadAsync()!="one"||await lines.ReadAsync()!="two"||await lines.ReadAsync()!="three"||await lines.ReadAsync() is not null)throw new Exception("Buffered line framing");
         foreach(string value in new[]{new string('x',11),"中文中文"}) {

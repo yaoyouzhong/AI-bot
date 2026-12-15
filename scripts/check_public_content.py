@@ -189,6 +189,7 @@ DOC_ASSET_HASHES = json.loads((ROOT / "licenses/materials.json").read_text(encod
 
 
 REVIEWED_PRODUCT_MEDIA = frozenset({
+    "mac-app/Sources/AIBotBridge/Resources/GeminiMirrorLogo.png",
     "docs/assets/hardware/esp8266-product-composite.png",
     "docs/assets/hardware/tab5-product-composite.png",
     "docs/assets/hardware/tab5-side-official.png",
@@ -420,6 +421,10 @@ def main():
         assert ("unreviewed-binary-or-artwork", 0) in findings(
             starlight.replace("StarlightPet.png", "StarlightPet-unreviewed.png"), starlight_bytes)
         assert list(findings("docs/assets/product-intro/AI-bot-product-intro.mp4", b"changed video"))
+        mark = "mac-app/Sources/AIBotBridge/Resources/GeminiMirrorLogo.png"
+        mark_bytes = (ROOT / mark).read_bytes()
+        assert ("unreviewed-binary-or-artwork", 0) in findings(mark, mark_bytes + b"x")
+        assert ("unreviewed-binary-or-artwork", 0) in findings(mark.replace("Logo", "Other"), mark_bytes)
         for media in REVIEWED_PRODUCT_MEDIA:
             assert not list(findings(media, (ROOT / media).read_bytes()))
         assert list(findings("docs/development/tab5-279-source/source/unknown.png", b"image"))

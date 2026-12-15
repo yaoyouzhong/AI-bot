@@ -30,7 +30,8 @@ internal sealed partial class ClaudeNativeCode:IClaudeNativeSession
     private static string Start(Process process)=>process.StartTime.ToUniversalTime().ToFileTimeUtc().ToString(CultureInfo.InvariantCulture);
     internal int ChildPid=>_pid;
     internal Guid SessionId=>_session;
-    internal static int Parent(Process process){Require(NtQueryInformationProcess(process.Handle,0,out var info,Marshal.SizeOf<BasicInfo>(),out _)==0,"native_host_unconfirmed");return checked((int)info.Parent);}
+    internal static int Parent(Process process)=>Parent(process.Handle);
+    internal static int Parent(nint processHandle){Require(NtQueryInformationProcess(processHandle,0,out var info,Marshal.SizeOf<BasicInfo>(),out _)==0,"native_host_unconfirmed");return checked((int)info.Parent);}
     internal static int CodeRoot(Process native){
         int current=Parent(native),last=0;
         DateTime childStarted=native.StartTime.ToUniversalTime();

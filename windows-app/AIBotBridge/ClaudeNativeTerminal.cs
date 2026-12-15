@@ -91,9 +91,10 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
         if(process.IsInvalid)return false;
         var path=new StringBuilder(32768);int length=path.Capacity;
         return QueryFullProcessImageName(process,0,path,ref length)&&
-            string.Equals(path.ToString(),expectedImage,StringComparison.OrdinalIgnoreCase)&&
             GetProcessTimes(process,out long created,out long exited,out _,out _) && exited==0&&
             created.ToString(CultureInfo.InvariantCulture)==expectedStart&&
+            (string.Equals(path.ToString(),expectedImage,StringComparison.OrdinalIgnoreCase)||
+             ClaudeUpdatedImage.Matches(path.ToString(),expectedImage,pid,created))&&
             GetExitCodeProcess(process,out uint exitCode)&&exitCode==259;
     }
     [DllImport("kernel32.dll",SetLastError=true)]
@@ -107,6 +108,22 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
     [DllImport("kernel32.dll",SetLastError=true)]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetExitCodeProcess(SafeProcessHandle process,out uint exitCode);
+    internal ClaudeSendReview.Shell? RequiredShell {get;init;}
+    internal ClaudeNativeTerminal BoundTo(ClaudeSendReview.Shell shell)=>new(Session,Pid,_start,_record){RequiredShell=shell};
+    internal static ClaudeSendReview.Shell ShellFor(int pid) {
+        using var child=OpenProcess(0x1000,false,pid);
+        if(child.IsInvalid||!GetProcessTimes(child,out long started,out _,out _,out _))
+            throw new IOException("review_terminal_unavailable");
+        int parent=ClaudeNativeCode.Parent(child.DangerousGetHandle());
+        using var shell=OpenProcess(0x1000,false,parent);
+        var path=new StringBuilder(32768);int size=path.Capacity;
+        if(parent<=0||shell.IsInvalid||!QueryFullProcessImageName(shell,0,path,ref size)||
+           !ClaudeConsoleOwners.TrustedShell(path.ToString())||
+           !GetProcessTimes(shell,out long created,out long exited,out _,out _)||created<=0||created>started||exited!=0||
+           !GetExitCodeProcess(child,out uint code)||code!=259)
+            throw new IOException("review_shell_unavailable");
+        return new(parent,created);
+    }
     public string Scope(){_=State;return ClaudeNativeContent.Hash(System.Text.Encoding.UTF8.GetBytes(Session+":"+Pid+":"+_start+":console"));}
     public bool CanImages=>true;
     public bool UsesFileImageReferences=>true;
@@ -142,6 +159,10 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
         }
         return probe.Check(()=>Call("exclusive"),refresh,prioritized,interactive,()=>Environment.TickCount64);
     }
+    // Discovery may advertise the review path. It never grants direct input or
+    // claims that an uninspected administrator console has a blank composer.
+    internal bool CanRequestReview=>ClaudeSendReview.CanOffer(this);
+    internal bool ReviewWithoutTranscript()=>CanRequestReview&&!HasTranscript();
     public bool CanAddressInput=>ProbeInput(refresh:true,prioritized:true,interactive:true).Available;
     // A device may switch back to a cached draft without another RPC, so
     // readiness for other terminals still gets a slower background refresh.
@@ -163,7 +184,7 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
             try{
                 // Keep brand-new terminals discoverable without relaunching a
                 // worker on every catalog pass or reading the same console twice.
-                if(terminal.State=="idle"&&!terminal.HasTranscript()&&terminal.ProbeInput(refresh:true,prioritized:false,interactive:false).Blank){
+                if(terminal.State=="idle"&&!terminal.HasTranscript()&&(terminal.CanRequestReview||terminal.ProbeInput(refresh:true,prioritized:false,interactive:false).Blank)){
                     using var data=JsonDocument.Parse(File.ReadAllBytes(terminal._record));
                     row=new(id,DateTime.FromFileTimeUtc(long.Parse(terminal._start,CultureInfo.InvariantCulture)),ClaudeHistory.Text(data.RootElement,"name")??"Claude Code",ClaudeHistory.Text(data.RootElement,"cwd"));
                 }
@@ -183,19 +204,62 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
                 WrappedText.Replace('\n',' ')==expected;
         }
     }
-    internal sealed record Ticket(Guid Session,string Scope,string Action,string Text,string? Path,string? Digest,View? Expected,long WriteDeadline,Guid? ParentUser=null);
+    // Inspect the existing process only. No review grant, input, elevation,
+    // session creation or transcript access. Return closed categories only.
+    internal static string InspectReviewedPrompt(int pid){
+        try{
+            var matches=Candidates().Where(t=>t.Pid==pid).ToArray();
+            if(matches.Length!=1||Find(matches[0].Session)?.Pid!=pid)return "target";
+            var terminal=matches[0];
+            if(WindowsSessionLock.Read()!=false||!Tab5DesktopActivation.IsInteractive())return "desktop";
+            if(terminal.State!="idle")return "busy";
+            var shell=ShellFor(pid);
+            if(!BindingLevelMatches(BridgeElevation.IsAdministrator,ClaudeNativeConsole.Integrity((uint)Environment.ProcessId),
+                ClaudeNativeConsole.Integrity((uint)pid),ClaudeNativeConsole.Integrity((uint)shell.Pid)))return "integrity";
+            var bound=terminal.BoundTo(shell);
+            using var keys=bound.CaptureBindings(true,inspectOnly:true);
+            if(!keys.Allowed||keys.Stamp==null)return "bindings";
+            using var worker=new ConsoleWorker(keys.Stamp);
+            var first=bound.Call("exclusive",worker:worker);
+            if(!first.Empty||first.SuggestionCandidate||first.Images!=0)return "occupied";
+            using var current=bound.CaptureBindings(true,inspectOnly:true);
+            return current.Matches(keys.Stamp)&&bound.Call("exclusive",worker:worker)==first&&
+                bound.State=="idle"?"ready":"changed";
+        }catch(ConsoleFailure e){return e.Message;}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or JsonException or ArgumentException or FormatException or OverflowException){return "unavailable";}
+    }
+    internal static bool BindingLevelMatches(bool administrator,int self,int target,int shell)=>
+        self==(administrator?0x3000:0x2000)&&target==self&&shell==self;
+
+    internal ClaudePromptBindings CaptureBindings(bool plainSend,bool inspectOnly=false){
+        string home=Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile),".claude");
+        // Both the caller and console worker must verify the identical
+        // shell generation at their own level. No cross-level shortcut.
+        bool review=plainSend && RequiredShell is {} shell && ShellFor(Pid)==shell &&
+            BindingLevelMatches(BridgeElevation.IsAdministrator,ClaudeNativeConsole.Integrity((uint)Environment.ProcessId),
+                ClaudeNativeConsole.Integrity((uint)Pid),ClaudeNativeConsole.Integrity((uint)shell.Pid));
+#if !AIBOT_REVIEWED_PROMPT_TRIAL
+        // Production may inspect but must not write through the exception
+        // until the actual renderer and one receipt have been verified.
+        review &= inspectOnly;
+#endif
+        return ClaudePromptBindings.Capture(home,review,long.Parse(_start,CultureInfo.InvariantCulture),onlyChatCommand:true);
+    }
+    internal sealed record Ticket(Guid Session,string Scope,string Action,string Text,string? Path,string? Digest,View? Expected,long WriteDeadline,Guid? ParentUser=null,ClaudeSendReview.Shell? RequiredShell=null,string? BindingStamp=null);
     internal sealed class ConsoleFailure(string stage):IOException(stage) { }
     private View Call(string action,string text="",string? path=null,string? digest=null,View? expected=null,Guid? parentUser=null,ConsoleWorker? worker=null) {
         bool wrapped=action is "foreground-send" or "foreground-verify"&&expected?.HasHiddenSpace(text)==true;
-        var ticket=new Ticket(Session,Scope(),action,text,path,digest,expected,Environment.TickCount64+(wrapped?30000:10000),parentUser);
+        var ticket=new Ticket(Session,Scope(),action,text,path,digest,expected,Environment.TickCount64+(wrapped?30000:10000),parentUser,RequiredShell);
         if(ClaudeNativeConsole.Integrity((uint)Pid)>ClaudeNativeConsole.Integrity((uint)Environment.ProcessId))
             throw new ConsoleFailure("native_console_elevation_required_unconfirmed");
         if(worker is not null)return worker.Call(ticket);
         using var once=new ConsoleWorker();return once.Call(ticket);
     }
-    private sealed class ConsoleWorker:IDisposable {
+    private sealed class ConsoleWorker(string? stamp=null):IDisposable {
         private Process? _process;private bool _failed,_clipboard;
         internal View Call(Ticket ticket){
+            ticket=ticket with {BindingStamp=stamp};
             if(_failed)throw new IOException("native_console_unconfirmed");
             if(_process is null){
                 string executable=Environment.ProcessPath??throw new IOException("native_helper_unavailable");
@@ -242,8 +306,21 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
         bool stop=request.Operation=="interrupt"&&CanInterrupt;
         if(request.Operation!="send"&&!append&&!stop)return new(false,false,null,"native_operation_unavailable");
         if((append||stop)&&(request.ParentUser is not {} parent||!RunningTurn(parent)))return new(false,false,null,"turn_changed");
-        string home=Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile),".claude");
-        if(File.Exists(Path.Combine(home,"keybindings.json")))return new(false,false,null,"native_custom_keybindings");
+        bool plain=ClaudeSendReview.Plain(request.Operation,request.Text,request.Images.Length);
+        using var bindings=CaptureBindings(plain&&request.ParentUser==null);
+#if AIBOT_REVIEWED_PROMPT_TRIAL
+        // A previous turn is history for a new send, never an append target.
+        // Re-enter preflight only before any staging or dispatch. BoundTo
+        // makes this branch unreachable on the second check.
+        if(!bindings.Allowed&&plain&&RequiredShell==null&&request.Id is {} rid&&rid!=Guid.Empty&&
+           !BridgeElevation.IsAdministrator&&State=="idle"&&WindowsSessionLock.Read()==false&&
+           Tab5DesktopActivation.IsInteractive()&&ClaudeNativeConsole.Integrity((uint)Pid)==0x2000){
+            var shell=ShellFor(Pid);
+            if(ClaudeNativeConsole.Integrity((uint)shell.Pid)==0x2000)
+                return await BoundTo(shell).ExecuteAsync(request with {ParentUser=null},history,dispatch,authorized,token);
+        }
+#endif
+        if(!bindings.Allowed)return new(false,false,null,"native_custom_keybindings");
         if(stop)return await InterruptAsync(request,history,dispatch,authorized,token);
         if(request.Text.Any(char.IsControl)||request.Text.TrimStart().StartsWith('/')||request.Text.TrimStart().StartsWith('!')||
             request.Text.Length>2000||string.IsNullOrWhiteSpace(request.Text)&&request.Images.Length==0||
@@ -255,9 +332,9 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
             literal=string.Join(" ",request.Images.Select(ClaudeBackgroundApi.Reference))+(literal.Length>0?" "+literal:"");
         }
         if(literal.Length>8192)return new(false,false,null,"native_input_unsupported");
-        using var worker=new ConsoleWorker();
+        using var worker=new ConsoleWorker(bindings.Stamp);
         ClaudeNativeSend.View Read(){
-            var view=Call("exclusive",worker:worker);
+            var view=Call("exclusive",text:bindings.Stamp==null?"":literal,worker:worker);
             bool blank=view.Images==0&&(view.Empty||view.SuggestionCandidate);
             bool exact=view.Images==0&&!view.SuggestionCandidate&&(view.Text==literal||view.HasHiddenSpace(literal));
             bool ready=append?State is "busy" or "working":State=="idle";
@@ -265,12 +342,12 @@ internal sealed class ClaudeNativeTerminal:IClaudeNativeSession
         }
         var calls=new ClaudeNativeSend.Calls(Read,Scope,
             _=>{
-                var view=Call("exclusive",worker:worker);
+                var view=Call("exclusive",text:bindings.Stamp==null?"":literal,worker:worker);
                 if(view.Images!=0||!view.Empty&&!view.SuggestionCandidate||!authorized()||!request.Current())throw new IOException("native_composer_changed");
                 Call("foreground-type",literal,expected:view,parentUser:append?request.ParentUser:null,worker:worker);
             },
             ()=>{
-                var view=Call("exclusive",worker:worker);
+                var view=Call("exclusive",text:bindings.Stamp==null?"":literal,worker:worker);
                 if(!authorized()||!request.Current()||view.SuggestionCandidate||view.Images!=0||view.Text!=literal&&!view.HasHiddenSpace(literal))throw new IOException("native_composer_changed");
                 Call("foreground-send",literal,expected:view,parentUser:append?request.ParentUser:null,worker:worker);
             },

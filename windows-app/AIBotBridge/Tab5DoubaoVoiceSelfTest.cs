@@ -3,7 +3,31 @@ namespace AIBotBridge;
 internal static class Tab5DoubaoVoiceSelfTest
 {
     internal static void Run() {
+        Task.Run(CheckIdleObservation).GetAwaiter().GetResult();
         CheckIdleAfterFocusLoss();
+        // Even if the editor looks focused again, an interrupted binding is not reusable.
+        foreach(bool changed in new[]{true,false}){
+            bool current=true;int writes=0,showsSeen=0,queries=0;
+            var guarded=new Tab5DoubaoVoice(op=>{
+                if(op==Tab5DoubaoVoice.Query){if(++queries==1)current=!changed;return writes;}
+                if(op==Tab5DoubaoVoice.StartCapture){writes++;return 0;}
+                if(op==Tab5DoubaoVoice.ShowCapture){showsSeen++;return 0;}
+                throw new Exception("unexpected control");
+            },()=>true);
+            Check(guarded.Start(()=>current)==!changed&&writes==(changed?0:1)&&showsSeen==writes);
+        }
+        foreach(int observed in new[]{1,-1}){
+            bool intact=true;int controls=0,reply=0;
+            var interrupted=new Tab5DoubaoVoice(op=>{
+                if(op==Tab5DoubaoVoice.Query)return reply;
+                if(op!=Tab5DoubaoVoice.StartCapture)throw new Exception("unowned capture control");
+                controls++;intact=false;reply=observed;return 0;
+            },()=>true); // instantaneous focus returned, but the original interval was lost
+            try{interrupted.Start(()=>intact);throw new Exception("binding loss ignored");}
+            catch(InvalidOperationException){}
+            Check(controls==1&&!interrupted.Stop()&&!interrupted.CanRestoreFocus&&!interrupted.CaptureStopped);
+            reply=0;Check(interrupted.CaptureStopped);
+        }
         CheckOwnedStopAfterFocusLoss();
         Tab5DoubaoMicrophoneSelfTest.RunAsync().GetAwaiter().GetResult();
         static void Check(bool value){if(!value)throw new InvalidOperationException("Doubao control state test failed");}
@@ -79,5 +103,55 @@ internal static class Tab5DoubaoVoiceSelfTest
                 state=0;if(!voice.CaptureStopped)throw new InvalidOperationException("Final idle not observed");
             }
         }
+    }
+    private static async Task CheckIdleObservation(){
+        foreach(string scenario in new[]{"off","idle","late","other","error","throw","cancel","changed","focus","worker","inflight","missed","timeout","success","rejected"}){
+            using var cancel=new CancellationTokenSource();
+            long now=0;bool bound=true,focused=true;
+            List<long> reads=[];List<string> log=[];
+            int starts=0,shows=0;
+            var probe=new Tab5DoubaoVoice.IdleProbe(()=>scenario!="worker");
+            int Call(int op){
+                if(op==Tab5DoubaoVoice.StartCapture){starts++;return scenario=="rejected"?-1:0;}
+                if(op==Tab5DoubaoVoice.ShowCapture){shows++;return 0;}
+                if(op!=Tab5DoubaoVoice.Query)throw new Exception("unexpected stop or other command");
+                if(starts==0)return 0;
+                reads.Add(now);
+                if(scenario=="success")return 1;
+                if(now==0)return 0;
+                if(scenario=="inflight"){bound=false;return 1;}
+                if(scenario=="throw")throw new IOException("synthetic-only");
+                if(scenario=="timeout")throw new TimeoutException();
+                return scenario switch{"late" when now>=150=>1,"other"=>2,"error"=>-1,_=>0};
+            }
+            Task Wait(int ms,CancellationToken token){
+                now+=ms;
+                if(scenario=="cancel")cancel.Cancel();
+                if(scenario=="changed")bound=false;
+                if(scenario=="focus")focused=false;
+                if(scenario=="missed")now+=100;
+                return Task.CompletedTask;
+            }
+            var voice=new Tab5DoubaoVoice(Call,()=>focused);
+            bool started=false;
+            try{started=voice.Start(()=>bound,scenario=="off"?null:probe);}
+            catch(InvalidOperationException e)when(e.Message.StartsWith("豆包未确认开始录音",StringComparison.Ordinal)){}
+            // The real timestamp at Arm is the origin of the synthetic clock.
+            long zero=probe.Origin;
+            await probe.ObserveAsync(cancel.Token,()=>zero+now,Wait,log.Add);
+            await probe.ObserveAsync(cancel.Token,()=>zero+now,Wait,log.Add);
+            string expected=scenario switch{
+                "idle"=>"idle","late"=>"late-active","other"=>"late-other","error" or "throw"=>"query-error",
+                "cancel" or "changed" or "focus" or "inflight"=>"interrupted","worker"=>"skipped",
+                "missed"=>"missed","timeout"=>"timeout",_=>""};
+            long[] expectedReads=scenario switch{
+                "idle"=>[0,50,150,350],"late"=>[0,50,150],"other" or "error" or "throw" or "timeout" or "inflight"=>[0,50],_=>[0]};
+            if(!reads.SequenceEqual(expectedReads)||starts!=1||started!=(scenario=="success")||shows!=(started?1:0)||
+                probe.Pending||!started&&(voice.LastState!=0||voice.Stop()||!voice.CaptureStopped)||
+                log.Count!=(expected==""?0:scenario=="idle"?4:scenario=="late"?3:2)||
+                log.Count>0&&(!log[^1].EndsWith("state="+expected,StringComparison.Ordinal)||log.Any(x=>x.Contains("synthetic-only"))))
+                throw new Exception("Doubao idle probe "+scenario+" failed");
+        }
+        Console.WriteLine("TAB5_DOUBAO_IDLE_PROBE_OK synthetic=15");
     }
 }

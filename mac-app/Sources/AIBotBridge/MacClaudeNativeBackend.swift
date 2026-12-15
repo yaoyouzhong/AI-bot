@@ -80,7 +80,9 @@ final class MacClaudeNativeBackend {
             : state == "idle" ? ["type":"idle"] : ["type":"notLoaded"]
         var control: [String: Any]?
         if let client, historyValue?.limited == false, state == "idle" || running {
-            let observedPermission = observing && !waiting ? (client as? MacClaudeTerminalWindow)?.inputPermission(observing: true) : nil
+            let observedPermission = observing && !waiting
+                ? (client as? MacClaudeTerminalWindow)?.inputPermission(running ? "steer" : "send", images: false, observing: true)
+                : nil
             let canSend = state == "idle" && (observedPermission ?? client.allows("send", images: false))
             let canSteer = exactRunningTurn && !waiting && (observedPermission ?? client.allows("steer", images: false))
             let canInterrupt = exactRunningTurn && !waiting && (observedPermission ?? client.allows("interrupt", images: false))

@@ -30,6 +30,16 @@ internal static class ClaudeHarnessSelfTest
                 "An interactive terminal record must not depend on the reported version");
             Check(!TerminalRecord("2.1.322","background")&&!TerminalRecord("2.1.322",entrypoint:"claude-vscode")&&
                 !TerminalRecord("2.1.322",jobId:"background-job"),"Non-terminal session accepted by the console adapter");
+            const string cli=@"C:\test\bin\claude.exe";
+            const long stamp=1797278211861;
+            long birth=DateTimeOffset.FromUnixTimeMilliseconds(stamp-5000).ToFileTime();
+            bool Rotated(string image)=>ClaudeUpdatedImage.MatchesName(image,cli,1234,birth,stamp+5000);
+            Check(Rotated(cli+".old.1797278211861.1234"),"A running terminal can be renamed by its updater");
+            foreach(string wrong in new[]{".old.1797278211861.1235",".old.1797278211861.01234",".old.1797278211861.1234.exe",
+                     ".old.1797278211861.1234:stream",".old.1797278201861.1234",".old.1797278221861.1234",".old.179727821186X.1234",
+                     ".old.1797278211861.1234\\other",".bak.1797278211861.1234"})
+                Check(!Rotated(cli+wrong),"Mismatched renamed image accepted");
+            Check(!Rotated(@"C:\other\claude.exe.old.1797278211861.1234"),"Changed CLI directory accepted");
             Guid background=Guid.NewGuid();const string job="a0123456";
             JsonElement Background(string? version)=>JsonSerializer.SerializeToElement(new{version,kind="bg",entrypoint="cli",jobId=job,sessionId=background,status="idle"});
             JsonElement Job(Guid id,string shortId)=>JsonSerializer.SerializeToElement(new{backend="daemon",daemonShort=shortId,sessionId=id});

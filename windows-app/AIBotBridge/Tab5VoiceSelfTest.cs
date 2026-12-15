@@ -161,6 +161,13 @@ internal static class Tab5VoiceSelfTest
         Tab5VoiceSettingsSelfTest.Preview(path);
         Console.WriteLine("TAB5_VOICE_SETTINGS_PREVIEW_OK (offscreen child controls, synthetic devices, capture disabled)");
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetLayeredWindowAttributes(nint window,out uint key,out byte alpha,out uint flags);
+    private static void CheckInvisible(Tab5VoiceDraft draft,string stage){
+        Check(draft.Visible&&draft.Opacity==0&&!draft.ShowInTaskbar&&draft.FormBorderStyle==FormBorderStyle.None&&
+            GetLayeredWindowAttributes(draft.Handle,out _,out byte alpha,out uint flags)&&(flags&2)!=0&&alpha==0,
+            "native private editor alpha during "+stage);
+    }
     internal static void RunDraftLayout(string directory) {
         Directory.CreateDirectory(directory);
         foreach(int percent in new[]{100,150,200})foreach(bool narrow in new[]{false,true})foreach(bool failure in new[]{false,true}) {
@@ -177,17 +184,39 @@ internal static class Tab5VoiceSelfTest
             status.Padding=new Padding(0,0,0,(int)(8*scale));
             status.Parent!.Padding=new Padding((int)(8*scale));
             draft.ClientSize=new Size((int)((narrow?240:440)*scale),(int)(190*scale));
-            if(failure)draft.RevealFailure("豆包未找到所选电脑麦克风，请检查麦克风连接后重试；原输入内容已保留。");
+            if(failure)draft.NoteFailure("豆包未找到所选电脑麦克风，请检查麦克风连接后重试；原输入内容已保留。");
             draft.ShowInTaskbar=false;draft.PerformLayout();Application.DoEvents();
             var required=TextRenderer.MeasureText(status.Text,status.Font,new Size(Math.Max(1,status.Width-status.Padding.Horizontal),int.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl|TextFormatFlags.NoPrefix);
             string name=$"voice-draft-{percent}-{(narrow?"narrow":"normal")}-{(failure?"error":"ready")}";
+            CheckInvisible(draft,failure?"failure":"prepare");
+            if(!failure&&!narrow){
+                using(var prompt=new Tab5VoiceClickPrompt(new())){
+                    prompt.Font=status.Font;
+                    prompt.Arrange(new Rectangle(-30000,-30000,2000,1100));
+                    CheckInvisible(draft,"confirmation");
+                    Check(!prompt.ShowInTaskbar&&prompt.FormBorderStyle==FormBorderStyle.None&&prompt.Controls.Count==0&&
+                        !prompt.Visible&&prompt.Height>=40&&prompt.Region is not null&&!prompt.Region.IsVisible(0,0)&&
+                        prompt.Region.IsVisible(prompt.Width/2,prompt.Height/2),"standalone prompt without controls or editor");
+                    using var src=new Bitmap(prompt.Width,prompt.Height);
+                    prompt.DrawToBitmap(src,prompt.ClientRectangle);
+                    using var preview=new Bitmap(prompt.Width,prompt.Height);
+                    using(var g=Graphics.FromImage(preview)){g.Clip=prompt.Region!;g.DrawImageUnscaled(src,0,0);}
+                    preview.Save(Path.Combine(directory,$"voice-click-{percent}.png"),System.Drawing.Imaging.ImageFormat.Png);
+                }
+                text.Text="合成文字";Application.DoEvents();
+                CheckInvisible(draft,"synthetic transcription");
+                Check(((ITab5VoiceEditor)draft).Text=="合成文字","text is still available to TAB5");
+                text.Clear();
+            }
+            // DrawToBitmap ignores layered-window opacity. Keep this as an internal layout fixture.
             using var bitmap=new Bitmap(draft.Width,draft.Height);
             draft.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(directory,name+".png"));
             File.WriteAllText(Path.Combine(directory,name+".json"),JsonSerializer.Serialize(new{client=draft.ClientSize,status=status.Bounds,transcript=text.Bounds,required=required.Height+status.Padding.Vertical,scale}));
             Check(status.Height+2>=required.Height+status.Padding.Vertical,"voice status wraps at the actual available width");
             Check(status.Right<=status.Parent!.ClientSize.Width-status.Parent.Padding.Right&&status.Left>=status.Parent.Padding.Left,"voice status stays within the viewport");
             Check(text.Top>=status.Bottom&&text.Height>=28*scale,"wrapped status retains a separate usable transcript area");
-            draft.Hide();
+            draft.CompleteReview();Application.DoEvents();
+            Check(!draft.Visible&&!draft.ShowInTaskbar,"no residual window on completion or failure");
         }
         Console.WriteLine("TAB5_VOICE_DRAFT_LAYOUT_OK native WinForms; 12 normal/narrow/status/error scale-equivalent renders; not a new physical monitor-DPI claim");
     }
@@ -195,8 +224,10 @@ internal static class Tab5VoiceSelfTest
         using(var draft=new Tab5VoiceDraft(()=>"",_=>false)) {
             draft.InitializeDraft();draft.Prepare();Application.DoEvents();
             Check(draft.Visible&&draft.Opacity==0&&!draft.ShowInTaskbar,"normal voice editor is transparent and absent from taskbar");
-            draft.RevealFailure("test failure");Application.DoEvents();
-            Check(draft.Opacity==1&&draft.ShowInTaskbar,"failure reveals a recoverable editor");
+            draft.NoteFailure("test failure");Application.DoEvents();
+            Check(draft.Opacity==0&&!draft.ShowInTaskbar&&draft.FormBorderStyle==FormBorderStyle.None,"failure keeps the editor private");
+            draft.CompleteReview();Application.DoEvents();
+            Check(!draft.Visible,"failure dismisses the editor");
             draft.Prepare();Application.DoEvents();
             Check(draft.Opacity==0&&!draft.ShowInTaskbar,"retry returns to transparent editor");
             draft.Hide();

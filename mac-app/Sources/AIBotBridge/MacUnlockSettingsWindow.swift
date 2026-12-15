@@ -19,7 +19,7 @@ final class MacUnlockSettingsWindow:NSWindowController,NSWindowDelegate {
         window?.delegate = self
         let page = MacBridgeSettingsPage(); page.heading(UiText.text("unlock.title"),subtitle:UiText.text("unlock.mac_note"))
         enabled.state = (initialPermissions?.0 ?? service.unlock.enabled) ? .on:.off; page.add(enabled)
-        localEnabled.state = (initialPermissions?.1 ?? service.unlock.localEnabled) ? .on:.off; page.add(localEnabled)
+        localEnabled.state = (initialPermissions?.1 ?? service.unlock.localSettingsPreference(for: service.currentPairing)) ? .on:.off; page.add(localEnabled)
         page.section(UiText.text("unlock.mac_password"))
         password.identifier = .init("unlock-new-password");repeated.identifier = .init("unlock-repeat-password");page.field(UiText.text("unlock.new_password"),password); page.field(UiText.text("unlock.repeat"),repeated)
         page.add(MacBridgeSettingsStyle.note(UiText.text("unlock.mac_credential_note")))

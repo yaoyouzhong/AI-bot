@@ -40,10 +40,10 @@ internal sealed class Tab5PinForm : Form
         void Hide(){pin.HideValue();repeat.HideValue();}
         void Clear(){pin.ClearValue();repeat.ClearValue();}
         bool refreshing=false;
-        void RefreshState(bool reloadMethod=true){var pair=pairing();bool has=store.Has(pair),enabled=store.Enabled(pair);refreshing=true;try{toggle.Checked=enabled;}finally{refreshing=false;}
+        void RefreshState(bool reloadMethod=true){var pair=pairing();bool has=store.Has(pair),enabled=store.SwitchPreference(pair);refreshing=true;try{toggle.Checked=enabled;}finally{refreshing=false;}
             bool configured=has&&store.Method(pair)!=LoginMethodKind.Manual;
             UiText.SetText(status,pair is null?"unlock.pair_first":!enabled?"unlock.off":!configured?"unlock.configure":readiness.Ready?"unlock.ready":!readiness.MethodReady?"unlock.method_pending":"unlock.wifi_pending");status.ForeColor=enabled&&configured&&readiness.Ready?SettingsWindow.Accent:SettingsWindow.Muted;
-            toggle.Enabled=save.Enabled=method.Enabled=pair is not null;UiText.SetText(save,has?"unlock.save_changes":"common.save");remove.Enabled=store.Exists;
+            toggle.Enabled=save.Enabled=method.Enabled=pair is not null;UiText.SetText(save,has?"unlock.save_changes":"common.save");remove.Enabled=has||(pair is null&&store.Exists);
             if(reloadMethod)method.SelectedIndex=(int)store.Method(pair);}
         toggle.CheckedChanged+=(_,_)=>{if(refreshing)return;Hide();try{if(!canEdit()){UiText.SetText(feedback,"unlock.unlock_first");return;}var pair=pairing();if(pair is null)return;store.SetEnabled(pair,toggle.Checked);UiText.SetRawText(feedback,"");}
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or CryptographicException){UiText.SetText(feedback,"unlock.not_saved_retry");}
@@ -67,11 +67,11 @@ internal sealed class Tab5PinForm : Form
                 }
                 if(pin.Input.Text!=repeat.Input.Text){UiText.SetText(feedback,"unlock.mismatch");return;}
                 bytes=Encoding.ASCII.GetBytes(pin.Input.Text);if(pin.Input.Text.Any(c=>c<0x20||c>0x7e)||!Tab5PinStore.Valid(bytes)){UiText.SetText(feedback,"unlock.ascii");return;}
-                store.Save(pair,bytes,selected);RefreshState();feedback.ForeColor=SettingsWindow.Accent;UiText.SetText(feedback,"unlock.saved");
+                store.SaveFromSettings(pair,bytes,selected,toggle.Checked);RefreshState();feedback.ForeColor=SettingsWindow.Accent;UiText.SetText(feedback,"unlock.saved");
             }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or CryptographicException){UiText.SetText(feedback,"unlock.save_failed");}
             finally{if(bytes is not null)CryptographicOperations.ZeroMemory(bytes);Clear();busy=false;if(!IsDisposed){pin.Enabled=repeat.Enabled=true;RefreshState(false);}}
         };
-        remove.Click+=(_,_)=>{try{if(!canEdit()){UiText.SetText(feedback,"unlock.edit_unlocked");return;}store.Delete();Clear();RefreshState();feedback.ForeColor=SettingsWindow.Muted;UiText.SetText(feedback,"unlock.deleted");}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){UiText.SetText(feedback,"unlock.delete_failed");}};
+        remove.Click+=(_,_)=>{try{if(!canEdit()){UiText.SetText(feedback,"unlock.edit_unlocked");return;}if(pairing() is {} paired)store.ClearFromSettings(paired);else store.Delete();Clear();RefreshState();feedback.ForeColor=SettingsWindow.Muted;UiText.SetText(feedback,"unlock.deleted");}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or CryptographicException){UiText.SetText(feedback,"unlock.delete_failed");}};
         Shown+=async(_,_)=>{int started=revision;try{var observed=await setup.InspectAsync(closed.Token);if(!IsDisposed&&!busy&&revision==started){readiness=observed;RefreshState(false);}}catch(OperationCanceledException){}};
         Deactivate+=(_,_)=>Hide();FormClosing+=(_,e)=>{if(busy){e.Cancel=true;UiText.SetText(feedback,"unlock.busy");}else{closed.Cancel();Clear();}};FormClosed+=(_,_)=>closed.Dispose();RefreshState();UnlockSettingsStyle.Complete(this);
     }

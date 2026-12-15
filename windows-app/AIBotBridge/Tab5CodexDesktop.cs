@@ -14,6 +14,7 @@ internal sealed class Tab5CodexDesktop(string pipeName = "codex-ipc", Func<strin
 {
     internal sealed record NativeAppendRequest(string Task,string Text,string Turn,Action Dispatch,
         Func<CancellationToken,Task<bool>> Current,Action<Tab5CodexDeliveryReceipt> Capture,CancellationToken Token,Func<bool>? Authorized);
+    internal bool CanReadStoredControl => pipeName=="codex-ipc" && !AppPaths.IsPublicSelfTest && Tab5CodexStoredSend.PipeAbsent();
     private readonly Tab5NativeReceiptCache _nativeReceipts=new();
     internal void ForgetNativeReceipt(string id)=>_nativeReceipts.Remove(id);
     internal bool UsesNativeAppend(string operation,string[] images)=>(pipeName=="codex-ipc"||nativeAppend is not null)&&operation is "send" or "steer"&&images.Length==0;
@@ -115,7 +116,15 @@ internal sealed class Tab5CodexDesktop(string pipeName = "codex-ipc", Func<strin
         string? requestId=null,string operation="send",string expectedTurn="",string[]? imagePaths=null,Func<bool>? authorized=null)
     {
         await using var connection = new Connection(pipeName);
-        await connection.OpenAsync(taskId,token,operation=="send"?LoadAsync:null);
+        try {await connection.OpenAsync(taskId,token,operation=="send"?LoadAsync:null);}
+        catch(TimeoutException) when(!connection.Connected && pipeName=="codex-ipc" &&
+            Tab5CodexStoredSend.Eligible(operation,expectedTurn,imagePaths,requestId) && Tab5CodexStoredSend.PipeAbsent()) {
+            // Never fall back after connecting, discovery or a submission attempt.
+            token.ThrowIfCancellationRequested();
+            Tab5LocalDiagnostics.Write("CODEX_SEND stage=stored_preflight");
+            return await Tab5CodexStoredSend.SendAsync(taskId,text,operation,expectedTurn,dispatch,
+                baseline=>_nativeReceipts.Put(requestId!,baseline),token,authorized);
+        }
         var snapshot=await connection.ReadySnapshotAsync(taskId,token);
         var state=ParseState(snapshot);
         if(UsesNativeAppend(operation,imagePaths??[])) {
@@ -240,6 +249,7 @@ internal sealed class Tab5CodexDesktop(string pipeName = "codex-ipc", Func<strin
     private sealed class Connection(string name) : IAsyncDisposable
     {
         private readonly NamedPipeClientStream _pipe=new(".",name,PipeDirection.InOut,PipeOptions.Asynchronous);
+        internal bool Connected {get;private set;}
         private string _client="initializing-client";
         internal string Owner {get;private set;}="";
         internal async Task OpenAsync(string taskId,CancellationToken token,Func<string,CancellationToken,Task>? load=null)
@@ -249,6 +259,7 @@ internal sealed class Tab5CodexDesktop(string pipeName = "codex-ipc", Func<strin
         }
         internal async Task InitializeAsync(CancellationToken token) {
             await _pipe.ConnectAsync(1500,token);
+            Connected=true;
             var init=await RequestAsync("initialize",0,new {clientType="tab5-bridge"},token);
             CheckResponse(init);_client=Text(Child(init,"result"),"clientId");
             if(!Guid.TryParse(_client,out _))throw new IOException("Missing IPC identity");

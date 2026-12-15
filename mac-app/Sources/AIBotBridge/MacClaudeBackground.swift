@@ -333,12 +333,12 @@ final class MacClaudeLocalSocket {
         }
     }
 
-    func reply(until: TimeInterval) throws -> [String: Any] {
+    func reply(until: TimeInterval, limit: Int = 4096) throws -> [String: Any] {
         var line = Data()
         var buffer = [UInt8](repeating: 0, count: 1024)
-        while line.count < 4096 {
+        while line.count < limit {
             try wait(POLLIN, until: until)
-            let capacity = min(buffer.count, 4096 - line.count)
+            let capacity = min(buffer.count, limit - line.count)
             let count = Darwin.recv(fd, &buffer, capacity, 0)
             if count < 0 && [EINTR, EAGAIN].contains(errno) { continue }
             guard count > 0 else { throw MacTab5Error.unavailable }
@@ -350,5 +350,23 @@ final class MacClaudeLocalSocket {
             line.append(contentsOf: part)
         }
         throw MacTab5Error.invalidPacket
+    }
+}
+
+// A resident request must not outlive the original connected local peer.
+// Expose neither the descriptor nor a generic read/write facility.
+extension MacClaudeLocalSocket {
+    func residentPeer() throws -> audit_token_t {
+        var token = audit_token_t()
+        var size = socklen_t(MemoryLayout.size(ofValue: token))
+        guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &size) == 0,
+              size == socklen_t(MemoryLayout.size(ofValue: token)) else { throw MacTab5Error.identity }
+        return token
+    }
+
+    var residentConnected: Bool {
+        var state = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        // A second frame or closed connection invalidates this one-shot request.
+        return Darwin.poll(&state, 1, 0) == 0
     }
 }

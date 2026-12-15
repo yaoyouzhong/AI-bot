@@ -65,12 +65,48 @@ final class MacTab5ScreenPreview {
     }
     @discardableResult func start(_ current: Context?) -> String {
         lock.lock(); defer { lock.unlock() }
+        return startLocked(current)
+    }
+    private func startLocked(_ current: Context?) -> String {
         context = current; stream = MacTab5Protocol.identifier(); lease = clock() + 5
         request = nil; frame = nil; frameSHA = ""; memoryLevel = 0; fallbackFrames = 0; qualityRetry = 0; qualityBackoff = 30; next = 0; setNote(current?.allowsCapture == true ? "connecting":"unsupported",current?.allowsCapture == true ? "正在连接设备，等待首帧…":"当前固件暂不支持设备预览。")
         issued = 0; publications = 0; timedOut = 0; incoming = 0; begins = 0; chunks = 0; frames = 0; rejected = 0
         ttlFromSnapshot = 0; ttlOverBound = 0; lastReplyStatus = 0; lastOperation = "none"
         lastTiming = nil; previousCompletion = nil; lastShown = nil; displayDelay = nil
         return stream
+    }
+    // Never renew or close an existing viewer. A later viewer replaces our
+    // temporary token, making both its renewal and deferred stop harmless.
+    func captureNext(context current: () -> Context?, live: () -> Bool, timeout: TimeInterval = 38) async throws -> Frame {
+        guard let initial = current(), initial.available, initial.allowsCapture,
+              !initial.transports.isEmpty, live() else { throw MacTab5Error.unavailable }
+        let ticket = try captureTicket(initial)
+        defer { if ticket.owned { stop(ticket.token) } }
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            try Task.checkCancellation()
+            guard live(), let now = current(), now.device == initial.device, now.host == initial.host,
+                  now.available, now.allowsCapture, !now.transports.isEmpty else { throw MacTab5Error.unavailable }
+            if ticket.owned { renew(ticket.token, context: now) }
+            if let fresh = try captureFrame(ticket.token, after: ticket.started) { return fresh }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        throw MacTab5Error.timeout
+    }
+    private func captureTicket(_ initial: Context) throws -> (token:String, owned:Bool, started:TimeInterval) {
+        lock.lock(); defer { lock.unlock() }
+        let began = clock()
+        if !stream.isEmpty && began <= lease {
+            guard context?.device == initial.device, context?.host == initial.host else { throw MacTab5Error.unavailable }
+            return (stream, false, began)
+        }
+        return (startLocked(initial), true, began)
+    }
+    private func captureFrame(_ token:String, after began:TimeInterval) throws -> Frame? {
+        lock.lock(); defer { lock.unlock() }
+        guard stream == token, clock() <= lease, notice.code != "error.busy" else { throw MacTab5Error.unavailable }
+        guard let frame, frame.received > began, clock()-frame.received <= 5 else { return nil }
+        return frame
     }
     func stop(_ token: String? = nil) {
         lock.lock(); defer { lock.unlock() }

@@ -37,7 +37,8 @@ internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
     private volatile bool _outputFailed;
     private string _source="";
     private string? _inputId;
-    private bool _prepared;
+    private volatile bool _prepared;
+    private bool _meterStarted;
     internal string? ExistingInputId=>_source=="dji"?_inputId:null;
     public bool CanSwitchToTab5=>_source!="dji";
     public string SourceName {get;private set;}="";
@@ -119,7 +120,12 @@ internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
         return new(render&&capture,available,message,missing,uiKey,selected?.Name);
     }
     public string Start(bool forceTab5) {
-        lock(_lifecycle){if(_prepared){_prepared=false;return _source;}}
+        lock(_lifecycle){
+            if(_prepared){
+                if(_source=="dji"&&!_meterStarted)throw new InvalidOperationException("语音准备未完成");
+                _prepared=false;return _source;
+            }
+        }
         return AudioOperation(()=>StartCore(forceTab5));
     }
     public void ValidateTab5() {
@@ -127,7 +133,7 @@ internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
         if(!availability.CableReady)throw new InvalidOperationException("TAB5 内置麦克风的音频通路未就绪，请检查 VB-CABLE");
     }
     internal string Prepare(bool forceTab5)=>AudioOperation(()=>{
-        string source=StartCore(forceTab5);_prepared=true;return source;
+        string source=StartCore(forceTab5,prepareOnly:true);_prepared=true;return source;
     });
     // NAudio's IMMDevice cannot be marshalled from the background MTA to the
     // voice UI's STA on every driver. Keep capture/render calls, including
@@ -140,7 +146,17 @@ internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
         return Thread.CurrentThread.GetApartmentState()==ApartmentState.MTA?Run():Task.Run(Run).GetAwaiter().GetResult();
     }
     private void AudioOperation(Action operation)=>AudioOperation(()=>{operation();return true;});
-    private string StartCore(bool forceTab5) {
+    internal void StartPreparedMeter(Func<bool> allowed) {
+        AudioOperation(()=>{
+            if(!_prepared)throw new InvalidOperationException("语音准备已失效");
+            if(_capture is null)return; // TAB5 supplies PCM only after the recording reply.
+            if(_meterStarted||!allowed())throw new OperationCanceledException();
+            _meterStarted=true;
+            _lastData=Environment.TickCount64;
+            _capture.StartRecording();
+        });
+    }
+    private string StartCore(bool forceTab5,bool prepareOnly=false) {
         StopCore();
         _activity.Reset();
         _tab5Samples=0;
@@ -165,13 +181,14 @@ internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
                 _captureFailed=_outputFailed=false;_lastData=Environment.TickCount64;
                 var inputFormat=_capture.WaveFormat;
                 _capture.DataAvailable+=(_,e)=> {
-                    if(e.BytesRecorded<=0)return;
+                    if(_prepared||e.BytesRecorded<=0)return; // discard until the session consumes this preparation
                     Meter(e.Buffer,e.BytesRecorded,inputFormat);
                     Interlocked.Exchange(ref _lastData,Environment.TickCount64);Volatile.Write(ref _hasInputData,true);
                 };
                 _capture.RecordingStopped+=(_,_)=>_captureFailed=true;
-                _capture.StartRecording();_source="dji";_inputId=selected.Id;SourceName=selected.Name;
-                Tab5VoiceTiming.Log("audio-start-physical",phaseStarted);return _source;
+                if(!prepareOnly)_capture.StartRecording();
+                _source="dji";_inputId=selected.Id;SourceName=selected.Name;
+                Tab5VoiceTiming.Log(prepareOnly?"audio-prepare-physical":"audio-start-physical",phaseStarted);return _source;
             } catch(Exception ex) when(ex is System.Runtime.InteropServices.COMException or InvalidOperationException or NAudio.MmException) {
                 _endpoints.Invalidate();
                 StopCore();if(selectedId.Length>0)throw new InvalidOperationException("所选麦克风无法打开，请检查连接和占用状态",ex);
@@ -236,7 +253,7 @@ internal sealed class Tab5VoiceAudio(Func<string> djiId) : ITab5VoiceAudio
         // endpoint or make the next start reuse half-disposed capture state.
         var capture=_capture;var output=_output;var inputDevice=_inputDevice;var outputDevice=_outputDevice;
         _capture=null;_output=null;_buffer=null;_inputDevice=null;_outputDevice=null;_inputId=null;_source=SourceName="";
-        _hasInputData=false;_prepared=false;_focusPaused=false;
+        _hasInputData=false;_prepared=false;_meterStarted=false;_focusPaused=false;
         Volatile.Write(ref _inputLevel,0);Interlocked.Exchange(ref _levelAt,0);
         try {try{capture?.StopRecording();}finally{capture?.Dispose();}}
         finally {

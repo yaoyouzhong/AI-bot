@@ -60,6 +60,16 @@ internal static class CodexLifecycleSelfTest
         File.WriteAllText(idlePath,Meta(idleId)+Event("task_complete","done",DateTimeOffset.UtcNow));
         var taskTracker=new CodexLifecycleTracker(()=>true);taskTracker.Capture(overviewRoot);
         var states=taskTracker.TaskActivities.ToDictionary(t=>t.Id);
+        Check(states[idleId].ReplyReady,"Legacy completion lost");
+        foreach(var answer in new string?[]{null,"","   ","正常回复"}){
+            var doneRow=JsonSerializer.Serialize(new{type="event_msg",timestamp=DateTimeOffset.UtcNow,
+                payload=new{type="task_complete",turn_id="done",last_agent_message=answer}});
+            File.AppendAllText(idlePath,doneRow+"\n");
+            taskTracker.Capture(overviewRoot);
+            var row=taskTracker.TaskActivities.Single(t=>t.Id==idleId);
+            Check(row.Completed&&row.State=="idle"&&row.ReplyReady==!string.IsNullOrWhiteSpace(answer),
+                "Empty answer notification or missing readable answer");
+        }
         Check(states[activeId].State=="working"&&states[idleId].State=="idle","Per-thread startup state or long-output scan failed");
         Tab5CodexTask[] catalog=[new(idleId,"Recent idle","",200),new(activeId,"Older working","",100)];
         Check(Tab5CodexTasks.SelectOverview(catalog,states)?.Id==activeId,"Recent idle hid working thread");

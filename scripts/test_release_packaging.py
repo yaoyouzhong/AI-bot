@@ -113,6 +113,22 @@ class PackagingTests(unittest.TestCase):
             finally:
                 shutil.rmtree(filesystem_path(stage / 'licenses'))
 
+    def test_windows_stage_excludes_profile_even_with_valid_inventory(self):
+        from collect_distribution_materials import manifest, verify_windows_stage
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            (stage / "EDITION.json").write_text("{}")
+            manifest(stage)
+            self.assertEqual(verify_windows_stage(stage), 1)
+            for name in ("Settings.json", "devices.json.bak", "pairing.dat", "tab5-pairing.dat",
+                         "codex-quota-history.jsonl"):
+                with self.subTest(name=name):
+                    (stage / name).write_text("fixture")
+                    manifest(stage)
+                    with self.assertRaisesRegex(ValueError, "User profile"):
+                        verify_windows_stage(stage)
+                    (stage / name).unlink()
+
     def test_extracted_package_manifest_requires_every_exact_file(self):
         from collect_distribution_materials import manifest, verify_manifest
         with tempfile.TemporaryDirectory() as temp:

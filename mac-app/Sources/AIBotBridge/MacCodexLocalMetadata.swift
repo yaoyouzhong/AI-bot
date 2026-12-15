@@ -29,18 +29,24 @@ enum MacCodexLocalMetadata {
               started >= Int64(desktopLaunch.timeIntervalSince1970),
               started <= Int64(now.timeIntervalSince1970) else { return nil }
 
-        let lock = home.appendingPathComponent("thread-writer-locks").appendingPathComponent(task + ".lock")
-        let fd = open(lock.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
-        guard fd >= 0 else { return nil }
-        defer { close(fd) }
-        var info = stat()
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(),
-              flock(fd, LOCK_SH | LOCK_NB) == -1, errno == EWOULDBLOCK else { return nil }
-
+        guard hasWriter(task:task, home:home) else { return nil }
         if turn[0] == "inProgress", turn[2].isEmpty { return "working" }
         if ["completed", "interrupted", "failed"].contains(turn[0]),
            let ended = Int64(turn[2]), (started...Int64(now.timeIntervalSince1970)).contains(ended) { return "idle" }
         return nil
+    }
+
+    static func hasWriter(task: String, home: URL) -> Bool {
+        guard MacTab5Codex.id(task) == task else { return false }
+        let lock = home.appendingPathComponent("thread-writer-locks").appendingPathComponent(task + ".lock")
+        let fd = open(lock.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(),
+              flock(fd, LOCK_SH | LOCK_NB) == -1, errno == EWOULDBLOCK else { return false }
+
+        return true
     }
 
     static func rows(_ database: URL, _ sql: String, binding: String? = nil) -> [[String]] {

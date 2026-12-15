@@ -30,11 +30,13 @@ internal sealed partial class Tab5Service
         foreach(string row in rows.Skip(1)) {
             string[] fields=row.Split(',');
             if(fields.Length==9&&fields[0]=="gallery") {
-                if(!fields.Skip(2).All(x=>uint.TryParse(x,out _))||uint.Parse(fields[2])>8){lines.Add(T("invalid_sample","样本数据无效，请查看详细数据。"));continue;}
+                if(!fields.Skip(2).Take(6).All(x=>uint.TryParse(x,out _))||uint.Parse(fields[2])>8||
+                    !int.TryParse(fields[8],System.Globalization.NumberStyles.AllowLeadingSign,System.Globalization.CultureInfo.InvariantCulture,out int galleryError)){lines.Add(T("invalid_sample","样本数据无效，请查看详细数据。"));continue;}
                 uint bytes=uint.Parse(fields[3]),ms=uint.Parse(fields[4]);
                 lines.Add(T("gallery",$"图库写卡 · {fields[1]} · {fields[2]}/8 个样本",fields[1],fields[2]));
                 if(ms>0)lines.Add(T("rate",$"{bytes*1000.0/ms/1024:F1} KiB/s   {bytes/1048576.0:F2} MiB / {ms/1000.0:F2} 秒",N(bytes*1000.0/ms/1024,"F1"),N(bytes/1048576.0,"F2"),N(ms/1000.0,"F2")));
-                if(fields[8]!="0")lines.Add(T("error",$"错误状态 {fields[8]}，请查看详细数据。",fields[8]));
+                if(galleryError==-4)lines.Add(T("gallery_memory","TAB5 可用内存不足，请稍后重试（-4）。"));
+                else if(galleryError!=0)lines.Add(T("error",$"错误状态 {fields[8]}，请查看详细数据。",fields[8]));
             } else if(fields.Length>=6&&fields[0] is "USB" or "Wi-Fi" or "BLE"&&fields[1] is "up" or "down"&&
                 long.TryParse(fields[3],out long bytes)&&bytes>=0&&long.TryParse(fields[4],out long ms)&&ms>=0&&int.TryParse(fields[5],out int error))
                 samples.Add((fields[0],fields[1],bytes,ms,error));
@@ -70,7 +72,8 @@ internal sealed partial class Tab5Service
                 lines.Add(T("gallery_rate",$"实际接收 {bytes/1048576.0:F2} MiB · 总耗时 {elapsed/1000.0:F2} 秒 · {(elapsed>0?bytes*1000.0/elapsed/1024:0):F1} KiB/s",N(bytes/1048576.0,"F2"),N(elapsed/1000.0,"F2"),N(elapsed>0?bytes*1000.0/elapsed/1024:0,"F1")));
                 lines.Add(T("gallery_phases",$"接收阶段 {long.Parse(fields[5])/1000.0:F2} 秒 · 写卡 {long.Parse(fields[6])/1000.0:F2} 秒 · 写卡期间收到数据 {fields[7]} 次",N(long.Parse(fields[5])/1000.0,"F2"),N(long.Parse(fields[6])/1000.0,"F2"),fields[7]));
                 lines.Add(T("gallery_overlap","耗时包含实际样本校验与落盘；接收与写卡有重叠，两项时间不能相加。原图库保留。"));
-                if(fields[8]!="0")lines.Add(T("error_code",$"错误状态：{fields[8]}",fields[8]));
+                if(fields[8]=="-4")lines.Add(T("gallery_memory","TAB5 可用内存不足，请稍后重试（-4）。"));
+                else if(fields[8]!="0")lines.Add(T("error_code",$"错误状态：{fields[8]}",fields[8]));
                 continue;
             }
             if(fields[0] is "gallery_io" or "gallery_rpc" or "gallery_rx" or "usb_rx") {

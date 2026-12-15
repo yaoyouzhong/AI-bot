@@ -1,4 +1,5 @@
-param([Parameter(Mandatory=$true)][string]$BridgeDll, [ValidateRange(1,1800)][int]$TimeoutSeconds = 900)
+param([Parameter(Mandatory=$true)][string]$BridgeDll, [ValidateRange(1,1800)][int]$TimeoutSeconds = 900,
+    [switch]$UserTrayChecks)
 $ErrorActionPreference = 'Stop'
 $BridgeDll = (Resolve-Path -LiteralPath $BridgeDll).Path
 $dotnetExecutable = (Get-Command dotnet -ErrorAction Stop).Source
@@ -32,7 +33,17 @@ public static class AIBotHiddenTestProcess {
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process,out uint code);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool TerminateProcess(IntPtr process,uint code);
-    public static int Run(string dotnet,string dll,string log,uint timeoutMilliseconds) {
+    public static int Run(string dotnet,string dll,string log,uint timeoutMilliseconds,string test="public") {
+        string options;
+        switch(test) {
+            case "public": case "bridge-admin": case "startup-read": case "esp-usb-recovery":
+            case "serial-disconnect": case "tab5-automation": case "claude-native-send":
+                options="--self-test-"+test; break;
+            case "tab5-pin": case "unlock-setup": case "computer-control":
+            case "wifi-unlock": case "tightvnc-component":
+                options="--self-test-"+test+" evidence"; break;
+            default: throw new ArgumentException("Unknown isolated self-test");
+        }
         var phase=Stopwatch.StartNew();
         string name="AIBot-self-test-"+Guid.NewGuid().ToString("N");
         IntPtr desktop=CreateDesktopW(name,IntPtr.Zero,IntPtr.Zero,0,0x10000000,IntPtr.Zero);
@@ -47,7 +58,7 @@ public static class AIBotHiddenTestProcess {
                     // The desktop is isolated and never switched to input. SW_HIDE
                     // suppresses the first native window and prevents real keyboard focus.
                     Flags=0x101,Show=1,Output=handle,Error=handle};
-                var command=new StringBuilder("\""+dotnet+"\" \""+dll+"\" --self-test-public");
+                var command=new StringBuilder("\""+dotnet+"\" \""+dll+"\" "+options);
                 if(!CreateProcessW(dotnet,command,IntPtr.Zero,IntPtr.Zero,true,0x08000000,IntPtr.Zero,
                     Environment.CurrentDirectory,ref startup,out process))
                     throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -83,6 +94,31 @@ public static class AIBotHiddenTestProcess {
     }
 }
 '@
+if ($UserTrayChecks) {
+    $root=Join-Path ([IO.Path]::GetTempPath()) ('aibot-tray-'+[guid]::NewGuid().ToString('N'))
+    $previous=[Environment]::CurrentDirectory
+    $temp0=$env:TEMP
+    $tmp0=$env:TMP
+    try {
+        foreach ($test in 'bridge-admin','startup-read','tab5-pin','unlock-setup','claude-native-send',
+            'serial-disconnect','esp-usb-recovery','tab5-automation','computer-control','wifi-unlock','tightvnc-component') {
+            $dir=New-Item -ItemType Directory -Path (Join-Path $root $test) -Force
+            [Environment]::CurrentDirectory=$dir.FullName
+            $env:TEMP=$env:TMP=$dir.FullName
+            $log=Join-Path $dir.FullName 'result.log'
+            $code=[AIBotHiddenTestProcess]::Run($dotnetExecutable,$BridgeDll,$log,[uint32]($TimeoutSeconds * 1000),$test)
+            $lines=Get-Content -LiteralPath $log -Encoding UTF8
+            $lines|Write-Output
+            if($code -ne 0 -or !($lines -match '^[A-Z_0-9]+_OK\b')){throw "Failed $test exit=$code log=$log"}
+        }
+        Write-Output "USER_TRAY_CHECKS_OK synthetic only logs=$root"
+    }finally{
+        [Environment]::CurrentDirectory=$previous
+        $env:TEMP=$temp0
+        $env:TMP=$tmp0
+    }
+    return
+}
 $testExitCode = $null
 try {
     $testExitCode = [AIBotHiddenTestProcess]::Run($dotnetExecutable, $BridgeDll, $testLog, [uint32]($TimeoutSeconds * 1000))

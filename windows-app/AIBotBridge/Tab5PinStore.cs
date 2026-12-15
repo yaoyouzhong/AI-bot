@@ -13,6 +13,27 @@ internal sealed class Tab5PinStore(string? path=null)
     internal bool Exists {get{lock(Gate)return File.Exists(_path)||File.Exists(_path+".tmp");}}
     private static byte[] Binding(Tab5Pairing pair)=>SHA256.HashData(Encoding.UTF8.GetBytes(pair.DeviceId+"|"+pair.Key));
     internal static bool Valid(ReadOnlySpan<byte> pin){if(pin.Length is <1 or >64)return false;foreach(byte value in pin)if(value<0x20||value>0x7e)return false;return true;}
+    // A fresh preference belongs to the settings form only. The broker still
+    // requires a saved, enabled credential bound to the current pairing.
+    internal bool SwitchPreference(Tab5Pairing? pair)
+    {
+        lock(Gate)return pair is not null&&(!Exists||Enabled(pair));
+    }
+    internal void SaveFromSettings(Tab5Pairing pair,ReadOnlySpan<byte> pin,LoginMethodKind method,bool selected)
+    {
+        if(method is not (LoginMethodKind.Pin or LoginMethodKind.Password)||!Valid(pin))
+            throw new ArgumentException("Explicit login method and credential required");
+        lock(Gate)
+        {
+            bool enable=selected&&SwitchPreference(pair);
+            Write(pair,pin,enable,method);
+        }
+    }
+    internal void ClearFromSettings(Tab5Pairing pair)
+    {
+        // Preserve the explicit off choice without retaining any credential.
+        lock(Gate)Write(pair,[],false,LoginMethodKind.Manual);
+    }
     internal bool Has(Tab5Pairing? pair)=>Available(pair,false);
     internal bool IsEnabled(Tab5Pairing? pair)=>Available(pair,true);
     private bool Available(Tab5Pairing? pair,bool enabledOnly){if(pair is null)return false;try{var pin=Read(pair,enabledOnly);try{return pin is not null;}finally{if(pin is not null)CryptographicOperations.ZeroMemory(pin);}}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or CryptographicException){return false;}}

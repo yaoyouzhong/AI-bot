@@ -35,10 +35,26 @@ internal static class EspUpdateSelfTest
         Check(!UpdateService.SameTarget(legacy,older,release),"Version changed during download accepted");
         Usb(manager,"0.6.0");Check(UpdateService.PreparationBlocked(Capture(),release)=="已是最新版本","Equal firmware allowed");
         Usb(manager,"0.7.0");Check(UpdateService.PreparationBlocked(Capture(),release)=="当前版本较新，保留现有版本","Downgrade allowed");
-        foreach(string bad in new[]{"","v0.5.0","01.2.3","1.2.3.4","-1.2.3",new string('9',40)}) {
+        var catalog = new Dictionary<string,ComponentUpdate>{{"esp8266",release}};
+        Usb(manager,"0.5.11-R2");
+        var reported = Capture();
+        Check(reported.Version=="0.5.11-R2" && reported.HasReport && UpdateService.BlockReason(reported,release) is null,
+            "Internal ESP identity or higher release lost");
+        Check(!ComponentUpdateCatalog.TryNumber(reported.Version,false,out _),"Device suffix accepted in release catalog");
+        Check(!UpdateService.SameTarget(reported,reported with { Version="0.5.11-R3" },release),"Changed revision accepted");
+        foreach(var (version,reason) in new[]{("0.6.0-R2",UpdateBlock.Current),("0.7.0-R10",UpdateBlock.Newer)}) {
+            Usb(manager,version);
+            Check(UpdateService.PreparationReason(Capture(),release)==reason &&
+                UpdateReminder.Pending([Capture()],catalog,new()).Length==0,"Same or older release suggested");
+        }
+        foreach(string bad in new[]{"","v0.5.0","01.2.3","1.2.3.4","-1.2.3",new string('9',40),
+            "0.5.11-R0", "0.5.11-R01", "0.5.11-R", "0.5.11-r2", "0.5.11-R-1",
+            "0.5.11-R2-ui", "0.5.11-R2\n", "0.5.11-R２", "0.5.11-R2+meta", "0.5.11-ui",
+            "0.5.11-R2-R3", "0.5.11-R2 ", "0.5.11-R2/extra", "2147483648.0.0-R1", "0.5.11-R1234567890123456789012345"}) {
             Usb(manager,bad);Check(Capture().Version==EspFirmwareVersion.Invalid&&UpdateService.PreparationBlocked(Capture(),release) is not null,"Malformed version treated as legacy");
         }
         Set(manager.Serial,"_portName",null);Set(manager,"<EspEnabled>k__BackingField",true);Set(manager,"_legacyLanAt",Environment.TickCount64);
+        manager.Serial.ObserveLanFirmware("0.5.11-R2");Check(Capture().Version=="0.5.11-R2","LAN revision lost");
         manager.Serial.ObserveLanFirmware("0.5.0");Check(Capture().Version=="0.5.0","Wi-Fi version not used by production view");
         manager.Serial.ObserveLanFirmware(null);Check(UpdateService.IsLegacyEsp(Capture()),"Legacy Wi-Fi missing header not handled");
         manager.Serial.SetPairing(null);Check(Capture().Version=="待连接读取","Pairing reset retained firmware");

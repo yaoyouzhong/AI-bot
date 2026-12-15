@@ -121,7 +121,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _services.QuotaRegistryCapture=()=>_devices.Snapshot;
         _services.AntigravityRegistryAllows=id=>_devices.Snapshot.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Tab5&&d.Enabled&&d.HardwareId==id&&d.Sources.Contains("activity"))?.Id;
         _devices.Tab5ActivityBindingChanged+=()=>_tab5?.RevokeAntigravityShare();
-        _otaControlTask=Tab5OtaControl.RunAsync(()=>_tab5,_shutdown.Token);
+        _otaControlTask=Tab5OtaControl.RunAsync(()=>_tab5,_shutdown.Token,enabled:id=>
+            _devices.Snapshot.Devices.Any(d=>d.Kind==HardwareKind.Tab5&&d.Enabled&&d.HardwareId==id));
         if(!AppPaths.IsPublicSelfTest) {
             try{_healthGuard=RuntimeHealthGuard.Start();_runtime.GuardCheck=()=>_healthGuard.Capture(DateTimeOffset.UtcNow);}
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException) {
@@ -174,6 +175,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _screenshots=Task.WhenAll(DeviceScreenshot.ServeAsync("tab5",CaptureTab5Async,_shutdown.Token),
                     DeviceScreenshot.ServeAsync("esp8266",CaptureEspAsync,_shutdown.Token));
             }
+            if(ClaudeWorkspace.TakeElevationNotice())
+                Notify("attention","claude-terminal-integrity","Claude Code",UiText.Get("tray.claude_terminal_integrity"),ToolTipIcon.Warning);
             using var timing=new Tab5UiWorkTiming("tray");
             if(_exitSignal.WaitOne(0)) {
                 _exitPending=true;
@@ -427,7 +430,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 case "legacy-settings":
                     using(var form=DeviceWindow(d,new LegacyDeviceSettingsForm(_serial,d.ConnectionMode,
                          ()=>_services.View(_devices.Snapshot.Devices.Single(x=>x.Id==d.Id)),
-                         ()=>HandleDeviceAction(d.Id,"reset")),UiText.Get("connection.title"),"connection.title"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){
+                         ()=>HandleDeviceAction(d.Id,"reset"),()=>EspUsbReady(d.Id),
+                         ()=>HandleDeviceAction(d.Id,"info"),()=>HandleDeviceAction(d.Id,"fallback")),UiText.Get("connection.title"),"connection.title"))if(await ShowPanelAsync(panelKey,form)==DialogResult.OK){
                         var previous=_devices.Snapshot;
                         var updated=previous.Devices.Single(x=>x.Id==d.Id) with {ConnectionMode=form.SelectedMode};
                         var candidate=previous with {Devices=previous.Devices.Select(x=>x.Id==d.Id?updated:x).ToArray()};
@@ -458,9 +462,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     using(var form=DeviceWindow(d,new FirmwareFlashForm(preferredPort:_serial.PortName,bridgeRunning:true,expectedUsbIdentity:d.UsbIdentity,
                         observeHandshake:_serial.ObserveFlashHandshake,backupOnlyMode:action=="backup"),UiText.Get(flashTitle),flashTitle))await ShowPanelAsync(panelKey,form);
                     break;
-                case "info": await ManageDeviceAsync(false);break;
+                case "info": if(EspUsbReady(id))await ManageDeviceAsync(false);break;
                 case "reset": await ManageDeviceAsync(true);break;
-                case "fallback": await TestFallbackAsync();break;
+                case "fallback": await TestFallbackAsync(id);break;
             }
         }catch(Exception ex){MessageBox.Show(ex.Message,UiText.Get("tray.operation_failed"));}
     }
@@ -623,6 +627,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
             throw new InvalidOperationException(UiText.Get("tray.changed"));
         if(target.Component=="bridge") {
             string executable=Application.ExecutablePath;
+#if AIBOT_USER_TRAY_TRIAL
+            if(BridgeInstallation.IsMachineExecutable(executable)&&!BridgeElevation.IsAdministrator)
+            {
+                if(!StartupRegistration.IsOrdinaryTask(executable)||!DesktopUpdate.IsInstalled(executable))
+                    throw new InvalidOperationException(UiText.Get("tray.changed"));
+                return DesktopUpdate.OpenInteractive(prepared,start=>{
+                    using var installer=System.Diagnostics.Process.Start(start);
+                    return installer is not null;
+                });
+            }
+#endif
             if(!DesktopUpdate.IsInstalled(executable)) {
                 var start=new System.Diagnostics.ProcessStartInfo(prepared.File,DesktopUpdate.InstallerArguments){UseShellExecute=true};
                 using var installer=System.Diagnostics.Process.Start(start);
@@ -693,6 +708,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }finally{_changingDevices=false;}
     }
 
+    private bool EspUsbReady(string id) =>
+        !_deviceOperationBusy && !_changingDevices && !_services.Busy && !_serial.FlashBusy && _serial.UsbDataActive &&
+        _devices.Snapshot.Devices.Any(d=>d.Id==id && d.Kind==HardwareKind.Esp8266 && d.Enabled && d.ConnectionMode!=EspConnectionMode.Wifi);
+
+    internal static string EspDetails(UsbDeviceInfo info) =>
+        UiText.Format("app.device_info_body",
+            info.Firmware is {} version && EspFirmwareVersion.Read(version)==version ? version : "—",
+            EspUsbRecovery.ValidId(info.DeviceId) ? info.DeviceId! : "—",
+            SerialPublisher.IsPrivateIPv4(info.Ip) ? info.Ip : "—",info.UsbStatusCount,info.LanStatusCount);
+
     private async Task ManageDeviceAsync(bool reset)
     {
         if (_deviceOperationBusy) return;
@@ -705,27 +730,26 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var result = await Task.Run(() =>
             {
                 if (reset) { _serial.ResetDeviceWiFi(); return UiText.Get("tray.reset_ok"); }
-                return JsonSerializer.Serialize(_serial.ReadDeviceInfo(),
-                    new JsonSerializerOptions(JsonDefaults.Options) { WriteIndented = true });
+                return EspDetails(_serial.ReadDeviceInfo());
             });
-            if (!_shutdown.IsCancellationRequested) MessageBox.Show(result, UiText.Get("tray.usb_admin"));
+            if (!_shutdown.IsCancellationRequested) MessageBox.Show(result, UiText.Get(reset?"tray.usb_admin":"connection.esp_details"));
         }
         catch (Exception ex)
         {
             if (!_shutdown.IsCancellationRequested) MessageBox.Show(
-                UiText.Format("tray.usb_unconfirmed",ex.Message,reset?UiText.Message("tray.usb_observe"):""), "AI-bot");
+                reset ? UiText.Format("tray.usb_unconfirmed",ex.Message,UiText.Message("tray.usb_observe")) : UiText.Get("connection.esp_offline"), "AI-bot");
         }
         finally { _deviceOperationBusy = false; }
     }
 
-    private async Task TestFallbackAsync()
+    internal static bool ConfirmFallback(Func<bool> ready,Func<bool> confirm) => ready() && confirm() && ready();
+
+    private async Task TestFallbackAsync(string id)
     {
-        if(_devices.Snapshot.Devices.SingleOrDefault(d=>d.Kind==HardwareKind.Esp8266)?.ConnectionMode!=EspConnectionMode.Auto){
-            MessageBox.Show(UiText.Get("tray.fallback_auto"),UiText.Get("tray.connection_diagnostic"));return;
-        }
-        if (_deviceOperationBusy) return;
-        if (MessageBox.Show(UiText.Get("tray.fallback_body"), UiText.Get("tray.fallback_title"),
-                MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+        var port=_serial.PortName;
+        bool Ready()=>port is not null && _serial.PortName==port && EspUsbReady(id) && _devices.Snapshot.Devices.Any(d=>d.Id==id && d.ConnectionMode==EspConnectionMode.Auto);
+        if(!ConfirmFallback(Ready,()=>MessageBox.Show(UiText.Get("tray.fallback_body"), UiText.Get("tray.fallback_title"),
+                MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.OK))return;
         _deviceOperationBusy = true;
         try
         {

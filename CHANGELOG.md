@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.49 - 2026-12-15
+
+### Windows 0.6.49 (unreleased candidate)
+
+- Fixed an extra empty turn at the start of Claude Code sessions that begin with attachments.
+- Upgrades check for conflicts before closing the tray, keep settings and device pairings, and remove verified obsolete files. Unrelated DLLs in the installation root no longer block startup solely because they are absent from the package inventory.
+- Fixed a case where TAB5 could not find the Codex editor in a long conversation or a window with a large sidebar.
+- While Codex is replying, keep the original chat in front with an empty editor. Use Append on TAB5 to steer the reply or queue text according to your desktop setting. If delivery is uncertain, check the chat before resending.
+- When you start Doubao voice input from TAB5, the bridge waits for the original draft field to be ready. If an elevated Claude Code terminal requires permission, approve the prompt and tap voice input again.
+- While permission for that terminal remains valid, confirming a message on TAB5 sends it without another confirmation on the PC. If the target cannot be verified, the draft is kept.
+- Improved text delivery to the current session in newer Codex clients. You can browse and page through replies that have no text.
+
+### Mac 0.6.49 (candidate pending verification)
+
+- Fixed a case where TAB5 could not find the Codex editor in a long conversation or a window with a large sidebar.
+- While Codex is replying, keep the original chat in front with an empty editor. Use Append on TAB5 to steer the reply or queue text according to your desktop setting. If delivery is uncertain, check the chat before resending.
+- Fixed a startup issue that could leave TAB5 controls unavailable on an unlocked Mac until the next unlock.
+- Fixed disabled Send buttons for some Claude Code conversations. Messages go to the selected terminal even when another terminal is in front.
+
 ## 0.6.48 - 2026-12-12
 
 ### Windows 0.6.48

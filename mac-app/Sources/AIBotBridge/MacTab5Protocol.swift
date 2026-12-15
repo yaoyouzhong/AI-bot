@@ -113,7 +113,25 @@ enum MacTab5Protocol {
             data["music"] = music; data["musicPlaying"] = track.playing
         }
         data["calendar"] = MacTab5Calendar.snapshot(epoch: snapshot.epochUtc, offset: snapshot.utcOffsetSeconds)
-        data["quotaDetails"] = quotaDetails(snapshot)
+        data.removeValue(forKey:"tab5Configuration")
+        var details = quotaDetails(snapshot)
+        if let flags = snapshot.tab5Configuration {
+            for i in details.indices {
+                guard let id = details[i]["id"] as? String else { continue }
+                details[i]["configured"] = flags[id == "alibaba" ? "qwen" : id]
+            }
+            if let configured = flags["antigravity"] {
+                if var quotas = data["quotas"] as? [String:Any], var google = quotas["antigravity"] as? [String:Any] {
+                    google["configured"] = configured
+                    quotas["antigravity"] = google
+                    data["quotas"] = quotas
+                } else {
+                    // No observation to decorate. Keep quotas absent for legacy readers.
+                    data["antigravityConfiguration"] = ["configured":configured]
+                }
+            }
+        }
+        data["quotaDetails"] = details
         for (key, value) in additions { data[key] = value }
         let frame = try json(["version": 1, "type": "tab5_status", "deviceId": device,
                               "session": session, "sequence": sequence, "data": data])

@@ -58,7 +58,7 @@ internal sealed class UpdateNotesForm : Form
             var device=devices.FirstOrDefault(d=>d.Component==component);
             bool live=device is not null&&(component=="bridge"||device.Online&&device.FreshVersion);
             string? current=live?device!.Version:null;
-            object currentCaption=live?current!:device is not null&&ComponentUpdateCatalog.TryNumber(device.Version,component=="tab5",out _)
+            object currentCaption=live?current!:device is not null&&device.HasReport
                 ?UiText.Message("updates.last_report",device.Version):UiText.Message("notes.not_connected");
             object localCaption=local.Failure==BundledFailure.None?local.Version:UiText.Message("notes.unknown");
             var tab=UiText.Localize(new TabPage(){Name=component,BackColor=Color.White,Padding=new(12)},title);tabs.TabPages.Add(tab);

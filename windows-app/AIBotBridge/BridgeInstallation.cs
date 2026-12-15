@@ -32,6 +32,50 @@ internal static class BridgeInstallation
         if(files.Count>10000||Required.Any(n=>!files.Any(f=>Path.GetFileName(f)==n)))throw new IOException("bridge_payload_incomplete");
         return files;
     }
+    // Only the machine install has a protected, authoritative inventory.
+    // An unrelated top-level library is not part of our identity or copy set.
+    private static bool MatchesPayload(string directory, IEnumerable<string> inventory)
+    {
+        var expected = inventory.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var actual = Payload(directory).Select(path => Path.GetRelativePath(directory, path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (expected.SetEquals(actual)) return true;
+        if (!Path.TrimEndingDirectorySeparator(directory).Equals(Root, StringComparison.OrdinalIgnoreCase) ||
+            !expected.IsSubsetOf(actual)) return false;
+
+        actual.ExceptWith(expected);
+        return UnrelatedLibraries(directory, expected, actual) &&
+            actual.All(name => HelperContract.Trusted(new FileInfo(Path.Combine(directory, name))));
+    }
+
+    private static bool UnrelatedLibraries(string directory, HashSet<string> expected, HashSet<string> extra)
+    {
+        // A missing inventory entry must not turn a dependency into an
+        // unrelated file, even when this code runs in a different host.
+        var reserved = expected.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        using var deps = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "AIBotBridge.deps.json")));
+        try
+        {
+            if (!deps.RootElement.TryGetProperty("targets", out var targets)) return false;
+            foreach (var target in targets.EnumerateObject())
+            foreach (var library in target.Value.EnumerateObject())
+            foreach (var group in library.Value.EnumerateObject())
+                if (group.Name is "runtime" or "native" or "runtimeTargets")
+                    foreach (var asset in group.Value.EnumerateObject())
+                        reserved.Add(Path.GetFileName(asset.Name));
+        }
+        catch (InvalidOperationException) { return false; }
+
+        foreach (var assembly in ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator))
+            reserved.Add(Path.GetFileName(assembly));
+        foreach (var name in extra)
+        {
+            if (Path.GetFileName(name) != name || !name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                reserved.Contains(name) || File.Exists(Path.Combine(Environment.SystemDirectory, name)) ||
+                File.Exists(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), name))) return false;
+        }
+        return true;
+    }
+
     internal static string Resolve(string root,string relative)=>LegacyClaudeAdminCleanup.Resolve(root,relative);
     internal static string Identity(IReadOnlyDictionary<string,string> files)=>LegacyClaudeAdminCleanup.PayloadIdentity(files);
     private static string Hash(string path){using var file=File.OpenRead(path);return Convert.ToHexString(SHA256.HashData(file));}
@@ -84,7 +128,7 @@ internal static class BridgeInstallation
                 if (!files.TryAdd(name, line[..64].ToUpperInvariant())) throw new IOException("Duplicate distribution file");
             }
         }
-        if (!files.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(Payload(Root).Select(p => Path.GetRelativePath(Root,p))))
+        if (!MatchesPayload(Root, files.Keys))
             throw new IOException("Unexpected installed payload");
         using var settings = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(PortKey);
         int? port = settings?.GetValue("HttpPort") as int?;
@@ -120,8 +164,7 @@ internal static class BridgeInstallation
         }
     }
     internal static bool IsCurrentPayload(Manifest manifest) =>
-        manifest.Files.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(
-            Payload(AppContext.BaseDirectory).Select(file => Path.GetRelativePath(AppContext.BaseDirectory, file)));
+        MatchesPayload(AppContext.BaseDirectory, manifest.Files.Keys);
 
     // Both names are inside administrator-owned, immutable version directories.
     // Removal unlinks a name; published payload files are never edited in place.

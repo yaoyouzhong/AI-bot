@@ -43,6 +43,7 @@
     "toolchain-xtensa": "2.100300.220621"
   },
   "sourceAssets": {
+    "mac-app/Sources/AIBotBridge/Resources/GeminiMirrorLogo.png": "d24ce9a11dc8a487d7db8d2198a910101394a7c69ffaff316d7c4853d7112657",
     "docs/assets/product-intro/github-social-preview.png": "3ff56060bf167c34b1f5822ececf92e789001dfe9e19d25c8a73bc9ea42d295c",
     "docs/assets/screens/tab5-calendar-0324.png": "06c58634933bfbadcda43ed48e3f87b495bfd7b70c21737dd62815b914ee55df",
     "docs/assets/screens/tab5-dialogue-claude-0324.png": "47b3a38217af1941288a9a28ce0c6bb2d11b26d42226017fe3360c2fd6b68cd3",
@@ -431,5 +432,30 @@
     },
     "scope": "Maintainer explicitly directed this official mark for accurate identification of the compatible Gemini service in the TAB5 overview model picker, overview cards, and read-only session switch. Same 36×36 transparent graphic, centered proportional fit, original colors and shape. No Google affiliation, endorsement, verified formal Google approval, or MIT relicensing claimed. This is a development candidate, not authorization to deploy or release.",
     "guidance": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons"
+  },
+  "geminiQuotaDisplayProvenance20261214": {
+    "recordedOn": "2026-12-14",
+    "owner": "Google LLC",
+    "officialSourceUrl": "https://www.gstatic.com/marketing-cms/assets/images/a4/97/92c1ec494d129f3fb8d7caa91584/gemini-update.png",
+    "guidance": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons",
+    "sourceRecord": "tab5GeminiServiceMark20261211",
+    "sourceArchiveOverlay": "docs/development/tab5-329-google-quota/google-quota.patch",
+    "inputs": {
+      "firmware/assets/brands/gemini-source.png": "55ff4f4a4f449731d37f3071511545a678f101e560d1d65ac18372403bbc6c5a",
+      "firmware/assets/brands/gemini.png": "091cf6c30a2c2a77146c83c0f08de4906fe6dc6eea45302100718634a6d1ce47"
+    },
+    "derivatives": {
+      "mac-app/Sources/AIBotBridge/Resources/GeminiMirrorLogo.png": {
+        "sha256": "d24ce9a11dc8a487d7db8d2198a910101394a7c69ffaff316d7c4853d7112657",
+        "format": "36x36 PNG matching RGB565 on black, floor(channel * alpha / 255) before quantization",
+        "usedBy": [
+          "mac-app/Sources/AIBotBridge/MirrorWindow.swift",
+          "windows-app/AIBotBridge/AIBotBridge.csproj",
+          "windows-app/AIBotBridge/AntigravityPageRenderer.cs"
+        ]
+      }
+    },
+    "scope": "The Windows and macOS mirrors identify the compatible Gemini service using the original colors quantized to the display format. All 1296 RGB565 pixels match the referenced 36x36 icon over black. The review covers only the recorded file at the recorded path.",
+    "thirdPartyApproval": "No evidence of Google approval is on file. This record does not grant permission to publish, imply endorsement or relicense Google artwork under MIT."
   }
 }

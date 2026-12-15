@@ -5,6 +5,16 @@
     "zh-CN",
     "en"
   ],
+  "macEntries": {
+    "features.codex_safety": {
+      "en": "If the desktop connection is unavailable, enable direct access and bring the original idle chat to the front. Only text can be sent. Drafts, attachments or questions block submission. Follow-ups use Codex queue or steer settings and cannot include photos. Drafts are encrypted locally.",
+      "zh-CN": "旧接口断开时，请在电脑前台打开原会话并启用桌面直达。仅空闲时可发送文字，遇到草稿、附件或提问会暂停。追加遵循 Codex 排队或引导设置，不支持带照片追加。草稿在本机加密保存。"
+    },
+    "features.current_check": {
+      "en": "The original foreground chat will be checked before sending text.",
+      "zh-CN": "发送文字前将核对前台原会话。"
+    }
+  },
   "entries": {
     "nav.device_center": {
       "zh-CN": "设备中心",
@@ -8647,8 +8657,8 @@
       "en": "Connection settings"
     },
     "app.esp_connection_help": {
-      "zh-CN": "ESP8266 使用 USB 优先、Wi-Fi 回退。仅 USB／仅 Wi-Fi 可在设备管理中设置。",
-      "en": "ESP8266 prefers USB and falls back to Wi-Fi. USB-only / Wi-Fi-only modes are available in Device management."
+      "zh-CN": "自动模式优先使用 USB。连接 USB 后，可查看详细信息或测试 Wi-Fi 回退。",
+      "en": "Auto mode prefers USB. Connect via USB to view details or test Wi-Fi fallback."
     },
     "app.connection_mode": {
       "zh-CN": "连接方式…",
@@ -8951,8 +8961,8 @@
       "en": "{0}\nLicense: {1}"
     },
     "app.device_info_body": {
-      "zh-CN": "设备: {0}\n协议: v{1}\nIP: {2}\nUSB: {3}\n桥接: {4}\n页面: {5}\n亮度: {6}%",
-      "en": "Device: {0}\nProtocol: v{1}\nIP: {2}\nUSB: {3}\nBridge: {4}\nPage: {5}\nBrightness: {6}%"
+      "zh-CN": "固件版本：{0}\n设备标识：{1}\nIP：{2}\nUSB 状态包：{3}\nLAN 状态包：{4}",
+      "en": "Firmware: {0}\nDevice ID: {1}\nIP: {2}\nUSB status packets: {3}\nLAN status packets: {4}"
     },
     "recovery.title": {
       "zh-CN": "确认消息已送达",
@@ -10037,6 +10047,46 @@
     "antigravity_quota.diagnostic_note": {
       "zh-CN": "本机诊断：{0} / {1} · {2} ms · 退出 {3}",
       "en": "Local diagnostic: {0} / {1} · {2} ms · exit {3}"
+    },
+    "connection.esp_details": {
+      "zh-CN": "详细信息",
+      "en": "Details"
+    },
+    "connection.esp_offline": {
+      "zh-CN": "暂时无法查询，请确认小屏已启用且 USB 已连接。",
+      "en": "Details unavailable. Check that the display is enabled and connected via USB."
+    },
+    "connection.esp_summary": {
+      "zh-CN": "USB：{0}\n设备 IP：{1}\nLAN 端口：{2}",
+      "en": "USB: {0}\nDevice IP: {1}\nLAN port: {2}"
+    },
+    "benchmark.gallery_memory": {
+      "zh-CN": "TAB5 可用内存不足，请稍后重试（-4）。",
+      "en": "Not enough free memory on TAB5. Try again later (-4)."
+    },
+    "claude.elevation.countdown": {
+      "zh-CN": "AIBotBridge 将在 {0} 秒后请求授权",
+      "en": "AIBotBridge will ask for access in {0} s"
+    },
+    "claude.elevation.scope": {
+      "zh-CN": "仅限当前 Claude Code 管理员终端，退出 AI-bot 后失效。",
+      "en": "This Claude Code admin terminal until AI-bot exits."
+    },
+    "claude.elevation.send.next": {
+      "zh-CN": "选“是”立即发送本条消息，后续发送无需再确认。",
+      "en": "Yes sends this now. No more prompts on this PC."
+    },
+    "claude.elevation.title": {
+      "zh-CN": "授权 TAB5 语音输入和文字发送",
+      "en": "Allow TAB5 voice and text"
+    },
+    "claude.elevation.voice.next": {
+      "zh-CN": "选“是”后再点「语音」，后续发送无需电脑确认。",
+      "en": "Tap Voice again after Yes. No more PC prompts."
+    },
+    "tray.claude_terminal_integrity": {
+      "zh-CN": "未发送。Claude Code 所在终端权限较高。请使用普通权限终端，或在原窗口手动继续。",
+      "en": "Message not sent. Claude Code is running in a higher-privilege terminal. Use a non-elevated terminal or continue in the original window."
     }
   }
 }

@@ -56,6 +56,8 @@ class WindowModel(Model):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--activate-terminal", action="store_true")
+    parser.add_argument("--reviewed-shortcut", action="store_true",
+                        help="Exercise ordinary text only with the reviewed synthetic Chat shortcut")
     args = parser.parse_args()
     if platform.system() != "Darwin":
         parser.error("Requires macOS")
@@ -66,6 +68,10 @@ def main():
     config, project = root / ".claude", root / "Fixture"
     config.mkdir(mode=0o700)
     project.mkdir(mode=0o700)
+    if args.reviewed_shortcut:
+        (root / "reviewed-shortcut").touch()
+        (config / "keybindings.json").write_text(json.dumps({"bindings": [
+            {"context": "Chat", "bindings": {"ctrl+alt+g": "command:fixture"}}]}))
     api = ThreadingHTTPServer(("127.0.0.1", 0), WindowModel)
     api.calls, api.photo_calls, api.reply, api.fixture = 0, [], "fixture window reply", root
     threading.Thread(target=api.serve_forever, daemon=True).start()

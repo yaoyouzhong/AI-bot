@@ -7,7 +7,7 @@ namespace AIBotBridge;
 internal static class ClaudeHistory
 {
     internal sealed record Value(List<Dictionary<string,object>> Turns,bool Limited,HashSet<string> Accepted,Dictionary<string,string> InputDigests);
-    private sealed record Node(string Id,string? Parent,bool Human,string Text,long At,string? InputDigest,bool Assistant,bool Ended,Guid? Prompt,bool StopNotice,string? ReferencePrompt,ClaudeBackgroundApi.FileImage? FileImage);
+    private sealed record Node(string Id,string? Parent,bool Context,bool Human,string Text,long At,string? InputDigest,bool Assistant,bool Ended,Guid? Prompt,bool StopNotice,string? ReferencePrompt,ClaudeBackgroundApi.FileImage? FileImage);
     internal static Value Read(string root,Guid session,byte[] key,Func<bool>? verifiedNewPanel=null,bool backgroundImages=false){
         var options=new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=false,AttributesToSkip=FileAttributes.ReparsePoint};
         var matches=Directory.EnumerateFiles(root,"*.jsonl",options).Where(p=>!p.Split(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Contains("subagents")&&Guid.TryParse(Path.GetFileNameWithoutExtension(p),out var id)&&id==session).Take(2).ToArray();
@@ -58,7 +58,7 @@ internal static class ClaudeHistory
                 }
                 Guid? prompt=Guid.TryParse(Text(r,"promptId"),out var group)&&group!=Guid.Empty?group:null;
                 var fileImage=backgroundImages&&type=="attachment"?ClaudeBackgroundApi.AttachedImage(r):null;
-                nodes[node]=new(node,parent,human,text,DateTimeOffset.TryParse(Text(r,"timestamp"),out var at)?at.ToUnixTimeSeconds():0,inputDigest,assistant,ended,prompt,stopNotice,referencePrompt,fileImage);if(!link)leaf=node;
+                nodes[node]=new(node,parent,link,human,text,DateTimeOffset.TryParse(Text(r,"timestamp"),out var at)?at.ToUnixTimeSeconds():0,inputDigest,assistant,ended,prompt,stopNotice,referencePrompt,fileImage);if(!link)leaf=node;
             }
         }
         var branch=new List<Node>();var visited=new HashSet<string>();
@@ -77,6 +77,8 @@ internal static class ClaudeHistory
             turns.Add(new(){["id"]=ClaudeCatalog.Alias("claude:turn:"+session+":"+start.Id,key),["startedAt"]=start.At,["status"]=interrupted?"interrupted":complete?"completed":"unknown",["endedAt"]=endedAt,["items"]=items.ToArray()});items.Clear();}
         int total=0;
         foreach(var node in branch){
+            // Leading context links establish ancestry but cannot start a turn.
+            if(start is null&&node.Context)continue;
             // Claude writes this notice as a user row within the original prompt.
             // The same literal submitted under a new prompt ID is a real input.
             if(node.StopNotice&&node.Prompt.HasValue&&start is {Human:true}&&node.Prompt==start.Prompt){interrupted=true;endedAt=node.At;continue;}

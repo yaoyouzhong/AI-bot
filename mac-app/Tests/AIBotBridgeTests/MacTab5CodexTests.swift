@@ -233,7 +233,7 @@ final class MacTab5CodexTests: XCTestCase {
             ("inProgress", "运行中", "Codex 正在处理，等待新的动态…", false),
             ("inProgress", "运行中", "Codex 正在处理，等待新的动态…", true)
         ] {
-            var publicText = ""
+            var publicText = state == "completed" ? "  \n\t" : ""
             let codex = MacTab5Codex(store: try store(), enabled: { true }, sendEnabled: { false }, call: { method, params in
                 if method == "thread/read" {
                     return ["thread": ["id": api.task, "status": ["type": state == "inProgress" ? "active" : "idle"],
@@ -851,6 +851,32 @@ final class MacTab5CodexTests: XCTestCase {
         XCTAssertEqual(overview()?["companionState"] as? String, "unknown")
     }
 
+    func testStoredEmptyTurnRemainsBetweenPublicRepliesWhenServiceIsDown() throws {
+        let task = UUID().uuidString.lowercased()
+        let ids = (0..<3).map { _ in UUID().uuidString.lowercased() }
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        var rows: [[String: Any]] = [["type":"session_meta", "payload":["id":task]]]
+        for (id, text) in zip(ids, ["first", "  ", "last"]) {
+            rows.append(["type":"event_msg", "payload":["type":"task_started", "turn_id":id]])
+            rows.append(["type":"event_msg", "payload":["type":"task_complete", "turn_id":id, "last_agent_message":text]])
+        }
+        try rows.map { try MacTab5Protocol.json($0) + Data([10]) }.reduce(Data(), +).write(to:path)
+        let workspace = MacTab5Codex(store:try store(), enabled:{true}, canMutate:{false}, call:{ method,_ in
+            if method == "thread/list" { return ["data":[["id":task,"cwd":"/fixture","name":"Test"]]] }
+            throw MacTab5CodexFailure.unavailable
+        }, storedHistory:{ MacCodexPublicHistory.stored(task:$0,file:path) })
+        workspace.refresh()
+        for (from, offset) in [(2,-1),(1,-1),(0,1),(1,1)] {
+            let reply = workspace.handle(["taskId":task,"op":"read","turnId":ids[from],"turnOffset":offset],device:"fixture")
+            let view = try XCTUnwrap(reply.body["replyView"] as? [String:Any])
+            XCTAssertEqual(view["turnId"] as? String,ids[from+offset])
+            XCTAssertEqual(view["hasText"] as? Bool,from+offset != 1)
+            XCTAssertEqual(view["readReceipt"] as? String,"")
+            XCTAssertFalse((reply.body["text"] as? String ?? "").isEmpty)
+        }
+        XCTAssertNil((workspace.snapshot()?["repliesUnread"] as? [String:String])?[task])
+    }
     func testStoredPublicHistoryOnServiceFailureMissingTurnAndEmptyBody() throws {
         let task = UUID().uuidString.lowercased(), other = UUID().uuidString.lowercased()
         let older = UUID().uuidString.lowercased(), latest = UUID().uuidString.lowercased()

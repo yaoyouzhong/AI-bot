@@ -71,6 +71,7 @@ def main():
         stage = work / 'stage'
         run(['dotnet', 'publish', fixture / 'fixture.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', stage])
         (stage / 'LICENSE').write_text('Disposable compiler/child fixture only.\n')
+        (stage / 'EDITION.json').write_bytes(b'{"edition":"standard"}')
         manifest(stage)
         deps = work / 'deps'
         deps.mkdir()
@@ -133,6 +134,10 @@ if ([InstallerCompilerProbe]::Value() -ne 1) {throw 'Compiler probe failed'}
             unknown = APP / 'unknown.txt'
             unknown.write_bytes(b'unknown')
             (APP / 'FILES.sha256').write_text(''.join(f'{sha}  {name}\n' for name, sha in old.items()))
+            # Exact untracked standard metadata from the R20 overlay.
+            metadata = APP / 'EDITION.json'
+            metadata.write_bytes(json.dumps(dict(bundledArt=False, optionalArt=True, edition="standard",
+                                                  version="0.6.49"), indent=2).replace('\n', '\r\n').encode() + b'\r\n')
             # Explicit administrator ownership matches the production trust guard.
             protect = work / 'protect.ps1'
             protect.write_text('''param($Root)
@@ -150,6 +155,25 @@ Get-ChildItem -LiteralPath $Root -Force -Recurse | ForEach-Object {$acl=$_.GetAc
                 checks.append(label)
                 print(f'INSTALLER_CASE_OK {label} exit={completed.returncode}', flush=True)
                 return log.read_text(encoding='utf-8-sig', errors='replace')
+
+            original_metadata = metadata.read_bytes()
+            metadata.write_bytes(b'{"user":"unknown"}')
+            refusal = install('unknown-metadata-before-shutdown', 7)
+            assert 'Unrecognized destination retained:' in refusal and 'EDITION.json' in refusal
+            assert 'stage=shutdown_check_begin' not in refusal and not list(APP.glob('.install-*/plan.json'))
+            assert metadata.read_bytes() == b'{"user":"unknown"}'
+            metadata.write_bytes(original_metadata)
+
+            pending_test = APP / ('.install-' + 'b' * 32)
+            pending_test.mkdir()
+            marker = pending_test / 'plan.json'
+            marker.write_bytes(b'pending fixture')
+            run(['powershell', '-NoProfile', '-File', protect, APP])
+            refusal = install('pending-snapshot-before-shutdown', 7)
+            assert 'Pending installer recovery' in refusal and 'stage=shutdown_check_begin' not in refusal
+            assert marker.read_bytes() == b'pending fixture'
+            marker.unlink()
+            pending_test.rmdir()
 
             # A deliberately untrusted ACL on this disposable fixture must
             # block before file mutation. Save/restore the exact descriptor.
@@ -255,6 +279,7 @@ try {[IO.File]::WriteAllText($Ready,'ready');Start-Sleep -Seconds 75} finally {$
             checks.append('old-bytes-inventory-and-user-data-restored')
             result.write_text('0')
             install('successful-overlay', 0)
+            assert digest(metadata) == digest(stage / 'EDITION.json')
             assert not (APP / 'runtimes/unix/lib/net8.0/retired.dll').exists()
             assert all(digest(APP / name) == digest(stage / name) for name in ['AIBotBridge.exe', 'AIBotBridge.dll', 'FILES.sha256'])
             assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg'] and digest(unknown) == baseline['unknown.txt']
@@ -308,10 +333,14 @@ try {[IO.File]::WriteAllText($Ready,'ready');Start-Sleep -Seconds 75} finally {$
                 assert all(digest(APP / name) == sha for name, sha in old_installed.items()), 'Old installed bytes/metadata were not restored'
                 assert digest(user_file) == baseline['user/config.json'] and digest(gallery) == baseline['user/gallery/image.jpg'] and digest(unknown) == baseline['unknown.txt']
 
-            foreign = APP / 'foreign.dll'
+            foreign = APP / 'AIBotLoginHelper.dll'
+            assert not (real_stage / foreign.name).exists() and (real_stage / 'LoginHelper' / foreign.name).exists()
+            assert not foreign.exists()
             foreign.write_bytes(b'unknown payload member must be retained')
             run(['powershell', '-NoProfile', '-File', protect, APP])
-            install('real-product-integrity-failure', 1)
+            refusal = install('real-product-integrity-failure', 7)
+            assert 'Conflicting library retained:' in refusal and foreign.name in refusal
+            assert 'stage=shutdown_check_begin' not in refusal
             restored()
             assert foreign.read_bytes() == b'unknown payload member must be retained'
             foreign.unlink()  # This test's own file, never a product cleanup.
@@ -400,7 +429,12 @@ throw 'Owned tray exit event not observed'
                 finally:
                     if exit_worker.poll() is None: # Only this fixture's own watcher.
                         exit_worker.terminate();exit_worker.wait(timeout=15)
+                unrelated = APP / 'unrelated-fixture.dll'
+                assert not unrelated.exists()
+                unrelated.write_bytes(b'not a product dependency')
+                run(['powershell', '-NoProfile', '-File', protect, APP])
                 install('real-product-registration-and-ready-tray', 0)
+                assert unrelated.read_bytes() == b'not a product dependency'
                 tray_diag = Path(os.environ['LOCALAPPDATA']) / 'AI-bot/diagnostics/tab5.log'
 
                 def latest_ready_timing():
@@ -413,6 +447,21 @@ throw 'Owned tray exit event not observed'
                 # an end-to-end restart test. This is a same-candidate overlay
                 # on an isolated runner, NOT a published old->new device result.
                 log = install('real-product-live-overwrite-with-timing', 0)
+                assert unrelated.read_bytes() == b'not a product dependency'
+                assert log.index('stage=preflight_passed') < log.index('stage=shutdown_check_begin')
+                # Cross-process QPC: never substitute a child message for process completion.
+                def counter(pattern):
+                    match = re.search(pattern, log)
+                    assert match, pattern
+                    return int(match[1])
+                launch = counter(r'INSTALLER_DIRECTORY stage=launch qpc=(\d+)')
+                returned = counter(r'INSTALLER_DIRECTORY stage=returned qpc=(\d+)')
+                row = re.search(r'INSTALLER_DIRECTORY entered=(\d+) root=(\d+) walked=(\d+) finished=(\d+) frequency=(\d+)', log)
+                assert row and 'INSTALLER_DIRECTORY started=1 exit=0' in log
+                entered, root_checked, walked, finished, hz = map(int, row.groups())
+                assert hz > 0 and launch <= entered <= root_checked <= walked <= finished <= returned
+                print('INSTALLER_DIRECTORY_MS', [(b-a)*1000/hz for a,b in zip(
+                    (launch,entered,root_checked,walked,finished), (entered,root_checked,walked,finished,returned))])
                 assert_ordered_stages(timing_stages(log, 'INSTALLER_TIMING'), [
                     'prepare_begin', 'directory_prepared', 'prerequisites_checked',
                     'transaction_inputs_extracted', 'shutdown_check_begin', 'bridge_exit_signaled',

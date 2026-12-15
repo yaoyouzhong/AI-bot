@@ -81,9 +81,25 @@ final class MacDeviceRegistry {
     func filter(_ value: MacStatusSnapshot, kind: String) -> MacStatusSnapshot {
         guard let device = device(kind) else { return filtered(value, sources: [], providers: []) }
         let sources = device.enabled ? device.sources : []
-        let providers = MacQuotaCollectionPolicy.ids.filter { quotaCollection.selected($0,device:device) }
+        guard kind == "tab5" else {
+            let providers = MacQuotaCollectionPolicy.ids.filter { quotaCollection.selected($0,device:device) }
+            return filtered(value,sources:sources,providers:providers)
+        }
+        let choices = quotaCollection.overrides(for:device)
+        var flags: [String:Bool] = [:]
+        let providers = MacQuotaCollectionPolicy.ids.filter { id in
+            if choices[id] == false || !sources.contains("quotas") {
+                flags[id] = false
+                return false
+            }
+            let state = quotaCollection.configuration(id)
+            if state != .unconfirmed { flags[id] = state.configuredFirst }
+            return choices[id] ?? state.configuredFirst
+        }
         // Display/cycle choice cannot override an explicit collection opt-out.
-        return filtered(value,sources:sources,providers:providers)
+        var result = filtered(value,sources:sources,providers:providers)
+        result.tab5Configuration = flags
+        return result
     }
     private func filtered(_ value: MacStatusSnapshot, sources: [String], providers: [String]) -> MacStatusSnapshot {
         let activity = sources.contains("activity"), quotas = sources.contains("quotas"), music = sources.contains("music")

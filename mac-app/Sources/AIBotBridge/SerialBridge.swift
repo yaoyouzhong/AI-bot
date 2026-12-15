@@ -492,8 +492,10 @@ final class SerialBridge {
     private static func line(_ payload: Data) -> Data? {
         var result = Data(prefix.utf8)
         result.append(payload)
+        // The ESP counts the prefix and UTF-8 payload, then consumes LF separately.
+        guard result.count <= maximumLineBytes else { return nil }
         result.append(10)
-        return result.count <= maximumLineBytes ? result : nil
+        return result
     }
 
     private struct StatusEnvelope: Encodable {

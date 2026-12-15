@@ -54,6 +54,8 @@ internal sealed partial class Tab5Service : IDisposable
     private readonly ClaudeSessionSampler _claudeSessions=new();
     internal ClaudeReplyReader ClaudeReplies { get; }
     internal ClaudeWorkspace ClaudeWorkspace { get; }
+    // Use a fresh opaque identity per pairing, without exposing the pairing key.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Tab5Pairing,object> _claudeReviewBindings=new();
     // This optional data source is separate from the public StatusSnapshot and
     // all ESP/loopback projections. The manager supplies the live registry gate.
     private readonly AntigravityTab5SessionShare _antigravityShare=new();
@@ -128,7 +130,8 @@ internal sealed partial class Tab5Service : IDisposable
     internal void ShowVoiceSettings(IWin32Window owner){if(_voice is Tab5VoiceHost host)host.ShowNamedSettings(owner,WindowTitle+" · 语音设置");else _voice?.ShowSettings(owner);}
     // The installed Doubao keyboard hook ignores SendInput. Ask the paired
     // TAB5 to send the shortcut through its composite USB keyboard interface.
-    internal bool TryVoiceHidToggle(string shortcut)
+    internal bool TryVoiceHidToggle(string shortcut)=>TryVoiceHidToggle(shortcut,()=>true);
+    internal bool TryVoiceHidToggle(string shortcut,Func<bool> current)
     {
         if(Environment.GetEnvironmentVariable("AIBOT_TAB5_USB_PAUSED")=="1")return false;
         _hidDiagnostic="开始键盘切换";
@@ -145,6 +148,7 @@ internal sealed partial class Tab5Service : IDisposable
                 port.DiscardInBuffer();
                 if(ReadIdentityAsync(port,CancellationToken.None).GetAwaiter().GetResult()!=pairing.DeviceId){_hidDiagnostic="USB 设备身份不匹配，未发送快捷键";return false;}
                 ClaimUsbHostAsync(port,pairing,CancellationToken.None).GetAwaiter().GetResult();
+                if(!current()||!ReferenceEquals(_store.Current,pairing))return false;
                 stage="toggle";
                 Send(port,new {version=1,type="tab5_hid_toggle",shortcut});
                 if(!VoiceHidReply(port,"tab5_hid_probe_start",pairing.DeviceId)){_hidDiagnostic="快捷键已请求，启动确认未返回";return false;}
@@ -193,8 +197,7 @@ internal sealed partial class Tab5Service : IDisposable
             string line;
             try{line=port.ReadLine();}catch(TimeoutException){continue;}
             if(!line.StartsWith(Tab5Protocol.Prefix,StringComparison.Ordinal)){
-                try{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"tab5-voice-panic.log"),$"{DateTimeOffset.Now:O} {line}\n");}
-                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){ }
+                // Raw CDC output may contain unrelated data. Never persist it.
                 continue;
             }
             try {
@@ -236,7 +239,7 @@ internal sealed partial class Tab5Service : IDisposable
     private long _wifiRequestAt,_wifiReportAt,_usbAckAt,_bleAckAt;
     // Dashboard/upgrade diagnostics retain the last observed version. Update
     // comparison uses only a report from a currently confirmed transport.
-    private sealed record UpdateFirmwareReport(Tab5Pairing Pair,string? Version,long At);
+    private sealed record UpdateFirmwareReport(Tab5Pairing Pair,string? Version,long At,int Page=-1,bool GalleryIdle=false,bool OwnerConfirmed=false);
     private volatile UpdateFirmwareReport? _usbUpdateReport,_wifiUpdateReport,_bleUpdateReport;
     private string? CurrentUpdateFirmware(long now,bool usb,bool wifi,bool ble) {
         var pair=_store.Current;
@@ -570,7 +573,7 @@ internal sealed partial class Tab5Service : IDisposable
         if(client=="claude") {
             if(!ActivitySourceEnabled)return(403,new{error="claude_disabled"});
             if(imageOnly)return ClaudeWorkspace.Upload(id,taskId.GetString()!,requestId,imageOffset>0?clear[imageOffset..]:Convert.FromBase64String(Text(root,"image")));
-            var claudeResult=await ClaudeWorkspace.HandleAsync(root,id,token,()=>ActivitySourceEnabled&&_store.Current==pairing&&_session==session.GetString());
+            var claudeResult=await ClaudeWorkspace.HandleAsync(root,id,token,()=>ActivitySourceEnabled&&ReferenceEquals(_store.Current,pairing)&&_session==session.GetString(),_claudeReviewBindings.GetOrCreateValue(pairing));
             _nativeAcceptance?.Observe(operation,root,claudeResult);
             if(operation=="read"&&claudeResult.Status==200&&!rpcEnvelope)
                 return(200,new{status="loaded",encrypted=Convert.ToBase64String(Tab5Protocol.Encrypt(key,nonce,JsonSerializer.SerializeToUtf8Bytes(claudeResult.Body,JsonDefaults.Options)))});
@@ -851,7 +854,13 @@ internal sealed partial class Tab5Service : IDisposable
                                 page.ValueKind==JsonValueKind.Number&&page.TryGetInt32(out int pageId)&&pageId==UsbComputerControlPage;
                             long updateAt=Environment.TickCount64;
                             string? updateVersion=ack.RootElement.TryGetProperty("firmware",out var updateField)&&updateField.ValueKind==JsonValueKind.String?updateField.GetString():null;
-                            _usbUpdateReport=new(pairing,updateVersion,updateAt);
+                            bool galleryIdle=ack.RootElement.TryGetProperty("galleryDiag",out var galleryDiag)&&
+                                galleryDiag.ValueKind==JsonValueKind.String&&galleryDiag.GetString()!.Split(',',3) is [_, "0", _];
+                            _usbUpdateReport=new(pairing,updateVersion,updateAt,
+                                page.ValueKind==JsonValueKind.Number&&page.TryGetInt32(out int reportedPage)?reportedPage:-1,galleryIdle,
+                                ack.RootElement.TryGetProperty("usbHostAuthenticated",out var auth)&&auth.ValueKind==JsonValueKind.True&&
+                                ack.RootElement.TryGetProperty("currentHostId",out var currentHost)&&currentHost.ValueKind==JsonValueKind.String&&
+                                currentHost.GetString()==Tab5HostBinding.Id(pairing));
                             _usbStatus="已连接 · "+device.Port;Interlocked.Exchange(ref _usbAckAt,updateAt);
                             _usbDataActive=ack.RootElement.TryGetProperty("active",out var activeLink)&&activeLink.ValueKind==JsonValueKind.String?activeLink.GetString()??"":"";
                             Stage("connected");
@@ -918,7 +927,8 @@ internal sealed partial class Tab5Service : IDisposable
     private static void Send(SerialPort port,object frame)=>Tab5UsbShortPacket.Line(port,Tab5Protocol.Prefix+JsonSerializer.Serialize(frame,JsonDefaults.Options));
     private async Task<string> ReadIdentityAsync(SerialPort port,CancellationToken token,Action<JsonElement>? observe=null) {
         port.DiscardInBuffer(); Send(port,new {version=1,type="tab5_ping"});
-        using var reply=await ReadReplyAsync(port,"tab5_hello",token);
+        // HID callers may synchronously hold the STA and the USB gate.
+        using var reply=await ReadReplyAsync(port,"tab5_hello",token).ConfigureAwait(false);
         var root=reply.RootElement;
         var id=root.TryGetProperty("deviceId",out var d)&&d.ValueKind==JsonValueKind.String?d.GetString():null;
         if(!Tab5Protocol.ValidId(id) || !root.TryGetProperty("version",out var v)||!v.TryGetInt32(out var version)||version!=1) throw new IOException("不兼容的 TAB5 固件。");
@@ -958,7 +968,26 @@ internal sealed partial class Tab5Service : IDisposable
             long bindingStarted=Environment.TickCount64;
             string? voiceTarget=Text(root,"client")!="claude"&&Text(root,"op")=="start"&&_voice is Tab5VoiceHost {Busy:false}?QuickConsole.PrepareVoice(Text(root,"taskId")):null;
             if(Text(root,"op")=="start")Tab5VoiceTiming.Log("request-target-binding",bindingStarted);
-            result=_voice is null?throw new InvalidOperationException("电脑语音服务未就绪"):await _voice.HandleAsync(root,token,waitForFinal:transport is "USB" or "BLE");
+            bool wait=transport is "USB" or "BLE";
+            var voicePort=transport=="USB"&&Text(root,"op")=="start"?_usbPort:null;
+            bool UsbToggle(Func<bool> current)=>Bound()&&TryVoiceHidToggle("LeftAltSpace",()=>Bound()&&current());
+            bool Bound()=>!Volatile.Read(ref _stopping)&&ReferenceEquals(_store.Current,pair)&&
+                (voicePort==null||ReferenceEquals(voicePort,_usbPort)&&voicePort.IsOpen);
+            // Only a fresh signed USB start for this Claude conversation can request help.
+            Func<string,nint,Action,Tab5VoiceUsbFocus?>? claudeFocus=null;
+            if(voicePort!=null&&Text(root,"client")=="claude"&&Text(root,"usbFocus")=="f24-v1"&&
+                Text(root,"source")!="tab5"&&ActivitySourceEnabled){
+                string task=Text(root,"taskId");
+                var registration=_claudeReviewBindings.GetOrCreateValue(pair);
+                claudeFocus=(port,window,notice)=>Bound()&&ActivitySourceEnabled&&ClaudeWorkspace.VoiceSession(task) is {} target
+                    ?ClaudeSendReview.OpenVoice(ClaudeWorkspace,registration,id,target,port,window,notice,
+                        ()=>Bound()&&ActivitySourceEnabled&&ClaudeWorkspace.VoiceSession(task)==target)
+                    :Tab5VoiceUsbFocus.Open(port);
+            }
+            result=_voice is Tab5VoiceHost host
+                ?await host.HandleBoundAsync(root,token,wait,pair,Bound,transport,
+                    Text(root,"usbFocus")=="f24-v1"?voicePort?.PortName:null,voicePort==null?null:UsbToggle,claudeFocus)
+                :_voice is null?throw new InvalidOperationException("电脑语音服务未就绪"):await _voice.HandleAsync(root,token,wait);
             if(result is Tab5VoiceReply observed) {
                 _voiceTransportPriority.Observe(Text(root,"op"),observed,transport,nonce);
                 if(Text(root,"client")!="claude")QuickConsole.ObserveVoice(voiceDevice,observed,voiceTarget);

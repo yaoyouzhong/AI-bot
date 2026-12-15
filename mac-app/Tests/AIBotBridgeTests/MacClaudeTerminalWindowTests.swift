@@ -9,6 +9,47 @@ final class MacClaudeTerminalWindowTests: XCTestCase {
         try XCTUnwrap(MacClaudeWindowComposer(([rule] + rows + [rule]).joined(separator: "\n")))
     }
 
+    func testReviewedShortcutGrantsOnlyIdlePlainText() throws {
+        let config = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: config) }
+        let file = config.appendingPathComponent("keybindings.json")
+        func capture() -> MacClaudeWindowBindings { .capture(config: config, before: time(nil) + 10) }
+        XCTAssertEqual(capture(), .standard)
+        let sample = #"{ "bindings": [{"context": "Chat", "bindings": {"ctrl+alt+g": "command:test-1"}}] }"#
+        try Data(sample.utf8).write(to: file)
+        let initial = capture()
+        XCTAssertTrue(initial.allows("send", images: false))
+        XCTAssertFalse(initial.allows("send", images: true))
+        XCTAssertFalse(initial.allows("steer", images: false))
+        XCTAssertFalse(initial.allows("interrupt", images: false))
+        XCTAssertEqual(MacClaudeWindowBindings.capture(config: config, before: time(nil)), .blocked)
+        try Data(sample.utf8).write(to: file, options: .atomic)
+        XCTAssertNotEqual(capture(), initial)
+        for (part, replacement) in [
+            ("ctrl+alt+g", "enter"), ("ctrl+alt+g", "ctrl+x ctrl+s"), ("command:test-1", "chat:submit"),
+            ("Chat", "Global"), ("command:test-1", "command:bad name"),
+            (#""context""#, #""context":"Chat", "context""#),
+            (#""ctrl+alt+g""#, #""enter":null, "ctrl+alt+g""#),
+            (#""ctrl+alt+g""#, #""ctrl+alt+g":"chat:submit", "ctrl+alt+g""#)
+        ] {
+            try Data(sample.replacingOccurrences(of: part, with: replacement).utf8).write(to: file)
+            XCTAssertEqual(capture(), .blocked)
+        }
+        for input in ["", "{", sample + "{}", sample + String(repeating: " ", count: 16384)] {
+            try Data(input.utf8).write(to: file)
+            XCTAssertEqual(capture(), .blocked)
+        }
+        let other = config.appendingPathComponent("other")
+        try Data(sample.utf8).write(to: other)
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: other)
+        XCTAssertEqual(capture(), .blocked)
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        XCTAssertEqual(capture(), .blocked)
+    }
+
     func testTerminalDiscoveryUsesIdentityInsteadOfAReleaseList() {
         let terminal: [String: Any] = ["entrypoint": "cli", "kind": "interactive"]
         for version in ["2.1.318", "2.1.322", "3.0.0"] {
@@ -188,7 +229,9 @@ final class MacClaudeTerminalWindowTests: XCTestCase {
         let session = try XCTUnwrap(UUID(uuidString: String(contentsOf: root.appendingPathComponent("terminal-session"), encoding: .utf8)))
         let config = root.appendingPathComponent(".claude")
         let client = try XCTUnwrap(MacClaudeTerminalWindow.find(session, config: config))
-        XCTAssertTrue(client.allows("send", images: true))
+        let reviewed = FileManager.default.fileExists(atPath: root.appendingPathComponent("reviewed-shortcut").path)
+        XCTAssertTrue(client.allows("send", images: false))
+        XCTAssertEqual(client.allows("send", images: true), !reviewed)
         let key = Data(0..<32)
         let store = MacTab5PrivateStore(root: root.appendingPathComponent("window-test-store-" + UUID().uuidString), key: { key })
         let registry = try MacClaudeHarnesses([
@@ -200,6 +243,8 @@ final class MacClaudeTerminalWindowTests: XCTestCase {
         defer { workspace.stop() }
         workspace.tasks.refresh()
         let task = try XCTUnwrap(backend.alias(session: session))
+        let controls = try XCTUnwrap(workspace.tasks.snapshot()?["controls"] as? [String: Any])
+        XCTAssertEqual((controls[task] as? [String: Any])?["canSend"] as? Bool, true)
         func until(_ predicate: () throws -> Bool) throws {
             let deadline = ProcessInfo.processInfo.systemUptime + 12
             repeat {
@@ -258,6 +303,14 @@ final class MacClaudeTerminalWindowTests: XCTestCase {
         let textTurn = try request("send", "fixture window 中文🙂\nsecond line  ")
         try until { try state(textTurn) == "completed" && client.state() == "idle" }
         print("WINDOW_STAGE text received")
+        if reviewed {
+            try Data("{}".utf8).write(to: config.appendingPathComponent("keybindings.json"), options: .atomic)
+            XCTAssertFalse(client.allows("send", images: false))
+            workspace.tasks.refresh()
+            let updated = workspace.tasks.snapshot()?["controls"] as? [String: Any]
+            XCTAssertNil(updated?[task] as? [String: Any])
+            return
+        }
         let jpeg = try MacTab5TestData.jpeg()
         let bitmap = try XCTUnwrap(NSBitmapImageRep(data: jpeg))
         let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
