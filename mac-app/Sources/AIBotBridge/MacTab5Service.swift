@@ -195,6 +195,7 @@ final class MacTab5Service {
         desktop = MacTab5Desktop(codex: codex, diagnostics: diagnostics)
         interactionDiagnostics.localDiagnostics = diagnostics
         assets.diagnostics = diagnostics.map { log in { log.cover($0) } }
+        codex.currentEditor = desktop
         codex.taskAppend = { [weak desktop] task, text, authorized, captureBaseline in
             guard let desktop else { throw MacCodexDesktopError.rejected("desktop_owner_unavailable") }
             try desktop.appendTask(task: task, text: text, authorized: authorized, captureBaseline: captureBaseline)

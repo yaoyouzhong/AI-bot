@@ -118,7 +118,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
            antigravityOwner:{ MacDeviceRegistry.shared.antigravityOwner(deviceID:$0) },
            antigravityCLI:MacAntigravityBrowser.installedCLI)
         self.tab5 = tab5
-        residentChecks = try? MacTab5ResidentIPC(service: tab5)
+        residentChecks = try? MacTab5ResidentIPC(service: tab5) { [weak self] in
+            guard let self, let device = self.devices.device("esp8266"), device.enabled else { throw MacTab5Error.unavailable }
+            let snapshot = self.devices.filter(self.reader.capture(extras:self.dataStore.snapshot()), kind:"esp8266")
+            let png = try MacDeviceScreenshot.mirror(snapshot, resources:self.resourceSnapshot(), language:self.espDisplayLanguage)
+            guard self.devices.device("esp8266") == device else { throw MacTab5Error.unavailable }
+            return png
+        }
         tab5.voice.onPermissionRepair = { [weak self] steps in
             DispatchQueue.main.async {
                 self?.permissionWindow().openVoiceRepair(steps: steps)

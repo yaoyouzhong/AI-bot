@@ -129,7 +129,7 @@ final class MacTab5FeaturesWindow: NSWindowController, NSWindowDelegate {
     }
     @objc private func toggleCodex() { preferences.set(codex.state == .on, forKey: MacTab5Codex.enabledKey); if codex.state == .off { preferences.set(false, forKey: MacTab5Codex.sendKey); send.state = .off } }
     @objc private func toggleSend() {
-        if codex.state != .on || !service.codex.canMutate {
+        if codex.state != .on || !service.codex.canConfigureSend {
             send.state = .off
             UiText.set(result,UiText.text("features.read_only"))
         }

@@ -293,15 +293,23 @@ final class MacCodexDesktopIPC {
         }
     }
 
+    // Thrown only before a connection exists. Handshake, peer validation,
+    // timeout and any command failure must never enter the alternate path.
+    struct NoListener: Error {}
+    func emptyQueues(_ task: String, text: String) -> Bool {
+        queueReceipt(task,text)?.known.isEmpty == true && serverQueueReceipt(task,text)?.known.isEmpty == true
+    }
     final class Socket: Wire {
         private var fd: Int32 = -1
-        init() throws {
-            let home = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) } ??
-                FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
+        init(home: URL = MacCodexLocalMetadata.home) throws {
             let folder = home.appendingPathComponent("ipc"), path = folder.appendingPathComponent("ipc.sock").path
             for (url, kind) in [(folder.path, mode_t(S_IFDIR)), (path, mode_t(S_IFSOCK))] {
                 var info = stat()
-                guard lstat(url, &info) == 0, info.st_uid == getuid(),
+                if lstat(url, &info) != 0 {
+                    if errno == ENOENT { throw NoListener() }
+                    throw MacCodexDesktopError.unavailable
+                }
+                guard info.st_uid == getuid(),
                       info.st_mode & S_IFMT == kind, info.st_mode & 0o077 == 0 else { throw MacCodexDesktopError.unavailable }
             }
             var address = sockaddr_un()
@@ -319,10 +327,13 @@ final class MacCodexDesktopIPC {
                     $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
                 }
                 if result != 0 {
+                    if errno == ECONNREFUSED || errno == ENOENT { throw NoListener() }
                     guard errno == EINPROGRESS else { throw MacCodexDesktopError.unavailable }
                     try wait(POLLOUT, until: ProcessInfo.processInfo.systemUptime + 1)
                     var error: Int32 = 0, size = socklen_t(MemoryLayout<Int32>.size)
-                    guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &size) == 0, error == 0 else { throw MacCodexDesktopError.unavailable }
+                    guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &size) == 0 else { throw MacCodexDesktopError.unavailable }
+                    if error == ECONNREFUSED { throw NoListener() }
+                    guard error == 0 else { throw MacCodexDesktopError.unavailable }
                 }
                 var uid: uid_t = 0, gid: gid_t = 0, pid: pid_t = 0
                 var size = socklen_t(MemoryLayout<pid_t>.size)

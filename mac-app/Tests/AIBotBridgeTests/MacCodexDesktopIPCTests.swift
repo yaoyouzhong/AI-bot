@@ -255,11 +255,14 @@ final class MacCodexDesktopIPCTests: XCTestCase {
     }
 
     func testExpiredAvailabilityRevalidatesQuickSubmitBeforeChangingComposer() throws {
-        for failure in ["", "owner", "shape", "policy", "consent"] {
+        for failure in ["", "owner", "shape", "policy", "consent", "disconnected"] {
             let wire = Wire(), root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }
             var now: TimeInterval = 100, allowed = true, sendEnabled = true, value = "", editorWrites = 0
-            let ipc = MacCodexDesktopIPC(clock: { now }, connect: { wire })
+            let ipc = MacCodexDesktopIPC(clock: { now }, connect: {
+                if failure == "disconnected" && now > 100 { throw MacCodexDesktopError.unavailable }
+                return wire
+            })
             let codex = MacTab5Codex(store: .init(root: root, key: { Data(repeating: 9, count: 32) }),
                 enabled: { true }, sendEnabled: { sendEnabled }, clock: { now }, canMutate: { allowed }, desktop: ipc,
                 call: { method, _ in
