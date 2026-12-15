@@ -130,8 +130,6 @@ internal sealed class DeviceCenterForm : Form
             ManageAction("tab5.connection.upgrade",d.Kind==HardwareKind.Tab5?"upgrade-tab5":"flash");
             if(d.Kind==HardwareKind.Esp8266){
                 ManageAction("flash.backup","backup");
-                ManageAction("desktop.device_information","info");
-                ManageAction("desktop.connection_diagnostics","fallback");
             }
             _manage.Items.Add(new ToolStripSeparator());_manage.Items.Add(UiText.Get("desktop.remove_device"),null,async(_,_)=>await Change(d,true));
             _connection.Margin=new Padding(0,0,0,12);_detail.Controls.Add(_health);_detail.Controls.Add(_transport);_detail.Controls.Add(_connection);

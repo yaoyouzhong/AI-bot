@@ -19,7 +19,11 @@ internal static class AntigravityPageRenderer
             return minutes>=1440?$"{minutes/1440}d {minutes%1440/60}h":minutes>=60?$"{minutes/60}h {minutes%60}m":$"{minutes}m";
         }
     }
-    internal readonly record struct Page(Window FiveHour,Window Weekly,bool Cached,string? Membership,string Status,bool StatusWarning);
+    internal readonly record struct Page(Window FiveHour,Window Weekly,bool Cached,string Status)
+    {
+        // Only the perimeter uses consumed quota. Missing Weekly has no fallback.
+        internal int RingPixels => Weekly.Percent is double p ? (int)((100-p)*928/100) : 0;
+    }
     private static readonly Window Unknown = new("--",null,null,null,false);
     private static Window ReadWindow(AntigravityQuotaGroup? group,int seconds)
     {
@@ -28,7 +32,7 @@ internal static class AntigravityPageRenderer
         var w=matches[0];
         if(w.Disabled==true)return new("Off",null,null,null,true);
         if(w.RemainingCount is null && w.RemainingPercent is double p && double.IsFinite(p) && p>=0 && p<=100)
-            return new(((int)p).ToString(CultureInfo.InvariantCulture)+"%",p,null,w.ResetAt,false);
+            return new(((int)(p+0.5)).ToString(CultureInfo.InvariantCulture)+"%",p,null,w.ResetAt,false);
         if(w.RemainingPercent is null && w.RemainingCount is double c && double.IsFinite(c) && c>=0)
             return new(CountText(c,10),null,c,w.ResetAt,false);
         return Unknown;
@@ -49,48 +53,41 @@ internal static class AntigravityPageRenderer
         bool cached=quota?.Stale==true && hasData;
         string label=cached?L("缓存","Cached"):status switch
         {
-            "ok" when hasData && quota?.Stale==false=>"",
             "not_installed"=>L("未装","No CLI"),
             "unsupported_version"=>L("旧版","CLI old"),
             "unavailable"=>L("不可用","Unavailable"),
-            "unsupported_format"=>L("格式未知","Format?"),
-            _=>L("未知","Unknown")
+            "unsupported_format"=>L("格式不可用","Format?"),
+            _=>""
         };
         // Official usage does not guarantee a membership tier; never infer one.
-        return new(five,weekly,cached,null,label,cached || status!="");
+        return new(five,weekly,cached,label);
     }
 
     // RGB565 device colors, expanded to native desktop RGB.
     private static readonly Color Gray=Color.FromArgb(148,146,148),Track=Color.FromArgb(33,32,33),
         Green=Color.Lime,Orange=Color.FromArgb(255,182,0),Panel=Color.FromArgb(16,16,16),Outline=Color.FromArgb(41,52,41);
-    private static readonly Lazy<Bitmap> Pet=new(()=>
+    private static readonly Lazy<Bitmap> Pet=new(()=>LoadArt("StarlightPet",112));
+    private static readonly Lazy<Bitmap> Logo=new(()=>LoadArt("GeminiMirrorLogo",36));
+    private static Bitmap LoadArt(string name,int size)
     {
-        using var stream=typeof(AntigravityPageRenderer).Assembly.GetManifestResourceStream("AIBotBridge.StarlightPet")
-            ??throw new InvalidOperationException("Missing original Starlight mascot.");
+        using var stream=typeof(AntigravityPageRenderer).Assembly.GetManifestResourceStream("AIBotBridge."+name)
+            ??throw new InvalidOperationException("Missing Gemini mirror asset: "+name);
         using var decoded=new Bitmap(stream);
-        if(decoded.Width!=112 || decoded.Height!=112)throw new InvalidOperationException("Invalid Starlight mascot size.");
+        if(decoded.Width!=size || decoded.Height!=size)throw new InvalidOperationException("Invalid Gemini mirror asset: "+name);
         return new Bitmap(decoded);
-    });
+    }
     internal static void Draw(Graphics g,StatusSnapshot status,bool english)
     {
         var page=Present(status.Quotas?.Antigravity,english);
         g.Clear(Color.Black);
-        DrawRing(g,page.FiveHour,page.Cached);
-        PixelText(g,"Gemini",14,31,1,0x07FF);
-        int badgeWidth=english?74:48;
-        // Reserve placement for a verified official tier without drawing an empty badge.
-        if(page.Membership is {Length:>0} membership)
-        {
-            DrawPanel(g,new(61,29,badgeWidth,18),5,Color.Black,Gray);
-            if(english)Centered(g,membership,61+badgeWidth/2,38,2,0x9492);
-            else DrawChinese(g,membership,61+(badgeWidth-membership.Length*18)/2,29,0x9492);
-        }
+        DrawRing(g,page.RingPixels,page.Cached);
+        g.DrawImageUnscaled(Logo.Value,16,20);
         if(page.Status.Length>0)
         {
-            ushort statusColor=page.StatusWarning?(ushort)0xFDA0:(ushort)0x9492;
+            const ushort statusColor=0xFDA0;
             if(english)
             {
-                int font=DeviceAscii.Width(page.Status,2)<=221-(61+badgeWidth+5)?2:1;
+                int font=DeviceAscii.Width(page.Status,2)<=221-127?2:1;
                 PixelText(g,page.Status,221-DeviceAscii.Width(page.Status,font),font==2?30:34,font,statusColor);
             }
             else DrawChinese(g,page.Status,221-page.Status.Length*18,29,statusColor);
@@ -102,14 +99,14 @@ internal static class AntigravityPageRenderer
         DrawRow(g,"5H",page.FiveHour,page.Cached,status.EpochUtc,weeklyTop-PanelHeight-panelGap);
         DrawRow(g,"Weekly",page.Weekly,page.Cached,status.EpochUtc,weeklyTop);
     }
-    private static void DrawRing(Graphics g,Window window,bool cached)
+    private static void DrawRing(Graphics g,int span,bool cached)
     {
         PixelGeometry(g,() =>
         {
         Rectangle[] sides=[new(4,4,232,10),new(226,4,10,232),new(4,226,232,10),new(4,4,10,232)];
         using var track=new SolidBrush(Track);using var fill=new SolidBrush(cached?Orange:Green);
         foreach(var side in sides)g.FillRectangle(track,side);
-        int remaining=window.Pixels(928);
+        int remaining=span;
         foreach(var side in sides)
         {
             int n=Math.Clamp(remaining,0,232);remaining-=232;

@@ -15,7 +15,7 @@ enum MacESPStatusValidation {
         let original = try encoder.encode(snapshot)
         try check("oversize regression fixture",original.count > 6144)
         guard let frame = SerialBridge.statusFrame(snapshot), let root = try JSONSerialization.jsonObject(with:Data(frame.dropFirst(7).dropLast())) as? [String:Any], let data = root["data"] as? [String:Any] else { throw MacTab5LocalError.invalid("ESP status missing frame") }
-        try check("complete bounded heartbeat",frame.count <= 6144 && root["version"] as? Int == 1 && root["type"] as? String == "status")
+        try check("complete bounded heartbeat",frame.last == 10 && frame.dropLast().count <= 6144 && root["version"] as? Int == 1 && root["type"] as? String == "status")
         let w = data["weather"] as? [String:Any], m = data["systemMetrics"] as? [String:Any]
         try check("forecast omitted only in projection",w?["hourly"] == nil && w?["daily"] == nil && w?["city"] as? String == "中文城市")
         try check("metrics timestamp and zero retained",m?["samples"] == nil && m?["updatedAt"] != nil && m?["cpuPercent"] as? Int == 0)
@@ -68,9 +68,9 @@ enum MacESPStatusValidation {
                 displayPolicy:googlePolicy,domesticQuotas:domestic,followApp:"codex")
         }
         func wire(_ value:MacStatusSnapshot) throws -> (Int,[String:Any]) {
-            guard let bytes = SerialBridge.statusFrame(value), let frame = try JSONSerialization.jsonObject(with:Data(bytes.dropFirst(7).dropLast())) as? [String:Any],
+            guard let bytes = SerialBridge.statusFrame(value), bytes.last == 10, let frame = try JSONSerialization.jsonObject(with:Data(bytes.dropFirst(7).dropLast())) as? [String:Any],
                 let data = frame["data"] as? [String:Any] else { throw MacTab5LocalError.invalid("Combined ESP status missing frame") }
-            return (bytes.count,data)
+            return (bytes.dropLast().count,data)
         }
         let full = combined(google), originalFull = try encoder.encode(full)
         let (googleBytes,googleData) = try wire(full)

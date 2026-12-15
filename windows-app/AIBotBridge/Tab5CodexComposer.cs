@@ -87,12 +87,14 @@ internal static partial class Tab5CodexComposer
             if(button is null||!button.Current.IsEnabled||!button.TryGetCurrentPattern(InvokePattern.Pattern,out var action))
                 return Finish(new(false,false,"native_submit_unavailable"));
             nint window=GetForegroundWindow();int[] actionId=button.GetRuntimeId();string actionName=button.Current.Name;
+            if(preparedBaseline?.StoredOrdinal is not null && !Tab5CodexStoredSend.SendButton(actionName))
+                return Finish(new(false,false,"turn_changed"));
             var baseline=target.Question?null:preparedBaseline??await Tab5CodexDeliveryReceipt.ReadAsync(task,expected.Text,token);
             if(requireReceipt&&!target.Question&&!HasBaseline(baseline,task,expected.Text))
                 return Finish(new(false,false,"delivery_baseline_unavailable"));
             bool Ready() {
                 if(guard is not null&&(readiness=guard()).Length>0)return false;
-                readiness=SubmitReadiness(task,title,expected,window,actionId);
+                readiness=SubmitReadiness(task,title,expected,window,actionId,preparedBaseline?.StoredOrdinal is not null);
                 if(readiness=="ready"&&baseline is {Local:not null,Server:not null})captureBaseline?.Invoke(baseline);
                 return readiness=="ready";
             }
@@ -128,7 +130,7 @@ internal static partial class Tab5CodexComposer
         baseline is {Local:not null,Server:not null}&&baseline.TaskId==task&&baseline.TextHash==Tab5CodexDeliveryReceipt.Digest(text);
     // Read the same guards used immediately before Invoke, without changing UI
     // state or logging the user's text, title, identities or queue contents.
-    private static string SubmitReadiness(string task,string title,DraftSnapshot expected,nint window,int[] actionId) {
+    private static string SubmitReadiness(string task,string title,DraftSnapshot expected,nint window,int[] actionId,bool sendOnly=false) {
         if(GetForegroundWindow()!=window)return "foreground_changed";
         if(UniqueTitle(task)!=title)return "target_title_changed";
         var current=FindTarget(title);
@@ -138,6 +140,7 @@ internal static partial class Tab5CodexComposer
         if(current.Key!=expected.Identity)return "target_changed";
         var action=FindAction(current);
         if(action is null)return "action_unavailable";
+        if(sendOnly&&!Tab5CodexStoredSend.SendButton(action.Current.Name))return "turn_changed";
         if(!action.Current.IsEnabled)return "action_disabled";
         if(!action.GetRuntimeId().SequenceEqual(actionId))return "action_replaced";
         if(GetForegroundWindow()!=window)return "foreground_changed_final";

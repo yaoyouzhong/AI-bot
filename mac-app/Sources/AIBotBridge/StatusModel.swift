@@ -214,6 +214,7 @@ struct MacStatusSnapshot: Codable {
     var domesticQuotas: DomesticQuotaSnapshot? = nil
     var followApp: String? = nil
     var quotaTrend: MacQuotaTrend? = nil
+    var tab5Configuration: [String:Bool]? = nil
 }
 
 final class SessionActivityReader {

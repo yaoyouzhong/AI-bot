@@ -19,10 +19,26 @@ internal static class BridgeAdminSelfTest
     }
     internal static void Run(){
         int checks=0;void Check(bool ok,string reason){checks++;if(!ok)throw new InvalidOperationException(reason);}
+#if AIBOT_USER_TRAY_TRIAL
+        for(int state=0;state<8;state++)
+            Check(BridgeElevation.AcceptOrdinaryRegistration((state&1)!=0,(state&2)!=0,(state&4)!=0)==(state==7),
+                "trial must not fall back to an elevated, unregistered or non-machine tray");
+#endif
         dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service",true)!)!;
         scheduler.Connect();
         foreach(bool enabled in new[]{true,false}){
             dynamic definition=StartupRegistration.CreateDefinition(scheduler,Environment.ProcessPath!,enabled);
+#if AIBOT_USER_TRAY_TRIAL
+            Check((int)definition.Principal.RunLevel==0&&!BridgeElevation.IsAdministrator,
+                "user tray trial requires a non-elevated test process and LUA task");
+#else
+            Check((int)definition.Principal.RunLevel==1,"protected legacy task preserved");
+#endif
+            Check((int)definition.Principal.RunLevel==StartupRegistration.TrayRunLevel&&
+                (int)definition.Principal.LogonType==3&&!((bool)definition.Settings.Enabled),
+                "interactive task must start disabled for verification");
+            Check(StartupRegistration.KnownLevel(1)&&!StartupRegistration.KnownLevel(-1)&&!StartupRegistration.KnownLevel(2),
+                "only the current and recognized legacy registration are valid");
             Check((int)definition.Settings.Priority==4 && (bool)definition.Triggers.Item(1).Enabled==enabled,
                 "interactive priority must preserve the user's logon trigger");
         }

@@ -6,12 +6,14 @@ internal sealed partial class Tab5Service
     internal static async Task WirelessBootSelfTestAsync() {
         if(!AppPaths.IsPublicSelfTest)AppPaths.BeginPublicSelfTest();
         int checks=0;
-        void Check(bool value,string message){checks++;if(!value)throw new Exception(message);}
+        void Check(bool value,string message){Interlocked.Increment(ref checks);if(!value)throw new Exception(message);}
         Check(!SupportsWirelessBoot("0.2.225-ui")&&SupportsWirelessBoot("0.2.226-ui"),"Wireless capability version boundary");
         string folder=Path.Combine(Path.GetTempPath(),"tab5-wireless-boot-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
         try {
-            string path=Path.Combine(folder,"test.bin");File.WriteAllBytes(path,TestFirmwareImage.Create("0.2.226-ui"));var image=Tab5OtaPackage.Load(path);
-            foreach(string transport in new[]{"Wi-Fi","BLE"}) {
+            string path=Path.Combine(folder,"test.bin");File.WriteAllBytes(path,TestFirmwareImage.Create("0.2.226-ui"));
+            // Each simulated transport owns its pairing store, delivery and verification state.
+            async Task VerifyTransportAsync(string transport) {
+                var image=Tab5OtaPackage.Load(path);
                 var store=new Tab5PairingStore(Path.Combine(folder,transport));var pair=store.Pair("001122aabbcc","USB\\FIXTURE");
                 using var service=new Tab5Service(store);service.UsbDevices=()=>[];
                 service.Publish(new(1,"12:00",DateTimeOffset.UtcNow.ToUnixTimeSeconds(),0,DateTimeOffset.UtcNow,new("idle",null),new("idle",null)));
@@ -92,6 +94,7 @@ internal sealed partial class Tab5Service
                 try{await retry;throw new Exception("Manual retry ignored cancellation");}catch(OperationCanceledException){}
                 Check(!service.AutoBootPending,"A manual retry reopened completed automatic verification");
             }
+            await Task.WhenAll(VerifyTransportAsync("Wi-Fi"),VerifyTransportAsync("BLE"));
             Console.WriteLine($"WIRELESS_BOOT_OK checks={checks}; authenticated Wi-Fi/BLE 3-sample lifecycle, identity/transport/challenge/auth/replay rejection, hash/state/uptime checks, cancellation and automatic post-transfer verification");
         }finally{Directory.Delete(folder,true);}
     }

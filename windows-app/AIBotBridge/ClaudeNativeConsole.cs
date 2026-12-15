@@ -16,6 +16,7 @@ internal static class ClaudeNativeConsole
         using var output=Console.OpenStandardOutput();
         using var input=new StreamReader(Console.OpenStandardInput(),Encoding.UTF8);
         (Guid Session,string Scope)? binding=null;
+        (string Target,string Stamp,string Text)? typed=null;
         // One bounded worker per send. Every command still attaches afresh and
         // verifies identity, console ownership, raw mode and the exact snapshot.
         for(int i=0;i<64;i++){
@@ -23,12 +24,12 @@ internal static class ClaudeNativeConsole
             try{raw=input.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();}
             catch(TimeoutException){return;}
             if(raw is null)return;
-            RunCommand(raw,output,ref binding);
+            RunCommand(raw,output,ref binding,ref typed);
             output.Flush();
             if(Environment.ExitCode!=0)return; // Never continue after uncertain input.
         }
     }
-    private static void RunCommand(string raw,Stream output,ref (Guid Session,string Scope)? binding) {
+    private static void RunCommand(string raw,Stream output,ref (Guid Session,string Scope)? binding,ref (string Target,string Stamp,string Text)? typed) {
         string stage="profile";
         try {
             AppProfileGuard.EnsureDesktopProfile();
@@ -50,7 +51,7 @@ internal static class ClaudeNativeConsole
             stage="attach";
             FreeConsole();if(!AttachConsole((uint)native.Pid))throw new Win32Exception(Marshal.GetLastWin32Error());
             try {
-                using var input=CreateFileW("CONIN$",0xC0000000,3,0,3,0,0);using var screen=CreateFileW("CONOUT$",0x80000000,3,0,3,0,0);
+                using var input=CreateFileW("CONIN$",ticket.Action is "exclusive" or "read"?0x80000000u:0xC0000000u,3,0,3,0,0);using var screen=CreateFileW("CONOUT$",0x80000000,3,0,3,0,0);
                 if(input.IsInvalid||screen.IsInvalid)throw new IOException("Native console unavailable");
                 uint[] pids=new uint[128];uint count=GetConsoleProcessList(pids,128);
                 if(count==0||count>128||!pids.Take((int)count).Contains((uint)native.Pid))throw new IOException("Native console identity changed");
@@ -63,7 +64,10 @@ internal static class ClaudeNativeConsole
                     if(!GetConsoleMode(input,out uint mode)||(mode&7)!=0)throw new IOException("Native raw input unavailable");
                     if(exclusive){
                         uint owners=GetConsoleProcessList(pids,128);
-                        if(owners>128||!ClaudeConsoleOwners.Matches(pids.Take((int)owners).ToArray(),native.Pid))
+                        if(owners>128||!ClaudeConsoleOwners.Matches(pids.Take((int)owners).ToArray(),native.Pid)||
+                            ticket.RequiredShell is {} expected&&(!pids.Take((int)owners).Contains((uint)expected.Pid)||
+                                ClaudeNativeTerminal.ShellFor(native.Pid)!=expected||WindowsSessionLock.Read()!=false||
+                                !Tab5DesktopActivation.IsInteractive()))
                             throw new IOException("Native console is shared");
                     }
                 }
@@ -72,23 +76,56 @@ internal static class ClaudeNativeConsole
                     if(ticket.ParentUser is {} user&&!native.RunningTurn(user))throw new IOException("Native turn changed");
                     if(Environment.TickCount64>=ticket.WriteDeadline)throw new IOException("Native write expired");
                 }
-                stage="raw_mode";Ready();stage="composer";var before=Snapshot(screen);
+                if(ticket.BindingStamp!=null&&ticket.RequiredShell==null)throw new IOException("Native terminal changed");
+                stage="raw_mode";Ready();stage="composer";var before=Snapshot(screen,ticket.BindingStamp is not null);
+                // Reject an unsupported draft before the parent marks a dispatch.
+                if(ticket.Action=="exclusive"&&ticket.BindingStamp!=null&&ticket.Text.Length>0&&
+                    (!GetConsoleScreenBufferInfo(screen,out var preflight)||
+                     !ClaudePromptBindings.Fits(ticket.Text,preflight.Size.X,out _)))
+                    throw new IOException("Native console layout unavailable");
                 var value=before;
                 if(ticket.Action is not ("read" or "exclusive")) {
                     stage="input";
-                    string keys=Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile),".claude","keybindings.json");
-                    if(File.Exists(keys))throw new IOException("Native keybindings changed");
+                    bool plain=ticket.Action is ("foreground-type" or "foreground-send") && ticket.ParentUser is null &&
+                        ticket.RequiredShell!=null && ClaudeSendReview.Plain("send",ticket.Text,0);
+                    var bound=ticket.RequiredShell is {} shellIdentity?native.BoundTo(shellIdentity):native;
+                    using var keys=bound.CaptureBindings(plain);
+                    if(!keys.Matches(ticket.BindingStamp))throw new IOException("Native keybindings changed");
+                    if(keys.Stamp!=null&&ticket.Action=="foreground-send"&&
+                       typed!=(before.Target,keys.Stamp,ticket.Text))throw new IOException("Native snapshot changed");
+                    void GuardPrompt(bool afterProbe=false){
+                        if(keys.Stamp is null)return;
+                        using var current=bound.CaptureBindings(plain);
+                        if(!current.Matches(keys.Stamp))throw new IOException("Native keybindings changed");
+                        BeforeWrite();
+                        if(!GetConsoleScreenBufferInfo(screen,out var layout)||
+                           !ClaudePromptBindings.Fits(ticket.Text,layout.Size.X,out _)||
+                           !GetNumberOfConsoleInputEvents(input,out uint pending)||pending!=0||
+                           native.State!="idle"||before.Images!=0)throw new IOException("Native prompt unavailable");
+                        var live=Snapshot(screen,true);
+                        if(live.Target!=before.Target||live.Images!=0||
+                           (ticket.Action=="foreground-type"
+                              ?!(live==before&&(before.Empty||before.SuggestionCandidate)||afterProbe&&live.Empty)
+                              :live!=before||before.SuggestionCandidate||before.Text!=ticket.Text))
+                            throw new IOException("Native prompt unavailable");
+                        if(new[]{0x10,0x11,0x12,0x5B,0x5C}.Any(k=>(GetAsyncKeyState(k)&0x8000)!=0))
+                            throw new IOException("Native modifier active");
+                    }
+                    GuardPrompt();
                     if(ticket.Expected!=before)throw new IOException("Native snapshot changed");
                     if(new[]{0x10,0x11,0x12,0x5B,0x5C}.Any(k=>(GetAsyncKeyState(k)&0x8000)!=0))throw new IOException("Native modifier active");
                     BeforeWrite();
                     if(ticket.Action=="foreground-type"){
                         if(ticket.ParentUser is null&&native.State!="idle"||ticket.Text.Length is 0 or >8192||ticket.Text.Any(char.IsControl)||
                             before.Images!=0||!(before.Empty||before.SuggestionCandidate))throw new IOException("Native input changed");
-                        if(before.SuggestionCandidate)CheckPlaceholder(input,screen,before,BeforeWrite);
+                        if(keys.Stamp!=null&&typed!=null)throw new IOException("Native input changed");
+                        if(before.SuggestionCandidate)CheckPlaceholder(input,screen,before,BeforeWrite,keys.Stamp!=null);
                         BeforeWrite();
-                        var current=Snapshot(screen);
+                        var current=Snapshot(screen,keys.Stamp!=null);
                         if(current.Target!=before.Target||!current.Empty&&current!=before)throw new IOException("Native input changed");
+                        GuardPrompt(afterProbe:true);
                         Write(input,ticket.Text.SelectMany(c=>new[]{Key(c,0,0,true),Key(c,0,0,false)}).ToArray());
+                        if(keys.Stamp!=null)typed=(before.Target,keys.Stamp,ticket.Text);
                     }else if(ticket.Action is "foreground-send" or "foreground-verify"){
                         if(ticket.ParentUser is null&&native.State!="idle"||before.Empty||before.SuggestionCandidate||before.Images!=0)throw new IOException("Native input changed");
                         if(before.Text!=ticket.Text){
@@ -96,7 +133,9 @@ internal static class ClaudeNativeConsole
                             VerifyWrappedSpace(input,screen,before,ticket.Text,BeforeWrite);
                         }
                         BeforeWrite();
-                        if(Snapshot(screen)!=before)throw new IOException("Native input changed");
+                        if(Snapshot(screen,keys.Stamp!=null)!=before)throw new IOException("Native input changed");
+                        GuardPrompt();
+                        typed=null;
                         if(ticket.Action=="foreground-send")Write(input,[Key('\r',0x0D,0,true),Key('\r',0x0D,0,false)]);
                     }else if(ticket.Action=="foreground-interrupt"){
                         if(ticket.ParentUser is null||!before.Empty&&!before.SuggestionCandidate||before.Images!=0)throw new IOException("Native input changed");
@@ -130,6 +169,9 @@ internal static class ClaudeNativeConsole
                         Write(input,[Key((char)3,0x43,8,true),Key((char)3,0x43,8,false)]);
                     } else throw new IOException("Native action unsupported");
                 }
+                // A read-only context check does not need the terminal's contents.
+                if(ticket.Action=="exclusive"&&ticket.BindingStamp!=null&&ticket.Text.Length==0)
+                    value=value with {Text="",WrappedText=""};
                 // Mutation acknowledgement is not delivery; the parent always
                 // confirms via the original native transcript / settled state.
                 output.Write(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value)+"\n"));
@@ -139,6 +181,8 @@ internal static class ClaudeNativeConsole
                 "Native composer boundary unavailable"=>"composer_boundary",
                 "Native multiline draft unavailable"=>"multiline_draft",
                 "Native prompt unavailable"=>"prompt",
+                "Native caret unavailable"=>"caret",
+                "Native chat context unavailable"=>"chat_context",
                 "Native console layout unavailable"=>"layout",
                 "Clipboard ownership changed"=>"clipboard_changed",
                 "Clipboard format cannot be preserved"=>"clipboard_format",
@@ -210,8 +254,8 @@ internal static class ClaudeNativeConsole
         bool restored=lengthMatches&&Move(expected.Length,0x27);
         if(!restored||!At(end.X,end.Y)||Snapshot(screen)!=before)throw new IOException("Native input changed");
     }
-    private static void CheckPlaceholder(SafeFileHandle input,SafeFileHandle screen,ClaudeNativeTerminal.View original,Action ready)=>
-        CheckPlaceholder(original,ready,()=>Snapshot(screen),c=>Write(input,[Key(c,c=='\b'?(ushort)0x08:(ushort)0x5A,0,true),Key(c,c=='\b'?(ushort)0x08:(ushort)0x5A,0,false)]),()=>Environment.TickCount64,Thread.Sleep);
+    private static void CheckPlaceholder(SafeFileHandle input,SafeFileHandle screen,ClaudeNativeTerminal.View original,Action ready,bool strict=false)=>
+        CheckPlaceholder(original,ready,()=>Snapshot(screen,strict,original.Text),c=>Write(input,[Key(c,c=='\b'?(ushort)0x08:(ushort)0x5A,0,true),Key(c,c=='\b'?(ushort)0x08:(ushort)0x5A,0,false)]),()=>Environment.TickCount64,Thread.Sleep);
     internal static void CheckPlaceholder(ClaudeNativeTerminal.View original,Action ready,Func<ClaudeNativeTerminal.View> observe,
         Action<char> type,Func<long> clock,Action<int> wait){
         // Determine whether the faint suffix is a suggestion or actual text at
@@ -270,9 +314,9 @@ internal static class ClaudeNativeConsole
         }
         throw new IOException("Native paste acknowledgement timed out");
     }
-    private static ClaudeNativeTerminal.View Snapshot(SafeFileHandle handle) {
+    private static ClaudeNativeTerminal.View Snapshot(SafeFileHandle handle,bool strict=false,string? probedDraft=null) {
         if(!GetConsoleScreenBufferInfo(handle,out var info)||info.Size.X is <20 or >600)throw new IOException("Native console layout unavailable");
-        int width=info.Size.X;short top=(short)Math.Max(info.Window.Top,info.Cursor.Y-24),bottom=(short)Math.Min(info.Window.Bottom,info.Cursor.Y+2);int height=bottom-top+1;
+        int width=info.Size.X;short top=(short)Math.Max(info.Window.Top,info.Cursor.Y-24),bottom=(short)Math.Min(info.Window.Bottom,info.Cursor.Y+(strict?3:2));int height=bottom-top+1;
         var cells=new Cell[width*height];var rect=new Rect{Left=0,Top=top,Right=(short)(width-1),Bottom=bottom};
         if(!ReadConsoleOutputW(handle,cells,new(){X=(short)width,Y=(short)height},new(),ref rect))throw new IOException("Native console read unavailable");
         string Row(int y){var text=new StringBuilder();for(int x=0;x<width;x++){var c=cells[(y-top)*width+x];if((c.Attributes&0x200)==0)text.Append(c.Character=='\0'?' ':c.Character);}return text.ToString();}
@@ -282,7 +326,29 @@ internal static class ClaudeNativeConsole
         bool Dim(int y,int _)=>DimSuffix(Enumerable.Range(2,width-2).Select(x=>{
             var cell=cells[(y-top)*width+x];return(cell.Character,cell.Attributes);
         }));
-        return ParseRows(Row,Dim,top,bottom,info.Cursor.Y,info.Cursor.X,GetConsoleWindow()+":"+width);
+        var view=ParseRows(Row,Dim,top,bottom,info.Cursor.Y,info.Cursor.X,GetConsoleWindow()+":"+width);
+        if(strict){
+            if(info.Window.Left!=0||info.Window.Right!=width-1||rect.Top!=top||rect.Bottom!=bottom||
+               rect.Left!=0||rect.Right!=width-1)throw new IOException("Native console layout unavailable");
+            bool read=GetConsoleCursorInfo(handle,out var cursor);
+            int error=Marshal.GetLastWin32Error();
+            if(read&&cursor.Visible==0||!read&&error!=5)throw new IOException("Native caret unavailable");
+            if(!ClaudePromptBindings.Prompt(Row,top,info.Window.Bottom,info.Cursor.Y,info.Cursor.X,read,view.Text)){
+                // Some Windows console hosts deny the cursor visibility query
+                // while serving buffer position and cell reads. This layout
+                // additionally requires marker verification and typed readback.
+                // Only the placeholder undo can inspect an insertion before a real draft.
+                bool undo=probedDraft!=null&&info.Cursor.X==3&&view.Text=="z"+probedDraft;
+                if(!ClaudePromptBindings.ModePrompt(Row,top,info.Window.Bottom,info.Cursor.Y,undo?2:info.Cursor.X,view.Text,undo||view.SuggestionCandidate,!BridgeElevation.IsAdministrator)||
+                   cells.Skip((info.Cursor.Y+2-top)*width).Any(c=>(c.Attributes&0x4000)!=0))
+                    throw new IOException("Native chat context unavailable");
+                // Custom status metrics refresh independently. Revalidate the row above, bind the mode.
+                string footer=Row(info.Cursor.Y)[..2]+Row(info.Cursor.Y+3);
+                view=view with {Target=view.Target+":"+ClaudeNativeContent.Hash(Encoding.UTF8.GetBytes(footer))};
+            }
+            if(!GetConsoleScreenBufferInfo(handle,out var now)||!now.Equals(info))throw new IOException("Native snapshot changed");
+        }
+        return view;
     }
     internal static bool DimSuffix(IEnumerable<(char Character,ushort Attributes)> cells)=>cells.All(cell=>
         cell.Character=='\0'||char.IsWhiteSpace(cell.Character)||(cell.Attributes&0x200)!=0||(cell.Attributes&15)==8);
@@ -379,6 +445,9 @@ internal static class ClaudeNativeConsole
     [DllImport("kernel32.dll")]private static extern bool FreeConsole();
     [DllImport("kernel32.dll",SetLastError=true)]private static extern bool AttachConsole(uint pid);
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]private static extern SafeFileHandle CreateFileW(string path,uint access,uint share,nint security,uint creation,uint flags,nint template);
+    [StructLayout(LayoutKind.Sequential)]private struct CursorInfo {public uint Size;public int Visible;}
+    [DllImport("kernel32.dll",SetLastError=true)]private static extern bool GetConsoleCursorInfo(SafeFileHandle h,out CursorInfo cursor);
+    [DllImport("kernel32.dll")]private static extern bool GetNumberOfConsoleInputEvents(SafeFileHandle input,out uint count);
     [DllImport("kernel32.dll")]private static extern bool GetConsoleMode(SafeFileHandle h,out uint mode);
     [DllImport("kernel32.dll")]private static extern bool GetConsoleScreenBufferInfo(SafeFileHandle h,out Info info);
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]private static extern bool ReadConsoleOutputW(SafeFileHandle h,[Out] Cell[] cells,Coord size,Coord start,ref Rect area);

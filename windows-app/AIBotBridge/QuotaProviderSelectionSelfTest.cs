@@ -40,6 +40,16 @@ internal static class QuotaProviderSelectionSelfTest
         var domestic=new DomesticProviderQuotaSnapshot("qwen",null,1,now,2,now,10,null,"CNY",now,false);
         var google=AntigravityQuota.Parse(AntigravityQuotaSelfTest.Sample,now);
         var s=new StatusSnapshot(1,"12:00",0,0,now,new("idle",null),new("idle",null),Quotas:new(main,main,google),DomesticQuotas:new(domestic,domestic,domestic,domestic,domestic,domestic,domestic,domestic));
+        JsonNode Tab(StatusSnapshot snapshot)=>JsonNode.Parse(Tab5Protocol.Snapshot(snapshot,"001122334455","fixture",1,inputClock:()=>0))!["data"]!;
+        var flags=QuotaProviderSelection.Tab5Flags(tab,null,configured);
+        var projected=QuotaProviderSelection.Project(s,QuotaProviderSelection.SelectedForDevice(tab,null,configured)) with {Tab5Configuration=flags};
+        var packet=Tab(projected);var rows=packet["quotaDetails"]!;
+        Check(rows[0]!["configured"]!.GetValue<bool>()&&rows[1]!["configured"] is null&&rows[2]!["id"]!.GetValue<string>()=="alibaba"&&rows[2]!["configured"]!.GetValue<bool>()&&!rows[7]!["configured"]!.GetValue<bool>(),"TAB5 configuration mapping");
+        Check(packet["quotas"]!["antigravity"]!["configured"]!.GetValue<bool>()&&Tab(s)["quotaDetails"]![0]!["configured"] is null,"TAB5 Google or legacy flags");
+        var missing=Tab(projected with {Quotas=null});
+        Check(missing["quotas"] is null&&missing["antigravityConfiguration"]!["configured"]!.GetValue<bool>(),"Absent Google must not fabricate a sample");
+        var disabled=Tab(QuotaProviderSelection.Project(s,new HashSet<string>()) with {Tab5Configuration=QuotaProviderSelection.Tab5Flags(tabOff,null,configured)});
+        Check(disabled["quotas"]?["antigravity"] is null&&!disabled["antigravityConfiguration"]!["configured"]!.GetValue<bool>(),"Disabled Google leaked cache");
         var selected=QuotaProviderSelection.Project(s,new HashSet<string>{"codex","qwen"});
         Check(selected.Quotas?.Claude is null&&selected.Quotas?.Antigravity is null&&selected.Quotas?.Codex==main&&selected.DomesticQuotas?.Alibaba==domestic&&selected.DomesticQuotas?.Kimi is null&&selected.DomesticQuotas?.MiniMax is null&&selected.DomesticQuotas?.DeepSeek is null&&selected.DomesticQuotas?.Zhipu is null&&selected.DomesticQuotas?.StepFun is null&&selected.DomesticQuotas?.Baidu is null&&selected.DomesticQuotas?.Xiaomi is null,"Device quota suppression failed");
         Check(s.Quotas?.Antigravity==google&&s.Quotas?.Claude==main&&s.DomesticQuotas?.Kimi==domestic,"Projection mutated local cache");

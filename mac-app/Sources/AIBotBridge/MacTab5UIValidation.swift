@@ -29,10 +29,13 @@ enum MacTab5UIValidation {
             bridgeAction: { invoked.append(String(describing: $0)) },registry:registry,smallScreenOnline:{ espOnline })
         let tabMenu = center.managementMenu(for:"tab5"), espMenu = center.managementMenu(for:"esp8266")
         guard tabMenu.items.map({ $0.isSeparatorItem ? "|":$0.title }) == ["修改名称","停用设备","|","固件升级","|","移除设备…"],
-              espMenu.items.map({ $0.isSeparatorItem ? "|":$0.title }) == ["修改名称","停用设备","|","固件升级","只备份设备","设备信息","连接诊断","|","移除设备…"],
-              tabMenu.items[3].isEnabled,espMenu.items[3...4].allSatisfy({ $0.isEnabled }),espMenu.items[5...6].allSatisfy({ !$0.isEnabled }) else { throw MacTab5LocalError.invalid("Management menu does not match Windows") }
+              espMenu.items.map({ $0.isSeparatorItem ? "|":$0.title }) == ["修改名称","停用设备","|","固件升级","只备份设备","|","移除设备…"],
+              tabMenu.items[3].isEnabled,espMenu.items[3...4].allSatisfy({ $0.isEnabled }) else { throw MacTab5LocalError.invalid("Management menu does not match Windows") }
         espOnline = true
-        guard center.managementMenu(for:"esp8266").items[3...6].allSatisfy({ $0.isEnabled }) else { throw MacTab5Error.invalidPacket }
+        let onlineMenu = center.managementMenu(for:"esp8266")
+        guard onlineMenu.items.map({ $0.title }) == espMenu.items.map({ $0.title }),
+              onlineMenu.items[3...4].allSatisfy({ $0.isEnabled }) else { throw MacTab5Error.invalidPacket }
+        try validateESPConnectionTools()
         espOnline = false
         tabMenu.performActionForItem(at:1)
         guard !registry.enabled("tab5"),!center.managementMenu(for:"tab5").items[3].isEnabled,center.managementMenu(for:"tab5").items[1].title == "启用设备",
@@ -411,6 +414,33 @@ enum MacTab5UIValidation {
         }
         try JSONEncoder().encode(observations).write(to: file)
         return MacQuotaHistory(file: file)
+    }
+
+    @MainActor private static func validateESPConnectionTools() throws {
+        var ready = false, queries = 0, prompts = 0
+        let tools = MacESPConnectionTools(available:{ ready }, details:{ queries += 1 }, test:{ prompts += 1 })
+        for mode in ["auto","usb","wifi"] {
+            for enabled in [true,false] {
+                for usb in [true,false] {
+                    ready = MacESPConnectionTools.canTest(enabled:enabled,mode:mode,usb:usb,busy:false)
+                    tools.refresh()
+                    guard tools.fallback.isHidden == !(enabled && usb && mode == "auto"),
+                          prompts == 0, queries == 0 else { throw MacTab5Error.invalidPacket }
+                }
+            }
+        }
+        ready = true
+        tools.refresh()
+        tools.details.performClick(nil)
+        tools.fallback.performClick(nil)
+        ready = false
+        tools.fallback.performClick(nil)
+        guard queries == 1, prompts == 1,
+              !MacESPConnectionTools.confirm(ready:{ true },ask:{ false }),
+              !MacESPConnectionTools.canTest(enabled:true,mode:"auto",usb:true,busy:true) else { throw MacTab5Error.invalidPacket }
+        let sample = Data(#"{"device":"AI-bot","version":1,"firmware":"0.5.11","device_id":"esp8266-abcdef012345","ip":"192.168.1.2","usb_active":true,"bridge_online":true,"mode":"auto","brightness":80,"usb_status_count":0,"lan_status_count":37,"page_data":{"secret":"do-not-display"}}"#.utf8)
+        let details = try JSONDecoder().decode(DeviceInfo.self,from:sample).connectionDetails
+        guard details == UiText.format("app.device_info_body","0.5.11","esp8266-abcdef012345","192.168.1.2","0","37") else { throw MacTab5Error.invalidPacket }
     }
 
     private static func validateDoubaoDraft() throws {

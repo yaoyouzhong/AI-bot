@@ -1,5 +1,7 @@
 # Called by the elevated x64 installer, before it writes to the machine directory.
 $ErrorActionPreference = 'Stop'
+# Same monotonic QPC as the parent. Buffer the four scalar markers until exit.
+$entered = [Diagnostics.Stopwatch]::GetTimestamp()
 $admins = [Security.Principal.SecurityIdentifier]'S-1-5-32-544'
 $system = [Security.Principal.SecurityIdentifier]'S-1-5-18'
 $users = [Security.Principal.SecurityIdentifier]'S-1-5-32-545'
@@ -30,6 +32,7 @@ if (!$root.Exists) {
     $root.Refresh()
 }
 Assert-Protected $root
+$rootChecked = [Diagnostics.Stopwatch]::GetTimestamp()
 # Legacy snapshots and the update relay are protected, separate trees. Setup writes
 # only to the machine payload. Check every existing destination before extraction.
 $pending = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
@@ -43,6 +46,7 @@ while ($pending.Count) {
         if ($entry -is [IO.DirectoryInfo]) { $pending.Push($entry) }
     }
 }
+$walked = [Diagnostics.Stopwatch]::GetTimestamp()
 $acl = $root.GetAccessControl()
 if (!($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]) | Where-Object {
     $_.IdentityReference -eq $users -and $_.AccessControlType -eq 'Allow' -and $_.InheritanceFlags -eq $inherit -and
@@ -51,3 +55,5 @@ if (!($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]) |
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($users,'ReadAndExecute',$inherit,'None','Allow'))
     $root.SetAccessControl($acl)
 }
+$finished = [Diagnostics.Stopwatch]::GetTimestamp()
+Write-Output "INSTALLER_DIRECTORY entered=$entered root=$rootChecked walked=$walked finished=$finished frequency=$([Diagnostics.Stopwatch]::Frequency)"

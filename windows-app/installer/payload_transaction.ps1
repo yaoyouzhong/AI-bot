@@ -209,21 +209,40 @@ function Wait-PayloadRelease([string[]]$Paths, [int]$TimeoutMs = 45000, [switch]
     # holders may be unrelated applications and must not be terminated.
     if (!$InspectionInitialized) { Initialize-PayloadLockInspection }
     [uint32]$session = 0
-    if ([InstallerLocks]::RmStartSession([ref]$session,0,(New-Object Text.StringBuilder 33)) -ne 0) { throw 'Cannot inspect file holders' }
+    # Separate the existing 45 s polling window from setup and native call latency.
+    # Only numeric counters and fixed stage names are emitted by this probe.
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $open = $false
+    $rounds = $locked = $held = $sleepMs = $maxListMs = $maxOwnersMs = $maxOpenMs = 0
+    $startMs = $registerMs = -1
+    $step = 'start'
+    $result = 'error'
     try {
+        if ([InstallerLocks]::RmStartSession([ref]$session,0,(New-Object Text.StringBuilder 33)) -ne 0) { throw 'Cannot inspect file holders' }
+        $open = $true
+        $startMs = $watch.ElapsedMilliseconds
+        $step = 'register'
         if ($Paths.Count -and [InstallerLocks]::RmRegisterResources($session,$Paths.Count,$Paths,0,[IntPtr]::Zero,0,[IntPtr]::Zero) -ne 0) { throw 'Cannot register file holders' }
+        $registerMs = $watch.ElapsedMilliseconds - $startMs
         $timer = [Diagnostics.Stopwatch]::StartNew()
         $lastHolders = ''
         do {
             [uint32]$needed=0; [uint32]$count=0; [uint32]$reasons=0
+            $rounds++
+            $step = 'list'
+            $beginMs = $watch.ElapsedMilliseconds
             $code = [InstallerLocks]::RmGetList($session,[ref]$needed,[ref]$count,[IntPtr]::Zero,[ref]$reasons)
+            $maxListMs = [Math]::Max([long]$maxListMs, [long]($watch.ElapsedMilliseconds - $beginMs))
             if ($code -notin 0,234) { throw "Cannot inspect file holders: $code" }
             $holdersReleased = ($code -eq 0 -and $needed -eq 0)
             if ($needed -gt 4096) { throw 'Too many payload holders' }
             if ($needed -gt 0) {
                 $owners = New-Object InstallerProcessInfo[] $needed
                 [uint32]$capacity = $needed
+                $step = 'owners'
+                $beginMs = $watch.ElapsedMilliseconds
                 $ownerCode = [InstallerLocks]::ReadOwners($session,[ref]$needed,[ref]$capacity,$owners,[ref]$reasons)
+                $maxOwnersMs = [Math]::Max([long]$maxOwnersMs, [long]($watch.ElapsedMilliseconds - $beginMs))
                 if ($ownerCode -notin 0,234) { throw "Cannot read file holders: $ownerCode" }
                 $holders = (@($owners | ForEach-Object { 'pid=' + $_.Process.Id + ',status=' + $_.Status + ',name=' + $_.Application }) -join '; ')
                 if ($holders -ne $lastHolders) { Write-Output ('INSTALLER_PAYLOAD_HOLDERS ' + $holders); $lastHolders=$holders }
@@ -244,17 +263,33 @@ function Wait-PayloadRelease([string[]]$Paths, [int]$TimeoutMs = 45000, [switch]
                 }
             }
             if ($holdersReleased) {
+                $step = 'exclusive'
+                $beginMs = $watch.ElapsedMilliseconds
                 $released = $true
                 foreach ($path in $Paths) {
                     try { $stream = [IO.File]::Open($path,'Open','Read','None'); $stream.Dispose() }
                     catch [IO.IOException] { $released = $false; if ($path -ne $lastHolders) { Write-Output ('INSTALLER_PAYLOAD_LOCKED ' + $path); $lastHolders=$path }; break }
                 }
-                if ($released) { return }
-            }
+                $maxOpenMs = [Math]::Max([long]$maxOpenMs, [long]($watch.ElapsedMilliseconds - $beginMs))
+                if ($released) { $result = 'released'; return }
+                $locked++
+            } else { $held++ }
+            $step = 'wait'
+            $beginMs = $watch.ElapsedMilliseconds
             Start-Sleep -Milliseconds 200
+            $sleepMs += $watch.ElapsedMilliseconds - $beginMs
         } while ($timer.ElapsedMilliseconds -lt $TimeoutMs)
+        $result = 'timeout'
         throw 'Installed payload is still in use; no process was forcibly stopped'
-    } finally { $null = [InstallerLocks]::RmEndSession($session) }
+    } finally {
+        $beforeEnd = $watch.ElapsedMilliseconds
+        try {
+            if ($open) { $null = [InstallerLocks]::RmEndSession($session) }
+        } finally {
+            $endMs = $watch.ElapsedMilliseconds - $beforeEnd
+            Write-Output ("INSTALLER_LOCK_TIMING result=$result last=$step totalMs=$($watch.ElapsedMilliseconds) startMs=$startMs registerMs=$registerMs rounds=$rounds liveOrPending=$held exclusiveBlocked=$locked sleepMs=$sleepMs maxListMs=$maxListMs maxOwnersMs=$maxOwnersMs maxExclusiveScanMs=$maxOpenMs endMs=$endMs")
+        }
+    }
 }
 
 if ($Mode -eq 'Library') { return }

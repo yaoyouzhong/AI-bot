@@ -74,6 +74,10 @@ internal sealed class UpdateService : IDisposable
         if(device.Component!="bridge"&&!device.FreshVersion)return UpdateBlock.UnknownVersion;
         if(release is null)return UpdateBlock.MissingRelease;
         string installedVersion = device.Version;
+        if (device.Component == "esp8266" && release.Component == "esp8266") {
+            if (EspFirmwareVersion.ReportedBase(installedVersion) is not string numeric) return UpdateBlock.UnknownVersion;
+            installedVersion = numeric;
+        }
         // Internal bridge builds retain their full identity in the UI and handoff checks.
         if (device.Component == "bridge" && release.Component == "bridge" &&
             Regex.Match(installedVersion, @"\A([0-9]+\.[0-9]+\.[0-9]+)-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*\z") is { Success: true } internalBuild)

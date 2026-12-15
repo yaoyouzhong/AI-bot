@@ -107,7 +107,9 @@ print('INSTALLER_SHORT_STAGE_OK')
 '@
 python -c $copyScript (Join-Path $root 'scripts') $stage $compileStage
 if ($LASTEXITCODE -ne 0) { throw 'Installer staging failed' }
-& $compiler[0].FullName "/DAppVersion=$version" "/DStageDir=$compileStage" "/DDependencyDir=$cache" "/DOutputDirPath=$compileOutput" "/DDesktopUrl=$desktopUrl" "/DDesktopSha256=$desktopSha256" (Join-Path $root 'windows-app\installer\setup.iss')
+$checks = @(& python (Join-Path $root 'scripts/build_installer_checks.py') (Join-Path $compileRoot 'checks'))
+if ($LASTEXITCODE -ne 0 -or $checks.Count -ne 3) { throw 'Installer lock inspection compilation failed' }
+& $compiler[0].FullName @checks "/DAppVersion=$version" "/DStageDir=$compileStage" "/DDependencyDir=$cache" "/DOutputDirPath=$compileOutput" "/DDesktopUrl=$desktopUrl" "/DDesktopSha256=$desktopSha256" (Join-Path $root 'windows-app\installer\setup.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed' }
 $setupName = & python (Join-Path $root 'scripts\artifact_names.py') windows $version
 if ($LASTEXITCODE -ne 0) { throw 'Installer naming failed' }

@@ -8647,8 +8647,8 @@
       "en": "Connection settings"
     },
     "app.esp_connection_help": {
-      "zh-CN": "ESP8266 使用 USB 优先、Wi-Fi 回退。仅 USB／仅 Wi-Fi 可在设备管理中设置。",
-      "en": "ESP8266 prefers USB and falls back to Wi-Fi. USB-only / Wi-Fi-only modes are available in Device management."
+      "zh-CN": "自动模式优先使用 USB。连接 USB 后，可查看详细信息或测试 Wi-Fi 回退。",
+      "en": "Auto mode prefers USB. Connect via USB to view details or test Wi-Fi fallback."
     },
     "app.connection_mode": {
       "zh-CN": "连接方式…",
@@ -8951,8 +8951,8 @@
       "en": "{0}\nLicense: {1}"
     },
     "app.device_info_body": {
-      "zh-CN": "设备: {0}\n协议: v{1}\nIP: {2}\nUSB: {3}\n桥接: {4}\n页面: {5}\n亮度: {6}%",
-      "en": "Device: {0}\nProtocol: v{1}\nIP: {2}\nUSB: {3}\nBridge: {4}\nPage: {5}\nBrightness: {6}%"
+      "zh-CN": "固件版本：{0}\n设备标识：{1}\nIP：{2}\nUSB 状态包：{3}\nLAN 状态包：{4}",
+      "en": "Firmware: {0}\nDevice ID: {1}\nIP: {2}\nUSB status packets: {3}\nLAN status packets: {4}"
     },
     "recovery.title": {
       "zh-CN": "确认消息已送达",
@@ -10037,6 +10037,18 @@
     "antigravity_quota.diagnostic_note": {
       "zh-CN": "本机诊断：{0} / {1} · {2} ms · 退出 {3}",
       "en": "Local diagnostic: {0} / {1} · {2} ms · exit {3}"
+    },
+    "connection.esp_details": {
+      "zh-CN": "详细信息",
+      "en": "Details"
+    },
+    "connection.esp_offline": {
+      "zh-CN": "暂时无法查询，请确认小屏已启用且 USB 已连接。",
+      "en": "Details unavailable. Check that the display is enabled and connected via USB."
+    },
+    "connection.esp_summary": {
+      "zh-CN": "USB：{0}\n设备 IP：{1}\nLAN 端口：{2}",
+      "en": "USB: {0}\nDevice IP: {1}\nLAN port: {2}"
     }
   }
 }

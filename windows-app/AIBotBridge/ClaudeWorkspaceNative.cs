@@ -5,6 +5,14 @@ namespace AIBotBridge;
 
 internal sealed partial class ClaudeWorkspace
 {
+    private static int _elevationNotice;
+    internal static bool TakeElevationNotice()=>Interlocked.Exchange(ref _elevationNotice,0)!=0;
+    internal static void ObserveExplicitSend(ClaudeNativeSend.Result result)
+    {
+        if(!result.StagingAttempted&&!result.SubmitAttempted&&!result.Delivered&&
+            result.FailureStage=="native_console_elevation_required_unconfirmed")
+            Interlocked.Exchange(ref _elevationNotice,1);
+    }
     private readonly ClaudeHarnessAdapters _harnesses;
     private readonly ClaudeSessionSources _sources;
     private readonly bool _nativeClients;
@@ -51,7 +59,7 @@ internal sealed partial class ClaudeWorkspace
             var latest=background?ReadBackgroundTranscript(entry,client):SummarizeTranscript(entry,suppliedHistory??ReadNativeHistory(entry,client));
             bool selected;lock(_sync)selected=_draftTask==entry.Alias;
             bool Addressable()=>client is ClaudeNativeTerminal terminal
-                ?terminal.CanAddressInputForDisplay(selected||!background,interactive:!background)
+                ?idle&&terminal.CanRequestReview||terminal.CanAddressInputForDisplay(selected||!background,interactive:!background)
                 :client.CanAddressInput;
             if(latest is null){bool canSend=idle&&Addressable();
                 return client.State!=runtime?null:new(entry.Session,Guid.Empty,"",0,0,idle?"idle":"unknown","unknown",running,waiting,canSend,DateTimeOffset.UtcNow);}
@@ -80,7 +88,7 @@ internal sealed partial class ClaudeWorkspace
     }
     private NativeTranscript? ReadBackgroundTranscript(ClaudeCatalog.Entry entry,IClaudeNativeSession client)
     {
-        bool VerifiedBlank()=>client is ClaudeNativeTerminal terminal?terminal.IsBlankForDisplay():
+        bool VerifiedBlank()=>client is ClaudeNativeTerminal terminal?terminal.IsBlankForDisplay()||terminal.ReviewWithoutTranscript():
             client is ClaudeNativeCode code?code.IsNewPanel():client.IsVerifiedBlank();
         if(!_catalog.TryGetTranscript(entry.Session,out string? path)){
             if(VerifiedBlank())return null;
@@ -197,7 +205,8 @@ internal sealed partial class ClaudeWorkspace
         }
     }
     private ClaudeHistory.Value ReadNativeHistory(ClaudeCatalog.Entry entry,IClaudeNativeSession client)=>
-        ClaudeHistory.Read(_root,entry.Session,Key(),client is ClaudeNativeCode code?code.IsNewPanel:client.IsVerifiedBlank,backgroundImages:client.UsesFileImageReferences);
+        ClaudeHistory.Read(_root,entry.Session,Key(),client is ClaudeNativeCode code?code.IsNewPanel:
+            ()=>client is ClaudeNativeTerminal console&&console.ReviewWithoutTranscript()||client.IsVerifiedBlank(),backgroundImages:client.UsesFileImageReferences);
     internal bool MatchesDiagnosticPrompt(string task,string turn,string prompt){
         var entry=_catalog.Resolve(task);
         if(entry is null||DiagnosticSession!=entry.Session)return false;
@@ -241,12 +250,15 @@ internal sealed partial class ClaudeWorkspace
                 (string)turn["status"]=="completed"&&Convert.ToInt64(turn["endedAt"])>0);
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return false;}
     }
-    private async Task<(int Status,object Body)> SendNativeAsync(ClaudeCatalog.Entry entry,Tab5CodexJournal journal,string device,string request,string operation,string text,string expected,string[] images,CancellationToken token,Func<bool>? authorized)
+    private async Task<(int Status,object Body)> SendNativeAsync(ClaudeCatalog.Entry entry,Tab5CodexJournal journal,string device,string request,string operation,string text,string expected,string[] images,CancellationToken token,Func<bool>? authorized,object? reviewBinding)
     {
         bool Allowed()=>_enabled()&&!_disposed&&authorized?.Invoke()==true;
         if(!Allowed())return(403,new{error="unauthorized"});
         var client=_nativeFactory(entry.Session);if(client is null)return(409,new{error="native_session_unavailable"});
-        if(!client.CanAddressInput)return(409,new{error="native_session_api_unavailable",deliveryFinal=true});
+        var review=client is ClaudeNativeTerminal terminal&&terminal.CanRequestReview ? terminal : null;
+        if(review!=null&&(reviewBinding is null||!ClaudeSendReview.Plain(operation,text,images.Length)))
+            return(409,new{error="native_input_unsupported",deliveryFinal=true});
+        if(review==null&&!client.CanAddressInput)return(409,new{error="native_session_api_unavailable",deliveryFinal=true});
         if(operation=="steer"&&!client.CanAppend||operation=="interrupt"&&!client.CanInterrupt)return(409,new{error="native_operation_unavailable"});
         if(images.Length>0&&!client.CanImages)return(409,new{error="native_images_unavailable"});
         bool dispatched=false;
@@ -266,7 +278,24 @@ internal sealed partial class ClaudeWorkspace
             ClaudeHistory.Value History(){var history=ReadAttemptHistory();if(operation!="interrupt")baseline??=ClaudeNativeReceipt.Capture(history,entry.Session,scope,text,digests);return history;}
             void Dispatch(){if(!Allowed()||!Current()||operation!="interrupt"&&baseline is null)throw new IOException("Native request authorization or baseline changed");record=record with{NativeReceipt=baseline,NativeScope=scope,ResolutionSource=client is ClaudeSessionApi?"session_api_pending":record.ResolutionSource};journal.Save(record,operation=="interrupt"?null:text,images);dispatched=true;}
             Guid? parent=original.Accepted.FirstOrDefault(id=>Turn(entry,id)==turnBefore) is {} raw&&Guid.TryParse(raw,out var guid)?guid:null;
-            var result=await client.ExecuteAsync(new(operation,text,paths,digests,Current,Guid.Parse(request),parent),History,Dispatch,Allowed,token);
+            var command=new ClaudeNativeRequest(operation,text,paths,digests,Current,Guid.Parse(request),parent);
+            var result=review is null
+                ?await client.ExecuteAsync(command,History,Dispatch,Allowed,token)
+                :await ClaudeSendReview.RequestAsync(this,reviewBinding!,device,review,command,History,Dispatch,Allowed,token);
+            if(result.FailureStage=="native_console_elevation_required_unconfirmed"&&operation=="send"&&client is ClaudeNativeTerminal&&!token.IsCancellationRequested&&Allowed())
+                ObserveExplicitSend(result);
+            if(review!=null){
+                // Closed vocabulary only. Never log exceptions, command data or bindings.
+                string phase=result.Delivered?"delivered":dispatched?result.SubmitAttempted?"receipt_pending":"not_submitted":
+                    result.Error=="message_cancelled"?"cancelled":result.FailureStage switch {
+                        "review_busy" or "review_check" or "review_dispatch" or "review_setup" or "review_peer" or
+                        "review_expired" or "review_changed"=>result.FailureStage,
+                        "review_history"=>"history","review_terminal"=>"terminal",
+                        _ when result.Error=="native_history_unconfirmed"=>"history",
+                        _=>"preflight"
+                    };
+                Tab5LocalDiagnostics.Write($"CLAUDE_REVIEW phase={phase} dispatched={dispatched}");
+            }
             DiagnosticResult?.Invoke(request,result);
             if(result.Stopped&&operation=="interrupt") {
                 journal.Save(record with{State="completed",Status=202,TurnId=expected,ResolutionSource="native_interrupt_confirmed"});
@@ -290,7 +319,8 @@ internal sealed partial class ClaudeWorkspace
                 journal.Save(record);
                 return(504,new{error="delivery_unknown",canConfirmDelivered=journal.CanConfirm(record,device)});
             }
-            int status=result.Error=="unauthorized"?403:result.Error=="native_input_unsupported"?400:409;
+            int status=result.Error=="unauthorized"?403:result.Error=="native_input_unsupported"?400:
+                review!=null&&result.Error is "native_session_unavailable" or "native_history_unconfirmed"?503:409;
             journal.Save(record with{State="rejected",Status=status,Error=result.Error,ResolutionSource="native_submit_not_invoked"});
             return(status,new{error=result.Error,deliveryFinal=true});
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or CryptographicException or JsonException or ArgumentException or InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException or System.Windows.Automation.ElementNotAvailableException){

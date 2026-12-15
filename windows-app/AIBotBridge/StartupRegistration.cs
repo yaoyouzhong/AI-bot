@@ -11,6 +11,14 @@ internal static class StartupRegistration
     // The tray serves live HTTP and USB requests. Task Scheduler's default (7)
     // lowers CPU, I/O and memory priority; 4 is ordinary interactive priority.
     private const int InteractivePriority=4;
+    // Opt in only for the isolated permission trial. Existing installations
+    // retain their trusted task until the installer registers a replacement.
+#if AIBOT_USER_TRAY_TRIAL
+    internal const int TrayRunLevel=0;
+#else
+    internal const int TrayRunLevel=1;
+#endif
+    internal static bool KnownLevel(int value)=>value==TrayRunLevel||value==1;
     private static string UserSid=>BridgeElevation.Owner;
     internal static string TaskName=>"AI-bot-Logon-"+UserSid;
     private static dynamic Connect(){dynamic service=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service",true)!)!;service.Connect();return service;}
@@ -23,7 +31,7 @@ internal static class StartupRegistration
         try{
             dynamic definition=task!.Definition;
             if(!(bool)task.Enabled||!LegacyClaudeAdminCleanup.SameSid((string)definition.Principal.UserId,UserSid)||
-                (int)definition.Principal.LogonType!=3||(int)definition.Principal.RunLevel!=1||
+                (int)definition.Principal.LogonType!=3||!KnownLevel((int)definition.Principal.RunLevel)||
                 (int)definition.Actions.Count!=1||(int)definition.Triggers.Count!=1||
                 !LegacyClaudeAdminCleanup.TaskAclMatches((string)task.GetSecurityDescriptor(7),UserSid))return false;
             dynamic action=definition.Actions.Item(1),trigger=definition.Triggers.Item(1);
@@ -45,7 +53,7 @@ internal static class StartupRegistration
     }
     internal static void ConfigureInstalled(string executable){
         dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
-        if(task is not null&&Matches(task,executable)&&(int)task!.Definition.Settings.Priority==InteractivePriority)return;
+        if(task is not null&&Matches(task,executable)&&(int)task!.Definition.Principal.RunLevel==TrayRunLevel&&(int)task!.Definition.Settings.Priority==InteractivePriority)return;
         // Preserve a deliberate disabled trigger while updating the product.
         bool enabled=task is null||!Matches(task)||(bool)task!.Definition.Triggers.Item(1).Enabled;
         Register(executable,enabled);
@@ -54,14 +62,18 @@ internal static class StartupRegistration
         dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
         return task is not null&&Matches(task)?(string)task!.Definition.Actions.Item(1).Path:null;
     }
+    internal static bool IsOrdinaryTask(string executable){
+        dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
+        return task is not null&&Matches(task,executable)&&(int)task!.Definition.Principal.RunLevel==0;
+    }
     internal static bool IsRunning(string executable){
         dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
         return task is not null&&Matches(task,executable)&&(int)task!.State==4;
     }
     internal static dynamic CreateDefinition(dynamic service,string executable,bool enabled){
         dynamic definition=service.NewTask(0);
-        definition.RegistrationInfo.Description="AI-bot：当前用户登录后以管理员权限在托盘后台运行。";
-        definition.Principal.UserId=UserSid;definition.Principal.LogonType=3;definition.Principal.RunLevel=1;
+        definition.RegistrationInfo.Description="AI-bot：当前用户登录后在托盘后台运行。";
+        definition.Principal.UserId=UserSid;definition.Principal.LogonType=3;definition.Principal.RunLevel=TrayRunLevel;
         // Register disabled until its owner and DACL are independently verified.
         definition.Settings.Enabled=false;definition.Settings.AllowDemandStart=true;
         definition.Settings.Priority=InteractivePriority;
@@ -84,7 +96,7 @@ internal static class StartupRegistration
             task.SetSecurityDescriptor(security,0x10);
             if(!LegacyClaudeAdminCleanup.TaskAclMatches((string)task.GetSecurityDescriptor(7),UserSid))throw new IOException("Administrator startup ACL verification failed");
             task.Enabled=true;
-            if(!Matches(task,executable)||(bool)task.Definition.Triggers.Item(1).Enabled!=enabled||
+            if(!Matches(task,executable)||(int)task.Definition.Principal.RunLevel!=TrayRunLevel||(bool)task.Definition.Triggers.Item(1).Enabled!=enabled||
                 (int)task.Definition.Settings.Priority!=InteractivePriority)throw new IOException("Administrator startup verification failed");
         }catch{
             try{if(task is not null)task.Enabled=false;}catch(Exception ex) when(ex is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){}
@@ -93,6 +105,18 @@ internal static class StartupRegistration
         using var key=Registry.CurrentUser.OpenSubKey(KeyPath,true);key?.DeleteValue(ValueName,false);
     }
     internal static void SetEnabled(bool enabled){
+#if AIBOT_USER_TRAY_TRIAL
+        if(!BridgeElevation.IsAdministrator){
+            var pathNow=Environment.ProcessPath??throw new IOException("bridge_executable_unavailable");
+            if(!IsOrdinaryTask(pathNow)||BridgeInstallation.Read(pathNow,UserSid) is null)
+                throw new UnauthorizedAccessException("Expected registered bridge");
+            try{
+                if(BridgeElevation.Start(pathNow,["--elevated-tray",UserSid,enabled?"--enable-startup":"--disable-startup"],true,true)!=0)
+                    throw new IOException("Startup registration failed");
+            }catch(System.ComponentModel.Win32Exception ex){throw new IOException("Startup registration cancelled or unavailable",ex);}
+            return;
+        }
+#endif
         dynamic service=Connect();dynamic? task=FindTask(service.GetFolder("\\"));
         string path=task is not null&&Matches(task)?(string)task!.Definition.Actions.Item(1).Path:BridgeInstallation.Configure();
         Register(path,enabled);
@@ -128,8 +152,12 @@ internal static class StartupRegistration
             else {
             dynamic restored=folder.RegisterTask(TaskName,_xml,6|0x10,UserSid,null,3,_security);
             restored.SetSecurityDescriptor(_security,0x10);
-            if((string)restored.Xml!=_xml||!LegacyClaudeAdminCleanup.TaskAclMatches((string)restored.GetSecurityDescriptor(7),UserSid))
-                throw new IOException("Installer startup rollback verification failed");
+            // Verify the persisted registration, not the transient COM wrapper.
+            dynamic? saved=FindTask(folder);
+            if(saved is null)throw new IOException("installer_rollback_task_missing");
+            if((string)saved.Xml!=_xml)throw new IOException("installer_rollback_task_xml_mismatch");
+            if(!LegacyClaudeAdminCleanup.TaskAclMatches((string)saved.GetSecurityDescriptor(7),UserSid))
+                throw new IOException("installer_rollback_task_acl_mismatch");
             }
             using(var run=Registry.CurrentUser.CreateSubKey(KeyPath)) {
                 if(_run is null)run.DeleteValue(ValueName,false);else run.SetValue(ValueName,_run,_runKind);

@@ -51,6 +51,8 @@ def run(compiler: Path):
                        f'/DDesktopUrl=http://127.0.0.1:{server.server_port}/runtime',
                        f'/DDesktopSha256={hashlib.sha256(PAYLOAD).hexdigest()}',
                        str(ROOT / 'windows-app/installer/setup.iss')]
+            from build_installer_checks import build
+            command[2:2] = build(work / 'checks')
             subprocess.run(command, check=True, timeout=90)
             setup = work / 'AI-bot-bridge-v0.0.0-windows-x64-setup.exe'
             for mode, expected in [('good', 'DOWNLOAD_OK'), ('corrupt', 'DOWNLOAD_BLOCKED'),

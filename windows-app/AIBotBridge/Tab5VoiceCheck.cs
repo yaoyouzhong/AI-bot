@@ -55,7 +55,7 @@ internal static class Tab5VoiceCheck
                         }else if(!stop){session.Handle(Request(new{op="stop",voiceId=id}));stop=true;}
                     }
                 }else session.Handle(Request(new{op="poll",voiceId=id}));
-                if(!session.Active){timer.Stop();begin.Enabled=true;if(session.Snapshot().State is "review" or "cancelled")draft.CompleteReview();else {draft.RevealFailure(session.Snapshot().Message);draft.CompleteReview(keepVisible:true);}}
+                if(!session.Active){timer.Stop();begin.Enabled=true;if(session.Snapshot().State is "review" or "cancelled")draft.CompleteReview();else {draft.NoteFailure(session.Snapshot().Message);draft.CompleteReview();}}
             }catch(Exception ex) when(Tab5VoiceHost.IsAudioError(ex)||ex is ArgumentException){session.Fail(ex.Message);timer.Stop();begin.Enabled=true;}
             Report();
         };

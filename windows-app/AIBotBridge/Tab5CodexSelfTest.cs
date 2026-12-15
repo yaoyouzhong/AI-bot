@@ -5,7 +5,40 @@ namespace AIBotBridge;
 
 internal static class Tab5CodexSelfTest
 {
+    private static void VerifyStoredSend(){
+        static void Check(bool ok){if(!ok)throw new InvalidOperationException("Stored send guard");}
+        string Id()=>Guid.NewGuid().ToString();
+        string task=Id(),turn=Id(),message=Id(),text="测试消息";
+        Check(Tab5CodexStoredSend.Eligible("send","",[],message));
+        Check(!Tab5CodexStoredSend.Eligible("send","",["x"],message));
+        Check(!Tab5CodexStoredSend.Eligible("send",turn,[],message));
+        Check(!Tab5CodexStoredSend.Eligible("steer","",[],message));
+        Check(!Tab5CodexStoredSend.Eligible("interrupt","",[],message));
+        Check(!Tab5CodexStoredSend.Eligible("send","",[],null));
+        Check(Tab5CodexStoredSend.SendButton("发送")&&Tab5CodexStoredSend.SendButton("Send"));
+        Check(!Tab5CodexStoredSend.SendButton("Queue")&&!Tab5CodexStoredSend.SendButton("引导"));
+        var before=new Tab5CodexDeliveryReceipt(task,"desktop","scope",Tab5CodexDeliveryReceipt.Digest(text),turn,10,
+            [Tab5CodexDeliveryReceipt.Digest(message)],[],new([],[]),new([],[])){StoredOrdinal=7};
+        string Body(string id,string content)=>JsonSerializer.Serialize(new{type="userMessage",id,content=new[]{new{type="text",text=content}}});
+        string next=Id();
+        var row=new Tab5CodexStoredSend.Root(Id(),8,11,"completed",12,next,Body(next,text));
+        Check(row.Idle(10,12)&&!row.Idle(12,14)&&!row.Idle(0,12));
+        Check(!(row with{End=null,Status="interrupted"}).Idle(10,12));
+        Check(!(row with{Status="inProgress"}).Idle(10,12));
+        bool Confirm(Tab5CodexStoredSend.Root when)=>Tab5CodexStoredSend.Match(when,text,before)?.Confirm(before)=="message_accepted";
+        Check(Confirm(row)&&Confirm(row with{Status="inProgress",End=null}));
+        Check(!Confirm(row with{Ordinal=7})&&!Confirm(row with{Turn=turn})&&!Confirm(row with{Started=9}));
+        Check(!Confirm(row with{Message=message,Body=Body(message,text)}));
+        Check(!Confirm(row with{Body=Body(next,text+" ")}));
+        Check(!Confirm(row with{Body=Body(Id(),text)})&&!Confirm(row with{Body="{"}));
+        Check(!Confirm(row with{Body=row.Body.Replace("userMessage","agentMessage")}));
+        Check(Tab5CodexStoredSend.Match(row,text,before with{Local=null}) is null);
+        Check(Tab5CodexStoredSend.Match(row,text,before with{Server=null}) is null);
+        Check(Tab5CodexStoredSend.Match(row,text,before with{Known=[],Local=new([Tab5CodexDeliveryReceipt.Digest(next)],[])}) is null);
+        Console.WriteLine("STORED_SEND_OK 20 checks");
+    }
     internal static async Task RunAsync() {
+        VerifyStoredSend();
         await VerifyOverviewFallbackAsync();
         await Tab5QueueTransportSelfTest.RunAsync();
         Tab5CodexCatalogSelfTest.Run();

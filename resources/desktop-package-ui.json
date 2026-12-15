@@ -66,7 +66,7 @@
     "ButtonWizardBrowse": "浏览…",
     "ButtonNewFolder": "新建文件夹(&M)",
     "SelectLanguageTitle": "选择安装语言 / Setup Language",
-    "SelectLanguageLabel": "请选择安装时使用的语言。 / Select the language for setup.",
+    "SelectLanguageLabel": "请选择安装语言",
     "ClickNext": "点击“下一步”继续，或点击“取消”退出。",
     "BeveledLabel": "",
     "BrowseDialogTitle": "选择文件夹",
@@ -434,12 +434,12 @@
       "en": "Preparing"
     },
     "PreparingDesc": {
-      "zh-CN": "检查并安装缺少的运行环境",
-      "en": "Checking and installing missing runtimes"
+      "zh-CN": "正在准备安装 AI-bot",
+      "en": "Preparing to install AI-bot"
     },
     "CannotContinue": {
-      "zh-CN": "安装暂时无法继续，请处理以下问题后重试。",
-      "en": "Setup cannot continue. Resolve the issue below and try again."
+      "zh-CN": "安装暂时无法继续。请解决问题后重试。",
+      "en": "Setup cannot continue. Resolve the issue and try again."
     },
     "WizardInstalling": {
       "zh-CN": "正在安装",
@@ -535,6 +535,10 @@
       "zh-CN": "点击“安装”后开始补装。取消权限请求或网络失败时会停止，可处理后重试。",
       "en": "Runtime setup starts after Install. Cancelling permission or a network failure stops it; resolve the issue and retry."
     },
+    "RuntimeChanged": {
+      "zh-CN": "运行环境已变化。请重新打开安装程序，确认要补装的组件。",
+      "en": "A required runtime is no longer available. Reopen Setup to review the missing components."
+    },
     "DependencyTitle": {
       "zh-CN": "检查运行环境",
       "en": "Check runtimes"
@@ -575,6 +579,10 @@
       "zh-CN": "请启动 AI-bot，在一键解锁页面点击保存完成配置。USB／蓝牙和 Wi-Fi 全部检查通过后才会显示设置完成。",
       "en": "Start AI-bot and save the one-click unlock settings to finish setup. Setup is complete only after USB/Bluetooth and Wi-Fi checks all pass."
     },
+    "OrdinaryTrayUnavailable": {
+      "zh-CN": "当前环境无法确认 AI-bot 能以普通权限运行。安装已停止，现有版本未更改。请在启用用户账户控制（UAC）并支持普通权限的 Windows 环境中安装。",
+      "en": "Setup could not verify that AI-bot can run without administrator privileges. Setup stopped without changing your installation. Use Windows with User Account Control (UAC) enabled and a standard user token available."
+    },
     "LoginTaskFailed": {
       "zh-CN": "无法注册固定路径的 AI-bot 登录任务。",
       "en": "Could not register the AI-bot sign-in task at its fixed path."
@@ -586,6 +594,54 @@
     "RestartBridgeFailed": {
       "zh-CN": "AI-bot 已安装。请从开始菜单重新启动 AI-bot。",
       "en": "AI-bot is installed. Restart it from the Start menu."
+    },
+    "StagePrepare": {
+      "zh-CN": "准备安装 AI-bot",
+      "en": "Preparing to install AI-bot"
+    },
+    "StageInstall": {
+      "zh-CN": "正在安装 AI-bot",
+      "en": "Installing AI-bot"
+    },
+    "StageStart": {
+      "zh-CN": "正在启动 AI-bot",
+      "en": "Starting AI-bot"
+    },
+    "StageRestore": {
+      "zh-CN": "正在回退安装",
+      "en": "Rolling back setup"
+    },
+    "StageFinish": {
+      "zh-CN": "正在完成安装",
+      "en": "Finishing setup"
+    },
+    "StartingBridge": {
+      "zh-CN": "正在验证安装文件并等待托盘程序就绪…",
+      "en": "Verifying files and waiting for the tray app…"
+    },
+    "RegisteringBridge": {
+      "zh-CN": "正在登记 AI-bot，重启后生效…",
+      "en": "Registering AI-bot for the next restart…"
+    },
+    "FinishingSetup": {
+      "zh-CN": "正在完成安装并检查恢复文件…",
+      "en": "Finishing setup and checking recovery files…"
+    },
+    "RestoringSetup": {
+      "zh-CN": "正在恢复之前的文件和设置…",
+      "en": "Restoring previous files and settings…"
+    },
+    "CheckingDirectory": {
+      "zh-CN": "正在检查安装目录和访问权限…",
+      "en": "Checking the installation folder and permissions…"
+    },
+    "CheckingRuntimes": {
+      "zh-CN": "正在检查所需的运行环境…",
+      "en": "Checking required runtimes…"
+    },
+    "PreparingRecovery": {
+      "zh-CN": "正在检查文件占用并准备回退数据…",
+      "en": "Checking for files in use and preparing rollback data…"
     },
     "CheckingBridge": {
       "zh-CN": "正在检查 AI-bot 是否需要退出…",
@@ -632,8 +688,8 @@
       "en": "Could not start WebView2 setup. Check system permissions and retry."
     },
     "WaitingForBridge": {
-      "zh-CN": "正在等待 AI-bot 退出",
-      "en": "Waiting for AI-bot to exit"
+      "zh-CN": "正在关闭旧版本",
+      "en": "Closing the previous version"
     },
     "DesktopFailure": {
       "zh-CN": ".NET 安装失败（代码 %1）。请处理安装器提示后重试。",
