@@ -5,7 +5,7 @@ import Foundation
 enum MacClaudeHistory {
     struct Value { let turns: [[String:Any]]; let limited: Bool; let accepted: Set<String>; var inputDigests: [String:String] = [:]; var restoreDigests: [String:String] = [:]; var allAccepted: Set<String>? = nil }
     private struct Node {
-        let id: String, parent: String?, human: Bool, text: String, at: Int64, assistant: Bool, ended: Bool
+        let id: String, parent: String?, context: Bool, human: Bool, text: String, at: Int64, assistant: Bool, ended: Bool
         let inputDigest: String?, restoreDigest: String?, prompt: UUID?, stopNotice: Bool
         let photoPrompt: String?, photo: MacClaudeBackgroundPhotos.Attachment?
     }
@@ -57,8 +57,12 @@ enum MacClaudeHistory {
             // Context nodes preserve ancestry only; never expose their payload
             // or let a late attachment select an older conversation branch.
             if link {
+                // A native CLI session can start with an attachment. Only an
+                // explicit null marks its root. Missing or malformed parents
+                // must still break the chain if referenced by a later message.
+                let rootAttachment = type == "attachment" && row["parentUuid"] is NSNull
                 guard let uuid = row["uuid"] as? String, UUID(uuidString:uuid) != nil,
-                      let parent = row["parentUuid"] as? String, UUID(uuidString:parent) != nil else { return }
+                      rootAttachment || (row["parentUuid"] as? String).flatMap(UUID.init(uuidString:)) != nil else { return }
             }
             ordinal += 1
             let id = (row["uuid"] as? String).flatMap(UUID.init(uuidString:))?.uuidString.lowercased() ?? "legacy-\(ordinal)"
@@ -87,7 +91,7 @@ enum MacClaudeHistory {
             let prompt=(row["promptId"] as? String).flatMap(UUID.init(uuidString:))
             let photoPrompt = backgroundImages && human ? MacClaudeBackgroundPhotos.prompt(message["content"]) : nil
             let photo = backgroundImages && type == "attachment" ? MacClaudeBackgroundPhotos.attachment(row) : nil
-            nodes[id] = Node(id:id,parent:parent,human:human,text:text,at:date.map { Int64($0.timeIntervalSince1970) } ?? 0,
+            nodes[id] = Node(id:id,parent:parent,context:link,human:human,text:text,at:date.map { Int64($0.timeIntervalSince1970) } ?? 0,
                              assistant:assistant,ended:ended,inputDigest:human ? MacClaudeNativeContent.message(message["content"]):nil,
                              restoreDigest:human ? restoreDigest(message["content"]):nil, prompt:prompt,stopNotice:stopNotice,photoPrompt:photoPrompt,photo:photo)
             if backgroundImages {
@@ -134,6 +138,8 @@ enum MacClaudeHistory {
         }
         var retainedBytes = 0
         for node in branch.reversed() {
+            // Leading context proves ancestry but never starts an empty turn.
+            if start == nil && node.context { continue }
             if node.stopNotice,let prompt=node.prompt,prompt.uuidString != "00000000-0000-0000-0000-000000000000",start?.human==true,prompt==start?.prompt {
                 interrupted=true;endedAt=node.at;continue
             }
