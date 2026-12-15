@@ -1004,12 +1004,12 @@
 "features.codex_first" = "请先启用 Codex 会话读取。";
 "features.codex_help" = "读取本机任务与公开回复；支持手动发送和中断。";
 "features.codex_safety" = "旧接口断开时，请在电脑前台打开原会话并启用桌面直达。仅空闲时可发送文字，遇到草稿、附件或提问会暂停。追加遵循 Codex 排队或引导设置，不支持带照片追加。草稿在本机加密保存。";
-"features.current_check" = "发送文字前将核对前台原会话。";
 "features.collect_music" = "采集 Apple Music／Spotify 播放信息";
 "features.computer" = "电脑控制";
 "features.computer_enable" = "启用 TAB5 电脑控制";
 "features.computer_help" = "设置 TAB5 可操作的音量、静音、锁屏和常用入口。";
 "features.configure" = "请完成 macOS 的系统权限确认，已就绪的权限会自动复用。";
+"features.current_check" = "发送文字前将核对前台原会话。";
 "features.default" = "普通功能默认启用；可在此停用，更改立即生效并保留。";
 "features.desktop_denied" = "桌面直达已开启；macOS 目前不允许控制输入框。";
 "features.desktop_diagnostics" = "直达：{0}";

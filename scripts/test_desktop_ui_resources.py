@@ -21,9 +21,19 @@ class DesktopUiResources(unittest.TestCase):
         self.assertIn('<value>Start on startup</value>', generated[ROOT / "windows-app/AIBotBridge/Resources/DesktopUi.en.resx"])
         self.assertIn('"desktop.launch_at_login" = "Launch at login";', generated[ROOT / "mac-app/Sources/AIBotBridge/Resources/en.lproj/DesktopUi.strings"])
 
+    def test_macos_only_copy_stays_out_of_windows(self):
+        generated = generator.outputs()
+        mac = generated[ROOT / "mac-app/Sources/AIBotBridge/Resources/en.lproj/DesktopUi.strings"]
+        windows = generated[ROOT / "windows-app/AIBotBridge/Resources/DesktopUi.en.resx"]
+        self.assertIn('"features.current_check"', mac)
+        self.assertNotIn('features.current_check', windows)
+        self.assertIn("bring the original idle chat", mac)
+        self.assertNotIn("bring the original idle chat", windows)
+
     def test_explicit_lookups_use_known_keys(self):
-        entries = json.loads((ROOT / "resources/desktop-ui.json").read_text(encoding="utf-8"))["entries"]
+        catalog = json.loads((ROOT / "resources/desktop-ui.json").read_text(encoding="utf-8"))
         for directory in ["windows-app/AIBotBridge", "mac-app/Sources/AIBotBridge"]:
+            entries = catalog["entries"] | (catalog.get("macEntries", {}) if directory.startswith("mac-app/") else {})
             for path in (ROOT / directory).rglob("*"):
                 if path.suffix not in {".cs", ".swift"} or any(v in path.name for v in ["SelfTest", "Validation"]):
                     continue

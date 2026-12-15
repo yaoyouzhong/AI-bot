@@ -5,6 +5,16 @@
     "zh-CN",
     "en"
   ],
+  "macEntries": {
+    "features.codex_safety": {
+      "en": "If the desktop connection is unavailable, enable direct access and bring the original idle chat to the front. Only text can be sent. Drafts, attachments or questions block submission. Follow-ups use Codex queue or steer settings and cannot include photos. Drafts are encrypted locally.",
+      "zh-CN": "旧接口断开时，请在电脑前台打开原会话并启用桌面直达。仅空闲时可发送文字，遇到草稿、附件或提问会暂停。追加遵循 Codex 排队或引导设置，不支持带照片追加。草稿在本机加密保存。"
+    },
+    "features.current_check": {
+      "en": "The original foreground chat will be checked before sending text.",
+      "zh-CN": "发送文字前将核对前台原会话。"
+    }
+  },
   "entries": {
     "nav.device_center": {
       "zh-CN": "设备中心",

@@ -1004,12 +1004,12 @@
 "features.codex_first" = "Enable Codex session reading first.";
 "features.codex_help" = "Read local tasks and public replies, with manual sending and interruption.";
 "features.codex_safety" = "If the desktop connection is unavailable, enable direct access and bring the original idle chat to the front. Only text can be sent. Drafts, attachments or questions block submission. Follow-ups use Codex queue or steer settings and cannot include photos. Drafts are encrypted locally.";
-"features.current_check" = "The original foreground chat will be checked before sending text.";
 "features.collect_music" = "Collect playback information from Apple Music / Spotify";
 "features.computer" = "Computer control";
 "features.computer_enable" = "Enable TAB5 computer control";
 "features.computer_help" = "Configure volume, mute, screen locking and shortcuts available to TAB5.";
 "features.configure" = "Complete the macOS permission prompts. Permissions already granted will be reused.";
+"features.current_check" = "The original foreground chat will be checked before sending text.";
 "features.default" = "Standard features are enabled by default. Changes here take effect immediately and are retained.";
 "features.desktop_denied" = "Desktop direct access is enabled; macOS currently does not allow control of the input.";
 "features.desktop_diagnostics" = "Desktop direct access: {0}";
