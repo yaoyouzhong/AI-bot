@@ -2,6 +2,19 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.332-ui - 2026-12-16
+
+### Added
+- Switch between Chinese nine-key Pinyin and a full English keyboard in chat. English word completion works offline and only replaces text when you tap a suggestion.
+- Hold the space bar to start voice input. Hold Backspace and swipe up to clear text and Pinyin while keeping attachments.
+
+### Improvements
+- The microphone stays beside the draft as you type. The collapse button is easier to tap. Enter inserts a line break. Tap Send to submit.
+
+### Fixes
+- Fixed an issue that could prevent voice input from starting on a paired TAB5 connected to Windows over USB.
+- A heartbeat marker no longer replaces the conversation title.
+
 ## 0.2.331-ui - 2026-12-15
 
 ### Improvements

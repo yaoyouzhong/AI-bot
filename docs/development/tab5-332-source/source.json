@@ -1,0 +1,37 @@
+{
+  "application": "6f5e4771c76801311984ba55acfa9fe52a1f4b44bcedefdddbd316ee777e94ec",
+  "elf": "4bfe51de86e1cb27b036dc4ea6812c421b94f15e596def75fcc17b27acd641eb",
+  "sourceCommit": "6d379b58f210532625743bb918daa6e652bdc5f3",
+  "originalR9": "0930089bfb6a2293c836c7cd5b5acc1f367709a692206d2fb58f2ca97275908e",
+  "release": "v1.0.59",
+  "version": "0.2.332-ui",
+  "revision": "R6",
+  "files": 1083,
+  "sourceInventorySha256": "3d320a712f0bf2058d27a5a07f87b69d813a0e386f5d7b30ac09e02f35405142",
+  "patchSha256": "54a78a775cfe45db97ada5991d68ba66b1b8fc2d7de4cefbc2116e35c593475f",
+  "sdk": {
+    "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+    "ESP-IDF-local-changes.patch": "722d0de09666160be107bcaf958a1888212a8bda1aefc399ecdaa064e37c635f",
+    "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+    "ESP-IDF-nimble-local-changes.patch": "4c5596ff7c35a2bd71112f02db65f9a025073040760c42152392630bcecb6873",
+    "sdkconfig": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
+    "sdkconfig.defaults": "5ab3fba64ca3e77c6ca428a754779f9408bd5aa656591ccb43a38284926388a2",
+    "partitions.csv": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
+    "dependencies.lock": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba"
+  },
+  "bootSource": "c3ad254a4616d17a5a43e4280893339990edea97ff53b0082b50784181f8cd26",
+  "sidecar": "bc3c87b7481d111a89c4d404d6e22401958b868e0cb5785e0cc04af82ad4ae0b",
+  "binaryRebuilt": false,
+  "assets": [
+    {
+      "name": "AI-bot-tab5-0.2.332-ui-first-install.zip",
+      "size": 5720068,
+      "sha256": "43b2dd79a26fdc5d298f9a963a78528e0184dab742223fa3da13f489979c41eb"
+    },
+    {
+      "name": "AI-bot-tab5-0.2.332-ui-upgrade.zip",
+      "size": 5691143,
+      "sha256": "0e5ac04625ffdf40c905983f84d9bc6da595e4dbc141c0aef4db171dd48fe584"
+    }
+  ]
+}
