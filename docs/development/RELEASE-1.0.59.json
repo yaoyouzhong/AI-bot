@@ -1,0 +1,98 @@
+{
+  "productTag": "v1.0.59",
+  "windows": {
+    "version": "0.6.50",
+    "changeCommits": [
+      "e4832bd27caa270570ec30c8a72443d194334443",
+      "64142682d98b7cc2531874f10445ccfe9109d2fd"
+    ],
+    "package": {
+      "name": "AI-bot-bridge-v0.6.50-windows-x64-setup.exe",
+      "sha256": "3cb5951a5b5a12e1555e6d5d33f1a7194e8e64809e9760490546286ef9583196",
+      "size": 33389805
+    },
+    "sourceCommit": "e96b8ff1dfa3f5c29731a43b77a17d8e8385c9c5",
+    "authenticode": {
+      "installer": "NotSigned",
+      "application": "NotSigned"
+    },
+    "nativeVerification": {
+      "environment": "Windows Sandbox",
+      "upgradeFrom": "0.6.49-R28",
+      "upgradeTo": "0.6.50-R4",
+      "installerExitCode": 0,
+      "packageFilesChecked": 113,
+      "automaticStartup": "passed",
+      "ordinaryTrayMarker": "passed",
+      "loginTask": "passed",
+      "configurationHashPreserved": true,
+      "deviceFlash": "not performed"
+    },
+    "candidateId": "3ef8c314a16195e001b739a06d973d9169386129545db2fe6e1ff46660052676",
+    "internalRevision": "R4",
+    "defineConstants": [
+      "AIBOT_USER_TRAY_TRIAL",
+      "AIBOT_REVIEWED_PROMPT_TRIAL"
+    ],
+    "subsequentPackagingGuardCommit": "7ce80d9d4fee2e2833d37c0bed722165dd826de4"
+  },
+  "tab5": {
+    "version": "0.2.332-ui",
+    "internalRevision": "R6",
+    "internalFirmwareCommit": "6d379b58f210532625743bb918daa6e652bdc5f3",
+    "applicationSha256": "6f5e4771c76801311984ba55acfa9fe52a1f4b44bcedefdddbd316ee777e94ec",
+    "assets": [
+      {
+        "name": "AI-bot-tab5-0.2.332-ui-first-install.zip",
+        "size": 5720068,
+        "sha256": "43b2dd79a26fdc5d298f9a963a78528e0184dab742223fa3da13f489979c41eb"
+      },
+      {
+        "name": "AI-bot-tab5-0.2.332-ui-upgrade.zip",
+        "size": 5691143,
+        "sha256": "0e5ac04625ffdf40c905983f84d9bc6da595e4dbc141c0aef4db171dd48fe584"
+      }
+    ],
+    "sourceAtProductTag": {
+      "docs/development/tab5-332-source/provenance.md": "66b7af8cd880ba1450024e923821b21ba713f64d09262897dbd1f0208b1b720e",
+      "docs/development/tab5-332-source/source.json": "0d3d56373b62affdf937b4d11af8c3fe632fe41b26faa441b70b1fd71cd26521",
+      "docs/development/tab5-332-source/factory-manifest.json": "fbc600362648a52c656a17770b2a7ee7fbb82cd9d3f091b16e12f76666c64623",
+      "docs/development/tab5-332-source/SOURCE-SHA256.txt": "3d320a712f0bf2058d27a5a07f87b69d813a0e386f5d7b30ac09e02f35405142",
+      "docs/development/tab5-chat-keyboard.md": "83262a001991e6af6dcf64b35389b51d266d31eba34ccd17ba74791e6b357df6",
+      "docs/development/tab5-chat-keyboard.patch": "54a78a775cfe45db97ada5991d68ba66b1b8fc2d7de4cefbc2116e35c593475f",
+      "docs/development/tab5-331-source/README.md": "d23218ff40aceb0064f91f702c675506029278844a391ebc6db8e2f19fc6f411",
+      "docs/development/tab5-331-source/overlay-manifest.json": "ddab03e3caea38a274d1e446ffb3080d168e5383bc432c63185cf582d2f9b8ac"
+    },
+    "receiptSha256": "e314170c226e9a4993c740d7ecdcd230307c0b8a594880253b4c6e07a747af85",
+    "verification": {
+      "physical": "User confirmed 332-R6 OTA with Windows R28 USB voice on 2026-12-16. No new device write for release packaging.",
+      "firstInstall": "offline only",
+      "releaseUpgradeContainer": "offline only; unchanged R6 application",
+      "loader": "R28 .NET first-install and upgrade checks passed; swapped packages rejected",
+      "boot": "First three segments match v1.0.58 331 first-install byte-for-byte; same ESP-IDF, SDK patches, configuration and partition table.",
+      "loaderLogSha256": "5cd1ada6cae140af2f8ad6f300c52db5ac17f958f3b42e3eb4f0cf8ae9abaad7"
+    }
+  },
+  "inherited": {
+    "macos": {
+      "version": "0.6.49",
+      "tag": "v1.0.58",
+      "file": "AI-bot-bridge-v0.6.49-macos-arm64.zip",
+      "size": 20912296,
+      "sha256": "6fe41acfa80ac3b1ae39d924bbe3bce23d4c9561ec5b12cddc94ed2b790e9a60",
+      "releaseFreeze": "f2505ac6e3115291eb50fd6313c59ef4eee1bb58",
+      "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-macos-arm64.zip",
+      "upload": false
+    },
+    "esp8266": {
+      "version": "0.5.12",
+      "tag": "v1.0.58",
+      "file": "AI-bot-esp8266-0.5.12-flash.zip",
+      "size": 402851,
+      "sha256": "dfb1a24deb15d13d3ce66ebe0a637c8a95c6ca6de07f3a90348e0eb751e565e4",
+      "releaseFreeze": "f2505ac6e3115291eb50fd6313c59ef4eee1bb58",
+      "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip",
+      "upload": false
+    }
+  }
+}

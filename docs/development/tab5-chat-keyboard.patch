@@ -1,0 +1,1685 @@
+diff --git a/firmware/CMakeLists.txt b/firmware/CMakeLists.txt
+index 135af3e5e1a8d0766dc64ff32e2704ce044c314b..b743616b86860f1f08de245327def05fb693bc95 100644
+--- a/firmware/CMakeLists.txt
++++ b/firmware/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ cmake_minimum_required(VERSION 3.16)
+ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/WindowsNinjaResponseFiles.cmake")
+-set(PROJECT_VER "0.2.331-ui")
++set(PROJECT_VER "0.2.332-ui")
+ option(TAB5_LOCAL_ART "Build daily art support; collections are installed separately" ON)
+ if(TAB5_LOCAL_VERSION)
+     set(PROJECT_VER "${TAB5_LOCAL_VERSION}")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 21d12a984d265d727f23d28ea7a61475d8365a17..c581647dac4b59b5e5bf7e6a07b2e75f9fa3bc1d 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R8";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R6";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/tab5_ime.c b/firmware/main/tab5_ime.c
+index b6e786f35b9531a3fb72327df55a7a144d3e93ae..7fe8d85eaf7302163d3ac6eb806e63f81be94b72 100644
+--- a/firmware/main/tab5_ime.c
++++ b/firmware/main/tab5_ime.c
+@@ -25,6 +25,7 @@ bool tab5_pinyin_init(void){
+     return true;
+ }
+ #define PAGE_SIZE 4
++#define WORD_CAP 16
+ 
+ static uint32_t dictionary_u24(const uint8_t *bytes) {
+     return (uint32_t)bytes[0]|((uint32_t)bytes[1]<<8)|((uint32_t)bytes[2]<<16);
+@@ -108,7 +109,11 @@ typedef struct {
+     tab5_pinyin_candidate candidates[TAB5_PINYIN_CANDIDATES];
+     const char *map[PAGE_SIZE+3];
+     size_t count,page;
+-    bool chinese,visible;
++    char suspended[TAB5_PINYIN_MAX+1];
++    unsigned follow,word_cursor;
++    char words[PAGE_SIZE+2][WORD_CAP];
++    void (*layout_changed)(bool);
++    bool chinese,visible,chat,upper,symbols,english_ui;
+ } ime_state;
+ static ime_state *default_ime;
+ 
+@@ -119,69 +124,419 @@ static bool insert_text(ime_state *ime,const char *text) {
+     if(max&&utf8_length(lv_textarea_get_text(ime->textarea))+utf8_length(text)>max)return false;
+     lv_textarea_add_text(ime->textarea,text);return true;
+ }
++// T9 uses the same sorted dictionary. Jump across mismatching prefixes instead
++// of expanding all letter combinations or retaining another index in RAM.
++static size_t keypad_lookup(const char *raw,tab5_pinyin_candidate *out,const char **reading) {
++    static const char mapping[]="22233344455566677778889999";
++    char pattern[TAB5_PINYIN_MAX+1]={0},seek[TAB5_PINYIN_MAX+2]={0};
++    uint8_t ends[TAB5_PINYIN_MAX+1]={0};
++    size_t n=0,count=0;
++    uint32_t boundaries=0;
++    for(size_t i=0;raw[i];i++){
++        if(raw[i]=='\''){if(!n||!raw[i+1]||raw[i+1]=='\'')return 0;boundaries|=1u<<n;continue;}
++        pattern[n++]=raw[i];ends[n]=(uint8_t)(i+1);
++    }
++    if(!n)return 0;
++    const char *first=strchr(mapping,pattern[0]);
++    seek[0]=first?'a'+(first-mapping):pattern[0];
++    for(size_t i=lower_bound(seek);i<DICT_COUNT;){
++        const char *py=dictionary_key(i);
++        size_t j=0;
++        while(j<n&&py[j]>='a'&&py[j]<='z'&&
++              (py[j]==pattern[j]||mapping[py[j]-'a']==pattern[j]))j++;
++        if(!py[j]&&j){
++            pinyin_entry entry=dictionary_entry(i++);
++            uint32_t required=boundaries&(UINT32_MAX>>(32-j));
++            if((entry.boundaries&required)==required){
++                candidate_add(out,&count,TAB5_PINYIN_CANDIDATES,&entry,ends[j]);
++                if(j==n&&out[0].text==entry.text)*reading=py;
++            }
++            continue;
++        }
++        if(!j) {
++            if(!first||py[0]<'a'||py[0]>'z'||mapping[py[0]-'a']!=pattern[0])break;
++        }
++        memcpy(seek,py,j);
++        seek[j]=(j==n)?'{':py[j]+1;
++        seek[j+1]=0;
++        i=lower_bound(seek);
++    }
++    return count;
++}
++
++static const char *const continuations[][5]={
++    {"你好","世界","请问","谢谢","今天"},
++    {"谢谢","你","大家","帮助","支持"},
++    {"请","帮我","继续","检查","确认"},
++    {"今天","下午","晚上","天气","上午"},
++    {"继续","工作","测试","检查","完成"},
++    {"帮我","检查","分析","看看","写"},
++};
++// Original, manually curated words, ordered by suggestion priority. No learning.
++static const char english_words[] =
++    "hello help helpful welcome world work working would will with what when where which why while who write "
++    "please project plan problem progress process program provide page picture photo phone press private preview "
++    "thank thanks that this these there them their then they think things through time today tomorrow together "
++    "test testing text translate tell take task team try true type talk turn table tool target touch "
++    "can could code change check create complete continue confirm clear close connect copy come computer current "
++    "send start stop save show share screen search select session source status settings should some sorry soon "
++    "see service system support simple small second speak sound space still summary step switch safe "
++    "about after again also answer another always add already available account action active address application "
++    "good great going give guide get game group have here how happy history home hope hour "
++    "need next name now new note number not nothing nice only other open online option order output "
++    "file first find finish finished follow format from full focus fix function for free fast "
++    "update use user upload understand under until yes your you yesterday year "
++    "message more make model meeting menu mode morning much move music most must "
++    "back better before begin build button both bring best because between busy "
++    "data date download design device debug draft detail delete display done different document "
++    "email english enter error example every explain edit enable enough end easy "
++    "input information install image inside into issue include idea important "
++    "read ready really reset reply review return right run result report request remove remember release "
++    "keyboard keep know kind last language later left long list local look link load like love "
++    "version voice video view verify very value quick question quit zoom zero";
++typedef struct {size_t start,end,cursor;unsigned chars;} word_span;
++static bool ascii_letter(char c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z');}
++static char ascii_lower(char c){return c>='A'&&c<='Z'?c+32:c;}
++static bool word_at_cursor(ime_state *ime,word_span *w){
++    lv_obj_t *ta=ime->textarea;
++    if(!ime->visible||ime->chinese||ime->symbols||lv_obj_has_state(ta,LV_STATE_DISABLED)||lv_textarea_text_is_selected(ta))return false;
++    const char *s=lv_textarea_get_text(ta);
++    unsigned pos=lv_textarea_get_cursor_pos(ta);
++    size_t at=0;
++    for(unsigned i=0;i<pos;i++){
++        if(!s[at])return false;
++        do{at++;}while((s[at]&0xc0)==0x80);
++    }
++    size_t start=at,end=at;
++    while(start&&ascii_letter(s[start-1]))start--;
++    while(ascii_letter(s[end]))end++;
++    if(at-start<2||at-start>=WORD_CAP)return false;
++    *w=(word_span){start,end,at,pos};
++    return true;
++}
++static size_t english_matches(ime_state *ime){
++    word_span w;
++    if(!word_at_cursor(ime,&w))return 0;
++    const char *prefix=lv_textarea_get_text(ime->textarea)+w.start;
++    size_t n=w.cursor-w.start,count=0;
++    bool caps=true;
++    for(size_t i=0;i<n;i++)if(prefix[i]==ascii_lower(prefix[i]))caps=false;
++    for(const char *p=english_words;*p&&count<PAGE_SIZE+2;){
++        size_t len=strcspn(p," ");
++        if(len>n&&len<WORD_CAP){
++            size_t i=0;
++            while(i<n&&ascii_lower(prefix[i])==p[i])i++;
++            if(i==n){
++                char *dst=ime->words[count];
++                memcpy(dst,prefix,n);
++                for(;i<len;i++)dst[i]=caps?p[i]-32:p[i];
++                dst[len]=0;
++                count++;
++            }
++        }
++        p+=len;if(*p)p++;
++    }
++    ime->word_cursor=w.chars;
++    return count;
++}
++static void complete_word(ime_state *ime,size_t index){
++    word_span w;
++    if(index>=ime->count||!word_at_cursor(ime,&w)||w.chars!=ime->word_cursor)return;
++    const char *s=lv_textarea_get_text(ime->textarea),*word=ime->words[index];
++    size_t n=w.cursor-w.start,len=strlen(word),bytes=strlen(s);
++    if(n>=len||memcmp(s+w.start,word,n))return;
++    size_t total=bytes-(w.end-w.start)+len;
++    uint32_t limit=lv_textarea_get_max_length(ime->textarea);
++    if(total>2000||(limit&&utf8_length(s)-(w.end-w.start)+len>limit))return;
++    char *copy=lv_malloc(total+1);
++    if(!copy)return;
++    memcpy(copy,s,w.start);memcpy(copy+w.start,word,len);
++    memcpy(copy+w.start+len,s+w.end,bytes-w.end+1);
++    // As with voice insertion, commit one bounded edit, never intermediate prefixes.
++    lv_textarea_set_max_length(ime->textarea,0);
++    lv_textarea_set_text(ime->textarea,copy);
++    lv_textarea_set_max_length(ime->textarea,limit);
++    lv_textarea_set_cursor_pos(ime->textarea,w.chars+len-n);
++    lv_free(copy);
++}
++
++static size_t chat_candidates(ime_state *ime,const char **reading) {
++    if(ime->chat&&!ime->chinese)return english_matches(ime);
++    if(!ime->raw[0]&&ime->follow){
++        for(int i=0;i<PAGE_SIZE;i++)
++            ime->candidates[i]=(tab5_pinyin_candidate){continuations[ime->follow-1][i+1],0,0};
++        return PAGE_SIZE;
++    }
++    if(ime->chat&&strpbrk(ime->raw,"23456789"))return keypad_lookup(ime->raw,ime->candidates,reading);
++    return tab5_pinyin_lookup(ime->raw,ime->candidates,TAB5_PINYIN_CANDIDATES);
++}
++
++#define KEY(w) (LV_BUTTONMATRIX_CTRL_NO_REPEAT|LV_BUTTONMATRIX_CTRL_CLICK_TRIG|(w))
++#define TEN KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1)
++// Hidden slots centre the nine home-row keys and reserve Send for its real widget.
++#define GAP(w) (KEY(w)|LV_BUTTONMATRIX_CTRL_HIDDEN)
++#define BOTTOM "123","."," ","中英","send-slot",""
++#define FOOT KEY(4),KEY(2),KEY(8),KEY(2),GAP(4)
++static const char *const lower_keys[]={
++    "q","w","e","r","t","y","u","i","o","p","\n",
++    "_","a","s","d","f","g","h","j","k","l","_","\n",
++    LV_SYMBOL_UP,"z","x","c","v","b","n","m",LV_SYMBOL_BACKSPACE,"\n",BOTTOM};
++static const char *const upper_keys[]={
++    "Q","W","E","R","T","Y","U","I","O","P","\n",
++    "_","A","S","D","F","G","H","J","K","L","_","\n",
++    LV_SYMBOL_DOWN,"Z","X","C","V","B","N","M",LV_SYMBOL_BACKSPACE,"\n",BOTTOM};
++static const lv_buttonmatrix_ctrl_t full_widths[]={
++    TEN,GAP(1),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),GAP(1),
++    KEY(3),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),KEY(2),KEY(3),FOOT};
++static const char *const nine_keys[]={
++    "@#","ABC","DEF","\n","GHI","JKL","MNO","\n","PQRS","TUV","WXYZ","\n",
++    "123"," ","中英",""};
++static const lv_buttonmatrix_ctrl_t nine_widths[]={
++    KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),KEY(1),
++    KEY(3),KEY(10),KEY(3)};
++static const char *const symbols[]={
++    "1","2","3","4","5","6","7","8","9","0","\n",
++    "@","#","$","%","&","-","+","(",")","/","\n",
++    ":",";","?","!","_","=","*","\"","'",LV_SYMBOL_BACKSPACE,"\n",
++    "ABC",LV_SYMBOL_NEW_LINE," ","中英","send-slot",""};
++static const lv_buttonmatrix_ctrl_t symbol_widths[]={TEN,TEN,TEN,FOOT};
++#undef GAP
++#undef FOOT
++#undef BOTTOM
++#undef TEN
++#undef KEY
++// Draw and long-press use the same key indices, including hidden spacers.
++const char *tab5_ime_hint(unsigned id){
++    static const char *const full[]={
++        "1","2","3","4","5","6","7","8","9","0",
++        NULL,"-","/",":",";","(",")","~","'","\"",NULL,
++        NULL,"@","_","#","&","?","!","…",NULL,NULL,","};
++    static const char *const nine[]={"1","2","3","4","5","6","7","8","9",NULL,"0"};
++    if(!default_ime||!default_ime->chat)return NULL;
++    switch(lv_keyboard_get_mode(default_ime->keyboard)){
++        case LV_KEYBOARD_MODE_USER_3:return id<sizeof(nine)/sizeof(*nine)?nine[id]:NULL;
++        case LV_KEYBOARD_MODE_USER_1:
++        case LV_KEYBOARD_MODE_USER_2:return id<sizeof(full)/sizeof(*full)?full[id]:NULL;
++        default:return NULL;
++    }
++}
++static void chat_layout(ime_state *ime) {
++    if(!ime->chat)return;
++    lv_keyboard_set_mode(ime->keyboard,ime->symbols?LV_KEYBOARD_MODE_USER_4:
++        ime->chinese?LV_KEYBOARD_MODE_USER_3:
++        ime->upper?LV_KEYBOARD_MODE_USER_2:LV_KEYBOARD_MODE_USER_1);
++    if(ime->visible)ime->layout_changed(lv_keyboard_get_mode(ime->keyboard)==LV_KEYBOARD_MODE_USER_3);
++    lv_label_set_text(lv_obj_get_child(ime->mode,0),ime->chinese?"中":"EN");
++}
++static void chat_hide(lv_event_t *e){
++    ime_state *ime=lv_event_get_user_data(e);
++    lv_obj_send_event(ime->keyboard,LV_EVENT_CANCEL,NULL);
++}
++static void refresh(ime_state *ime);
++static void english_edit(lv_event_t *e){
++    ime_state *ime=lv_event_get_user_data(e);
++    if(!ime->visible||ime->chinese)return;
++    if(lv_event_get_code(e)==LV_EVENT_CLICKED)refresh(ime);
++    else if(ime->count){
++        // Programmatic loads (including voice) invalidate the previous choice.
++        ime->count=ime->page=0;
++        lv_obj_add_flag(ime->choices,LV_OBJ_FLAG_HIDDEN);
++    }
++}
++void tab5_ime_chat(lv_obj_t *panel,const lv_font_t *letters,bool english,void (*layout)(bool)){
++    if(!panel)return;
++    ime_state *ime=lv_obj_get_user_data(panel);
++    ime->layout_changed=layout;
++    lv_obj_add_event_cb(ime->textarea,english_edit,LV_EVENT_VALUE_CHANGED,ime);
++    lv_obj_add_event_cb(ime->textarea,english_edit,LV_EVENT_CLICKED,ime);
++    ime->chat=true;ime->english_ui=english;ime->chinese=!english;
++    lv_obj_set_y(panel,142);lv_obj_set_height(panel,64);
++    lv_obj_set_y(ime->spelling,13);
++    // The bottom-row language key forwards to the existing mode control.
++    lv_obj_add_flag(ime->mode,LV_OBJ_FLAG_HIDDEN);
++    lv_obj_set_x(ime->spelling,188);lv_obj_set_width(ime->spelling,166);
++    lv_obj_set_pos(ime->choices,360,0);lv_obj_set_size(ime->choices,744,56);
++    lv_obj_set_style_bg_color(ime->choices,lv_color_hex(0x293539),LV_PART_ITEMS|LV_STATE_DISABLED);
++    lv_obj_set_style_text_color(ime->choices,lv_color_hex(0x95A7AB),LV_PART_ITEMS|LV_STATE_DISABLED);
++    lv_obj_t *collapse=lv_button_create(panel);
++    lv_obj_set_pos(collapse,1141,0);lv_obj_set_size(collapse,62,56);lv_obj_set_style_radius(collapse,24,0);
++    lv_obj_remove_flag(collapse,LV_OBJ_FLAG_CLICK_FOCUSABLE);
++    lv_obj_set_style_shadow_width(collapse,0,0);
++    lv_obj_set_style_bg_color(collapse,lv_color_hex(0x35494F),0);
++    lv_obj_t *caption=lv_label_create(collapse);
++    lv_label_set_text(caption,LV_SYMBOL_DOWN);lv_obj_center(caption);
++    lv_obj_add_event_cb(collapse,chat_hide,LV_EVENT_CLICKED,ime);
++    lv_obj_set_style_text_font(ime->keyboard,letters,LV_PART_ITEMS);
++    lv_keyboard_set_map(ime->keyboard,LV_KEYBOARD_MODE_USER_1,lower_keys,full_widths);
++    lv_keyboard_set_map(ime->keyboard,LV_KEYBOARD_MODE_USER_2,upper_keys,full_widths);
++    lv_keyboard_set_map(ime->keyboard,LV_KEYBOARD_MODE_USER_3,nine_keys,nine_widths);
++    lv_keyboard_set_map(ime->keyboard,LV_KEYBOARD_MODE_USER_4,symbols,symbol_widths);
++    chat_layout(ime);
++}
++
+ static void refresh(ime_state *ime) {
+-    ime->count=tab5_pinyin_lookup(ime->raw,ime->candidates,TAB5_PINYIN_CANDIDATES);
++    // Preedit changes do not necessarily update the draft textarea.
++    const char *reading=NULL;
++    ime->count=chat_candidates(ime,&reading);
+     if(ime->page*PAGE_SIZE>=ime->count)ime->page=0;
+-    lv_label_set_text(ime->spelling,ime->raw);
++    // Only a complete dictionary reading can be shown for chat. T9 codes
++    // are lookup keys, never literal text (including an unmatched prefix).
++    lv_label_set_text(ime->spelling,ime->chat?(reading?reading:""):ime->raw);
++    if(ime->chat&&ime->visible)lv_obj_send_event(ime->panel,LV_EVENT_VALUE_CHANGED,NULL);
++    if(ime->chat&&!ime->chinese){
++        // Use the same six cells, without paging arrows or empty touch targets.
++        for(unsigned j=0;j<PAGE_SIZE+2;j++)ime->map[j]=j<ime->count?ime->words[j]:" ";
++        ime->map[PAGE_SIZE+2]="";
++        lv_buttonmatrix_set_map(ime->choices,ime->map);
++        for(unsigned j=0;j<PAGE_SIZE+2;j++){
++            lv_buttonmatrix_set_button_width(ime->choices,j,1);
++            lv_buttonmatrix_set_button_ctrl(ime->choices,j,LV_BUTTONMATRIX_CTRL_CLICK_TRIG|LV_BUTTONMATRIX_CTRL_NO_REPEAT);
++            if(j<ime->count)lv_buttonmatrix_clear_button_ctrl(ime->choices,j,LV_BUTTONMATRIX_CTRL_HIDDEN|LV_BUTTONMATRIX_CTRL_DISABLED);
++            else lv_buttonmatrix_set_button_ctrl(ime->choices,j,LV_BUTTONMATRIX_CTRL_HIDDEN|LV_BUTTONMATRIX_CTRL_DISABLED);
++        }
++        return;
++    }
+     ime->map[0]="<";
+     for(size_t i=0;i<PAGE_SIZE;i++)ime->map[i+1]=ime->page*PAGE_SIZE+i<ime->count?ime->candidates[ime->page*PAGE_SIZE+i].text:" ";
+     ime->map[PAGE_SIZE+1]=">";ime->map[PAGE_SIZE+2]="";
+     lv_buttonmatrix_set_map(ime->choices,ime->map);
+     for(size_t i=0;i<PAGE_SIZE+2;i++) {
+         bool enabled=i==0?ime->page>0:i==PAGE_SIZE+1?(ime->page+1)*PAGE_SIZE<ime->count:ime->page*PAGE_SIZE+i-1<ime->count;
++        if(ime->chat){
++            lv_buttonmatrix_clear_button_ctrl(ime->choices,i,LV_BUTTONMATRIX_CTRL_CLICK_TRIG|LV_BUTTONMATRIX_CTRL_NO_REPEAT);
++            if(enabled)lv_buttonmatrix_clear_button_ctrl(ime->choices,(uint32_t)i,LV_BUTTONMATRIX_CTRL_HIDDEN);
++            else lv_buttonmatrix_set_button_ctrl(ime->choices,(uint32_t)i,LV_BUTTONMATRIX_CTRL_HIDDEN);
++        }
+         if(enabled)lv_buttonmatrix_clear_button_ctrl(ime->choices,(uint32_t)i,LV_BUTTONMATRIX_CTRL_DISABLED);
+         else lv_buttonmatrix_set_button_ctrl(ime->choices,(uint32_t)i,LV_BUTTONMATRIX_CTRL_DISABLED);
+         lv_buttonmatrix_set_button_width(ime->choices,(uint32_t)i,(i==0||i==PAGE_SIZE+1)?1:3);
+     }
+ }
++void tab5_ime_chat_locale(bool english){
++    ime_state *ime=default_ime;
++    if(!ime||!ime->chat||ime->english_ui==english)return;
++    ime->raw[0]=ime->suspended[0]=0;ime->page=ime->follow=0;
++    ime->english_ui=english;ime->chinese=!english;
++    ime->upper=ime->symbols=false;
++
++    chat_layout(ime);
++}
+ static void finish(ime_state *ime) {
+     if(!ime||!ime->textarea)return;
++    if(ime->chat){
++        ime->suspended[0]=0;
++        if(ime->raw[0]){ime->raw[0]=0;ime->page=0;refresh(ime);}
++        return;
++    }
+     if(ime->raw[0]&&insert_text(ime,ime->raw)){ime->raw[0]=0;ime->page=0;refresh(ime);}
+ }
+ static void show(ime_state *ime,bool visible) {
+     if(!ime||!ime->panel)return;
+-    if(!visible)finish(ime);
+     ime->visible=visible;
++    if(!visible){
++        finish(ime);
++        if(ime->follow){ime->follow=0;refresh(ime);}
++        if(ime->chat){ime->symbols=ime->upper=false;chat_layout(ime);}
++    }
++    if(visible&&ime->chat){chat_layout(ime);refresh(ime);}
+     if(visible){lv_obj_remove_flag(ime->panel,LV_OBJ_FLAG_HIDDEN);lv_obj_move_foreground(ime->panel);}
+     else lv_obj_add_flag(ime->panel,LV_OBJ_FLAG_HIDDEN);
+ }
+ static void choose(ime_state *ime,size_t index) {
+     if(index>=ime->count||!insert_text(ime,ime->candidates[index].text))return;
+     size_t used=ime->candidates[index].consumed;
++    ime->follow=0;
++    if(ime->chat&&!ime->raw[used])
++        for(size_t i=0;i<sizeof(continuations)/sizeof(*continuations);i++)
++            if(!strcmp(ime->candidates[index].text,continuations[i][0]))ime->follow=i+1;
+     while(ime->raw[used]=='\'')used++;
+     memmove(ime->raw,ime->raw+used,strlen(ime->raw+used)+1);ime->page=0;refresh(ime);
+ }
+ static void choices_event(lv_event_t *e) {
+     ime_state *ime=lv_event_get_user_data(e);
+     uint32_t button=lv_buttonmatrix_get_selected_button(lv_event_get_target(e));
++    if(ime->chat&&!ime->chinese){
++        if(button<ime->count&&lv_obj_is_visible(ime->choices))complete_word(ime,button);
++        return;
++    }
+     if(button==0){if(ime->page)ime->page--;refresh(ime);}
+     else if(button==PAGE_SIZE+1){if((ime->page+1)*PAGE_SIZE<ime->count)ime->page++;refresh(ime);}
+     else if(button>=1&&button<=PAGE_SIZE)choose(ime,ime->page*PAGE_SIZE+button-1);
+ }
+ static void mode_event(lv_event_t *e) {
+     ime_state *ime=lv_event_get_user_data(e);
+-    (void)e;finish(ime);if(ime->raw[0])return;
++    if(ime->chat){
++        // A round trip before editing resumes composition. Never commit
++        // undecoded digits when changing languages or finishing a draft.
++        if(ime->chinese){
++            strcpy(ime->suspended,ime->raw);
++            ime->raw[0]=0;
++        }else{
++            strcpy(ime->raw,ime->suspended);
++            ime->suspended[0]=0;
++        }
++        ime->page=0;
++    }else{finish(ime);if(ime->raw[0])return;}
+     ime->chinese=!ime->chinese;
++    ime->symbols=ime->upper=false;ime->follow=0;chat_layout(ime);refresh(ime);
+     lv_label_set_text(lv_obj_get_child(ime->mode,0),ime->chinese?"中":"EN");
+ }
+-static void keyboard_event(lv_event_t *e) {
+-    ime_state *ime=lv_event_get_user_data(e);
+-    if(lv_obj_has_state(ime->textarea,LV_STATE_DISABLED))return;
+-    uint32_t selected=lv_buttonmatrix_get_selected_button(ime->keyboard);
+-    if(selected==LV_BUTTONMATRIX_BUTTON_NONE)return;
+-    const char *key=lv_buttonmatrix_get_button_text(ime->keyboard,selected);
+-    if(!key)return;
+-    if(ime->chinese&&key[1]==0&&((key[0]>='a'&&key[0]<='z')||(key[0]>='A'&&key[0]<='Z')||(key[0]=='\''&&ime->raw[0]))) {
++static void input_key(ime_state *ime,const char *key,lv_event_t *e){
++    char digit[2]={0};
++    if(ime->chat){
++        if(!strcmp(key,"中英")){lv_obj_send_event(ime->mode,LV_EVENT_CLICKED,NULL);return;}
++        if(!strcmp(key,"123")||!strcmp(key,"@#")||!strcmp(key,"符号")||(ime->symbols&&!strcmp(key,"ABC"))){
++            ime->symbols=!ime->symbols;chat_layout(ime);if(!ime->chinese)refresh(ime);return;
++        }
++        if(!strcmp(key,LV_SYMBOL_UP)||!strcmp(key,LV_SYMBOL_DOWN)){
++            ime->upper=!ime->upper;chat_layout(ime);return;
++        }
++        ime->suspended[0]=0;
++        if(ime->follow){ime->follow=0;refresh(ime);}
++        if(ime->chinese&&!ime->symbols&&e&&key[0]>='A'&&key[0]<='Z'){
++            unsigned id=lv_buttonmatrix_get_selected_button(ime->keyboard);
++            if(id<1||id>8)return;
++            digit[0]='1'+id;key=digit;
++        }
++    }
++    bool letter=(key[0]>='a'&&key[0]<='z')||(key[0]>='A'&&key[0]<='Z');
++    bool preedit=ime->chat?key==digit:(letter||(key[0]=='\''&&ime->raw[0]));
++    if(ime->chinese&&key[1]==0&&preedit) {
+         size_t len=strlen(ime->raw);
+         if(len<TAB5_PINYIN_MAX) {ime->raw[len]=key[0]>='A'&&key[0]<='Z'?key[0]+'a'-'A':key[0];ime->raw[len+1]=0;ime->page=0;refresh(ime);}
+         return;
+     }
+     if(ime->raw[0]) {
+         if(!strcmp(key,LV_SYMBOL_BACKSPACE)){ime->raw[strlen(ime->raw)-1]=0;ime->page=0;refresh(ime);return;}
+-        if((!strcmp(key," ")||!strcmp(key,LV_SYMBOL_NEW_LINE))&&ime->count){choose(ime,ime->page*PAGE_SIZE);return;}
++        if((!strcmp(key," ")||(!ime->chat&&!strcmp(key,LV_SYMBOL_NEW_LINE)))&&ime->count){choose(ime,ime->page*PAGE_SIZE);return;}
+         finish(ime);if(ime->raw[0])return;
+     }
+-    lv_keyboard_def_event_cb(e);
++    if(ime->chat){
++        if(!strcmp(key,LV_SYMBOL_BACKSPACE))lv_textarea_delete_char(ime->textarea);
++        else if(!strcmp(key,LV_SYMBOL_NEW_LINE))insert_text(ime,"\n");
++        else if(ime->chinese&&!strcmp(key,","))insert_text(ime,"，");
++        else if(ime->chinese&&!strcmp(key,"."))insert_text(ime,"。");
++        else if(ime->chinese&&!strcmp(key,"?"))insert_text(ime,"？");
++        else if(ime->chinese&&!strcmp(key,"!"))insert_text(ime,"！");
++        else insert_text(ime,key);
++        if(!ime->chinese&&!ime->symbols)refresh(ime);
++        return;
++    }
++    if(e)lv_keyboard_def_event_cb(e);
++}
++void tab5_ime_chat_edit(const char *key){
++    ime_state *ime=default_ime;
++    if(!key||!ime||!ime->chat||!ime->visible||lv_obj_has_state(ime->textarea,LV_STATE_DISABLED))return;
++    input_key(ime,key,NULL);
++}
++static void keyboard_event(lv_event_t *e) {
++    ime_state *ime=lv_event_get_user_data(e);
++    if(lv_obj_has_state(ime->textarea,LV_STATE_DISABLED))return;
++    uint32_t selected=lv_buttonmatrix_get_selected_button(ime->keyboard);
++    if(selected==LV_BUTTONMATRIX_BUTTON_NONE)return;
++    const char *key=lv_buttonmatrix_get_button_text(ime->keyboard,selected);
++    if(!key)return;
++    input_key(ime,key,e);
+ }
+ lv_obj_t *tab5_ime_create(lv_obj_t *parent,lv_obj_t *keyboard,lv_obj_t *textarea,const lv_font_t *font) {
+     if(!tab5_pinyin_init())return NULL;
+@@ -221,4 +576,27 @@ void tab5_ime_show(bool visible){show(default_ime,visible);}
+ void tab5_ime_show_for(lv_obj_t *panel,bool visible){if(panel)show(lv_obj_get_user_data(panel),visible);}
+ void tab5_ime_finish_for(lv_obj_t *panel){if(panel)finish(lv_obj_get_user_data(panel));}
+ const char *tab5_ime_pending_for(lv_obj_t *panel){ime_state *ime=panel?lv_obj_get_user_data(panel):NULL;return ime?ime->raw:"";}
+-void tab5_ime_reset_for(lv_obj_t *panel){ime_state *ime=panel?lv_obj_get_user_data(panel):NULL;if(ime){ime->raw[0]=0;ime->page=0;refresh(ime);}}
++void tab5_ime_reset_for(lv_obj_t *panel){ime_state *ime=panel?lv_obj_get_user_data(panel):NULL;if(ime){ime->follow=0;ime->raw[0]=ime->suspended[0]=0;ime->page=0;refresh(ime);}}
++
++bool tab5_ime_chat_has_input(void){return default_ime&&(default_ime->raw[0]||default_ime->suspended[0]);}
++bool tab5_ime_chat_chinese(void){return default_ime&&default_ime->chinese;}
++
++// Reclaim the whole voice slot for preedit and the four candidates.
++// Reserve the same row for both languages, even when no choices are available.
++void tab5_ime_chat_fit(bool empty){
++    ime_state *ime=default_ime;
++    bool wide=!empty;
++    int spelling=wide?(strlen(ime->raw)>13?354:246):166;
++    int start=wide?(lv_label_get_text(ime->spelling)[0]?6+spelling:0):360;
++    lv_obj_set_x(ime->spelling,wide?0:188);
++    lv_obj_set_width(ime->spelling,spelling);
++    lv_obj_set_x(ime->choices,start+(ime->chinese?0:4));
++    lv_obj_set_width(ime->choices,(ime->chinese?1104:1100)-start);
++    if(!ime->count){
++        lv_obj_add_flag(ime->choices,LV_OBJ_FLAG_HIDDEN);
++        lv_obj_remove_flag(ime->panel,LV_OBJ_FLAG_CLICKABLE);
++    }else{
++        lv_obj_remove_flag(ime->choices,LV_OBJ_FLAG_HIDDEN);
++        lv_obj_add_flag(ime->panel,LV_OBJ_FLAG_CLICKABLE);
++    }
++}
+diff --git a/firmware/main/tab5_ime.h b/firmware/main/tab5_ime.h
+index ef4e7e15df7c485ce25ce4df78f415b9e077af3b..3298f85e54dd96e3caf57326c9efb29b27f640c4 100644
+--- a/firmware/main/tab5_ime.h
++++ b/firmware/main/tab5_ime.h
+@@ -15,9 +15,16 @@ size_t tab5_pinyin_lookup(const char *raw, tab5_pinyin_candidate *out, size_t ca
+ /* Independent composers; legacy helpers address the first (Codex) composer. */
+ lv_obj_t *tab5_ime_create(lv_obj_t *parent, lv_obj_t *keyboard, lv_obj_t *textarea, const lv_font_t *font);
+ void tab5_ime_show(bool show);
+-void tab5_ime_finish(void); /* Preserve unselected spelling as literal text. */
++void tab5_ime_finish(void); /* Chat discards unselected lookup codes. Other editors preserve spelling. */
+ const char *tab5_ime_pending(void);
+ void tab5_ime_show_for(lv_obj_t *panel,bool show);
+ void tab5_ime_finish_for(lv_obj_t *panel);
+ const char *tab5_ime_pending_for(lv_obj_t *panel);
+ void tab5_ime_reset_for(lv_obj_t *panel); /* Discard only this editor's uncommitted spelling. */
++void tab5_ime_chat(lv_obj_t *panel,const lv_font_t *letters,bool english,void (*layout)(bool));
++void tab5_ime_chat_edit(const char *key);
++const char *tab5_ime_hint(unsigned id);
++void tab5_ime_chat_locale(bool english);
++bool tab5_ime_chat_has_input(void);
++bool tab5_ime_chat_chinese(void);
++void tab5_ime_chat_fit(bool empty);
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+index b641188be2394642869fe831e66e9364f5b56509..b8d45c4a9365dfc60064196c047878304b2dd06f 100644
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -1386,10 +1386,10 @@ static __attribute__((noinline)) bool codex_can_clear(void) {
+     return codex_input&&codex_selected[0]&&!codex_waiting&&!codex_voice_waiting&&!codex_send_queued&&!photo_flow&&
+         !(d&&d->request[0])&&!lv_obj_has_state(codex_input,LV_STATE_DISABLED);
+ }
+-static CODEX_ACTION_COMPACT void codex_clear_text(lv_event_t *e) {
++static CODEX_ACTION_COMPACT void codex_clear_draft(void) {
+     if(gemini_session_active())return;
+-    if(lv_event_get_code(e)!=LV_EVENT_LONG_PRESSED||!codex_can_clear())return;
+-    if(!lv_textarea_get_text(codex_input)[0]&&!tab5_ime_pending()[0])return;
++    if(!codex_can_clear())return;
++    if(!lv_textarea_get_text(codex_input)[0]&&!tab5_ime_chat_has_input())return;
+     codex_draft *d=codex_draft_for(codex_selected,true);
+     if(!codex_store_text(d,"",true)) {ui_text(codex_voice_hint,UI_L(25));return;}
+     // An explicit clear also invalidates an in-flight load when only spelling existed.
+@@ -1402,6 +1402,23 @@ static CODEX_ACTION_COMPACT void codex_clear_text(lv_event_t *e) {
+     ui_text(codex_receipt,"");
+     ui_text(codex_voice_hint,codex_checkpoint_write()?UI_L(26):UI_L(27));
+ }
++static void codex_clear_text(lv_event_t *e){
++    if(lv_event_get_code(e)==LV_EVENT_LONG_PRESSED)codex_clear_draft();
++}
++// Keep the header scoped to the selected client and task. Never modify a reply.
++static struct {
++    char id[37];
++    unsigned client;
++    lv_point_t start;
++    lv_indev_t *pointer;
++    codex_draft *draft;
++    unsigned revision,draft_revision;
++    bool armed;
++} *composer;
++static bool compose_marker(const char *s){
++    s+=strspn(s," \t\r\n");
++    return !strncmp(s,"<heartbeat>",11)&&!s[11+strspn(s+11," \t\r\n")];
++}
+ static void codex_control_style(void) {
+     if(!codex_send_button)return;
+     if(codex_project_caption)tint(codex_project_caption,lv_obj_has_state(codex_project_picker,LV_STATE_DISABLED)?0x829196:INK);
+@@ -1718,6 +1735,14 @@ static bool codex_public_reply(cJSON *view,const char *body) {
+         strcmp(body,"正在读取会话动态…");
+ }
+ #include "ui_session_source.h"
++static const char *compose_title(void){
++    if(composer&&composer->client==workspace_client&&codex_selected[0]&&!strcmp(composer->id,codex_selected)){
++        for(unsigned i=0;i<sizeof(session_source_texts)/sizeof(*session_source_texts);i++)if(session_source_texts[i].object==codex_hint&&session_source_texts[i].full)
++            return session_source_texts[i].full;
++    }
++    return UI_L(52);
++}
++
+ #include "ui_session_notifications.h"
+ #include "ui_session_unread.h"
+ static bool codex_list_can_reveal(void) {
+@@ -1736,6 +1761,7 @@ static void render_codex(void) {
+     if(strcmp(cache_session,"--")&&strcmp(codex_cache_session,cache_session)) {
+         for(int i=0;i<CODEX_CACHE_PAGES;i++){cJSON_Delete(codex_reply_cache[i].value);codex_reply_cache[i]=(codex_cached_page){0};}
+         memset(codex_turn_cache,0,sizeof(codex_turn_cache));
++        if(composer)composer->id[0]=0;
+         codex_nav_revision++;
+         cJSON_Delete(codex_inline_reply);codex_inline_reply=NULL;codex_showing_cache=false;codex_refresh_wait_at=0;
+         snprintf(codex_cache_session,sizeof(codex_cache_session),"%s",cache_session);
+@@ -1837,14 +1863,20 @@ static void render_codex(void) {
+         snprintf(codex_task_ids[i],sizeof(codex_task_ids[i]),"%s",id);
+         bool active=!strcmp(id,codex_selected);
+         session_source_row(i,task);
+-        session_source_text(codex_task_titles[i],text(task,"title"));
++        const char *title=text(task,"title");
++        session_source_text(codex_task_titles[i],compose_marker(title)?(active?compose_title():UI_L(52)):title);
+         tint(codex_task_titles[i],active?BLUE:INK);
+     }
+     codex_list_rebinding=false;
+     visible(codex_empty,visible_count==0);
+-    if(selected<0){if(codex_selected[0]){if(!codex_save_draft())return;codex_selected[0]=0;codex_load_draft();}}
++    if(selected<0){if(codex_selected[0]){if(!codex_save_draft())return;if(!lv_obj_has_flag(codex_keyboard,LV_OBJ_FLAG_HIDDEN))codex_keyboard_done(NULL);codex_selected[0]=0;codex_load_draft();}}
+     cJSON *selected_task=selected>=0?visible_tasks[selected]:NULL;
+     const char *selected_title=selected_task?text(selected_task,"title"):UI_L(52);
++    if(compose_marker(selected_title)||!selected_title[0]||!strcmp(selected_title,"--"))selected_title=compose_title();
++    if(composer){
++        composer->client=workspace_client;
++        memcpy(composer->id,codex_selected,sizeof(composer->id));
++    }
+     cJSON *receipt = item(item(remote, "receipts"), codex_selected);
+     bool task_running=cJSON_IsString(receipt)&&!strcmp(receipt->valuestring,"运行中");
+     visible(codex_run_badge,task_running);
+@@ -1988,6 +2020,7 @@ static void codex_select_task(const char *id) {
+     if(codex_waiting||codex_voice_waiting||codex_send_queued)return;
+     if(!id||strlen(id)!=36||!strcmp(codex_selected,id))return;
+     if(!codex_save_draft())return;
++    if(!lv_obj_has_flag(codex_keyboard,LV_OBJ_FLAG_HIDDEN))codex_keyboard_done(NULL);
+     codex_bookmark_save();
+     snprintf(codex_selected,sizeof(codex_selected),"%s",id);
+     codex_load_draft();
+@@ -2550,6 +2583,7 @@ static void codex_project_changed(lv_event_t *e) {
+     workspace_cancel_recent_entry();
+     codex_default_pending=false;
+     if(!codex_save_draft())return;
++    if(!lv_obj_has_flag(codex_keyboard,LV_OBJ_FLAG_HIDDEN))codex_keyboard_done(NULL);
+     codex_bookmark_save();
+     snprintf(codex_project_selected,sizeof(codex_project_selected),"%s",codex_project_ids[index]);
+     codex_selected[0]=0;last_codex_status[0]=0;
+@@ -2560,24 +2594,229 @@ static void codex_project_changed(lv_event_t *e) {
+     ui_text(codex_receipt,"");ui_text(codex_voice_hint,"");
+     render_codex();
+ }
++#include "src/widgets/buttonmatrix/lv_buttonmatrix_private.h"
++static lv_obj_t *compose_base,*compose_home,*compose_history,*compose_erase,*compose_return;
++static lv_obj_t *compose_marks,*compose_symbols;
++static void compose_layout(bool nine){
++    lv_obj_set_x(codex_keyboard,nine?216:0);
++    lv_obj_set_width(codex_keyboard,nine?788:1220);
++    lv_obj_set_width(codex_input,1100);
++    visible(compose_erase,nine);visible(compose_return,nine);
++    visible(compose_marks,nine);visible(compose_symbols,nine);
++    // Real send moves into the reserved last cell, or spans the last two rows.
++    lv_obj_t *parent=nine?compose_base:codex_keyboard;
++    if(lv_obj_get_parent(codex_send_button)!=parent)lv_obj_set_parent(codex_send_button,parent);
++    lv_obj_set_pos(codex_send_button,nine?1004:969,nine?364:228);
++    lv_obj_set_size(codex_send_button,nine?208:235,nine?144:68);
++    lv_obj_set_style_radius(codex_send_button,8,0);
++}
++// Keep the full-key letter below its alternate without moving the hit area.
++#include "src/draw/lv_draw_private.h"
++static void compose_letter_position(lv_event_t *e){
++    lv_draw_task_t *task=lv_event_get_draw_task(e);
++    lv_draw_label_dsc_t *label=lv_draw_task_get_label_dsc(task);
++    if(!label||label->base.part!=LV_PART_ITEMS)return;
++    if(label->text&&!strcmp(label->text,"中英")){
++        label->opa=LV_OPA_TRANSP; // active language is drawn separately below
++        return;
++    }
++    if(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3||
++       !tab5_ime_hint(label->base.id1))return;
++    lv_area_move(&task->area,0,7);
++    lv_area_move(&task->_real_area,0,7);
++}
++// Use the hit-test geometry from the pinned LVGL matrix. No extra touch
++// controls, glyph atlas or canvas for hints and the five rounded waveform bars.
++static void compose_key_marks(lv_event_t *e){
++    lv_layer_t *layer=lv_event_get_layer(e);
++    lv_buttonmatrix_t *m=(lv_buttonmatrix_t *)codex_keyboard;
++    lv_area_t bounds;lv_obj_get_coords(codex_keyboard,&bounds);
++    bool nine=lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3;
++    for(unsigned i=0;i<m->btn_cnt;i++){
++        lv_area_t a=m->button_areas[i];lv_area_move(&a,bounds.x1,bounds.y1);
++        const char *key=lv_buttonmatrix_get_button_text(codex_keyboard,i);
++        if(key&&!strcmp(key,"中英")){
++            int x=(a.x1+a.x2)/2,y=(a.y1+a.y2)/2;
++            bool chinese=tab5_ime_chat_chinese();
++            for(int j=0;j<2;j++){
++                bool selected=j==0?chinese:!chinese;
++                lv_draw_label_dsc_t lang;lv_draw_label_dsc_init(&lang);
++                lang.font=selected?&tab5_font_26:&tab5_font_18;
++                lang.text=j?"英":"中";lang.align=LV_TEXT_ALIGN_CENTER;
++                lang.color=lv_color_hex(selected?(chinese?INK:0x97D6FF):0xA0B2B8);
++                int cx=x+(j?13:-13),cy=y+(j?9:-9);
++                lv_area_t slot={cx-18,cy-lang.font->line_height/2,cx+18,cy+19};
++                lv_draw_label(layer,&lang,&slot);
++            }
++            continue;
++        }
++        if(key&&!strcmp(key," ")){
++            static const uint8_t heights[]={10,18,32,18,10};
++            lv_draw_rect_dsc_t bar;lv_draw_rect_dsc_init(&bar);
++            bar.bg_color=lv_color_hex(0xCEDADD);bar.radius=3;
++            int x=(a.x1+a.x2)/2,y=(a.y1+a.y2)/2;
++            for(int j=0;j<5;j++){
++                int mid=x+(j-2)*10,r=heights[j]/2;
++                lv_area_t box={mid-2,y-r,mid+2,y+r-1};
++                lv_draw_rect(layer,&bar,&box);
++            }
++        }
++        const char *hint=tab5_ime_hint(i);if(!hint)continue;
++        lv_draw_label_dsc_t label;lv_draw_label_dsc_init(&label);
++        label.font=&tab5_font_18;label.text=hint;label.color=lv_color_hex(0xABC0C7);
++        label.align=nine?LV_TEXT_ALIGN_RIGHT:LV_TEXT_ALIGN_CENTER;
++        if(nine)a.x2-=10;
++        a.y1+=1;a.y2=a.y1+21;lv_draw_label(layer,&label,&a);
++    }
++}
++// Dragging out of a side key must never transfer the press to Send.
++// Lock a single contact to the original editor. A hold alone consumes the
++// normal click. Only deliberate vertical travel *after* arming clears text.
++static void compose_swipe(lv_event_t *e){
++    lv_obj_t *key=lv_event_get_target(e);
++    lv_event_code_t code=lv_event_get_code(e);
++    lv_indev_t *in=lv_event_get_indev(e);
++    if(!composer||!in||lv_indev_get_type(in)!=LV_INDEV_TYPE_POINTER)return;
++    lv_point_t p;lv_indev_get_point(in,&p);
++    if(code==LV_EVENT_PRESSED){
++        composer->pointer=NULL;
++        if(key==codex_keyboard){
++            uint32_t i=lv_buttonmatrix_get_selected_button(key);
++            if(i==LV_BUTTONMATRIX_BUTTON_NONE||strcmp(lv_buttonmatrix_get_button_text(key,i),LV_SYMBOL_BACKSPACE))return;
++        }
++        composer->pointer=in;composer->start=p;composer->armed=false;
++        composer->draft=codex_draft_for(codex_selected,false);
++        composer->revision=codex_nav_revision;
++        composer->draft_revision=composer->draft?composer->draft->revision:0;
++        return;
++    }
++    if(composer->pointer!=in)return;
++    if(code==LV_EVENT_RELEASED||code==LV_EVENT_PRESS_LOST){composer->pointer=NULL;return;}
++    int dx=LV_ABS(p.x-composer->start.x),up=composer->start.y-p.y;
++    bool valid=lv_obj_get_parent(codex_input)==compose_base&&current_page==8&&
++        !quick_visible&&!saver&&!codex_voice_start_pending&&(!composer->armed||codex_can_clear())&&
++        composer->revision==codex_nav_revision&&composer->draft==codex_draft_for(codex_selected,false)&&
++        (!composer->draft||composer->draft->revision==composer->draft_revision);
++    if(code==LV_EVENT_LONG_PRESSED&&valid){
++        composer->armed=true;composer->start=p;
++        if(key==codex_keyboard)lv_buttonmatrix_set_selected_button(key,LV_BUTTONMATRIX_BUTTON_NONE);
++        return;
++    }
++    if(code!=LV_EVENT_PRESSING)return;
++    bool clear=valid&&composer->armed&&up>=52&&up<=130&&dx<=24;
++    if(!clear&&valid&&(composer->armed?(dx<=24&&up>=-12&&up<=130):
++        (dx<=14&&LV_ABS(up)<=14&&lv_obj_hit_test(key,&p))))return;
++    composer->pointer=NULL;
++    lv_indev_wait_release(in);
++    if(clear)codex_clear_draft();
++}
++static void compose_track(lv_event_t *e){
++    lv_indev_t *input=lv_event_get_indev(e);
++    if(!input||lv_indev_get_type(input)!=LV_INDEV_TYPE_POINTER||
++       lv_obj_get_parent(codex_input)!=compose_base)return;
++    lv_point_t point;
++    lv_indev_get_point(input,&point);
++    if(!lv_obj_hit_test(lv_event_get_target(e),&point))lv_indev_wait_release(input);
++}
++static void compose_edit(lv_event_t *e){
++    lv_obj_t *key=lv_event_get_target(e);
++    if(key==compose_marks){
++        uint32_t i=lv_buttonmatrix_get_selected_button(key);
++        if(i!=LV_BUTTONMATRIX_BUTTON_NONE)tab5_ime_chat_edit(lv_buttonmatrix_get_button_text(key,i));
++    }else tab5_ime_chat_edit(key==compose_erase?LV_SYMBOL_BACKSPACE:key==compose_return?LV_SYMBOL_NEW_LINE:"符号");
++}
++static bool compose_empty(void){
++    return !tab5_ime_pending()[0]&&!lv_textarea_get_text(codex_input)[0];
++}
++static void compose_fit_draft(lv_event_t *e){
++    (void)e;
++    if(lv_obj_get_parent(codex_input)!=compose_base)return;
++    bool empty=compose_empty();
++    tab5_ime_chat_fit(empty);
++    lv_obj_set_height(codex_input,96);
++    lv_obj_set_style_pad_left(codex_input,16,0);
++    lv_obj_set_style_pad_right(codex_input,16,0);
++}
++static bool compose_voice_ready(void){
++    if(current_page!=8||quick_visible||saver||gemini_session_active()||
++       lv_obj_get_parent(codex_input)!=compose_base||!lv_obj_is_visible(codex_keyboard)||
++       codex_voice_waiting||codex_voice_start_pending||codex_waiting||codex_send_queued||
++       lv_obj_has_state(codex_input,LV_STATE_DISABLED)||lv_obj_has_state(codex_voice_button,LV_STATE_DISABLED))return false;
++    return true;
++}
++static void compose_hold(lv_event_t *e){
++    lv_indev_t *input=lv_event_get_indev(e);
++    if(!input||lv_indev_get_type(input)!=LV_INDEV_TYPE_POINTER)return;
++    // The matrix cancels the selection on movement and emits short keys on
++    // release. Consume this contact before exposing the recording controls.
++    uint32_t id=lv_buttonmatrix_get_selected_button(codex_keyboard);
++    if(id==LV_BUTTONMATRIX_BUTTON_NONE)return;
++    const char *key=lv_buttonmatrix_get_button_text(codex_keyboard,id);
++    bool space=key&&!strcmp(key," ");
++    const char *alt=tab5_ime_hint(id);
++    if(!space&&!alt)return;
++    lv_buttonmatrix_set_selected_button(codex_keyboard,LV_BUTTONMATRIX_BUTTON_NONE);
++    lv_indev_wait_release(input);
++    if(space)lv_obj_send_event(codex_voice_button,LV_EVENT_CLICKED,NULL);
++    else tab5_ime_chat_edit(alt);
++}
++static void compose_place(lv_obj_t *obj,lv_obj_t *parent,int x,int y){
++    lv_obj_set_parent(obj,parent);
++    lv_obj_set_pos(obj,x,y);
++}
+ static void codex_input_focus(lv_event_t *e) {
+     if(gemini_session_active())return;
+     (void)e;
+-    if(codex_waiting||codex_voice_waiting)return;
++    if(codex_waiting||codex_voice_waiting||codex_voice_start_pending||codex_send_queued)return;
+     workspace_cancel_recent_entry();
+     codex_draft *d=codex_draft_for(codex_selected,false);if(d&&d->request[0]){ui_text(codex_receipt,UI_L(74));return;}
+-    lv_obj_set_height(codex_input,112);
++    if(!lv_obj_has_flag(codex_keyboard,LV_OBJ_FLAG_HIDDEN))return;
++    tab5_ime_chat_locale(ui_locale_english());
++    cJSON *responses=item(item(shown,workspace_key()),"responses");
++    const char *latest=text(responses,codex_selected);
++    if(codex_inline_reply&&!strcmp(text(codex_inline_reply,"taskId"),codex_selected))
++        latest=text(codex_inline_reply,"text");
++    if(!strcmp(latest,"--"))latest="";
++    char line[256];
++    size_t len=strcspn(latest,"\r\n");
++    if(len>=sizeof(line)){
++        len=sizeof(line)-1;
++        while(len&&((unsigned char)latest[len]&0xc0)==0x80)len--;
++    }
++    memcpy(line,latest,len);line[len]=0;
++    ui_text(compose_history,len&&!compose_marker(line)?line:compose_title());
++    visible(compose_base,true);
++    lv_obj_set_style_pad_ver(codex_input,8,0);
++    compose_place(codex_input,compose_base,8,40);lv_obj_set_size(codex_input,938,96);
++    // Same 72 px control and 8 px touch extension. No duplicate voice target.
++    compose_place(codex_voice_button,compose_base,1140,52);
++    lv_obj_update_layout(codex_voice_button);
++    compose_place(codex_send_button,compose_base,1052,57);
+     lv_obj_remove_flag(codex_keyboard, LV_OBJ_FLAG_HIDDEN);
+     lv_keyboard_set_textarea(codex_keyboard, codex_input);
+     tab5_ime_show(true);
+ }
+ static void codex_keyboard_done(lv_event_t *e) {
+     (void)e;
+-    lv_obj_set_height(codex_input,250);
++    if(composer&&composer->pointer){lv_indev_wait_release(composer->pointer);composer->pointer=NULL;}
++    if(compose_base&&lv_obj_get_parent(codex_input)==compose_base){
++        lv_obj_set_style_pad_all(codex_input,16,0);
++        compose_place(codex_input,compose_home,0,56);lv_obj_set_size(codex_input,758,250);
++        compose_place(codex_voice_button,compose_home,482,320);
++        // Commit the stop hitbox before another touch arrives between frames.
++        lv_obj_update_layout(codex_voice_button);
++        lv_obj_set_size(codex_send_button,160,72);lv_obj_set_style_radius(codex_send_button,36,0);
++        compose_place(codex_send_button,compose_home,598,320);
++        visible(compose_base,false);ui_text(compose_history,"");
++    }
+     lv_obj_add_flag(codex_keyboard, LV_OBJ_FLAG_HIDDEN);
+     tab5_ime_show(false);
+     codex_images_refresh();
+ }
++// Reveal the original receipt / pending voice controls even on early refusal.
++static void compose_action_feedback(lv_event_t *e){
++    if(lv_obj_get_parent(codex_input)==compose_base)codex_keyboard_done(e);
++}
+ static CODEX_ACTION_COMPACT void codex_begin_action(const char *operation) {
+     if(gemini_session_active())return;
+     if(codex_waiting||codex_voice_waiting)return;
+@@ -2805,6 +3044,10 @@ static void codex_voice_action(lv_event_t *e) {
+     if(lv_event_get_target(e)==codex_voice_button&&codex_voice_stopped_on_press&&input&&lv_indev_get_type(input)==LV_INDEV_TYPE_POINTER) {
+         codex_voice_stopped_on_press=false;return; // Never restart on this release.
+     }
++    if(lv_event_get_target(e)==codex_voice_button&&lv_obj_get_parent(codex_voice_button)==compose_base){
++        if(!compose_voice_ready())return;
++        codex_keyboard_done(NULL);
++    }
+     codex_voice_request((int)(intptr_t)lv_event_get_user_data(e));
+ }
+ static void codex_voice_pending_tick(int64_t now) {
+@@ -5240,9 +5483,19 @@ void ui_start(void) {
+ #if TAB5_GEMINI_SESSION_ENABLED
+     gemini_session_create(tasks_page,task_left,task_right);
+ #endif
++    lv_obj_add_event_cb(codex_voice_button,compose_track,LV_EVENT_PRESSING,NULL);
++    lv_obj_add_event_cb(codex_send_button,compose_action_feedback,LV_EVENT_CLICKED,NULL);
++    composer=codex_alloc(sizeof(*composer));
++    compose_home=task_right;
++    compose_base=lv_obj_create(tasks_page);lv_obj_remove_style_all(compose_base);
++    lv_obj_set_size(compose_base,1220,516);lv_obj_remove_flag(compose_base,LV_OBJ_FLAG_SCROLLABLE);
++    ui_bg_color(compose_base,lv_color_hex(UI_BACKGROUND),0);ui_bg_opa(compose_base,LV_OPA_COVER,0);
++    compose_history=muted(compose_base,"",12,3,1196);
++    lv_label_set_long_mode(compose_history,LV_LABEL_LONG_DOT);lv_obj_set_height(compose_history,34);
++    visible(compose_base,false);
+     codex_keyboard = lv_keyboard_create(tasks_page);
+     lv_obj_set_align(codex_keyboard,LV_ALIGN_TOP_LEFT);
+-    lv_obj_set_pos(codex_keyboard, 0, 250); lv_obj_set_size(codex_keyboard, 1220, 266);
++    lv_obj_set_pos(codex_keyboard, 0, 204); lv_obj_set_size(codex_keyboard, 1220, 312);
+     ui_bg_color(codex_keyboard,lv_color_hex(UI_BACKGROUND),0);
+     lv_obj_set_style_border_width(codex_keyboard,0,0);
+     lv_obj_set_style_pad_all(codex_keyboard,8,0);
+@@ -5259,6 +5512,55 @@ void ui_start(void) {
+     lv_obj_add_event_cb(codex_keyboard, codex_keyboard_done, LV_EVENT_READY, NULL);
+     lv_obj_add_event_cb(codex_keyboard, codex_keyboard_done, LV_EVENT_CANCEL, NULL);
+     codex_ime_panel=tab5_ime_create(tasks_page,codex_keyboard,codex_input,&tab5_font_24);
++    compose_erase=button(compose_base,LV_SYMBOL_BACKSPACE,1004,212,208,compose_edit,0);
++    compose_return=button(compose_base,"换行",1004,288,208,compose_edit,0);
++    compose_symbols=button(compose_base,"符号",8,440,208,compose_edit,0);
++    for(int i=0;i<3;i++){
++        lv_obj_t *key=i==0?compose_erase:i==1?compose_return:compose_symbols;
++        lv_obj_set_height(key,68);lv_obj_set_style_radius(key,8,0);
++        lv_obj_remove_flag(key,LV_OBJ_FLAG_CLICK_FOCUSABLE);
++        if(i)lv_obj_add_event_cb(key,compose_track,LV_EVENT_PRESSING,NULL);
++        lv_obj_t *caption=lv_obj_get_child(key,0);
++        ui_text_font(caption,i?&tab5_font_26:&tab5_font_32,0);lv_obj_center(caption);
++    }
++    lv_obj_remove_event_cb(compose_erase,compose_edit);
++    lv_obj_add_event_cb(compose_erase,compose_edit,LV_EVENT_SHORT_CLICKED,NULL);
++    for(int i=0;i<2;i++){
++        lv_obj_t *key=i?codex_keyboard:compose_erase;
++        lv_obj_add_flag(key,LV_OBJ_FLAG_PRESS_LOCK);
++        lv_obj_add_event_cb(key,compose_swipe,LV_EVENT_PRESS_LOST,NULL);
++        lv_obj_add_event_cb(key,compose_swipe,LV_EVENT_RELEASED,NULL);
++        lv_obj_add_event_cb(key,compose_swipe,LV_EVENT_PRESSED,NULL);
++        lv_obj_add_event_cb(key,compose_swipe,LV_EVENT_LONG_PRESSED,NULL);
++        lv_obj_add_event_cb(key,compose_swipe,LV_EVENT_PRESSING,NULL);
++    }
++    static const char *const marks[]={"，","\n","。","\n","：","\n","？",""};
++    compose_marks=lv_buttonmatrix_create(compose_base);
++    lv_buttonmatrix_set_map(compose_marks,marks);
++    lv_buttonmatrix_set_button_ctrl_all(compose_marks,LV_BUTTONMATRIX_CTRL_CLICK_TRIG|LV_BUTTONMATRIX_CTRL_NO_REPEAT);
++    lv_obj_set_pos(compose_marks,8,212);lv_obj_set_size(compose_marks,208,220);
++    lv_obj_remove_flag(compose_marks,LV_OBJ_FLAG_CLICK_FOCUSABLE|LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
++    lv_obj_set_style_pad_all(compose_marks,0,0);lv_obj_set_style_pad_row(compose_marks,1,0);
++    lv_obj_set_style_border_width(compose_marks,0,0);ui_bg_color(compose_marks,lv_color_hex(TRACK),0);
++    ui_bg_color(compose_marks,lv_color_hex(0x354247),LV_PART_ITEMS);
++    ui_bg_color(compose_marks,lv_color_hex(0x40525A),LV_PART_ITEMS|LV_STATE_PRESSED);
++    lv_obj_set_style_border_width(compose_marks,0,LV_PART_ITEMS);
++    lv_obj_set_style_radius(compose_marks,0,LV_PART_ITEMS);
++    ui_text_color(compose_marks,lv_color_hex(INK),LV_PART_ITEMS);
++    ui_text_font(compose_marks,&tab5_font_30,LV_PART_ITEMS);
++    lv_obj_add_event_cb(compose_marks,compose_edit,LV_EVENT_VALUE_CHANGED,NULL);
++    lv_obj_add_flag(codex_keyboard,LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
++    lv_obj_add_event_cb(codex_keyboard,compose_letter_position,LV_EVENT_DRAW_TASK_ADDED,NULL);
++    lv_obj_add_event_cb(codex_keyboard,compose_key_marks,LV_EVENT_DRAW_MAIN_END,NULL);
++    lv_obj_add_event_cb(codex_send_button,compose_track,LV_EVENT_PRESSING,NULL);
++    lv_obj_add_flag(codex_keyboard,LV_OBJ_FLAG_PRESS_LOCK);
++    lv_obj_remove_flag(codex_keyboard,LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
++    lv_obj_add_event_cb(codex_keyboard,compose_hold,LV_EVENT_LONG_PRESSED,NULL);
++    tab5_ime_chat(codex_ime_panel,&tab5_font_32,ui_locale_english(),compose_layout);
++    if(codex_ime_panel){
++        lv_obj_add_event_cb(codex_input,compose_fit_draft,LV_EVENT_VALUE_CHANGED,NULL);
++        lv_obj_add_event_cb(codex_ime_panel,compose_fit_draft,LV_EVENT_VALUE_CHANGED,NULL);
++    }
+     lv_obj_add_flag(codex_keyboard, LV_OBJ_FLAG_HIDDEN);
+     codex_reply_overlay=card(tasks_page,0,0,1220,512);
+     ui_bg_color(codex_reply_overlay,lv_color_hex(UI_BACKGROUND),0);
+diff --git a/firmware/main/usb_keyboard.inc b/firmware/main/usb_keyboard.inc
+index de59ac3af8a805a47a02315c3d5e4c7c12771cb6..9ca4f636eecf112b8c9de826f276e9a41f208d9f 100644
+--- a/firmware/main/usb_keyboard.inc
++++ b/firmware/main/usb_keyboard.inc
+@@ -17,6 +17,28 @@ static bool uk_ready(void) {
+     return uk_host_epoch==device_host_epoch()&&device_host_usb_owned()&&!uk_probe&&tud_mounted()&&!tud_suspended()&&tab5_usb_connected()&&uk_authenticated_at>0&&
+         uk_authenticated_epoch==atomic_load(&cdc_epoch)&&now>=uk_authenticated_at&&now-uk_authenticated_at<8000;
+ }
++// Only the active, verified USB voice job can request this neutral gesture.
++#ifdef TAB5_USB_HID
++bool usb_voice_focus(unsigned epoch,unsigned host,const atomic_bool *cancelled) {
++    if(!uk_mutex||!usb_keyboard_selected()||!xSemaphoreTake(uk_mutex,pdMS_TO_TICKS(30)))return false;
++    bool sent=false,released=false;
++    if(uk_ready()&&!uk_flow.busy&&!uk_flow.release&&!uk_sending&&tud_hid_ready()&&
++       epoch==atomic_load(&cdc_epoch)&&host==device_host_epoch()&&!device_host_changing()&&!atomic_load(cancelled)){
++        uint8_t keys[6]={HID_KEY_F24};
++        sent=tud_hid_keyboard_report(0,0,keys);
++        if(sent){
++            keys[0]=0;
++            // Release even on cancellation. Never repeat the make report.
++            for(int i=0;i<20&&epoch==atomic_load(&cdc_epoch);i++){
++                vTaskDelay(pdMS_TO_TICKS(10));
++                if(tud_hid_ready()&&tud_hid_keyboard_report(0,0,keys)){released=true;break;}
++            }
++        }
++    }
++    bool ok=sent&&released&&uk_ready()&&epoch==atomic_load(&cdc_epoch)&&host==device_host_epoch()&&!atomic_load(cancelled);
++    xSemaphoreGive(uk_mutex);return ok;
++}
++#endif
+ unsigned usb_keyboard_epoch(void){return atomic_load(&cdc_epoch);}
+ void usb_keyboard_authenticated(unsigned epoch,unsigned host_generation) {
+     if(!uk_mutex)return;
+diff --git a/firmware/main/voice_remote.c b/firmware/main/voice_remote.c
+index 56592499cf50ba20a1e5d39c04953edc00a1c9b3..94810dc4fc77f2a9905a6877604f858864352552 100644
+--- a/firmware/main/voice_remote.c
++++ b/firmware/main/voice_remote.c
+@@ -31,7 +31,11 @@
+ typedef struct {uint16_t size;int16_t samples[3200];} audio_chunk;
+ static char selected_client[7]="codex";
+ void voice_remote_set_client(const char *client){if(client&&(!strcmp(client,"codex")||!strcmp(client,"claude")))snprintf(selected_client,sizeof(selected_client),"%s",client);}
+-typedef struct {char client[7],session[40];int64_t epoch, tick;bool bluetooth,usb,force_tab5;} voice_job;
++typedef struct {char client[7],session[40];int64_t epoch, tick;bool bluetooth,usb,force_tab5;unsigned usb_epoch,host_epoch;} voice_job;
++#ifdef TAB5_USB_HID
++extern unsigned usb_keyboard_epoch(void);
++extern bool usb_voice_focus(unsigned epoch,unsigned host,const atomic_bool *cancelled);
++#endif
+ static voice_remote_state state;
+ static QueueHandle_t audio_queue;
+ static QueueHandle_t voice_jobs;
+@@ -362,6 +366,10 @@ static void run_session(voice_job *job) {
+     bsp_set_speaker_enable(false);
+     char voice_id[40]="",source[8]="",phase[20]="";
+     bool first=true,started_mic=false,stopping=false,failed=false;
++    char focus_ack[33]="";
++#ifdef TAB5_USB_HID
++    bool offer=job->usb&&!job->force_tab5;
++#endif
+     bool speaker_prepared=false,speaker_open=false,audio_acknowledged=false,announced=false;
+     int seq=0;int64_t last_poll=0;
+     audio_chunk *chunk=heap_caps_malloc(sizeof(*chunk),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+@@ -391,12 +399,18 @@ static void run_session(voice_job *job) {
+         else if(cmd==3&&!stopping)op="tab5";
+         else if(!strcmp(phase,"recording")&&!strcmp(source,"tab5")&&audio_queue&&xQueueReceive(audio_queue,chunk,pdMS_TO_TICKS(40))==pdTRUE){op="audio";have_audio=true;}
+         else if(stopping&&atomic_load(&mic_done)&&(!audio_queue||uxQueueMessagesWaiting(audio_queue)==0)){op="stop";stopping=false;}
+-        else if(esp_timer_get_time()/1000-last_poll<400){vTaskDelay(pdMS_TO_TICKS(20));continue;}
++        else if(!focus_ack[0]&&esp_timer_get_time()/1000-last_poll<400){vTaskDelay(pdMS_TO_TICKS(20));continue;}
+         cJSON *req=cJSON_CreateObject();
+         cJSON_AddStringToObject(req,"client",job->client);cJSON_AddStringToObject(req,"op",op);cJSON_AddStringToObject(req,"session",job->session);
+         cJSON_AddStringToObject(req,"voiceId",voice_id);
+         cJSON_AddNumberToObject(req,"issuedAt",job->epoch+esp_timer_get_time()/1000-job->tick);
+         if(first){cJSON_AddStringToObject(req,"taskId",state.task_id);if(job->force_tab5)cJSON_AddStringToObject(req,"source","tab5");}
++#ifdef TAB5_USB_HID
++        if(first&&offer)cJSON_AddStringToObject(req,"usbFocus","f24-v1");
++        if(focus_ack[0]&&!strcmp(op,"poll")&&!atomic_load(&mic_stop))
++            cJSON_AddStringToObject(req,"usbFocusAck",focus_ack);
++        focus_ack[0]=0;
++#endif
+         if(have_audio) {
+             size_t size=0;
+             if(job->bluetooth) {
+@@ -439,6 +453,21 @@ static void run_session(voice_job *job) {
+             snprintf(task_id,sizeof(task_id),"%s",state.task_id);xSemaphoreGive(device_mutex);
+             voice_recovery_run(&io,voice_id,task_id);break;
+         }
++#ifdef TAB5_USB_HID
++        const char *challenge=str(reply,"usbFocus");
++        if(offer&&*challenge){
++            offer=false;
++            const char *id=str(reply,"voiceId");
++            if((first||!strcmp(op,"poll"))&&!stopping&&!cmd&&!started_mic&&!announced&&
++               !atomic_load(&command)&&!atomic_load(&mic_stop)&&esp_timer_get_time()/1000-job->tick<5000&&
++               esp_timer_get_time()-request_begin<1100000&&strlen(challenge)==32&&strspn(challenge,"0123456789abcdef")==32&&
++               strlen(id)==32&&(!voice_id[0]||!strcmp(id,voice_id))&&!strcmp(state.task_id,str(reply,"taskId"))&&
++               !strcmp(str(reply,"state"),"recording")&&!*str(reply,"source")&&
++               cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(reply,"ready"))&&rpc_link_select()==LINK_USB&&
++               usb_voice_focus(job->usb_epoch,job->host_epoch,&mic_stop))
++                memcpy(focus_ack,challenge,33);
++        }
++#endif
+         snprintf(voice_id,sizeof(voice_id),"%s",str(reply,"voiceId"));
+         snprintf(source,sizeof(source),"%s",str(reply,"source"));snprintf(phase,sizeof(phase),"%s",str(reply,"state"));
+         if(have_audio)audio_acknowledged=true;
+@@ -540,6 +569,9 @@ static bool start_session(const char *task_id,const char *session,int64_t epoch_
+     voice_job job={.force_tab5=force_tab5};snprintf(job.client,sizeof(job.client),"%s",selected_client);
+     job.bluetooth=transport==LINK_BLE;
+     job.usb=transport==LINK_USB;
++#ifdef TAB5_USB_HID
++    if(job.usb&&!force_tab5){job.usb_epoch=usb_keyboard_epoch();job.host_epoch=device_host_epoch();}
++#endif
+     unsigned generation=state.generation+1;memset(&state,0,sizeof(state));state.generation=generation;state.busy=true;
+     snprintf(state.task_id,sizeof(state.task_id),"%s",task_id);snprintf(state.phase,sizeof(state.phase),"preparing");
+     snprintf(state.message,sizeof(state.message),"正在准备，请稍候…");
+diff --git a/tests/ui-preview/codex_clear_render_test.h b/tests/ui-preview/codex_clear_render_test.h
+index e866d6824f5a07ebcb9f9c01b0b4eb6e76dec688..b91e3ff8ff294aa7bff46c3d7a9700b45400223e 100644
+--- a/tests/ui-preview/codex_clear_render_test.h
++++ b/tests/ui-preview/codex_clear_render_test.h
+@@ -56,11 +56,13 @@ static void check_codex_clear_render(void) {
+         memcpy(camera_partial_pixels,preview_buffer,sizeof(preview_buffer));
+         lv_display_set_flush_cb(display,camera_partial_flush);
+         lv_display_set_buffers(display,preview_buffer,NULL,TAB5_DRAW_BUFFER_PIXELS*2,LV_DISPLAY_RENDER_MODE_PARTIAL);
+-        lv_area_t button;lv_obj_get_coords(codex_clear_button,&button);
++        lv_area_t button;lv_obj_get_coords(keyboard?compose_erase:codex_clear_button,&button);
+         camera_touch_point=(lv_point_t){(button.x1+button.x2)/2,(button.y1+button.y2)/2};
++        assert(lv_indev_search_obj(lv_screen_active(),&camera_touch_point)==(keyboard?compose_erase:codex_clear_button));
+         preview_checkpoint_observer=clear_checkpoint_frame;
+         camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(touch);lv_timer_handler();
+         for(int n=0;n<20;n++){lv_tick_inc(50);lv_indev_read(touch);lv_timer_handler();}
++        if(keyboard){assert(lv_textarea_get_text(codex_input)[0]);camera_touch_point.y-=64;lv_indev_read(touch);}
+         camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(touch);lv_tick_inc(40);lv_timer_handler();
+         preview_checkpoint_observer=NULL;
+         assert(!lv_textarea_get_text(codex_input)[0]);
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+index b2d7c76a1bf576a1bb2e700c40354f3f04a9def7..20b19405126a2e5787d977adc9184728463d93ba 100644
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -1,3 +1,4 @@
++#include <time.h>
+ #include "desktop_submit_feedback.h"
+ #define TAB5_UI_PREVIEW
+ #include "../../firmware/main/codex_delivery_feedback.h"
+@@ -571,7 +572,21 @@ static bool press_text(lv_obj_t *matrix,const char *text) {
+     return false;
+ }
+ static void type_spelling(const char *text) {
+-    for(;*text;text++){char key[2]={*text,0};assert(press_text(codex_keyboard,key));}
++    static const char *const keys[]={"ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ"};
++    for(;*text;text++){
++        char key[2]={*text,0};
++        const char *hit=key;
++        if(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3){
++            assert(*text>='a'&&*text<='z');
++            hit=keys["22233344455566677778889999"[*text-'a']-'2'];
++        }
++        assert(press_text(codex_keyboard,hit));
++    }
++}
++static void chat_backspace(void){
++    if(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3)
++        lv_obj_send_event(compose_erase,LV_EVENT_SHORT_CLICKED,NULL);
++    else assert(press_text(codex_keyboard,LV_SYMBOL_BACKSPACE));
+ }
+ static void choose_word(const char *word) {
+     lv_obj_t *choices=lv_obj_get_child(codex_ime_panel,2);
+@@ -2179,7 +2194,7 @@ int main(void) {
+     }
+     assert(ui_time_value(&steady,0,0,120000)==1120000); // disconnected local time keeps advancing
+     assert(ui_time_value(&steady,1200000,120100,120100)==1200000); // deliberate large clock correction
+-    if(getenv("TAB5_LANGUAGE_BOOT_EN"))preview_display_language=1;
++    if(getenv("TAB5_LANGUAGE_BOOT_EN")||getenv("TAB5_CHAT_EN"))preview_display_language=1;
+     lv_init(); ui_start();
+     if(getenv("TAB5_RESIDENT_ONLY")){resident_test();return 0;}
+ #if TAB5_LOCAL_ART
+@@ -2355,29 +2370,499 @@ int main(void) {
+     if(getenv("TAB5_WORKSPACE_RECENT_ENTRY_ONLY")){check_workspace_recent_entry();return 0;}
+     if(getenv("TAB5_CLAUDE_COMPANION_ONLY")){check_claude_companion_ui();return 0;}
+     if(getenv("TAB5_CODEX_COMPANION_ONLY")){check_codex_companion_ui();return 0;}
++    if(getenv("TAB5_CHAT_R2_ONLY")){
++        int sends=preview_submit_count;
++        reply_open_state_setup(0);
++        lv_anim_delete_all();lv_display_set_rotation(lv_display_get_default(),LV_DISPLAY_ROTATION_0);
++        lv_indev_t *touch=lv_indev_create();lv_indev_set_type(touch,LV_INDEV_TYPE_POINTER);
++        lv_indev_set_display(touch,lv_display_get_default());lv_indev_set_read_cb(touch,camera_touch_read);
++        lv_indev_set_long_press_time(touch,500);
++        cJSON *remote=item(shown,workspace_key()),*tasks=item(remote,"tasks"),*task=cJSON_GetArrayItem(tasks,0);
++        cJSON *responses=cJSON_AddObjectToObject(remote,"responses");
++        cJSON *value=cJSON_AddStringToObject(responses,codex_selected,"<heartbeat>");
++        const char *title="项目进度";
++        cJSON_SetValuestring(item(task,"title"),title);render_codex();
++        for(int i=0;i<3;i++){
++            if(i==1){
++                codex_inline_reply=cJSON_CreateObject();cJSON_AddStringToObject(codex_inline_reply,"taskId",codex_selected);
++                cJSON_AddStringToObject(codex_inline_reply,"text","<heartbeat>");
++                cJSON_SetValuestring(item(task,"title"),"<heartbeat>");render_codex();
++            }
++            if(i==2)cJSON_SetValuestring(item(codex_inline_reply,"text"),"说明 <heartbeat> 标记");
++            lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++            printf("HEADER case=%d actual=%s\n",i,lv_label_get_text(compose_history));
++            assert(!strcmp(lv_label_get_text(compose_history),i==2?"说明 <heartbeat> 标记":title));
++            assert(!strcmp(value->valuestring,"<heartbeat>"));
++            codex_keyboard_done(NULL);
++        }
++        cJSON_Delete(codex_inline_reply);codex_inline_reply=NULL;
++        const char *other="22222222-2222-4222-8222-222222222222";
++        cJSON *second=cJSON_Duplicate(task,true);cJSON_SetValuestring(item(second,"id"),other);
++        cJSON_AddItemToArray(tasks,second);codex_select_task(other);render_codex();
++        assert(!strcmp(codex_selected,other)&&!strcmp(lv_label_get_text(codex_hint),UI_L(52)));
++        cJSON_SetValuestring(item(second,"title"),title);render_codex();
++        lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);lv_obj_update_layout(lv_screen_active());
++        lv_obj_t *collapse=lv_obj_get_child(codex_ime_panel,3);
++        lv_area_t at,after,box,left;lv_obj_get_coords(collapse,&at);lv_obj_get_coords(codex_input,&box);
++        lv_obj_get_coords(codex_voice_button,&left);
++        assert(at.y2-at.y1+1==56&&at.x1==1175&&at.y1==238);
++        assert(left.y1+left.y2==box.y1+box.y2&&left.x1-box.x2-1==32&&left.x1+left.x2==at.x1+at.x2);
++        assert(lv_area_get_width(&left)==72&&lv_area_get_height(&left)==72);
++        assert(left.y2+8<at.y1&&left.x1-8>box.x2);
++        printf("MIC x=%d..%d y=%d..%d draftRight=%d collapse=%d,%d\n",left.x1,left.x2,left.y1,left.y2,box.x2,at.x1,at.y1);
++        lv_area_t erase;lv_obj_get_coords(compose_erase,&erase);
++        assert(at.y1-box.y2==erase.y1-at.y2);
++        lv_obj_t *choices=lv_obj_get_child(codex_ime_panel,2);
++        assert(lv_buttonmatrix_has_button_ctrl(choices,5,LV_BUTTONMATRIX_CTRL_HIDDEN));
++        capture("aligned-idle");
++        for(int en=0;en<2;en++){
++            if(en)gallery_pointer_click(touch,(lv_point_t){960,560});
++            lv_obj_update_layout(lv_screen_active());
++            assert(lv_keyboard_get_mode(codex_keyboard)==(en?LV_KEYBOARD_MODE_USER_1:LV_KEYBOARD_MODE_USER_3));
++            lv_area_t mic;lv_obj_get_coords(codex_voice_button,&mic);
++            assert(!memcmp(&mic,&left,sizeof(left))&&lv_obj_is_visible(codex_mic_glyph));
++            if(en){
++                assert(!*lv_textarea_get_text(codex_input));
++                printf("FULL empty %d\n",lv_obj_get_height(codex_input));
++                assert(lv_obj_get_height(codex_input)==96);
++                capture("aligned-full-idle");
++                assert(!lv_obj_is_visible(choices));
++                type_spelling("hel");
++                lv_obj_update_layout(lv_screen_active());
++                assert(lv_obj_get_height(codex_input)==96&&lv_obj_is_visible(choices));
++                assert(!strcmp(lv_buttonmatrix_get_button_text(choices,0),"hello"));
++                assert(!strcmp(lv_buttonmatrix_get_button_text(choices,1),"help"));
++                assert(!strcmp(lv_textarea_get_text(codex_input),"hel"));
++                #ifdef __linux__
++                struct timespec t0,t1;
++                for(int batch=0;batch<7;batch++){
++                    clock_gettime(CLOCK_MONOTONIC,&t0);
++                    for(int j=0;j<100;j++){chat_backspace();type_spelling("l");}
++                    clock_gettime(CLOCK_MONOTONIC,&t1);
++                    printf("EN_PAIR_US %.2f\n",((t1.tv_sec-t0.tv_sec)*1e9+t1.tv_nsec-t0.tv_nsec)/100000.);
++                }
++#endif
++                capture("hel");
++                lv_area_t r=((lv_buttonmatrix_t*)choices)->button_areas[0],b;
++                lv_obj_get_coords(choices,&b);lv_area_move(&r,b.x1,b.y1);
++                assert(b.x1==box.x1&&b.x2==box.x2);
++                gallery_pointer_click(touch,(lv_point_t){(r.x1+r.x2)/2,(r.y1+r.y2)/2});
++                assert(!strcmp(lv_textarea_get_text(codex_input),"hello")&&!lv_obj_is_visible(choices));
++                capture("hello");
++                assert(press_text(codex_keyboard," ")&&!strcmp(lv_textarea_get_text(codex_input),"hello "));
++                assert(!lv_obj_is_visible(choices));
++                lv_textarea_set_text(codex_input,"");
++                type_spelling("hel");assert(press_text(codex_keyboard," "));
++                assert(!strcmp(lv_textarea_get_text(codex_input),"hel ")&&!lv_obj_is_visible(choices));
++                chat_backspace();assert(lv_obj_is_visible(choices));
++                assert(press_text(codex_keyboard,"."));assert(!lv_obj_is_visible(choices));
++                assert(!strcmp(lv_textarea_get_text(codex_input),"hel."));
++                lv_textarea_set_text(codex_input,"中 Helxx!\nOK");
++                lv_textarea_set_cursor_pos(codex_input,5);
++                lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++                assert(press_text(choices,"Help"));
++                assert(!strcmp(lv_textarea_get_text(codex_input),"中 Help!\nOK")&&lv_textarea_get_cursor_pos(codex_input)==6);
++                lv_textarea_set_text(codex_input,"HEL");lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++                assert(press_text(choices,"HELLO")&&!strcmp(lv_textarea_get_text(codex_input),"HELLO"));
++                lv_textarea_set_text(codex_input,"");type_spelling("hel");
++                lv_textarea_set_cursor_pos(codex_input,0);assert(press_text(choices,"help"));
++                assert(!strcmp(lv_textarea_get_text(codex_input),"hel"));
++                codex_voice_set_text("voice",5);assert(!lv_obj_is_visible(choices));
++                assert(press_text(choices,"help")&&!strcmp(lv_textarea_get_text(codex_input),"voice"));
++                lv_textarea_set_text(codex_input,"");type_spelling("hel");
++                assert(press_text(codex_keyboard,"中英")&&!lv_obj_is_visible(choices));
++                assert(!strcmp(lv_textarea_get_text(codex_input),"hel"));
++                assert(press_text(codex_keyboard,"中英"));assert(press_text(codex_keyboard,"123"));
++                assert(!lv_obj_is_visible(choices));assert(press_text(codex_keyboard,"ABC"));
++                assert(!strcmp(lv_textarea_get_text(codex_input),"hel"));
++                lv_textarea_set_text(codex_input,"");
++                assert(preview_submit_count==sends);
++
++                gallery_pointer_click(touch,(lv_point_t){100,342});
++                lv_obj_update_layout(lv_screen_active());
++                assert(*lv_textarea_get_text(codex_input));
++                printf("FULL typed %d\n",lv_obj_get_height(codex_input));
++                assert(lv_obj_get_height(codex_input)==96);
++                gallery_pointer_click(touch,(lv_point_t){1140,490});
++                lv_obj_update_layout(lv_screen_active());
++                printf("FULL deleted %d\n",lv_obj_get_height(codex_input));
++                assert(!*lv_textarea_get_text(codex_input)&&lv_obj_get_height(codex_input)==96);
++                lv_area_t cleared;lv_obj_get_coords(codex_input,&cleared);
++                assert(!memcmp(&cleared,&box,sizeof(box))&&cleared.y1+cleared.y2==mic.y1+mic.y2);
++                capture("full-cleared");
++            }
++            lv_point_t key={1140,en?490:338};
++            lv_textarea_set_text(codex_input,en?"Hi!":"今天，");
++            gallery_pointer_click(touch,key);assert(!strcmp(lv_textarea_get_text(codex_input),en?"Hi":"今天"));
++            if(!en)type_spelling("nihao");
++            lv_obj_update_layout(lv_screen_active());lv_obj_get_coords(collapse,&after);
++            assert(!memcmp(&at,&after,sizeof(at))&&lv_obj_is_visible(codex_voice_button));
++            lv_obj_get_coords(codex_voice_button,&mic);assert(!memcmp(&mic,&left,sizeof(left)));
++            lv_point_t pt={1206,180};assert(lv_indev_search_obj(lv_screen_active(),&pt)==codex_voice_button);
++            pt.y=266;assert(lv_indev_search_obj(lv_screen_active(),&pt)==collapse);
++            for(pt.y=left.y2+9;pt.y<at.y1;pt.y++){
++                lv_obj_t *obj=lv_indev_search_obj(lv_screen_active(),&pt);
++                assert(obj!=codex_voice_button&&obj!=collapse);
++            }
++            lv_area_t draft,bar;lv_obj_get_coords(codex_input,&draft);lv_obj_get_coords(choices,&bar);
++            lv_area_t next=((lv_buttonmatrix_t*)choices)->button_areas[5];
++            lv_area_move(&next,bar.x1,bar.y1);
++            bool next_visible=lv_obj_is_visible(choices)&&!lv_buttonmatrix_has_button_ctrl(choices,5,LV_BUTTONMATRIX_CTRL_HIDDEN);
++            printf("ALIGN en=%d input=%d..%d next=%d..%d visible=%d mic_center2=%d collapse_center2=%d\n",
++                en,draft.x1,draft.x2,next.x1,next.x2,next_visible,mic.x1+mic.x2,at.x1+at.x2);
++            assert(draft.x2==box.x2&&next_visible==!en);
++            assert(mic.x1+mic.x2==at.x1+at.x2);
++            if(!en){
++                assert(draft.x2==next.x2&&next.y1+next.y2==at.y1+at.y2);
++                assert(draft.y1+draft.y2==mic.y1+mic.y2);
++                lv_point_t page_pt={(next.x1+next.x2)/2,(next.y1+next.y2)/2};
++                assert(lv_indev_search_obj(lv_screen_active(),&page_pt)==choices);
++            }
++            capture(en?"aligned-full":"aligned-typing");
++            codex_draft *d=codex_draft_for(codex_selected,false);assert(d);
++            unsigned rev=d->revision;
++            for(int m=0;m<7;m++){
++                camera_touch_point=key;camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(touch);
++                lv_tick_inc(m==1?90:550);lv_indev_read(touch);
++                if(m==5)codex_nav_revision++;
++                if(m==2||m==4)camera_touch_point.x+=m==2?42:90;
++                if(m!=0&&m!=2)camera_touch_point.y-=m==3?35:64;
++                lv_indev_read(touch);lv_tick_inc(400);lv_indev_read(touch);
++                camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(touch);
++                printf("SWIPE en=%d case=%d rev=%u delta=%u\n",en,m,d->revision,d->revision-rev);
++                assert(preview_submit_count==sends);
++                if(m<6){
++                    assert(!strcmp(lv_textarea_get_text(codex_input),en?"Hi":"今天")&&rev==d->revision);
++                    if(!en)assert(!strcmp(tab5_ime_pending(),"64426"));
++                }else assert(!*lv_textarea_get_text(codex_input)&&!*tab5_ime_pending()&&d->revision==rev+2); // store_text and explicit load invalidation
++                if(m==6){
++                    lv_obj_update_layout(lv_screen_active());
++                    printf("CLEAR en=%d height=%d\n",en,lv_obj_get_height(codex_input));
++                    assert(lv_obj_get_height(codex_input)==96);
++                }
++            }
++        }
++        gallery_pointer_click(touch,(lv_point_t){960,560});lv_obj_update_layout(lv_screen_active());
++        type_spelling("ni");assert(*tab5_ime_pending());
++        gallery_pointer_click(touch,(lv_point_t){960,560});lv_obj_update_layout(lv_screen_active());
++        assert(!*tab5_ime_pending()&&tab5_ime_chat_has_input());
++        camera_touch_point=(lv_point_t){1140,490};camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(touch);
++        lv_tick_inc(550);lv_indev_read(touch);camera_touch_point.y-=64;lv_indev_read(touch);
++        camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(touch);
++        gallery_pointer_click(touch,(lv_point_t){960,560});lv_obj_update_layout(lv_screen_active());
++        assert(!tab5_ime_chat_has_input()&&!*lv_textarea_get_text(codex_input)&&sends==preview_submit_count);
++        puts("CHAT_R2_OK");return 0;
++    }
++    if(getenv("TAB5_CHAT_HOLD_ONLY")){
++        page(8);lv_anim_delete_all();lv_display_set_rotation(lv_display_get_default(),LV_DISPLAY_ROTATION_0);
++        lv_indev_t *touch=lv_indev_create();lv_indev_set_type(touch,LV_INDEV_TYPE_POINTER);
++        lv_indev_set_display(touch,lv_display_get_default());lv_indev_set_read_cb(touch,camera_touch_read);
++        lv_indev_set_long_press_time(touch,500);
++        strcpy(codex_selected,"00000000-0000-4000-8000-000000000111");
++        codex_draft *d=codex_draft_for(codex_selected,true);assert(d);d->loaded=true;
++        if(!shown)shown=cJSON_CreateObject();
++        cJSON_DeleteItemFromObjectCaseSensitive(shown,"pcInput");
++        cJSON_AddStringToObject(cJSON_AddObjectToObject(shown,"pcInput"),"session","synthetic-session");
++        preview_voice_start_enabled=true;
++        int sends=preview_submit_count;
++        for(int pass=0;pass<8;pass++){
++            codex_reading=codex_syncing=codex_load_waiting=false;
++            last_received=esp_timer_get_time()/1000;
++            unsigned starts=preview_voice_starts,commands=preview_voice_commands;
++            lv_textarea_set_text(codex_input,"测试");
++            lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++            if(pass)assert(press_text(codex_keyboard,"中英"));
++            assert(lv_keyboard_get_mode(codex_keyboard)==(pass%2?LV_KEYBOARD_MODE_USER_1:LV_KEYBOARD_MODE_USER_3));
++            lv_obj_update_layout(lv_screen_active());
++            assert(lv_obj_is_visible(codex_voice_button));
++            lv_point_t space={640,565};
++            gallery_pointer_click(touch,space);
++            assert(!strcmp(lv_textarea_get_text(codex_input),"测试 "));
++            camera_touch_point=space;camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(touch);
++            lv_tick_inc(120);camera_touch_point=(lv_point_t){1142,550};lv_indev_read(touch);
++            lv_tick_inc(600);lv_indev_read(touch);camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(touch);
++            assert(current_page==8&&lv_obj_is_visible(codex_keyboard));
++            assert(!strcmp(lv_textarea_get_text(codex_input),"测试 ")&&preview_voice_starts==starts&&preview_submit_count==sends);
++            assert(lv_obj_is_visible(codex_voice_button));
++            gallery_pointer_click(touch,(lv_point_t){68,268});
++            assert(preview_voice_starts==starts&&lv_obj_is_visible(codex_keyboard));
++            if(pass>=4){
++                if(pass<6)lv_textarea_set_text(codex_input,"");
++                if(pass==6){type_spelling("nihao");assert(!strcmp(tab5_ime_pending(),"64426"));}
++                lv_obj_update_layout(lv_screen_active());
++                assert(lv_obj_is_visible(codex_voice_button));
++                assert(lv_obj_get_parent(codex_voice_button)==compose_base);
++                camera_touch_point=(lv_point_t){1206,180};camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(touch);
++                camera_touch_point.y=266;lv_indev_read(touch);
++                camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(touch);
++                assert(preview_voice_starts==starts&&lv_obj_is_visible(codex_keyboard));
++                gallery_pointer_click(touch,(lv_point_t){1206,180});
++            }else{
++            camera_touch_point=space;camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(touch);
++            lv_tick_inc(490);lv_indev_read(touch);assert(preview_voice_starts==starts);
++            lv_tick_inc(20);lv_indev_read(touch);
++            }
++            assert(codex_voice_waiting&&preview_voice_starts==starts+1);
++            codex_voice_tick();
++            assert(lv_obj_is_visible(codex_voice_button)&&!lv_obj_is_visible(codex_keyboard));
++            preview_voice.ready=true;strcpy(preview_voice.phase,"recording");codex_voice_tick();
++            if(pass<4)for(int i=0;i<4;i++){lv_tick_inc(400);lv_indev_read(touch);}
++            assert(lv_obj_get_parent(codex_voice_button)==compose_home);
++            assert(lv_obj_is_visible(codex_stop_glyph)&&!lv_obj_is_visible(codex_mic_glyph));
++            if(pass==6)capture("aligned-recording");
++            lv_area_t stop;lv_obj_get_coords(codex_voice_button,&stop);printf("PASS %d stop=%d,%d cmd=%u\n",pass,stop.x1,stop.y1,preview_voice_commands-commands);
++            assert(stop.y1>300&&lv_area_get_width(&stop)==72);
++            if(pass>=4)gallery_pointer_click(touch,(lv_point_t){1206,180}); // former expanded target
++            camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(touch);
++            assert(preview_voice_commands==commands&&preview_voice_starts==starts+1);
++            assert(!strcmp(lv_textarea_get_text(codex_input),(pass==4||pass==5)?"":"测试 "));
++            strcpy(preview_voice.text,"语音");codex_voice_tick();
++            assert(!strcmp(lv_textarea_get_text(codex_input),(pass==4||pass==5)?"语音":"测试 语音"));
++            preview_voice.busy=preview_voice.ready=false;strcpy(preview_voice.phase,"review");codex_voice_tick();
++            assert(!codex_voice_waiting&&preview_submit_count==sends&&!strcmp(d->text,(pass==4||pass==5)?"语音":"测试 语音"));
++            lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++            assert(lv_obj_is_visible(codex_keyboard)&&lv_obj_is_visible(codex_voice_button));
++            codex_keyboard_done(NULL);
++        }
++        puts("CHAT_HOLD_OK four holds and four mic clicks (empty, preedit, text), short space, drag cancel, long press, hold repeats, release, voice review, no submit");return 0;
++    }
++    if(getenv("TAB5_CHAT_TOUCH_ONLY")){
++        page(8);lv_anim_delete_all();lv_display_set_rotation(lv_display_get_default(),LV_DISPLAY_ROTATION_0);
++        lv_indev_t *touch=lv_indev_create();lv_indev_set_type(touch,LV_INDEV_TYPE_POINTER);
++        lv_indev_set_display(touch,lv_display_get_default());lv_indev_set_read_cb(touch,camera_touch_read);
++        lv_obj_update_layout(lv_screen_active());
++        lv_area_t a;lv_obj_get_coords(codex_input,&a);
++        gallery_pointer_click(touch,(lv_point_t){a.x1+30,a.y1+30});
++        lv_obj_update_layout(lv_screen_active());
++        assert(lv_obj_get_parent(codex_input)==compose_base);
++        int sent=preview_submit_count;
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        gallery_pointer_click(touch,(lv_point_t){960,560});
++        lv_obj_update_layout(lv_screen_active());
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_1);
++        gallery_pointer_click(touch,(lv_point_t){92,338});
++        assert(!strcmp(lv_textarea_get_text(codex_input),"q")&&!tab5_ime_pending()[0]);
++        gallery_pointer_click(touch,(lv_point_t){1140,490});
++        assert(!tab5_ime_pending()[0]);
++        gallery_pointer_click(touch,(lv_point_t){945,560});
++        lv_obj_update_layout(lv_screen_active());
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        for(int i=0;i<9;i++){
++            assert(tab5_ime_hint(i)[0]=='1'+i);
++            lv_point_t corner={495+(i%3)*260,316+(i/3)*76};
++            gallery_pointer_click(touch,corner);
++            if(!i){
++                assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_4);
++                lv_obj_update_layout(lv_screen_active());
++                gallery_pointer_click(touch,(lv_point_t){92,410});
++                gallery_pointer_click(touch,(lv_point_t){208,410});
++                assert(!strcmp(lv_textarea_get_text(codex_input),"@#"));
++                gallery_pointer_click(touch,(lv_point_t){1140,490});
++                gallery_pointer_click(touch,(lv_point_t){1140,490});
++                gallery_pointer_click(touch,(lv_point_t){140,560});
++                lv_obj_update_layout(lv_screen_active());
++            }else{
++                assert(tab5_ime_pending()[0]=='1'+i);
++                gallery_pointer_click(touch,(lv_point_t){1140,338});
++                assert(!tab5_ime_pending()[0]);
++            }
++        }
++        for(int i=0;i<4;i++)gallery_pointer_click(touch,(lv_point_t){120,330+i*55});
++        assert(!strcmp(lv_textarea_get_text(codex_input),"，。：？"));
++        for(int i=0;i<4;i++)gallery_pointer_click(touch,(lv_point_t){1140,338});
++        gallery_pointer_click(touch,(lv_point_t){130,565});
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_4);
++        lv_obj_update_layout(lv_screen_active());
++        gallery_pointer_click(touch,(lv_point_t){130,565});
++        lv_obj_update_layout(lv_screen_active());
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        const lv_point_t points[]={{920,414},{356,414},{356,414},{625,338},{920,414}};
++        for(int i=0;i<5;i++)gallery_pointer_click(touch,points[i]);
++        assert(!strcmp(tab5_ime_pending(),"64426"));
++        lv_obj_update_layout(lv_screen_active());
++        gallery_pointer_click(touch,(lv_point_t){435,270});
++        assert(!strcmp(lv_textarea_get_text(codex_input),"你好"));
++        gallery_pointer_click(touch,(lv_point_t){640,565});
++        gallery_pointer_click(touch,(lv_point_t){1140,350});
++        assert(!strcmp(lv_textarea_get_text(codex_input),"你好"));
++        gallery_pointer_click(touch,(lv_point_t){640,565});
++        gallery_pointer_click(touch,(lv_point_t){1140,410});
++        assert(!strcmp(lv_textarea_get_text(codex_input),"你好 \n"));
++        gallery_pointer_click(touch,(lv_point_t){960,560});
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_1);
++        lv_obj_update_layout(lv_screen_active());
++        gallery_pointer_click(touch,(lv_point_t){945,560});
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        gallery_pointer_click(touch,(lv_point_t){1210,271});
++        assert(preview_submit_count==sent&&lv_obj_has_flag(compose_base,LV_OBJ_FLAG_HIDDEN));
++        puts("CHAT_TOUCH_OK 1-9 corners, @#, left punctuation, symbols, CN/EN, focus, Q, erase, layout, 64426, choose, space, newline, hide");return 0;
++    }
++    if(getenv("TAB5_CHAT_VOICE_ONLY")){
++        page(8);lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++        assert(lv_obj_is_visible(codex_voice_button));
++        check_voice_start_pending();
++        assert(lv_obj_get_parent(codex_voice_button)==compose_home);
++        return 0;
++    }
++    if(getenv("TAB5_CHAT_KEYBOARD_ONLY")) {
++        last_received=esp_timer_get_time()/1000;
++        page(8);render_codex();codex_select_task("01a0cc69-2782-7650-9903-303578a0296e");
++        preview_submit_enabled=true;codex_load_waiting=codex_reading=codex_syncing=false;
++        codex_read_next=999999;preview_result_code=-1;
++        if(!shown)shown=cJSON_CreateObject();
++        cJSON_DeleteItemFromObjectCaseSensitive(shown,"pcInput");
++        cJSON_DeleteItemFromObjectCaseSensitive(shown,workspace_key());
++        cJSON *remote=cJSON_AddObjectToObject(shown,workspace_key());
++        cJSON *responses=cJSON_AddObjectToObject(remote,"responses");
++        cJSON_AddStringToObject(responses,codex_selected,ui_locale_english()?"The layout is ready for review.":"两种输入方式已准备好，可以继续测试。");
++        int sends=preview_submit_count;
++        lv_obj_t *hide=lv_obj_get_child(codex_ime_panel,3);
++        lv_obj_t *reading=lv_obj_get_child(codex_ime_panel,1);
++        assert(lv_obj_get_child_count(codex_ime_panel)==4&&lv_obj_get_parent(codex_voice_button)==compose_home);
++        assert(lv_obj_has_flag(compose_base,LV_OBJ_FLAG_HIDDEN));
++        lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++        assert(lv_obj_get_parent(codex_input)==compose_base);
++        assert(lv_keyboard_get_mode(codex_keyboard)==(ui_locale_english()?LV_KEYBOARD_MODE_USER_1:LV_KEYBOARD_MODE_USER_3));
++        assert(lv_obj_is_visible(codex_voice_button));
++        lv_obj_update_layout(lv_screen_active());
++        lv_area_t closed_at,typing_at;lv_obj_get_coords(hide,&closed_at);
++        if(ui_locale_english()){
++            capture("chat-en-empty");
++            type_spelling("hi");assert(lv_obj_is_visible(codex_voice_button));
++            tab5_ime_chat_edit(LV_SYMBOL_BACKSPACE);assert(lv_obj_is_visible(codex_voice_button));
++            tab5_ime_chat_edit(LV_SYMBOL_BACKSPACE);assert(lv_obj_is_visible(codex_voice_button));
++            type_spelling("hello");assert(!strcmp(lv_textarea_get_text(codex_input),"hello"));
++
++            lv_textarea_set_text(codex_input,"Review the updated draft.\nCheck the keyboard layout.\nKeep the original line breaks and continue editing here.");
++            lv_obj_update_layout(lv_screen_active());
++            assert(lv_obj_get_height(codex_input)==96&&lv_obj_is_visible(codex_voice_button));
++            lv_obj_get_coords(hide,&typing_at);assert(!memcmp(&closed_at,&typing_at,sizeof(typing_at)));
++            capture("chat-en");return 0;
++        }
++        capture("chat-nine-empty");
++        type_spelling("jisuanji");assert(!strcmp(tab5_ime_pending(),"54782654"));
++        choose_word("计算机");assert(!strcmp(lv_textarea_get_text(codex_input),"计算机"));
++        lv_textarea_set_text(codex_input,"");
++        type_spelling("yifanfengshun");assert(!strcmp(tab5_ime_pending(),"9432633647486"));
++        choose_word("一帆风顺");assert(!strcmp(lv_textarea_get_text(codex_input),"一帆风顺"));
++        lv_textarea_set_text(codex_input,"");
++        puts("CN_LONG_OK");
++        assert(lv_obj_get_x(codex_voice_button)==1140);
++        type_spelling("ni");
++        assert(!lv_textarea_get_text(codex_input)[0]&&lv_obj_is_visible(codex_voice_button));
++        lv_obj_update_layout(lv_screen_active());lv_obj_get_coords(hide,&typing_at);
++        assert(!memcmp(&closed_at,&typing_at,sizeof(typing_at)));
++        chat_backspace();assert(lv_obj_is_visible(codex_voice_button));
++        chat_backspace();assert(lv_obj_is_visible(codex_voice_button));
++        // No complete syllable for 9. Do not show the raw digit, even on close.
++        assert(press_text(codex_keyboard,"WXYZ"));
++        assert(!lv_label_get_text(reading)[0]&&!lv_textarea_get_text(codex_input)[0]);
++        lv_obj_send_event(hide,LV_EVENT_CLICKED,NULL);
++        assert(!lv_textarea_get_text(codex_input)[0]&&!tab5_ime_pending()[0]);
++        lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++        type_spelling("nihao");
++        assert(!strcmp(tab5_ime_pending(),"64426")&&!strcmp(lv_label_get_text(reading),"nihao"));
++        assert(press_text(codex_keyboard,"中英"));
++        assert(!lv_textarea_get_text(codex_input)[0]&&!lv_label_get_text(reading)[0]);
++        assert(press_text(codex_keyboard,"123"));assert(press_text(codex_keyboard,"ABC"));
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_1);
++        assert(press_text(codex_keyboard,"中英"));
++        assert(!strcmp(tab5_ime_pending(),"64426")&&!strcmp(lv_label_get_text(reading),"nihao"));
++        choose_word("你好");capture("chat-follow");
++        assert(!tab5_ime_pending()[0]&&lv_obj_is_visible(codex_voice_button));
++        chat_backspace();assert(lv_obj_is_visible(codex_voice_button));
++        chat_backspace();assert(lv_obj_is_visible(codex_voice_button));
++        assert(press_text(codex_keyboard,"123"));type_spelling("64426");
++        assert(!strcmp(lv_textarea_get_text(codex_input),"64426")&&!tab5_ime_pending()[0]);
++        capture("chat-numeric");
++        assert(press_text(codex_keyboard,"ABC"));
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        for(int i=0;i<5;i++)chat_backspace();
++        assert(lv_obj_is_visible(codex_voice_button));
++        lv_textarea_set_text(codex_input,"请继续测试，");
++        assert(press_text(codex_keyboard,"中英"));
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_1);
++        capture("chat-full");lv_area_t send,after;lv_obj_get_coords(codex_send_button,&send);
++        assert(press_text(codex_keyboard,"中英"));
++        type_spelling("nihao");choose_word("你好");choose_word("世界");
++        assert(!strcmp(lv_textarea_get_text(codex_input),"请继续测试，你好世界"));
++        lv_obj_send_event(compose_return,LV_EVENT_CLICKED,NULL);
++        assert(!strcmp(lv_textarea_get_text(codex_input),"请继续测试，你好世界\n"));
++        type_spelling("nihao");lv_obj_invalidate(codex_keyboard);capture("chat-nine");
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        assert(!strcmp(tab5_ime_pending(),"64426")&&!strcmp(lv_label_get_text(reading),"nihao"));
++        assert(!strstr(lv_textarea_get_text(codex_input),"64426"));
++        assert(lv_obj_get_x(reading)==0&&lv_obj_get_width(lv_obj_get_child(codex_ime_panel,2))==852);
++        assert(lv_obj_is_visible(codex_voice_button)&&lv_obj_is_visible(compose_return)&&lv_obj_is_visible(compose_erase));
++        lv_obj_get_coords(codex_send_button,&after);assert(after.y2==send.y2&&lv_area_get_height(&after)==144&&lv_area_get_height(&send)==68);
++        lv_obj_send_event(compose_erase,LV_EVENT_SHORT_CLICKED,NULL);
++        assert(!strcmp(tab5_ime_pending(),"6442"));type_spelling("o");choose_word("你好");
++        assert(press_text(codex_keyboard,"123"));assert(press_text(codex_keyboard,"3"));
++        assert(press_text(codex_keyboard,"ABC"));assert(press_text(codex_keyboard," "));
++        lv_obj_send_event(hide,LV_EVENT_CLICKED,NULL);
++        assert(lv_obj_get_parent(codex_input)==compose_home);
++        assert(!strcmp(lv_textarea_get_text(codex_input),"请继续测试，你好世界\n你好3 "));
++        lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        assert(press_text(codex_keyboard,"中英"));
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_1);
++        type_spelling("ok");assert(preview_submit_count==sends);
++        assert(!lv_obj_has_state(codex_send_button,LV_STATE_DISABLED));
++        lv_obj_send_event(codex_send_button,LV_EVENT_CLICKED,NULL);
++        assert(!codex_waiting&&preview_submit_count==sends);
++        assert(lv_obj_has_flag(compose_base,LV_OBJ_FLAG_HIDDEN));
++        assert(!strcmp(lv_textarea_get_text(codex_input),"请继续测试，你好世界\n你好3 ok"));
++        cJSON_AddStringToObject(cJSON_AddObjectToObject(shown,"pcInput"),"session","synthetic-session");
++        last_received=esp_timer_get_time()/1000;
++        lv_obj_send_event(codex_input,LV_EVENT_CLICKED,NULL);
++        assert(press_text(codex_keyboard,"中英"));
++        lv_obj_update_layout(lv_screen_active());
++        assert(lv_keyboard_get_mode(codex_keyboard)==LV_KEYBOARD_MODE_USER_3);
++        lv_indev_t *tap=lv_indev_create();lv_indev_set_type(tap,LV_INDEV_TYPE_POINTER);
++        lv_indev_set_display(tap,lv_display_get_default());lv_indev_set_read_cb(tap,camera_touch_read);
++        // Sliding either way between Return and Send cancels the gesture.
++        for(int i=0;i<2;i++){
++            camera_touch_point=(lv_point_t){1140,i?560:410};
++            camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(tap);
++            camera_touch_point.y=i?410:560;lv_indev_read(tap);
++            camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(tap);
++            assert(preview_submit_count==sends&&!codex_waiting);
++            assert(!strcmp(lv_textarea_get_text(codex_input),"请继续测试，你好世界\n你好3 ok"));
++        }
++        type_spelling("nihao");
++        assert(!strcmp(tab5_ime_pending(),"64426"));
++        gallery_pointer_click(tap,(lv_point_t){1140,560});
++        assert(!strstr(lv_textarea_get_text(codex_input),"64426"));
++        assert(codex_waiting&&preview_submit_count==sends+1);
++        codex_draft *submitted=codex_draft_for(codex_selected,false);
++        assert(submitted&&submitted->text&&!strcmp(submitted->text,"请继续测试，你好世界\n你好3 ok"));
++        assert(lv_obj_has_flag(compose_base,LV_OBJ_FLAG_HIDDEN));
++        puts("CHAT_KEYBOARD_OK full/nine/mixed, continuation, editing, right actions, explicit submit only");
++        return 0;
++    }
+     if(getenv("TAB5_PINYIN_ONLY")) {
+         page(8);lv_obj_send_event(codex_input,LV_EVENT_FOCUSED,NULL);
+         const char *hint=lv_textarea_get_placeholder_text(codex_input);assert(!hint||!hint[0]);
+         lv_textarea_set_text(codex_input,"");tab5_ime_reset_for(codex_ime_panel);capture("pinyin-empty");
+         type_spelling("xian");capture("pinyin-xian-candidates");choose_word("西安");
+         assert(!strcmp(lv_textarea_get_text(codex_input),"西安"));capture("pinyin-xian-committed");
+-        assert(press_text(codex_keyboard,LV_SYMBOL_BACKSPACE));assert(press_text(codex_keyboard,LV_SYMBOL_BACKSPACE));
++        chat_backspace();chat_backspace();
+         assert(!lv_textarea_get_text(codex_input)[0]);capture("pinyin-cleared");
+         type_spelling("xian");choose_word("西安");assert(!strcmp(lv_textarea_get_text(codex_input),"西安"));
+         lv_textarea_set_text(codex_input,"");tab5_ime_reset_for(codex_ime_panel);type_spelling("nihao");
+-        assert(!strcmp(tab5_ime_pending_for(codex_ime_panel),"nihao"));capture("pinyin-candidates");
++        assert(!strcmp(tab5_ime_pending_for(codex_ime_panel),"64426"));capture("pinyin-candidates");
+         lv_obj_t *second=lv_obj_create(lv_screen_active()),*text=lv_textarea_create(second),*keyboard=lv_keyboard_create(second);
+         lv_keyboard_set_textarea(keyboard,text);lv_obj_t *ime=tab5_ime_create(second,keyboard,text,&tab5_font_24);assert(ime);tab5_ime_show_for(ime,true);
+         for(const char *p="zhongguo";*p;p++){char key[2]={*p,0};assert(press_text(keyboard,key));}
+-        assert(!strcmp(tab5_ime_pending_for(codex_ime_panel),"nihao"));
++        assert(!strcmp(tab5_ime_pending_for(codex_ime_panel),"64426"));
+         assert(press_text(lv_obj_get_child(ime,2),"中国"));assert(!strcmp(lv_textarea_get_text(text),"中国"));
+         lv_obj_delete(second);choose_word("你好");assert(!strcmp(lv_textarea_get_text(codex_input),"你好"));
+         type_spelling("shijie");assert(press_text(codex_keyboard," "));assert(!strcmp(lv_textarea_get_text(codex_input),"你好世界"));
+-        type_spelling("nihao");choose_word("你");assert(!strcmp(tab5_ime_pending(),"hao"));choose_word("好");
+-        type_spelling("nihao");assert(press_text(codex_keyboard,LV_SYMBOL_BACKSPACE));assert(!strcmp(tab5_ime_pending(),"niha"));type_spelling("o");choose_word("你好");
+-        type_spelling("test");lv_obj_send_event(lv_obj_get_child(codex_ime_panel,0),LV_EVENT_CLICKED,NULL);type_spelling("hello");
++        type_spelling("nihao");choose_word("你");assert(!strcmp(tab5_ime_pending(),"426"));choose_word("好");
++        type_spelling("nihao");chat_backspace();assert(!strcmp(tab5_ime_pending(),"6442"));type_spelling("o");choose_word("你好");
++        type_spelling("nihao");assert(press_text(codex_keyboard,"中英"));type_spelling("test");type_spelling("hello");
+         assert(strstr(lv_textarea_get_text(codex_input),"testhello")&&!tab5_ime_pending()[0]);
+-        lv_obj_send_event(lv_obj_get_child(codex_ime_panel,0),LV_EVENT_CLICKED,NULL);
++        assert(press_text(codex_keyboard,"中英"));
+         lv_textarea_set_text(codex_input,"前后");lv_textarea_set_cursor_pos(codex_input,1);type_spelling("nihao");choose_word("你好");assert(!strcmp(lv_textarea_get_text(codex_input),"前你好后"));
+         capture("pinyin-committed");puts("PINYIN_UI_OK production keyboard events, partial syllable, backspace, space commit, English toggle, cursor insert, independent editor candidates");return 0;
+     }
+@@ -4669,20 +5154,20 @@ int main(void) {
+     assert(!strcmp(candidates[0].text,"西安")&&candidates[0].consumed==5);
+     assert(tab5_pinyin_lookup("ni?hao",candidates,TAB5_PINYIN_CANDIDATES)==0);
+     lv_textarea_set_text(codex_input,"");type_spelling("nihao");
+-    assert(!strcmp(tab5_ime_pending(),"nihao")&&!lv_textarea_get_text(codex_input)[0]);
++    assert(!strcmp(tab5_ime_pending(),"64426")&&!lv_textarea_get_text(codex_input)[0]);
+     capture("codex-pinyin-nihao");choose_word("你好");
+     assert(!strcmp(lv_textarea_get_text(codex_input),"你好")&&!tab5_ime_pending()[0]);
+     // A single-character choice consumes only its syllable, preserving hao.
+     lv_textarea_set_text(codex_input,"");type_spelling("nihao");choose_word("你");
+-    assert(!strcmp(lv_textarea_get_text(codex_input),"你")&&!strcmp(tab5_ime_pending(),"hao"));
++    assert(!strcmp(lv_textarea_get_text(codex_input),"你")&&!strcmp(tab5_ime_pending(),"426"));
+     choose_word("好");assert(!strcmp(lv_textarea_get_text(codex_input),"你好"));
+     type_spelling("shijie");assert(press_text(codex_keyboard," "));
+     assert(!strcmp(lv_textarea_get_text(codex_input),"你好世界"));
+-    type_spelling("nihaoq");choose_word("你好");assert(!strcmp(tab5_ime_pending(),"q"));
+-    assert(press_text(codex_keyboard,LV_SYMBOL_BACKSPACE));assert(!tab5_ime_pending()[0]);
++    type_spelling("nihaoq");choose_word("你好");assert(!strcmp(tab5_ime_pending(),"7"));
++    chat_backspace();assert(!tab5_ime_pending()[0]);
+     assert(!strcmp(lv_textarea_get_text(codex_input),"你好世界你好"));
+-    type_spelling("nihao");assert(press_text(codex_keyboard,LV_SYMBOL_BACKSPACE));
+-    assert(!strcmp(tab5_ime_pending(),"niha"));type_spelling("o");choose_word("你好");
++    type_spelling("nihao");chat_backspace();
++    assert(!strcmp(tab5_ime_pending(),"6442"));type_spelling("o");choose_word("你好");
+     capture("codex-pinyin-committed");
+     // Long-press the real button with the keyboard open, including pending IME text.
+     codex_draft *clear_draft=codex_draft_for(codex_selected,false);assert(clear_draft);
+@@ -4693,7 +5178,7 @@ int main(void) {
+     unsigned clear_revision=clear_draft->revision;
+     lv_obj_send_event(codex_clear_button,LV_EVENT_SHORT_CLICKED,NULL);
+     lv_obj_send_event(codex_clear_button,LV_EVENT_CLICKED,NULL);
+-    assert(!strcmp(lv_textarea_get_text(codex_input),clear_before)&&!strcmp(tab5_ime_pending(),"nihao"));
++    assert(!strcmp(lv_textarea_get_text(codex_input),clear_before)&&!strcmp(tab5_ime_pending(),"64426"));
+     assert(clear_draft->revision==clear_revision);
+     codex_voice_waiting=true;codex_control_style();
+     assert(lv_obj_has_state(codex_clear_button,LV_STATE_DISABLED));
+@@ -4728,9 +5213,9 @@ int main(void) {
+     clear_draft->images[0][0]=0;lv_textarea_set_text(codex_input,clear_before);ui_text(codex_voice_hint,"");
+     puts("CODEX_DRAFT_CLEAR_OK long_press_only_ime_photos_busy_receipt_checkpoint_revision_retype");
+     // Switching to English preserves pending spelling and bypasses conversion.
+-    type_spelling("test");lv_obj_send_event(lv_obj_get_child(codex_ime_panel,0),LV_EVENT_CLICKED,NULL);
++    type_spelling("nihao");assert(press_text(codex_keyboard,"中英"));type_spelling("test");
+     type_spelling("hello");assert(strstr(lv_textarea_get_text(codex_input),"testhello")&&!tab5_ime_pending()[0]);
+-    lv_obj_send_event(lv_obj_get_child(codex_ime_panel,0),LV_EVENT_CLICKED,NULL);
++    assert(press_text(codex_keyboard,"中英"));
+     lv_textarea_set_text(codex_input,"前后");lv_textarea_set_cursor_pos(codex_input,1);
+     type_spelling("nihao");choose_word("你好");assert(!strcmp(lv_textarea_get_text(codex_input),"前你好后"));
+     // Pending spelling is saved with its own task, never carried to another draft.
