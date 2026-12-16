@@ -312,6 +312,9 @@
     "docs/assets/screens/tab5-overview-0327-working.gif": "64c776cd1885335fd1587767644fff720fec2bd30dbc6a9dc0fcbae56f6a9a97",
     "docs/assets/screens/tab5-overview-0331-r5-gemini-demo.gif": "54e75c11747c2d82db5924833bdcdc1cf82756541f46a47cb68f382a3b8e75b4",
     "docs/assets/screens/tab5-overview-0331-r5-gemini-demo.png": "dadc23cadb076892a6a45a7a7a6bf82e274a9fa43ca44c3c98fd56b0e2f11af8",
+    "docs/assets/screens/tab5-keyboard-0332-pinyin.png": "e5f0c795e6e2d0ec8efee66000ba959083da7b60c564dfb60e8af7fc1d68401c",
+    "docs/assets/screens/tab5-keyboard-0332-english.png": "842a8d470308dc2cdb64fe705923129897d402400ab8e99c39da4548a5aa015a",
+    "docs/assets/screens/tab5-keyboard-0332-demo.gif": "52ecc25575a08fdbed2448a44603a5af0ff94943c97ed21a7d371dc2dcbf0a70",
     "esp8266/src/GeminiLogo.h": "1936bd615ac2af180003084185147dbc0715c445a7d44e4d428db89f29276666"
   },
   "windowsPackageNotices": {

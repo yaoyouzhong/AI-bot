@@ -1,5 +1,15 @@
 # 当前截图来源 / Screenshot provenance
 
+## 2026-12-16 · TAB5 0.2.332-ui · 对话键盘 / Chat keyboards
+
+[中文九键](assets/screens/tab5-keyboard-0332-pinyin.png)与[英文全键](assets/screens/tab5-keyboard-0332-english.png)均为正式 R6 的原生 LVGL 离屏渲染，使用演示会话。[动图](assets/screens/tab5-keyboard-0332-demo.gif)在中文界面依次按下 64426、点选「你好」、输入空格、切换中英、输入 `hel`、点选 `hello`。最终草稿为「你好 hello」，没有发送。静态图保留原始像素，动图调整了各帧停留时间，方便查看候选词。
+
+The [Chinese keypad](assets/screens/tab5-keyboard-0332-pinyin.png) and [English keyboard](assets/screens/tab5-keyboard-0332-english.png) show the released R6 UI rendered offscreen in LVGL with sample data. The [animation](assets/screens/tab5-keyboard-0332-demo.gif) shows both keyboards in the Chinese UI. It leaves “你好 hello” in the draft without sending it. Both PNGs preserve the native pixels. Frame delays were adjusted for readability.
+
+- [源码记录 / Source record](development/tab5-chat-keyboard.md) · v1.0.59 `e89ecd463b4fd3dcd4ad956b8a0db1f70b0c4466` · R6 `6d379b58f210532625743bb918daa6e652bdc5f3`
+- R6 `SOURCE-SHA256.txt` (1083 files) · SHA-256 `3d320a712f0bf2058d27a5a07f87b69d813a0e386f5d7b30ac09e02f35405142`
+- 1280 × 720 · PNG zh #10 / en #22 (zero-based) · GIF 25 frames / 8.65 s · [素材摘要 / Asset hashes](../licenses/materials.json)
+
 ## 2026-12-14 · TAB5 331-R5 总览演示 / Overview demo
 
 中英文首页的[动图](assets/screens/tab5-overview-0331-r5-gemini-demo.gif)和[无损首帧](assets/screens/tab5-overview-0331-r5-gemini-demo.png)由 331-R5 原生 LVGL 离屏渲染，展示 Codex、Gemini 和 DeepSeek。项目、任务、额度、余额和地区均为演示数据。实机截图仅用于核对布局。此预览不代表固件发布。
