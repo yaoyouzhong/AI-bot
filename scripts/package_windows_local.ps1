@@ -68,8 +68,8 @@ try {
         return $name
     }
     $stage = Join-Path $ScratchDirectory 'stage'
-    dotnet publish (Join-Path $sourceRoot 'windows-app\AIBotBridge\AIBotBridge.csproj') -c Release -r win-x64 --self-contained false --disable-build-servers -o $stage
-    if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
+    . (Join-Path $PSScriptRoot 'windows_bridge_publish.ps1')
+    Publish-WindowsBridge $sourceRoot $stage
     Complete-ReleasePhase 'dotnet-publish'
     if (Test-Path -LiteralPath (Join-Path $stage 'Assets/DailyArt')) { throw 'Public package must not contain local artwork resources' }
     @{edition='standard';optionalArt=$true;bundledArt=$false;version=(Get-Content (Join-Path $sourceRoot 'VERSION') -Raw).Trim()} |
@@ -89,6 +89,7 @@ try {
     $extracted = Join-Path $ScratchDirectory 'zip'
     python -c "import pathlib,sys,zipfile; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import filesystem_path; archive=zipfile.ZipFile(filesystem_path(pathlib.Path(sys.argv[2]))); archive.extractall(filesystem_path(pathlib.Path(sys.argv[3]))); archive.close()" $PSScriptRoot $zip $extracted
     if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP extraction failed' }
+    Assert-OrdinaryTrayPayload $extracted
     python -c "import pathlib,sys; sys.path.insert(0,sys.argv[1]); from collect_distribution_materials import verify_manifest; print('WINDOWS_ARCHIVE_BYTES_OK',verify_manifest(pathlib.Path(sys.argv[2])))" $PSScriptRoot $extracted
     if ($LASTEXITCODE -ne 0) { throw 'Windows extracted archive verification failed' }
     Complete-ReleasePhase 'zip-extract-manifest'
