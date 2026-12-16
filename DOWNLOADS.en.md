@@ -9,11 +9,11 @@
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.49 | [Download · 30 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.50 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-bridge-v0.6.50-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
 | Mac bridge · macOS 13+ / Apple Silicon | 0.6.49 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.12 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.331-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-tab5-0.2.331-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.331-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-tab5-0.2.331-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| TAB5 · first install from factory system | 0.2.332-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-tab5-0.2.332-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.332-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-tab5-0.2.332-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 

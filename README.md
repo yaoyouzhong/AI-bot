@@ -146,16 +146,14 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 <!-- latest-product:start -->
 
-**v1.0.58** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.58)
+**v1.0.59** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.59)
 
-当前公开版本：Windows 0.6.49 · Mac 0.6.49 · TAB5 0.2.331-ui · ESP8266 0.5.12
+当前公开版本：Windows 0.6.50 · Mac 0.6.49 · TAB5 0.2.332-ui · ESP8266 0.5.12
 
-- **Windows 桥接 0.6.49 · 优化**：覆盖升级先检查冲突，再退出托盘。保留设置和设备配对，清理已停用的旧版文件。安装目录中无关的 DLL 不再仅因未列入清单而阻止启动。
-- **Windows 桥接 0.6.49 · 修复**：修复新版 Codex 忙碌会话中追加消息失效的问题。
-- **Mac 桥接 0.6.49 · 修复**：修复新版 Codex 忙碌会话中追加消息失效的问题。
-- **TAB5 固件 331 · 优化**：「模型额度」展开后优先显示已配置的模型。Gemini 分组显示 5 小时和每周已用比例，刻度指针与重置倒计时同步。
-- **TAB5 固件 331 · 修复**：Gemini 会话功能未开通时，「对话」页直接提示「暂未开通此功能」。
-- **ESP8266 小屏 0.5.12 · 优化**：Gemini 页外框显示本周已用比例。缺少周数据时不再借用 5 小时数据。5H 和 Weekly 两条进度仍显示剩余额度，百分比四舍五入到整数。
+- **Windows 桥接 0.6.50 · 修复**：在独立刷机窗口升级小屏后，收到同一台小屏的新回复时，窗口底部会从「连接待确认」更新为「小屏已连接」。
+- **TAB5 固件 332 · 新增**：在「对话」中可切换中文九键拼音和英文全键盘。英文单词可离线补全，点选候选词才替换。
+- **TAB5 固件 332 · 优化**：输入时麦克风常驻草稿框右侧，收起键更容易点按。回车换行，点「发送」才提交。
+- **TAB5 固件 332 · 修复**：修复已配对的 TAB5 通过 USB 连接 Windows 时可能无法启动语音输入的问题。
 
 <!-- latest-product:end -->
 
@@ -188,11 +186,11 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.49 | [下载 · 30 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.50 | [下载 · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-bridge-v0.6.50-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
 | Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.49 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
 | ESP8266 小屏 · 首刷／升级通用 | 0.5.12 | [下载 · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
-| TAB5 · 出厂系统首次安装 | 0.2.331-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-tab5-0.2.331-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
-| TAB5 · 已有 AI-bot 升级 | 0.2.331-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-tab5-0.2.331-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| TAB5 · 出厂系统首次安装 | 0.2.332-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-tab5-0.2.332-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
+| TAB5 · 已有 AI-bot 升级 | 0.2.332-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-tab5-0.2.332-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
 
 ### 名画与书法
 
@@ -227,7 +225,7 @@ Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查
 
 **源码：** [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
 
-- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.58) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.59) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **数据与隐私：** [数据来源](docs/DATA_SOURCES.md) · [额度趋势统计边界](docs/QUOTA_TRENDS.md)。活动统计提取本地状态与 Token 元数据，账户额度来自厂商接口，两者分开统计。
 - **开发与源码：** [开发说明](docs/DEVELOPMENT.md) · [协议](docs/PROTOCOL.md) · [TAB5 源码与构建](tab5/) · [组件独立版本](docs/COMPONENT-VERSIONS.md)
 - **素材与许可：** [来源记录](PROVENANCE.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [截图与作品署名](docs/SCREENSHOTS.md) · [可选桌宠动画包](docs/assets/pet/README.md)
