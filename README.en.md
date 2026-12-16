@@ -116,6 +116,13 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 
 **Dialogue workspace:** choose a Codex/Claude project and conversation, manage drafts/photos, and enter the exact current or unread conversation from Overview. Supported native Claude sessions can be located and controlled; sending is guarded when the target cannot be confirmed. Tool requests require computer approval. [Conversation bells and unread badge with demo data](docs/assets/screens/tab5-dialogue-claude-0324.png)
 
+Choose 你好 on the Chinese keypad, switch to the English keyboard, type `hel`, and tap `hello`. Switching keyboards keeps your draft. Selecting a suggestion never sends it. [Watch the 8.65-second offscreen demo](docs/assets/screens/tab5-keyboard-0332-demo.gif)
+
+<table><tr>
+<td align="center" width="50%"><strong>Chinese keypad · Pinyin</strong><br><a href="docs/assets/screens/tab5-keyboard-0332-pinyin.png"><img src="docs/assets/screens/tab5-keyboard-0332-pinyin.png" width="420" alt="Pinyin suggestions including 你好"></a></td>
+<td align="center" width="50%"><strong>English keyboard · Offline completion</strong><br><a href="docs/assets/screens/tab5-keyboard-0332-english.png"><img src="docs/assets/screens/tab5-keyboard-0332-english.png" width="420" alt="The prefix hel suggests hello and help"></a></td>
+</tr></table>
+
 **Codex Direct:** choose a recent session and finish recording to fill the computer input automatically. Review or edit on the computer, then confirm from TAB5. Supports question cards, continued dictation, failure recovery and hold to clear. [Guide](docs/TAB5-QUICK-CONSOLE.md)
 
 <table><tr>

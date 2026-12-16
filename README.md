@@ -116,6 +116,13 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 **对话工作区：** 在 Codex／Claude 间选择项目和会话，管理草稿与照片，从总览直接查看同一会话或未读回复。支持定位并控制符合条件的 Claude 原生会话，无法确认目标时保护发送；工具请求在电脑确认。[会话铃铛和未读角标（演示数据）](docs/assets/screens/tab5-dialogue-claude-0324.png)
 
+用九键拼出「你好」并点选，再切到英文全键，输入 `hel` 后点选 `hello`。切换键盘会保留草稿，选词不会发送消息。 [观看 8.65 秒离屏演示](docs/assets/screens/tab5-keyboard-0332-demo.gif)
+
+<table><tr>
+<td align="center" width="50%"><strong>中文九键 · 拼音选词</strong><br><a href="docs/assets/screens/tab5-keyboard-0332-pinyin.png"><img src="docs/assets/screens/tab5-keyboard-0332-pinyin.png" width="420" alt="九键候选栏中的「你好」"></a></td>
+<td align="center" width="50%"><strong>英文全键 · 离线补全</strong><br><a href="docs/assets/screens/tab5-keyboard-0332-english.png"><img src="docs/assets/screens/tab5-keyboard-0332-english.png" width="420" alt="输入 hel 后显示 hello 和 help"></a></td>
+</tr></table>
+
 **Codex 直达：** 从最近会话选择目标，结束录音后文字自动填入电脑；可在电脑校对，再通过 TAB5 确认发送。支持提问题卡、连续录音、失败恢复和长按清空。[使用说明](docs/TAB5-QUICK-CONSOLE.md)
 
 <table><tr>
