@@ -13,6 +13,39 @@ import release_closeout
 
 
 class NativeReleasePreflightTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell packaging")
+    def test_windows_publish_preserves_ordinary_tray_policy(self):
+        script = r"""
+$ErrorActionPreference = 'Stop'
+. "$env:BRIDGE_SCRIPTS\windows_bridge_publish.ps1"
+function dotnet {
+    if ($args[0] -ne 'publish' -or $env:DefineConstants -ne 'AIBOT_USER_TRAY_TRIAL;AIBOT_REVIEWED_PROMPT_TRIAL') {
+        throw 'Wrong release build policy'
+    }
+    $global:LASTEXITCODE = 0
+}
+$env:DefineConstants = 'LOCAL_ONLY'
+foreach ($value in $null, '0', '1') {
+    if ($value) { Set-Content ordinary-tray.required $value }
+    $accepted = $false
+    try {
+        Publish-WindowsBridge $PWD.Path $PWD.Path
+        $accepted = $true
+    } catch {
+        if ($_.Exception.Message -notlike 'Missing or invalid ordinary-tray.required*') { throw }
+    }
+    if ($accepted -ne ($value -eq '1')) { throw 'Incorrect tray marker decision' }
+    if ($env:DefineConstants -ne 'LOCAL_ONLY') { throw 'Leaked build flags' }
+}
+"""
+        import os
+        with tempfile.TemporaryDirectory() as stage:
+            subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                cwd=stage, check=True,
+                env=dict(os.environ, BRIDGE_SCRIPTS=str(Path(__file__).resolve().parent)),
+            )
+
     def test_windows_source_and_extracted_paths_fail_before_build(self):
         self.assertTrue(p.windows_path_budget(r"C:\w42\artifacts\scratch\w-012345678901")["ready"])
         long = r"C:\worktrees" + "\\" + "long-candidate-name-"*7 + r"\artifacts\scratch\w-012345678901"
