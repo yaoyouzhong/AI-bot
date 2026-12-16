@@ -150,10 +150,9 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 Current public versions: Windows 0.6.50 · Mac 0.6.49 · TAB5 0.2.332-ui · ESP8266 0.5.12
 
-- **Windows bridge 0.6.50 · Fixes:** After an ESP8266 firmware update, the standalone flashing window now shows the display as connected when it receives a fresh reply from that same display.
-- **TAB5 firmware 332 · Added:** Switch between Chinese nine-key Pinyin and a full English keyboard in chat. English word completion works offline and only replaces text when you tap a suggestion.
-- **TAB5 firmware 332 · Improvements:** The microphone stays beside the draft as you type. The collapse button is easier to tap. Enter inserts a line break. Tap Send to submit.
-- **TAB5 firmware 332 · Fixes:** Fixed an issue that could prevent voice input from starting on a paired TAB5 connected to Windows over USB.
+- **Windows bridge 0.6.50 · Fixes:** Fixed the standalone flashing window staying on “Connection pending” after the small display reconnected following a firmware update.
+- **TAB5 firmware 332 · Added:** Switch between a nine-key Chinese Pinyin layout and a full English keyboard using the language key at the bottom of the chat keyboard. English suggestions work offline; tap a suggestion to complete the word.
+- **TAB5 firmware 332 · Improvements:** The microphone stays beside the draft while you type. Holding Space opens the same voice input.
 
 <!-- latest-product:end -->
 
