@@ -116,14 +116,19 @@ internal sealed class Tab5CodexDesktop(string pipeName = "codex-ipc", Func<strin
         string? requestId=null,string operation="send",string expectedTurn="",string[]? imagePaths=null,Func<bool>? authorized=null)
     {
         await using var connection = new Connection(pipeName);
+        bool canUseNative=pipeName=="codex-ipc"&&Tab5CodexStoredSend.Eligible(operation,expectedTurn,imagePaths,requestId);
+        Task<string> UseNative() {
+            token.ThrowIfCancellationRequested();
+            Tab5LocalDiagnostics.Write("CODEX_SEND stage=stored_preflight reason=legacy_pipe_absent");
+            return Tab5CodexStoredSend.SendAsync(taskId,text,operation,expectedTurn,dispatch,
+                baseline=>_nativeReceipts.Put(requestId!,baseline),token,authorized);
+        }
+        if(canUseNative&&Tab5CodexStoredSend.PipeAbsent())return await UseNative();
         try {await connection.OpenAsync(taskId,token,operation=="send"?LoadAsync:null);}
         catch(TimeoutException) when(!connection.Connected && pipeName=="codex-ipc" &&
             Tab5CodexStoredSend.Eligible(operation,expectedTurn,imagePaths,requestId) && Tab5CodexStoredSend.PipeAbsent()) {
             // Never fall back after connecting, discovery or a submission attempt.
-            token.ThrowIfCancellationRequested();
-            Tab5LocalDiagnostics.Write("CODEX_SEND stage=stored_preflight");
-            return await Tab5CodexStoredSend.SendAsync(taskId,text,operation,expectedTurn,dispatch,
-                baseline=>_nativeReceipts.Put(requestId!,baseline),token,authorized);
+            return await UseNative();
         }
         var snapshot=await connection.ReadySnapshotAsync(taskId,token);
         var state=ParseState(snapshot);

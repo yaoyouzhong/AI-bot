@@ -478,7 +478,7 @@ internal sealed class Tab5CodexTasks : IDisposable
                 Tab5CodexDesktop.State? desktopState=null;
                 Tab5StoredReplies.Selection? storedSelection=null;
                 string source="owner";
-                if(Environment.TickCount64>=_nextDesktopReplyProbe)try {
+                if(!_desktop.CanReadStoredControl&&Environment.TickCount64>=_nextDesktopReplyProbe)try {
                     desktopState=await _desktop.ReadAsync(taskId,token,selectedTurn.Length==0?null:selectedTurn,ensureLoaded:false,turnOffset:turnOffset);
                 }catch(TimeoutException) {
                     _nextDesktopReplyProbe=Environment.TickCount64+30000;
@@ -775,15 +775,20 @@ internal sealed class Tab5CodexTasks : IDisposable
     // owns a live turn. Project only the selected desktop writer, independently
     // of reply pagination. Recheck the exact turn again on every submission.
     private sealed record StoredControl(string TaskId,bool Waiting,long CheckedAt,object Value);
-    internal static object StoredProjection(string taskId,string? activeTurn,bool waiting) {
-        bool running=Guid.TryParseExact(activeTurn,"D",out var id)&&id!=Guid.Empty;
-        return new {taskId,turnId=running?activeTurn:"",running,waiting,
+    internal static object StoredProjection(string taskId,string? activeTurn,bool waiting,string? action=null) {
+        bool haveTurn=Guid.TryParseExact(activeTurn,"D",out var id)&&id!=Guid.Empty;
+        bool running=haveTurn&&action!="send";
+        // Contradictory evidence never grants append or labels a task active.
+        string runtime=waiting?"waiting":running?"active":action=="send"&&!haveTurn?"idle":"unknown";
+        return new {taskId,turnId=running?activeTurn:"",running,waiting,runtime,
             canSteer=running&&!waiting,canInterrupt=false};
     }
-    private StoredControl ProbeStoredControl(string taskId,bool waiting) {
-        string? active=_desktop?.CanReadStoredControl==true?Tab5CodexStoredSend.ActiveTurn(taskId):null;
+    private StoredControl ProbeStoredControl(string taskId,bool waiting,bool observeNative=false) {
+        bool brokerless=_desktop?.CanReadStoredControl==true;
+        string? active=brokerless?Tab5CodexStoredSend.ActiveTurn(taskId):null;
+        string? action=brokerless&&observeNative?Tab5CodexComposer.ObserveNativeSendAction(taskId):null;
         return new(taskId,waiting,Environment.TickCount64,StoredProjection(taskId,active,
-            waiting||active is not null&&Tab5CodexStoredSend.Waiting(taskId)));
+            waiting||active is not null&&Tab5CodexStoredSend.Waiting(taskId),action));
     }
     private object? SelectedControl() {
         var current=Volatile.Read(ref _control);
@@ -793,7 +798,7 @@ internal sealed class Tab5CodexTasks : IDisposable
         return ReferenceEquals(Interlocked.CompareExchange(ref _control,refreshed,stored),stored)?refreshed.Value:null;
     }
     private void UpdateControl(string taskId,Tab5CodexDesktop.State state,bool stored=false)=>Volatile.Write(ref _control,
-        stored&&_desktop?.CanReadStoredControl==true?ProbeStoredControl(taskId,state.Waiting):
+        stored&&_desktop?.CanReadStoredControl==true?ProbeStoredControl(taskId,state.Waiting,observeNative:true):
         new {taskId,turnId=state.TurnId,running=state.Runtime=="active"&&state.Status=="inProgress",waiting=state.Waiting});
     internal (int Status,object Body) UploadImage(string device,string taskId,string requestId,string base64) {
         try{return UploadImageBytes(device,taskId,requestId,Convert.FromBase64String(base64));}
@@ -887,7 +892,22 @@ internal sealed class Tab5CodexTasks : IDisposable
             try {
                 await Task.Delay(delay,token);
                 lock(_receiptLock)if(!_activeTurns.TryGetValue(taskId,out var active)||active!=turnId)return;
-                var state=await _desktop!.ReadAsync(taskId,token,turnId);
+                if(_desktop!.CanReadStoredControl) {
+                    // For an already acknowledged native submission, track
+                    // its exact recorded turn. Do not time out each time on
+                    // a transport this desktop version does not expose.
+                    if(Tab5CodexCatalog.ReadSendRoot(taskId) is {} nativeRoot&&nativeRoot.Turn==turnId&&
+                       nativeRoot.Idle(Tab5CodexCatalog.DesktopLaunchTime(),DateTimeOffset.UtcNow.ToUnixTimeSeconds())) {
+                        Completed(taskId,turnId,nativeRoot.Status);
+                        _journal?.Finish(taskId,turnId);return;
+                    }
+                    if(Volatile.Read(ref _viewedTask)==taskId) {
+                        bool waiting=Volatile.Read(ref _control) is StoredControl {Waiting:true} prev&&prev.TaskId==taskId;
+                        Volatile.Write(ref _control,ProbeStoredControl(taskId,waiting));
+                    }
+                    delay=2000;continue;
+                }
+                var state=await _desktop.ReadAsync(taskId,token,turnId);
                 if(state.TurnId!=turnId){delay=5000;continue;}
                 _receipts[taskId]=state.Receipt;
                 if(Volatile.Read(ref _viewedTask)==taskId)UpdateControl(taskId,state);

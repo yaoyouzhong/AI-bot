@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.51 - 2026-12-18
+
+### Windows 0.6.51
+
+**Fixes**
+
+- Fixed a case where sending a new message from TAB5 to an existing conversation after restarting Codex could be blocked as busy. The bridge checks the current conversation and send button before submitting.
+- Reduced delays when tracking submissions on Codex desktop versions that lack the legacy connection.
+
 ## 0.6.50 - 2026-12-15
 
 ### Windows 0.6.50
