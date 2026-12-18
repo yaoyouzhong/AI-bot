@@ -34,6 +34,7 @@ final class MacTab5Codex {
     let photos: MacTab5Photos
     private var timer: DispatchSourceTimer?
     private var nativeSelectedTimer: DispatchSourceTimer?
+    private var waitingTasks = Set<String>()
     private var catalog: [[String: Any]] = []
     // Local selection UI only; the bounded device catalog remains unchanged.
     private var pinTitles: [String: String] = [:]
@@ -99,9 +100,14 @@ final class MacTab5Codex {
                 storedTurn: { [weak self] task in self?.storedTurn(task) })
         }
     }
+    private func storedTaskAllowed(_ task: String) -> Bool {
+        stateLock.lock(); defer { stateLock.unlock() }
+        return clock() - catalogUpdated <= 30 && !waitingTasks.contains(task) &&
+            catalog.contains { $0["id"] as? String == task && $0["state"] as? String != "waiting" }
+    }
     private func storedTurn(_ task: String) -> MacTab5LiveControl.Stored? {
-        guard nativeAuthorized(), currentEditor?.canCheckCurrent == true else { return nil }
-        switch storedSend?.preflight(task,text:"") {
+        guard nativeAuthorized(), storedTaskAllowed(task), currentEditor?.canCheckCurrent == true else { return nil }
+        switch storedSend?.preflight(task,text:"",reopenedEditor:{ self.currentEditor?.observedSendEditor(task) }) {
         case .ready(let b): return .init(turn:b.turn,running:false)
         case .busy(let b) where taskAppend != nil: return .init(turn:b.turn,running:true)
         default: return nil
@@ -351,8 +357,13 @@ final class MacTab5Codex {
             }
             pinTitles = [:]
             var projectIdentities: [String: MacCodexProjectIdentity.Value] = [:]
+            var waiting = Set<String>()
             var catalog: [[String: Any]] = threads.compactMap { root -> [String: Any]? in
                 guard let id = Self.id(root["id"]), let cwd = root["cwd"] as? String else { return nil }
+                // Even a read-only catalog can veto a native action. It cannot grant one.
+                if let status = root["status"] as? [String:Any], Self.taskState(status) == "waiting" {
+                    waiting.insert(id)
+                }
                 let identity: MacCodexProjectIdentity.Value?
                 if provider == "Claude" { identity = nil }
                 else {
@@ -425,6 +436,7 @@ final class MacTab5Codex {
             }
             stateLock.lock()
             catalogUpdated = clock()
+            waitingTasks = waiting
             self.catalog = catalog
             nativeControls = nativeControls.filter { seenTasks.contains($0.key) }
             nativeControls.merge(observedControls) { current, next in current.observedAt > next.observedAt ? current : next }
@@ -874,7 +886,8 @@ final class MacTab5Codex {
                     let other = $0 as? [String:Any]
                     return other?["binding"] as? String == binding && other?["status"] as? Int == 504
                 }) else { return .error(409,"pending_delivery_requires_receipt") }
-                switch storedSend.preflight(task,text:text) {
+                guard storedTaskAllowed(task) else { return .error(409,"task_waiting_for_input") }
+                switch storedSend.preflight(task,text:text,reopenedEditor:{ self.currentEditor?.observedSendEditor(task) }) {
                 case .busy(let active):
                     guard nativeAppend else { return .error(409, "task_busy_or_state_unknown") }
                     guard active.turn == expected else { return .error(409, "turn_changed") }
@@ -929,9 +942,9 @@ final class MacTab5Codex {
                     guard let storedSend, let currentEditor, let desktop else {
                         throw MacCodexDesktopError.rejected("desktop_owner_unavailable")
                     }
-                    try currentEditor.sendCurrent(task:task,text:text,append:stored.appendAfter != nil) {
-                        self.nativeAuthorized() && self.contains(task) && desktop.emptyQueues(task,text:text)
-                            && storedSend.current(stored,text:text)
+                    try currentEditor.sendCurrent(task:task,text:text,append:stored.appendAfter != nil,expectedEditor:stored.reopenedEditor) {
+                        self.nativeAuthorized() && self.storedTaskAllowed(task) && desktop.emptyQueues(task,text:text)
+                            && storedSend.current(stored,text:text,reopenedEditor:{ self.currentEditor?.observedSendEditor(task) })
                     }
                     pendingStored = pendingStored.filter { clock() - $0.value.1 <= 60 }
                     if pendingStored.count < 64 { pendingStored[id] = (stored,clock()) }
