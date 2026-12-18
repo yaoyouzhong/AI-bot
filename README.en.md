@@ -116,6 +116,8 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 
 **Dialogue workspace:** choose a Codex/Claude project and conversation, manage drafts/photos, and enter the exact current or unread conversation from Overview. Supported native Claude sessions can be located and controlled; sending is guarded when the target cannot be confirmed. Tool requests require computer approval. [Conversation bells and unread badge with demo data](docs/assets/screens/tab5-dialogue-claude-0324.png)
 
+You can preview the latest reply while typing. Tap Expand to read the full reply. Scrolling up keeps your place. Tap Chat again to return to the conversation with your draft and pending input intact.
+
 Choose 你好 on the Chinese keypad, switch to the English keyboard, type `hel`, and tap `hello`. Switching keyboards keeps your draft. Selecting a suggestion never sends it. [Watch the 8.65-second offscreen demo](docs/assets/screens/tab5-keyboard-0332-demo.gif)
 
 <table><tr>
@@ -153,13 +155,13 @@ Configure up to four app/folder launchers in Windows Device Center → TAB5 → 
 
 <!-- latest-product:start -->
 
-**v1.0.59** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.59)
+**v1.0.60** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.60)
 
-Current public versions: Windows 0.6.50 · Mac 0.6.49 · TAB5 0.2.332-ui · ESP8266 0.5.12
+Current public versions: Windows 0.6.51 · Mac 0.6.49 · TAB5 0.2.333-ui · ESP8266 0.5.12
 
-- **Windows bridge 0.6.50 · Fixes:** Fixed the standalone flashing window staying on “Connection pending” after the small display reconnected following a firmware update.
-- **TAB5 firmware 332 · Added:** Switch between a nine-key Chinese Pinyin layout and a full English keyboard using the language key at the bottom of the chat keyboard. English suggestions work offline; tap a suggestion to complete the word.
-- **TAB5 firmware 332 · Improvements:** The microphone stays beside the draft while you type. Holding Space opens the same voice input.
+- **Windows bridge 0.6.51 · Fixes:** Fixed an issue where sending a message from TAB5 to an existing conversation after restarting Codex could incorrectly report that the task was busy.
+- **TAB5 firmware 333 · Improvements:** Preview the latest reply while typing. Expand a long reply to read it in full. Scrolling up keeps your place. Return to the bottom to follow incoming text.
+- **TAB5 firmware 333 · Fixes:** In automatic mode, if a later block of a firmware download encounters a recoverable error, the device can resume from that block over an available USB connection.
 
 <!-- latest-product:end -->
 
@@ -192,11 +194,11 @@ With bridge 0.6.35 or later, TAB5 can show the PM2.5 category when the weather p
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.50 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-bridge-v0.6.50-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.51 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-bridge-v0.6.51-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
 | Mac bridge · macOS 13+ / Apple Silicon | 0.6.49 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.12 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.332-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-tab5-0.2.332-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.332-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/AI-bot-tab5-0.2.332-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.59/SHA256SUMS.txt) |
+| TAB5 · first install from factory system | 0.2.333-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-tab5-0.2.333-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.333-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-tab5-0.2.333-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
@@ -229,7 +231,7 @@ On Windows or Mac, open Device Center → Bridge Settings → Software/Firmware 
 
 **Source:** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.59) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.60) · [Changelog](CHANGELOG.md) · [Mac update verification scope](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 source and builds](tab5/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)
