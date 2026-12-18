@@ -31,12 +31,13 @@ internal static class Tab5CodexStoredSend
             Status is "completed" or "failed" or "interrupted"&&End>=Started&&End<=now;
     }
 
-    private static string? Owner(string task){
+    private static string? Owner(string task,bool requireWriter=true){
         long launch=Tab5CodexCatalog.DesktopLaunchTime();
         if(launch<=0||WindowsSessionLock.Read()!=false||!Tab5DesktopActivation.IsInteractive())return null;
         var home=Tab5CodexCatalog.HomePath;
         var dir=Path.Combine(home,"thread-writer-locks");
-        if(!Guid.TryParseExact(task,"D",out var id)||!CodexLifecycleTracker.HasActiveWriter(dir,Path.Combine(dir,id.ToString("D")+".lock")))return null;
+        if(!Guid.TryParseExact(task,"D",out var id)||id==Guid.Empty)return null;
+        if(requireWriter&&!CodexLifecycleTracker.HasActiveWriter(dir,Path.Combine(dir,id.ToString("D")+".lock")))return null;
         return launch.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
     internal static bool Waiting(string task)=>SessionActivityReader.TaskActivities.Any(a=>a.Id==task&&
@@ -52,9 +53,9 @@ internal static class Tab5CodexStoredSend
         root.Turn==before.Turn&&root.Started==before.Started&&before.Known.Contains(Receipt.Digest(root.Message));
 
     internal static bool IsCurrent(Root? root,Receipt before,long launch,long now)=>root is not null&&SameRoot(root,before)&&
-        (before.AppendAfter is {} marker?root.Active(launch,now)&&root.Latest?.Marker==marker:root.Idle(launch,now));
+        (before.AppendAfter is {} marker?root.Active(launch,now)&&root.Latest?.Marker==marker:CanUseNativeSend(root,launch,now));
 
-    private static bool SameOwner(Receipt before)=>Tab5CodexReadState.ReadIdentity()?.Scope==before.Scope&&Owner(before.TaskId)==before.Owner;
+    private static bool SameOwner(Receipt before)=>Tab5CodexReadState.ReadIdentity()?.Scope==before.Scope&&Owner(before.TaskId,before.AppendAfter is not null)==before.Owner;
     internal static bool Current(Receipt baseline){
         if(!SameOwner(baseline)||!long.TryParse(baseline.Owner,out var launch)||!PipeAbsent()||Waiting(baseline.TaskId))return false;
         var root=Tab5CodexCatalog.ReadSendRoot(baseline.TaskId,append:baseline.AppendAfter is not null);
@@ -65,21 +66,33 @@ internal static class Tab5CodexStoredSend
         operation=="send"&&expected.Length==0&&root.Idle(launch,now)||
         operation=="steer"&&root.Turn==expected&&root.Active(launch,now);
 
+    // Stored history is a receipt cursor, not a live composer state. For
+    // ordinary Send the bound native button decides the action type at Invoke.
+    internal static bool CanUseNativeSend(Root root,long launch,long now)=>
+        launch>0&&root.Started<=now&&!(root.Started>=launch&&root.Status=="inProgress"&&root.End is null);
+
+    internal static bool CanUseStoredRequest(Root root,long launch,long now,string operation,string expected)=>
+        operation=="send"&&expected.Length==0&&CanUseNativeSend(root,launch,now)||
+        operation=="steer"&&CanStart(root,launch,now,operation,expected);
+
     internal static async Task<string> SendAsync(string task,string text,string operation,string expected,Action dispatch,Action<Receipt> capture,
         CancellationToken token,Func<bool>? authorized){
         if(authorized?.Invoke()!=true)throw new Rejected("unauthorized");
         bool append=operation=="steer";
-        string? owner=Owner(task),scope=Tab5CodexReadState.ReadIdentity()?.Scope;
+        string? owner=Owner(task,append),scope=Tab5CodexReadState.ReadIdentity()?.Scope;
         var root=Tab5CodexCatalog.ReadSendRoot(task,append:append);
         if(owner is null||scope is null||root is null||!long.TryParse(owner,out var launch)||
-            !CanStart(root,launch,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),operation,expected))
-            throw new Rejected(append?"turn_changed":"task_busy_or_state_unknown");
+            !CanUseStoredRequest(root,launch,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),operation,expected)) {
+            if(!append&&owner is not null&&long.TryParse(owner,out long ownerLaunch)&&root?.Active(ownerLaunch,DateTimeOffset.UtcNow.ToUnixTimeSeconds())==true)
+                throw new Rejected("turn_changed");
+            throw new Rejected(append?"turn_changed":"delivery_baseline_unavailable");
+        }
         if(Waiting(task))throw new Rejected("task_waiting_for_input");
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(4500);
         var local=Receipt.ReadLocal(task,text);
         var server=await Receipt.ReadServerAsync(task,text,limit.Token);
         if(local is null||server is null)throw new Rejected("delivery_baseline_unavailable");
-        if(local.Known.Count!=0||server.Known.Count!=0)throw new Rejected("task_busy_or_state_unknown");
+        if(local.Known.Count!=0||server.Known.Count!=0)throw new Rejected("desktop_queue_not_empty");
         var baseline=new Receipt(task,owner,scope,Receipt.Digest(text),root.Turn,root.Started,
             [Receipt.Digest(root.Message)],[],local,server){StoredOrdinal=root.Ordinal,AppendAfter=root.Latest?.Marker};
         if(!Current(baseline))throw new Rejected("turn_changed");

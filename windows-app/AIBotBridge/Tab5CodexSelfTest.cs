@@ -37,7 +37,21 @@ internal static class Tab5CodexSelfTest
         Check(Tab5CodexStoredSend.Match(row,text,before with{Local=null}) is null);
         Check(Tab5CodexStoredSend.Match(row,text,before with{Server=null}) is null);
         Check(Tab5CodexStoredSend.Match(row,text,before with{Known=[],Local=new([Tab5CodexDeliveryReceipt.Digest(next)],[])}) is null);
-        Console.WriteLine("STORED_SEND_OK 20 checks");
+        var prelaunch=row with {Ordinal=7,Turn=turn,Started=10,End=12,Message=message,Body=""};
+        Check(!prelaunch.Idle(20,21)&&Stored.CanUseStoredRequest(prelaunch,20,21,"send",""));
+        Check(Stored.IsCurrent(prelaunch,before,20,21));
+        Check(Stored.IsCurrent(prelaunch with {Status="unknown",End=null},before,20,21));
+        Check(!Stored.IsCurrent(prelaunch with {Ordinal=8},before,20,21));
+        Check(!Stored.IsCurrent(prelaunch with {Started=22},before,20,21));
+        Check(!Stored.CanUseStoredRequest(prelaunch with {Started=20,End=null,Status="inProgress"},20,21,"send",""));
+        Check(!Stored.CanUseStoredRequest(prelaunch,20,21,"steer",turn));
+        Check(!Stored.CanUseStoredRequest(prelaunch,20,21,"send",turn));
+        Check(Stored.ActionAllowed(before,"Send")&&!Stored.ActionAllowed(before,"Queue"));
+        Check(Confirm(row));
+        string State(string? active,string? action)=>JsonSerializer.SerializeToElement(Tab5CodexTasks.StoredProjection(task,active,false,action)).GetProperty("runtime").GetString()!;
+        Check(State(null,null)=="unknown"&&State(null,"append")=="unknown");
+        Check(State(null,"send")=="idle"&&State(turn,"send")=="unknown"&&State(turn,"append")=="active");
+        Console.WriteLine("STORED_SEND_OK 32 checks");
     }
     private static async Task VerifyStoredAppendAsync() {
         int checks=0;

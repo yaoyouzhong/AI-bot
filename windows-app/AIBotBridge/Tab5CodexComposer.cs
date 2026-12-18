@@ -87,6 +87,12 @@ internal static partial class Tab5CodexComposer
             if(button is null||!button.Current.IsEnabled||!button.TryGetCurrentPattern(InvokePattern.Pattern,out var action))
                 return Finish(new(false,false,"native_submit_unavailable"));
             nint window=GetForegroundWindow();int[] actionId=button.GetRuntimeId();string actionName=button.Current.Name;
+            if(preparedBaseline?.StoredOrdinal is not null) {
+                // This is the native, currently bound composer's actual action,
+                // not a state guessed from the last historical turn.
+                var nativeAction=Tab5CodexStoredSend.SendButton(actionName)?"send":"append";
+                Tab5LocalDiagnostics.Write("CODEX_SEND stage=native_composer_state action="+nativeAction);
+            }
             if(!Tab5CodexStoredSend.ActionAllowed(preparedBaseline,actionName))
                 return Finish(new(false,false,"turn_changed"));
             var baseline=target.Question?null:preparedBaseline??await Tab5CodexDeliveryReceipt.ReadAsync(task,expected.Text,token);
@@ -170,6 +176,21 @@ internal static partial class Tab5CodexComposer
     }
     [DllImport("user32.dll")]private static extern short GetAsyncKeyState(int key);
     internal static bool HasClass(string classes,string name)=>classes.Split(' ',StringSplitOptions.RemoveEmptyEntries).Contains(name,StringComparer.Ordinal);
+    // Read-only live evidence; do not open or focus a window just to poll it.
+    internal static string? ObserveNativeSendAction(string task) {
+        try {
+            var scope=Tab5CodexReadState.ReadIdentity()?.Scope;
+            nint window=GetForegroundWindow();
+            if(scope is null||!ForegroundObserver.CodexVisible()||UniqueTitle(task) is not {} title||
+               FindTarget(title) is not {Question:false} target||FindAction(target) is not {} action)return null;
+            string name=action.Current.Name;
+            if(GetForegroundWindow()!=window||!WindowMatches(window,title)||
+               Tab5CodexReadState.ReadIdentity()?.Scope!=scope)return null;
+            return Tab5CodexStoredSend.SendButton(name)?"send":
+                name is "Steer" or "Queue" or "引导" or "排队"?"append":null;
+        }catch(Exception ex) when(IsUnavailable(ex)){return null;}
+    }
+
     internal static string? UniqueTitle(string task)=>UniqueTitle(task,Tab5CodexCatalog.ConfirmationCatalog());
     internal static string? UniqueTitle(string task,IReadOnlyList<Tab5CodexTask> catalog) {
         string? title=catalog.FirstOrDefault(t=>t.Id==task)?.IdentityTitle;
