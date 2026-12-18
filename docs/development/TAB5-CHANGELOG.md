@@ -6,7 +6,7 @@ TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5`
 
 ### Improvements
 - Preview new replies while typing and open longer replies in a paged reader. Scrolling up keeps your place. Return to the bottom to follow incoming text.
-- Hold Backspace to delete repeatedly. The nine-key Pinyin keyboard shows pending input when suggestions are unavailable and indicates when the input limit is reached.
+- Hold Backspace to delete repeatedly. Slide up until “Release to clear” appears and release to clear the input. The nine-key Pinyin keyboard shows pending input when suggestions are unavailable and indicates when the input limit is reached.
 - Tap Chat again while editing to return to the current conversation without losing the draft or composition.
 
 ### Fixes

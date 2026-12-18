@@ -1,0 +1,76 @@
+{
+  "productTag": "v1.0.60",
+  "windows": {
+    "version": "0.6.51",
+    "internalRevision": "R1",
+    "sourceCommit": "d3606c4f9a88c49f92ba45cf9f6a25f3b3bbe05f",
+    "candidateId": "9f87ad5ae8d21b3f51ff73d49c1b652a9c243a51c50d6f9573e85511c4f30345",
+    "package": {
+      "name": "AI-bot-bridge-v0.6.51-windows-x64-setup.exe",
+      "size": 33384356,
+      "sha256": "cbf4c5b953c5f4dd0f7d3a37c0c74902024e6d77884ffe261f2497a6c5151c4a"
+    },
+    "authenticode": "NotSigned",
+    "nativeVerification": {
+      "environment": "Offline Windows Sandbox",
+      "upgradeFrom": "0.6.50 R4",
+      "upgradeTo": "0.6.51+d3606c4f9a88c49f92ba45cf9f6a25f3b3bbe05f",
+      "installerExitCode": 0,
+      "trayStarted": true,
+      "payloadFiles": 113,
+      "syntheticSettingsRetained": true,
+      "logonTaskRunLevel": 0,
+      "regression": "Public self-test, bundled flash tool, offline Codex send/steer and history regression tests. No live conversation submission."
+    }
+  },
+  "tab5": {
+    "version": "0.2.333-ui",
+    "internalRevision": "R15",
+    "candidateId": "ad124d4becb5f1d307f772ecfdd0528feb4f3d59a8f10e4dcabf450f8933304c",
+    "sourceCommit": "e39d4df72d5c4ed4bb251fbc71b51c9fa028a88f",
+    "assets": [
+      {
+        "name": "AI-bot-tab5-0.2.333-ui-first-install.zip",
+        "size": 5729721,
+        "sha256": "f453d272bb877cfbfd65fc62443aab85a7749a4012b902a5fc92624d39e24630"
+      },
+      {
+        "name": "AI-bot-tab5-0.2.333-ui-upgrade.zip",
+        "size": 5701388,
+        "sha256": "8f4ed5f6e0e6f62529643c1feae49cb3975bdaee68c0732f39490fb0c9de9955"
+      }
+    ],
+    "applicationSha256": "cf5c968026266e69d12921189cde2d6d5b3a3deb96354e470f5964310658005f",
+    "elfSha256": "2a531efdcd27d60729876d7d0efc929ed7906f4708313aff9b8e953285ddb566",
+    "sourceInventorySha256": "a1bdbe9cf7c02a08f62ebcaa34910a88dd05e4a69325a8a7485925afc2767bca",
+    "nativeVerification": {
+      "device": "TAB5 ESP32-P4",
+      "otaPartition": "ota_0",
+      "authenticatedUsb": true,
+      "otaIdentityVerified": true,
+      "scope": "Upgrade tested. First-install package verified by loader with the same app, no factory flash. Chat UI and OTA fallback tested off-device. C6 unchanged."
+    }
+  },
+  "inherited": {
+    "macos": {
+      "version": "0.6.49",
+      "tag": "v1.0.58",
+      "file": "AI-bot-bridge-v0.6.49-macos-arm64.zip",
+      "size": 20912296,
+      "sha256": "6fe41acfa80ac3b1ae39d924bbe3bce23d4c9561ec5b12cddc94ed2b790e9a60",
+      "releaseFreeze": "f2505ac6e3115291eb50fd6313c59ef4eee1bb58",
+      "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-macos-arm64.zip",
+      "upload": false
+    },
+    "esp8266": {
+      "version": "0.5.12",
+      "tag": "v1.0.58",
+      "file": "AI-bot-esp8266-0.5.12-flash.zip",
+      "size": 402851,
+      "sha256": "dfb1a24deb15d13d3ce66ebe0a637c8a95c6ca6de07f3a90348e0eb751e565e4",
+      "releaseFreeze": "f2505ac6e3115291eb50fd6313c59ef4eee1bb58",
+      "url": "https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip",
+      "upload": false
+    }
+  }
+}
