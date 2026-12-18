@@ -2,6 +2,16 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.333-ui - 2026-12-18
+
+### Improvements
+- Preview new replies while typing and open longer replies in a paged reader. Scrolling up keeps your place. Return to the bottom to follow incoming text.
+- Hold Backspace to delete repeatedly. The nine-key Pinyin keyboard shows pending input when suggestions are unavailable and indicates when the input limit is reached.
+- Tap Chat again while editing to return to the current conversation without losing the draft or composition.
+
+### Fixes
+- In automatic mode, an interrupted chunked firmware download can continue from the unfinished block over an available USB connection after a recoverable error.
+
 ## 0.2.332-ui - 2026-12-16
 
 ### Added
