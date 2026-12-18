@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.50",
-      "tag": "v1.0.59",
-      "file": "AI-bot-bridge-v0.6.50-windows-x64-setup.exe",
-      "size": 33389805,
-      "sha256": "3cb5951a5b5a12e1555e6d5d33f1a7194e8e64809e9760490546286ef9583196"
+      "version": "0.6.51",
+      "tag": "v1.0.60",
+      "file": "AI-bot-bridge-v0.6.51-windows-x64-setup.exe",
+      "size": 33384356,
+      "sha256": "cbf4c5b953c5f4dd0f7d3a37c0c74902024e6d77884ffe261f2497a6c5151c4a"
     },
     "macos": {
       "version": "0.6.49",
@@ -23,18 +23,18 @@
       "sha256": "dfb1a24deb15d13d3ce66ebe0a637c8a95c6ca6de07f3a90348e0eb751e565e4"
     },
     "tab5-first": {
-      "version": "0.2.332-ui",
-      "tag": "v1.0.59",
-      "file": "AI-bot-tab5-0.2.332-ui-first-install.zip",
-      "size": 5720068,
-      "sha256": "43b2dd79a26fdc5d298f9a963a78528e0184dab742223fa3da13f489979c41eb"
+      "version": "0.2.333-ui",
+      "tag": "v1.0.60",
+      "file": "AI-bot-tab5-0.2.333-ui-first-install.zip",
+      "size": 5729721,
+      "sha256": "f453d272bb877cfbfd65fc62443aab85a7749a4012b902a5fc92624d39e24630"
     },
     "tab5-upgrade": {
-      "version": "0.2.332-ui",
-      "tag": "v1.0.59",
-      "file": "AI-bot-tab5-0.2.332-ui-upgrade.zip",
-      "size": 5691143,
-      "sha256": "0e5ac04625ffdf40c905983f84d9bc6da595e4dbc141c0aef4db171dd48fe584"
+      "version": "0.2.333-ui",
+      "tag": "v1.0.60",
+      "file": "AI-bot-tab5-0.2.333-ui-upgrade.zip",
+      "size": 5701388,
+      "sha256": "8f4ed5f6e0e6f62529643c1feae49cb3975bdaee68c0732f39490fb0c9de9955"
     },
     "calligraphy": {
       "version": "2026.12.07.2",

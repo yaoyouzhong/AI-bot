@@ -6,18 +6,18 @@ Windows / Mac 协作、候选构建物与发布职责见[统一开发发布流�
 
 Product releases use an independent `1.0.x` version line. The 44 historical product releases, including prereleases, have display titles from `AI-bot v1.0.0` through `AI-bot v1.0.43` in publication order. Their original tags, assets and download URLs are retained. New product tags start at `v1.0.44` and increment the patch number.
 
-[v1.0.58](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.58) 发布 Windows 和 Mac 桥接 **0.6.49**、TAB5 **0.2.331-ui** 和 ESP8266 **0.5.12**。独立精选图库沿用 **2026.3**。[统一下载](../DOWNLOADS.md)
+[v1.0.60](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.60) 更新 Windows 桥接至 **0.6.51**，TAB5 至 **0.2.333-ui**。Mac 桥接 **0.6.49** 和 ESP8266 **0.5.12** 沿用 v1.0.58 的原包，独立精选图库沿用 **2026.3**。[统一下载](../DOWNLOADS.md)
 
-[v1.0.58](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.58) includes Windows and Mac bridges 0.6.49, TAB5 0.2.331-ui and ESP8266 0.5.12. The optional curated artwork collections remain at 2026.3. [Downloads](../DOWNLOADS.en.md)
+[v1.0.60](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.60) updates the Windows bridge to 0.6.51 and TAB5 to 0.2.333-ui. The Mac bridge (0.6.49) and ESP8266 (0.5.12) retain their v1.0.58 packages. The optional curated artwork collections remain at 2026.3. [Downloads](../DOWNLOADS.en.md)
 
 ## 版本来源
 
 | 组件 | 当前版本 | 版本文件 | 本次产品标签 |
 | --- | --- | --- | --- |
-| Windows 桥接 | 0.6.49 | 根目录 `VERSION` | `v1.0.58` |
+| Windows 桥接 | 0.6.51 | 根目录 `VERSION` | `v1.0.60` |
 | Mac 桥接 | 0.6.49 | 根目录 `VERSION` | `v1.0.58` |
 | ESP8266 固件 | 0.5.12 | `esp8266/VERSION` | `v1.0.58` |
-| TAB5 固件 | 0.2.331-ui | `versions/TAB5` | `v1.0.58` |
+| TAB5 固件 | 0.2.333-ui | `versions/TAB5` | `v1.0.60` |
 
 表中登记各平台实际已发布版本；后续版本仍分别编号。`release-manifest.json` 登记每个组件的版本文件、标签前缀与中英文更新日志。桥接源码元数据共用版本线，正式下载按平台实际存在的附件分别取版本。
 
