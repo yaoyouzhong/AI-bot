@@ -26,6 +26,7 @@ struct MacTab5DesktopBackend {
     // An opaque process-local editor identity is separate from the target kind.
     var identity: ((String) -> String?)? = nil
     var writeBoundTarget: ((String, String, String, String, String) -> String?)? = nil
+    var observeSend: ((String) -> String?)? = nil
     var sendBound: ((String, String, String, Bool, () -> Bool) -> MacTab5DesktopSubmission)? = nil
     var submitBound: ((String, String, String, String) -> MacTab5DesktopSubmission)? = nil
 }
@@ -155,11 +156,12 @@ final class MacTab5Desktop {
     init(codex: MacTab5Codex, enabled: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: enabledKey) }, backend: MacTab5DesktopBackend = MacTab5DesktopAX.backend, diagnostics: MacTab5LocalDiagnostics? = nil) { self.codex = codex; self.enabled = enabled; self.backend = backend; localDiagnostics = diagnostics }
     // Only the verified main editor is eligible. Never use a generic Enter
     // event or switch between idle send and active append.
-    func sendCurrent(task: String, text: String, append: Bool = false, current: () -> Bool) throws {
+    func sendCurrent(task: String, text: String, append: Bool = false, expectedEditor: String? = nil, current: () -> Bool) throws {
         guard enabled(), backend.preflight() == nil, let send = backend.sendBound,
               let write = backend.writeBoundTarget, lock.try() else { throw MacCodexDesktopError.rejected("composer_changed") }
         defer { lock.unlock() }
         guard current(), backend.navigation?(task) == true, let editor = backend.identity?(task),
+              expectedEditor == nil || expectedEditor == editor,
               backend.target?(task) == "main", backend.focusComposer?(task) == true,
               backend.identity?(task) == editor, let previous = backend.read(task) else {
             throw MacCodexDesktopError.rejected("desktop_foreground_unconfirmed")
@@ -182,6 +184,10 @@ final class MacTab5Desktop {
             throw MacCodexDesktopError.rejected("composer_changed")
         }
         // Both AX success and AX timeout require independent acceptance evidence.
+    }
+    func observedSendEditor(_ task: String) -> String? {
+        guard canCheckCurrent else { return nil }
+        return backend.observeSend?(task)
     }
     var canCheckCurrent: Bool { enabled() && backend.preflight() == nil && backend.sendBound != nil }
 
@@ -481,6 +487,15 @@ enum MacTab5DesktopAX {
     private static func evidence() -> String { diagnosticLock.lock(); defer { diagnosticLock.unlock() }; return lastEvidence }
     static var backend: MacTab5DesktopBackend { .init(open: { task in MacTab5ComputerPlatform.main { guard let url = URL(string: "codex://threads/" + task) else { return false }; return NSWorkspace.shared.open(url) } }, read: read, write: { write($0, $1, $2, target: "main") }, diagnostic: diagnostic, preflight: { AXIsProcessTrusted() ? nil : .permission }, navigation: navigation, evidence: evidence, openOnly: openOnly, focusComposer: focusComposer, target: target, writeTarget: { write($0, $2, $3, target: $1) }, submitQuestion: { submitQuestion($0, $1, $2) }, submitComposer: { submitComposer($0, $1) }, attachmentFree: attachmentFree, appendEvidence: appendEvidence, navigationMetadata: navigationMetadata,
         identity: editorIdentity, writeBoundTarget: { write($0, $3, $4, target: $1, identity: $2) },
+        observeSend: { task in
+            // An empty composer may disable Send until staging. A press still
+            // requires the enabled, identical action in submitComposer.
+            guard let editor = targetEditor(task), targetKey(editor) == "main",
+                  let body = composerBody(editor),
+                  let button = composerSubmitButton(body, editor:editor, observing:true),
+                  sendLabel(buttonLabel(button)) else { return nil }
+            return bindingToken(task, editor:editor)
+        },
         sendBound: { task, identity, text, append, current in
             submitComposer(task, text, identity: identity, boundAppend:append, current:current)
         },
@@ -1016,6 +1031,9 @@ enum MacTab5DesktopAX {
     private static func editorIdentity(_ task: String) -> String? {
         // Capture the preferred question/main editor even before it has focus.
         guard let editor = targetEditor(task) else { return nil }
+        return bindingToken(task, editor:editor)
+    }
+    private static func bindingToken(_ task: String, editor: AXUIElement) -> String {
         bindingLock.lock(); defer { bindingLock.unlock() }
         if let existing = editorBindings.first(where: { $0.1.task == task && CFEqual($0.1.editor, editor) }) { return existing.0 }
         let key = UUID().uuidString.lowercased()
@@ -1068,7 +1086,7 @@ enum MacTab5DesktopAX {
     }
     // Only search the already verified editor's own Body, never its wider Root
     // or page. Another composer body or request card inside it is incompatible.
-    private static func composerSubmitButton(_ body: AXUIElement, editor: AXUIElement) -> AXUIElement? {
+    private static func composerSubmitButton(_ body: AXUIElement, editor: AXUIElement, observing: Bool = false) -> AXUIElement? {
         uniqueSubmitButton(in: body, role: { value($0, "AXRole") as? String ?? "" },
             children: { value($0, "AXChildren") as? [AXUIElement] ?? [] },
             prohibited: {
@@ -1076,7 +1094,7 @@ enum MacTab5DesktopAX {
                 return classes.contains("@container/request-card") || (!CFEqual($0, body) &&
                     hasComposerClass(classes, role: "Body"))
             }, isEditor: { CFEqual($0, editor) }, label: buttonLabel,
-            enabled: { value($0, "AXEnabled") as? Bool == true }, failure: note)
+            enabled: { observing || value($0, "AXEnabled") as? Bool == true }, failure: note)
     }
     static func uniqueSubmitButton<Node>(in root: Node, role: (Node) -> String, children: (Node) -> [Node],
                                          prohibited: (Node) -> Bool, isEditor: (Node) -> Bool,

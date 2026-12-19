@@ -8,8 +8,8 @@ struct MacCodexStoredSend {
     struct Root {
         let turn: String, ordinal: Int64, start: Int64, status: String, end: Int64?, message: String
         let body: String
-        func idle(launch: Int64, now: Int64) -> Bool {
-            guard launch > 0, start >= launch, let end, end >= start, end <= now else { return false }
+        func ended(now: Int64) -> Bool {
+            guard start > 0, let end, end >= start, end <= now else { return false }
             return ["completed", "failed", "interrupted"].contains(status)
         }
     }
@@ -21,15 +21,16 @@ struct MacCodexStoredSend {
         let previous: String, digest: String
         struct Marker: Equatable { let ordinal: Int64, digest: String }
         var appendAfter: Marker? = nil
+        var reopenedEditor: String? = nil
     }
     var owner: (String) -> Owner? = { task in
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier:"com.openai.codex").filter { !$0.isTerminated }
         guard apps.count == 1, let app = apps.first, let launch = app.launchDate,
               MacScreenLockObservation.shared.localInteraction == .available,
-              MacCodexLocalMetadata.hasWriter(task:task, home:MacCodexLocalMetadata.home),
               let scope = MacCodexReadState.local()?.scope else { return nil }
         return Owner(launch:Int64(launch.timeIntervalSince1970), pid:app.processIdentifier, scope:scope)
     }
+    var hasWriter: (String) -> Bool = { MacCodexLocalMetadata.hasWriter(task:$0, home:MacCodexLocalMetadata.home) }
     var read: (String, Int64?) -> Root? = { root($0, after:$1, home:MacCodexLocalMetadata.home) }
     var now: () -> Int64 = { Int64(Date().timeIntervalSince1970) }
 
@@ -40,10 +41,13 @@ struct MacCodexStoredSend {
               info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid() else { return nil }
         // No pre-existing text is selected, including during the last recheck.
         let body = after.map { "CASE WHEN t.rollout_ordinal > \($0) THEN i.item_json END" } ?? "NULL"
+        // A later matching retry must never stand in for the first successor.
+        let order = after.map { "AND rollout_ordinal > \($0) ORDER BY rollout_ordinal ASC" }
+            ?? "ORDER BY rollout_ordinal DESC"
         let rows = MacCodexLocalMetadata.rows(db, """
             SELECT t.turn_id,t.rollout_ordinal,t.started_at,t.status,t.completed_at,t.first_user_item_id,\(body)
             FROM (SELECT * FROM thread_turns WHERE thread_id=?1 AND root_turn_id=turn_id
-                  ORDER BY rollout_ordinal DESC LIMIT 1) t
+                  \(order) LIMIT 1) t
             JOIN thread_items i ON i.thread_id=t.thread_id AND i.turn_id=t.turn_id
               AND i.item_id=t.first_user_item_id AND i.item_type='userMessage'
             """, binding:task)
@@ -76,14 +80,22 @@ struct MacCodexStoredSend {
         case ready(Baseline), busy(Baseline), unavailable
     }
 
-    func preflight(_ task: String, text: String) -> Preflight {
+    func preflight(_ task: String, text: String, reopenedEditor: () -> String? = { nil }) -> Preflight {
         guard let identity = owner(task), let root = read(task,nil) else { return .unavailable }
         let timestamp = now()
-        let value = Baseline(owner:identity, task:task, turn:root.turn, ordinal:root.ordinal, start:root.start,
+        var value = Baseline(owner:identity, task:task, turn:root.turn, ordinal:root.ordinal, start:root.start,
                              previous:Self.digest(root.message), digest:Self.digest(MacCodexSubmissionReceipt.paragraphText(text)))
-        if root.status == "inProgress", root.end == nil, identity.launch > 0,
-           root.start >= identity.launch, root.start <= timestamp { return .busy(value) }
-        return root.idle(launch:identity.launch, now:timestamp) ? .ready(value) : .unavailable
+        guard identity.launch > 0, identity.launch <= timestamp else { return .unavailable }
+        // A prior process cannot still own this turn. Only an explicitly
+        // finished root and a live, bound Send action can reopen it.
+        if root.start < identity.launch {
+            guard root.ended(now:identity.launch), let editor = reopenedEditor() else { return .unavailable }
+            value.reopenedEditor = editor
+            return .ready(value)
+        }
+        guard hasWriter(task), root.start <= timestamp else { return .unavailable }
+        if root.status == "inProgress", root.end == nil { return .busy(value) }
+        return root.ended(now:timestamp) ? .ready(value) : .unavailable
     }
 
     func appendBaseline(_ value: Baseline) -> Baseline? {
@@ -97,19 +109,19 @@ struct MacCodexStoredSend {
         guard case .ready(let value) = preflight(task, text:text) else { return nil }
         return value
     }
-    func current(_ before: Baseline, text: String) -> Bool {
+    func current(_ before: Baseline, text: String, reopenedEditor: () -> String? = { nil }) -> Bool {
         if before.appendAfter != nil {
             guard case .busy(let value) = preflight(before.task,text:text) else { return false }
             return appendBaseline(value) == before
         }
-        guard let value = baseline(before.task,text:text) else { return false }
+        guard case .ready(let value) = preflight(before.task,text:text,reopenedEditor:reopenedEditor) else { return false }
         return value == before
     }
     static func digest(_ text: String) -> String { MacTab5Protocol.sha256(Data(text.utf8)) }
 
     func accepted(_ before: Baseline, queued: () -> Bool = { false }) -> String? {
         if let after = before.appendAfter {
-            guard owner(before.task) == before.owner, let root = read(before.task,nil),
+            guard hasWriter(before.task), owner(before.task) == before.owner, let root = read(before.task,nil),
                   root.turn == before.turn, root.ordinal == before.ordinal, root.start == before.start,
                   Self.digest(root.message) == before.previous else { return nil }
             guard let next = userItem(before.task,before.turn,after.ordinal) else { return nil }
@@ -118,13 +130,15 @@ struct MacCodexStoredSend {
             } else {
                 guard next.ordinal == after.ordinal, Self.digest(next.id) == after.digest, queued() else { return nil }
             }
-            guard owner(before.task) == before.owner, let check = read(before.task,nil),
+            guard hasWriter(before.task), owner(before.task) == before.owner, let check = read(before.task,nil),
                   check.turn == before.turn, check.ordinal == before.ordinal, check.start == before.start else { return nil }
             return before.turn
         }
-        guard owner(before.task) == before.owner, let next = read(before.task,before.ordinal),
+        guard owner(before.task) == before.owner, before.reopenedEditor != nil || hasWriter(before.task),
+              let next = read(before.task,before.ordinal), next.start >= before.owner.launch,
               next.ordinal > before.ordinal, next.turn != before.turn, next.start >= before.start, next.start <= now() else { return nil }
-        return match(before, id:next.message, body:next.body) ? next.turn : nil
+        guard match(before, id:next.message, body:next.body), owner(before.task) == before.owner else { return nil }
+        return next.turn
     }
 
     private func match(_ before: Baseline, id: String, body raw: String) -> Bool {
