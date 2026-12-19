@@ -11,8 +11,8 @@
 
 [看全部功能](#能做什么) · [给 Agent 的项目速查](docs/for-agents.md) · [English](README.en.md)
 
-<p><img src="docs/assets/screens/tab5-overview-0333.gif" width="760" alt="TAB5 333-R15 总览演示，展示工作中的萌宠、Codex 和 Gemini 额度及 DeepSeek 余额"></p>
-<sub>TAB5 0.2.333-ui 原生离屏预览，使用演示数据。<a href="docs/assets/screens/tab5-overview-0333.png">静态首帧</a> · <a href="docs/SCREENSHOTS.md">预览来源</a></sub>
+<p><img src="docs/assets/screens/tab5-tour-0333.gif" width="760" alt="TAB5 四页轮播，依次展示总览中的工作桌宠、对话草稿、Codex 额度和应用九宫格"></p>
+<sub>TAB5 0.2.333-ui · 总览 → 对话 → 额度 → 应用。原生界面预览，使用演示数据。 <a href="docs/assets/screens/tab5-overview-0333.png">静态总览</a> · <a href="docs/SCREENSHOTS.md">预览来源</a></sub>
 
 ## 选择适合你的桌面屏幕
 

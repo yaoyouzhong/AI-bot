@@ -11,8 +11,8 @@ Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your c
 
 [Project reference for agents](docs/for-agents.md) · [简体中文](README.md)
 
-<p><img src="docs/assets/screens/tab5-overview-0333.gif" width="760" alt="TAB5 333-R15 demo with the working companion, Codex and Gemini quotas, and DeepSeek balance"></p>
-<sub>Native offscreen preview of TAB5 0.2.333-ui with sample data. <a href="docs/assets/screens/tab5-overview-0333.png">Static first frame</a> · <a href="docs/SCREENSHOTS.md">Preview source</a></sub>
+<p><img src="docs/assets/screens/tab5-tour-0333.gif" width="760" alt="TAB5 tour showing the task overview, an unsent chat draft, Codex quota and the nine apps"></p>
+<sub>TAB5 0.2.333-ui · Overview → Chats → Quota → Apps. Native preview with sample data. <a href="docs/assets/screens/tab5-overview-0333.png">Static overview</a> · <a href="docs/SCREENSHOTS.md">Preview source</a></sub>
 
 ## Choose your desktop display
 
@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/d5bd4094-cadd-400a-88b4-7f2d4414c2c8
 
 See [model account setup and verification](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts) for details on each Chinese AI service.
 
-**Gemini**　Sign in to the official Antigravity CLI, then select Gemini in the device’s data settings. On ESP8266, also select the Gemini page in display settings. Subscription allowances are separate from API project usage. After pairing TAB5 and enabling session activity, open Chat → Gemini over Wi-Fi to browse CLI conversations from authorized projects in read-only mode. Messages load on selection. Existing App and IDE conversations and sending are unsupported.
+**Gemini**　Sign in to the official Antigravity CLI, then select Gemini in the device’s data settings. On ESP8266, also select the Gemini page in display settings. Subscription allowances are separate from API project usage. After pairing TAB5 and enabling session activity, open Chats → Gemini over Wi-Fi to browse CLI conversations from authorized projects in read-only mode. Messages load on selection. Existing App and IDE conversations and sending are unsupported.
 
 Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a daily display on Tab5 and full-screen viewing on the computer.
 
@@ -118,7 +118,7 @@ Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a dai
 
 Hold Backspace to delete repeatedly. Slide up until “Release to clear” appears and release to clear the text and pending Pinyin. Attachments stay in the draft.
 
-You can preview the latest reply while typing. Tap Expand to read the full reply. Scrolling up keeps your place. Tap Chat again to return to the conversation with your draft and pending input intact.
+You can preview the latest reply while typing. Tap Expand to read the full reply. Scrolling up keeps your place. Tap Chats again to return to the conversation with your draft and pending input intact.
 
 Choose 你好 on the Chinese keypad, switch to the English keyboard, type `hel`, and tap `hello`. Switching keyboards keeps your draft. Selecting a suggestion never sends it. [Watch the 8.65-second offscreen demo](docs/assets/screens/tab5-keyboard-0333-demo.gif)
 

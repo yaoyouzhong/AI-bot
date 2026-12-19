@@ -1,5 +1,15 @@
 # 当前截图来源 / Screenshot provenance
 
+## 2026-12-20 · TAB5 四页轮播 / Four-tab tour
+
+中英文主页的[首图](assets/screens/tab5-tour-0333.gif)使用 [TAB5 333-R15](development/tab5-333-source/README.md) 的原生 LVGL 离屏画面。沿用[宣传片演示工程](../tools/product-video-20261219/)和演示数据，另在测试副本中渲染未发送的对话草稿与应用九宫格。总览保留四轮工作桌宠动画。按底栏顺序剪辑，四页依次停留 3.28、3.20、3.00 和 3.00 秒。页面切换由动图演示。下方设备对比表保留原总览动图。
+
+The [opening animation](assets/screens/tab5-tour-0333.gif) uses native TAB5 333-R15 offscreen renders with sample data from the video project. The chat draft was never sent. The GIF cycles through Overview, Chats, Quota and Apps in 12.48 seconds. The device comparison table retains the original overview animation.
+
+1280 × 720 · 27 帧 / frames · 263,872 bytes · [素材摘要 / SHA-256](../licenses/materials.json)
+
+界面、桌宠及品牌标志沿用原许可。 / The original interface, companion artwork and brand licenses apply.
+
 ## 2026-12-19 · TAB5 0.2.333-ui / Mac 0.6.52
 
 中英文主页与[宣传片](PRODUCT_VIDEO.md)共用 [333-R15](development/tab5-333-source/README.md) 原生 LVGL 离屏画面，使用虚构的项目、额度、报价、音乐和日程。图片由[同一演示工程](../tools/product-video-20261219/)导出。文件名含 `0333` 的图包括总览、双语键盘、Codex 和 Claude 会话提醒、额度、天气、行情、电脑状态、音乐、控制和日程。PNG 保留 1280 × 720 原生画面。总览动图为六帧、0.82 秒，键盘动图为七个输入状态、8.65 秒，点选「你好」和 `hello` 后只保留草稿。音乐示例封面使用[项目吉祥物](assets/pet/AI-bot-mascot.png)。

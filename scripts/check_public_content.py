@@ -46,6 +46,7 @@ REVIEWED_DOC_NAMES = frozenset({
     'tab5-popup-0333.png',
     'tab5-quota-0333.png',
     'tab5-system-0333.png',
+    'tab5-tour-0333.gif',
     'tab5-weather-0333.png',
     'esp8266-stock-058-preview.png',
     'frequent-tasks.png',
