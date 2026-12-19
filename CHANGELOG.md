@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.52 - 2026-12-19
+
+### macOS 0.6.52
+
+**Fixes**
+
+- Fixed an issue where TAB5 could show an idle conversation as busy after restarting Codex. Open the original conversation on your Mac and check that the composer shows Send before continuing from TAB5.
+- The bridge rechecks the conversation and composer before sending. While delivery is uncertain, it keeps the draft and checks for a receipt without sending again.
+
 ## 0.6.51 - 2026-12-18
 
 ### Windows 0.6.51
