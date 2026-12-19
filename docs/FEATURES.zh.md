@@ -1,6 +1,6 @@
 # 功能与界面图鉴
 
-本页对应 Windows／Mac **0.6.17**、TAB5 **0.2.313-ui**，ESP8266 保持 **0.5.8**。两类年度图库各 366 件，内容版次均为 **2026.1**。下载版本以[完整下载中心](../DOWNLOADS.md)为准；原生测试、实际包及设备验收分别登记于[本版说明](RELEASE-0.6.17.md)。[高清图库安装](GALLERY-HD.md) · [截图来源](SCREENSHOTS.md)
+[当前公开版本](COMPONENT-VERSIONS.md)和[下载中心](../DOWNLOADS.md)分别列出 Windows、Mac、TAB5 和 ESP8266 的版本。下方截图保留各自的原始版本，历史验收只适用于对应的版本和场景。[高清图库安装](GALLERY-HD.md) · [截图来源](SCREENSHOTS.md)
 
 AI-bot 把 AI 任务状态、账户额度和日常信息放到桌边。先看两类设备的整体用法，再看各自重点，完整页面可按场景展开。
 
@@ -27,11 +27,13 @@ Windows 与 Apple Silicon Mac 均支持两类设备，具体范围见[平台说�
 
 ### 整体界面与入口
 
-总览集中显示 AI 状态、常用任务、额度和日期天气；底部 **总览 / 对话 / 额度 / 应用**贯穿主要页面。上方状态卡可直达当前客户端的同一会话；进入“应用”可打开天气、电脑状态、行情、音乐、时钟或桌宠，右上角齿轮进入设置。下方总览图展示 0.2.324-ui，应用图保留原有来源。
+总览集中显示 AI 状态、常用任务、额度和日期天气；底部 **总览 / 对话 / 额度 / 应用**贯穿主要页面。点本地会话状态卡可直达对应会话。进入“应用”可打开天气、电脑状态、行情、音乐、时钟或桌宠，右上角齿轮进入设置。下方总览动图展示 0.2.333-ui，应用图保留原有来源。
+
+**Codex Cloud**　总览优先显示本地会话，也可只读查看官方接口返回的云端任务标题、环境和状态。云端任务不会进入本地对话列表，接口未提供的逐项进展无法显示。
 
 **总览萌宠：** 项目与当前会话在左侧，短状态居中显示在右侧萌宠上方。根据当前受支持客户端显示一只 Codex 或 Clawd；客户端使用其他模型时仍保留其客户端萌宠，不接入其他 Harness。萌宠外观见本节屏保预览。
 
-<table><tr><td width="50%"><img src="assets/screens/tab5-overview-0327-working.gif" alt="TAB5 327 总览：工作中萌宠、任务、额度与日期天气"></td><td width="50%"><img src="assets/screens/tab5-apps.png" alt="TAB5 应用：天气、电脑状态、行情、音乐、时钟与桌宠"></td></tr></table>
+<table><tr><td width="50%"><img src="assets/screens/tab5-overview-0333.gif" alt="TAB5 333 总览：工作中萌宠、任务、额度与日期天气"></td><td width="50%"><img src="assets/screens/tab5-apps.png" alt="TAB5 应用：天气、电脑状态、行情、音乐、时钟与桌宠"></td></tr></table>
 
 | 想做什么 | 从哪里进入 |
 | --- | --- |
@@ -42,27 +44,37 @@ Windows 与 Apple Silicon Mac 均支持两类设备，具体范围见[平台说�
 | 看月历与生日 | 点击总览日期或顶部生日提醒；电脑端管理 **日历生日** |
 | 调节屏幕、声音、轮播或升级 | 右上角 **设置**；六个设置分区见下方完整图集 |
 
+### Gemini 额度与只读会话
+
+登录官方 Antigravity CLI，在设备的数据设置中选择 Gemini。总览可显示 5 小时和每周额度，展开「模型额度」可看分组已用比例。订阅额度与 API 项目用量分别统计。
+
+TAB5 配对并启用会话活动后，可通过 Wi-Fi 在「对话 → Gemini」试用已授权项目的 CLI 会话。点开才加载正文，仅供阅读。暂不支持桌面应用或 IDE 会话、发送消息或执行任务。
+
+![TAB5 333 的 Gemini 订阅额度和重置时间](assets/screens/tab5-gemini-0333.png)
+
 ### 日程待办与提醒
 
 **应用 → 日程**使用下移的“今日／全部”分段筛选，左侧显示列表、右侧突出所选事项的时间与详情；无事项时居中显示“暂无事项”和“新建”。新建、编辑并设置开始时间、持续时长、重复和提前提醒。到点显示提醒框，可选择“知道了”或在时长允许时延后 10 分钟；到期事项保留。设备本地持久化，离线修改或删除重连后与电脑同步。最多 16 项，只有满额新增才清理最早结束的过期单次事项；保存失败保留原记录与输入。电脑端入口为设备中心的“日程待办”。点击名称旁麦克风时需要电脑语音服务；离线可用键盘输入。
 
-<table><tr><td width="50%"><img src="assets/screens/tab5-agenda.png" alt="210 日程分段筛选、列表与独立详情"></td><td width="50%"><img src="assets/screens/tab5-agenda-empty.png" alt="210 日程空状态与居中新建"></td></tr></table>
+<table><tr><td width="50%"><img src="assets/screens/tab5-agenda-0333.png" alt="333 日程分段筛选、列表与独立详情"></td><td width="50%"><img src="assets/screens/tab5-empty-0333.png" alt="333 日程空状态与居中新建"></td></tr></table>
 
-<table><tr><td width="50%"><img src="assets/screens/tab5-agenda-editor.png" alt="TAB5 新建日程，时间、重复和提前提醒"></td><td width="50%"><img src="assets/screens/tab5-agenda-reminder.png" alt="TAB5 居中日程提醒框"></td></tr></table>
+<table><tr><td width="50%"><img src="assets/screens/tab5-agenda-editor.png" alt="TAB5 新建日程，时间、重复和提前提醒"></td><td width="50%"><img src="assets/screens/tab5-popup-0333.png" alt="TAB5 居中日程提醒框"></td></tr></table>
 
 ### 重点一：Codex／Claude 对话与草稿
 
 从底部 **对话**选择可用客户端、项目和会话；从总览进入时直接打开同一会话或对应的未读轮次，返回原入口。阅读助手公开回复与历史，分别保存客户端、设备及会话的加密草稿和照片；录音后检查文字，再明确发送。取消已确认的排队消息会恢复文字／照片，同时保留后来编辑的新草稿，未知送达不会自动重发。
 
-输入时可以看到最新回复。点「展开」阅读全文，上翻时会保留阅读位置。再次点底部「对话」可回到当前对话，保留草稿和输入状态。长按退格键连续删除。按住上滑，看到「松手清空」后松开即可清空输入。
+输入时可以看到最新回复。点「展开」阅读全文，上翻时会保留阅读位置。再次点底部「对话」可回到当前对话，保留草稿和输入状态。长按退格键连续删除。按住退格键上滑，看到「松手清空」后松开，可清空文字和待选拼音，保留附件。
+
+[观看中英文输入与回复预览](assets/screens/tab5-keyboard-0333-demo.gif)
 
 Claude 使用已安装的官方 CLI；受支持且可确认目标的原生会话支持交互，桥接持有的会话支持发送、排队追加和中断，工具操作由用户在电脑核对。Codex 直达的既有电脑草稿功能另见[操作说明](TAB5-QUICK-CONSOLE.md)。
 
 选中会话后点行尾的铃铛切换提醒。静音会话仍显示未读角标，可直接点划线铃铛恢复提醒。
 
-![TAB5 0.2.324-ui Claude 会话：行尾铃铛和静音会话的未读角标，原生离屏演示](assets/screens/tab5-dialogue-claude-0324.png)
+![TAB5 0.2.333-ui Claude 会话：行尾铃铛和静音会话的未读角标，原生离屏演示](assets/screens/tab5-dialogue-claude-0333.png)
 
-[查看 Codex 会话提醒](assets/screens/tab5-dialogue-codex-0324.png)
+[查看 Codex 会话提醒](assets/screens/tab5-dialogue-codex-0333.png)
 
 图中使用离线演示数据。下方常用任务、语音、相机与清空草稿图展示相应操作的历史原生界面。
 
@@ -88,9 +100,9 @@ Claude 使用已安装的官方 CLI；受支持且可确认目标的原生会话
 </details>
 
 <details>
-<summary>查看长按清空草稿</summary>
+<summary>查看 TAB5 281 旧版清空草稿示例</summary>
 
-长按清空仅清除文字，已添加的照片保留。短按不会清空；清空后仍可继续编辑。
+下图展示旧版长按清空前后的效果。使用新版键盘时，请按上文的退格键上滑步骤操作。
 
 <table><tr><td width="50%"><img src="assets/screens/tab5-draft-clear-before-281.png" alt="长按清空前的演示草稿"></td><td width="50%"><img src="assets/screens/tab5-draft-clear-empty-281.png" alt="长按清空后的输入框"></td></tr></table>
 
@@ -125,7 +137,7 @@ Claude 使用已安装的官方 CLI；受支持且可确认目标的原生会话
 
 <p><img src="assets/screens/tab5-painting-portrait.png" height="400" alt="每日名画竖屏：林良作品与馆藏署名"> <img src="assets/screens/tab5-calligraphy-portrait.png" height="400" alt="每日书法竖屏：王羲之快雪时晴帖（传唐摹本）与馆藏署名"></p>
 
-本次精选作品集含 **366 件名画、366 件书法**，分别提供可选下载包，分页和方向不重复计作作品。图片同步需要电脑及 AI-bot 运行；断线保留最近成功图片。公开内容版次均为 **2026.1**；标准包内部编号分别为 2026.10.14.1、2026.10.15.1。两套高清完整包已含对应标准图和资料。[版次说明](GALLERY-VERSIONS.md)[图库安装与许可](GALLERY-PACKS.md)
+精选作品集含 **366 件名画、366 件书法**，分别提供可选下载包，分页和方向不重复计作作品。图片同步需要电脑及 AI-bot 运行；断线保留最近成功图片。两类图库均为 **2026.3**，具体包版本见[图库下载表](GALLERY-PACKS.md)。两套高清完整包已含对应标准图和资料。[版次说明](GALLERY-VERSIONS.md) · [图库安装与许可](GALLERY-PACKS.md)
 
 <details>
 <summary>展开名画与书法的横屏排版</summary>
@@ -143,9 +155,9 @@ Claude 使用已安装的官方 CLI；受支持且可确认目标的原生会话
 
 进入底部 **额度**，用左上角厂商选择器切换。Claude / Codex 可显示账户返回的用量、重置时间和套餐；Codex 重置卡及到期时间取决于账号实际返回内容。
 
-![TAB5 Codex 额度页：用量、重置时间与重置卡](assets/screens/tab5-quota-0324.png)
+![TAB5 Codex 额度页：用量、重置时间与重置卡](assets/screens/tab5-quota-0333.png)
 
-Windows 桥接的 DeepSeek 显示网页账户可用余额及累计消费，智谱显示开放平台可用余额及可核对的累计消费；Mac 本次未同步这些取数修复。余额与 Coding Plan 用量采用不同布局。数据源未提供的字段显示 `--`。
+下图展示 DeepSeek 和智谱开放平台的余额，累计消费按服务商可核对的数据展示。智谱 Coding Plan 的套餐用量与账户余额分开统计，配置见[模型额度设置](DOMESTIC_QUOTA_SETUP.md)。数据源未提供的字段显示 `--`。
 
 <table><tr><td width="50%"><img src="assets/screens/tab5-deepseek.png" alt="DeepSeek 余额页面示例"></td><td width="50%"><img src="assets/screens/tab5-zhipu.png" alt="智谱开放平台可用余额"></td></tr></table>
 
@@ -156,23 +168,23 @@ Windows 桥接的 DeepSeek 显示网页账户可用余额及累计消费，智�
 
 **天气：应用 → 天气。** 页内切换实况、24 小时预报和未来 7 天；电脑端 **账号数据 → 天气定位**选择城市与来源。
 
-![TAB5 0.2.324-ui 天气实况，使用当前公开桥接可提供的数据](assets/screens/tab5-weather-0324.png)
+![TAB5 0.2.333-ui 天气实况，使用当前公开桥接可提供的数据](assets/screens/tab5-weather-0333.png)
 
-现行 Windows 0.6.32 和 Mac 0.6.34 桥接可继续提供原有天气数据，包括气象来源提供的 PM2.5 浓度和当前气压。PM2.5 单项等级和近 3 小时气压变化需要后续桥接版本提供数据。气压趋势还需积累同地点、同来源、同口径的历史。
+从桥接 0.6.35 起，气象来源提供单项分指数时，TAB5 可显示 PM2.5 等级。积累同地点、同来源、同口径的观测后，可显示近 3 小时气压变化。
 
-The current Windows 0.6.32 and Mac 0.6.34 bridges continue to supply their existing weather data, including PM2.5 concentration and current pressure when the provider reports them. The PM2.5 category and three-hour pressure change require data from a future bridge update. The pressure trend also needs enough readings from the same location, source and pressure reference.
+Starting with bridge 0.6.35, TAB5 can show the PM2.5 category when the provider supplies the corresponding sub-index. The three-hour pressure trend needs enough readings from the same location, source and pressure reference.
 
 <table><tr><td width="50%"><img src="assets/screens/tab5-hourly-0324.png" alt="天气 24 小时预报"></td><td width="50%"><img src="assets/screens/tab5-seven-days-0324.png" alt="天气未来 7 天预报"></td></tr></table>
 
 **行情：应用 → 行情。** 按美股、港股、A 股分组，列表可滚动；电脑端 **账号数据 → 自选股票**保存代码，最多 20 只。截图报价为演示值。
 
-![TAB5 行情：分组自选股票](assets/screens/tab5-stocks.png)
+![TAB5 行情：分组自选股票](assets/screens/tab5-market-0333.png)
 
 **电脑状态：应用 → 电脑状态。** 查看 CPU、内存、上传下载速率与近期网络曲线；设备数据设置需启用系统信息。
 
 **音乐：应用 → 音乐。** 显示播放器提供的曲名、进度与封面；未提供封面时显示占位。可用时在音乐页控制上一首、播放／暂停和下一首，按当前播放器报告的能力启用。Windows 和 Mac 的数据来源与权限不同；具体兼容范围见[媒体支持说明](MEDIA-PLAYERS.md)。
 
-<table><tr><td width="50%"><img src="assets/screens/tab5-system.png" alt="电脑状态：CPU、内存与网络曲线"></td><td width="50%"><img src="assets/screens/tab5-music-controls-282.png" alt="音乐：示例曲目、无封面占位和播放控制"></td></tr></table>
+<table><tr><td width="50%"><img src="assets/screens/tab5-system-0333.png" alt="电脑状态：CPU、内存与网络曲线"></td><td width="50%"><img src="assets/screens/tab5-music-0333.png" alt="音乐：示例曲目、示例封面和播放控制"></td></tr></table>
 
 没有曲目时音乐页显示空闲，清除旧曲名与封面。 / With no current track, the music page clears stale metadata and artwork.
 
@@ -222,7 +234,7 @@ The current Windows 0.6.32 and Mac 0.6.34 bridges continue to supply their exist
 
 ![设备信息（演示元数据）](assets/screens/tab5-settings-info.png)
 
-固件升级图使用正式 .282 更新说明；图中“当前版本 0.2.21-ui”为隔离夹具，并非实际设备版本，也不表示所有历史分区均可直接升级。
+固件升级图展示 [TAB5 302 的更新说明](SCREENSHOTS.md)。图中的 0.2.21-ui 是演示数据，不能据此判断旧设备能否直接升级。
 
 电脑端“我的设备”选 TAB5，可打开 **显示设置、语音设置、日历生日、常用任务、数据设置、连接设置**；托盘分组提供常用快捷入口。[安装与连接步骤](INSTALL.zh.md#tab5-first)
 
@@ -233,9 +245,9 @@ The current Windows 0.6.32 and Mac 0.6.34 bridges continue to supply their exist
 
 ## 3. ESP8266 小屏：状态与额度，一眼可见
 
-<img src="assets/screens/esp-gemini-preview.png" width="240" alt="Gemini 5H / Weekly">
+<img src="assets/screens/esp-gemini-mac-0652.png" width="240" alt="Gemini 5H / Weekly">
 
-上图为旧版 Gemini 小屏演示，外框跟随 5H。0.5.12 起，外框显示本周已用比例，5H 和 Weekly 两条进度显示剩余额度。 / This earlier Gemini preview shows a 5H border. In 0.5.12 the border shows weekly usage, while the 5H and Weekly bars show remaining quota.
+上图为 Mac 0.6.52 原生预览。小屏 0.5.12 的 Gemini 外框显示本周已用比例，5H 和 Weekly 两条进度显示剩余额度。 / Native Mac 0.6.52 preview. On ESP8266 0.5.12 the border shows weekly usage. The 5H and Weekly bars show remaining quota.
 
 ### 整体用法：电脑配置，小屏自动展示
 
@@ -254,7 +266,7 @@ The current Windows 0.6.32 and Mac 0.6.34 bridges continue to supply their exist
 <details>
 <summary>展开 AI 活动、本机 Token 与其他模型额度</summary>
 
-**AI 活动**展示当前状态和本机今日 Token；阿里 Token Plan、Kimi、MiniMax 用对应套餐字段，DeepSeek / 智谱用余额布局。
+**AI 活动**展示当前状态和本机今日 Token；阿里 Token Plan、Kimi、MiniMax 用对应套餐字段，DeepSeek 和智谱页显示余额。小屏的智谱页不显示 Coding Plan 进度，套餐用量请到电脑端「模型账号」查看。
 
 <p><img src="assets/screens/activity.png" width="240" alt="AI 活动与本机今日 Token"> <img src="assets/screens/domestic_alibaba.png" width="240" alt="阿里 Token Plan 套餐用量"> <img src="assets/screens/domestic_kimi.png" width="240" alt="Kimi 套餐用量"> </p>
 
@@ -402,7 +414,7 @@ Mac 的麦克风、语音识别、蓝牙和辅助功能等权限按实际使用�
 
 设备管理右上角使用 **管理 ▾** 展开操作。Wi-Fi 按“未联网”“已联网 · 桥接未通”“已联网 · 桥接正常”和“等待设备回报”区分；已连路由器但 Wi-Fi 桥接通道未通时显示黄色，不等于 USB 通道不可用。首页与连接页采用同一判断。
 
-图库在更新窗口的“屏保图库”中导入 ZIP，软件升级保留图库。“浏览作品”支持往期查找、标题／作者／拼音搜索、键盘循环翻页、高清缩放与独立阅读；[高清完整包](GALLERY-HD.md)无需预装标准版。左侧列表切换作品，图片下方翻页；全屏支持滚轮缩放和拖动，右键或 Ctrl+0 还原。目录和安装说明在“更多”菜单。**桥接设置 → 配置迁移**提供备份、预览与选择恢复；配置、配对资料和设备原固件备份留在本地，不作为公开素材发布。
+在更新窗口选择「屏保图库 → 管理图库… → 安装图库包…」导入完整 ZIP，软件升级保留图库。“浏览作品”支持往期查找、标题／作者／拼音搜索、键盘循环翻页、高清缩放与独立阅读；[高清完整包](GALLERY-HD.md)无需预装标准版。左侧列表切换作品，图片下方翻页；全屏支持滚轮缩放和拖动，右键或 Ctrl+0 还原。目录和安装说明在“更多”菜单。**桥接设置 → 配置迁移**提供备份、预览与选择恢复；配置、配对资料和设备原固件备份留在本地，不作为公开素材发布。
 
 <details>
 <summary>展开软件与固件更新窗口（0.6.8 历史示例）</summary>
@@ -440,7 +452,7 @@ Runtime monitoring reports connection and computer-health causes and advice. Com
 
 ## 电脑控制与网络 / Computer controls and network
 
-**应用 → 控制**调节电脑音量、静音或锁屏；静音图标为扬声器加斜杠，数字／图标位于静音按钮上方居中。电脑锁定后显示“已锁屏”，解锁后恢复。最多四个快捷启动项在 Windows 设备中心配置，显示程序或文件夹图标。播放／暂停及上一首／下一首在音乐页，按实际媒体会话能力启用。[完整说明](COMPUTER-CONTROL.md)
+**应用 → 控制**调节电脑音量、静音或锁屏；静音图标为扬声器加斜杠，数字／图标位于静音按钮上方居中。电脑锁定后显示“已锁屏”，解锁后恢复。Windows 和 Mac 的设备中心均可配置最多四个快捷启动项，Windows 可显示程序或文件夹图标。播放／暂停及上一首／下一首在音乐页，按实际媒体会话能力启用。[完整说明](COMPUTER-CONTROL.md)
 
 ![电脑控制与启动项，隔离演示](assets/screens/tab5-computer-control.png)
 
@@ -450,7 +462,7 @@ Runtime monitoring reports connection and computer-health causes and advice. Com
 
 ![十网络容量原生预览](assets/screens/tab5-network-ten.png)
 
-Windows 0.6.9 + TAB5 217 provide volume/mute/lock, actual lock state and four local launchers with icons. Media controls follow the matching Windows media session. Save ten networks with migration; router connectivity and authenticated bridge readiness are separate states. Native fixture images do not establish hardware acceptance.
+Windows and Mac support volume, mute, lock and up to four local launchers. Windows can display launcher icons. Media controls follow the matching Windows media session. Save ten networks with migration; router connectivity and authenticated bridge readiness are separate states. Native fixture images do not establish hardware acceptance.
 
 <a id="validation"></a>
 
@@ -458,22 +470,22 @@ Windows 0.6.9 + TAB5 217 provide volume/mute/lock, actual lock state and four lo
 
 | 平台 | 当前范围 | 验证说明 |
 | --- | --- | --- |
-| Windows 10/11 x64 | 双硬件设备中心、上述设置、统一更新与 TAB5 服务 | 当前发布构建和隔离回归通过；截图不是所有账号、全新安装或长期运行的验收。 |
-| ESP8266 0.5.8 | 小屏页面、时钟、桌宠、USB / Wi-Fi 与固定设备身份 | 本轮未变更；真实 USB 换口与未配置 LAN 恢复、股票显示等既有结果见历史发布说明。 |
-| TAB5 0.2.312-ui | 总览萌宠、两种萌宠屏保与既有触控功能 | 精确镜像 VALID 启动及屏保外观／退出已实机确认；414 个原生界面场景通过。活跃 Claude 切换、部分特殊状态、全通道断连及告警点击路径仍未全部实机覆盖；此前验收范围保留。 |
-| macOS 13+ Apple Silicon | 菜单栏、镜像、ESP8266 与对应平台功能 | CI 测试／构建通过；现支持 TAB5 连接、控制、预览、固件和图库管理；授权及语音来源按平台区分。Intel Mac 未验证。 |
+| Windows 10/11 x64 | 两种设备的管理、设置与更新，TAB5 会话服务 | 账号授权、安装和真机操作需分项核验。 |
+| macOS 13+ Apple Silicon | 菜单栏、两种设备的管理与预览、固件及图库管理 | 权限、语音及解锁方式依平台而异。Intel Mac 未验证。 |
+| ESP8266 | 状态与额度、时钟、桌宠、USB / Wi-Fi | USB 换口、网络恢复和股票显示的历史记录只覆盖当时的固件。 |
+| TAB5 | 触控对话、键盘、总览、模型额度与屏保 | 333 的升级记录及 Mac 联机发送待验项见[双端交接](development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)。 |
 
-[发布明细](RELEASE-0.6.17.md) · [截图来源与复现](SCREENSHOTS.md) · [开发参考](REFERENCE.zh.md)
+[0.6.17 历史验收](RELEASE-0.6.17.md) · [截图来源与复现](SCREENSHOTS.md) · [开发参考](REFERENCE.zh.md)
 
 ## English summary
 
-AI-bot puts AI activity, account quotas and everyday information on a desktop display. This guide covers Windows/Mac 0.6.17, ESP8266 0.5.8 and TAB5 0.2.312-ui, plus two independent 366-work annual collections. The overview shows one supported client's Codex or Clawd mascot; their separate screensavers use original official frames, project-defined state mappings, soft backdrops and a centered clock. Saver appearance and touch exit were physically accepted; active Claude routing and some special states retain the limits in the release notes. Older screenshots retain their original provenance. Browse past artwork on the computer and select TF storage explicitly for complete-library caching.
+AI-bot puts AI activity, account quotas and everyday information on a desktop display. See the [download center](../DOWNLOADS.en.md) for current versions of each app, firmware and the two 366-work collections. The overview shows one supported client's Codex or Clawd mascot; their separate screensavers use original official frames, project-defined state mappings, soft backdrops and a centered clock. The [earlier screensaver checks](RELEASE-0.6.17.md) covered appearance and touch exit on the tested firmware. Older screenshots retain their original provenance. Browse past artwork on the computer and select TF storage explicitly for complete-library caching.
 
-**TAB5:** overview and the four main navigation tabs come first. Highlights cover Codex Direct and task reading, Annual Dots and the floral calendar, and landscape/portrait art. Expand the grouped galleries for activity/history, voice/camera drafts, quotas and API balances, current/hourly/seven-day weather, markets, computer metrics, music, nine clock faces, calendar, pets and all settings panels, including independent Storage Management. Voice results and camera attachments enter drafts; sending is explicit. Art screensavers support portrait rotation; normal system pages remain landscape and can automatically flip 180 degrees with touch following. Art collections are optional downloads.
+**TAB5** prioritizes local sessions and can show read-only Codex Cloud task summaries. It supports nine-key Pinyin, English suggestions and reading replies while typing. Hold Backspace to delete repeatedly, or slide up and release to clear text while keeping attachments. With session activity enabled, a paired TAB5 can browse authorized Antigravity CLI conversations over Wi-Fi in read-only mode. Highlights cover Codex Direct and task reading, Annual Dots and the floral calendar, and landscape/portrait art. Expand the grouped galleries for activity/history, voice/camera drafts, quotas and API balances, current/hourly/seven-day weather, markets, computer metrics, music, nine clock faces, calendar, pets and all settings panels, including independent Storage Management. Voice results and camera attachments enter drafts; sending is explicit. Art screensavers support portrait rotation; normal system pages remain landscape and can automatically flip 180 degrees with touch following. Art collections are optional downloads.
 
 **ESP8266:** AI activity, quotas, reset times/cards and configurable cycling are the primary use. Expand the galleries for other providers, weather, stocks, metrics, music, pets and the clock screensaver. Control pages and settings from the computer; TAB5 touch operations, Codex Direct and art collections do not apply to the small display.
 
-Device Center groups My Devices, Account Data and Bridge Settings. Components update independently through the Windows unified update window. Screenshots are native renders with isolated synthetic data, not hardware photos or additional acceptance evidence. macOS supports both ESP8266 and TAB5 through its native menu-bar app, including device, firmware and artwork management; permissions and speech sources differ by platform. See the linked installation, provenance and hardware records for exact boundaries.
+Device Center groups My Devices, Account Data and Bridge Settings. On Windows and Mac, open Bridge settings → Software and firmware to update components independently. Screenshots are native renders with isolated synthetic data, not hardware photos or additional acceptance evidence. macOS supports both ESP8266 and TAB5 through its native menu-bar app, including device, firmware and artwork management; permissions and speech sources differ by platform. See the linked installation, provenance and hardware records for exact boundaries.
 
 Windows and Mac have separate permission, speech, music and unlock paths. The dedicated native Mac gallery above adds five AppKit menu/window captures with isolated demo data, separate from Windows captures and shared TAB5 screen fixtures. The collection manager keeps primary actions on one row, with directory/help in More. Select works in the left list; compact image paging, reading and fullscreen remain below the image. Right-click or Ctrl+0 restores the image; wheel zoom and drag also work fullscreen.
 
@@ -481,4 +493,4 @@ Agenda/reminders in TAB5 210 support local persistence, offline edits/deletions 
 
 ## 电脑一键解锁
 
-TAB5 可经 USB、蓝牙或 Wi-Fi 解锁；Windows 端保存 PIN，TightVNC 密码自动生成或从兼容安装自动接入，页面不要求填写。组件安装／卸载需管理员确认，已有外部安装保留原配置。最终验收与支持边界见 [本轮收尾](development/RELEASE-0610-229-CLOSEOUT-20261019.md)。
+TAB5 可经 USB、蓝牙或 Wi-Fi 解锁；Windows 可选择 PIN 或密码，Wi-Fi 解锁使用的 TightVNC 密码由程序管理。Windows 组件安装／卸载需管理员确认，已有外部安装保留原配置。Mac 使用本机登录密码，USB／蓝牙与 Wi-Fi 分别启用。Windows 早期验收与支持边界见 [0.6.10 收尾记录](development/RELEASE-0610-229-CLOSEOUT-20261019.md)。

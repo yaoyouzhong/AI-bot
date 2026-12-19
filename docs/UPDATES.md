@@ -20,7 +20,7 @@ Starting with Windows 0.6.29, AI-bot asks whether to install after checking the 
 
 从 Mac 0.6.31 起，点「一键升级」后也会先下载并校验应用。点「安装并重启」会替换并重新打开 AI-bot。点「稍后」或按 Escape 可继续使用，下次尝试同一更新时会重新校验并复用已保存的安装包。
 
-Starting with Mac 0.6.31, One-Click Update downloads and verifies the app before asking whether to install. Choose **Install and restart** to replace and reopen AI-bot. Choose **Later** or press Escape to keep working. The next attempt for the same version verifies and reuses the saved package.
+Starting with Mac 0.6.31, choosing **Upgrade** downloads and verifies the app before asking whether to install. Choose **Install and restart** to replace and reopen AI-bot. Choose **Later** or press Escape to keep working. The next attempt for the same version verifies and reuses the saved package.
 
 <img src="assets/screens/windows-desktop-upgrade-0638.png" width="480" alt="Windows bridge confirmation with Later and Install now">
 
@@ -28,7 +28,7 @@ Starting with Mac 0.6.31, One-Click Update downloads and verifies the app before
 
 Mac 0.6.33 改用固定签名。已有用户优先用内置更新；重启后如有权限缺失，从「设备中心 → 桥接设置 → 系统授权」补办。后续使用同一证书签名的版本可保留辅助功能授权；从浏览器重新下载的未公证 ZIP 仍可能需要「仍要打开」。
 
-Mac 0.6.33 uses a fixed signing certificate. Use the in-app updater if AI-bot is already installed. After restart, reapprove only missing permissions from **Device Center → Bridge Settings → System Permissions**. Later updates signed with the same certificate retain Accessibility permission. A fresh browser download is not notarized and may still require **Open Anyway**.
+Mac 0.6.33 uses a fixed signing certificate. Use the in-app updater if AI-bot is already installed. After restart, reapprove only missing permissions from **Device Center → Bridge settings → System permissions**. Later updates signed with the same certificate retain Accessibility permission. A fresh browser download is not notarized and may still require **Open Anyway**.
 
 Mac 0.6.34 将通知授权放在其它权限之后；不点通知提示也不耽误其它授权，之后可从「系统授权」单独开启。
 
@@ -43,9 +43,9 @@ Mac 0.6.34 asks about notifications after other permissions. You can leave the n
 - 支持电脑端升级的 TAB5 会收到升级请求，先保存草稿，再传输并写入固件。重启后按原流程核验运行镜像和启动分区。旧固件可从设备的「设置 → 固件升级」确认。
 - ESP8266 需连接 USB。识别到目标小屏及其版本后，按需勾选刷机前备份，默认关闭。勾选后备份失败会停止写入。版本或 USB 身份未知时，使用刷机窗口手动确认。
 
-When updates are available, a small green update badge appears in the upper-right corner of the Software/Firmware card, with the update count below the title. Select an item to see its release notes, then click One-Click Update to download and verify the package, then follow the app or device prompt. Cancel a download to resume it later. The Mac bridge restarts after the update. macOS may require system approval or a manual replacement for protected locations. Windows closes the installed bridge, runs the installer, and starts AI-bot again. Portable copies open the installer. Supported TAB5 devices save drafts before writing and verify the running image and boot partition after restarting. Connect ESP8266 over USB for flashing. Backup is optional and off by default. Older TAB5 firmware or an ESP8266 with an unknown version or USB identity still requires manual confirmation.
+When updates are available, a small green update badge appears in the upper-right corner of the Software and firmware card, with the update count below the title. Select an item to see its release notes, then click **Upgrade** to download and verify the package, then follow the app or device prompt. Cancel a download to resume it later. The Mac bridge restarts after the update. macOS may require system approval or a manual replacement for protected locations. Windows closes the installed bridge, runs the installer, and starts AI-bot again. Portable copies open the installer. Supported TAB5 devices save drafts before writing and verify the running image and boot partition after restarting. Connect ESP8266 over USB for flashing. Backup is optional and off by default. Older TAB5 firmware or an ESP8266 with an unknown version or USB identity still requires manual confirmation.
 
-<img src="assets/screens/windows-bridge-update-badge-0632.png" width="650" alt="Windows Device Center with the update badge in the upper-right corner of the Software/Firmware card">
+<img src="assets/screens/windows-bridge-update-badge-0632.png" width="650" alt="Windows Device Center with the update badge in the upper-right corner of the Software and firmware card">
 
 上图为历史原生截图，仅用于示意绿色更新标记；[Windows 0.6.47 桥接设置布局](FEATURES.zh.md)。 / Historical native capture illustrating the green update badge; see the [Windows 0.6.47 Bridge Settings layout](FEATURES.zh.md).
 
@@ -83,8 +83,8 @@ TAB5 日常更新只下载升级 ZIP；新购设备首次安装仍使用设备�
 - 在「软件固件 → 屏保图库 → 管理图库…」查看新版、下载或导入 ZIP。两套图库都有新版时合计为一项。安装时点退出会回到图库窗口。设备卡片的「屏保图库」用于浏览。
 - 两类设备从「管理 → 固件升级」打开手动升级。TAB5 的 Wi-Fi、USB 配对与测速保留在连接设置。小屏可单独选择「管理 → 只备份设备」。重置 Wi-Fi 仍使用「连接设置 → 重置网络…」。
 
-- The Software/Firmware card in Bridge Settings shows the available update count. The Mac menu bar also shows it.
-- In Software/Firmware → Artwork Collections → Manage Collections, you can view versions, download, or import a ZIP. Two collection updates count as one item. Quitting during installation returns you to the collection window. The device's artwork card opens the browser.
+- The Software and firmware card in Bridge settings shows the available update count. The Mac menu bar also shows it.
+- In Software and firmware → Screensaver galleries → Manage galleries…, you can view versions, download, or import a ZIP. Two collection updates count as one item. Quitting during installation returns you to the collection window. The device's artwork card opens the browser.
 - For either device, open Manage → Firmware upgrade. TAB5 Connection Settings includes Wi-Fi, USB pairing and speed tests. For ESP8266, choose Manage → Back up only to save a local backup or Connection Settings → Reset Network to clear saved Wi-Fi.
 
 ## English
@@ -95,13 +95,13 @@ TAB5 333 shows the latest reply while you type. Tap Expand to read it in full. H
 
 Use the language key on the bottom row in chat to switch between nine-key Chinese Pinyin and the full English keyboard. Tap a suggestion to complete a word offline. Hold the space bar for voice input. Enter inserts a line break and Send submits the message.
 
-This guide covers Windows bridge 0.6.51, Mac bridge 0.6.52, TAB5 333 and ESP8266 0.5.12. Open Device Center from the Windows tray or Mac menu bar, then go to Bridge Settings → Software/Firmware. Check for updates and select an item to read its notes. Starting with 0.6.26, choose One-Click Update. On earlier versions, choose the download action and follow the installer or device prompts. The bridge verifies SHA-256, package identity, and compatibility before installing. Choose Install now on Windows or Install and restart on Mac after verification, or Later to defer. After updating, check the running version and reconnect the device if needed. For TAB5, use Verify Boot to check the running image and boot partition again. Use the first-install package from Device Center for a first flash and the upgrade package for a TAB5 that already runs AI-bot. Each component can be updated independently. v1.0.61 updates only the Mac bridge. After restarting Codex, open the original conversation on your Mac and check that the composer shows Send before sending from TAB5. If delivery is uncertain, keep the draft and wait for the receipt. Upgrade the bridge first if the ESP8266 update is missing. Full backups can fail on some devices. If you need a backup, use Manage → Back up only and verify the result before flashing.
+This guide covers Windows bridge 0.6.51, Mac bridge 0.6.52, TAB5 333 and ESP8266 0.5.12. Open Device Center from the Windows tray or Mac menu bar, then go to Bridge settings → Software and firmware. Check for updates and select an item to read its notes. Starting with 0.6.26, choose **Upgrade**. On earlier versions, choose the download action and follow the installer or device prompts. The bridge verifies SHA-256, package identity, and compatibility before installing. Choose Install now on Windows or Install and restart on Mac after verification, or Later to defer. After updating, check the running version and reconnect the device if needed. For TAB5, use **Verify startup** to check the running image and boot partition again. Use the first-install package from Device Center for a first flash and the upgrade package for a TAB5 that already runs AI-bot. Each component can be updated independently. v1.0.61 updates only the Mac bridge. After restarting Codex, open the original conversation on your Mac and check that the composer shows Send before sending from TAB5. If delivery is uncertain, keep the draft and wait for the receipt. Upgrade the bridge first if the ESP8266 update is missing. Full backups can fail on some devices. If you need a backup, use Manage → Back up only and verify the result before flashing.
 
-Enable Check Automatically and Notify to start background checks after about 30 seconds. On Mac, the delay starts when the launch permission review finishes. The bridge checks again in about an hour after a successful check and retries after about 15 minutes on failure. Each update version is announced once. Windows notifications respect quiet hours. Click a notification to open the relevant item. A grouped Windows notification opens the first item. Use the installer, boot check, and physical display to confirm the update after download.
+Enable **Check automatically and notify** to start background checks after about 30 seconds. On Mac, the delay starts when the launch permission review finishes. The bridge checks again in about an hour after a successful check and retries after about 15 minutes on failure. Each update version is announced once. Windows notifications respect quiet hours. Click a notification to open the relevant item. A grouped Windows notification opens the first item. Use the installer, boot check, and physical display to confirm the update after download.
 
 For local files, choose Manage → Firmware upgrade. On ESP8266, Manage → Back up only needs no firmware file. Pre-flash backup is off by default and blocks the write on failure when enabled.
 
-Opening Software/Firmware starts the first check or refreshes a catalog that is at least five minutes old. The window keeps the last successful results through an error and can retry when reopened a minute later. Use Check for Updates to refresh immediately.
+Opening Software and firmware starts the first check or refreshes a catalog that is at least five minutes old. The window keeps the last successful results through an error and can retry when reopened a minute later. Use **Check for updates** to refresh immediately.
 
 0.6.2 fix: connected legacy ESP8266 devices that omit their firmware version offer a clearly labeled manual preparation action. This does not assert that a newer version exists and never generates an automatic update notification. After downloading and verifying the latest stable package, the user must acknowledge that the version cannot be compared and may be equal or older. The existing USB tool still requires an explicit start, optional backup, write and verification, bound to the selected screen's USB identity when available. Offline devices, malformed versions and target/version changes block continuation. New firmware reports its component version over USB and authenticated Wi-Fi requests. The 0.6.1 and earlier installers do not include this fix.
 

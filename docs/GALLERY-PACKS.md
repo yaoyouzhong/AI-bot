@@ -12,7 +12,7 @@
 ## 下载、浏览与导入
 
 1. 只需设备展示图，下载标准 ZIP；希望电脑细看作品，下载高清完整包。两版均含作品和导读，高清包已带标准图，任选一版即可。高清原作不发送给 TAB5。
-2. Windows 或 Mac 打开 **设备中心 → 屏保图库 → 安装图库包…**，直接选择完整 ZIP，无需解压。升级电脑软件保留图库；导入失败或取消保留旧内容，更新某类不改变另一类。
+2. Windows 或 Mac 打开 **设备中心 → 桥接设置 → 软件固件**，选择 **屏保图库 → 管理图库… → 安装图库包…**，直接选择完整 ZIP，无需解压。升级电脑软件保留图库；导入失败或取消保留旧内容，更新某类不改变另一类。
 3. 点击 **浏览作品**，按标题、作者、日期或拼音查找。图片与阅读区独立；左右键循环翻页，I 展开阅读，F 全屏，Esc 返回。全屏可滚轮缩放、拖动、恢复适合屏幕。
 4. TAB5 **设置 → 屏幕与声音**选择每日名画或每日书法并预览。横屏资料位于作品左侧，竖屏保留简化信息。
 
@@ -34,6 +34,6 @@ The historical native screenshot illustrates the unchanged browser layout; its o
 
 ## English
 
-Edition 2026.3 contains 366 paintings and 366 calligraphy works in standard and HD packages: painting 2026.12.07.3, calligraphy 2026.12.07.2. All calligraphy works have reviewed readings, with 63 works changed and two short stone inscriptions retained. Painting includes 48 verified originals with explicit complete-poem/colophon, title or partial labels. Both editions include device previews, guides and source attribution. The HD edition adds desktop originals. Follow the [part download and merge guide](GALLERY-HD.md), then import the complete ZIP through Device Center → Artwork Collections. App upgrades preserve installed collections, and failed or cancelled imports preserve existing data.
+Edition 2026.3 contains 366 paintings and 366 calligraphy works in standard and HD packages: painting 2026.12.07.3, calligraphy 2026.12.07.2. All calligraphy works have reviewed readings, with 63 works changed and two short stone inscriptions retained. Painting includes 48 verified originals with explicit complete-poem/colophon, title or partial labels. Both editions include device previews, guides and source attribution. The HD edition adds desktop originals. Follow the [part download and merge guide](GALLERY-HD.md), then import the complete ZIP. App upgrades preserve installed collections, and failed or cancelled imports preserve existing data.
 
-On Windows and Mac, choose **Device Center → Artwork Collections → Install Gallery Package** and select a complete standard or HD ZIP. Desktop browsing supports title/artist/date/pinyin search, wrapped page navigation, independent reading, fullscreen, wheel zoom and pan. HD decoding is bounded and desktop-only; TAB5 receives standard previews. Explicit opt-in TF storage copies complete installed previews/guides over USB/Wi-Fi, resumes verified progress and reuses unchanged JPEGs. Device cache remains the default; no unrelated files are removed. Complete imports and full page reads were verified in isolation for edition 2026.1. Native captures are separate from physical firmware acceptance; see the release record for retained evidence and open boundaries.
+On Windows and Mac, choose **Device Center → Bridge settings → Software and firmware**, then **Screensaver galleries → Manage galleries… → Install gallery package…** and select a complete standard or HD ZIP. Desktop browsing supports title/artist/date/pinyin search, wrapped page navigation, independent reading, fullscreen, wheel zoom and pan. HD decoding is bounded and desktop-only; TAB5 receives standard previews. Explicit opt-in TF storage copies complete installed previews/guides over USB/Wi-Fi, resumes verified progress and reuses unchanged JPEGs. Device cache remains the default; no unrelated files are removed. Complete imports and full page reads were verified in isolation for edition 2026.1. Native captures are separate from physical firmware acceptance; see the release record for retained evidence and open boundaries.

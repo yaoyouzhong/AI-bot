@@ -9,7 +9,7 @@
 1. 从[图库下载表](GALLERY-PACKS.md)选择标准版或精品高清版。高清名画 **2.93 GiB／2 段**，高清书法 **2.23 GiB／2 段**，每段不超过 1.76 GiB。
 2. 在下方下载所选类别的 **全部两个分卷**，放入一个新文件夹；也下载 [SHA256SUMS.txt](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) 和 [HD-Gallery-parts.json](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/HD-Gallery-parts.json)。文件名中的资源版本必须相同，不能混用旧版分卷。
 3. 逐段核对 SHA-256，再按编号合并到一个不存在的新 ZIP 路径，核对下方完整 ZIP 摘要。合并时预留至少 **6 GiB**，导入还需额外安装空间；保留分卷以便中断后重用。只需标准图时，可直接下载标准 ZIP，省去合并。
-4. Windows 使用[桥接 0.6.43](../DOWNLOADS.md)，Mac 沿用当前 0.6.42。打开 **设备中心 → 屏保图库 → 安装图库包…**（Windows 也可从“检查更新 → 屏保图库”进入），选择完整 ZIP，无需解压；不能导入单个 `.partNNN`。
+4. 使用[下载中心](../DOWNLOADS.md)对应的 Windows 或 Mac 桥接，打开 **设备中心 → 桥接设置 → 软件固件**，选择 **屏保图库 → 管理图库… → 安装图库包…**，选择完整 ZIP，无需解压；不能导入单个 `.partNNN`。
 
 本版只提供下列精品包，不提供全量作品库的公开包或下载入口。旧版附件和链接继续保留。
 
@@ -70,12 +70,12 @@ shasum -a 256 "AI-bot-gallery-painting-hd-2026.12.07.3.zip"
 
 导入失败或取消保留旧图库；图像、资料和对应预览一起更新。高清素材采用有界解码，放大能力受解码尺寸限制。分发版《汉宫春晓图》使用处理后的 JPEG，不含 1.2 GB TIFF；处理和来源记录随包保留。作品图像的原许可独立适用。
 
-本次 Windows 验证覆盖真实标准原包的隔离导入、浏览和阅读；HD 核对归档摘要、原图及内嵌同版标准包，不扩大为分别执行原生 HD 安装的结论。Mac 没有新安装包或本轮补验。
+图库 2026.3 发布时的 Windows 验证覆盖真实标准原包的隔离导入、浏览和阅读；HD 核对归档摘要、原图及内嵌同版标准包，不扩大为分别执行原生 HD 安装的结论。Mac 没有新安装包或本轮补验。
 
 ## English
 
 Curated HD edition 2026.3 contains 366 paintings or 366 calligraphy works, including desktop originals, matching TAB5 previews, guides, reviewed readings and source/license records. Painting uses resource version 2026.12.07.3 (2.93 GiB); calligraphy uses 2026.12.07.2 (2.23 GiB). Each category has two parts. Download both matching parts above, verify them using SHA256SUMS.txt, merge them in order to a new ZIP, then compare its SHA-256 with the complete archive digest above. Do not mix older parts or overwrite a different existing ZIP. Reserve at least 6 GiB for download and merging, plus import space.
 
-Use the Windows or macOS commands above for your chosen category. Windows uses bridge 0.6.43; Mac remains at 0.6.42. Import the complete ZIP through Device Center → Artwork Collections → Install Gallery Package; never import a single part. Standard packages are also available if desktop originals are unnecessary. Older downloads remain available; the historical downloader retains its embedded older manifest and does not imply support for these new resources.
+Use the Windows or macOS commands above for your chosen category. In the [Windows or Mac bridge](../DOWNLOADS.en.md), open **Device Center → Bridge settings → Software and firmware** and choose **Screensaver galleries → Manage galleries… → Install gallery package…**. Import the complete ZIP. Individual parts cannot be imported. Standard packages are also available if desktop originals are unnecessary. Older downloads remain available; the historical downloader retains its embedded older manifest and does not imply support for these new resources.
 
-Only curated collections are public. Full-library archives and links are excluded. Windows acceptance covers real standard-package import, browsing and reading. HD evidence covers archive hashes, original images and the matching embedded standard package; it is not a claim of separate native HD installation. No new Mac package or Mac acceptance is included. Bounded decoding, distribution derivatives and individual licenses retain their stated limits.
+Only curated collections are public. Full-library archives and links are excluded. Windows acceptance for the 2026.3 release covered real standard-package import, browsing and reading. HD evidence covers archive hashes, original images and the matching embedded standard package; it is not a claim of separate native HD installation. The 2026.3 artwork release included no new Mac app or Mac acceptance run. Bounded decoding, distribution derivatives and individual licenses retain their stated limits.
