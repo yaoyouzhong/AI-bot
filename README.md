@@ -155,13 +155,11 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 <!-- latest-product:start -->
 
-**v1.0.60** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.60)
+**v1.0.61** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.61)
 
-当前公开版本：Windows 0.6.51 · Mac 0.6.49 · TAB5 0.2.333-ui · ESP8266 0.5.12
+当前公开版本：Windows 0.6.51 · Mac 0.6.52 · TAB5 0.2.333-ui · ESP8266 0.5.12
 
-- **Windows 桥接 0.6.51 · 修复**：修复重启 Codex 后，从大屏向已有对话发消息时偶尔提示任务忙的问题。
-- **TAB5 固件 333 · 优化**：打字时也能看到最新回复。点「展开」可阅读全文，向上翻阅时保留阅读位置，回到底部后继续跟随新内容。
-- **TAB5 固件 333 · 修复**：自动模式下，后续分块下载遇到可恢复的传输错误时，如果 USB 可用，设备可切到 USB 从未完成的分块继续升级。
+- **Mac 桥接 0.6.52 · 修复**：修复重启 Codex 后，TAB5 可能将已结束的对话误判为忙碌、无法发送新消息的问题。在 Mac 上打开原对话，确认输入框显示“发送”后即可从 TAB5 继续。
 
 <!-- latest-product:end -->
 
@@ -195,7 +193,7 @@ MiMo 两种来源各自保存最近一次成功结果。API 依据真实计费�
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
 | Windows 桥接 · Windows 10/11 x64 | 0.6.51 | [下载 · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-bridge-v0.6.51-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
-| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.49 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-bridge-v0.6.49-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/SHA256SUMS.txt) |
+| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.52 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.61/AI-bot-bridge-v0.6.52-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.61/SHA256SUMS.txt) |
 | ESP8266 小屏 · 首刷／升级通用 | 0.5.12 | [下载 · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
 | TAB5 · 出厂系统首次安装 | 0.2.333-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-tab5-0.2.333-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
 | TAB5 · 已有 AI-bot 升级 | 0.2.333-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-tab5-0.2.333-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
@@ -233,7 +231,7 @@ Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查
 
 **源码：** [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
 
-- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.60) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
+- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.61) · [更新日志](CHANGELOG.zh.md) · [Mac 更新验收范围](docs/development/MAC-SYSTEM-EVENTS-PREFLIGHT-HANDOFF-20261126.md)
 - **数据与隐私：** [数据来源](docs/DATA_SOURCES.md) · [额度趋势统计边界](docs/QUOTA_TRENDS.md)。活动统计提取本地状态与 Token 元数据，账户额度来自厂商接口，两者分开统计。
 - **开发与源码：** [开发说明](docs/DEVELOPMENT.md) · [协议](docs/PROTOCOL.md) · [TAB5 源码与构建](tab5/) · [组件独立版本](docs/COMPONENT-VERSIONS.md)
 - **素材与许可：** [来源记录](PROVENANCE.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [截图与作品署名](docs/SCREENSHOTS.md) · [可选桌宠动画包](docs/assets/pet/README.md)

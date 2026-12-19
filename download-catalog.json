@@ -9,11 +9,11 @@
       "sha256": "cbf4c5b953c5f4dd0f7d3a37c0c74902024e6d77884ffe261f2497a6c5151c4a"
     },
     "macos": {
-      "version": "0.6.49",
-      "tag": "v1.0.58",
-      "file": "AI-bot-bridge-v0.6.49-macos-arm64.zip",
-      "size": 20912296,
-      "sha256": "6fe41acfa80ac3b1ae39d924bbe3bce23d4c9561ec5b12cddc94ed2b790e9a60"
+      "version": "0.6.52",
+      "tag": "v1.0.61",
+      "file": "AI-bot-bridge-v0.6.52-macos-arm64.zip",
+      "size": 20919220,
+      "sha256": "19793411acca2ce338e2685823d2fc0c7a38a23602b0ca4ef17f49aaa9989809"
     },
     "esp8266": {
       "version": "0.5.12",
