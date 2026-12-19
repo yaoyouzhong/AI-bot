@@ -1,5 +1,35 @@
 # 产品介绍视频 / Product introduction video
 
+## 2026-12-19 · TAB5 0.2.333-ui 与 Gemini 双屏 / TAB5 0.2.333-ui and Gemini on both displays
+
+[独立观看 / Watch separately](https://github.com/yaoyouzhong/AI-bot/issues/8#issuecomment-7874911362) · [下载 1080p 原版 / Download the 1080p original](https://raw.githubusercontent.com/yaoyouzhong/AI-bot/main/docs/assets/product-intro/AI-bot-overview-20261219.mp4) · [原生渲染与剪辑工程 / Rendering and edit instructions](../tools/product-video-20261219/) · [截图来源 / Screen provenance](SCREENSHOTS.md)
+
+时长 2 分 08 秒，共 3,840 帧。沿用 11 月 27 日版的段落顺序、封面、配乐和音效。TAB5 更新画面来自 [333-R15](development/tab5-333-source/README.md) 的 LVGL 离屏渲染，小屏 Gemini 画面来自 Mac 0.6.52 的原生预览。演示数据仅用于展示界面，两块屏幕独立演示。输入法镜头停在草稿，没有发送。
+
+The 2:08 edit keeps all 3,840 frames on the November 27 timeline, with the same cover, music and effects. Updated TAB5 views use the 333-R15 LVGL renderer. The Gemini small-screen view comes from the native Mac 0.6.52 preview. The displays use separate sample data. The keyboard demo ends with an unsent draft.
+
+| 时间 / Time | 更新镜头 / Refreshed scenes |
+| --- | --- |
+| 0:00、0:07–0:15 | 片头前五帧与 Codex 额度，0:11 起双屏对照 Gemini 已用与剩余比例 / Five-frame opening and Codex quota, then Gemini used and remaining percentages |
+| 0:15–0:23 | 对话进展、输入时的最新回复、九键选词与英文补全 / Progress, reply preview, Chinese keypad and English suggestions |
+| 0:23–0:49 | 天气、电脑状态、音乐控制、行情、时钟和桌宠页导航 / Weather, metrics, music controls, watchlist, clock and pet navigation |
+| 0:49–1:04 | 总览工作桌宠和模型额度，三种客户端入口、提醒与未读角标 / Animated task companion, quotas, three client tabs and unread indicators |
+| 1:13.4–1:16 | 相片加入草稿 / Photo added to the draft |
+| 1:16–1:35 | 音量、静音、锁定状态和日程提醒 / Volume, mute, lock state and agenda reminders |
+
+保留片头硬件合成、其他小屏示例、桌宠对比动画、Codex 直达、相机预览及确认、日历、艺术欣赏与结尾。原有镜头沿用既有来源和许可。桌宠对比中的 Claude 素材按原宣传用途保留，授权独立于项目 MIT 许可。[素材授权](../licenses/companion-art/NOTICE.md) · [摘要清单](../licenses/materials.json)
+
+The hardware composites, other small-display examples, pet animation, Codex Direct, camera preview and confirmation, calendars, artwork viewer and closing retain the prior footage and credits. The Claude companion in the comparison retains its separate promotional-use permission outside the MIT license.
+
+| 文件 / File | 字节 / Bytes | SHA-256 |
+| --- | ---: | --- |
+| 1080p MP4 | 10,547,827 | `1e0ea16adc2bef78e07e9823db34143d004204a06e74d8d4f241b5a48159884f` |
+| 720p 网页播放版 / Web copy | 6,924,763 | `28aafb4e7ae5f8faf1e1f35f5df3e65fbd268407ab5d86c2301bee057b021b7c` |
+
+两版均为 30 fps H.264 / AAC，已完整解码并在本地浏览器试播。原片与两版的 AAC 数据摘要相同。中英文主页与独立观看页共用上表的 720p 版。下方旧版链接保留供查阅。
+
+Both 30 fps H.264/AAC files passed full decoding and local browser playback checks. The audio stream hash matches the source in both files. Both homepages and the separate watch page use the same 720p web copy. Earlier editions are archived below.
+
 ## 2026-11-27 · TAB5 0.2.324-ui 界面更新 / Interface refresh
 
 [独立观看 / Watch separately](https://github.com/yaoyouzhong/AI-bot/issues/8#issuecomment-7235115480) · [下载 1080p 原版 / Download the 1080p original](https://raw.githubusercontent.com/yaoyouzhong/AI-bot/main/docs/assets/product-intro/AI-bot-overview-20261127.mp4)
@@ -18,9 +48,9 @@ The 2:08 edition retains the original scene order, timing and audio track. Refre
 
 片头五帧同步更新额度画面。/ The first five frames show the refreshed quota view.
 
-GitHub 主页和独立观看页共用网页播放版（1280 × 720，30 fps，H.264 / AAC，7,178,137 字节）；仅从本节 1080p 原版转码画面，直接复制原 AAC 音轨。来源和许可不变。
+当时的 GitHub 主页和独立观看页共用网页播放版（1280 × 720，30 fps，H.264 / AAC，7,178,137 字节）；仅从本节 1080p 原版转码画面，直接复制原 AAC 音轨。来源和许可不变。
 
-The GitHub homepages and separate watch page share a 720p/30 fps H.264/AAC web copy (7,178,137 bytes) derived from the 1080p original, with its AAC stream copied unchanged. Sources and usage rights are unchanged.
+The GitHub homepages and separate watch page shared a 720p/30 fps H.264/AAC web copy (7,178,137 bytes) derived from the 1080p original, with its AAC stream copied unchanged. Sources and usage rights are unchanged.
 
 | 文件 / File | SHA-256 |
 | --- | --- |

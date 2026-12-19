@@ -1,16 +1,16 @@
 # 给 Agent 的项目速查 / AI-bot reference for agents
 
-AI-bot 是搭配 Windows 或 macOS 桥接使用的桌面助手与日常看板。它可以查看 **Codex、Claude Code 的任务状态和完成提醒**，以及 **DeepSeek、智谱 GLM、Kimi、MiniMax、阿里百炼**等国产服务的套餐用量或余额。DeepSeek 的现有入口查看按量账户余额和消费。
+AI-bot 是搭配 Windows 或 macOS 桥接使用的桌面助手与日常看板。它可以查看 **Codex、Claude Code 的任务状态和完成提醒**，以及 Codex、Claude、Gemini 额度和 **DeepSeek、智谱 GLM、Kimi、MiniMax、阿里百炼、小米 MiMo** 等服务的套餐用量或余额。DeepSeek 的现有入口查看按量账户余额和消费。
 
-两种屏幕可看时钟、天气、自选股票、音乐播放信息和电脑状态。TAB5 另外提供日程待办与提醒、日历，以及可选的每日名画和书法。[功能对照与界面](FEATURES.zh.md#overview)
+两种屏幕可看时钟、天气、自选股票、音乐播放信息和电脑状态。TAB5 可继续 Codex／Claude 对话，支持九键拼音、英文键盘和语音输入。Codex Cloud 任务摘要和已授权的 Antigravity CLI 会话仅供查看。TAB5 另外提供日程待办与提醒、日历，以及可选的每日名画和书法。[功能对照与界面](FEATURES.zh.md#overview)
 
-AI-bot is a desktop companion for task status, model quotas and everyday information such as weather, stocks, now playing and computer status. Tab5 adds to-dos, reminders and optional art collections.
+AI-bot is a desktop companion for task status, model quotas and everyday information such as weather, stocks, now playing and computer status. TAB5 supports Codex and Claude conversations, keyboard and voice input, reminders and optional art collections. Codex Cloud task summaries and authorized Antigravity CLI conversations are read-only.
 
 ## 按设备和系统选包
 
 | 用户环境 | 推荐 |
 | --- | --- |
-| M5Stack TAB5 | 触控屏，适合需要日程待办、会话操作或希望浏览艺术图库的用户。出厂系统首次安装选 **TAB5 首装 ZIP**，写入前会备份原固件。已经装过 AI-bot 时可直接 USB 配对，更新固件才用 **TAB5 升级 ZIP**。 |
+| M5Stack TAB5 | 触控屏，适合需要日程待办、会话操作或希望浏览艺术图库的用户。出厂系统首次安装选 **TAB5 首装 ZIP**，写入前会备份原固件，首刷会替换固件和设置。已经装过 AI-bot 时可直接 USB 配对，更新固件才用 **TAB5 升级 ZIP**。 |
 | 兼容的 ESP8266／ESP-12S 240 × 240 ST7789 小屏 | 用于轮播 AI 状态、额度和日常信息。需要刷机时选 **ESP8266 固件 ZIP**。已装 AI-bot 时可直接添加。[硬件要求](INSTALL.zh.md#esp8266) |
 | Windows 10/11 x64 | 选 Windows 桥接安装器。 |
 | macOS 13+、Apple Silicon | 选 Mac ARM64 桥接 ZIP。 |

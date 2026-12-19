@@ -1,5 +1,13 @@
 # 当前截图来源 / Screenshot provenance
 
+## 2026-12-19 · TAB5 0.2.333-ui / Mac 0.6.52
+
+中英文主页与[宣传片](PRODUCT_VIDEO.md)共用 [333-R15](development/tab5-333-source/README.md) 原生 LVGL 离屏画面，使用虚构的项目、额度、报价、音乐和日程。图片由[同一演示工程](../tools/product-video-20261219/)导出。文件名含 `0333` 的图包括总览、双语键盘、Codex 和 Claude 会话提醒、额度、天气、行情、电脑状态、音乐、控制和日程。PNG 保留 1280 × 720 原生画面。总览动图为六帧、0.82 秒，键盘动图为七个输入状态、8.65 秒，点选「你好」和 `hello` 后只保留草稿。音乐示例封面使用[项目吉祥物](assets/pet/AI-bot-mascot.png)。
+
+[Gemini 小屏](assets/screens/esp-gemini-mac-0652.png)直接取自 Mac 0.6.52 的隔离语言自检，外框表示本周已用比例。所有图均为演示，未拍摄实机。原有素材与品牌标志沿用原许可。[素材摘要](../licenses/materials.json)
+
+The homepages and video share native offscreen TAB5 333-R15 renders. The `0333` files cover Overview, keyboards, notifications, quota, weather, stocks, metrics, music, controls and agenda. PNG captures retain the native 1280 × 720 pixels. The six-frame overview loops in 0.82 seconds. Seven keyboard states span 8.65 seconds and end with an unsent draft. The music cover uses the project mascot. The Gemini preview comes directly from the isolated Mac 0.6.52 language test. All examples use sample data. Existing artwork and brand licenses apply.
+
 ## 2026-12-16 · TAB5 0.2.332-ui · 对话键盘 / Chat keyboards
 
 [中文九键](assets/screens/tab5-keyboard-0332-pinyin.png)与[英文全键](assets/screens/tab5-keyboard-0332-english.png)均为正式 R6 的原生 LVGL 离屏渲染，使用演示会话。[动图](assets/screens/tab5-keyboard-0332-demo.gif)在中文界面依次按下 64426、点选「你好」、输入空格、切换中英、输入 `hel`、点选 `hello`。最终草稿为「你好 hello」，没有发送。静态图保留原始像素，动图调整了各帧停留时间，方便查看候选词。
@@ -194,7 +202,7 @@ The 2026-10-12 refresh includes current gallery management/browsing/fullscreen, 
 
 2026-10-12: Added the independent TAB5 Storage Management screen from the .178 native LVGL fixture. Ready card status and the default device cache are demonstration data, not hardware acceptance. The capture and SHA-256 are retained; final firmware and collection captures are verified in this release record.
 
-2026-10-11 本地宣传素材修正：开场与三种封面恢复大小屏 Codex 周额度对比，保留新表盘专属镜头；未推送或替换 GitHub 视频附件。原生界面来源沿用，新的媒体 SHA-256 已登记，见 [修正说明](PRODUCT_VIDEO.md#本地对比修正--local-comparison-correction)。
+2026-10-11 本地宣传素材修正：开场与三种封面恢复大小屏 Codex 周额度对比，保留新表盘专属镜头；未推送或替换 GitHub 视频附件。原生界面来源沿用，新的媒体 SHA-256 已登记，见 [修正说明](https://github.com/yaoyouzhong/AI-bot/blob/51eeca631cad480a3d9b40d0588270cf861070e4/docs/PRODUCT_VIDEO.md#本地对比修正--local-comparison-correction)。
 
 2026-10-11 local media correction restores same-function Codex weekly-quota comparison in the opening and three covers, retaining the dedicated clock scene. Native provenance remains unchanged and replacement media hashes are registered; nothing has been pushed or uploaded.
 

@@ -4,13 +4,15 @@ Windows 桥接提供电脑主音量、静音、锁屏和最多 4 个快捷启动
 
 The Windows bridge provides master volume, mute, workstation lock and up to four locally selected application/folder launchers. Playback controls belong to the TAB5 music page. Configure launchers from Device Center → TAB5 → Computer control, or the TAB5 tray menu. Local paths stay in the AppPaths local application data profile and are never sent to the device. Saving configuration does not execute an action.
 
-完整功能需要 Windows 桥接 **0.6.9** 与 TAB5 **0.2.217-ui**；其他平台未提供本轮控制。Full functionality requires Windows 0.6.9 and TAB5 0.2.217-ui; other platforms do not advertise these controls.
+下文以 Windows 桥接 0.6.9 和 TAB5 0.2.217-ui 的控制协议为起点，另列后续解锁功能。当前 Mac 桥接也支持音量、静音、锁屏和最多四个快捷启动项。Mac 一键解锁使用本机登录密码，USB／蓝牙与 Wi-Fi 分别启用。请按[所在平台的说明](INSTALL.zh.md)配置权限和解锁方式。
 
-![TAB5 电脑控制，隔离演示](assets/screens/tab5-computer-control.png)
+The protocol below starts with Windows bridge 0.6.9 and TAB5 0.2.217-ui. Unlock support came later. The Mac bridge also supports volume, mute, lock and up to four launchers. Mac unlock uses the Mac login password, with separate controls for USB/Bluetooth and Wi-Fi. See the [platform setup guide](INSTALL.zh.md).
+
+![TAB5 电脑控制，隔离演示](assets/screens/tab5-control-0333.png)
 
 ![Windows 快捷启动配置，最终发布包的隔离自检](assets/screens/computer-control-settings.png)
 
-原生截图使用固定演示数据，不是真机照片；用户已确认真实音量、静音、启动图标与打开、锁屏状态及无闪动。临时启动项已恢复为空。 / Native fixtures are separate from physical acceptance; temporary verification launchers were cleared.
+TAB5 截图来自 0.2.333-ui 离屏演示。以下为历史验收记录。用户当时确认真实音量、静音、启动图标与打开、锁屏状态及无闪动。临时启动项已恢复为空。 / The TAB5 screenshot uses an offscreen 0.2.333-ui fixture. Earlier hardware checks used temporary launchers that were subsequently cleared.
 
 ## Capabilities / 能力
 
