@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.53 - 2026-12-21
+
+Windows R1 (internal) — Handle missing media state and automatically restart failed collectors.
+
 ## 0.6.52 - 2026-12-19
 
 ### macOS 0.6.52
