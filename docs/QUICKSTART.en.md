@@ -2,7 +2,7 @@
 
 [Downloads and SHA-256 checksums](../DOWNLOADS.en.md) · [Illustrated first-install guide (简体中文)](FIRST-INSTALL.zh.md)
 
-[v1.0.61](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.61) updates the Mac bridge to 0.6.52. Windows remains at 0.6.51, TAB5 at 0.2.333-ui and ESP8266 at 0.5.12. No firmware update is needed for this release. Update the bridge first if it cannot find the small display update.
+[v1.0.62](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.62) updates the Windows bridge to 0.6.53 and TAB5 firmware to 0.2.334-ui. The Mac bridge remains at 0.6.52 and ESP8266 at 0.5.12. Use the upgrade package for a TAB5 that already runs AI-bot.
 
 ## 1. Install the desktop bridge
 
