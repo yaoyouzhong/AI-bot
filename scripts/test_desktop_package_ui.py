@@ -117,7 +117,12 @@ class PackageLanguageTests(unittest.TestCase):
         protected = dict(baseline['macInfoNonLocalized'])
         # The existing component-version checks own release version consistency;
         # a future version-only release must not require changing UI text fixtures.
-        protected['CFBundleShortVersionString'] = (ROOT / 'VERSION').read_text().strip()
+        from check_version import check_retained_mac
+        from component_versions import components
+        version = (ROOT / 'VERSION').read_text().strip()
+        check_retained_mac(ROOT, version, info['CFBundleShortVersionString'])
+        retained = components(ROOT)['bridge'].get('retainedMac')
+        protected['CFBundleShortVersionString'] = retained['version'] if retained else version
         self.assertEqual(non_localized, protected)
         self.assertEqual(info['CFBundleDevelopmentRegion'], 'zh-Hans')
         self.assertEqual(info['CFBundleLocalizations'], ['zh-Hans', 'en'])
