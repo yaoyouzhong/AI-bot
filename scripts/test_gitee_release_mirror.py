@@ -58,6 +58,16 @@ class MirrorTests(unittest.TestCase):
     def sync(self,execute=True,**kw):
         return g.sync(self.catalog,TAG,TARGET,"Fixture","Synthetic fixture only",self.root/"cache",
                       execute=execute,local_files=self.local,client=self.client,request=self.client.request,**kw)
+    def test_slow_readback_fails_before_promotion(self):
+        from unittest.mock import patch
+        with patch.object(g.time,"monotonic",side_effect=(i*121 for i in range(100))):
+            with self.assertRaisesRegex(TimeoutError,"readback"):
+                self.sync()
+        self.assertFalse(self.client.promoted)
+        self.assertTrue(self.client.release["prerelease"])
+        self.assertTrue(self.sync()["verifiedBytes"])
+        self.assertEqual(len(set(self.client.uploaded)),len(self.client.uploaded))
+
     def test_dry_run_no_writes_or_downloads(self):
         r=self.sync(False)
         self.assertFalse(r["execute"]);self.assertFalse(r["verifiedBytes"])

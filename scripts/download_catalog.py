@@ -306,15 +306,18 @@ def verify_online(data):
     latest = discover(releases)
     if latest != data:
         raise ValueError("Public downloads changed; run refresh and review the diff")
-    sums = {}
-    for key, item in data["downloads"].items():
-        tag = item["tag"]
-        checksum = checksum_name(item)
-        identity = (tag, checksum)
-        if identity not in sums:
-            sums[identity] = read_sums(item, checksum)
-        if sums[identity].get(item["file"]) != item["sha256"]:
-            raise ValueError(f"Published checksum mismatch: {key}")
+    from concurrent.futures import ThreadPoolExecutor
+    entries=list(data["downloads"].items())
+    unique={(item["tag"],checksum_name(item)):item for _,item in entries}
+    def fetch(identity):
+        checks=read_sums(unique[identity],identity[1])
+        for key,item in entries:
+            if (item["tag"],checksum_name(item))==identity and checks.get(item["file"])!=item["sha256"]:
+                raise ValueError(f"Published checksum mismatch: {key}")
+        return identity,checks
+
+    def verify(entry):
+        key,item=entry
         with request(asset_url(item), "HEAD") as response:
             if response.status != 200:
                 raise ValueError(f"Download unavailable: {key}")
@@ -322,6 +325,9 @@ def verify_online(data):
             if length and int(length) != item["size"]:
                 raise ValueError(f"Download size changed: {key}")
         print(f"OK {key}: public asset, checksum and download URL")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        sums=dict(pool.map(fetch,unique))
+        list(pool.map(verify,entries))
     verify_hd_online(load_hd(), releases, sums)
 
 

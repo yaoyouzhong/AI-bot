@@ -411,12 +411,41 @@ def verify_public(repository, tag, manifest):
         list(pool.map(head,manifest.items()))
     return latest["published_at"]
 
+def verify_sites(catalog,repository,request):
+    """Check both live branches in parallel, including the actual download pages."""
+    from homepage_release import check_catalog
+    from download_catalog import block
+    import tempfile
+    bases=(f"https://raw.githubusercontent.com/{repository}/main/",
+           "https://gitee.com/yaoyouzhong/ai-bot/raw/main/")
+    names=("download-catalog.json","README.md","README.en.md","DOWNLOADS.md","DOWNLOADS.en.md")
+    def fetch(url):
+        with request(url) as response:
+            data=response.read(2*1024*1024+1)
+        require(len(data)<=2*1024*1024,"Unexpected public homepage document size")
+        return data
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        jobs={(base,name):pool.submit(fetch,base+name) for base in bases for name in names}
+        for base in bases:
+            with tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                for name in names:
+                    content=jobs[base,name].result()
+                    require(content==jobs[bases[0],name].result(),"Site content differs: "+name)
+                    (root/name).write_bytes(content)
+                require(pipeline.read(root/names[0])==catalog,"Public download catalog stale")
+                check_catalog(root,catalog,repository)
+                for lang,readme,downloads in (("zh",names[1],names[3]),("en",names[2],names[4])):
+                    expected=block(catalog,lang)
+                    for name in (readme,downloads):
+                        require(expected in (root/name).read_text(encoding="utf8"),"Download links stale: "+name)
+
+
 def finish(plan,kind):
     """Read-only, post-public metadata checks; does not claim visual/device acceptance."""
     from product_promotion import release_entries
     from download_catalog import discover, public_releases, verify_gitee_mirror, request
-    from homepage_release import latest_tag, check_catalog
-    import tempfile
+    from homepage_release import latest_tag
     plan=plan.resolve()
     data,entries=release_entries(plan)
     lock,binding=verify_binding(plan,data,entries)
@@ -429,16 +458,7 @@ def finish(plan,kind):
             verify_gitee_mirror(catalog)
         else:
             # Public raw documents on both sites, rather than an unmerged local PR.
-            for base in (f"https://raw.githubusercontent.com/{lock['repository']}/main/",
-                         "https://gitee.com/yaoyouzhong/ai-bot/raw/main/"):
-                with tempfile.TemporaryDirectory() as temp:
-                    root=Path(temp)
-                    for name in ("download-catalog.json","README.md","README.en.md"):
-                        with request(base+name) as response:
-                            (root/name).write_bytes(response.read(2*1024*1024+1))
-                        require((root/name).stat().st_size<=2*1024*1024,"Unexpected public homepage document size")
-                    require(pipeline.read(root/"download-catalog.json")==catalog,"Public download catalog stale")
-                    check_catalog(root,catalog,lock["repository"])
+            verify_sites(catalog,lock["repository"],request)
     field=kind+"MetadataVerifiedAt"
     if field not in clock.data: clock.data[field]=utc_now()
     clock.data[kind+"RequestToMetadataSeconds"]=(parse_time(clock.data[field])-parse_time(lock["requestedAt"])).total_seconds()

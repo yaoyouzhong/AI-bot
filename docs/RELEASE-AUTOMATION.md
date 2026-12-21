@@ -197,3 +197,12 @@ bridge, then verify both firmware updates with the new bridge. Older clients
 may only recognize full ESP bundles or require a component tag for flash ZIPs.
 Document the bridge-first route in both languages. Stop on any unresolved route.
 Do not add legacy or internal ZIPs to a compact release.
+
+### 双站发布限时
+
+从用户首次明确确认发布的 UTC 时刻起算，目标 600 秒内完成。不得从开始上传、重试或恢复会话重新计时。超过 480 秒提示具体缺项，超过 600 秒计为超时，继续安全收尾。禁止因赶时间跳过 CI、回读、权限或实机验收。
+
+1. 确认前完成构建、验收、来源登记、受保护 PR 检查和平台权限预检。把双语安装、升级和版本说明作为同一份待审核差异准备好，避免逐项推送触发多轮 CI。对支持协调器的范围，生成 scope 后运行 `python scripts/release_coordinator.py preflight PLAN`。在本地验证正式版本对应的双语分类及首页模板，核对已发布目录，按摘要预备五个镜像文件。成功不代表有写权限。工作目录和已验原件保留在各自持久目录，内存目录只做可重建缓存。
+2. 记录真实授权后另开终端执行 `python scripts/release_coordinator.py budget PLAN --watch`。沿用原 run 和单草稿路径。前 120 秒用于受保护合入、标签和唯一草稿，至 300 秒完成原端并行上传及 GitHub 回读。确认过期、身份不符或网络错误均不能当成功。
+3. GitHub 可下载后立即并行执行 Gitee 镜像和同一个双语文档 PR 的收尾。五个原件按摘要复用，单版本不缺包。争取在 480 秒内完成镜像和文档 CI。按原审批正常合入文档后依次执行 sync-homepage-source、verify-homepage 和 collect-homepage。预留 120 秒给最终同步及回读。budget 返回 0 表示限时内完成，1 表示待办或失败，2 表示超时。run 中的 publicDownloadVerified 仅指 GitHub。
+4. 独立 TAB5 工程仍走原已批准分端路径，不能伪装成协调器原生构建。两站收尾后执行只读 `python scripts/release_sync_audit.py TAG PRODUCT_COMMIT DOCUMENT_MAIN GITHUB_MANIFEST --confirmed-at UTC`。清单使用上传前冻结的 GitHub 文件名到 bytes、sha256 的映射。它检查两站主干和标签、正式发布、摘要、Gitee 五个文件的完整字节及双语下载和主页。实际画面和用户验收另留原始回执。报告使用本次核验结束时间，事后复核不能倒填首次完成时间。外部服务和保护审批超出预算时如实记超时。

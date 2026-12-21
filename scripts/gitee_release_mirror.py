@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import time
 
 import download_catalog as dc
 import release_pipeline as p
@@ -168,9 +169,15 @@ def verify_attachment(tag,asset,expected,*,request=dc.request):
     if asset.get("browser_download_url")!=url or asset.get("size")!=expected["bytes"]:
         raise ValueError("Gitee attachment identity/size mismatch: "+name)
     digest=hashlib.sha256(); count=0
+    # The socket timeout alone is reset by every small read. Bound the
+    # sustained slow-download case too. Never promote an unverified file.
+    deadline=time.monotonic()+120
     with request(url) as response:
+        read=getattr(response,"read1",response.read)
         while True:
-            chunk=response.read(1024*1024)
+            chunk=read(256*1024)
+            if time.monotonic()>deadline:
+                raise TimeoutError("Gitee readback exceeded 120s: "+name)
             if not chunk:break
             count+=len(chunk)
             if count>expected["bytes"]:raise ValueError("Gitee download too large: "+name)
@@ -291,7 +298,7 @@ def sync(catalog,tag,target,title,body,cache,*,local_files=None,execute=False,cl
         except Exception:
             stopped.set();raise
     # All binaries in parallel; checksum deferred until they are all verified.
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(one,sorted(manifest)))
     one("SHA256SUMS.txt")
     if set(inventory(release_id))!=set(expected):raise ValueError("Gitee mirror inventory differs after upload")
