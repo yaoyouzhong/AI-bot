@@ -195,7 +195,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             while (_flashActions.TryDequeue(out var action)) action();
             PollAntigravityReadRequest();
             timing.Step("actions");
-            _healthGuard?.Pulse(_runtime.Health.Snapshot,_runtime.MonitorExpected,_runtime.Health.Options.Enabled,_runtime.FaultedCollectors+_services.FaultedServices,_services.FaultSources|(_runtime.FaultedCollectors>0?RuntimeFaultSource.Collectors:0));
+            int collectorFaults=_runtime.FaultedCollectors;
+            _healthGuard?.Pulse(_runtime.Health.Snapshot,_runtime.MonitorExpected,_runtime.Health.Options.Enabled,collectorFaults+_services.FaultedServices,_services.FaultSources|(collectorFaults>0?RuntimeFaultSource.Collectors:0));
             timing.Step("health");
             var status = _runtime.Capture();
             if(_runtime.Weather.LocationNeedsPermission&&!_weatherLocationNoticeShown&&!_requestingWeatherLocation) {
