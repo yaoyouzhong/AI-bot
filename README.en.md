@@ -157,11 +157,12 @@ Configure up to four app/folder launchers in Device Center → TAB5 → Computer
 
 <!-- latest-product:start -->
 
-**v1.0.61** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.61)
+**v1.0.62** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.62)
 
-Current public versions: Windows 0.6.51 · Mac 0.6.52 · TAB5 0.2.333-ui · ESP8266 0.5.12
+Current public versions: Windows 0.6.53 · Mac 0.6.52 · TAB5 0.2.334-ui · ESP8266 0.5.12
 
-- **Mac bridge 0.6.52 · Fixes:** Fixed an issue where TAB5 could show an idle conversation as busy after restarting Codex. Open the original conversation on your Mac and check that the composer shows Send before continuing from TAB5.
+- **Desktop bridge 0.6.53 · Fixes:** Missing playback state or timeline data no longer leaves the Windows system monitor reporting a persistent bridge error. Failed collectors retry automatically while other collectors keep running.
+- **TAB5 firmware 334 · Improvements:** Hold Backspace to delete continuously. Move anywhere into the prompt or swipe up clearly, then release on the red prompt to clear text and pending pinyin. Slide back to cancel. Attachments stay in place.
 
 <!-- latest-product:end -->
 
@@ -178,11 +179,11 @@ v1.0.61 updates only the Mac bridge. No flashing is required. If delivery is unc
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.51 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-bridge-v0.6.51-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.53 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.62/AI-bot-bridge-v0.6.53-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.62/SHA256SUMS.txt) |
 | Mac bridge · macOS 13+ / Apple Silicon | 0.6.52 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.61/AI-bot-bridge-v0.6.52-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.61/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.12 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.333-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-tab5-0.2.333-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.333-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/AI-bot-tab5-0.2.333-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.60/SHA256SUMS.txt) |
+| TAB5 · first install from factory system | 0.2.334-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.62/AI-bot-tab5-0.2.334-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.62/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.334-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.62/AI-bot-tab5-0.2.334-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.62/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
