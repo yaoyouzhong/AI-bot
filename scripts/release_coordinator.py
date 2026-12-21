@@ -266,6 +266,82 @@ def assemble(plan):
         report.append(request)
     return {"acceptanceRequests":report}
 
+def preflight(plan):
+    """Read-only remote warmup before requesting approval. Not an authorization."""
+    import homepage_release as home
+    plan,data,lock=load_plan(plan)
+    sc,_=read_scope(plan,data,lock)
+    require(GITEE_ACTION in sc["actions"],"Dual-site preparation needs Gitee scope")
+    catalog,local=candidate_mirror_catalog(plan,data,lock)
+    require(mirror.expected_assets(catalog)==sc["mirrorAssets"],"Mirror scope changed")
+    components=[pp.component_plan(e) for e in pp.release_entries(plan)[1]]
+    product=pp.render_product(data["repository"],lock["productTag"][1:],components)
+    for name,heading in home.HEADINGS.items():
+        block=home.render(catalog,lock["productTag"],product["body"],name,data["repository"])
+        home.replace_block((ROOT/name).read_text(encoding="utf-8"),heading,block)
+    with run_lease(plan.parent),ThreadPoolExecutor(max_workers=3) as pool:
+        cache=pool.submit(mirror.prepare,catalog,plan.parent/"mirror-cache",local)
+        latest=pool.submit(mirror.Client(True).latest)
+        public=pool.submit(dc.public_releases)
+        require(dc.discover(public.result())==dc.load(),"Stale download catalog")
+        current=latest.result()
+        if current:
+            require(current["tag_name"]==home.latest_tag(dc.load()),"Check Gitee baseline before approval")
+        files=cache.result()
+        require(set(files)==set(sc["mirrorAssets"]),"Incomplete mirror cache")
+    return {"scopeId":sc["scopeId"],"originals":sorted(files),"readOnlyRemote":True,
+            "writePermissionTested":False,"limitSeconds":600}
+
+
+def budget(plan,watch=False):
+    """A timing report only. Recheck approval and immutable scope before polling."""
+    plan,data,lock=load_plan(plan)
+    sc,_=read_scope(plan,data,lock)
+    approval=read_confirmation(plan,sc)
+    previous=None
+    while True:
+        result=measure(plan.parent,sc,approval)
+        if not watch or result["complete"] or result["status"]=="overdue":
+            return result
+        state=(result["status"],result["missing"])
+        if previous!=state:
+            print(json.dumps(result),file=sys.stderr,flush=True)
+            previous=state
+        time.sleep(1)
+
+
+def measure(root,sc,approval):
+    start=f.parse_time(approval["confirmedAt"])
+    def read(name):
+        path=root/(name+".json")
+        return p.read(path) if path.exists() else {}
+    timing=read("timing")
+    events={}
+    if timing:
+        require(timing.get("bindingId")==sc["bindingId"] and timing.get("confirmedAt")==approval["confirmedAt"],
+                "Timing and approval differ")
+        events["github"]=timing.get("publicDownloadVerifiedAt")
+    for name,state in (("gitee-result","success"),("homepage-source","synced"),
+                       ("homepage-result","metadata-verified"),("homepage-visual-receipt","complete")):
+        record=read(name)
+        if record.get("scopeId")!=sc["scopeId"] or record.get("status")!=state:
+            continue
+        if name=="gitee-result":
+            proof=record.get("mirror",{})
+            if not (proof.get("verifiedBytes") and proof.get("public") and proof.get("tag")==sc["productTag"]):
+                continue
+        events[name]=record.get("recordedAt")
+    required=("github","gitee-result","homepage-source","homepage-result","homepage-visual-receipt")
+    missing=[k for k in required if not events.get(k)]
+    times={k:(f.parse_time(v)-start).total_seconds() for k,v in events.items() if v}
+    require(all(t>=0 for t in times.values()),"Evidence predates approval")
+    elapsed=(f.parse_time(f.utc_now())-start).total_seconds() if missing else max(times.values())
+    return {"limitSeconds":600,"seconds":elapsed,"remaining":max(0,600-elapsed),
+            "confirmedAt":approval["confirmedAt"],"complete":not missing,"missing":missing,
+            "secondsByEvent":times,"status":"overdue" if elapsed>600 else "complete" if not missing
+            else "warning" if elapsed>=480 else "pending"}
+
+
 def status(plan):
     plan,data,lock=load_plan(plan)
     native={}
@@ -528,7 +604,7 @@ def run(plan,execute=False):
                         require(json.load(response).get("tag_name")==lock["productTag"],"GitHub Latest changed during mirror")
                 result=mirror.sync(catalog,lock["productTag"],target,latest["name"],latest.get("body") or "",
                      root/"mirror-cache",local_files=locals,execute=True,client=client,latest_guard=guard)
-                return write_result(root,"gitee-result.json","success",{"mirror":result,"verifiedAt":f.utc_now()})
+                return write_result(root,"gitee-result.json","success",{"scopeId":sc["scopeId"],"mirror":result,"verifiedAt":f.utc_now()})
             except (ValueError,OSError,KeyError,TypeError,subprocess.SubprocessError,mirror.APIError) as error:
                 return write_result(root,"gitee-result.json","blocked",{"errorClass":type(error).__name__,
                                     "reason":str(error) if isinstance(error,(ValueError,mirror.APIError)) else type(error).__name__})
@@ -567,7 +643,7 @@ def run(plan,execute=False):
             if not mirror_future and verified_milestone():
                 mirror_future=pool.submit(mirror_worker);task=homepage_tasks(plan,data,lock,sc)
             result=mirror_future.result() if mirror_future else {"status":"blocked","reason":"No verified public download"}
-        return {"github":gh,"publicDownloadVerified":verified_milestone(),"gitee":result,
+        return {"budget":measure(root,sc,approval),"github":gh,"publicDownloadVerified":verified_milestone(),"gitee":result,
                 "homepageRequest":task,"confirmationId":approval["confirmationId"],
                 "status":"public; follow-up retained" if verified_milestone() else "blocked-before-public"}
 
@@ -601,12 +677,15 @@ def sync_homepage_source(plan,execute=False):
     allowed={"README.md","README.en.md","DOWNLOADS.md","DOWNLOADS.en.md","download-catalog.json",
              "docs/COMPONENT-VERSIONS.md","docs/FEATURES.zh.md","docs/FEATURES.en.md",
              "docs/FIRST-INSTALL.zh.md","docs/FIRST-INSTALL.en.md","docs/INSTALL.zh.md","docs/INSTALL.en.md",
-             "docs/SCREENSHOTS.md","docs/UPDATES.md"}
+             "docs/SCREENSHOTS.md","docs/UPDATES.md","docs/QUICKSTART.en.md"}
     if sc["mediaChanged"]:allowed|=set(sc["mediaPaths"])|{"licenses/materials.json"}
     paths=set(p.git("diff","--name-only",product_target,target).splitlines())
     require(paths and paths<=allowed,"Closeout changed files outside approved homepage/media scope")
     if execute:
-        with run_lease(plan.parent):gitee_source_sync(target)
+        with run_lease(plan.parent):
+            gitee_source_sync(target)
+            write_result(plan.parent,"homepage-source.json","synced",
+                         {"scopeId":sc["scopeId"],"sourceCommit":target,"releaseCommit":product_target})
     return {"execute":execute,"sourceCommit":target,"releaseCommit":product_target,"paths":sorted(paths),
             "repository":mirror.REPOSITORY,"closeoutPr":actual["number"]}
 
@@ -647,8 +726,9 @@ def main():
     q=sub.add_parser("init");q.add_argument("lock_file",type=Path);q.add_argument("workspace",type=Path)
     q.add_argument("--publisher-platform",required=True);q.add_argument("--publisher-account",required=True)
     q.add_argument("--gitee",action="store_true");q.add_argument("--gitee-source-sync",action="store_true");q.add_argument("--media-changed",action="store_true");q.add_argument("--media-path",dest="media_paths",action="append")
-    for cmd in ("requests","assemble","status","scope","prepare-unchanged","run","verify-homepage","sync-homepage-source"):
+    for cmd in ("budget","preflight","requests","assemble","status","scope","prepare-unchanged","run","verify-homepage","sync-homepage-source"):
         q=sub.add_parser(cmd);q.add_argument("plan",type=Path)
+        if cmd=="budget":q.add_argument("--watch",action="store_true")
         if cmd in ("run","sync-homepage-source"):q.add_argument("--execute",action="store_true")
     q=sub.add_parser("collect-homepage");q.add_argument("plan",type=Path);q.add_argument("receipt",type=Path)
     q=sub.add_parser("import-native");q.add_argument("plan",type=Path);q.add_argument("platform");q.add_argument("drop",type=Path)
@@ -658,13 +738,14 @@ def main():
     q=sub.add_parser("confirmation");q.add_argument("plan",type=Path);q.add_argument("--confirmed-at",required=True)
     q.add_argument("--authorization-ref",required=True);q.add_argument("--actions",nargs="+",required=True)
     args=vars(parser.parse_args());cmd=args.pop("command")
-    handlers={"init":init,"requests":requests,"assemble":assemble,"status":status,"scope":scope,
+    handlers={"budget":budget,"preflight":preflight,"init":init,"requests":requests,"assemble":assemble,"status":status,"scope":scope,
               "prepare-unchanged":prepare_unchanged,"run":run,"native-run":native_run,"confirmation":confirmation,
               "verify-homepage":verify_homepage,"collect-homepage":collect_homepage,
               "import-native":import_native,"import-acceptance":import_acceptance,"sync-homepage-source":sync_homepage_source}
     try:
         result=handlers[cmd](**args)
         print(json.dumps(result,ensure_ascii=False,indent=2))
+        if cmd=="budget" and result["status"]!="complete":return 2 if result["status"]=="overdue" else 1
         if cmd=="run" and args.get("execute") and not result["publicDownloadVerified"]:return 1
     except (ValueError,OSError,KeyError,TypeError,subprocess.SubprocessError,mirror.APIError) as error:
         print("COORDINATOR_BLOCKED: "+(str(error) if isinstance(error,(ValueError,mirror.APIError)) else type(error).__name__),file=sys.stderr);return 1
