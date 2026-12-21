@@ -88,6 +88,12 @@ def assemble(raw, output, component, platform, source, *, require_stamps=False, 
     raw, output = Path(raw), Path(output)
     sha(source)
     current = versions()
+    retained = component == "bridge" and "retainedMac" in components()["bridge"]
+    if retained:
+        from check_version import check_bridge
+        check_bridge(ROOT, current["bridge"])
+    if retained and (desktop_platform() != "windows" or platform != "windows" or not require_stamps):
+        raise ValueError("Retained Mac requires stamped Windows-only assembly")
     selected = [resolve(raw, key, current[component]) for key in selected_keys(component, platform)]
     flash = ESP_FLASH_TEMPLATE.format(version=current["esp8266"])
     if component == "esp8266" and (raw / flash).is_file():
@@ -97,6 +103,9 @@ def assemble(raw, output, component, platform, source, *, require_stamps=False, 
         stamps = [read(p) for p in raw.glob("BUILD-SOURCE-*.json")]
         if not stamps or any(s["sourceCommit"] != source for s in stamps):
             raise ValueError("Native build source SHAs disagree")
+        if retained and (len(stamps) != 1 or stamps[0].get("platform") != "windows"
+                         or not (raw / "BUILD-SOURCE-windows.json").is_file()):
+            raise ValueError("Expected one Windows build receipt")
         manifest = {}
         for name in selected:
             records = [s["files"][name] for s in stamps if name in s["files"]]

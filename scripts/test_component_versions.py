@@ -18,6 +18,8 @@ class ComponentVersionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             records = components()
+            records["bridge"].pop("retainedMac", None)  # Synthetic dual-platform release
+            records["bridge"]["desktopPlatform"] = "all"
             (root / "release-manifest.json").write_text(json.dumps({"schemaVersion": 1, "components": records}))
             expected = {"bridge": "2.0.0", "esp8266": "0.5.0", "tab5": "0.2.89-ui"}
             for name, record in records.items():

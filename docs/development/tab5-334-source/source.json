@@ -1,0 +1,27 @@
+{
+  "version": "0.2.334-ui",
+  "sourceCommit": null,
+  "baseCommit": "e39d4df72d5c4ed4bb251fbc71b51c9fa028a88f",
+  "internalRevision": "R1",
+  "applicationSha256": "e8ae0167c1bfedbaf22f788cf660f5e0d493b120a51566151de13ddf203646bd",
+  "elfSha256": "02615704e00ef1ec354d7003c4600597268979e651fd371f8a74fa14f8f4fdf8",
+  "sourceInventorySha256": "f11e2fb209db04f6c235692cdb37d566484d418588abccd3b2d282754ca4ca66",
+  "patchSha256": "cd22500fa6a9c306a3aee8146c258bb1db6c84669c51f7dc84a639ff5f54682f",
+  "sdk": {
+    "sdkCommit": "f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0",
+    "ESP-IDF-local-changes.patch": "722d0de09666160be107bcaf958a1888212a8bda1aefc399ecdaa064e37c635f",
+    "nimbleCommit": "0225775e49669cd4f070400908f73718bddce83b",
+    "ESP-IDF-nimble-local-changes.patch": "4c5596ff7c35a2bd71112f02db65f9a025073040760c42152392630bcecb6873",
+    "sdkconfig": "ee9abd2fabb90d59c2f2e9f4432dcbf80e2ae782d546fef37a704ed6d3522b37",
+    "sdkconfig.defaults": "5ab3fba64ca3e77c6ca428a754779f9408bd5aa656591ccb43a38284926388a2",
+    "partitions.csv": "1d0fb31cd2d6d7f74150a11b0590bd127599d49d1684d682854ed7218da91b26",
+    "dependencies.lock": "44f43816e27e96016be72205d2820646c6adf51b8899d7f4f1cb913395b271ba"
+  },
+  "files": 1083,
+  "defines": [
+    "TAB5_USB_HID=ON",
+    "TAB5_LOCAL_ART=ON",
+    "TAB5_LOCAL_VERSION=0.2.334-ui"
+  ],
+  "bootSource": "v1.0.60 first-install (333 manifest traces boot to v1.0.59)"
+}

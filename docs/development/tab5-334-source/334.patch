@@ -1,0 +1,153 @@
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -3288,27 +3288,39 @@
+         composer->mode==lv_keyboard_get_mode(codex_keyboard)&&lv_obj_is_visible(key)&&
+         composer->revision==codex_nav_revision&&composer->draft==codex_draft_for(codex_selected,false)&&
+         (!composer->draft||composer->draft->revision==composer->draft_revision);
+-    // PRESS_LOCK retains the contact across the hint and earlier key rows.
+-    // Crossing the top of the hint does not mean the user withdrew consent.
+-    bool inside=composer->armed?(dx<=18&&up>=-12&&p.y>=64):
+-        (dx<=14&&LV_ABS(up)<=14&&lv_obj_hit_test(key,&p));
++    // Keep the captured pointer while it traverses other rows. Use the
++    // actual hint bounds, including both corners, even on a fast release.
++    bool clear=false;
++    if(valid&&composer->armed){
++        lv_area_t hint;
++        lv_obj_get_coords(composer->hint,&hint);
++        bool hit=p.x>=hint.x1&&p.x<=hint.x2&&p.y>=hint.y1&&p.y<=hint.y2;
++        // The hint ends eight pixels above the key. Returning to its row
++        // always disarms. Small hysteresis absorbs jitter after confirmation.
++        bool above=p.y<hint.y2+9&&p.y>=64;
++        bool swipe=up>=26&&dx<=2*up;
++        bool near=up>=20&&dx<=2*up+10;
++        bool edge=p.x>=hint.x1-6&&p.x<=hint.x2+6&&p.y>=hint.y1-6&&p.y<=hint.y2+6;
++        clear=hit||(above&&(swipe||(composer->confirm&&(near||edge))));
++    }
+     if(code==LV_EVENT_RELEASED){
+-        bool clear=valid&&inside&&composer->confirm&&up>=52;
+         compose_erase_end(false);
+         if(clear)codex_clear_draft();
+         return;
+     }
+-    if(!valid||!inside||(composer->confirm&&up<52)){compose_erase_end(true);return;}
++    if(!valid||(!composer->armed&&(dx>14||LV_ABS(up)>14||!lv_obj_hit_test(key,&p)))){
++        compose_erase_end(true);return;
++    }
+     if(code==LV_EVENT_LONG_PRESSED){
+         composer->armed=true;composer->start=p;composer->tick=lv_tick_get();
+         if(key==codex_keyboard)lv_buttonmatrix_set_selected_button(key,LV_BUTTONMATRIX_BUTTON_NONE);
+         compose_erase_hint(false);
++        lv_obj_update_layout(composer->hint);
+         return;
+     }
+     if(code!=LV_EVENT_PRESSING||!composer->armed)return;
+-    if(up>=12)composer->sliding=true;
+-    if(!composer->sliding&&dx>12){compose_erase_end(true);return;}
+-    if(up>=52&&!composer->confirm)compose_erase_hint(true);
++    if(clear||LV_ABS(up)>=12||dx>12)composer->sliding=true;
++    if(clear!=composer->confirm)compose_erase_hint(clear);
+     // Never catch up missed ticks. Only our synchronous edit advances the guard.
+     if(!composer->sliding&&lv_tick_elaps(composer->tick)>=110){
+         composer->tick=lv_tick_get();
+@@ -6145,6 +6157,8 @@
+         ui_text_font(caption,i?&tab5_font_26:&tab5_font_32,0);lv_obj_center(caption);
+     }
+     lv_obj_remove_event_cb(compose_erase,compose_edit);
++    // As on the full keyboard, keep diagonal drags out of the parent tabview.
++    lv_obj_remove_flag(compose_erase,LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+     lv_obj_add_event_cb(compose_erase,compose_edit,LV_EVENT_SHORT_CLICKED,NULL);
+     for(int i=0;i<2;i++){
+         lv_obj_t *key=i?codex_keyboard:compose_erase;
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R15";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2869,7 +2869,8 @@
+                 type_spelling("nihao");gallery_pointer_click(touch,key);
+                 assert(!strcmp(tab5_ime_pending(),"6442"));
+             }
+-            for(int m=0;m<13;m++){
++            for(int m=0;m<23;m++){
++                printf("test layout=%d m=%d\n",layout,m);key.y=(layout?490:338)+(m==18?18:0);
+                 tab5_ime_reset_for(codex_ime_panel);
+                 lv_textarea_set_text(codex_input,layout?"Hello world":"今天下午一起去公园");
+                 if(!layout)type_spelling("nihao");
+@@ -2923,25 +2924,42 @@
+                 assert(!strcmp(lv_textarea_get_text(codex_input),kept));
+                 unsigned rev=d->revision;
+                 if(m){
+-                    if(m==12){
++                    if(m>=13){
++                        // Cross the key boundary after lateral drift. Include
++                        // both edges, a release-only move and a jitter frame.
++                        camera_touch_point.x-=32;lv_indev_read(touch);
++                        assert(composer->pointer&&!composer->confirm);
++                        lv_point_t target={m==14||m==16?hold_area.x2:hold_area.x1,
++                                           m==15||m==16?hold_area.y2:hold_area.y1};
++                        if(m==17)target=(lv_point_t){key.x-95,key.y-78};
++                        if(m==18)target=(lv_point_t){key.x,actual.y1-3};
++                        if(m==21)target=(lv_point_t){key.x-120,key.y};
++                        if(m==22)target=(lv_point_t){key.x+4,key.y-5};
++                        camera_touch_point=target;
++                        if(m!=19){
++                            lv_indev_read(touch);
++                            assert(composer->pointer&&composer->confirm==(m<=20));
++                            if(m==20){camera_touch_point.x-=3;lv_indev_read(touch);assert(composer->confirm);}
++                        }
++                    }else if(m==12){
+                         for(int dy=8;dy<=160;dy+=8){
+                             camera_touch_point.y=key.y-dy;
+                             lv_tick_inc(16);lv_indev_read(touch);
+                             if(!composer->pointer)printf("lost layout=%d dy=%d\n",layout,dy);
+-                            assert(composer->pointer&&composer->confirm==(dy>=52));
++                            assert(composer->pointer&&composer->confirm==(camera_touch_point.y<=hold_area.y2||(dy>=26&&camera_touch_point.y<actual.y1)));
+                         }
+-                    }else{camera_touch_point.y-=m==1?25:64;lv_indev_read(touch);}
+-                    assert(composer->confirm==(m!=1));
++                    }else{camera_touch_point.y-=m==1?12:64;lv_indev_read(touch);}
++                    if(m<=12)assert(composer->confirm==(m!=1));
+                     if(m==11){
+                         lv_obj_update_layout(lv_screen_active());
+                         lv_obj_get_coords(composer->hint,&a);
+                         assert(!memcmp(&a,&hold_area,sizeof(a)));
+                         assert(!strcmp(lv_label_get_text(composer->hint),en?"Release to clear":"松手清空"));
+                         assert(lv_color_eq(lv_obj_get_style_bg_color(composer->hint,0),lv_color_hex(0xff5d5f)));
+-                        if(layout==en)capture(en?"erase-release-en":"erase-release-zh");
++                        if(layout==en||layout==2)capture(layout==2?(en?"erase-confirm-symbol-en":"erase-confirm-symbol-zh"):(en?"erase-release-en":"erase-release-zh"));
+                     }
+                     if(m==2)camera_touch_point=key;
+-                    if(m==3)camera_touch_point.x-=40;
++                    if(m==3)camera_touch_point=(lv_point_t){key.x-80,key.y};
+                     if(m==4)camera_touch_point.y=40;
+                     if(m==5)codex_nav_revision++;
+                     if(m==6)d->revision++;
+@@ -2949,7 +2967,7 @@
+                     if(m==8)lv_obj_send_event(composer->key,LV_EVENT_DEFOCUSED,NULL);
+                     if(m==9)codex_send_queued=true;
+                     if(m==10)codex_voice_waiting=true;
+-                    lv_tick_inc(500);lv_indev_read(touch);
++                    if(m!=19){lv_tick_inc(500);lv_indev_read(touch);}
+                     assert(!strcmp(lv_textarea_get_text(codex_input),kept)&&d->revision==rev+(m==6));
+                 }
+                 camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(touch);
+@@ -2959,12 +2977,13 @@
+                 assert(lv_obj_get_width(compose_history)==1196);
+                 if(!layout&&m==3)ui_text(compose_history,compose_title());
+                 assert(!strcmp(d->images[0],image)&&preview_submit_count==sends);
+-                if(m>=11)assert(!*lv_textarea_get_text(codex_input)&&!tab5_ime_chat_has_input()&&d->revision==rev+2);
++                if(m>=11&&m<=20)assert(!*lv_textarea_get_text(codex_input)&&!tab5_ime_chat_has_input()&&d->revision==rev+2);
+                 else{
+                     assert(!strcmp(lv_textarea_get_text(codex_input),kept)&&d->revision==rev+(m==6));
+                     if(!layout)assert(!strcmp(tab5_ime_pending(),"644"));
+                 }
+             }
++            tab5_ime_reset_for(codex_ime_panel);
+             // One continuous hold must cross from preedit to text without a
+             // second delete on release. A mode round trip cancels permanently.
+             lv_textarea_set_text(codex_input,"abcd字");
