@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.53 - 2026-12-21
+
+- Windows retries failed collectors and handles missing playback state and timeline data.
+
 ## 0.6.52 - 2026-12-19
 
 ### macOS 0.6.52

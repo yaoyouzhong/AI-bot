@@ -112,12 +112,12 @@ internal sealed class NowPlayingService : IDisposable
                 if(_manager is null){using var request=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);request.CancelAfter(TimeSpan.FromSeconds(2));
                     try{
                         _manager=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(request.Token);
-                        _manager.SessionsChanged+=SessionsChanged;
+                        if(_manager is not null)_manager.SessionsChanged+=SessionsChanged;
                     }
                     catch(OperationCanceledException) when(!cancellationToken.IsCancellationRequested){systemDiagnostic="SMTC request timed out";}}
                 if(_manager is not null){
                     var current=_manager.GetCurrentSession();
-                    var sessions=_manager.GetSessions().Take(16).ToArray();
+                    var sessions=_manager.GetSessions()?.OfType<GlobalSystemMediaTransportControlsSession>().Take(16).ToArray()??[];
                     _hasSystemSessions=sessions.Length>0;
                     var readings=await Task.WhenAll(sessions.Select(s=>ReadSystemAsync(s,ReferenceEquals(s,current),cancellationToken)));
                     candidates.AddRange(readings.OfType<MediaPlaybackSource>());
@@ -209,12 +209,13 @@ internal sealed class NowPlayingService : IDisposable
             var properties=await session.TryGetMediaPropertiesAsync().AsTask(timeout.Token);
             string title=properties?.Title?.Trim()??"";if(title.Length==0)return null;
             var playback=session.GetPlaybackInfo();
-            if(playback.PlaybackStatus is not (GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing or GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused))return null;
+            if(playback?.PlaybackStatus is not (GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing or GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused))return null;
             var timeline=session.GetTimelineProperties();bool playing=playback.PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             var music=SystemSample(title,properties?.Artist??"",properties?.AlbumTitle??"",playing,
-                timeline.StartTime.TotalSeconds,timeline.EndTime.TotalSeconds,timeline.Position.TotalSeconds,
-                timeline.LastUpdatedTime,DateTimeOffset.UtcNow,playback.PlaybackRate);
+                timeline?.StartTime.TotalSeconds??0,timeline?.EndTime.TotalSeconds??0,timeline?.Position.TotalSeconds??0,
+                timeline?.LastUpdatedTime??default,DateTimeOffset.UtcNow,playback.PlaybackRate);
             string source=session.SourceAppUserModelId;
+            if(string.IsNullOrWhiteSpace(source))return null;
             music=music with{SystemMediaSource=source};
             return new(source,title+"\n"+music.Artist+"\n"+music.Album,music,
                 "smtc; timeline="+(music.TimelineAvailable?"available":music.DurationSeconds>0?"duration only":"unavailable"),current,properties?.Thumbnail);

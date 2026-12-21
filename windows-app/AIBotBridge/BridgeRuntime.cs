@@ -11,12 +11,12 @@ internal sealed class BridgeRuntime : IDisposable
     private readonly NowPlayingService _music;
     private readonly RuntimeHealthService _health;
     private readonly LocalizedTextResources _localizedText = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string,(CancellationTokenSource Stop,Task Run)> _workers = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string,CollectorWorker> _workers = new();
     private HashSet<string> _sources=DeviceRegistryStore.SourceIds.ToHashSet();
     private readonly Func<string,CancellationToken,Task>? _collector;
     private readonly SemaphoreSlim _demandGate=new(1,1);
     internal string[] ActiveCollectors=>_workers.Keys.Order().ToArray();
-    internal int FaultedCollectors=>_workers.Values.Count(w=>w.Run.IsFaulted);
+    internal int FaultedCollectors=>_workers.Values.Count(w=>w.Faulted);
     internal bool MonitorExpected=>_workers.ContainsKey("health")&&_health.Options.Enabled;
     internal Func<RuntimeHealthCheck?>? GuardCheck {get;set;}
     private DisplayPolicy? _displayPolicy;
@@ -46,7 +46,7 @@ internal sealed class BridgeRuntime : IDisposable
     private void StartCollectors(HashSet<string> sources) {
         foreach(var (name,run) in new (string,Func<CancellationToken,Task>)[]{("weather",_weather.RunAsync),("stocks",_stocks.RunAsync),("quotas",_quotas.RunAsync),("system",_systemMetrics.RunAsync),("music",_music.RunAsync),("health",_health.RunAsync)}) {
             if(!sources.Contains(name=="health"?"system":name)||_workers.ContainsKey(name))continue;
-            var stop=CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);_workers[name]=(stop,Task.Run(()=>_collector is null?run(stop.Token):_collector(name,stop.Token)));
+            _workers[name]=new CollectorWorker(name,_collector is null?run:token=>_collector(name,token),_shutdown.Token);
         }
     }
     internal async Task ApplyDemandAsync(DeviceDataDemand demand) {

@@ -3,7 +3,16 @@
   "components": {
     "bridge": {
       "versionFile": "VERSION",
-      "desktopPlatform": "macos",
+      "desktopPlatform": "windows",
+      "retainedMac": {
+        "version": "0.6.52",
+        "tag": "v1.0.61",
+        "file": "AI-bot-bridge-v0.6.52-macos-arm64.zip",
+        "size": 20919220,
+        "sha256": "19793411acca2ce338e2685823d2fc0c7a38a23602b0ca4ef17f49aaa9989809",
+        "plistSha256": "ee5d849e4a4b63ecb1e94896f3d0f8731e150d25d6ea6ebb1912a9f73f1d0701",
+        "checksumsSha256": "a04f8d91bbcd10c18a1d530483c523bde21858dafff9b112f47f3962174fd29a"
+      },
       "tagPrefix": "bridge-v",
       "changelogs": ["CHANGELOG.md", "CHANGELOG.zh.md"]
     },
