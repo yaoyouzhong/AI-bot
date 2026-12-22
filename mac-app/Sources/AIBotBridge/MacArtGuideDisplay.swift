@@ -14,6 +14,37 @@ enum MacArtGuideDisplay {
         return (brief ?? "") + "\n\n" + (overview ?? "")
     }
 
+    // Only the detail reader groups labelled lines. Keep unstructured introductions verbatim.
+    static func detailIntroduction(_ brief: String?, _ overview: String?, displayTitle: String) -> String {
+        let text = introduction(brief, overview)
+        var originals = [String](), translations = [String]()
+        var dates = [String](), materials = [String](), sizes = [String]()
+        var commentary = [String]()
+        var paragraphBreak = false
+        for line in normalize(text).components(separatedBy: "\n") {
+            let value = line.trimmingCharacters(in: .whitespaces)
+            if value.hasPrefix("馆藏原题：") { originals.append(line) }
+            else if ["中文译名：", "中文名：", "馆录汉字题名："].contains(where: value.hasPrefix) { translations.append(line) }
+            else if value.hasPrefix("年代：") { dates.append(line) }
+            else if value.hasPrefix("材质与形制：") { materials.append(line) }
+            else if value.hasPrefix("尺寸：") { sizes.append(line) }
+            else if value.isEmpty { paragraphBreak = !commentary.isEmpty }
+            else {
+                if paragraphBreak { commentary.append("") }
+                commentary.append(line)
+                paragraphBreak = false
+            }
+        }
+        let facts = dates + materials + sizes
+        guard !originals.isEmpty || !translations.isEmpty || !facts.isEmpty else { return text }
+        if originals.isEmpty && !translations.isEmpty {
+            let title = normalize(displayTitle).replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+            if !title.isEmpty { originals.append("馆藏原题：" + title) }
+        }
+        return [originals + translations, facts, commentary]
+            .filter { !$0.isEmpty }.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
+    }
+
     // Same conservative, scalar-based presentation rules as Windows.
     private static let verseEnds = ["诗","詩","绝句","絶句","絕句","诗句","詩句","词","詞"]
     private static let coupletEnds = ["联","聯","联句","聯句"]
