@@ -21,7 +21,7 @@
 | --- | --- | --- | --- |
 | 每日书法 · 标准版 | 2026.3（包 2026.12.07.2） | [下载 · 647 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) |
 | 每日书法 · 高清完整版 | 2026.3（包 2026.12.07.2） | [下载 · 2.23 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#calligraphy) |
-| 每日名画 · 标准版 | 2026.12.22.1 | [下载 · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.12.22.1/AI-bot-gallery-painting-standard-2026.12.22.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/gallery-2026.12.22.1/SHA256SUMS.txt) |
+| 每日名画 · 标准版 | 2026.12.22.1 | [下载 · 191 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/AI-bot-gallery-painting-standard-2026.12.22.1.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/AI-bot-gallery-painting-standard-2026.12.22.1.zip.sha256) |
 | 每日名画 · 高清完整版 | 2026.12.22.1 | [下载 · 2.93 GiB](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#download) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-HD.md#painting) |
 
 [首次安装图文指南](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/FIRST-INSTALL.zh.md) · [升级与排错](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/INSTALL.zh.md) · [书画精选图库](https://github.com/yaoyouzhong/AI-bot/blob/main/docs/GALLERY-PACKS.md)

@@ -55,7 +55,24 @@ def asset_url(item, filename=None):
     return f"{REPO}/releases/download/{item['tag']}/{filename or item['file']}"
 
 
+def gallery_sidecar(key, version, tag, assets):
+    """A product can add a gallery without replacing its original installer sums."""
+    if key not in ("painting", "calligraphy") or not valid_product_tag(tag):
+        return None
+    name = artifact_names(key, version)[0]
+    sidecar = name + ".sha256"
+    if sidecar not in assets:
+        return None
+    if name not in assets:
+        raise ValueError("Gallery checksum without its standard package")
+    return sidecar
+
+
 def checksum_name(item):
+    if item.get("checksumFile") is not None:
+        if item["checksumFile"] != item["file"] + ".sha256" or not item["file"].startswith("AI-bot-gallery-"):
+            raise ValueError("Invalid gallery checksum filename")
+        return item["checksumFile"]
     return item['file'] + '.sha256' if item['file'] == ESP_FLASH_TEMPLATE.format(version=item['version']) else 'SHA256SUMS.txt'
 
 
@@ -83,6 +100,10 @@ def validate(data):
             filenames = (ESP_FLASH_TEMPLATE.format(version=version), *filenames)
         if not re.fullmatch(pattern, version) or item["file"] not in filenames:
             raise ValueError(f"Wrong version/package for {key}")
+        if "checksumFile" in item:
+            if component != "gallery" or not valid_product_tag(item["tag"]) or not item["checksumFile"]:
+                raise ValueError("Invalid gallery checksum scope")
+            checksum_name(item)
         tag_component, tag_version = download_target(item["tag"])
         if tag_component == "gallery" and (component != "gallery" or tag_version != version):
             raise ValueError(f"Gallery tag and package disagree: {key}")
@@ -248,10 +269,16 @@ def discover(releases):
             raise ValueError(f"No published package for {key}")
         _, _, _, _, release, asset, version = max(candidates, key=lambda c: c[:4])
         checksum = asset['name'] + '.sha256' if asset['name'] == ESP_FLASH_TEMPLATE.format(version=version) else 'SHA256SUMS.txt'
-        if checksum not in {a["name"] for a in release["assets"]}:
+        names = [a["name"] for a in release["assets"]]
+        sidecar = gallery_sidecar(key, version, release["tag_name"], names)
+        if sidecar and (names.count(sidecar) != 1 or sidecar != asset["name"] + ".sha256"):
+            raise ValueError("Ambiguous gallery checksum")
+        if checksum not in names:
             raise ValueError(f"Missing checksum file for {key}")
         entries[key] = {"version": version, "tag": release["tag_name"], "file": asset["name"],
                         "size": asset["size"], "sha256": (asset.get("digest") or "").removeprefix("sha256:")}
+        if sidecar:
+            entries[key]["checksumFile"] = sidecar
     return validate({"schemaVersion": 1, "downloads": entries})
 
 
@@ -280,9 +307,10 @@ def verify_hd_online(hd, releases, sums):
         assets = {a["name"]: a for a in rows}
         if len(assets) != len(rows) or manifest_name not in assets or "SHA256SUMS.txt" not in assets:
             raise ValueError(f"Missing or ambiguous HD publication assets: {tag}")
-        sum_key = (tag, "SHA256SUMS.txt")
+        checksum = gallery_sidecar(key, item["version"], tag, assets) or "SHA256SUMS.txt"
+        sum_key = (tag, checksum)
         if sum_key not in sums:
-            sums[sum_key] = read_sums(item)
+            sums[sum_key] = read_sums(item, checksum)
         checksums = sums[sum_key]
         def verify_asset(name, size, digest):
             asset = assets.get(name, {})
