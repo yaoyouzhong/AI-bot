@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.54 - 2026-12-22
+
+### Windows / macOS 0.6.54
+
+**Improvements**
+
+- In the introduction to a painting or calligraphy work, you can now read the original catalog title and Chinese title first, followed by the date, medium, format and dimensions, then the commentary. Missing details are omitted.
+
 ## 0.6.53 - 2026-12-21
 
 - Windows retries failed collectors and handles missing playback state and timeline data.

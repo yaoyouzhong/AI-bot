@@ -5,7 +5,7 @@ namespace AIBotBridge;
 // Display composition only: the guide and the device/package wire stay unchanged.
 internal static class ArtGuideDisplay
 {
-    internal static string Introduction(string? brief, string? overview)
+    internal static string Introduction(string? brief, string? overview, string? displayTitle = null, bool orderDetails = false)
     {
         string b = LogicalLines(brief ?? "").Trim(), o = LogicalLines(overview ?? "").Trim();
         // Only suppress a literal, complete leading summary. Never delete a
@@ -14,7 +14,40 @@ internal static class ArtGuideDisplay
             (o.Length == b.Length || "。！？.!?".Contains(b[^1]) || " \t\r\n".Contains(o[b.Length]));
         string text = repeated || b.Length == 0 ? (o.Length == 0 ? "此图库尚未提供作品简介。" : o)
             : o.Length == 0 ? b : b + "\n\n" + o;
-        return text.Replace("\n", "\r\n");
+        return (orderDetails ? ArrangeIntroduction(text, displayTitle) : text).Replace("\n", "\r\n");
+    }
+
+
+    private static string ArrangeIntroduction(string text, string? displayTitle)
+    {
+        static int Group(string line)
+        {
+            string t = line.TrimStart();
+            if (t.StartsWith("馆藏原题：", StringComparison.Ordinal)) return 0;
+            if (t.StartsWith("中文译名：", StringComparison.Ordinal) ||
+                t.StartsWith("中文名：", StringComparison.Ordinal) ||
+                t.StartsWith("馆录汉字题名：", StringComparison.Ordinal)) return 1;
+            if (t.StartsWith("年代：", StringComparison.Ordinal) ||
+                t.StartsWith("材质与形制：", StringComparison.Ordinal) ||
+                t.StartsWith("尺寸：", StringComparison.Ordinal)) return 2;
+            return 3;
+        }
+        string[] lines = LogicalLines(text).Split('\n');
+        if (!lines.Any(line => Group(line) <= 2)) return text;
+        var groups = Enumerable.Range(0, 4).Select(_ => new List<string>()).ToArray();
+        foreach (string line in lines)
+        {
+            var group = groups[Group(line)];
+            if (string.IsNullOrWhiteSpace(line) && (group.Count == 0 || string.IsNullOrWhiteSpace(group[^1])))
+                continue;
+            group.Add(line);
+        }
+        // One long catalog title was kept in the heading to stay under the guide wire limit.
+        if (groups[0].Count == 0 && groups[1].Count != 0 && !string.IsNullOrWhiteSpace(displayTitle))
+            groups[0].Add("馆藏原题：" + LogicalLines(displayTitle).Replace('\n', ' ').Trim());
+        var titles = groups[0].Concat(groups[1]);
+        string[] parts = [string.Join("\n", titles), string.Join("\n", groups[2]), string.Join("\n", groups[3]).Trim()];
+        return string.Join("\n\n", parts.Where(part => !string.IsNullOrWhiteSpace(part)));
     }
 
     private static string LogicalLines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');

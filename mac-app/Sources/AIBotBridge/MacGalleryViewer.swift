@@ -152,7 +152,7 @@ struct MacGalleryPage {
     var chapters: [String] {
         func joined(_ keys: [String], _ fallback: String) -> String { let parts = keys.compactMap { guide[$0] as? String }.filter { !$0.isEmpty }; return parts.isEmpty ? fallback:parts.joined(separator:"\n\n") }
         let hasIntroduction=[guide["brief"] as? String,guide["overview"] as? String].compactMap { $0 }.contains { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
-        let introduction:Any=hasIntroduction ? MacArtGuideDisplay.introduction(guide["brief"] as? String,guide["overview"] as? String) : UiText.text("gallery.no_introduction")
+        let introduction:Any=hasIntroduction ? MacArtGuideDisplay.detailIntroduction(guide["brief"] as? String, guide["overview"] as? String, displayTitle: title) : UiText.text("gallery.no_introduction")
         return [UiText.format("gallery.license",introduction,work.license),
                 joined(["looking"],UiText.get("gallery.no_looking")), (guide["transcription"] as? String).flatMap { $0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? nil:$0 }.map { MacArtGuideDisplay.original(guide["title"] as? String,$0,guide["explanation"] as? String) } ?? UiText.get("gallery.no_original")]
     }
