@@ -16,6 +16,21 @@ class DownloadCatalogTests(unittest.TestCase):
     def setUp(self):
         self.data = catalog.load()
 
+    def test_gallery_checksum_is_separate_from_installer_sums(self):
+        item = self.data["downloads"]["painting"]
+        item.update(tag="v1.0.63", checksumFile=item["file"] + ".sha256")
+        releases = self.releases()
+        self.assertEqual(catalog.discover(releases), self.data)
+        self.assertEqual(catalog.checksum_name(item), item["file"] + ".sha256")
+        self.assertEqual(catalog.checksum_name(self.data["downloads"]["windows"]), "SHA256SUMS.txt")
+        assets = next(r["assets"] for r in releases if r["tag_name"] == item["tag"])
+        assets.append({"name": item["checksumFile"]})
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            catalog.discover(releases)
+        item["checksumFile"] = "../unrelated"
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            catalog.validate(self.data)
+
     def next_gallery_version(self):
         parts = max(tuple(map(int, self.data["downloads"][key]["version"].split(".")))
                     for key in ("painting", "calligraphy"))
@@ -175,6 +190,20 @@ class DownloadCatalogTests(unittest.TestCase):
         with patch.object(catalog,"request",side_effect=request) as requests:
             catalog.verify_hd_online(catalog.validate_hd(new),releases,{})
             self.assertEqual(requests.call_count,4)
+            migrated = copy.deepcopy(new)
+            entry = migrated["collections"]["painting"]
+            migrated_rows = copy.deepcopy(releases)
+            row = migrated_rows[0]
+            row["tag_name"] = entry["tag"] = "v1.0.63"
+            name = catalog.artifact_names("painting", entry["version"])[0]
+            row["assets"].extend([{"name": name}, {"name": name + ".sha256"}])
+            replies[catalog.asset_url(entry,entry["manifestFile"])] = replies[catalog.asset_url(painting,painting["manifestFile"])]
+            sidecar = catalog.asset_url(entry,name + ".sha256")
+            replies[sidecar] = replies[catalog.asset_url(painting,"SHA256SUMS.txt")]
+            catalog.verify_hd_online(migrated,migrated_rows,{})
+            replies[sidecar] = b""
+            with self.assertRaisesRegex(ValueError,"Published HD asset mismatch"):
+                catalog.verify_hd_online(migrated,migrated_rows,{})
             releases[1]["assets"][1]["digest"] = "sha256:"+"c"*64
             with self.assertRaisesRegex(ValueError,"Published HD asset mismatch"):
                 catalog.verify_hd_online(new,releases,{})
@@ -312,6 +341,7 @@ class DownloadCatalogTests(unittest.TestCase):
         expected = copy.deepcopy(self.data)
         for key in ("painting", "calligraphy"):
             entry = expected["downloads"][key]
+            entry.pop("checksumFile", None)  # The next release uses only its own aggregate sums.
             entry.update(version=version, tag=release["tag_name"],
                          file=catalog.SPECS[key][1].format(version=version))
             release["assets"].append({"name": entry["file"], "size": entry["size"],
@@ -327,6 +357,7 @@ class DownloadCatalogTests(unittest.TestCase):
         expected = copy.deepcopy(self.data)
         for key in ("painting", "calligraphy"):
             entry = expected["downloads"][key]
+            entry.pop("checksumFile", None)  # The next release uses only its own aggregate sums.
             entry.update(version=version, tag=release["tag_name"],
                          file=catalog.artifact_names(key, version)[1])
             release["assets"].append({"name": entry["file"], "size": entry["size"],
