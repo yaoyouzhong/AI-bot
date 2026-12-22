@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.53",
-      "tag": "v1.0.62",
-      "file": "AI-bot-bridge-v0.6.53-windows-x64-setup.exe",
-      "size": 33296774,
-      "sha256": "017448236999faf6959c61b4100f5b5d8ac1be17dbf818bb65d696a0b49d0785"
+      "file": "AI-bot-bridge-v0.6.54-windows-x64-setup.exe",
+      "size": 33407359,
+      "sha256": "4423b501e5c5be0e6c7341513ead20f433d5957cb2bb5945b4acefa751101bc6",
+      "version": "0.6.54",
+      "tag": "v1.0.63"
     },
     "macos": {
-      "version": "0.6.52",
-      "tag": "v1.0.61",
-      "file": "AI-bot-bridge-v0.6.52-macos-arm64.zip",
-      "size": 20919220,
-      "sha256": "19793411acca2ce338e2685823d2fc0c7a38a23602b0ca4ef17f49aaa9989809"
+      "file": "AI-bot-bridge-v0.6.54-macos-arm64.zip",
+      "size": 20922226,
+      "sha256": "22873b326c4f57cfeb0b7818c89d61052810bbe3696d938bd1a5ba56774bb092",
+      "version": "0.6.54",
+      "tag": "v1.0.63"
     },
     "esp8266": {
       "version": "0.5.12",
@@ -44,11 +44,11 @@
       "sha256": "15af90e5fc66e6693ca2a7d7e8ea65ed211431fc02370bb977fa3c5f9c8792bf"
     },
     "painting": {
-      "version": "2026.12.07.3",
-      "tag": "v1.0.52",
-      "file": "AI-bot-gallery-painting-standard-2026.12.07.3.zip",
-      "size": 200593946,
-      "sha256": "420c6471381ba39363b9ca83430b76ab7cac6a429e432187aa4bc61f3a1f8070"
+      "file": "AI-bot-gallery-painting-standard-2026.12.22.1.zip",
+      "size": 200600138,
+      "sha256": "3f864d8e63eeecd75455bce103beb7d4f5d9c30c84c834f543b5cce640f68687",
+      "version": "2026.12.22.1",
+      "tag": "gallery-2026.12.22.1"
     }
   }
 }
