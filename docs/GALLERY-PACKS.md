@@ -1,13 +1,13 @@
 # 图库包 / Gallery packs
 
-名画与书法各 366 件独立作品。两类的标准版和高清版均为 **2026.3** 内容版；名画包版本 **2026.12.07.3**，书法包版本 **2026.12.07.2**。书法 366 件全部有正式原文，调整 63 件，仅保留两件简短石刻；名画精品含 48 件已核实原文，分别标注完整诗文题跋、题名或部分释文。
+名画与书法各 366 件独立作品。两类的标准版和高清版均为 **2026.3** 内容版；名画包版本 **2026.12.22.1**，书法包版本 **2026.12.07.2**。书法 366 件全部有正式原文，调整 63 件，仅保留两件简短石刻；名画精品含 48 件已核实原文，分别标注完整诗文题跋、题名或部分释文。
 
 | 作品 / Collection | 普通版 / Standard | 高清版 / HD |
 | --- | --- | --- |
-| 名画 / Painting | [下载 / Download](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-painting-standard-2026.12.07.3.zip) | [2.93 GiB · 2 段 / parts](GALLERY-HD.md#painting) |
+| 名画 / Painting | [下载 / Download](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/AI-bot-gallery-painting-standard-2026.12.22.1.zip) | [2.93 GiB · 2 段 / parts](GALLERY-HD.md#painting) |
 | 书法 / Calligraphy | [下载 / Download](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip) | [2.23 GiB · 2 段 / parts](GALLERY-HD.md#calligraphy) |
 
-[高清下载与合并 / HD download and merge](GALLERY-HD.md#download) · [普通版 SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) · [高清版 SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) · [版次说明 / Edition history](GALLERY-VERSIONS.md)
+[高清下载与合并 / HD download and merge](GALLERY-HD.md#download) · [名画校验 / Painting SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/AI-bot-gallery-painting-standard-2026.12.22.1.zip.sha256) · [书法校验 / Calligraphy SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.52/SHA256SUMS.txt) · [版次说明 / Edition history](GALLERY-VERSIONS.md)
 
 ## 下载、浏览与导入
 
@@ -34,6 +34,6 @@ The historical native screenshot illustrates the unchanged browser layout; its o
 
 ## English
 
-Edition 2026.3 contains 366 paintings and 366 calligraphy works in standard and HD packages: painting 2026.12.07.3, calligraphy 2026.12.07.2. All calligraphy works have reviewed readings, with 63 works changed and two short stone inscriptions retained. Painting includes 48 verified originals with explicit complete-poem/colophon, title or partial labels. Both editions include device previews, guides and source attribution. The HD edition adds desktop originals. Follow the [part download and merge guide](GALLERY-HD.md), then import the complete ZIP. App upgrades preserve installed collections, and failed or cancelled imports preserve existing data.
+Edition 2026.3 contains 366 paintings and 366 calligraphy works in standard and HD packages: painting 2026.12.22.1, calligraphy 2026.12.07.2. All calligraphy works have reviewed readings, with 63 works changed and two short stone inscriptions retained. Painting includes 48 verified originals with explicit complete-poem/colophon, title or partial labels. Both editions include device previews, guides and source attribution. The HD edition adds desktop originals. Follow the [part download and merge guide](GALLERY-HD.md), then import the complete ZIP. App upgrades preserve installed collections, and failed or cancelled imports preserve existing data.
 
 On Windows and Mac, choose **Device Center → Bridge settings → Software and firmware**, then **Screensaver galleries → Manage galleries… → Install gallery package…** and select a complete standard or HD ZIP. Desktop browsing supports title/artist/date/pinyin search, wrapped page navigation, independent reading, fullscreen, wheel zoom and pan. HD decoding is bounded and desktop-only; TAB5 receives standard previews. Explicit opt-in TF storage copies complete installed previews/guides over USB/Wi-Fi, resumes verified progress and reuses unchanged JPEGs. Device cache remains the default; no unrelated files are removed. Complete imports and full page reads were verified in isolation for edition 2026.1. Native captures are separate from physical firmware acceptance; see the release record for retained evidence and open boundaries.
