@@ -163,6 +163,10 @@ def release_identity(tag,target,catalog):
     manifest=expected_assets(catalog)
     return p.canonical_id({"tag":tag,"target":target,"assets":manifest})
 
+class ShortDownload(ValueError):
+    """Fewer bytes than the frozen length. Never treat this as a valid digest."""
+
+
 def verify_attachment(tag,asset,expected,*,request=dc.request):
     name=p.safe_name(asset["name"])
     url=PUBLIC+"/releases/download/"+tag+"/"+name
@@ -182,7 +186,9 @@ def verify_attachment(tag,asset,expected,*,request=dc.request):
             count+=len(chunk)
             if count>expected["bytes"]:raise ValueError("Gitee download too large: "+name)
             digest.update(chunk)
-    if count!=expected["bytes"] or digest.hexdigest()!=expected["sha256"]:
+    if count < expected["bytes"]:
+        raise ShortDownload(f"Incomplete Gitee download: {name} ({count}/{expected['bytes']} bytes)")
+    if digest.hexdigest()!=expected["sha256"]:
         raise ValueError("Gitee download digest mismatch: "+name)
 
 def sync(catalog,tag,target,title,body,cache,*,local_files=None,execute=False,client=None,request=dc.request,latest_guard=None):

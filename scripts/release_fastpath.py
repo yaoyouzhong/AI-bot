@@ -388,11 +388,18 @@ class Clock:
         else:
             self.event(name,started,time.monotonic()-tick)
 
-def verify_public(repository, tag, manifest):
+def verify_public(repository, tag, manifest, *, cli_latest=None):
     """Public (unauthenticated) Latest, actual download URLs and checksum file."""
     from download_catalog import request
-    with request(f"https://api.github.com/repos/{repository}/releases/latest") as response:
-        latest=json.load(response)
+    if cli_latest is None:
+        with request(f"https://api.github.com/repos/{repository}/releases/latest") as response:
+            latest=json.load(response)
+    else:
+        # Independently check the guest-facing Latest redirect even during API limits.
+        latest = cli_latest
+        with request(f"https://github.com/{repository}/releases/latest", "HEAD") as response:
+            require(response.status == 200 and response.geturl() == f"https://github.com/{repository}/releases/tag/{tag}",
+                    "Public Latest redirect differs")
     require(latest.get("tag_name")==tag and not latest.get("draft") and not latest.get("prerelease"),
             "Expected public Latest release")
     pipeline.verify_remote(latest,manifest)
