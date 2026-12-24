@@ -169,7 +169,10 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         var viewport=(Panel)computer.Controls.Find("launcher-viewport",true).Single();
         foreach(var label in Children(computer).OfType<Label>().Where(c=>c.Name.StartsWith("launcher-number-",StringComparison.Ordinal)))Require(label.Width>=TextRenderer.MeasureText(label.Text,label.Font).Width-2,"Computer shortcut number is clipped");
         for(int i=0;i<4;i++)Reach(viewport,computer.Controls.Find("launcher-remove-"+i,true).Single());
-        foreach(var button in Children(gallery).OfType<Button>().Where(b=>b.Visible))Reach(gallery,button);
+        var galleryContent=(Panel)gallery.Controls.Find("gallery-content",true).Single();
+        Require(galleryContent.AutoScroll,"Gallery content must scroll at minimum size");
+        foreach(var button in Children(gallery).OfType<Button>().Where(b=>b.Visible))
+            Reach(galleryContent.Contains(button) ? (ScrollableControl)galleryContent : gallery,button);
         Capture(computer,Path.Combine(directory,"en-minimum-tools-ComputerControlForm-synthetic-1.75.png"));
         var last=gallery.Controls.Find("gallery-more",true).Single();gallery.ActiveControl=last;Reach(gallery,last);
         Capture(gallery,Path.Combine(directory,"en-minimum-tools-GalleryPackForm-synthetic-1.75.png"));
