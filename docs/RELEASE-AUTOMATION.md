@@ -206,3 +206,25 @@ Do not add legacy or internal ZIPs to a compact release.
 2. 记录真实授权后另开终端执行 `python scripts/release_coordinator.py budget PLAN --watch`。沿用原 run 和单草稿路径。前 120 秒用于受保护合入、标签和唯一草稿，至 300 秒完成原端并行上传及 GitHub 回读。确认过期、身份不符或网络错误均不能当成功。
 3. GitHub 可下载后立即并行执行 Gitee 镜像和同一个双语文档 PR 的收尾。五个原件按摘要复用，单版本不缺包。争取在 480 秒内完成镜像和文档 CI。按原审批正常合入文档后依次执行 sync-homepage-source、verify-homepage 和 collect-homepage。预留 120 秒给最终同步及回读。budget 返回 0 表示限时内完成，1 表示待办或失败，2 表示超时。run 中的 publicDownloadVerified 仅指 GitHub。
 4. 独立 TAB5 工程仍走原已批准分端路径，不能伪装成协调器原生构建。两站收尾后执行只读 `python scripts/release_sync_audit.py TAG PRODUCT_COMMIT DOCUMENT_MAIN GITHUB_MANIFEST --confirmed-at UTC`。清单使用上传前冻结的 GitHub 文件名到 bytes、sha256 的映射。它检查两站主干和标签、正式发布、摘要、Gitee 五个文件的完整字节及双语下载和主页。实际画面和用户验收另留原始回执。报告使用本次核验结束时间，事后复核不能倒填首次完成时间。外部服务和保护审批超出预算时如实记超时。
+
+### 独立 TAB5 与 366 名画同版发布
+
+v1.0.64 从首次授权至两站回读共 111 分 09 秒。按北京时间拆分，准备到创建 #176 用时 17:00，PR 至合入 57:49，合入到草稿 03:01，草稿至 GitHub 公开 23:35，公开至双站核验 09:44。分卷及普通包串行上传占草稿阶段的 19:57。#176 最终提交的 macOS 首次任务取消，重跑排队 10:03，运行 13:24。详见 [构建记录](https://github.com/yaoyouzhong/AI-bot/actions/runs/51543229020) 和 [文档检查](https://github.com/yaoyouzhong/AI-bot/actions/runs/51555681478)。不得相加并行作业耗时。
+
+1. 开始准备时一次核定变更范围，尤其是否更新名画。先跑最小窗口下的 Windows 操作可达性测试，再提交正式候选。CI 进行中并行完成原生封装、安装验收、独立 TAB5 来源登记、文档预览和图库预检。避免在重排队时重复触发已经成功的作业。保留完整平台检查。
+2. 只在具备相应授权时提前合入、登记标签和预传至唯一未公开草稿。若只有准备权限，停在本地检查。若用户已经明确发布，从该次指令计时，任何未完成的准备均计入耗时。
+3. 在名画源端对经审核的 annual-366 目录执行下列命令。三个摘要分别来自已冻结的普通 ZIP、高清完整 ZIP、分卷清单。预检逐卷重组计算摘要，生成唯一四项校验文本（两卷时），打印图库附件清单。把清单合入本地冻结的 GitHub 文件映射。不要从上传结果反推预期值。
+
+```text
+python scripts/painting_preflight.py ANNUAL_DIR VERSION --standard-sha STD --hd-sha HD --manifest-sha INDEX --output PRIVATE_DIR
+```
+
+   仅获预传授权后，在同一命令后加 `--execute --draft-id ID --tag TAG --target MERGE_SHA`。先验证最小缺件的上传权限，再以两个工作线程传大件。仅传普通包、校验文本、分卷清单和各卷。相同附件跳过，冲突或已有未完成附件先查证。Windows、Mac、TAB5 按原分工并行。Gitee 不传图库。
+
+4. 在最终确认前，从已有合入 PR、确切 CI run 和唯一草稿核对分端准备情况。清单来自本地验收、标题和双语正文来自已审核的预览。此检查不替代构建来源、授权、原生验收或分支保护。若返回未就绪，列出欠项，不要求用户提前确认。公开前再次核对。
+
+```text
+python scripts/split_release_ready.py TAG MERGE_SHA --draft-id ID --pr PR --run RUN --manifest GITHUB_MANIFEST --title TITLE_FILE --body NOTES_FILE
+```
+
+5. 公开后同时推进 Gitee、双语目录及指南 PR。核对安装指南、首页媒体适用性，完成合入后同步两站 main。若匿名 GitHub API 限流或列表缓存陈旧，原审计命令追加 `--github-cli` 使用已登录的 gh 获取仓库元数据。仍要求未登录访问 Latest 跳转、实际下载、完整摘要与双站页面一致。仅对超时或未收满字节的 Gitee 文件重读一次，共用原截止时间。

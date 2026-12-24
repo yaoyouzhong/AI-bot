@@ -329,8 +329,9 @@ def verify_hd_online(hd, releases, sums):
         print(f"OK HD {key}: complete archive and published part identities")
 
 
-def verify_online(data):
-    releases = public_releases()
+def verify_online(data, *, releases=None):
+    if releases is None:
+        releases = public_releases()
     latest = discover(releases)
     if latest != data:
         raise ValueError("Public downloads changed; run refresh and review the diff")

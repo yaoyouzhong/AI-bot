@@ -96,4 +96,5 @@ class ResumableUploadTests(unittest.TestCase):
 
 
 if __name__ == '__main__':
+    from test_painting_preflight import Preflight
     unittest.main()
