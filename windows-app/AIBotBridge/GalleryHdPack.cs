@@ -32,7 +32,7 @@ internal static class GalleryHdPack
         if(relative.Length>240||pieces.Any(p=>p.Length==0||p is "." or ".."||p.EndsWith('.')||p.EndsWith(' ')||p.Any(c=>c<32||"\\:<>\"|?*".Contains(c))||System.Text.RegularExpressions.Regex.IsMatch(p,@"^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase)))throw new InvalidDataException("素材路径不合法。");
         return Path.Combine(root,Path.Combine(pieces));
     }
-    internal static InstalledInfo Install(string zip,string? root=null,IProgress<int>? progress=null,CancellationToken cancellation=default,string? expectedCollection=null){
+    internal static InstalledInfo Install(string zip,string? root=null,GalleryInstallProgress? progress=null,CancellationToken cancellation=default,string? expectedCollection=null){
         string galleryRoot=root is null?GalleryPack.Root:Path.Combine(root,"standard-gallery");
         root=Path.GetFullPath(root??Root);Directory.CreateDirectory(root);
         string name=Guid.NewGuid().ToString("N"),stage=Path.Combine(root,name),pointerTemp=Path.Combine(root,name+".tmp");bool committed=false;
@@ -54,13 +54,14 @@ internal static class GalleryHdPack
                 if(line.Length<67||line.Substring(64,2)!="  "||!line[..64].All(Uri.IsHexDigit)||!hashes.TryAdd(line[66..],line[..64]))throw new InvalidDataException("校验清单格式不正确。");
             }
             if(hashes.Count!=entries.Count-1||hashes.Keys.Any(k=>!entries.ContainsKey(k)||k.Equals("SHA256SUMS.txt",StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("素材与校验清单不一致。");
-            Directory.CreateDirectory(stage);long done=0;int reported=-1;byte[] buffer=new byte[1024*1024];
+            Directory.CreateDirectory(stage);long done=0;progress?.Report("gallery.install_hd",0);byte[] buffer=new byte[1024*1024];
             foreach(var (relative,entry) in entries){
                 cancellation.ThrowIfCancellationRequested();string extracted=SafePath(stage,relative);Directory.CreateDirectory(Path.GetDirectoryName(extracted)!);
                 using var input=entry.Open();using var output=File.Create(extracted);using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);long bytes=0;int count;
-                while((count=input.Read(buffer))>0){cancellation.ThrowIfCancellationRequested();bytes+=count;if(bytes>entry.Length)throw new InvalidDataException("素材长度不正确。");output.Write(buffer,0,count);hash.AppendData(buffer,0,count);done+=count;int percent=(int)(done*85/Math.Max(1,total));if(percent!=reported){reported=percent;progress?.Report(percent);}}
+                while((count=input.Read(buffer))>0){cancellation.ThrowIfCancellationRequested();bytes+=count;if(bytes>entry.Length)throw new InvalidDataException("素材长度不正确。");output.Write(buffer,0,count);hash.AppendData(buffer,0,count);done+=count;progress?.Advance("gallery.install_hd",0,540,done,total);}
                 if(bytes!=entry.Length||(relative!="SHA256SUMS.txt"&&!Convert.ToHexString(hash.GetHashAndReset()).Equals(hashes[relative],StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("素材校验失败："+relative);
             }
+            progress?.Report("gallery.install_index",540);
             byte[] ReadMetadata(string file){string path=Path.Combine(stage,file);if(new FileInfo(path).Length>16*1024*1024)throw new InvalidDataException("素材索引过大。");return File.ReadAllBytes(path);}
             using var catalog=JsonDocument.Parse(ReadMetadata("catalog.json"));var c=catalog.RootElement;
             string category=c.GetProperty("category").GetString()!,edition=c.GetProperty("edition").GetString()!;
@@ -74,8 +75,9 @@ internal static class GalleryHdPack
             int works=c.GetProperty("works").GetArrayLength();if(works is <1 or >10000)throw new InvalidDataException("作品数量不正确。");
             if(!entries.ContainsKey("standard.zip"))throw new InvalidDataException("这是旧版高清素材集，请选择包含作品和导读的高清完整包。");
             string prepared=Path.Combine(stage,"standard");
-            var standard=GalleryPack.Install(Path.Combine(stage,"standard.zip"),prepared,cancellation:cancellation,notify:false,expectedCollection:expectedCollection);
+            var standard=GalleryPack.Install(Path.Combine(stage,"standard.zip"),prepared,progress:progress?.Slice(550,850),cancellation:cancellation,notify:false,expectedCollection:expectedCollection);
             if(root==Path.GetFullPath(Root)&&GalleryPack.Installed(category,galleryRoot)?.Collection=="full"&&standard.Collection!="full")throw new InvalidDataException("已安装全量图库；年度包不会覆盖全量图库。");
+            progress?.Report("gallery.install_pages",820);
             if(standard.Category!=category||standard.Works!=works||standard.SchemaVersion!=2)throw new InvalidDataException("高清图片与内置图库不一致。");
             var standardWorks=JsonSerializer.Deserialize<Tab5Gallery.Artwork[]>(File.ReadAllBytes(Path.Combine(prepared,category,"catalog.json")),JsonDefaults.Options)!;
             var lookup=standardWorks.ToDictionary(w=>w.Id);
@@ -86,10 +88,12 @@ internal static class GalleryHdPack
             // This ZIP is a fresh import-time copy; the validated standard files
             // have already been extracted and the caller's original ZIP remains.
             File.Delete(Path.Combine(stage,"standard.zip"));
-            progress?.Report(98);cancellation.ThrowIfCancellationRequested();Directory.CreateDirectory(galleryRoot);
+            progress?.Report("gallery.install_commit",830);cancellation.ThrowIfCancellationRequested();Directory.CreateDirectory(galleryRoot);
             string target=Path.Combine(galleryRoot,category),backup=target+".backup-"+name;
+            string? previousHd;
             File.WriteAllText(pointerTemp,name);
             lock(GalleryPack.Gate){
+                previousHd=Current(category,root);
                 cancellation.ThrowIfCancellationRequested();bool previous=Directory.Exists(target);if(previous)Directory.Move(target,backup);
                 bool moved=false;
                 try{
@@ -97,7 +101,9 @@ internal static class GalleryHdPack
                     File.Move(pointerTemp,Path.Combine(root,category+".current"),true);committed=true;GalleryPack.NotifyInstalled();
                 }catch{if(moved)Directory.Move(target,Path.Combine(prepared,category));if(previous)Directory.Move(backup,target);throw;}
             }
-            progress?.Report(100);
+            GalleryRetention.Standard(galleryRoot,category,backup,progress,835,previousHd is null?999:880);
+            if(previousHd is not null)GalleryRetention.Hd(root,category,previousHd,progress);
+            progress?.Report("gallery.install_finish",1000,true);
             return new(category,edition,works,stage);
         }finally{if(!committed&&Directory.Exists(stage))Directory.Delete(stage,true);if(File.Exists(pointerTemp))File.Delete(pointerTemp);}
     }

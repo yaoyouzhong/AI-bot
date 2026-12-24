@@ -61,15 +61,18 @@ internal static class GalleryUpdateUiSelfTest
                 using var view=new GalleryPackForm(service,_=>browserOpens++);view.StartPosition=FormStartPosition.Manual;view.Location=new(-30000,-30000);view.ShowInTaskbar=false;view.Show();
                 if(minimum)view.Size=view.MinimumSize;if(scale!=1)view.Scale(new SizeF(scale,scale));view.PerformLayout();await Task.Yield();
                 await Wait(()=>((Button)view.Controls.Find("gallery-check",true).Single()).Enabled);
-                if(scale==1&&!minimum) {
-                    var footer=view.Controls.Find("gallery-actions",true).Single();
-                    await Wait(()=>view.RectangleToScreen(view.ClientRectangle).Contains(footer.RectangleToScreen(footer.ClientRectangle)));
-                    GalleryUpdateSelfTest.Check(view.RectangleToScreen(view.ClientRectangle).Contains(footer.RectangleToScreen(footer.ClientRectangle)),"Default gallery window requires scrolling to its actions/footer");
-                }
+                var footer=view.Controls.Find("gallery-actions",true).Single();
+                GalleryUpdateSelfTest.Check(view.RectangleToScreen(view.ClientRectangle).Contains(footer.RectangleToScreen(footer.ClientRectangle)),$"Gallery actions clipped at scale={scale} minimum={minimum}");
                 foreach(Control control in Descendants(view).Where(c=>c.Visible&&c is Label or Button)) {
                     var bounds=control.RectangleToScreen(control.ClientRectangle);
                     for(Control? parent=control.Parent;parent is not null&&parent!=view;parent=parent.Parent) {
-                        var clip=parent.RectangleToScreen(parent.ClientRectangle);clip.Inflate(2,2);
+                        // The gallery body scrolls vertically. Every control must be reachable
+                        // in its scroll range and still fit the visible width.
+                        var rect=parent.ClientRectangle;
+                        if(parent is Panel {Name:"gallery-content",AutoScroll:true} body) {
+                            rect.Y=body.DisplayRectangle.Y;rect.Height=body.DisplayRectangle.Height;
+                        }
+                        var clip=parent.RectangleToScreen(rect);clip.Inflate(2,2);
                         GalleryUpdateSelfTest.Check(clip.Contains(bounds),$"Clipped gallery control {control.Text} scale={scale} minimum={minimum} {bounds} by {clip}");
                     }
                     if(control is Label label) {

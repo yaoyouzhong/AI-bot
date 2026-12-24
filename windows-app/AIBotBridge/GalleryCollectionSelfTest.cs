@@ -88,7 +88,25 @@ internal static class GalleryCollectionSelfTest
         try{GalleryPack.Install(badIndex);throw new Exception("Invalid annual index accepted");}catch(InvalidDataException){}
         Check(gallery.Browse("painting").Works.Length==2,"Invalid index changed the installed collection");
         string fullRevision=GalleryPack.Digest(GalleryPack.Installed("painting")!);
+        JsonElement PrefixCatalog(string capability) {
+            var packet=gallery.Handle(JsonSerializer.SerializeToElement(new{op="catalog",category="painting",guideBatch="1",annualPrefix=capability}),true,true);
+            Check(packet.Status==200,"Prefix catalog unavailable");
+            return JsonSerializer.SerializeToElement(packet.Body);
+        }
+        var prefix=PrefixCatalog("1");
+        JsonElement Manifest(string frameRevision) {
+            var packet=gallery.Handle(JsonSerializer.SerializeToElement(new{op="manifest",category="painting",date="2026-01-01",frame=0,frameRevision,includeGuide=true,guideVersion=3}),true,true);
+            Check(packet.Status==200,"Frame list unavailable");
+            return JsonSerializer.SerializeToElement(packet.Body);
+        }
+        Check(Manifest(fullRevision).GetProperty("frameHashes").GetString()==hashes["work.jpg"]+hashes["work-portrait.jpg"]&&
+              !Manifest(new string('0',64)).TryGetProperty("frameHashes",out _)&&
+              !Manifest("").TryGetProperty("frameHashes",out _),"Frame order or revision mismatch");
+        Check(prefix.GetProperty("annualWorks").GetInt32()==1&&prefix.GetProperty("revision").GetString()==fullRevision&&
+              !PrefixCatalog("").TryGetProperty("annualRevision",out _),"Wrong full prefix or legacy response");
         GalleryPreferences.Set(false,true);Check(GalleryPack.Root==root&&gallery.Browse("painting").Works.Select(w=>w.Id).SequenceEqual(["fixture"]),"Annual index did not select the shared artwork");
+        Check(prefix.GetProperty("annualRevision").GetString()==GalleryPack.Digest(GalleryPack.Installed("painting")!)&&
+              !PrefixCatalog("1").TryGetProperty("annualRevision",out _),"Annual identity differs or recursive prefix");
         Check(fullRevision!=GalleryPack.Digest(GalleryPack.Installed("painting")!),"Device revision did not change with the selection");
         var annualHandler=new UpdateSelfTest.Handler{Reply=(_,_)=>Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("[]")})};
         using(var service=new UpdateService(annualHandler))using(var annualForm=new GalleryPackForm(service)) {

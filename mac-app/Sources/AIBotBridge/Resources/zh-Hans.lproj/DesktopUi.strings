@@ -1193,9 +1193,17 @@
 "gallery.incompatible" = "图库图片尺寸不兼容。";
 "gallery.install_cancelled" = "安装已取消，原有图库保持不变。";
 "gallery.install_failed" = "图库安装失败：{0} 原有图库保持不变。";
+"gallery.stage.download" = "下载图库 · {0}%";
+"gallery.stage.extract" = "解压展示包 · {0}%";
+"gallery.stage.display" = "处理展示图 · {0}%";
+"gallery.stage.guide" = "核对导读与分页 · {0}%";
+"gallery.stage.originals" = "解压并校验高清原图 · {0}%";
+"gallery.stage.activate" = "启用新版图库 · {0}%";
+"gallery.stage.cleanup" = "回收旧图 · {0}%";
+"gallery.stage.done" = "安装完成 · {0}%";
 "gallery.install_progress" = "正在校验并安装图库 · {0}%";
 "gallery.installed" = "已安装";
-"gallery.installed_summary" = "{0}已安装 · {1} · {2} 件作品。旧版保留为备份。";
+"gallery.installed_summary" = "{0}已安装 · {1} · {2} 件作品。";
 "gallery.installing" = "正在验证与安装，旧图库保留到新包校验完成…";
 "gallery.instructions" = "下载与安装说明";
 "gallery.introduction" = "简介";
@@ -1255,7 +1263,7 @@
 "gallery.unchecked" = "待检查";
 "gallery.update_available" = "有更新";
 "gallery.update_failed" = "更新未完成：{0} 可重试继续下载，原图库保持不变。";
-"gallery.updated" = "{0}已更新 · {1} · {2} 件\n旧版保留为备份。{3}";
+"gallery.updated" = "{0}已更新 · {1} · {2} 件\n{3}";
 "gallery.upgrade" = "下载并升级";
 "gallery.value_suffix" = "{0}{1}{2}";
 "gallery.verifying" = "下载校验通过，正在验证和安装；旧图库保留到新包校验完成。";

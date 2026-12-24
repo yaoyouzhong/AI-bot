@@ -3615,11 +3615,44 @@ Recent session requests (local diagnostics; excludes transfer time):
   <data xml:space="preserve" name="gallery.install_cancelled">
     <value>Installation cancelled. The existing gallery is retained.</value>
   </data>
+  <data xml:space="preserve" name="gallery.install_commit">
+    <value>Activating gallery · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_extract">
+    <value>Unpacking display images · {0}%</value>
+  </data>
   <data xml:space="preserve" name="gallery.install_failed">
     <value>Gallery installation failed: {0} The existing gallery is retained.</value>
   </data>
+  <data xml:space="preserve" name="gallery.install_finish">
+    <value>Installed · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_guides">
+    <value>Checking artwork and guides · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_hd">
+    <value>Checking HD images · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_images">
+    <value>Checking image sizes · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_index">
+    <value>Checking HD index · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_pages">
+    <value>Matching artwork pages · {0}%</value>
+  </data>
   <data xml:space="preserve" name="gallery.install_progress">
     <value>Verifying and installing gallery · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_remove_old">
+    <value>Removing old HD images · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_standard">
+    <value>Removing old display images · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_verify_old">
+    <value>Checking old HD images · {0}%</value>
   </data>
   <data xml:space="preserve" name="gallery.installed">
     <value>Installed</value>

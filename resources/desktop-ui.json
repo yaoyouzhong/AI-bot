@@ -5928,6 +5928,50 @@
       "zh-CN": "正在校验并安装图库 · {0}%",
       "en": "Verifying and installing gallery · {0}%"
     },
+    "gallery.install_hd": {
+      "zh-CN": "解压并校验高清图 · {0}%",
+      "en": "Checking HD images · {0}%"
+    },
+    "gallery.install_index": {
+      "zh-CN": "核对高清索引 · {0}%",
+      "en": "Checking HD index · {0}%"
+    },
+    "gallery.install_extract": {
+      "zh-CN": "解压并校验展示图 · {0}%",
+      "en": "Unpacking display images · {0}%"
+    },
+    "gallery.install_guides": {
+      "zh-CN": "校验作品与导读 · {0}%",
+      "en": "Checking artwork and guides · {0}%"
+    },
+    "gallery.install_images": {
+      "zh-CN": "检查图片尺寸 · {0}%",
+      "en": "Checking image sizes · {0}%"
+    },
+    "gallery.install_pages": {
+      "zh-CN": "核对横竖版分页 · {0}%",
+      "en": "Matching artwork pages · {0}%"
+    },
+    "gallery.install_commit": {
+      "zh-CN": "启用新版图库 · {0}%",
+      "en": "Activating gallery · {0}%"
+    },
+    "gallery.install_standard": {
+      "zh-CN": "清理旧版展示图 · {0}%",
+      "en": "Removing old display images · {0}%"
+    },
+    "gallery.install_verify_old": {
+      "zh-CN": "核验旧版高清图 · {0}%",
+      "en": "Checking old HD images · {0}%"
+    },
+    "gallery.install_remove_old": {
+      "zh-CN": "清理旧版高清图 · {0}%",
+      "en": "Removing old HD images · {0}%"
+    },
+    "gallery.install_finish": {
+      "zh-CN": "安装完成 · {0}%",
+      "en": "Installed · {0}%"
+    },
     "gallery.standard_installed": {
       "zh-CN": "{0}普通版已安装 · {1} 件。",
       "en": "{0} standard collection installed · {1} artworks."

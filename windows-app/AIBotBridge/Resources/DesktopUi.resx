@@ -3615,11 +3615,44 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="gallery.install_cancelled">
     <value>安装已取消，原有图库保持不变。</value>
   </data>
+  <data xml:space="preserve" name="gallery.install_commit">
+    <value>启用新版图库 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_extract">
+    <value>解压并校验展示图 · {0}%</value>
+  </data>
   <data xml:space="preserve" name="gallery.install_failed">
     <value>图库安装失败：{0} 原有图库保持不变。</value>
   </data>
+  <data xml:space="preserve" name="gallery.install_finish">
+    <value>安装完成 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_guides">
+    <value>校验作品与导读 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_hd">
+    <value>解压并校验高清图 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_images">
+    <value>检查图片尺寸 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_index">
+    <value>核对高清索引 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_pages">
+    <value>核对横竖版分页 · {0}%</value>
+  </data>
   <data xml:space="preserve" name="gallery.install_progress">
     <value>正在校验并安装图库 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_remove_old">
+    <value>清理旧版高清图 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_standard">
+    <value>清理旧版展示图 · {0}%</value>
+  </data>
+  <data xml:space="preserve" name="gallery.install_verify_old">
+    <value>核验旧版高清图 · {0}%</value>
   </data>
   <data xml:space="preserve" name="gallery.installed">
     <value>已安装</value>

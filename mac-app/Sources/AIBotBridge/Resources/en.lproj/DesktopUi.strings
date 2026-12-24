@@ -1193,9 +1193,17 @@
 "gallery.incompatible" = "Incompatible gallery image dimensions.";
 "gallery.install_cancelled" = "Installation cancelled. The existing gallery is retained.";
 "gallery.install_failed" = "Gallery installation failed: {0} The existing gallery is retained.";
+"gallery.stage.download" = "Downloading gallery · {0}%";
+"gallery.stage.extract" = "Extracting display pack · {0}%";
+"gallery.stage.display" = "Preparing display images · {0}%";
+"gallery.stage.guide" = "Checking guides and pages · {0}%";
+"gallery.stage.originals" = "Extracting and verifying HD originals · {0}%";
+"gallery.stage.activate" = "Activating gallery · {0}%";
+"gallery.stage.cleanup" = "Removing old images · {0}%";
+"gallery.stage.done" = "Installation complete · {0}%";
 "gallery.install_progress" = "Verifying and installing gallery · {0}%";
 "gallery.installed" = "Installed";
-"gallery.installed_summary" = "{0} installed · {1} · {2} artworks. Previous version retained as a backup.";
+"gallery.installed_summary" = "{0} installed · {1} · {2} artworks.";
 "gallery.installing" = "Verifying and installing. The existing gallery is retained until validation completes…";
 "gallery.instructions" = "Download and installation guide";
 "gallery.introduction" = "Introduction";
@@ -1255,7 +1263,7 @@
 "gallery.unchecked" = "Not checked";
 "gallery.update_available" = "Update available";
 "gallery.update_failed" = "Update incomplete: {0} Retry to resume downloading. The existing gallery is retained.";
-"gallery.updated" = "{0} updated · {1} · {2} artworks\nPrevious version retained as a backup. {3}";
+"gallery.updated" = "{0} updated · {1} · {2} artworks\n{3}";
 "gallery.upgrade" = "Download and upgrade";
 "gallery.value_suffix" = "{0}{1}{2}";
 "gallery.verifying" = "Download verified. Validating and installing; the previous gallery is retained until validation completes.";

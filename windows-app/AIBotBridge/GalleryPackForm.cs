@@ -14,11 +14,16 @@ internal sealed class GalleryPackForm : Form
         _service=service??new UpdateService();_ownsService=service is null;
         openUrl??=url=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
         UiText.SetText(this,"window.title",UiText.Message("gallery.manager"));Font=SettingsWindow.BodyFont();AutoScaleDimensions=new(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-        BackColor=Color.White;ClientSize=new(760,430);MinimumSize=new(740,380);AutoScroll=true;
-        var root=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new(24),ColumnCount=1,RowCount=8};Controls.Add(root);
-        root.ColumnStyles.Add(new(SizeType.Percent,100));for(int i=0;i<8;i++)root.RowStyles.Add(new(SizeType.AutoSize));
+        BackColor=Color.White;ClientSize=new(840,710);MinimumSize=new(740,440);
+        var viewport=new Panel{Name="gallery-content",Dock=DockStyle.Fill,AutoScroll=true};
+        var footer=new TableLayoutPanel{Dock=DockStyle.Bottom,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new(40,18,40,32),ColumnCount=1,RowCount=3};
+        footer.ColumnStyles.Add(new(SizeType.Percent,100));
+        for(int i=0;i<3;i++)footer.RowStyles.Add(new(SizeType.AutoSize));
+        Controls.Add(viewport);Controls.Add(footer);
+        var root=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new(40,32,40,0),ColumnCount=1,RowCount=5};viewport.Controls.Add(root);
+        root.ColumnStyles.Add(new(SizeType.Percent,100));for(int i=0;i<5;i++)root.RowStyles.Add(new(SizeType.AutoSize));
         var description=UiText.Localize(new Label{Text="",AutoSize=true,Dock=DockStyle.Fill,Margin=new(0,0,0,16)},"gallery.description");root.Controls.Add(description,0,0);
-        var choice=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,WrapContents=true,Margin=new(0,0,0,14)};
+        var choice=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,WrapContents=true,Margin=new(0,0,0,22)};
         var collection=new UiTextComboBox{Name="gallery-collection",DropDownStyle=ComboBoxStyle.DropDownList,Width=120,Margin=new(0,0,20,0)};
         UiText.Options(collection,"gallery.annual","gallery.full");UiText.FitOptions(collection,120);collection.SelectedIndex=GalleryPreferences.Full?1:0;
         var quality=new UiTextComboBox{Name="gallery-quality",DropDownStyle=ComboBoxStyle.DropDownList,Width=120,Margin=Padding.Empty};
@@ -27,7 +32,7 @@ internal sealed class GalleryPackForm : Form
         var hdLabels=new Dictionary<string,Label>();
         var currentLabels=new Dictionary<string,Label>();var latestLabels=new Dictionary<string,Label>();var statusLabels=new Dictionary<string,Label>();var updateButtons=new Dictionary<string,Button>();
         foreach(string category in new[]{"painting","calligraphy"}) {
-            var card=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Padding=new(14),Margin=new(0,0,0,10),BackColor=Color.FromArgb(246,248,251)};
+            var card=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Padding=new(20,16,20,16),Margin=new(0,0,0,16),BackColor=Color.FromArgb(246,248,251)};
             card.ColumnStyles.Add(new(SizeType.Percent,100));card.ColumnStyles.Add(new(SizeType.AutoSize));
             for(int i=0;i<3;i++)card.RowStyles.Add(new(SizeType.AutoSize));
             card.Controls.Add(UiText.Localize(new Label{AutoSize=true,Font=new(Font,FontStyle.Bold),Margin=new(0,0,0,5)},category=="painting"?"gallery.painting":"gallery.calligraphy"),0,0);
@@ -42,7 +47,7 @@ internal sealed class GalleryPackForm : Form
             currentLabels[category]=current;latestLabels[category]=latest;statusLabels[category]=status;updateButtons[category]=update;
             root.Controls.Add(card,0,category=="painting"?2:3);
         }
-        var editions=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,ColumnCount=2,RowCount=2,Margin=new(0,12,0,20)};
+        var editions=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,ColumnCount=2,RowCount=2,Margin=new(0,8,0,2)};
         editions.ColumnStyles.Add(new(SizeType.AutoSize));editions.ColumnStyles.Add(new(SizeType.Percent,100));
         for(int i=0;i<2;i++)editions.RowStyles.Add(new(SizeType.AutoSize));
         var editionDescriptions=new List<Label>();
@@ -54,30 +59,25 @@ internal sealed class GalleryPackForm : Form
         root.Controls.Add(editions,0,4);
         editions.SizeChanged+=(_,_)=>{int width=Math.Max(100,editions.ClientSize.Width);int labelWidth=editions.Controls[0].GetPreferredSize(Size.Empty).Width+24;foreach(var label in editionDescriptions)label.MaximumSize=new(Math.Max(100,width-labelWidth),0);};
         var tools=new FlowLayoutPanel{Name="gallery-actions",AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Top,WrapContents=true,Margin=Padding.Empty};
-        var check=UiText.Localize(new Button{Name="gallery-check",Margin=new(0,0,8,0)},"updates.check");SettingsWindow.StyleButton(check);
-        var import=UiText.Localize(new Button{Name="gallery-import",Text="",Margin=new(0,0,8,0)},"gallery.import");SettingsWindow.StyleButton(import);
-        var browse=UiText.Localize(new Button{Name="gallery-browse",Margin=new(0,0,8,0)},"gallery.browser");SettingsWindow.StyleButton(browse,true);
+        var check=UiText.Localize(new Button{Name="gallery-check",Margin=new(0,0,12,0)},"updates.check");SettingsWindow.StyleButton(check);
+        var import=UiText.Localize(new Button{Name="gallery-import",Text="",Margin=new(0,0,12,0)},"gallery.import");SettingsWindow.StyleButton(import);
+        var browse=UiText.Localize(new Button{Name="gallery-browse",Margin=new(0,0,12,0)},"gallery.browser");SettingsWindow.StyleButton(browse,true);
         var more=UiText.Localize(new Button{Name="gallery-more",Text="",Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=Padding.Empty},"gallery.more");SettingsWindow.StyleButton(more);
         var open=new ToolStripMenuItem(){Name="gallery-open-directory"};
         var site=new ToolStripMenuItem(){Name="gallery-download-center"};
         _moreMenu.Items.AddRange([open,site]);UiText.Bind(open,t=>t.Text=UiText.Get("gallery.directory"));UiText.Bind(site,t=>t.Text=UiText.Get("gallery.instructions"));more.Click+=(_,_)=>_moreMenu.Show(more,new Point(0,more.Height));
-        tools.Controls.AddRange([browse,import,check,more]);root.Controls.Add(tools,0,5);
-        var operationRow=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,Margin=new(0,12,0,0),ColumnCount=2,RowCount=1};
-        operationRow.ColumnStyles.Add(new(SizeType.Percent,100));operationRow.ColumnStyles.Add(new(SizeType.AutoSize));operationRow.RowStyles.Add(new(SizeType.AutoSize));root.Controls.Add(operationRow,0,6);
+        tools.Controls.AddRange([browse,import,check,more]);footer.Controls.Add(tools,0,0);
+        var operationRow=new TableLayoutPanel{MinimumSize=new(0,Math.Max(30,Font.Height+15)),AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,Margin=new(0,18,0,0),ColumnCount=2,RowCount=1};
+        operationRow.ColumnStyles.Add(new(SizeType.Percent,100));operationRow.ColumnStyles.Add(new(SizeType.AutoSize));operationRow.RowStyles.Add(new(SizeType.AutoSize));footer.Controls.Add(operationRow,0,1);
         var message=new Label{Name="gallery-state",AutoSize=true,Dock=DockStyle.Fill,ForeColor=SettingsWindow.Muted,Margin=new(0,5,12,10)};operationRow.Controls.Add(message,0,0);
         var cancel=UiText.Localize(new Button{Name="gallery-cancel",Text="",Visible=false,Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=Padding.Empty},"gallery.cancel");SettingsWindow.StyleButton(cancel);operationRow.Controls.Add(cancel,1,0);
         void RefreshOperationRow()=>operationRow.Visible=message.Text.Length>0||cancel.Visible;
         message.TextChanged+=(_,_)=>RefreshOperationRow();cancel.VisibleChanged+=(_,_)=>RefreshOperationRow();RefreshOperationRow();
-        var progress=new ProgressBar{Name="gallery-progress",Dock=DockStyle.Fill,Height=8,Visible=false,Margin=new(0,0,0,12)};root.Controls.Add(progress,0,7);
-        bool fitting=false,fitPending=false;
-        void FitScrollPosition() {
-            if(fitting||IsDisposed||!Visible)return;fitting=true;
-            try{if(ClientSize.Height>=root.Height)AutoScrollPosition=Point.Empty;}
-            finally{fitting=false;}
-        }
-        root.Layout+=(_,_)=>{if(fitPending||fitting||!IsHandleCreated||IsDisposed)return;fitPending=true;BeginInvoke((Action)(()=>{fitPending=false;FitScrollPosition();}));};
+        var progress=new ProgressBar{Name="gallery-progress",Maximum=1000,Dock=DockStyle.Fill,Height=8,Visible=false,Margin=new(0,10,0,0)};footer.Controls.Add(progress,0,2);
         root.SizeChanged+=(_,_)=>{int width=Math.Max(100,root.ClientSize.Width-root.Padding.Horizontal);description.MaximumSize=new(width,0);};
-        operationRow.SizeChanged+=(_,_)=>message.MaximumSize=new(Math.Max(100,operationRow.ClientSize.Width-(cancel.Visible?cancel.Width:0)-message.Margin.Horizontal),0);
+        void FitMessage()=>message.MaximumSize=new(Math.Max(100,operationRow.ClientSize.Width-(cancel.Visible?cancel.Width:0)-message.Margin.Horizontal),0);
+        operationRow.SizeChanged+=(_,_)=>FitMessage();
+        cancel.VisibleChanged+=(_,_)=>FitMessage();
         static UiText.Value CategoryText(string category)=>UiText.Message(category=="painting"?"gallery.painting":"gallery.calligraphy");
         void RefreshStatus() {
             import.Enabled=browse.Enabled=collection.Enabled=quality.Enabled=!_busy;check.Enabled=!_busy&&!GalleryPreferences.Full;
@@ -130,6 +130,20 @@ internal sealed class GalleryPackForm : Form
             _busy=true;_operation=CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);cancel.Visible=true;cancel.Enabled=true;
             progress.Visible=installing;progress.Value=0;RefreshStatus();
         }
+        GalleryInstallProgress InstallProgress(int start=0) {
+            var owner=_operation;
+            IProgress<GalleryInstallStep> ui=new Progress<GalleryInstallStep>(step=>{
+                if(IsDisposed||_operation!=owner||!IsInstalling)return;
+                int value=start+(1000-start)*step.Permille/1000;
+                // Native forward animation can lag well behind the stage label.
+                // A one-unit reverse step positions the bar immediately.
+                if(value<progress.Maximum)progress.Value=value+1;
+                progress.Value=value;
+                if(step.Committed)cancel.Visible=false;
+                Message(UiText.Message(step.Stage,value/10));
+            });
+            return new GalleryInstallProgress(ui.Report);
+        }
         void EndOperation() {
             _operation?.Dispose();_operation=null;_busy=false;IsInstalling=false;
             if(!IsDisposed){cancel.Visible=false;progress.Visible=false;RefreshStatus();}
@@ -153,11 +167,11 @@ internal sealed class GalleryPackForm : Form
             Message(UiText.Message("gallery.downloading",CategoryText(category),release.Version));
             PreparedGalleryUpdate? prepared=null;bool installed=false;
             try {
-                prepared=await _service.DownloadGalleryAsync(release,new Progress<int>(v=>{if(!IsDisposed&&!importing&&v!=shown){shown=v;progress.Value=Math.Clamp(v*70/100,0,70);Message(UiText.Message("gallery.download_progress",CategoryText(category),release.Version,v));}}),token);
-                token.ThrowIfCancellationRequested();importing=true;progress.Value=70;
+                prepared=await _service.DownloadGalleryAsync(release,new Progress<int>(v=>{if(!IsDisposed&&!importing&&v!=shown){shown=v;progress.Value=Math.Clamp(v*7,0,700);Message(UiText.Message("gallery.download_progress",CategoryText(category),release.Version,progress.Value/10));}}),token);
+                token.ThrowIfCancellationRequested();importing=true;progress.Value=700;
                 if(GalleryUpdateCatalog.Blocked(GalleryPack.Installed(category),release) is {} reason)throw new InvalidOperationException(reason);
                 UiText.SetText(message,"gallery.verifying");
-                var updates=new Progress<int>(v=>{if(!IsDisposed)progress.Value=Math.Clamp(70+v*30/100,70,100);});
+                var updates=InstallProgress(700);
                 var result=await Task.Run(()=>{
                     if(!FirmwareFlasher.MatchesHash(prepared.File,prepared.Sha256))throw new InvalidDataException(UiText.Get("gallery.file_changed"));
                     return GalleryPack.Install(prepared.File,progress:updates,cancellation:token,expected:release,expectedCollection:"annual");
@@ -184,7 +198,7 @@ internal sealed class GalleryPackForm : Form
             string? selected=selectPackage is null?(select.ShowDialog(this)==DialogResult.OK?select.FileName:null):selectPackage();if(selected is null)return;
             StartOperation(true);UiText.SetText(message,"gallery.check_package");
             try{
-                int shown=-1;var updates=new Progress<int>(v=>{if(!IsDisposed&&v!=shown){shown=v;progress.Value=v;Message(UiText.Message("gallery.install_progress",v));}});
+                var updates=InstallProgress();
                 UiText.Value summary=await Task.Run(()=>{
                     bool standard;using(var zip=System.IO.Compression.ZipFile.OpenRead(selected))standard=zip.GetEntry("PACK.json") is not null;
                     if(standard){var result=GalleryPack.Install(selected,progress:updates,cancellation:_operation!.Token);return UiText.Message("gallery.standard_installed",CategoryText(result.Category),result.Works);}
@@ -198,11 +212,10 @@ internal sealed class GalleryPackForm : Form
         tools.Height=operationRow.Height=1;
         SettingsWindow.AddTitleKey(root,"gallery.manager");
         Shown+=async(_,_)=>{
-            FitScrollPosition();
             if(_service.CheckedAt is null)await CheckAsync();
             else if(!GalleryPreferences.Full)ShowCatalogStatus();
         };
-        FormClosing+=(_,_)=>_stop.Cancel();RefreshStatus();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,this,()=>root.Height);
+        FormClosing+=(_,_)=>_stop.Cancel();RefreshStatus();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>root.Height+LogicalToDeviceUnits(20));
     }
     protected override void Dispose(bool disposing){if(disposing&&!_disposed){_disposed=true;_stop.Cancel();_stop.Dispose();_moreMenu.Dispose();if(_ownsService)_service.Dispose();}base.Dispose(disposing);}
 }

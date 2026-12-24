@@ -92,7 +92,7 @@ internal sealed partial class Tab5Service
                 if(!valid)result=(400,new{error="invalid_session_or_time"});
                 else if(replay)result=(409,new{error="already_submitted"});
                 else if(!opened.Data.IsEmpty&&Text(root,"kind") is not ("image-chunk" or "benchmark" or "screen-preview")&&
-                    !(Text(root,"kind")=="gallery"&&Text(root,"op")=="guideSummary"))result=(400,new{error="unexpected_binary_data"});
+                    !(Text(root,"kind")=="gallery"&&(Text(root,"op") is "guideSummary" or "workSummary")))result=(400,new{error="unexpected_binary_data"});
                 else if(Text(root,"kind")=="antigravity-read")
                     return ReadReviewedAntigravity(root,pair,key,nonce,transport,reviewedDelivery,token);
                 else if(Text(root,"kind") is "ota" or "ota_probe")result=allowOta?RpcOta(root,transport,binaryReply,bulkReply):(409,new{error="firmware_requires_ota_transport"});

@@ -1,7 +1,7 @@
 import Foundation
 import ImageIO
 
-struct MacTab5GalleryManifest: Codable {
+struct MacTab5GalleryManifest: Codable, Equatable {
     let schemaVersion: Int
     let version: String
     let category: String
@@ -24,19 +24,36 @@ struct MacTab5Artwork: Codable {
 private struct MacGalleryAnnualIndex: Codable { let schema:Int, category:String, ids:[String] }
 
 final class MacTab5Gallery {
-    private let lock = NSLock()
-    private struct Cache { let stamp: String; let bytes: Data; let manifest: MacTab5GalleryManifest; let works: [MacTab5Artwork]; let guides: [String: [String: Any]]; let annual: [String]?; let revision: String; let legacyRevision: String; let images: String }
+    private static let writer = NSLock()
+    static let presentation = NSLock()
+    private static let readers = NSLock()
+    private var lock: NSLock { Self.readers }
+    private struct Cache {
+        let stamp: String
+        let bytes: Data
+        let manifest: MacTab5GalleryManifest
+        let works: [MacTab5Artwork]
+        let guides: [String: [String: Any]]
+        let annual: [String]?
+        let revision: String
+        let legacyRevision: String
+        let images: String
+        let verifiedFrames: Bool
+        let annualRevision: String?
+    }
     private var catalogs: [String: Cache] = [:]
-    private struct DeltaSource { let root: URL; let manifest: MacTab5GalleryManifest }
+    private struct DeltaSource { let current: Bool; let manifest: MacTab5GalleryManifest }
     private var deltaSources: [String: [String: DeltaSource]] = [:]
     private let batches = MacTab5GalleryBatch()
     private var lastImage: (path: String, stamp: String, sha: String, bytes: Data)?
     private let fixedDirectory: URL?
     private let baseDirectory: URL
-    var fullCollection: Bool { fixedDirectory == nil && UserDefaults.standard.bool(forKey:"galleryFullCollection") }
+    private let isolatedFull: Bool
+    var fullCollection: Bool { fixedDirectory == nil ? UserDefaults.standard.bool(forKey:"galleryFullCollection") : isolatedFull }
     var useHighQuality: Bool { fixedDirectory != nil || UserDefaults.standard.object(forKey:"galleryHighQuality") == nil || UserDefaults.standard.bool(forKey:"galleryHighQuality") }
     var directory: URL { baseDirectory }
-    init(directory: URL? = nil) {
+    init(directory: URL? = nil, isolatedFull: Bool = false) {
+        self.isolatedFull = isolatedFull
         self.fixedDirectory = directory
         self.baseDirectory = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("AI-bot/Tab5/Galleries", isDirectory: true)
     }
@@ -59,6 +76,8 @@ final class MacTab5Gallery {
         return try install(manifest: manifest, manifestBytes: bytes, names: archive.names, progress: progress) { try archive.read($0, maximum: $0.hasSuffix(".jpg") ? 1048576 : 16 * 1024 * 1024) }
     }
     func install(manifest: MacTab5GalleryManifest, manifestBytes: Data, names: [String], progress: MacGalleryProgress? = nil, read: (String) throws -> Data) throws -> MacTab5GalleryManifest {
+        guard try JSONDecoder().decode(MacTab5GalleryManifest.self, from: manifestBytes) == manifest,
+              ["painting", "calligraphy"].contains(manifest.category) else { throw MacTab5Error.invalidPacket }
         if fixedDirectory == nil, let current = try? installed(manifest.category), current.collection == "full", manifest.collection != "full" { throw MacTab5LocalError.invalid("已安装全量图库；年度包不会覆盖全量图库。") }
         guard [1, 2].contains(manifest.schemaVersion), ["painting", "calligraphy"].contains(manifest.category),
               manifest.version.range(of: "^\\d{4}\\.\\d{2}\\.\\d{2}(?:\\.\\d+)?$", options: .regularExpression) != nil,
@@ -76,7 +95,7 @@ final class MacTab5Gallery {
         defer { if fm.fileExists(atPath: staging.path) { try? fm.removeItem(at: staging) } }
         var total = 0
         for (index, name) in manifest.files.keys.sorted().enumerated() {
-            try progress?.check(); progress?.update(Double(index)/Double(manifest.files.count))
+            try progress?.check(); progress?.report("display",index*710/manifest.files.count)
             let bytes = try read(name); total += bytes.count
             guard !bytes.isEmpty, total <= 2 * 1024 * 1024 * 1024,
                   bytes.count <= (name.hasSuffix(".jpg") ? 1048576 : 16 * 1024 * 1024),
@@ -84,6 +103,7 @@ final class MacTab5Gallery {
             if name.hasSuffix(".jpg") { try Self.validateJPEG(bytes) }
             try bytes.write(to: staging.appendingPathComponent(name), options: .withoutOverwriting)
         }
+        progress?.report("guide",710)
         let works = try JSONDecoder().decode([MacTab5Artwork].self, from: Data(contentsOf: staging.appendingPathComponent("catalog.json")))
         let images = works.flatMap { $0.frames + $0.portraitFrames }
         guard works.count == manifest.works, Set(works.map(\.id)).count == works.count,
@@ -93,20 +113,50 @@ final class MacTab5Gallery {
         if manifest.collection == "full" { _ = try Self.annualIndex(staging,category:manifest.category,works:works,manifest:manifest) }
         if manifest.files["guides.zh.json"] != nil { _ = try MacTab5ArtGuide.read(Data(contentsOf: staging.appendingPathComponent("guides.zh.json")), works: works) }
         try manifestBytes.write(to: staging.appendingPathComponent("PACK.json"), options: .withoutOverwriting)
-        try progress?.check(); try activate(staging, category: manifest.category); progress?.update(1)
+        try progress?.check(); try activate(staging, manifest: manifest, progress: progress); progress?.report("done",1000)
         return manifest
     }
-    private func activate(_ staging: URL, category: String) throws {
-        lock.lock(); defer { lock.unlock() }
+    private func activate(_ staging: URL, manifest: MacTab5GalleryManifest, desktop: [String:String] = [:], progress: MacGalleryProgress?) throws {
+        progress?.report("activate",780)
+        Self.writer.lock(); defer { Self.writer.unlock() }
+        let category = manifest.category
         let fm = FileManager.default, target = directory.appendingPathComponent(category, isDirectory: true)
         let backup = directory.appendingPathComponent(category + ".backup-" + MacTab5Protocol.identifier())
         let previous = fm.fileExists(atPath: target.path)
-        if previous { try fm.moveItem(at: target, to: backup) }
-        do { try fm.moveItem(at: staging, to: target) }
-        catch { if previous { try? fm.moveItem(at: backup, to: target) }; throw error }
-        // Previous installed artwork remains in a backup until separately removed.
-        catalogs.removeValue(forKey: category); deltaSources.removeValue(forKey: category); batches.reset(category); lastImage = nil
+        let retired = MacGalleryRetirement(target)
+        guard !previous || retired != nil else { throw MacTab5Error.invalidPacket }
+        if fixedDirectory == nil, let current = try? installed(category), current.collection == "full", manifest.collection != "full" {
+            throw MacTab5LocalError.invalid("已安装全量图库；年度包不会覆盖全量图库。")
+        }
+        let pack = try Data(contentsOf: staging.appendingPathComponent("PACK.json"))
+        let receipt = MacGalleryReceipt(packHash: MacTab5Protocol.sha256(pack), desktop: desktop,
+                                        previous: retired?.prepare(category: category, incoming: manifest))
+        try receipt.write(to: staging)
+        try Self.presentation.withLock {
+            try lock.withLock {
+                let swap = { try Self.commit(staging, to: target, backup: previous ? backup : nil) }
+                if let progress { try progress.commit(swap) } else { try swap() }
+                catalogs.removeValue(forKey: category)
+                deltaSources.removeValue(forKey: category)
+                batches.reset(category)
+                lastImage = nil
+            }
+        }
+        progress?.report("cleanup",800)
+        retired?.reclaim(backup) { completed,total in
+            progress?.report("cleanup",800 + completed*199/total)
+        }
     }
+    static func commit(_ staging: URL, to target: URL, backup: URL?) throws {
+        let fm = FileManager.default
+        if let backup { try fm.moveItem(at: target, to: backup) }
+        do { try fm.moveItem(at: staging, to: target) }
+        catch {
+            if let backup { try fm.moveItem(at: backup, to: target) }
+            throw error
+        }
+    }
+
     private func installHD(_ archive: MacTab5Archive, progress: MacGalleryProgress? = nil, expectedCollection:String? = nil) throws -> MacTab5GalleryManifest {
         let files = archive.names.filter { !$0.hasSuffix("/") }
         guard let first = files.first, first.contains("/") else { throw MacTab5LocalError.invalid("高清完整包缺少外层目录。") }
@@ -130,9 +180,13 @@ final class MacTab5Gallery {
         try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: stage) }
         let zip = stage.appendingPathComponent("standard.zip")
+        progress?.report("extract",0)
         try archive.copy(prefix + "standard.zip", to: zip, maximum: 2 * 1024 * 1024 * 1024, sha256: expected, check: { try progress?.check() })
         let prepared = MacTab5Gallery(directory: stage.appendingPathComponent("prepared")), manifest: MacTab5GalleryManifest
-        do { manifest = try prepared.installStandard(MacTab5Archive(zip), progress: progress, expectedCollection:expectedCollection) }
+        let nested = MacGalleryProgress(parent:progress) { stage, value, _ in
+            progress?.report(value >= 710 ? "guide":stage,40+value*300/1000)
+        }
+        do { manifest = try prepared.installStandard(MacTab5Archive(zip), progress: nested, expectedCollection:expectedCollection) }
         catch is CancellationError { throw CancellationError() }
         catch { throw MacTab5LocalError.invalid("内置 TAB5 图库未通过校验：\(error.localizedDescription)") }
         guard manifest.category == category, manifest.works == works.count, manifest.schemaVersion == 2 else { throw MacTab5LocalError.invalid("高清包与内置 TAB5 图库不一致，原图库保持不变。") }
@@ -146,18 +200,20 @@ final class MacTab5Gallery {
         let hd = preparedRoot.appendingPathComponent("desktop", isDirectory: true)
         try FileManager.default.createDirectory(at: hd, withIntermediateDirectories: false)
         var extracted: Int64 = 0
-        for (index, name) in hashes.keys.sorted().enumerated() where name != "standard.zip" {
-            try progress?.check(); progress?.update(Double(index)/Double(hashes.count))
+        let originals = hashes.keys.sorted().filter { $0 != "standard.zip" }
+        for (index, name) in originals.enumerated() {
+            try progress?.check(); progress?.report("originals",340+index*440/originals.count)
             let target = hd.appendingPathComponent(name)
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try archive.copy(prefix + name, to: target, maximum: 2 * 1024 * 1024 * 1024, sha256: hashes[name]!, check: { try progress?.check() })
             extracted += Int64((try target.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             guard extracted <= 16 * 1024 * 1024 * 1024 else { throw MacTab5LocalError.invalid("高清解压内容超过限制。") }
         }
-        try progress?.check(); try activate(prepared.directory.appendingPathComponent(category), category: category); progress?.update(1)
+        try progress?.check(); try activate(preparedRoot, manifest: manifest, desktop: hashes.filter { $0.key != "standard.zip" }, progress: progress); progress?.report("done",1000)
         return manifest
     }
     func hdEdition(_ category:String) -> String? {
+        lock.lock(); defer { lock.unlock() }
         guard ["painting","calligraphy"].contains(category) else { return nil }
         let url = directory.appendingPathComponent(category+"/desktop/catalog.json")
         guard let size = try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize,size <= 16*1024*1024,let data = try? Data(contentsOf:url),let root = try? MacTab5Protocol.object(data),root["category"] as? String == category,let edition = root["edition"] as? String,MacGalleryRelease.number(edition) != nil else { return nil }
@@ -205,16 +261,14 @@ final class MacTab5Gallery {
 
     private func guideDeltaSources(_ cache: Cache, category: String, root: URL) -> [String: DeltaSource] {
         if let saved = deltaSources[category] { return saved }
-        var sources = [cache.legacyRevision: DeltaSource(root: root, manifest: cache.manifest)]
-        for backup in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-            where backup.lastPathComponent.hasPrefix(category + ".backup-") {
-            let path = backup.appendingPathComponent("PACK.json")
-            guard (try? stamp(path, maximum: 2 * 1024 * 1024)) != nil,
-                  let bytes = try? Data(contentsOf: path),
-                  let old = try? JSONDecoder().decode(MacTab5GalleryManifest.self, from: bytes),
-                  old.category == category, old.schemaVersion == 2,
-                  MacTab5GalleryWire.imageRevision(old, full: fullCollection) == cache.images else { continue }
-            let source = DeltaSource(root: backup, manifest: old)
+        var sources = [cache.legacyRevision: DeltaSource(current: true, manifest: cache.manifest)]
+        if let prior = MacGalleryReceipt.baseline(root, pack: cache.bytes),
+           let old = try? JSONDecoder().decode(MacTab5GalleryManifest.self, from: prior.pack),
+           old.category == category, old.schemaVersion == 2,
+           MacTab5Protocol.sha256(prior.guide) == old.files["guides.zh.json"],
+           MacTab5GalleryWire.imageRevision(old, full: fullCollection) == cache.images {
+            let bytes = prior.pack
+            let source = DeltaSource(current: false, manifest: old)
             sources[legacyRevision(old, bytes: bytes)] = source
             if let digest = try? MacTab5GalleryWire.revision(old, bytes: bytes, full: fullCollection) { sources[digest] = source }
         }
@@ -224,10 +278,8 @@ final class MacTab5Gallery {
     }
 
     private func previousGuides(_ source: DeltaSource, cache: Cache, root: URL) throws -> [String: [String: Any]] {
-        if source.root == root { return cache.guides }
-        let path = source.root.appendingPathComponent("guides.zh.json")
-        _ = try stamp(path, maximum: 8 * 1024 * 1024)
-        let bytes = try Data(contentsOf: path)
+        if source.current { return cache.guides }
+        guard let bytes = MacGalleryReceipt.baseline(root, pack: cache.bytes)?.guide else { throw MacTab5Error.invalidPacket }
         guard MacTab5Protocol.sha256(bytes) == source.manifest.files["guides.zh.json"] else { throw MacTab5Error.invalidPacket }
         return try MacTab5ArtGuide.read(bytes, works: cache.works)
     }
@@ -270,8 +322,21 @@ final class MacTab5Gallery {
         if manifest.collection == "full" { annual = try Self.annualIndex(root,category:category,works:works,manifest:manifest).ids } else { annual = nil }
         let legacy = legacyRevision(manifest, bytes: bytes)
         let revision = manifest.schemaVersion == 2 ? try MacTab5GalleryWire.revision(manifest, bytes: bytes, full: fullCollection) : legacy
+        // Only advertise reuse for a complete, category-bound page inventory.
+        // The installer checks every file. On reload, bind the verified catalog
+        // and guide to PACK without rereading gigabytes on each manifest call.
+        let names = works.flatMap { $0.frames + $0.portraitFrames }
+        let verifiedFrames = manifest.schemaVersion == 2 && guides.count == works.count &&
+            ["annual", "full"].contains(manifest.collection ?? "annual") &&
+            works.allSatisfy { !$0.id.isEmpty } && (1...8000).contains(manifest.frames) &&
+            names.count == manifest.frames && Set(names).count == names.count &&
+            Set(names) == Set(manifest.files.keys.filter { $0.hasSuffix(".jpg") }) &&
+            names.allSatisfy { MacTab5Protocol.isHex(manifest.files[$0] ?? "", count: 64) }
+        let annualRevision = verifiedFrames && fullCollection && annual != nil
+            ? try MacTab5GalleryWire.revision(manifest, bytes: bytes, full: false) : nil
         let cache = Cache(stamp: identity, bytes: bytes, manifest: manifest, works: works, guides: guides, annual: annual,
-                          revision: revision, legacyRevision: legacy, images: MacTab5GalleryWire.imageRevision(manifest, full: fullCollection))
+                          revision: revision, legacyRevision: legacy, images: MacTab5GalleryWire.imageRevision(manifest, full: fullCollection),
+                          verifiedFrames: verifiedFrames, annualRevision: annualRevision)
         catalogs[category] = cache; deltaSources.removeValue(forKey: category); batches.reset(category); return cache
     }
     func handle(_ request: [String: Any], binary: Bool, bulk: Bool, stream: Bool = false, upload: Data = Data()) -> MacTab5RPCResult {
@@ -282,7 +347,9 @@ final class MacTab5Gallery {
             let cache = try load(category), manifest = cache.manifest, works = try visible(cache,category:category)
             guard !works.isEmpty else { return .error(404,"gallery_pack_missing") }
             let operation = request["op"] as? String
-            if !upload.isEmpty && operation != "guideSummary" { return .error(400, "unexpected_binary_data") }
+            if !upload.isEmpty && operation != "guideSummary" && operation != "workSummary" { return .error(400, "unexpected_binary_data") }
+            let canPlan = cache.annualRevision != nil && fullCollection &&
+                cache.annual.map { works.prefix($0.count).map(\.id) == $0 } == true
             if operation == "catalog" {
                 var body: [String: Any] = ["syncVersion": 1, "works": works.count, "revision": cache.revision, "baseDate": "2026-01-01"]
                 let batch = request["guideBatch"] as? String == "1"
@@ -294,13 +361,21 @@ final class MacTab5Gallery {
                     let others = sources.keys.filter { $0 != cache.legacyRevision }.sorted()
                     body["deltaSources"] = Array(((sources[cache.legacyRevision] == nil ? [] : [cache.legacyRevision]) + others).prefix(12))
                     if batch { body["guideBatch"] = 1 }
+                    if batch, request["annualPrefix"] as? String == "1", canPlan,
+                       let ids = cache.annual, let annualRevision = cache.annualRevision {
+                        body["annualWorks"] = ids.count
+                        body["annualRevision"] = annualRevision
+                        if request["workPlan"] as? String == "1" { body["workPlan"] = 1 }
+                    }
                 }
                 return .init(200, body)
             }
-            if operation == "guideSummary" || operation == "guideBatch" || operation == "guideBatchRead" {
+            let inventory = operation == "workSummary" || operation == "workPlan"
+            if inventory && !canPlan { return .error(409, "gallery_delta_unavailable") }
+            if inventory || operation == "guideSummary" || operation == "guideBatch" || operation == "guideBatchRead" {
                 guard manifest.schemaVersion == 2 else { return .error(409, "gallery_delta_unavailable") }
                 return batches.handle(request, category: category, revision: cache.revision, images: cache.images,
-                                      works: works, guides: cache.guides, binary: binary, bulk: bulk, stream: stream, upload: upload) { from in
+                                      works: works, guides: cache.guides, files: manifest.files, root: root, binary: binary, bulk: bulk, stream: stream, upload: upload) { from in
                     guard let source = self.guideDeltaSources(cache, category: category, root: root)[from] else { throw MacTab5Error.invalidPacket }
                     return try self.previousGuides(source, cache: cache, root: root)
                 }
@@ -352,7 +427,24 @@ final class MacTab5Gallery {
                 var body: [String: Any] = ["id": work.id, "title": work.title, "author": work.author, "source": work.source, "license": work.license,
                                           "date": text, "size": bytes.count, "sha256": expected, "frames": work.frames.count, "width": 1280, "height": 720, "orientation": orientation,
                                           "guideVersion": version, "guideUnchanged": false]
-                if request["includeGuide"] as? Bool == true, let guide { body["guide"] = try MacTab5ArtGuide.projection(guide, version: version); body["workId"] = guide["workId"] }
+                if request["includeGuide"] as? Bool == true, let guide {
+                    body["guide"] = try MacTab5ArtGuide.projection(guide, version: version)
+                    body["workId"] = guide["workId"]
+                    if version == 3, cache.verifiedFrames, MacTab5Protocol.isBoolean(request["includeGuide"]),
+                       request["frameRevision"] as? String == cache.revision,
+                       let workID = guide["workId"] as? String, workID == (work.workId ?? work.source),
+                       !work.id.isEmpty, !workID.isEmpty {
+                        // Catalog validation guarantees 1...64 complete pairs in page order.
+                        let pairs = zip(work.frames, work.portraitFrames).compactMap { horizontal, vertical -> String? in
+                            guard let h = manifest.files[horizontal], let v = manifest.files[vertical] else { return nil }
+                            return h + v
+                        }
+                        if pairs.count == work.frames.count {
+                            body["frameRevision"] = cache.revision
+                            body["frameHashes"] = pairs.joined()
+                        }
+                    }
+                }
                 return .init(200, body)
             }
             guard request["op"] as? String == "read", binary, request["sha256"] as? String == expected,

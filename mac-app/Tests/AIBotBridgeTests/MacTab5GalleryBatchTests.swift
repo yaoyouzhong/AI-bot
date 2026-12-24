@@ -98,7 +98,7 @@ final class MacTab5GalleryBatchTests: XCTestCase {
         let stale = request.merging(["from": String(repeating: "0", count: 64)]) { _, new in new }
         XCTAssertEqual(try reply(stale)["status"] as? Int, 409)
         let (packet, nonce) = try rpc(request, wifi: true)
-        let compressed = try decodeStream(packet, key: key, nonce: nonce)
+        let compressed = try Self.decodeStream(packet, key: key, nonce: nonce)
         let (usbPacket, usbNonce) = try rpc(request)
         let (usbReply, usbBytes) = try MacTab5Binary.open(MacTab5Protocol.decrypt(usbPacket, key: key, challenge: usbNonce), response: true)
         XCTAssertEqual(usbReply["status"] as? Int, 200)
@@ -148,13 +148,13 @@ final class MacTab5GalleryBatchTests: XCTestCase {
         let bytes = Data((0..<size).map { UInt8(truncatingIfNeeded: $0) })
         let key = Data(0..<32), nonce = MacTab5Protocol.identifier()
         let wire = try MacTab5GalleryStream.encode(.init(200, ["offset": 13, "count": size], bytes: bytes), key: key, nonce: nonce)
-        XCTAssertEqual(try decodeStream(wire, key: key, nonce: nonce, expectedOffset: 13), bytes)
+        XCTAssertEqual(try Self.decodeStream(wire, key: key, nonce: nonce, expectedOffset: 13), bytes)
         var corrupt = wire; corrupt[55] ^= 1
-        XCTAssertThrowsError(try decodeStream(corrupt, key: key, nonce: nonce, expectedOffset: 13))
-        XCTAssertThrowsError(try decodeStream(Data(wire.dropLast()), key: key, nonce: nonce, expectedOffset: 13))
+        XCTAssertThrowsError(try Self.decodeStream(corrupt, key: key, nonce: nonce, expectedOffset: 13))
+        XCTAssertThrowsError(try Self.decodeStream(Data(wire.dropLast()), key: key, nonce: nonce, expectedOffset: 13))
     }
 
-    private func decodeStream(_ wire: Data, key: Data, nonce: String, expectedOffset: Int = 0) throws -> Data {
+    static func decodeStream(_ wire: Data, key: Data, nonce: String, expectedOffset: Int = 0) throws -> Data {
         guard wire.count >= 16, wire.starts(with: Data("T5S1".utf8)) else { throw MacTab5Error.invalidPacket }
         let offset = Int(MacTab5Mailbox.u32(wire, 4)), count = Int(MacTab5Mailbox.u32(wire, 8)), blocks = Int(MacTab5Mailbox.u32(wire, 12))
         XCTAssertEqual(offset, expectedOffset); XCTAssertEqual(blocks, (count + MacTab5Binary.bulk - 1) / MacTab5Binary.bulk)
@@ -173,5 +173,163 @@ final class MacTab5GalleryBatchTests: XCTestCase {
         }
         XCTAssertEqual(cursor, wire.count); XCTAssertEqual(result.count, count)
         return result
+    }
+}
+
+extension MacTab5GalleryBatchTests {
+    func testWorkPlanIncludesFallbackSizesEvenForConfirmedMatches() throws {
+        let id = "fixture"
+        let work = MacTab5Artwork(id:id,category:"painting",title:id,author:"test",source:id,license:"MIT",frames:["a.jpg"],workId:id,portraitFrames:["b.jpg"])
+        let files = ["a.jpg":String(repeating:"1a",count:32),"b.jpg":String(repeating:"b2",count:32)]
+        let hashes = files["a.jpg"]! + files["b.jpg"]!
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let guide: [String:Any] = ["workId":id,"title":"A+B","author":"测试","overview":"文字"]
+        let json = #"{"workId":"fixture","title":"A\u002BB","author":"测试","period":"","museum":"","brief":"","overview":"文字","looking":"","transcription":"","explanation":"","transcriptionPages":1,"transcriptionSha256":""}"#
+        try Data(repeating:1,count:16).write(to:root.appendingPathComponent("a.jpg"))
+        try Data(repeating:2,count:17).write(to:root.appendingPathComponent("b.jpg"))
+        for matched in [true,false] {
+            var inventory = Data(count:64)
+            if matched {
+                inventory.replaceSubrange(0..<32,with:try MacGalleryWorkPlan.candidate(id:id,hashes:hashes))
+            }
+            let plan = try MacGalleryWorkPlan(works:[work],files:files,inventory:inventory)
+            let (line,end) = try plan.slice(start:0,works:[work],guides:[id:guide],root:root)
+            let expected = #"{"index":0,"origin":\#(matched ? 0 : -1),"hashes":"\#(hashes)","sizes":[16,17],"guide":\#(json)}"#
+            XCTAssertEqual(end,1)
+            XCTAssertEqual(line,Data((expected+"\n").utf8))
+        }
+    }
+
+    func testPlanUsesFirstPhysicalCopyAndBoundsRecords() throws {
+        let id = "fixture-测试"
+        var raw = Data(id.utf8)
+        raw.append(0)
+        raw.append(Data(repeating:0x1a,count:32))
+        raw.append(Data(repeating:0xb2,count:32))
+        let digest = Data(SHA256.hash(data:raw))
+        let files = ["a.jpg":String(repeating:"1a",count:32),"b.jpg":String(repeating:"b2",count:32)]
+        let work = MacTab5Artwork(id:id,category:"painting",title:"fixture",author:"test",source:id,license:"MIT",frames:["a.jpg"],workId:nil,portraitFrames:["b.jpg"])
+        let works = Array(repeating:work,count:32)
+        var inventory = Data(count:64*works.count)
+        inventory.replaceSubrange(96..<128,with:digest)
+        inventory.replaceSubrange(128..<160,with:digest)
+        let plan = try MacGalleryWorkPlan(works:works,files:files,inventory:inventory)
+        XCTAssertEqual(plan.matched,32)
+        let guide: [String:Any] = ["workId":id,"transcription":String(repeating:"文",count:4000)]
+        let (data,end) = try plan.slice(start:0,works:works,guides:[id:guide],root:FileManager.default.temporaryDirectory)
+        XCTAssertLessThan(end,32); XCTAssertLessThanOrEqual(data.count,256*1024)
+        let row = try MacTab5Protocol.object(Data(data.prefix { $0 != 10 }))
+        XCTAssertEqual(row["origin"] as? Int,1)
+        let projected = try XCTUnwrap(row["guide"] as? [String:Any])
+        XCTAssertEqual((projected["transcriptionPageTexts"] as? [String])?.joined(),guide["transcription"] as? String)
+        for invalid: [String:Any] in [[:],["workId":"other"],["workId":id,"title":String(repeating:"X",count:100000)]] {
+            let lines = try plan.slice(start:31,works:works,guides:[id:invalid],root:FileManager.default.temporaryDirectory)
+            XCTAssertEqual(lines.0,Data("{}\n".utf8)); XCTAssertEqual(lines.1,32)
+        }
+    }
+}
+
+extension MacTab5GalleryBatchTests {
+    func testWindowsR10ReferenceWhenProvided() throws {
+        guard let path = ProcessInfo.processInfo.environment["GALLERY_R10_VECTOR"] else {
+            throw XCTSkip("Private Windows R10 vector not supplied")
+        }
+        struct Vector: Decodable {
+            struct Target: Decodable { let workId,hashes,fingerprint: String }
+            let targets: [Target], inventoryHex, fromSha256: String
+            let expectedOrigins: [Int], matched: Int
+        }
+        let vector = try JSONDecoder().decode(Vector.self,from:Data(contentsOf:URL(fileURLWithPath:path)))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:root) }
+        var inventory = Data(), files = [String:String](), works = [MacTab5Artwork](), guides = [String:[String:Any]]()
+        var hex = vector.inventoryHex[...]
+        while !hex.isEmpty {
+            inventory.append(try XCTUnwrap(UInt8(hex.prefix(2),radix:16)))
+            hex = hex.dropFirst(2)
+        }
+        XCTAssertEqual(MacTab5Protocol.sha256(inventory),vector.fromSha256)
+        for (i,target) in vector.targets.enumerated() {
+            let digest = try MacGalleryWorkPlan.candidate(id:target.workId,hashes:target.hashes)
+            XCTAssertEqual(digest.map { String(format:"%02x",$0) }.joined(),target.fingerprint)
+            var hashes = target.hashes[...], h = [String](), v = [String]()
+            while !hashes.isEmpty {
+                let page = h.count
+                h.append("h-\(i)-\(page).jpg"); v.append("v-\(i)-\(page).jpg")
+                for name in [h[page],v[page]] {
+                    files[name] = String(hashes.prefix(64))
+                    hashes = hashes.dropFirst(64)
+                    try Data(repeating:1,count:16).write(to:root.appendingPathComponent(name))
+                }
+            }
+            let id = target.workId
+            works.append(.init(id:id,category:"calligraphy",title:id,author:"test",source:id,license:"MIT",frames:h,workId:id,portraitFrames:v))
+            guides[id] = ["workId":id]
+        }
+        let plan = try MacGalleryWorkPlan(works:works,files:files,inventory:inventory)
+        let (payload,end) = try plan.slice(start:0,works:works,guides:guides,root:root)
+        XCTAssertEqual(end,vector.targets.count)
+        XCTAssertEqual(plan.matched,vector.matched)
+        let rows = try payload.split(separator:10).map { try MacTab5Protocol.object(Data($0)) }
+        XCTAssertEqual(rows.compactMap { $0["origin"] as? Int },vector.expectedOrigins)
+        XCTAssertEqual(rows.compactMap { $0["hashes"] as? String },vector.targets.map(\.hashes))
+    }
+}
+
+extension MacTab5GalleryBatchTests {
+    func testWorkPlanFallbackChecksEveryPageAndBothDirectories() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let parent = base.appendingPathComponent("gallery")
+        let root = parent.appendingPathComponent("painting")
+        try fm.createDirectory(at:root,withIntermediateDirectories:true)
+        defer { try? fm.removeItem(at:base) }
+        let names = ["a.jpg","b.jpg","c.jpg","d.jpg"]
+        let lengths = [16,17,18,1048576]
+        let work = MacTab5Artwork(id:"a",category:"painting",title:"a",author:"test",source:"a",license:"MIT",frames:["a.jpg","c.jpg"],workId:"a",portraitFrames:["b.jpg","d.jpg"])
+        var files = [String:String]()
+        for (i,name) in names.enumerated() {
+            let data = Data(repeating:UInt8(i),count:lengths[i])
+            files[name] = MacTab5Protocol.sha256(data)
+            try data.write(to:root.appendingPathComponent(name))
+        }
+        let hashes = names.compactMap { files[$0] }.joined()
+        let hit = try MacGalleryWorkPlan.candidate(id:"a",hashes:hashes) + Data(count:32)
+        func row(_ url:URL, _ matched:Bool) throws -> [String:Any] {
+            let plan = try MacGalleryWorkPlan(works:[work],files:files,inventory:matched ? hit : Data(count:64))
+            let (data,_) = try plan.slice(start:0,works:[work],guides:["a":["workId":"a"]],root:url)
+            return try MacTab5Protocol.object(data)
+        }
+        func unreliable(_ url:URL) throws {
+            let r = try row(url,true)
+            XCTAssertEqual(r["origin"] as? Int,0)
+            XCTAssertEqual(r["hashes"] as? String,hashes)
+            XCTAssertTrue(r["sizes"] is NSNull)
+            XCTAssertThrowsError(try row(url,false))
+        }
+        for matched in [false,true] {
+            let r = try row(root,matched)
+            XCTAssertEqual(r["hashes"] as? String,hashes)
+            XCTAssertEqual(r["sizes"] as? [Int],lengths)
+        }
+        let linked = base.appendingPathComponent("alias")
+        try fm.createSymbolicLink(at:linked,withDestinationURL:parent)
+        try unreliable(linked.appendingPathComponent("painting"))
+        let linkedCategory = parent.appendingPathComponent("alias")
+        try fm.createSymbolicLink(at:linkedCategory,withDestinationURL:root)
+        try unreliable(linkedCategory)
+        let last = root.appendingPathComponent("d.jpg")
+        try fm.removeItem(at:last)
+        try unreliable(root)
+        try fm.createSymbolicLink(at:last,withDestinationURL:root.appendingPathComponent("a.jpg"))
+        try unreliable(root)
+        try fm.removeItem(at:last)
+        for size in [15,1048577] {
+            try Data(repeating:0,count:size).write(to:last)
+            try unreliable(root)
+        }
     }
 }

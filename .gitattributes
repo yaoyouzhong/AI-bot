@@ -35,3 +35,7 @@ docs/development/tab5-279-source/** -text -whitespace
 # Archived artwork evidence is referenced by byte-exact SHA-256.
 docs/art-guides/sources/** -text
 docs/art-guides/reference-texts/** -text
+
+# Keep firmware inventory hashes and exact patch context across platforms.
+docs/development/tab5-335-source/** -text
+docs/development/tab5-335-source/335.patch -whitespace
