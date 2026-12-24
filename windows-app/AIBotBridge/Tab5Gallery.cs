@@ -67,14 +67,14 @@ internal sealed partial class Tab5Gallery
         lock(GalleryPack.Gate) {
             RefreshRevision();
             if (request.TryGetProperty("op", out var operation) && operation.ValueKind==JsonValueKind.String &&
-                operation.GetString() is "guideBatch" or "guideBatchRead" or "guideSummary")
+                operation.GetString() is "guideBatch" or "guideBatchRead" or "guideSummary" or "workSummary" or "workPlan")
                 return HandleGuideBatch(request,binary,bulk,stream,upload);
             return HandleCore(request,binary,bulk,stream);
         }
     }
     private void RefreshRevision() {
         if(_revision==GalleryPack.Revision)return;
-        lock(_gate){_catalogs.Clear();_images.Clear();_guides.Clear();_digests.Clear();_annual.Clear();_syncCatalogs.Clear();_deltaSources.Clear();_guideBatches.Clear();_guideSummaries.Clear();_revision=GalleryPack.Revision;}
+        lock(_gate){_catalogs.Clear();_images.Clear();_guides.Clear();_digests.Clear();_annual.Clear();_syncCatalogs.Clear();_deltaSources.Clear();_guideBatches.Clear();_guideSummaries.Clear();_workPlans.Clear();_revision=GalleryPack.Revision;}
     }
     private (string Images, Artwork[] Works)? SyncCatalog(string category, string directory)
     {
@@ -242,6 +242,14 @@ internal sealed partial class Tab5Gallery
                 if(Works(directory).Count(w=>w.Category==category)!=installed.Works||works.Length>4096||works.Any(w=>w.Frames.Length is <1 or >64||w.PortraitFrames?.Length!=w.Frames.Length))
                     return(503,new{error="invalid_gallery_catalog"});
                 string revision=ContentDigest(category);
+                if (Text("annualPrefix")=="1" && Text("guideBatch")=="1" && sync is { } full &&
+                    installed.Collection=="full" && GalleryPreferences.Full &&
+                    _annual.TryGetValue(Path.Combine(directory,"annual-index.json"),out var annual) &&
+                    annual.Index.Ids.SequenceEqual(works.Take(annual.Index.Ids.Length).Select(w=>w.Id)) &&
+                    revision==GalleryPack.Digest(installed,true))
+                    return (200,new {syncVersion=1,works=works.Length,revision,baseDate="2026-01-01",
+                        imageRevision=full.Images,workPlan=Text("workPlan")=="1"?1:0,guideBatch=1,deltaSources=DeltaSources(category,full.Images).Keys.Order(StringComparer.Ordinal).Take(12).ToArray(),
+                        annualWorks=annual.Index.Ids.Length,annualRevision=GalleryPack.Digest(installed,false)});
                 if (Text("guideBatch")=="1" && sync is { } batch)
                     return (200,new {syncVersion=1,works=works.Length,revision,baseDate="2026-01-01",
                         imageRevision=batch.Images,guideBatch=1,deltaSources=DeltaSources(category,batch.Images).Keys.Order(StringComparer.Ordinal).Take(12).ToArray()});
@@ -284,6 +292,21 @@ internal sealed partial class Tab5Gallery
                 // may reuse text. Legacy clients continue receiving full guides.
                 bool guideUnchanged=guideVersion==3&&guide is not null&&Text("guideWorkId")==guide.WorkId&&
                     Text("guideRevision").Length==64&&Text("guideRevision")==ContentDigest(category);
+                if (Text("frameRevision") is { Length: 64 } revision && revision==ContentDigest(category) &&
+                    guideVersion==3 && guide is not null && work.Frames.Length is >0 and <=64 &&
+                    work.PortraitFrames?.Length==work.Frames.Length && _packs is not null &&
+                    GalleryPack.Installed(category,_packs) is { } pack && GalleryPack.Digest(pack)==revision)
+                {
+                    var hashes=new System.Text.StringBuilder(work.Frames.Length*128);
+                    for(int page=0;page<work.Frames.Length;page++){
+                        if(!pack.Files.TryGetValue(work.Frames[page],out var horizontal) ||
+                           !pack.Files.TryGetValue(work.PortraitFrames[page],out var vertical) ||
+                           horizontal.Length!=64||vertical.Length!=64)break;
+                        hashes.Append(horizontal).Append(vertical);
+                    }
+                    if(hashes.Length==work.Frames.Length*128)
+                        return(200,new{work.Id,work.Title,work.Author,work.Source,work.License,date=Text("date"),size=data.Length,sha256=sha,frames=work.Frames.Length,width=1280,height=720,orientation=portrait?"portrait":"landscape",guideVersion,workId=guide.WorkId,guideUnchanged,guide=guideUnchanged?null:guide,frameRevision=revision,frameHashes=hashes.ToString().ToLowerInvariant()});
+                }
                 return(200,new{work.Id,work.Title,work.Author,work.Source,work.License,date=Text("date"),size=data.Length,sha256=sha,frames=work.Frames.Length,width=1280,height=720,orientation=portrait?"portrait":"landscape",guideVersion,workId=guide?.WorkId,guideUnchanged,guide=guideUnchanged?null:guide});
             }
             if(Text("op")!="read"||!binary)return(400,new{error="gallery_requires_binary"});

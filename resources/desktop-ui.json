@@ -13,6 +13,46 @@
     "features.current_check": {
       "en": "The original foreground chat will be checked before sending text.",
       "zh-CN": "发送文字前将核对前台原会话。"
+    },
+    "gallery.stage.download": {
+      "zh-CN": "下载图库 · {0}%",
+      "en": "Downloading gallery · {0}%"
+    },
+    "gallery.stage.extract": {
+      "zh-CN": "解压展示包 · {0}%",
+      "en": "Extracting display pack · {0}%"
+    },
+    "gallery.stage.display": {
+      "zh-CN": "处理展示图 · {0}%",
+      "en": "Preparing display images · {0}%"
+    },
+    "gallery.stage.guide": {
+      "zh-CN": "核对导读与分页 · {0}%",
+      "en": "Checking guides and pages · {0}%"
+    },
+    "gallery.stage.originals": {
+      "zh-CN": "解压并校验高清原图 · {0}%",
+      "en": "Extracting and verifying HD originals · {0}%"
+    },
+    "gallery.stage.activate": {
+      "zh-CN": "启用新版图库 · {0}%",
+      "en": "Activating gallery · {0}%"
+    },
+    "gallery.stage.cleanup": {
+      "zh-CN": "回收旧图 · {0}%",
+      "en": "Removing old images · {0}%"
+    },
+    "gallery.stage.done": {
+      "zh-CN": "安装完成 · {0}%",
+      "en": "Installation complete · {0}%"
+    },
+    "gallery.installed_summary": {
+      "zh-CN": "{0}已安装 · {1} · {2} 件作品。",
+      "en": "{0} installed · {1} · {2} artworks."
+    },
+    "gallery.updated": {
+      "zh-CN": "{0}已更新 · {1} · {2} 件\n{3}",
+      "en": "{0} updated · {1} · {2} artworks\n{3}"
     }
   },
   "entries": {
@@ -5927,6 +5967,50 @@
     "gallery.install_progress": {
       "zh-CN": "正在校验并安装图库 · {0}%",
       "en": "Verifying and installing gallery · {0}%"
+    },
+    "gallery.install_hd": {
+      "zh-CN": "解压并校验高清图 · {0}%",
+      "en": "Checking HD images · {0}%"
+    },
+    "gallery.install_index": {
+      "zh-CN": "核对高清索引 · {0}%",
+      "en": "Checking HD index · {0}%"
+    },
+    "gallery.install_extract": {
+      "zh-CN": "解压并校验展示图 · {0}%",
+      "en": "Unpacking display images · {0}%"
+    },
+    "gallery.install_guides": {
+      "zh-CN": "校验作品与导读 · {0}%",
+      "en": "Checking artwork and guides · {0}%"
+    },
+    "gallery.install_images": {
+      "zh-CN": "检查图片尺寸 · {0}%",
+      "en": "Checking image sizes · {0}%"
+    },
+    "gallery.install_pages": {
+      "zh-CN": "核对横竖版分页 · {0}%",
+      "en": "Matching artwork pages · {0}%"
+    },
+    "gallery.install_commit": {
+      "zh-CN": "启用新版图库 · {0}%",
+      "en": "Activating gallery · {0}%"
+    },
+    "gallery.install_standard": {
+      "zh-CN": "清理旧版展示图 · {0}%",
+      "en": "Removing old display images · {0}%"
+    },
+    "gallery.install_verify_old": {
+      "zh-CN": "核验旧版高清图 · {0}%",
+      "en": "Checking old HD images · {0}%"
+    },
+    "gallery.install_remove_old": {
+      "zh-CN": "清理旧版高清图 · {0}%",
+      "en": "Removing old HD images · {0}%"
+    },
+    "gallery.install_finish": {
+      "zh-CN": "安装完成 · {0}%",
+      "en": "Installed · {0}%"
     },
     "gallery.standard_installed": {
       "zh-CN": "{0}普通版已安装 · {1} 件。",

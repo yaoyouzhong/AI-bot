@@ -33,21 +33,30 @@ enum MacTab5GalleryWire {
     }
 
     static func record(workID: String, guide: [String: Any]?) throws -> Data {
-        var payload = "null"
-        if let guide {
-            let projected = try MacTab5ArtGuide.projection(guide, version: 3)
-            let keys = ["workId", "title", "author", "period", "museum", "brief", "overview", "looking", "transcription", "explanation"]
-            var fields = keys.map { "\(quoted($0)):\(quoted(projected[$0] as? String ?? ""))" }
-            let count = projected["transcriptionPages"] as? Int ?? 1
-            fields.append(#""transcriptionPages":\#(count)"#)
-            fields.append(#""transcriptionSha256":\#(quoted(projected["transcriptionSha256"] as? String ?? ""))"#)
-            if count > 1 {
-                let pages = try MacTab5ArtGuide.pages(guide["transcription"] as? String ?? "").map(quoted).joined(separator: ",")
-                fields.append(#""transcriptionPageTexts":[\#(pages)]"#)
-            }
-            payload = "{" + fields.joined(separator: ",") + "}"
-        }
+        let payload = try guide.map { try guideJSON($0) } ?? "null"
         return Data(#"{"workId":\#(quoted(workID)),"guide":\#(payload)}"#.utf8)
+    }
+
+    // Mirror Tab5GalleryWorkPlan.cs and Tab5ArtGuides.WireOptions, including
+    // the explicit null for hits. Only validated hex and integers go unquoted.
+    static func planLine(index: Int, origin: Int, hashes: String, sizes: [Int]?, guide: [String:Any]) throws -> Data {
+        let lengths = sizes.map { "[" + $0.map(String.init).joined(separator:",") + "]" } ?? "null"
+        let payload = try guideJSON(guide)
+        return Data(#"{"index":\#(index),"origin":\#(origin),"hashes":"\#(hashes)","sizes":\#(lengths),"guide":\#(payload)}"#.utf8)
+    }
+
+    private static func guideJSON(_ guide: [String:Any]) throws -> String {
+        let projected = try MacTab5ArtGuide.projection(guide, version: 3)
+        let keys = ["workId", "title", "author", "period", "museum", "brief", "overview", "looking", "transcription", "explanation"]
+        var fields = keys.map { "\(quoted($0)):\(quoted(projected[$0] as? String ?? ""))" }
+        let count = projected["transcriptionPages"] as? Int ?? 1
+        fields.append(#""transcriptionPages":\#(count)"#)
+        fields.append(#""transcriptionSha256":\#(quoted(projected["transcriptionSha256"] as? String ?? ""))"#)
+        if count > 1 {
+            let pages = try MacTab5ArtGuide.pages(guide["transcription"] as? String ?? "").map(quoted).joined(separator: ",")
+            fields.append(#""transcriptionPageTexts":[\#(pages)]"#)
+        }
+        return "{" + fields.joined(separator: ",") + "}"
     }
 
     static func escapedSize(_ scalar: Unicode.Scalar) -> Int {

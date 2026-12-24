@@ -5,7 +5,6 @@ using System.Text.Json;
 namespace AIBotBridge;
 internal static class GalleryHdPackSelfTest
 {
-    private sealed class InlineProgress(Action<int> action):IProgress<int>{public void Report(int value)=>action(value);}
     internal static void RunUi(string output,string zip){
         Directory.CreateDirectory(output);
         var handler=new UpdateSelfTest.Handler{Reply=(_,_)=>Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent("[]")})};
@@ -14,8 +13,31 @@ internal static class GalleryHdPackSelfTest
         form.Shown+=async(_,_)=>{try{
             var button=(Button)form.Controls.Find("gallery-import",true).Single();var status=(Label)form.Controls.Find("gallery-state",true).Single();
             async Task Wait(Func<bool> predicate){var end=DateTime.UtcNow.AddMinutes(5);while(!predicate()){if(DateTime.UtcNow>end)throw new TimeoutException(status.Text);await Task.Delay(10);}}
+            var bar=(ProgressBar)form.Controls.Find("gallery-progress",true).Single();
+            // A manual offscreen form skips the production initial height adjustment.
+            var body=(Panel)form.Controls.Find("gallery-content",true).Single();
+            form.Height+=Math.Max(0,body.DisplayRectangle.Height-body.ClientSize.Height)+bar.Height+bar.Margin.Vertical;
+            var stages=new HashSet<string>();
+            status.TextChanged+=(_,_)=>{
+                if(!bar.Visible||!status.Text.Contains('%'))return;
+                // Keep the native bar granular, but never round a partial step up to 100%.
+                var percent=System.Text.RegularExpressions.Regex.Match(status.Text,@"(?<![\d.,])(\d{1,3})%");
+                if(!percent.Success||int.Parse(percent.Groups[1].Value)!=bar.Value/10)
+                    failure=new Exception($"Unexpected install percentage at {bar.Value}: {status.Text}");
+                string? phase=status.Text.Contains("检查图片尺寸")?"check":status.Text.Contains("清理旧版高清图")?"cleanup":null;
+                if(phase is null||!stages.Add(phase))return;
+                var client=form.RectangleToScreen(form.ClientRectangle);
+                foreach(var item in new Control[]{bar,status,button}) {
+                    var bounds=item.RectangleToScreen(item.ClientRectangle);
+                    if(!client.Contains(bounds)||client.Bottom-bounds.Bottom<16)throw new Exception("Gallery footer clipped or too close to the edge: "+item.Name);
+                }
+                using var preview=new Bitmap(form.Width,form.Height);form.DrawToBitmap(preview,new(Point.Empty,form.Size));
+                preview.Save(Path.Combine(output,"hd-import-"+phase+".png"));
+            };
             await Wait(()=>button.Enabled);button.PerformClick();await Wait(()=>button.Enabled&&status.Text.Contains("高清版"));
             if(form.OperationError is not null||GalleryHdPack.Installed("painting") is null||form.Controls.Find("painting-status",true).Single().Text!="已安装"||form.Controls.Find("painting-hd",true).Single().Visible)throw new Exception("HD import UI readback failed");
+            button.PerformClick();await Wait(()=>button.Enabled);
+            if(form.OperationError is not null||stages.Count!=2)throw new Exception("Upgrade progress missing");
             using var capture=new Bitmap(form.Width,form.Height);form.DrawToBitmap(capture,new(Point.Empty,form.Size));capture.Save(Path.Combine(output,"hd-import-complete.png"));
         }catch(Exception ex){failure=ex;}finally{form.Close();}};
         Application.Run(form);if(failure is not null)throw failure;Console.WriteLine("HD_IMPORT_UI_OK button -> install -> active status");
@@ -49,12 +71,37 @@ internal static class GalleryHdPackSelfTest
         Check(GalleryHdPack.Current("painting",root)==old&&Directory.GetDirectories(root).Length==2,"Failure leaked staged material or changed current");
         try{GalleryHdPack.Install(Package(Path.Combine(output,"mismatch.zip"),mismatch:true),root);throw new Exception("Mismatched embedded gallery accepted");}catch(InvalidDataException){}
         using(var cancel=new CancellationTokenSource()){
-            try{GalleryHdPack.Install(good,root,new InlineProgress(v=>{if(v==98)cancel.Cancel();}),cancel.Token);throw new Exception("Late cancel ignored");}catch(OperationCanceledException){}
+            try{GalleryHdPack.Install(good,root,new GalleryInstallProgress(v=>{if(v.Stage=="gallery.install_commit"&&!v.Committed)cancel.Cancel();}),cancel.Token);throw new Exception("Late cancel ignored");}catch(OperationCanceledException){}
         }
         string pointer=Path.Combine(root,"painting.current");File.SetAttributes(pointer,FileAttributes.ReadOnly);
         try{try{GalleryHdPack.Install(good,root);throw new Exception("Expected pointer failure");}catch(UnauthorizedAccessException){}}
         finally{File.SetAttributes(pointer,FileAttributes.Normal);}
         Check(GalleryHdPack.Current("painting",root)==old&&GalleryPack.Installed("painting",Path.Combine(root,"standard-gallery"))?.Version=="2026.10.16","Rollback changed installed gallery");
+        Check(File.Exists(Path.Combine(old,"作品","a.jpg")),"Rollback removed old source");
+        var steps=new List<GalleryInstallStep>();
+        var fresh=GalleryHdPack.Install(good,root,new GalleryInstallProgress(steps.Add));
+        Check(steps.First().Permille==0&&steps.Last().Permille==1000&&steps.Take(steps.Count-1).All(s=>s.Permille<1000)
+            &&steps.Zip(steps.Skip(1)).All(p=>p.First.Permille<=p.Second.Permille),"Install progress regressed or completed early");
+        foreach(string stage in new[]{"hd","index","extract","guides","images","pages","commit","standard","verify_old","remove_old","finish"})
+            Check(steps.Any(s=>s.Stage=="gallery.install_"+stage),"Missing gallery phase: "+stage);
+        Check(steps.Where(s=>s.Stage is "gallery.install_standard" or "gallery.install_verify_old" or "gallery.install_remove_old").All(s=>s.Committed),"Cleanup before commit");
+        Console.WriteLine("GALLERY_PROGRESS_OK "+string.Join(",",steps.GroupBy(s=>s.Stage).Select(g=>g.Key+"="+g.First().Permille+".."+g.Last().Permille)));
+        Check(!Directory.Exists(old)&&File.Exists(Path.Combine(fresh.Directory,"作品","a.jpg")),"HD replacement left an obsolete original or removed the new one");
+        string normal=Path.Combine(root,"standard-gallery");
+        string previous=Directory.GetDirectories(normal,"painting.backup-*").Single();
+        Check(!Directory.EnumerateFiles(previous,"*.jpg").Any()&&File.Exists(Path.Combine(previous,"guides.zh.json")),"Device delta backup must retain text only");
+        GalleryRetention.Hd(root,"painting",fresh.Directory);
+        Check(File.Exists(Path.Combine(fresh.Directory,"作品","a.jpg")),"Cleanup removed current HD source");
+        string extra=Path.Combine(fresh.Directory,"personal.jpg");
+        File.WriteAllText(extra,"preserve");
+        var third=GalleryHdPack.Install(good,root);
+        Check(File.ReadAllText(extra)=="preserve"&&!File.Exists(Path.Combine(fresh.Directory,"作品","a.jpg")),"User file removed or old HD retained");
+        Check(!Directory.Exists(previous)&&Directory.GetDirectories(normal,"painting.backup-*").Length==1,"Delta backups accumulated");
+        string changed=Path.Combine(third.Directory,"作品","a.jpg");
+        File.WriteAllText(changed,"edited");
+        GalleryHdPack.Install(good,root);
+        Check(File.ReadAllText(changed)=="edited","Modified artwork removed");
+        Console.WriteLine("GALLERY_RETENTION_OK rollback, protected current, bounded standard metadata, verified HD cleanup, extra and edited files");
         // Exercise default loader hot activation, replacement, and fallback within the isolated public self-test profile.
         var live=new GalleryDesktopImages();GalleryHdPack.Install(good);
         using(var image=(await live.LoadAsync(page,0,default))?.Image)Check(image is not null,"Default loader did not activate imported content");

@@ -68,6 +68,7 @@ internal static class GalleryUpdateSelfTest
         GalleryPack.Install(ready.File,expected:update);
         Check(GalleryPack.Installed("painting")!.Version=="2026.10.09"&&GalleryPack.Installed("calligraphy")!.Version=="2026.10.07","Category-isolated gallery upgrade failed");
         string backup=Directory.GetDirectories(GalleryPack.Root,"painting.backup-*").Single();
+        Check(!Directory.EnumerateFiles(backup,"*.jpg").Any()&&File.Exists(Path.Combine(backup,"guides.zh.json")),"Superseded previews were not compacted");
         using(var saved=JsonDocument.Parse(File.ReadAllText(Path.Combine(backup,"catalog.json"))))
             Check(saved.RootElement[0].GetProperty("title").GetString()=="旧名画","Old collection backup changed");
         var gallery=new Tab5Gallery();var response=gallery.Handle(JsonSerializer.SerializeToElement(new{category="painting",date="2026-10-09",op="manifest"}),true,true);

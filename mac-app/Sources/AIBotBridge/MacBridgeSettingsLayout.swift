@@ -243,7 +243,7 @@ enum MacBridgeSettingsStyle {
 
 /// One scrollable body, with a fixed receipt and action area shared by all editors.
 final class MacBridgeSettingsShell: NSView {
-    init(body: NSView, status: NSTextField? = nil, actions: [NSButton] = []) {
+    init(body: NSView, status: NSTextField? = nil, actions: [NSButton] = [], accessory: NSView? = nil) {
         super.init(frame: .zero)
         body.translatesAutoresizingMaskIntoConstraints = false; addSubview(body)
         let footer = NSStackView(); footer.orientation = .vertical; footer.alignment = .leading; footer.spacing = 12
@@ -253,6 +253,10 @@ final class MacBridgeSettingsShell: NSView {
             status.font = .systemFont(ofSize: 12); status.textColor = .secondaryLabelColor
             footer.addArrangedSubview(status); status.widthAnchor.constraint(equalTo: footer.widthAnchor).isActive = true
             status.heightAnchor.constraint(greaterThanOrEqualToConstant: 16).isActive = true
+        }
+        if let accessory {
+            footer.addArrangedSubview(accessory)
+            accessory.widthAnchor.constraint(equalTo:footer.widthAnchor).isActive = true
         }
         let primary = actions.filter { $0.keyEquivalent == "\r" }
         let cancel = actions.filter { $0.keyEquivalent == "\u{1b}" }

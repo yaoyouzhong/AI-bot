@@ -2,6 +2,12 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.335-ui - 2026-12-24
+
+- Reuse verified images on the card after reordering works and fetch missing images individually.
+- Keep saving feedback steady during short pauses and reduce screen flicker and stalled saves for multi-page works.
+- Gallery sync resumes when memory becomes available, including while Storage Management stays open. No page switch is needed.
+
 ## 0.2.334-ui - 2026-12-21
 
 - Slide into the prompt or swipe up from Backspace, then release to clear. Slide back to cancel.

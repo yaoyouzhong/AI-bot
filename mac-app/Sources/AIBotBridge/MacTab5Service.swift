@@ -1223,7 +1223,7 @@ final class MacTab5Service {
                 let bytes = raw.isEmpty ? Data(base64Encoded:root["data"] as? String ?? "") ?? Data():raw
                 result = screenPreview.receive(root,bytes:bytes,context:screenPreviewContext,device:device,transport:transport)
             }
-            else if !raw.isEmpty && !(galleryRequest && operation == "guideSummary") { result = .error(400, "unexpected_binary_data") }
+            else if !raw.isEmpty && !(galleryRequest && (operation == "guideSummary" || operation == "workSummary")) { result = .error(400, "unexpected_binary_data") }
             else if root["kind"] as? String == "runtime-diagnostics" {
                 result = deviceDiagnostics.receive(root,context:deviceDiagnosticContext,device:device,transport:transport)
             }

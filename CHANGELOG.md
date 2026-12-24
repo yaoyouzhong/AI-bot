@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.55 - 2026-12-24
+
+### Windows / macOS 0.6.55
+
+**Improvements**
+
+- Track each gallery installation step and overall progress. After activation, the bridge removes verified obsolete images and keeps the guide data needed for sync.
+- Reuse saved artwork and transfer missing images as needed when syncing reordered collections or multi-page works with TAB5.
+
 ## 0.6.54 - 2026-12-22
 
 ### Windows / macOS 0.6.54

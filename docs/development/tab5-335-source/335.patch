@@ -1,0 +1,3144 @@
+diff --git a/docs/GALLERY-BINDING-R11-HANDOFF-20261224.md b/docs/GALLERY-BINDING-R11-HANDOFF-20261224.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4ec1e1e49360bd38e6ecaa7cb17a0d953523bb2
+--- /dev/null
++++ b/docs/GALLERY-BINDING-R11-HANDOFF-20261224.md
+@@ -0,0 +1,67 @@
++# TAB5 335-R11 书画换序复验
++
++2026-12-24，分支 codex/gallery-binding-335-r11。基线为 R10 已核验快照 af445b6501bab1075246a139a00790687d9118f2。仅本地开发与验收，未发布。跨端使用 gallery v1，无新字段。
++
++- Windows 两阶段使用相同临时 R6，源码 01c73e1780409437da379a03177770818bd00306，带测试采样的 DLL SHA-256 为 2a2e9d9752a5f4b1fa6b15d6ca2c366091a21e53bf79381f057d94d41e540187。
++- R10 原 BIN SHA-256 为 45a94281a39a5e41a2862c0404435da017db6ea4cbbf047c98efd0ced58149cf。第一阶段沿用在机版本。
++- R11 的 BIN SHA-256 为 a55e13c2b43fcba6df80ae45367cc62eef0e4a7fa9f3e0722a2d2d510942f582，ELF SHA-256 为 c7ef5dbc6aa35df186381ae3ba8427d8e2f6f3714438119a9c9ca75599a9a0dd。实机 OTA 核验 ota_0。
++
++## 机制与边界
++
++R10 在同一物理日期已保护不同作品时会拒绝新的来源绑定。即使图片完整、清单可从队列构造，仍可能走本地回退。R11 增加第二份独立来源登记和移出时的 .1.src 保护，保留原 .0.src。校验作品 ID 和各页摘要，正常绑定不复制 JPEG。第三个不同来源仍安全回退。新备份可能增加 TF 占用，降级到 R10 无法识别新增备份。
++
++每个物理日期索引仍只上报两个不同指纹。物理文件、旧引用和上报指纹并非一一对应。未命中不能证明图片已丢失。实机汇总计数无法逐项区分位置保护、路径和导读写入错误。
++
++## Windows 实机
++
++USB 已连接，图库实际走 Wi-Fi。设备按原展示配置运行。书法全量高清 2026.12.07.2 的年度索引前 64 件倒序为 A，首件移到末尾并改变新首件竖图为 B，最小 64 件单页作品正序预热后倒序为 C。两阶段对应 PACK.files 相同，采用不同 revision。原卡顺序使用，未清卡或还原快照。首个 catalog 至首次观察完成，包含轮询间隔。完整轮两批 [0,32)、[32,64)。B11 行仅列恢复阶段 [7,39)、[39,64)，首段另计。runs.json 附批次 SHA 和诊断计数。
++
++|固件|样本|页面|匹配|直接绑定|完成|单件清单|图片请求 / 字节|耗时秒|校验 ms / 绑定 ms / 备选成功 / 校验失败 / 绑定失败|
++|---|---|---|---:|---:|---:|---:|---|---:|---|
++|R10|A|[9]|54|53|64/64|0|20 / 4675411|44.169|4697 / 2863 / 8 / 1 / 9|
++|R10|B|[9]|63|52|64/64|0|1 / 363888|32.540|5658 / 2784 / 9 / 1 / 22|
++|R10|seed|[9]|41|21|64/64|0|51 / 8092028|119.454|3959 / 1439 / 6 / 13 / 40|
++|R10|C|[9]|54|10|64/64|0|22 / 3559741|94.151|5175 / 907 / 1 / 33 / 67|
++|R11|A|[1]|34|32|64/64|0|60 / 12872911|102.710|2613 / 2674 / 2 / 1 / 5|
++|R11|B 续传|[9]|60|43|64/64|0|8 / 1847521|43.802|4838 / 3800 / 3 / 1 / 14|
++|R11|seed|[9]|58|38|64/64|1|12 / 2042013|62.427|4941 / 3719 / 5 / 8 / 33|
++|R11|C|[9]|59|35|64/64|0|10 / 1695060|59.072|5566 / 3041 / 4 / 12 / 42|
++
++R11 的 B 首段在页面 1 收到支持 workPlan 的 catalog，但未发 workSummary，9 次单件 manifest，传了目标竖图 363888 B，SHA-256 为 40a17f553c94edfc1231b0b7a2b30d92665709cea4eb18b5c8741182271615fa。设备报 -12，停在 7/64，首段约一分钟后主动结束。恢复 R5 后再次尝试，同一版未发图库请求。随后观察到屏保激活。用配对诊断唤醒并临时进入页面 9，恢复阶段从 7 继续，未重传目标竖图，但补取了另外 8 张。全程共 9 次 manifest、9 张图 2211409 B。恢复段耗时不能当作完整 B 耗时。A 注入一次 workSummary 应答丢失，R10/R11 分别在 134/191 ms 后重发相同摘要。
++
++-12 对应图库工作区或图片内存准入失败。ui.c 按空闲总量低于 5 MiB 回收隐藏缓存，gallery_remote.c 还要检查连续块及实际负载。已有完成记录的换版探测也可能尚未被 gallery_library_pending 计入。此次没有分配点的堆样本，无法确定是总量、碎片或其他常驻缓冲。首次未发 workSummary 的具体分支也无法回溯。需要补充准入点诊断，保留相机余量。不能从切页后恢复推断唯一原因。
++
++## 固定输入与卡状态的主机对照
++
++生产 worker 和存储代码配合测试卡目录。C 在 26 个位置预置冲突登记，热索引先构建再拒绝坏批次，冷索引从空索引开始。每轮最终 64/64，单件清单为零，128 张横竖图离线读回。B 只补目标竖图 363888 B，A/C 无图片流量。耗时包含主机文件系统开销，编译时交替执行，不能折算成设备速度。
++
++|索引 / 场景 / 固件|三轮毫秒|中位数|直接绑定|读字节|写字节|
++|---|---|---:|---:|---:|---:|
++|cold-A-10|[1547, 1453, 1469]|1469|64|26731249|121786|
++|cold-A-11|[1531, 1468, 1453]|1468|64|26731249|121786|
++|cold-B-10|[1625, 1578, 1625]|1625|63|27331976|627352|
++|cold-B-11|[1610, 1563, 1547]|1563|63|27331976|627352|
++|cold-C-10|[2204, 2235, 2109]|2204|38|50106515|9373834|
++|cold-C-11|[1469, 1453, 1422]|1453|64|20702755|114074|
++|warm-A-10|[437, 422, 703]|437|64|26700801|117562|
++|warm-A-11|[437, 500, 891]|500|64|26700801|117562|
++|warm-B-10|[563, 922, 828]|828|63|27301789|623128|
++|warm-B-11|[641, 578, 860]|641|63|27301789|623128|
++|warm-C-10|[1218, 953, 1406]|1218|38|50076463|9369610|
++|warm-C-11|[578, 531, 485]|531|64|20672703|109850|
++
++编译后另测热 A，R10 为 454、469、547、562、578 ms，R11 为 391、422、594、547、516 ms，中位数 547 和 516 ms，差异小。固定冲突样本的主要收益来自减少本地回退。
++
++## 回归与复验
++
++固件构建、图库栈、绘制后端、相机 SRAM 检查通过。主机覆盖双来源、相同图片不同作品、写入与重命名中断、空间不足、旧版离线读取、损坏批次、70 件多页、丢响应重连、首件缺图、队列 64 件及 256 KiB 上限、相机回收。没有物理断电、长时间断网、真实相机预览或 USB 图库传输结论。
++
++待验收：macOS｜固定 R11 与已对齐桥接复验 A/B/C
++
++每轮用新 revision，核对初始指纹覆盖、前台页面和屏保，记录实际通道。对完整命中 A/C 要求零图片流量，B 只传目标竖图，队列充足时零单件清单，最终均 64/64。使用隔离介质还原相同状态各跑三轮并区分冷热索引。另测掉电与重启，核实旧版可翻页，连续进度不越过缺图。不要清用户卡或变更展示设置。
++
++## 验收结论
++
++第一阶段确认匹配后绑定失败时可用本地清单。第二阶段在固定冲突模型中消除了 26 次本地回退。实机 C 直接绑定从 10 增至 35，耗时缩短 37.3%，但指纹命中也从 54 变为 59，不能将全部收益归因于固件。C 预热仍出现一次单件查询，单凭日志无法定因。A 命中从 54 降至 34，耗时增加。B 出现内存停顿和额外补传。零冗余传图和稳定性目标未通过，暂不晋级。下一轮应先记录堆准入、位置候选覆盖和单件回退原因，再用同一卡快照验证。
++
++保留 R11，恢复日用 R5 7df8ace6f70ed3382b49357c232ef091ec9786f0 和全量高清。原清单及偏好哈希一致，名画 2026.12.23.16 为 1765/1765，书法 2026.12.07.2 为 929/929。未清卡，保留测试记录。未打开相机。未发布或外发。
+diff --git a/docs/GALLERY-R12-HANDOFF-20261224.md b/docs/GALLERY-R12-HANDOFF-20261224.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a5d7934d5bc75c0a04f60f3834175236155a0e60
+--- /dev/null
++++ b/docs/GALLERY-R12-HANDOFF-20261224.md
+@@ -0,0 +1,42 @@
++# TAB5 335-R12 图库内存与索引复测
++
++2026-12-24，Windows 本地维护分支 codex/gallery-binding-335-r11。基线为 R11 aa9c197bfc4313481cdac7056300ee61e4e2c6fb。公开版本 0.2.334-ui，内部 R12 沿用 0.2.335-ui。未发布、未外发。
++
++- 已验证在机 ota_1，BIN SHA-256 为 fcfb93214ec05cabb53c03aaa2cff066dc944cd4c157d9a880cfa991ec8aa3d8，ELF SHA-256 为 16fd13b574d0fe7c58546b3f27ee88ec6a647f84232052c558d29e4aa3f99d3d。
++- 两轮使用同一 0.6.55-R6 临时桥接，源码 01c73e1780409437da379a03177770818bd00306，测试 DLL SHA-256 为 2a2e9d9752a5f4b1fa6b15d6ca2c366091a21e53bf79381f057d94d41e540187。USB 连接，图库 RPC 走 Wi-Fi，诊断切页通过 USB。
++- 书法 2026.12.07.2 全量高清，A 取年度索引前 64 件倒序，B 左移一件并更换新首件竖图，C 取最小的 64 件单页作品，先正序再倒序。每次换新 revision。第一轮额外准备年度前 64 件正序，第二轮从 C 后的同一张卡直接开始，原卡未清空。两轮图像集除 B 的测试标记外相同。
++- B 首轮保留 R11 样本，目标 SHA-256 为 40a17f553c94edfc1231b0b7a2b30d92665709cea4eb18b5c8741182271615fa。第二轮改为全新 JPEG COM 标记 R12Qnt64，目标 SHA-256 为 39566622be6224ffe8475974bfe7a3e1fd9bf677a7e63802e4260f005bbdd111。
++
++## 修改与证据
++
++- R11 在 worker 里做总量和连续块两项准入，显示线程仅按低于 5 MiB 的差额回收。空闲总量足够但连续块不足、已知大 JPEG 的重试需求高于 5 MiB 时，旧逻辑可能不回收。离线测试覆盖两个分支。R12 保留 5 MiB 回收目标和原有安全下限，按最大重试要求检查连续块，先回收未发布的暂存，再逐次回收隐藏缓存，保留可见图层和触摸保护。连续进度落盘后释放已消费的队列数据。相机接管时等待后台任务和借用帧归还并释放位置表。
++- R11 直接读取能访问两个普通槽和两个保护槽，但重定位仅记录普通槽且横图成功便忽略同槽竖图。桌面每日期只能收到两个指纹，未命中行不会尝试本地绑定。R12 在本地为每日期保存 8 个横竖图作品 ID 提示，复用索引构建的元数据，旧缓存缺少扩展或校验失败时重建。旧读取器仍可读原指纹段，线上 v1 不变。命中行和未命中行都可本地复核，保留最多三次候选尝试。提示不能授权绑定，逐页检查作品 ID、完整 SHA 和 JPEG 尺寸。同一作品 ID 的不同图片版本也会继续找正确副本。
++- 储存保护仍为两个独立来源。多个候选绑定失败可走本地逐帧回退，不能将尝试失败数当作作品丢失。诊断 mem 记录最近一次压力采样，依次为阶段、空闲、最大块、所需总量、所需块，后四项单位 KiB。阶段 1 为启动准入，2 为 JPEG 准入，3 为计划准入。
++
++## 实机记录
++
++从第一条 catalog 到首次观察完成。诊断为间隔采样，时间有数秒误差。匹配数来自桌面对整批的比较，直接绑定包含本地补查。读校验和绑定为固件累计毫秒。脱敏 JSON 含批次范围、摘要、备选命中和失败尝试数。
++
++|样本|页面|秒|匹配|直接绑定|完成|单件清单|图片次数 / 字节|读校验 / 绑定 ms|重发间隔 ms|
++|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
++|base12|[1, 9]|26.229|46|61|64/64|0|0 / 0|6487 / 3854|0|
++|A12|[9]|18.586|45|61|64/64|0|0 / 0|6547 / 3929|198|
++|B12|[9]|23.125|45|60|64/64|0|1 / 363888|6308 / 4151|0|
++|seed12|[9]|37.737|61|43|64/64|0|0 / 0|6123 / 3306|0|
++|C12|[9]|37.292|60|43|64/64|0|0 / 0|5918 / 3532|0|
++|AQ|[1]|20.396|44|61|64/64|0|0 / 0|5955 / 4241|280|
++|BQ|[1]|20.434|44|60|64/64|0|1 / 363888|6122 / 4088|0|
++|seedQ|[1]|36.917|60|43|64/64|0|0 / 0|6023 / 3315|0|
++|CQ|[1]|42.163|60|43|64/64|0|0 / 0|5763 / 3664|0|
++
++两轮 A 均主动丢弃一次 workSummary 成功响应，验证重发摘要相同。两轮之间在原图库已完整时看到一次启动准入压力，空闲 4316 KiB、最大块 3328 KiB、需要 4352 KiB 及 512 KiB，随后可继续。第二轮状态保留相同历史值，无法据此推断事件次数。R11 原始 -12 缺少同类采样，不能倒推当时唯一触发原因。屏保在轮前检查为关闭，没有连续采集屏保状态。
++
++## 验收边界
++
++13 组本机检查通过，覆盖四槽、旧块升级、扩展损坏、碎片、大图重试、相机借还、缓存、断点、丢响应、多页、坏批次、队列、缺图、页数纠正和前台读写竞争。固件编译、栈、绘制和相机 SRAM 检查通过。OTA 分区空间余量约 4%。原卡连续使用，未重放完全相同的 R11 卡快照。没有打开相机、物理拔电、长时间断网或整库重传测试。受保护位置和测试版本记录保留。
++
++待验收：macOS｜固定 R12 与已对齐桥接复验
++
++沿用 gallery v1 和所有有效行提供 sizes 的约定。分别记录 USB 是否连接、实际图库通道、页面、屏保、卡状态和 revision。正常换序不传图、单图只传目标、队列有空间且无需重查时单件清单为零、连续进度不越过缺口。旧版可读与损坏输入安全回退需独立复验。暂不发布。
++
++两轮共 9 次均完成，未观察到 -12 或逐件查询。保留 R12，日用 R5 已恢复。展示偏好核对通过，补测后已回到设置页，名画 1765/1765、书法 929/929，全量高清。
+diff --git a/firmware/CMakeLists.txt b/firmware/CMakeLists.txt
+index b743616b86860f1f08de245327def05fb693bc95..f807b1b711ac7277a6b24511f525a75135678a8d 100644
+--- a/firmware/CMakeLists.txt
++++ b/firmware/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ cmake_minimum_required(VERSION 3.16)
+ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/WindowsNinjaResponseFiles.cmake")
+-set(PROJECT_VER "0.2.332-ui")
++set(PROJECT_VER "0.2.335-ui")
+ option(TAB5_LOCAL_ART "Build daily art support; collections are installed separately" ON)
+ if(TAB5_LOCAL_VERSION)
+     set(PROJECT_VER "${TAB5_LOCAL_VERSION}")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 02c6975b93e7e4d898ab62d7aaf6ca610bc4e06e..390a81c0475ded093aa6461f639a0dab622ccbd6 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R13";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/camera_preview.c b/firmware/main/camera_preview.c
+index 6f6f695762fbf2a2eb8d191eca133d3fc78852c5..bface6843a781a62000aa57447cfdea96370e360 100644
+--- a/firmware/main/camera_preview.c
++++ b/firmware/main/camera_preview.c
+@@ -5,6 +5,7 @@
+ #include "esp_cache.h"
+ #include "gallery_remote.h"
+ #include "camera_gallery_buffer.h"
++#include "screen_preview.h"
+ #include "freertos/idf_additions.h"
+ #include "esp_video_device.h"
+ #include "esp_video_init.h"
+@@ -224,6 +225,9 @@ static bool camera_wait_for_gallery(void) {
+     int64_t deadline=esp_timer_get_time()+4000000;
+     do {
+         if(!atomic_load(&keep_running))return false;
++        // The UI's first reclaim can race a preview finishing with a CSI
++        // loan. Retry only idle scratch, never revoke an active capture.
++        screen_preview_cache_reclaim(true);
+         if(gallery_camera_prepare())return true;
+         vTaskDelay(pdMS_TO_TICKS(20));
+     }while(esp_timer_get_time()<deadline);
+diff --git a/firmware/main/draw_cache.c b/firmware/main/draw_cache.c
+index c7297a1f9f290abdef44efcc8deb1ff181857c90..932ec24aba0dcef2f80c7d8fd9031f16546b137b 100644
+--- a/firmware/main/draw_cache.c
++++ b/firmware/main/draw_cache.c
+@@ -18,8 +18,10 @@
+ #define CACHE_LIMIT (6u*1024u*1024u)
+ #define ASSET_RESERVE (3u*1024u*1024u)
+ #define CACHE_ROWS 64
+-#if TAB5_LOCAL_ART && (defined(ESP_PLATFORM) || defined(TAB5_SPEED_CACHE_TEST))
++#if TAB5_LOCAL_ART
+ #include "gallery_remote.h"
++#endif
++#if TAB5_LOCAL_ART && (defined(ESP_PLATFORM) || defined(TAB5_SPEED_CACHE_TEST))
+ #define SPEED_STAGE(bytes,allocated) gallery_speed_staging(bytes,allocated)
+ #else
+ #define SPEED_STAGE(bytes,allocated) ((void)0)
+@@ -85,6 +87,12 @@ unsigned tab5_cache_test_free(void){return cache_free();}
+ #endif
+ static bool cache_room(unsigned bytes,unsigned reserve) {
+     unsigned available=cache_free();
++#if TAB5_LOCAL_ART
++    // A snapshot and its staging buffer must not immediately consume
++    // memory just released by library sync. Visible frames remain intact.
++    if(reserve<GALLERY_SYNC_PSRAM_RESERVE&&gallery_sync_reserving())
++        reserve=GALLERY_SYNC_PSRAM_RESERVE;
++#endif
+     return available>=reserve&&bytes<=available-reserve;
+ }
+ // Run on the UI task between render passes, including music/pet pages that do
+@@ -222,6 +230,31 @@ unsigned tab5_draw_cache_reclaim_staging(void) {
+     SPEED_STAGE(released,false);
+     return released;
+ }
++// A visible panel can be the last remaining owner of an optional
++// snapshot. Its controls and the display scanout have independent lifetimes.
++// Drop the rotated duplicate first, reverting to normal LVGL rendering only
++// if the original is also needed. The caller excludes presses and scrolling.
++unsigned tab5_draw_cache_trim_idle(void) {
++    if(capturing||staging_owner)return 0;
++    for(unsigned i=0;i<CACHE_SLOTS;i++)
++        if(entries[i].obj&&tab5_draw_cache_interaction&&tab5_draw_cache_interaction(entries[i].obj))return 0;
++    cache_entry *oldest=NULL;
++    for(unsigned i=0;i<CACHE_SLOTS;i++){
++        cache_entry *e=&entries[i];
++        if(!e->pixels)continue;
++        if(e->native){
++            unsigned bytes=e->pixels->data_size;
++            tab5_native_cache_bytes-=bytes;
++            free(e->native);e->native=NULL;e->native_valid=e->native_building=false;
++            native_pixels=NULL;snapshot_counts();return bytes;
++        }
++        if(!oldest||e->stamp<oldest->stamp)oldest=e;
++    }
++    if(!oldest)return 0;
++    unsigned bytes=oldest->pixels->data_size;
++    release(oldest);
++    return bytes;
++}
+ void tab5_draw_cache_init(void) {
+     tab5_lvgl_cache_ready=tab5_draw_cache_is_ready;
+     tab5_lvgl_cache_draw=draw;
+diff --git a/firmware/main/draw_cache.h b/firmware/main/draw_cache.h
+index beb6ca7703aa62f440193ebf82548175c3c8f9a4..3d335b6a8949e7239197980d88fb5e8fafe52aaf 100644
+--- a/firmware/main/draw_cache.h
++++ b/firmware/main/draw_cache.h
+@@ -15,6 +15,8 @@ void tab5_draw_cache_drop(void);
+ // Release optional offscreen snapshots only, between LVGL render passes.
+ // Visible pages and active input gestures keep their snapshots.
+ unsigned tab5_draw_cache_trim_hidden(unsigned bytes);
++// Last resort between draws, after input ends. Never releases LCD buffers.
++unsigned tab5_draw_cache_trim_idle(void);
+ bool tab5_draw_cache_is_ready(const lv_obj_t *obj);
+ // A complete previous revision remains usable during a horizontal gesture.
+ // Idle scheduling must distinguish it from a page that has never been captured.
+diff --git a/firmware/main/gallery_guide_batch.inc b/firmware/main/gallery_guide_batch.inc
+index f75c9b362adbb90b3f60c813403cba4bc5372559..42a88879e8892bc5593b56e534b10b1d622ae0d0 100644
+--- a/firmware/main/gallery_guide_batch.inc
++++ b/firmware/main/gallery_guide_batch.inc
+@@ -30,6 +30,12 @@ static int batch_base(int category,const char *target,unsigned works,const char
+             }
+         }
+     }
++    if(!previous[0]&&works&&works<=4096) {
++        *hashes=heap_caps_malloc(works*32u,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++        if(*hashes&&!gallery_find_saved_batch(SD_STORAGE_MOUNT,category,target,images,works,previous,*hashes)){
++            free(*hashes);*hashes=NULL;
++        }
++    }
+     bool usable=previous[0]&&gallery_guide_delta_can_link(SD_STORAGE_MOUNT,category,previous);
+     sd_storage_unlock(gallery_store_media_error());
+     if(!usable){free(*hashes);*hashes=NULL;}
+@@ -41,7 +47,7 @@ static bool batch_link_preempted(link_kind transport) {
+ static bool batch_upload_summary(link_kind transport,void *http,cJSON *request,const uint8_t *hashes,unsigned works,char sha[65]) {
+     unsigned total=works*32u;
+     batch_sha(hashes,total,sha);
+-    cJSON_ReplaceItemInObjectCaseSensitive(request,"op",cJSON_CreateString("guideSummary"));
++    cJSON_ReplaceItemInObjectCaseSensitive(request,"op",cJSON_CreateString(cJSON_GetObjectItemCaseSensitive(request,"inventory")?"workSummary":"guideSummary"));
+     cJSON_AddStringToObject(request,"sha256",sha);
+     unsigned limit=rpc_data_limit(transport);
+     for(unsigned at=0;at<total;) {
+@@ -49,7 +55,17 @@ static bool batch_upload_summary(link_kind transport,void *http,cJSON *request,c
+         unsigned count=total-at;if(count>limit)count=limit;
+         cJSON_DeleteItemFromObjectCaseSensitive(request,"offset");cJSON_AddNumberToObject(request,"offset",at);
+         int status=0;char nonce[33];
+-        cJSON *reply=rpc_data_call(transport,http,request,&status,nonce,hashes+at,count,NULL,0,NULL);
++        // A lost acknowledgement is safe to replay: the bridge accepts a
++        // duplicate range only if it matches the bytes already received.
++        cJSON *reply=NULL;
++        for(unsigned attempt=0;attempt<3;attempt++){
++            if(download_cancelled(transport,true)||batch_link_preempted(transport))return false;
++            status=0;
++            reply=rpc_data_call(transport,http,request,&status,nonce,hashes+at,count,NULL,0,NULL);
++            if(status||reply||transport!=LINK_WIFI||attempt==2||!rpc_read_link_available(transport))break;
++            esp_http_client_close(http);
++            vTaskDelay(pdMS_TO_TICKS(100*(attempt+1)));
++        }
+         bool ok=status==200&&batch_number(reply,"offset",at)&&batch_number(reply,"count",count);
+         cJSON_Delete(reply);
+         if(!ok)return false;
+@@ -59,7 +75,7 @@ static bool batch_upload_summary(link_kind transport,void *http,cJSON *request,c
+     cJSON_AddStringToObject(request,"summarySha",sha);
+     return true;
+ }
+-static bool batch_receive(link_kind transport,void *http,cJSON *request,uint8_t *data,unsigned bytes) {
++static bool batch_receive_checked(link_kind transport,void *http,cJSON *request,uint8_t *data,unsigned bytes,bool *interrupted) {
+     cJSON_ReplaceItemInObjectCaseSensitive(request,"op",cJSON_CreateString("guideBatchRead"));
+     bool stream=transport==LINK_WIFI&&rpc_gallery_stream_ready();
+     unsigned limit=stream?bytes:rpc_data_limit(transport);
+@@ -70,12 +86,13 @@ static bool batch_receive(link_kind transport,void *http,cJSON *request,uint8_t
+         cJSON_DeleteItemFromObjectCaseSensitive(request,"count");cJSON_AddNumberToObject(request,"count",count);
+         int status=0;size_t got=0;char nonce[33];
+         cJSON *reply;
+-        if(stream)reply=rpc_gallery_stream_call(http,request,&status,nonce,data+at,count,&got,NULL,NULL);
++        if(stream)reply=gallery_call_with_retry(transport,true,http,request,&status,data+at,count,&got,true,NULL,NULL);
+         else if(transport==LINK_USB) {
+             // Return to the scheduler after one failed USB range so it can
+             // select the now-ready Wi-Fi link before issuing another request.
+             reply=rpc_data_call(transport,http,request,&status,nonce,NULL,0,data+at,count,&got);
+         }else reply=gallery_call(transport,true,http,request,&status,data+at,count,&got);
++        if(interrupted&&(!status||status==503))*interrupted=true;
+         bool ok=status==200&&got==count&&batch_number(reply,"offset",at);
+         cJSON_Delete(reply);
+         if(!ok)return false;
+@@ -83,6 +100,9 @@ static bool batch_receive(link_kind transport,void *http,cJSON *request,uint8_t
+     }
+     return true;
+ }
++static bool batch_receive(link_kind transport,void *http,cJSON *request,uint8_t *data,unsigned bytes) {
++    return batch_receive_checked(transport,http,request,data,bytes,NULL);
++}
+ static __attribute__((noinline)) int sync_guide_batch(int category,const char *revision,unsigned works,cJSON *catalog,link_kind transport,void *http,cJSON *request) {
+     const char *images=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(catalog,"imageRevision"));
+     if(!images||strlen(images)!=64)return 0;
+@@ -109,6 +129,12 @@ static __attribute__((noinline)) int sync_guide_batch(int category,const char *r
+     const char *to=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(plan,"revision"));
+     bool ok=status==200&&bytes&&decoded&&digest&&strlen(digest)==64&&from&&!strcmp(from,previous)&&
+         to&&!strcmp(to,revision)&&batch_number(plan,"works",works)&&batch_number(plan,"changed",changed);
++    // Packed and plain coexist. Avoid downloading a batch we cannot
++    // inflate. Use the existing per-work sync when the batch will not fit.
++    if(ok&&!sync_room(bytes+decoded+sizeof(tinfl_decompressor)+896u*1024u,decoded>bytes?decoded:bytes)){
++        cJSON_Delete(plan);
++        return 0;
++    }
+     if(ok)cJSON_AddStringToObject(request,"sha256",digest);
+     uint8_t *packed=ok?heap_caps_malloc(bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT):NULL;
+     int64_t receiving=esp_timer_get_time();
+diff --git a/firmware/main/gallery_index.inc b/firmware/main/gallery_index.inc
+new file mode 100644
+index 0000000000000000000000000000000000000000..cec065897c1815dedb0a2fb1eb9c1c73b4381de2
+--- /dev/null
++++ b/firmware/main/gallery_index.inc
+@@ -0,0 +1,114 @@
++// Bounded rebuildable cache. Look at committed metadata and lengths only.
++// A partial pair never produces a fingerprint. No JPEG bytes enter the index.
++static bool index_path(char *path,const char *root,int category,unsigned first) {
++    int n=snprintf(path,512,"%s/%s/wi1-%04u.bin",root,category?SD_STORAGE_CALLIGRAPHY_DIR:SD_STORAGE_PAINTING_DIR,first);
++    return n>0&&n<512;
++}
++static void index_invalidate(const char *root,const gallery_image *key,char *path) {
++    unsigned lo=0,hi=4096;
++    char date[11];
++    while(lo<hi) {
++        unsigned mid=(lo+hi)/2;
++        if(!gallery_catalog_date(mid,date))return;
++        if(strcmp(date,key->date)<0)lo=mid+1;else hi=mid;
++    }
++    if(lo<4096&&index_path(path,root,key->category,lo&~15u))remove(path);
++}
++bool gallery_index_block(const char *root,int category,unsigned first,unsigned count,uint8_t *rows,gallery_hints *hints,bool save) {
++    media_error=false;
++    if(!root||!rows||category<0||category>1||first>=4096||first%16||!count||count>16)return false;
++    gallery_paths *w=path_workspace();if(!w)return false;
++    bool ok=index_path(w->temp,root,category,first);
++    uint8_t digest[32],actual[32];
++    size_t bytes=count*64u;
++    FILE *f=ok?store_fopen(w->temp,save?"wb":"rb"):NULL;
++    if(save)ok=f&&!mbedtls_sha256(rows,bytes,digest,0)&&store_fwrite(rows,1,bytes,f)==bytes&&
++        store_fwrite(digest,1,32,f)==32;
++    else ok=f&&store_fread(rows,1,bytes,f)==bytes&&store_fread(digest,1,32,f)==32&&
++        !mbedtls_sha256(rows,bytes,actual,0)&&!memcmp(actual,digest,32);
++    // Preserve the original network inventory and disk prefix. Rebuild
++    // legacy and torn blocks when the new local hints are requested.
++    if(ok&&hints){
++        size_t n=count*sizeof(*hints);
++        if(save)ok=!mbedtls_sha256((uint8_t *)hints,n,digest,0)&&store_fwrite(hints,1,n,f)==n&&
++            store_fwrite(digest,1,32,f)==32;
++        else ok=store_fread(hints,1,n,f)==n&&store_fread(digest,1,32,f)==32&&
++            !mbedtls_sha256((uint8_t *)hints,n,actual,0)&&!memcmp(actual,digest,32);
++    }
++    if(ok&&save)ok=fflush(f)==0&&store_sync_profiled(f)==0;
++    if(f&&fclose(f))ok=false;
++    free(w);return ok;
++}
++static cJSON *index_open(gallery_paths *w,const char *root,gallery_image *key,unsigned slot,uint8_t hash[32]) {
++    if(slot>=2?!origin_path(w->temp,root,key,slot-2):!path_for(w->temp,sizeof(w->temp),root,key,slot))return NULL;
++    FILE *f=store_fopen(w->temp,"rb");if(!f)return NULL;
++    uint8_t header[80];
++    cJSON *m=metadata(f,header,key,"");
++    bool ok=m&&memcmp(header,magic_ref,8)&&record_end(f,header);
++    if(fclose(f)){io_error();ok=false;}
++    if(!ok){cJSON_Delete(m);return NULL;}
++    memcpy(hash,header+48,32);return m;
++}
++static void hint_slot(gallery_paths *w,const char *root,gallery_image *key,unsigned slot,gallery_hints *hints) {
++    uint8_t hash[32];
++    cJSON *m=index_open(w,root,key,slot,hash);
++    if(m&&*text(m,"workId"))hints->id[2*slot+key->portrait]=gallery_work_hint(text(m,"workId"));
++    cJSON_Delete(m);
++}
++void gallery_position_hints(const char *root,gallery_image *key,gallery_hints *hints) {
++    media_error=false;
++    memset(hints,0,sizeof(*hints));
++    gallery_paths *w=path_workspace();if(!w)return;
++    key->frame=0;
++    for(unsigned j=0;j<8;j++){
++        key->portrait=j%2;
++        hint_slot(w,root,key,j/2,hints);
++    }
++    free(w);
++}
++bool gallery_index_date(const char *root,int category,unsigned day,uint8_t *row,gallery_hints *hints) {
++    media_error=false;
++    gallery_image key={.category=category};
++    if(!root||!row||!gallery_catalog_date(day,key.date))return false;
++    gallery_paths *w=path_workspace();
++    uint8_t *buf=malloc(sizeof(key.work_id)+4096);
++    if(!w||!buf){free(w);free(buf);return false;}
++    memset(row,0,64);
++    unsigned found=0,seen=0;
++    if(hints)memset(hints,0,sizeof(*hints));
++    for(unsigned slot=0;slot<4&&(found<2||hints);slot++) {
++        key.frame=0;key.portrait=false;
++        uint8_t first[32];
++        cJSON *m=index_open(w,root,&key,slot,first);
++        if(!m)continue;
++        if(hints&&*text(m,"workId"))hints->id[2*slot]=gallery_work_hint(text(m,"workId"));
++        if(found==2){cJSON_Delete(m);continue;}
++        unsigned frames=cJSON_GetObjectItemCaseSensitive(m,"frames")->valueint;
++        size_t prefix=strlen(text(m,"workId"))+1;
++        memcpy(buf,text(m,"workId"),prefix);
++        cJSON_Delete(m);
++        if(prefix<2)continue;
++        memcpy(buf+prefix,first,32);
++        bool complete=true;
++        for(unsigned i=1;complete&&i<frames*2;i++) {
++            key.frame=i/2;key.portrait=i%2;complete=false;
++            for(unsigned j=0;j<4&&!complete;j++) {
++                m=index_open(w,root,&key,(slot+j)%4,buf+prefix+i*32);
++                if(i==1&&hints){
++                    unsigned bank=(slot+j)%4;
++                    seen|=1u<<bank;
++                    if(m&&*text(m,"workId"))hints->id[2*bank+1]=gallery_work_hint(text(m,"workId"));
++                }
++                complete=m&&!strcmp(text(m,"workId"),(char *)buf)&&
++                    cJSON_GetObjectItemCaseSensitive(m,"frames")->valueint==(int)frames;
++                cJSON_Delete(m);
++            }
++        }
++        if(complete&&!mbedtls_sha256(buf,prefix+frames*64u,row+found*32,0)&&
++           (!found||memcmp(row,row+32,32)))found++;
++    }
++    if(hints)for(unsigned slot=0;slot<4;slot++)if(!(seen&(1u<<slot))){
++        key.frame=0;key.portrait=true;hint_slot(w,root,&key,slot,hints);
++    }
++    free(buf);free(w);return !media_error;
++}
+diff --git a/firmware/main/gallery_plan_status.h b/firmware/main/gallery_plan_status.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..115347e4a4f91d577d97b900c3ad28420cbd9089
+--- /dev/null
++++ b/firmware/main/gallery_plan_status.h
+@@ -0,0 +1,16 @@
++#pragma once
++#include <stdbool.h>
++#include <stdio.h>
++enum { PLAN_INDEX=1, PLAN_COMPARE, PLAN_APPLY };
++
++static inline void gallery_plan_text(char *out,size_t size,bool english,unsigned phase,
++                                     unsigned category,unsigned current,unsigned total) {
++    const char *name=category?(english?"Calligraphy":"书法"):(english?"Paintings":"名画");
++    if(phase==PLAN_COMPARE) {
++        snprintf(out,size,english?"Comparing %s":"正在比对%s",name);
++        return;
++    }
++    const char *action=phase==PLAN_INDEX?(english?"Indexing":"建立索引"):(english?"Updating":"批量更新");
++    if(english)snprintf(out,size,"%s %s %u/%u",action,name,current,total);
++    else snprintf(out,size,"%s%s %u/%u",name,action,current,total);
++}
+diff --git a/firmware/main/gallery_remote.c b/firmware/main/gallery_remote.c
+index 4a6d914dcfc75ceaa0ac105aed928dcd4dfc19b0..25d68efaca6ea0f77c1e49b6be0a4f1929f04b4b 100644
+--- a/firmware/main/gallery_remote.c
++++ b/firmware/main/gallery_remote.c
+@@ -162,6 +162,16 @@ static gallery_guide *guides[2];
+ // Only the current complete original for each background category is kept.
+ // Its revision/date/work/hash must match before reusing checked text pages.
+ static gallery_guide *library_guides[2];
++// At most one authenticated frame list per category, owned by its guide.
++static char *library_frame_hashes[2];
++// Owned by the serialized background worker. At most 32 bytes per work
++// plus the cursor, in PSRAM. Rebuild lazily after reboot or range changes.
++typedef struct {unsigned works,start,seen;gallery_hints hints[];} gallery_positions;
++static gallery_positions *positions[2];
++static bool hint_matches(const gallery_hints *h,uint32_t id) {
++    for(unsigned j=0;j<8;j++)if(h->id[j]==id)return true;
++    return false;
++}
+ static char library_guide_revisions[2][65];
+ void gallery_guide_reader_release(gallery_guide *g) {
+     if(!g)return;
+@@ -257,15 +267,102 @@ static unsigned sync_cursor[2],sync_category;
+ static atomic_bool library_enabled;
+ static atomic_bool storage_enabled;
+ static atomic_bool library_saving;
++// The worker exits between frames. Show a pause only after a sustained gap.
++static atomic_uint last_saved_ms;
++static atomic_bool retry_wait;
++// Each bit belongs to the interrupted work of one category. Only the
++// serialized library worker and idle revision change touch this mask.
++static unsigned recheck_pages;
+ static atomic_uint library_guide_progress,library_guide_total;
+ static atomic_int library_guide_category;
+ static atomic_uint guide_batch_bytes[2],guide_batch_rx_ms[2],guide_batch_write_ms[2],guide_batch_total_ms[2];
+ static atomic_uint gallery_image_payload_bytes;
++#include "gallery_plan_status.h"
++static atomic_bool indexing;
++static atomic_uint plan_phase,plan_category,plan_total,plan_processed;
++typedef struct { unsigned at,bytes; char json[]; } pending_work;
++typedef struct { char revision[65]; unsigned count,bytes; pending_work *items[64]; uint8_t saved[512]; } work_queue;
++static work_queue *plans[2];
++static void plan_release(int c) {
++    work_queue *q=plans[c];if(!q)return;
++    for(unsigned i=0;i<q->count;i++)free(q->items[i]);
++    free(q);plans[c]=NULL;
++}
++static atomic_uint index_progress,plan_matches,plan_commits,plan_batches;
++static atomic_uint plan_check_us,plan_bind_us,plan_alt,plan_check_failed,plan_bind_failed;
++// 3328 KiB reader layer + 128 KiB jitter + 896 KiB metadata/IO.
++// Reclaim toward 5 MiB. The actual payload is known only after the
++// manifest. Remember denied requests separately so the other library can run.
++#define SYNC_BASE (SM_FLOOR+896u*1024u)
++#define SYNC_BLOCK (512u*1024u)
++static atomic_uint sync_payload[2];
++// Last pressure event in KiB, including the contiguous allocation request.
++// Keep the normal path free of full TLSF walks.
++static atomic_uint pressure_stage,pressure_free,pressure_block,pressure_need,pressure_size;
++static atomic_uint pressure_ms,pressure_ui,ui_context,trim_before,trim_after,trim_ms;
++static atomic_bool sync_wait;
++void gallery_sync_ui_context(unsigned page,unsigned sub,unsigned saver) {
++    atomic_store(&ui_context,page*1000u+sub*2u+!!saver);
++}
++void gallery_sync_reclaimed(unsigned before) {
++    unsigned after=heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++    if(after<=before)return;
++    atomic_store(&trim_before,before/1024);
++    atomic_store(&trim_after,after/1024);
++    atomic_store(&trim_ms,(unsigned)(esp_timer_get_time()/1000));
++}
++static void record_pressure(unsigned stage,unsigned need,unsigned block) {
++    unsigned now=(unsigned)(esp_timer_get_time()/1000);
++    unsigned ui=atomic_load(&ui_context);
++    if(stage==atomic_load(&pressure_stage)&&ui==atomic_load(&pressure_ui)&&
++       now-atomic_load(&pressure_ms)<1000u)return;
++    atomic_store(&pressure_ms,now);
++    atomic_store(&pressure_ui,ui);
++    unsigned caps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
++    atomic_store(&pressure_free,heap_caps_get_free_size(caps)/1024);
++    atomic_store(&pressure_block,heap_caps_get_largest_free_block(caps)/1024);
++    atomic_store(&pressure_need,(need+1023)/1024);
++    atomic_store(&pressure_size,(block+1023)/1024);
++    atomic_store(&pressure_stage,stage);
++}
++static bool sync_room(unsigned total,unsigned block) {
++    unsigned caps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
++    if(heap_caps_get_free_size(caps)<total)return false;
++    // IDF largest-free-block walks every TLSF block under the heap lock.
++    // Check the required contiguous size without touching the payload.
++    void *probe=heap_caps_malloc(block,caps);
++    if(!probe)return false;
++    free(probe);
++    return true;
++}
++static bool sync_admit(unsigned bytes) {
++    // Retried work also needs its worker/manifest again, but that scratch
++    // need not be contiguous with the JPEG itself.
++    return sync_room(SYNC_BASE+bytes+(bytes?128u*1024u:0u),bytes>SYNC_BLOCK?bytes:SYNC_BLOCK);
++}
++// Keep headroom before a new revision arrives. Waiting until a pack
++// changes leaves the active snapshot pinned below the library startup floor.
++bool gallery_sync_reserving(void) {
++    return atomic_load(&storage_enabled)&&atomic_load(&library_enabled);
++}
++bool gallery_sync_blocked(void){return atomic_load(&sync_wait);}
++// Display task only. A large free total does not guarantee one usable
++// block. Request one hidden entry at a time and let the UI recheck.
++unsigned gallery_sync_trim_bytes(void) {
++    unsigned a=atomic_load(&sync_payload[0]),b=atomic_load(&sync_payload[1]);
++    unsigned bytes=a>b?a:b;
++    unsigned target=SYNC_BASE+bytes+(bytes?128u*1024u:0u);
++    if(target<GALLERY_SYNC_PSRAM_RESERVE)target=GALLERY_SYNC_PSRAM_RESERVE;
++    unsigned available=heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++    if(available<target)return target-available;
++    return sync_room(target,bytes>SYNC_BLOCK?bytes:SYNC_BLOCK)?0:1;
++}
+ void gallery_storage_enable(bool enabled) {
+     bool previous=atomic_exchange(&storage_enabled,enabled);
++    if(!enabled){atomic_store(&sync_wait,false);atomic_store(&last_saved_ms,0);atomic_store(&retry_wait,false);}
+     if(previous&&!enabled&&atomic_load(&prefetching))atomic_store(&cancel_prefetch,true);
+ }
+-void gallery_library_supported(bool enabled){bool previous=atomic_exchange(&library_enabled,enabled);if(previous&&!enabled&&atomic_load(&prefetching))atomic_store(&cancel_prefetch,true);}
++void gallery_library_supported(bool enabled){bool previous=atomic_exchange(&library_enabled,enabled);if(!enabled)atomic_store(&sync_wait,false);if(previous&&!enabled&&atomic_load(&prefetching))atomic_store(&cancel_prefetch,true);}
+ void gallery_storage_status_language(char *out,size_t size,bool english) {
+     if(!atomic_load(&storage_enabled)){snprintf(out,size,(english?"Device cache":"使用设备缓存"));return;}
+     xSemaphoreTake(device_mutex,portMAX_DELAY);gallery_catalog p=catalogs[0],c=catalogs[1];unsigned failures=card_failures;xSemaphoreGive(device_mutex);
+@@ -274,15 +371,25 @@ void gallery_storage_status_language(char *out,size_t size,bool english) {
+     else if(p.works&&c.works&&p.next==p.works&&c.next==c.works)snprintf(out,size,(english?"Saved · Paintings %u · Calligraphy %u":"保存完成 · 名画 %u · 书法 %u"),p.works,c.works);
+     else {
+         int link=rpc_library_link_select();
++        unsigned phase=atomic_load(&plan_phase);
++        if(phase){
++            gallery_plan_text(out,size,english,phase,atomic_load(&plan_category),
++                phase==PLAN_INDEX?atomic_load(&index_progress):atomic_load(&plan_processed),atomic_load(&plan_total));
++            return;
++        }
+         unsigned guide_total=atomic_load(&library_guide_total);
+         if(guide_total){
+             snprintf(out,size,(english?"%s details %u/%u":"%s详情更新 %u/%u"),atomic_load(&library_guide_category)?(english?"Calligraphy":"书法"):(english?"Paintings":"名画"),
+                 atomic_load(&library_guide_progress),guide_total);
+             return;
+         }
+-        const char *status=atomic_load(&library_saving)?(english?"Saving":"正在保存"):
++        unsigned last=atomic_load(&last_saved_ms);
++        bool saving=(!atomic_load(&retry_wait)&&atomic_load(&library_saving))||(last&&(unsigned)(esp_timer_get_time()/1000)-last<3000u);
++        bool room=saving||((!p.works||p.next<p.works)&&sync_admit(atomic_load(&sync_payload[0])))||
++                  ((!c.works||c.next<c.works)&&sync_admit(atomic_load(&sync_payload[1])));
++        const char *status=saving?(english?"Saving":"正在保存"):
+             !atomic_load(&library_enabled)||(link!=LINK_USB&&link!=LINK_WIFI)?(english?"Waiting for computer":"等待电脑连接"):
+-            heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)<GALLERY_SYNC_PSRAM_RESERVE?(english?"Waiting for memory":"等待可用内存"):
++            !room?(english?"Waiting for memory":"等待可用内存"):
+             !p.works&&!c.works?(english?"Waiting for catalog":"等待图库目录"):(english?"Waiting to resume":"等待继续保存");
+         snprintf(out,size,(english?"%s · Paintings %u/%u · Calligraphy %u/%u":"%s · 名画 %u/%u · 书法 %u/%u"),status,p.next,p.works,c.next,c.works);
+     }
+@@ -414,8 +521,29 @@ void gallery_diagnostics(char *out,size_t size) {
+         atomic_load(&guide_batch_bytes[1]),atomic_load(&guide_batch_rx_ms[1]),atomic_load(&guide_batch_write_ms[1]),atomic_load(&guide_batch_total_ms[1]),
+         atomic_load(&gallery_image_payload_bytes));
+     used=strlen(out);
++    if(used<size&&atomic_load(&index_progress))snprintf(out+used,size-used,";plan,1,%u,%u,%u,%u",
++        atomic_load(&index_progress),atomic_load(&plan_matches),atomic_load(&plan_commits),atomic_load(&plan_batches));
++    used=strlen(out);
+     if(tf.stage&&used<size)snprintf(out+used,size-used,";tf,%u,%s,%u,%u,%d",tf_request,tf.stage,
+         (unsigned)tf.offset,(unsigned)tf.end,tf.error);
++    used=strlen(out);
++    if(used<size&&atomic_load(&plan_batches))snprintf(out+used,size-used,";io,1,%u,%u,%u,%u,%u",
++        atomic_load(&plan_check_us)/1000u,atomic_load(&plan_bind_us)/1000u,atomic_load(&plan_alt),
++        atomic_load(&plan_check_failed),atomic_load(&plan_bind_failed));
++    used=strlen(out);
++    if(used<size&&atomic_load(&pressure_stage))snprintf(out+used,size-used,";mem,%u,%u,%u,%u,%u",
++        atomic_load(&pressure_stage),atomic_load(&pressure_free),atomic_load(&pressure_block),
++        atomic_load(&pressure_need),atomic_load(&pressure_size));
++    used=strlen(out);
++    // Full diagnostics only. USB heartbeat buffers are smaller and
++    // must not walk the heap under its lock at link frequency.
++    if(size>=384&&used<size){
++        unsigned caps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
++        snprintf(out+used,size-used,";ram,%u,%u,%u,%u,%u,%u,%u,%u,%u",
++            atomic_load(&ui_context),atomic_load(&sync_wait),atomic_load(&pressure_ms),
++            atomic_load(&pressure_ui),atomic_load(&trim_ms),atomic_load(&trim_before),atomic_load(&trim_after),
++            (unsigned)(heap_caps_get_free_size(caps)/1024),(unsigned)(heap_caps_get_largest_free_block(caps)/1024));
++    }
+ }
+ int gallery_pack_status(int category){return category>=0&&category<2?atomic_load(&pack_status[category]):0;}
+ int gallery_decode_status(int category,bool portrait){return category>=0&&category<2?atomic_load(&decode_status[category*2+portrait]):GALLERY_DECODE_OK;}
+@@ -436,6 +564,8 @@ bool gallery_camera_prepare(void) {
+     // SDK cleanup can block; never hold the shared device/UI mutex here.
+     if(idle.client)esp_http_client_cleanup(idle.client);
+     if(ready) {
++        plan_release(0);plan_release(1);
++        for(unsigned c=0;c<2;c++){free(positions[c]);positions[c]=NULL;}
+         // A completed decoder may have published a result after the saver was
+         // hidden. No LVGL object owns it yet, and gallery_update() will not
+         // consume it on the Codex page. Drain this owner as well as the spare.
+@@ -639,11 +769,18 @@ unsigned gallery_pack_sync(const char *painting,const char *calligraphy) {
+     if(atomic_load(&prefetching))atomic_store(&cancel_prefetch,true);
+     if(!gallery_request_ready())return 0;
+     xSemaphoreTake(device_mutex,portMAX_DELAY);
++    atomic_store(&sync_wait,false);
++    atomic_store(&last_saved_ms,0);atomic_store(&retry_wait,false);
++    recheck_pages&=~changed;
+     for(int c=0;c<2;c++)if(changed&(1u<<c)) {
++        plan_release(c);
+         gallery_jpeg_clear_category(&jpeg_cache,c);gallery_guide_free(guides[c]);guides[c]=NULL;
++        free(positions[c]);positions[c]=NULL;
++        free(library_frame_hashes[c]);library_frame_hashes[c]=NULL;
+         gallery_guide_free(library_guides[c]);library_guides[c]=NULL;library_guide_revisions[c][0]=0;
+         snprintf(pack_revisions[c],sizeof(pack_revisions[c]),"%s",values[c]);
+         memset(stored_pages[c],0,sizeof(stored_pages[c]));stored_frames[c]=1;
++        atomic_store(&sync_payload[c],0);
+         catalogs[c]=(gallery_catalog){0};catalog_loaded[c]=false;guide_delta_checked[c]=false;sync_cursor[c]=0;catalog_check_after[c]=0;catalog_retry_link[c]=LINK_NONE;
+         atomic_store(&pack_status[c],0);
+         atomic_store(&decode_status[c*2],GALLERY_DECODE_OK);atomic_store(&decode_status[c*2+1],GALLERY_DECODE_OK);
+@@ -657,7 +794,10 @@ bool gallery_request_available(int category,const char *date,int frame,bool port
+     if(atomic_load(&prefetching)) {
+         // Keep the displayed bitmap while a catalog probe establishes the
+         // new guide links. Foreground draws can still preempt image prefetch.
+-        if(prefetch_job.purpose==2)return false;
++        if(prefetch_job.purpose==2){
++            if(atomic_load(&indexing))atomic_store(&cancel_prefetch,true);
++            return false;
++        }
+         atomic_store(&cancel_prefetch,true);
+     }
+     if(atomic_load(&working)||result.pixels||foreground_busy()||category<0||category>1||!date||strlen(date)!=10||frame<0||frame>=64)return false;
+@@ -671,8 +811,92 @@ typedef struct {
+     gallery_work context;gallery_image job;gallery_card_writer writer;
+     gallery_http_lease http_lease;gallery_jpeg cached,stale,saved;
+     gallery_catalog local_catalog;device_config config;esp_http_client_config_t options;
+-    char sha[65],actual[65],old_sha[65],url[128];
++    char sha[65],actual[65],url[128];
++    char *hashes;
+ } gallery_worker_scratch;
++#include "camera_frame.h"
++// Library JPEGs never enter the RGB cache. CSI startup prevents new loans,
++// cancels the worker and waits for every owner, including failed TF reads.
++#define SYNC_FRAME_BYTES (CAMERA_CAPTURE_WIDTH*CAMERA_CAPTURE_HEIGHT*2u)
++static uint8_t *sync_loan(size_t bytes,size_t *capacity) {
++    if(!bytes||bytes>SYNC_FRAME_BYTES)return NULL;
++    uint8_t *data=camera_gallery_buffer_take();
++    if(data)*capacity=SYNC_FRAME_BYTES;
++    return data;
++}
++static uint8_t *binding_allocate(size_t bytes,size_t *capacity) {
++    if(!sync_room(SYNC_BASE,SYNC_BLOCK))return NULL;
++    uint8_t *data=sync_loan(bytes,capacity);
++    if(data)return data;
++    return sync_admit(bytes)?store_allocate(bytes,capacity):NULL;
++}
++
++// The old date may already have been rewritten during this very sync.
++// Read its alternate physical slot, never follow an unverified date alias.
++// Drop the SD lock after every work so foreground reads can preempt a scan.
++static bool relocate_frame(gallery_worker_scratch *w,const char *id,const char *sha,unsigned frames) {
++    int c=w->job.category;
++    unsigned works=w->local_catalog.works;
++    if(!works||works>4096||!id||!*id||!frames||frames>64)return false;
++    gallery_positions *p=positions[c];
++    if(p&&p->works!=works){free(p);positions[c]=p=NULL;}
++    if(!p) {
++        p=heap_caps_calloc(1,sizeof(*p)+works*sizeof(p->hints[0]),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++        if(!p)return false;
++        p->works=works;p->start=(w->local_catalog.next+1)%works;positions[c]=p;
++    }
++    uint32_t hint=gallery_work_hint(id);
++    gallery_image *key=&w->saved.key;
++    gallery_release_buffer(w->stale.data);w->stale=(gallery_jpeg){0};
++    for(unsigned i=0;i<works;i++) {
++        if(i<p->seen&&!hint_matches(&p->hints[i],hint))continue;
++        if(download_cancelled(w->context.transport,true)||!sd_storage_lock())return false;
++        *key=w->job;
++        gallery_catalog_date((p->start+i)%works,key->date);
++        if(i==p->seen) {
++            gallery_position_hints(SD_STORAGE_MOUNT,key,&p->hints[i]);p->seen++;
++            key->frame=w->job.frame;key->portrait=w->job.portrait;
++        }
++        bool found=hint_matches(&p->hints[i],hint)&&
++            gallery_read_position(SD_STORAGE_MOUNT,key,id,sha,binding_allocate,gallery_release_buffer,&w->stale);
++        sd_storage_unlock(gallery_store_media_error());
++        if(found) {
++            w->stale.key=w->job;w->stale.key.frames=frames;
++            snprintf(w->stale.key.work_id,sizeof(w->stale.key.work_id),"%s",id);
++            return true;
++        }
++    }
++    return false;
++}
++
++// The first landscape frame is already verified. Check the remaining frames
++// against the authenticated list without a separate task, guide or write per
++// frame. Use one temporary JPEG and yield the card lock between reads.
++static __attribute__((noinline)) bool bind_reordered_work(gallery_worker_scratch *w,const gallery_guide *guide) {
++    gallery_image *src=&w->saved.key;
++    if(!w->hashes||!guide||w->job.frame||w->job.portrait||!strcmp(src->date,w->job.date)||
++       (recheck_pages&(1u<<w->job.category))||strlen(w->hashes)!=128u*w->job.frames)return false;
++    for(unsigned i=1;i<2u*w->job.frames;i++) {
++        if(download_cancelled(w->context.transport,true)||!atomic_load(&storage_enabled)||!sd_storage_lock())return false;
++        src->frame=i/2;src->portrait=i%2;
++        gallery_jpeg *v=&w->stale;
++        bool ok=gallery_read_position(SD_STORAGE_MOUNT,src,w->job.work_id,w->hashes+64u*i,binding_allocate,gallery_release_buffer,v);
++        sd_storage_unlock(gallery_store_media_error());
++        if(!ok)return false;
++        jpeg_decode_picture_info_t info={0};
++        ok=jpeg_decoder_get_info(v->data,v->size,&info)==ESP_OK&&info.width==1280&&info.height==720;
++        gallery_release_buffer(v->data);v->data=NULL;
++        if(!ok||!sync_room(SYNC_BASE,SYNC_BLOCK))return false;
++    }
++    if(download_cancelled(w->context.transport,true)||!atomic_load(&storage_enabled)||!sd_storage_lock())return false;
++    bool ok=gallery_bind_work(SD_STORAGE_MOUNT,&w->job,w->context.revision,guide,src->date,w->hashes);
++    sd_storage_unlock(gallery_store_media_error());
++    if(ok){xSemaphoreTake(device_mutex,portMAX_DELAY);card_writes++;xSemaphoreGive(device_mutex);}
++    return ok;
++}
++
++#include "gallery_work_plan.inc"
++
+ static void worker(void *unused) {
+     gallery_worker_scratch *w=heap_caps_calloc(1,sizeof(*w),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+     if(!w) {
+@@ -690,10 +914,11 @@ static void worker(void *unused) {
+         if(failed_sample)speed_abort_owner();
+         vTaskDeleteWithCaps(NULL);return;
+     }
++    bool have_list=false;gallery_guide *previous=NULL;
+     w->context=*(gallery_work *)unused;
+     w->job=w->context.image;link_kind transport=w->context.transport;bool background=w->context.background;
+     int64_t began=esp_timer_get_time(),decode_started=0;bool wifi_bulk=false,wifi_isolated=false,validated=false,persisted=false;
+-    bool sample=w->context.purpose==3,library=w->context.purpose!=0;
++    bool whole_work=false,sample=w->context.purpose==3,library=w->context.purpose!=0;
+     const char *root=sample?speed_root:SD_STORAGE_MOUNT;
+     int64_t receive_started=0,receive_ended=0;
+     if(library&&!atomic_load(&storage_enabled)){atomic_store(&library_saving,false);atomic_store(&prefetching,false);free(w);if(sample)speed_abort_owner();vTaskDeleteWithCaps(NULL);return;}
+@@ -721,6 +946,12 @@ static void worker(void *unused) {
+         goto network;
+     }
+     if(!sample&&!w->cached.data){w->cached=card_take(&w->job,w->context.revision,&guide,false);from_card=w->cached.data!=NULL;}
++    // A previously committed orientation can contain an obsolete page
++    // count. Keep the JPEG for hash reuse, but ask for authoritative pages.
++    if(w->context.purpose==1&&(recheck_pages&(1u<<w->job.category))&&from_card) {
++        w->stale=w->cached;w->cached=(gallery_jpeg){0};from_card=false;
++        gallery_guide_free(guide);guide=NULL;
++    }
+     if(w->cached.data&&!from_card&&background&&atomic_load(&storage_enabled)&&w->cached.key.work_id[0]) {
+         // RAM JPEG entries own no guide. Persist an independent complete guide,
+         // or refetch its manifest instead of writing a newer image-only record
+@@ -741,6 +972,34 @@ static void worker(void *unused) {
+     }
+ network:
+     if(w->context.cached_only||transport==LINK_NONE)goto done; // Never overlap network mailbox owners.
++    previous=library?library_guides[w->job.category]:NULL;
++    bool guide_hint=previous&&w->context.revision[0]&&!strcmp(library_guide_revisions[w->job.category],w->context.revision)&&
++        !strcmp(previous->date,w->job.date)&&previous->work_id[0]&&
++        (previous->transcription_page_count<=1||gallery_text_pages_complete(previous));
++    const char *list=guide_hint?library_frame_hashes[w->job.category]:NULL;
++    have_list=w->context.purpose==1&&guide_hint&&list;
++    bool moved=false;
++    if(have_list&&w->job.frame>=0&&w->job.frame<64&&strlen(list)>=(size_t)(w->job.frame+1)*128u&&
++       (!w->stale.data||strcmp(w->stale.key.work_id,previous->work_id))) {
++        unsigned at=(w->job.frame*2u+(w->job.portrait?1u:0u))*64u;
++        moved=relocate_frame(w,previous->work_id,list+at,strlen(list)/128u);
++    }
++    if(have_list&&w->stale.data&&(recheck_pages&(1u<<w->job.category))&&
++       !strcmp(w->stale.key.work_id,previous->work_id))w->stale.key.frames=strlen(list)/128u;
++    if(have_list&&w->stale.data&&w->stale.key.frames>0&&w->stale.key.frames<=64&&
++       w->job.frame>=0&&w->job.frame<w->stale.key.frames&&
++       strlen(list)==128u*w->stale.key.frames&&!strcmp(previous->work_id,w->stale.key.work_id)) {
++        unsigned at=(w->job.frame*2u+(w->job.portrait?1u:0u))*64u;
++        batch_sha(w->stale.data,w->stale.size,w->actual);
++        jpeg_decode_picture_info_t info={0};
++        if(!memcmp(list+at,w->actual,64)&&jpeg_decoder_get_info(w->stale.data,w->stale.size,&info)==ESP_OK&&
++           info.width==1280&&info.height==720&&!download_cancelled(transport,true)&&sync_room(SYNC_BASE,SYNC_BLOCK)) {
++            w->job.frames=w->stale.key.frames;
++            validated=true;
++            persisted=card_put(root,&w->stale,w->context.revision,previous,false,NULL,!moved);
++            record(diagnostic_stage,10);goto done;
++        }
++    }
+     if(sample&&!speed_manifest(0))goto done;
+     request=cJSON_CreateObject();
+     if(!request){if(sample)speed_fail(&speed_mem,SM_MANIFEST,SM_ALLOC);goto done;}
+@@ -792,23 +1051,26 @@ network:
+     if(w->context.purpose==2){
+         cJSON_AddStringToObject(request,"guideDelta","1");
+         cJSON_AddStringToObject(request,"guideBatch","1");
++        cJSON_AddStringToObject(request,"annualPrefix","1");
++        cJSON_AddStringToObject(request,"workPlan","1");
+     }
+     cJSON_AddBoolToObject(request,"includeGuide",true);
+     cJSON_AddNumberToObject(request,"guideVersion",3);
+     cJSON_AddStringToObject(request,"category",w->job.category?"calligraphy":"painting");
+     cJSON_AddStringToObject(request,"date",w->job.date);cJSON_AddNumberToObject(request,"frame",w->job.frame);
+     if(w->job.portrait)cJSON_AddStringToObject(request,"orientation","portrait");
+-    gallery_guide *previous=library?library_guides[w->job.category]:NULL;
+-    bool guide_hint=previous&&w->context.revision[0]&&!strcmp(library_guide_revisions[w->job.category],w->context.revision)&&
+-        !strcmp(previous->date,w->job.date)&&previous->work_id[0]&&
+-        (previous->transcription_page_count<=1||gallery_text_pages_complete(previous));
++    if(w->context.purpose==1&&!have_list&&w->context.revision[0])
++        cJSON_AddStringToObject(request,"frameRevision",w->context.revision);
+     if(guide_hint) {
+         cJSON_AddStringToObject(request,"guideRevision",w->context.revision);
+         cJSON_AddStringToObject(request,"guideWorkId",previous->work_id);
+     }
+     int status=0;
+     if(sample&&!speed_manifest(1))goto done;
+-    reply=gallery_call(transport,background,http,request,&status,NULL,0,NULL);
++    if(w->context.purpose==1&&!(recheck_pages&(1u<<w->job.category)))
++        reply=planned_manifest(&w->job,&w->local_catalog);
++    if(reply)status=200;
++    else reply=gallery_call(transport,background,http,request,&status,NULL,0,NULL);
+     if(sample&&!speed_manifest(2))goto done;
+     record(diagnostic_error,status);
+     if(w->context.purpose==2) {
+@@ -828,9 +1090,29 @@ network:
+             sync_work_guides(w->job.category,value.revision,value.works,sources,transport,http,request);
+         if(delta<0)goto done;
+         if(delta>0)value.next=value.works;
+-        bool reset=w->local_catalog.works!=value.works||strcmp(w->local_catalog.revision,revision);
++        bool advanced=false;
++        if(!delta&&!download_cancelled(transport,true)){
++            unsigned prefix=batch_size(reply,"annualWorks",2000);
++            const char *annual=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"annualRevision"));
++            if(annual&&prefix>value.next&&prefix<=value.works&&sd_storage_lock()){
++                advanced=gallery_link_annual(SD_STORAGE_MOUNT,w->job.category,revision,annual,prefix);
++                sd_storage_unlock(gallery_store_media_error());
++                if(advanced)value.next=prefix;
++            }
++        }
++        bool reset=advanced||w->local_catalog.works!=value.works||strcmp(w->local_catalog.revision,revision);
+         int64_t committing=esp_timer_get_time();
+         if((reset||delta>0)&&!catalog_save(w->job.category,&value))goto done;
++        if(!delta&&value.next<value.works&&batch_number(reply,"workPlan",1)&&
++           !(recheck_pages&(1u<<w->job.category))) {
++            unsigned before=value.next;
++            atomic_store(&indexing,true);
++            bool planned=sync_work_plan(w->job.category,&value,reply,transport,http);
++            atomic_store(&plan_phase,0);
++            atomic_store(&indexing,false);
++            if(!planned)goto done;
++            if(value.next!=before)reset=true;
++        }
+         if(batch&&delta>0){
+             unsigned commit_ms=(esp_timer_get_time()-committing)/1000;
+             atomic_fetch_add(&guide_batch_write_ms[w->job.category],commit_ms);
+@@ -843,6 +1125,17 @@ network:
+         validated=true;goto done;
+     }
+     const char *error=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"error"));
++    if(w->context.purpose==1&&w->job.frame>0&&status==400&&error&&!strcmp(error,"invalid_gallery_frame")) {
++        // Never skip the work or advance durable progress on a rejected page.
++        // Clear both hints before re-reading page zero, including its guide.
++        int c=w->job.category;
++        recheck_pages|=1u<<c;
++        free(library_frame_hashes[c]);library_frame_hashes[c]=NULL;
++        gallery_guide_free(library_guides[c]);library_guides[c]=NULL;
++        library_guide_revisions[c][0]=0;
++        xSemaphoreTake(device_mutex,portMAX_DELAY);sync_cursor[c]=0;xSemaphoreGive(device_mutex);
++        goto done;
++    }
+     if(status==404&&error&&!strcmp(error,"gallery_pack_missing"))atomic_store(&pack_status[w->job.category],1);
+     else if(status==503&&error&&!strcmp(error,"gallery_pack_incomplete"))atomic_store(&pack_status[w->job.category],2);
+     else if(status==200)atomic_store(&pack_status[w->job.category],0);
+@@ -867,6 +1160,18 @@ network:
+         guide=guide_read(cJSON_GetObjectItemCaseSensitive(reply,"guide"),w->job.date);
+     if(cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(reply,"guide"))&&!guide)goto done;
+     if(guide)snprintf(w->job.work_id,sizeof(w->job.work_id),"%s",guide->work_id);
++    if(w->context.purpose==1&&guide&&!have_list) {
++        const char *rev=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"frameRevision"));
++        const char *list_text=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"frameHashes"));
++        const char *id=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"workId"));
++        size_t bytes=w->job.frames*128u,at=(w->job.frame*2u+(w->job.portrait?1u:0u))*64u;
++        if(id&&!strcmp(id,guide->work_id)&&rev&&!strcmp(rev,w->context.revision)&&list_text&&
++           strlen(list_text)==bytes&&strspn(list_text,"0123456789abcdef")==bytes&&at+64<=bytes&&
++           !memcmp(list_text+at,w->sha,64)) {
++            w->hashes=heap_caps_malloc(bytes+1,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++            if(w->hashes)memcpy(w->hashes,list_text,bytes+1);
++        }
++    }
+     if(guide&&guide->transcription_page_count>1&&!gallery_text_pages_complete(guide)) {
+         bool reuse=previous&&!strcmp(library_guide_revisions[w->job.category],w->context.revision)&&
+             !strcmp(previous->date,guide->date)&&!strcmp(previous->work_id,guide->work_id)&&
+@@ -896,11 +1201,40 @@ network:
+         }
+     }
+     record(diagnostic_stage,2);
+-    bool reused_stale=false;
+-    if(w->stale.data&&w->stale.size==(size_t)length) {
+-        uint8_t old_hash[32];mbedtls_sha256(w->stale.data,w->stale.size,old_hash,0);
+-        for(int i=0;i<32;i++)sprintf(w->old_sha+2*i,"%02x",old_hash[i]);
+-        if(!strcmp(w->old_sha,w->sha)){jpeg=w->stale.data;jpeg_capacity=w->stale.capacity;w->stale.data=NULL;reused_stale=true;}
++    // An unchanged work ID may have several image revisions. Check the
++    // newest payload once, then try the other verified positions as needed.
++    bool reusable=w->stale.data&&w->stale.size==(size_t)length;
++    if(reusable){
++        batch_sha(w->stale.data,w->stale.size,w->actual);
++        reusable=!strcmp(w->actual,w->sha);
++    }
++    if(w->context.purpose==1&&guide&&!moved&&
++       (!reusable||strcmp(w->stale.key.work_id,guide->work_id))){
++        moved=relocate_frame(w,guide->work_id,w->sha,w->job.frames);
++        // gallery_read_position has already checked the full requested SHA.
++        reusable=moved&&w->stale.size==(size_t)length;
++    }
++    bool reused_stale=reusable;
++    if(reusable){jpeg=w->stale.data;jpeg_capacity=w->stale.capacity;w->stale.data=NULL;}
++    // A mismatched TF image can no longer be reused. Do not hold two
++    // full JPEG allocations through receive, decode and commit.
++    gallery_release_buffer(w->stale.data);w->stale.data=NULL;
++    if(w->context.purpose==1) {
++        // Move a same-position heap hit out of the reserve before commit.
++        if(!jpeg)jpeg=sync_loan(length,&jpeg_capacity);
++        else if(jpeg_capacity<SYNC_FRAME_BYTES&&!sync_room(SYNC_BASE,SYNC_BLOCK)){
++            uint8_t *loan=sync_loan(length,&jpeg_capacity);
++            if(loan){memcpy(loan,jpeg,length);gallery_release_buffer(jpeg);jpeg=loan;}
++        }
++        unsigned payload=jpeg?0u:(unsigned)length+1024u; // DMA alignment and allocator overhead
++        if(!sync_room(SYNC_BASE+payload,payload>SYNC_BLOCK?payload:SYNC_BLOCK)){
++            // Even a reused JPEG may be denied after the worker has
++            // allocated metadata. Remember its size instead of retrying as zero.
++            atomic_store(&sync_wait,true);
++            record_pressure(2,SYNC_BASE+payload,payload>SYNC_BLOCK?payload:SYNC_BLOCK);
++            atomic_store(&sync_payload[w->job.category],(unsigned)length+1024u);
++            record(diagnostic_error,-12);goto done;
++        }
+     }
+     if(sample&&!speed_room(SM_JPEG,length))goto done;
+     if(!jpeg)jpeg=jpeg_alloc_decoder_mem(length,&input,&jpeg_capacity);
+@@ -970,10 +1304,14 @@ network:
+     validated=true;
+     if(!download_cancelled(transport,background)) {
+         if(sample&&!speed_room(SM_COMMIT,0))goto done;
++        if(w->context.purpose==1&&moved&&reused_stale&&bind_reordered_work(w,guide)) {
++            whole_work=true;persisted=true;record(diagnostic_stage,10);goto done;
++        }
++        if(download_cancelled(transport,background))goto done;
+         w->saved.key=w->job;w->saved.data=jpeg;w->saved.size=length;w->saved.capacity=jpeg_capacity;
+         size_t pending=resume_active?length-resume.offset:0;int64_t write_began=esp_timer_get_time();
+         if(sample)errno=0;
+-        persisted=card_put(root,&w->saved,w->context.revision,guide,!library,resume_active?&resume:NULL,reused_stale);
++        persisted=card_put(root,&w->saved,w->context.revision,guide,!library,resume_active?&resume:NULL,reused_stale&&!moved);
+         if(sample&&!persisted&&errno==ENOMEM)speed_fail(&speed_mem,SM_COMMIT,SM_ALLOC);
+         if(resume_active&&persisted){atomic_fetch_add(&transfer_written,pending);atomic_fetch_add(&transfer_write_ms,(esp_timer_get_time()-write_began)/1000);}
+         if(persisted&&resume_active){card_resume_clear(root,&w->job,w->context.revision,w->sha,length);resume_active=false;}
+@@ -1039,6 +1377,10 @@ done:
+         }
+     }
+     if(library&&!sample&&persisted&&guide&&(guide->transcription_page_count<=1||gallery_text_pages_complete(guide))) {
++        if(!have_list||strcmp(previous->work_id,guide->work_id)){
++            free(library_frame_hashes[w->job.category]);
++            library_frame_hashes[w->job.category]=w->hashes;w->hashes=NULL;
++        }
+         gallery_guide_free(library_guides[w->job.category]);library_guides[w->job.category]=guide;guide=NULL;
+         snprintf(library_guide_revisions[w->job.category],sizeof(library_guide_revisions[w->job.category]),"%s",w->context.revision);
+     }
+@@ -1072,13 +1414,37 @@ done:
+     if(library&&w->context.purpose==1&&validated&&persisted&&!atomic_load(&cancel_prefetch)) {
+         xSemaphoreTake(device_mutex,portMAX_DELAY);gallery_catalog value=catalogs[w->job.category];xSemaphoreGive(device_mutex);
+         unsigned next=w->job.frame*2u+(w->job.portrait?1u:0u)+1;
+-        if(next>=w->job.frames*2u) {
++        if(whole_work||next>=w->job.frames*2u) {
++            free(library_frame_hashes[w->job.category]);library_frame_hashes[w->job.category]=NULL;
+             value.next++;
+-            if(catalog_save(w->job.category,&value)){xSemaphoreTake(device_mutex,portMAX_DELAY);catalogs[w->job.category]=value;sync_cursor[w->job.category]=0;xSemaphoreGive(device_mutex);}
++            work_queue *q=plans[w->job.category];
++            if(q&&!strcmp(q->revision,value.revision)){
++                while(value.next<value.works&&(q->saved[value.next/8]&(1u<<(value.next%8))))value.next++;
++            }
++            if(catalog_save(w->job.category,&value)){
++                // Do not retain consumed guide JSON until the whole pack finishes.
++                // Only drop data once the contiguous checkpoint is durable.
++                if(value.next==value.works){
++                    free(positions[w->job.category]);positions[w->job.category]=NULL;
++                    plan_release(w->job.category);
++                }else if(q&&!strcmp(q->revision,value.revision)){
++                    unsigned keep=0;
++                    for(unsigned j=0;j<q->count;j++){
++                        pending_work *entry=q->items[j];
++                        if(entry->at<value.next){q->bytes-=entry->bytes;free(entry);}
++                        else q->items[keep++]=entry;
++                    }
++                    q->count=keep;
++                }
++                recheck_pages&=~(1u<<w->job.category);
++                xSemaphoreTake(device_mutex,portMAX_DELAY);catalogs[w->job.category]=value;
++                sync_cursor[w->job.category]=0;xSemaphoreGive(device_mutex);
++            }
+             else {validated=false;persisted=false;}
+         }else {xSemaphoreTake(device_mutex,portMAX_DELAY);sync_cursor[w->job.category]=next;xSemaphoreGive(device_mutex);}
+     }
+     if(library&&!sample) {
++        if(validated)atomic_store(&sync_payload[w->job.category],0);
+         if(w->context.purpose==2) {
+             int64_t now=esp_timer_get_time()/1000;
+             xSemaphoreTake(device_mutex,portMAX_DELAY);
+@@ -1087,15 +1453,20 @@ done:
+             xSemaphoreGive(device_mutex);
+         }
+         if(!persisted&&w->context.purpose==1)validated=false;
++        if(w->context.purpose==1) {
++            if(validated)atomic_store(&last_saved_ms,(unsigned)(esp_timer_get_time()/1000));
++            atomic_store(&retry_wait,!validated);
++        }
+     }
+-    free(w->stale.data);
++    free(w->hashes);gallery_release_buffer(w->stale.data);
+     gallery_guide_free(guide);
+     if(!library&&(background?validated:result.pixels!=NULL)&&jpeg&&!foreground_busy()&&(!background||!atomic_load(&cancel_prefetch))) {
+         gallery_jpeg value={.key=w->job,.data=jpeg,.size=length,.capacity=jpeg_capacity};
+         xSemaphoreTake(device_mutex,portMAX_DELAY);gallery_jpeg_put(&jpeg_cache,value,generation);xSemaphoreGive(device_mutex);
+-    } else free(jpeg);
++    } else gallery_release_buffer(jpeg);
+     gallery_recycle(pixels);
+-    if(background){if(!validated&&w->context.purpose!=2)prefetch_retry=esp_timer_get_time()/1000+5000;}
++    if(background){if(!validated&&w->context.purpose!=2&&
++        !(w->context.purpose==1&&atomic_load(&sync_payload[w->job.category])))prefetch_retry=esp_timer_get_time()/1000+5000;}
+     else if(!result.pixels)atomic_fetch_or(&failed_slots,1u<<(w->job.category*2+w->job.portrait));
+     if(w->writer.failure.stage) {
+         xSemaphoreTake(device_mutex,portMAX_DELAY);
+@@ -1163,25 +1534,27 @@ bool gallery_library_pending(void) {
+     bool pending=speed_active()||!catalogs[0].works||catalogs[0].next<catalogs[0].works||!catalogs[1].works||catalogs[1].next<catalogs[1].works;
+     xSemaphoreGive(device_mutex);return pending;
+ }
+-// Called by gallery_sync_with_memory on the display thread, before any
+-// benchmark worker starts. Never touch a presented or transitioning frame.
+-static bool gallery_speed_has_room(void) {
+-    const unsigned caps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
+-    if(heap_caps_get_free_size(caps)>=GALLERY_SYNC_PSRAM_RESERVE)return speed_room(SM_BOOT,0);
+-    gallery_cache_reclaim();
+-    if(heap_caps_get_free_size(caps)<GALLERY_SYNC_PSRAM_RESERVE)
++// Display thread only. Re-read both limits after every release: a CSI
++// loan goes back to the camera pool and does not grow the PSRAM heap.
++static void gallery_sync_reclaim(unsigned target,unsigned block) {
++    if(sync_room(target,block))return;
++    xSemaphoreTake(device_mutex,portMAX_DELAY);
++    if(jpeg_cache.bytes)gallery_jpeg_clear(&jpeg_cache);
++    xSemaphoreGive(device_mutex);
++    if(!sync_room(target,block))
+         screen_preview_cache_reclaim(true);
+-    if(heap_caps_get_free_size(caps)<GALLERY_SYNC_PSRAM_RESERVE) {
++    if(!sync_room(target,block)) {
+         uint8_t *spare=gallery_take_buffer();
+         if(spare)gallery_release_buffer(spare);
+     }
+-    // Camera-pool loans return to their owner, not to the heap. Recheck
+-    // actual free bytes after each of the four possible decoded slots.
+-    for(unsigned i=0;i<4&&heap_caps_get_free_size(caps)<GALLERY_SYNC_PSRAM_RESERVE;i++) {
++    for(unsigned i=0;i<4&&!sync_room(target,block);i++) {
+         uint8_t *unused=ui_screen_preview_take_buffer();
+         if(!unused)break;
+         gallery_release_buffer(unused);
+     }
++}
++static bool gallery_speed_has_room(void) {
++    gallery_sync_reclaim(GALLERY_SYNC_PSRAM_RESERVE,64u*1024u);
+     return speed_room(SM_BOOT,0);
+ }
+ void gallery_sync_library(void) {
+@@ -1222,6 +1595,7 @@ void gallery_sync_library(void) {
+     }
+     if(!atomic_load(&storage_enabled)||!atomic_load(&library_enabled)||(link!=LINK_USB&&link!=LINK_WIFI)||!gallery_request_ready()||foreground_busy()||!sd_storage_available()||
+        esp_timer_get_time()/1000<prefetch_retry)return;
++    bool denied=false;
+     for(unsigned step=0;step<2;step++) {
+         int category=(sync_category+step)%2;char date[11];
+         xSemaphoreTake(device_mutex,portMAX_DELAY);
+@@ -1234,18 +1608,29 @@ void gallery_sync_library(void) {
+         // check retains its normal cadence regardless of link changes.
+         if(probe&&(retry_link==LINK_NONE||retry_link==link)&&esp_timer_get_time()/1000<after)continue;
+         if(!gallery_catalog_date(value.next<value.works?value.next:0,date))continue;
+-        // Encoded previews are disposable. Keep the safety reserve and leave
+-        // the visible RGB frame, render cache and persisted TF data alone.
+-        if(heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)<GALLERY_SYNC_PSRAM_RESERVE) {
+-            xSemaphoreTake(device_mutex,portMAX_DELAY);
+-            if(jpeg_cache.bytes)gallery_jpeg_clear(&jpeg_cache);
+-            xSemaphoreGive(device_mutex);
+-            if(heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)<GALLERY_SYNC_PSRAM_RESERVE)return;
++        unsigned payload=probe?0:atomic_load(&sync_payload[category]);
++        unsigned target=SYNC_BASE+payload+(payload?128u*1024u:0u);
++        gallery_sync_reclaim(target>GALLERY_SYNC_PSRAM_RESERVE?target:GALLERY_SYNC_PSRAM_RESERVE,
++                             payload>SYNC_BLOCK?payload:SYNC_BLOCK);
++        if(!sync_admit(payload)){
++            denied=true;
++            record_pressure(1,target,payload>SYNC_BLOCK?payload:SYNC_BLOCK);
++            // A rejected heap request can still resume after a loan returns.
++            if(!payload||!sync_admit(1024u))continue;
++            size_t capacity=0;
++            uint8_t *loan=sync_loan(payload-1024u,&capacity);
++            if(!loan)continue;
++            gallery_release_buffer(loan);
++        }
++        if(payload)atomic_store(&sync_payload[category],0);
++        if(start_request(category,date,probe?0:cursor/2,probe?false:cursor%2,NULL,true,probe?2:1)){
++            atomic_store(&sync_wait,false);sync_category=category+1;return;
+         }
+-        if(start_request(category,date,probe?0:cursor/2,probe?false:cursor%2,NULL,true,probe?2:1)){sync_category=category+1;return;}
+     }
++    atomic_store(&sync_wait,denied);
+ }
+ void gallery_prefetch_day(const char *date) {
++    if(gallery_library_pending()||gallery_sync_blocked())return;
+     if(speed_active()||!date||strlen(date)!=10||!gallery_request_ready()||foreground_busy()||rpc_read_link_select()==LINK_NONE||
+        esp_timer_get_time()/1000<prefetch_retry||heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)<5u*1024u*1024u)return;
+     // Discover page counts using page zero, then fill both layouts of every
+diff --git a/firmware/main/gallery_remote.h b/firmware/main/gallery_remote.h
+index e0f2710910cc1691f4e3fb173e917c39c0fb2278..c2f43c0784d4f3f79d9f09fde48c7580dce5e46b 100644
+--- a/firmware/main/gallery_remote.h
++++ b/firmware/main/gallery_remote.h
+@@ -32,6 +32,11 @@ void gallery_prefetch_day(const char *date);
+ // Persist both installed collections in the background over USB/Wi-Fi.
+ void gallery_sync_library(void);
+ bool gallery_library_pending(void);
++unsigned gallery_sync_trim_bytes(void);
++bool gallery_sync_reserving(void);
++bool gallery_sync_blocked(void);
++void gallery_sync_ui_context(unsigned page,unsigned sub,unsigned saver);
++void gallery_sync_reclaimed(unsigned before);
+ void gallery_library_supported(bool enabled);
+ void gallery_storage_status(char *out,size_t size);
+ void gallery_storage_enable(bool enabled); // Explicit user choice, default off.
+diff --git a/firmware/main/gallery_store.c b/firmware/main/gallery_store.c
+index 5dd2ee4bfc754b6ce23651bdb2d01a81fc8497e3..64108f99aa5d373afebbb3100ccd215fddeb9544 100644
+--- a/firmware/main/gallery_store.c
++++ b/firmware/main/gallery_store.c
+@@ -12,6 +12,7 @@
+ #define store_sync(file) _commit(_fileno(file))
+ #define store_truncate(file,size) _chsize_s(_fileno(file),(size))
+ #else
++#include <dirent.h>
+ #include <unistd.h>
+ #define store_mkdir(path) mkdir(path,0775)
+ #define store_sync(file) fsync(fileno(file))
+@@ -82,12 +83,11 @@ static bool directories(const char *root,int category,const char *work) {
+     }
+     return true;
+ }
+-static cJSON *metadata(FILE *file,uint8_t header[80],const gallery_image *key,const char *revision) {
+-    if(store_fread(header,1,80,file)!=80){if(ferror(file))io_error();return NULL;}
++static cJSON *metadata_body(FILE *file,const uint8_t header[80],const gallery_image *key,const char *revision,bool after_jpeg) {
+     uint32_t m=u32(header+8),j=u32(header+12);
+     bool tail=!memcmp(header,magic_tail,8);
+     if((memcmp(header,magic,8)&&!tail&&memcmp(header,magic_ref,8))||!m||m>META_LIMIT||j<16||j>JPEG_LIMIT)return NULL;
+-    if(tail&&fseek(file,80+j,SEEK_SET)){io_error();return NULL;}
++    if(tail&&!after_jpeg&&fseek(file,80+j,SEEK_SET)){io_error();return NULL;}
+     char *bytes=malloc(m+1);if(!bytes){errno=ENOMEM;return NULL;}
+     uint8_t hash[32];cJSON *meta=NULL;
+     if(store_fread(bytes,1,m,file)==m&&mbedtls_sha256((uint8_t *)bytes,m,hash,0)==0&&!memcmp(hash,header+16,32)) {
+@@ -101,9 +101,13 @@ static cJSON *metadata(FILE *file,uint8_t header[80],const gallery_image *key,co
+         cJSON_IsNumber(serial)&&serial->valuedouble>=1&&serial->valuedouble<=UINT32_MAX&&serial->valuedouble==(uint32_t)serial->valuedouble&&
+         !strcmp(text(meta,"date"),key->date)&&strlen(text(meta,"workId"))<sizeof(key->work_id)&&revision_ok(text(meta,"revision"))&&
+         (!*revision||!strcmp(text(meta,"revision"),revision));
+-    if(tail&&fseek(file,80,SEEK_SET))ok=false;
++    if(tail&&!after_jpeg&&fseek(file,80,SEEK_SET))ok=false;
+     if(!ok){cJSON_Delete(meta);return NULL;}return meta;
+ }
++static cJSON *metadata(FILE *file,uint8_t header[80],const gallery_image *key,const char *revision) {
++    if(store_fread(header,1,80,file)!=80){if(ferror(file))io_error();return NULL;}
++    return metadata_body(file,header,key,revision,false);
++}
+ static bool record_end(FILE *file,const uint8_t header[80]) {
+     if(fseek(file,0,SEEK_END))return false;
+     return ftell(file)==(long)(80u+u32(header+8)+(memcmp(header,magic_ref,8)?u32(header+12):0))&&!ferror(file);
+@@ -242,20 +246,76 @@ static bool gallery_store_get_impl(const char *root,const gallery_image *key,con
+     }
+     return false;
+ }
+-static unsigned guide_delta_chain(const char *root,int category,const char *revision,char chain[8][65]);
++uint32_t gallery_work_hint(const char *id) {
++    uint32_t h=2166136261u;
++    for(;*id;id++)h=(h^(uint8_t)*id)*16777619u;
++    return h?h:1;
++}
++
++static bool origin_path(char *path,const char *root,const gallery_image *key,unsigned bank) {
++    if(!path_for(path,512,root,key,bank))return false;
++    char *ext=strrchr(path,'.');if(!ext)return false;
++    strcpy(ext,".src");return true;
++}
++
++bool gallery_read_position(const char *root,const gallery_image *key,const char *id,const char *sha,
++                           gallery_store_allocator allocate,void (*release)(uint8_t *),gallery_jpeg *out) {
++    media_error=false;
++    gallery_paths *w=path_workspace();if(!w)return false;
++    bool found=false;
++    for(unsigned slot=0;slot<4&&!found;slot++) {
++        if(slot>=2?!origin_path(w->temp,root,key,slot-2):!path_for(w->temp,sizeof(w->temp),root,key,slot))break;
++        FILE *f=store_fopen(w->temp,"rb");if(!f)continue;
++        // Reject other slots from the fixed header. For tail records the
++        // JPEG is next on disk: consume it once, then validate the metadata
++        // in place instead of seeking to the end and back before each read.
++        uint8_t header[80],hash[32];
++        bool match=store_fread(header,1,80,f)==80;
++        bool tail=match&&!memcmp(header,magic_tail,8);
++        size_t size=match?u32(header+12):0,capacity=0;
++        match=match&&(tail||!memcmp(header,magic,8))&&size>=16&&size<=JPEG_LIMIT&&
++              u32(header+8)>0&&u32(header+8)<=META_LIMIT;
++        static const char hex[]="0123456789abcdef";
++        for(int j=0;match&&j<32;j++)
++            match=hex[header[48+j]>>4]==sha[2*j]&&hex[header[48+j]&15]==sha[2*j+1];
++        cJSON *m=match&&!tail?metadata_body(f,header,key,"",false):NULL;
++        if(!tail)match=m&&!strcmp(text(m,"workId"),id);
++        uint8_t *bytes=match?allocate(size,&capacity):NULL;
++        found=bytes&&capacity>=size&&store_fread(bytes,1,size,f)==size;
++        if(found&&tail)m=metadata_body(f,header,key,"",true);
++        found=found&&m&&!strcmp(text(m,"workId"),id)&&record_end(f,header)&&
++              !ferror(f)&&mbedtls_sha256(bytes,size,hash,0)==0&&!memcmp(hash,header+48,32);
++        cJSON_Delete(m);
++        if(ferror(f))io_error();
++        if(fclose(f)){io_error();found=false;}
++        if(found){out->data=bytes;out->size=size;out->capacity=capacity;}
++        else if(bytes){if(release)release(bytes);else free(bytes);}
++    }
++    free(w);return found;
++}
++
++static unsigned guide_delta_chain(const char *root,int category,const char *revision,char chain[8][65],const char *date);
+ static cJSON *guide_delta_read(const char *root,const gallery_image *key,const char *revision,const char *work_id);
+ static cJSON *guide_batch_read(const char *root,const gallery_image *key,const char *revision,const char *work_id);
+ 
++static bool bound_get(const char *,const gallery_image *,const char *,gallery_store_allocator,gallery_jpeg *,cJSON **,gallery_paths *);
++static bool read_revision(const char *root,const gallery_image *key,const char *revision,gallery_store_allocator allocate,
++                          gallery_jpeg *out,cJSON **guide,gallery_paths *w) {
++    if(!out||!guide||!allocate||!key_ok(key)||!revision_ok(revision))return false;
++    return gallery_store_get_impl(root,key,revision,allocate,out,guide,w)||
++           (*revision&&bound_get(root,key,revision,allocate,out,guide,w));
++}
++
+ bool gallery_store_get(const char *root,const gallery_image *key,const char *revision,gallery_store_allocator allocate,gallery_jpeg *out,cJSON **guide) {
+     media_error=false;if(out)*out=(gallery_jpeg){0};if(guide)*guide=NULL;
+     if(!key||!revision)return false;
+     gallery_paths *w=path_workspace();if(!w)return false;
+     char chain[8][65];
+-    unsigned count=guide_delta_chain(root,key->category,revision,chain);
++    unsigned count=guide_delta_chain(root,key->category,revision,chain,key->date);
+     const char *image_revision=count?chain[count-1]:revision;
+-    bool ok=gallery_store_get_impl(root,key,image_revision,allocate,out,guide,w);
++    bool ok=read_revision(root,key,image_revision,allocate,out,guide,w);
+     for(unsigned i=0;!ok&&i<count;i++)
+-        ok=gallery_store_get_impl(root,key,i?chain[i-1]:revision,allocate,out,guide,w);
++        ok=read_revision(root,key,i?chain[i-1]:revision,allocate,out,guide,w);
+     for(unsigned i=0;ok&&i<count;i++) {
+         const char *at=i?chain[i-1]:revision;
+         cJSON *overlay=guide_batch_read(root,key,at,out->key.work_id);
+@@ -399,13 +459,17 @@ static cJSON *guide_delta_record(const char *path) {
+     free(json);return value;
+ }
+ 
+-static bool guide_delta_write(gallery_paths *w,cJSON *value) {
++static bool guide_delta_write_at(gallery_paths *w,cJSON *value,const char *root,const gallery_image *dst) {
+     char *json=cJSON_PrintUnformatted(value);
+     size_t size=json?strlen(json):0;
+     uint8_t header[36];set32(header,size);
+     bool ok=size&&size<=META_LIMIT&&!mbedtls_sha256((uint8_t *)json,size,header+4,0);
+     snprintf(w->temp,sizeof(w->temp),"%s.part",w->paths[0]);
+     FILE *f=ok?store_fopen(w->temp,"wb"):NULL;
++    // Reordered dates usually already exist. Avoid five FAT mkdir calls
++    // per work; create a new destination only on an actual path miss.
++    if(!f&&ok&&dst&&errno==ENOENT&&directories(root,dst->category,dst->date))
++        f=store_fopen(w->temp,"wb");
+     ok=f&&store_fwrite(header,1,sizeof(header),f)==sizeof(header)&&store_fwrite(json,1,size,f)==size&&
+         fflush(f)==0&&store_sync_profiled(f)==0;
+     if(f&&fclose(f))ok=false;
+@@ -414,8 +478,11 @@ static bool guide_delta_write(gallery_paths *w,cJSON *value) {
+     if(!ok){io_error();remove(w->temp);}
+     free(json);return ok;
+ }
++static bool guide_delta_write(gallery_paths *w,cJSON *value) {
++    return guide_delta_write_at(w,value,NULL,NULL);
++}
+ 
+-static unsigned guide_delta_chain(const char *root,int category,const char *revision,char chain[8][65]) {
++static unsigned guide_delta_chain(const char *root,int category,const char *revision,char chain[8][65],const char *date) {
+     if(!revision||strlen(revision)!=64)return 0;
+     gallery_paths *w=path_workspace();if(!w)return 0;
+     unsigned count=0;
+@@ -423,6 +490,12 @@ static unsigned guide_delta_chain(const char *root,int category,const char *revi
+     while(count<8&&guide_delta_path(w->paths[0],root,category,current,NULL)) {
+         cJSON *link=guide_delta_record(w->paths[0]);
+         const char *previous=cJSON_GetStringValue(link);
++        // A full catalog can share only its annual prefix. Never wrap a
++        // later canonical date into an unrelated work in the annual scope.
++        if(cJSON_IsObject(link)) {
++            const char *end=text(link,"end");
++            if(strlen(end)==10&&(!date||strcmp(date,end)<0))previous=text(link,"annual");
++        }
+         bool valid=previous&&strlen(previous)==64&&revision_ok(previous)&&strcmp(previous,revision);
+         for(unsigned i=0;valid&&i<count;i++)valid=strcmp(previous,chain[i])!=0;
+         if(valid){memcpy(chain[count],previous,65);current=chain[count++];}
+@@ -463,7 +536,7 @@ bool gallery_guide_delta_save(const char *root,const gallery_image *key,const ch
+ 
+ bool gallery_guide_delta_can_link(const char *root,int category,const char *previous) {
+     char chain[8][65];
+-    return previous&&strlen(previous)==64&&revision_ok(previous)&&guide_delta_chain(root,category,previous,chain)<7;
++    return previous&&strlen(previous)==64&&revision_ok(previous)&&guide_delta_chain(root,category,previous,chain,NULL)<7;
+ }
+ 
+ bool gallery_guide_delta_link(const char *root,int category,const char *revision,const char *previous) {
+@@ -474,6 +547,130 @@ bool gallery_guide_delta_link(const char *root,int category,const char *revision
+     bool ok=value&&guide_delta_path(w->paths[0],root,category,revision,NULL)&&guide_delta_write(w,value);
+     cJSON_Delete(value);free(w);return ok;
+ }
++// Immutable, revision-specific destination. Never chain mappings: the source
++// is always a physical JPEG, verified again on every offline read.
++static bool binding_path(char *out,const char *root,const gallery_image *key,const char *name) {
++    if(!key_ok(key))return false;
++    int n=snprintf(out,512,"%s/%s/works/%s/%s.map",root,key->category?SD_STORAGE_CALLIGRAPHY_DIR:SD_STORAGE_PAINTING_DIR,key->date,name);
++    return n>0&&n<512;
++}
++static bool bound_get(const char *root,const gallery_image *key,const char *revision,gallery_store_allocator allocate,
++                      gallery_jpeg *out,cJSON **guide,gallery_paths *w) {
++    if(!binding_path(w->paths[0],root,key,revision))return false;
++    cJSON *m=guide_delta_record(w->paths[0]);if(!m)return false;
++    const char *origin=text(m,"origin"),*id=text(m,"workId"),*hashes=text(m,"hashes");
++    size_t len=strlen(hashes);unsigned at=key->frame*2u+key->portrait;
++    gallery_image src=*key;
++    bool ok=strlen(origin)==10&&*id&&strlen(id)<sizeof(src.work_id)&&len<=8192&&len%128==0&&at<len/64&&
++        !strcmp(text(m,"date"),key->date)&&!strcmp(text(m,"revision"),revision)&&
++        cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(m,"guide"));
++    if(ok) {
++        memcpy(src.date,origin,11);
++        ok=key_ok(&src)&&gallery_read_position(root,&src,id,hashes+64u*at,allocate,NULL,out);
++    }
++    if(ok) {
++        out->key=*key;out->key.pixels=NULL;out->key.frames=len/128;
++        snprintf(out->key.work_id,sizeof(out->key.work_id),"%s",id);
++        *guide=cJSON_DetachItemFromObjectCaseSensitive(m,"guide");
++    }
++    cJSON_Delete(m);return ok;
++}
++
++// The first reservation and .0.src retain their original format. Allow one
++// additional immutable work per date, with its own backup on eviction. Never
++// replace either reservation. A third distinct work uses the ordinary path.
++static const char *const origin_names[]={"origin","origin2"};
++static bool valid_reservation(cJSON *m) {
++    const char *hashes=text(m,"hashes");
++    size_t len=strlen(hashes);
++    return *text(m,"workId")&&len&&len<=8192&&len%128==0&&strspn(hashes,"0123456789abcdef")==len;
++}
++static bool reserve_origin(gallery_paths *w,const char *root,const gallery_image *src,const char *hashes) {
++    for(unsigned bank=0;bank<2;bank++){
++        if(!binding_path(w->paths[0],root,src,origin_names[bank]))return false;
++        errno=0;cJSON *old=guide_delta_record(w->paths[0]);
++        if(!old){
++            if(errno!=ENOENT)return false;
++            cJSON *m=cJSON_CreateObject();
++            bool ok=m&&cJSON_AddStringToObject(m,"workId",src->work_id)&&
++                    cJSON_AddStringToObject(m,"hashes",hashes)&&guide_delta_write(w,m);
++            cJSON_Delete(m);return ok;
++        }
++        bool valid=valid_reservation(old);
++        bool same=!strcmp(text(old,"workId"),src->work_id)&&!strcmp(text(old,"hashes"),hashes);
++        cJSON_Delete(old);
++        if(!valid||same)return valid;
++    }
++    return false;
++}
++
++bool gallery_bind_work(const char *root,const gallery_image *key,const char *revision,
++                       const gallery_guide *guide,const char *origin,const char *hashes) {
++    media_error=false;
++    if(!key_ok(key)||!guide||!revision_ok(revision)||!*revision||!origin||strlen(origin)!=10||
++       !key->work_id[0]||strcmp(key->work_id,guide->work_id)||strcmp(key->date,guide->date)||!hashes||
++       key->frames<1||key->frames>64||strlen(hashes)!=128u*key->frames||strspn(hashes,"0123456789abcdef")!=strlen(hashes))return false;
++    gallery_image src=*key;memcpy(src.date,origin,11);
++    gallery_paths *w=path_workspace();if(!w)return false;
++    cJSON *m=cJSON_CreateObject(),*g=guide_json(guide);
++    bool ok=m&&g&&cJSON_AddItemToObject(m,"guide",g);
++    if(!ok)cJSON_Delete(g);
++    ok=ok&&cJSON_AddStringToObject(m,"workId",key->work_id)&&cJSON_AddStringToObject(m,"revision",revision)&&
++        cJSON_AddStringToObject(m,"date",key->date)&&cJSON_AddStringToObject(m,"origin",origin)&&
++        cJSON_AddStringToObject(m,"hashes",hashes)&&
++        reserve_origin(w,root,&src,hashes)&&binding_path(w->paths[0],root,key,revision)&&guide_delta_write_at(w,m,root,key);
++    cJSON_Delete(m);free(w);return ok;
++}
++
++// Preserve a referenced JPEG only when an ordinary two-slot write is about
++// to evict it. A same-directory rename avoids copying the payload. Before
++// and after the rename the reader can resolve the exact same bytes.
++static bool protect_origin(gallery_paths *w,const char *root,const gallery_image *key,const char *victim) {
++    unsigned at=(key->frame*2u+key->portrait)*64u;
++    for(unsigned bank=0;bank<2;bank++){
++        if(!binding_path(w->extra,root,key,origin_names[bank]))return false;
++        errno=0;cJSON *m=guide_delta_record(w->extra);
++        if(!m){
++            if(errno!=ENOENT)return false;
++            continue;
++        }
++        if(!valid_reservation(m)){cJSON_Delete(m);return false;}
++        const char *hashes=text(m,"hashes");
++        if(strlen(hashes)<at+64){cJSON_Delete(m);continue;}
++        FILE *f=store_fopen(victim,"rb");
++        if(!f){cJSON_Delete(m);return false;}
++        uint8_t header[80];
++        bool ok=store_fread(header,1,80,f)==80;
++        bool match=ok;
++        static const char hex[]="0123456789abcdef";
++        for(unsigned j=0;match&&j<32;j++)
++            match=hashes[at+2*j]==hex[header[48+j]>>4]&&hashes[at+2*j+1]==hex[header[48+j]&15];
++        // Distinct works may share JPEG bytes. Only reserve the matching ID.
++        if(match){
++            cJSON *meta=metadata_body(f,header,key,"",false);
++            ok=meta!=NULL;
++            match=ok&&!strcmp(text(meta,"workId"),text(m,"workId"));
++            cJSON_Delete(meta);
++        }
++        if(fclose(f))ok=false;
++        if(!ok){cJSON_Delete(m);return false;}
++        if(!match){cJSON_Delete(m);continue;}
++        if(!origin_path(w->extra,root,key,bank)){cJSON_Delete(m);return false;}
++        FILE *existing=store_fopen(w->extra,"rb");
++        if(existing){
++            uint8_t saved[80];
++            cJSON *meta=metadata(existing,saved,key,"");
++            ok=meta&&!memcmp(saved+48,header+48,32)&&!strcmp(text(meta,"workId"),text(m,"workId"));
++            cJSON_Delete(meta);
++            if(fclose(existing))ok=false;
++            if(ok){uint32_t n=probe(w->extra,key,"",true);ok=n&&n!=UINT32_MAX;}
++        }else ok=errno==ENOENT&&rename(victim,w->extra)==0;
++        cJSON_Delete(m);return ok;
++    }
++    return true;
++}
++#include "gallery_index.inc"
++
+ static bool store_put_impl(const char *root,const gallery_jpeg *v,const char *revision,const gallery_guide *guide,const gallery_resume *progress,gallery_paths *w) {
+     media_error=false;
+     if(!v||!v->data||v->size<16||v->size>JPEG_LIMIT||v->capacity<v->size||!key_ok(&v->key)||!revision_ok(revision)||
+@@ -534,8 +731,11 @@ static bool store_put_impl(const char *root,const gallery_jpeg *v,const char *re
+     }else {if(ok)io_error();ok=false;}
+     free(json);
+     if(ok) {
++        // Stale index entries remain hints even if invalidation fails.
++        if(!speed)index_invalidate(root,&v->key,w->extra);
+         // The other complete record survives every failure here.
+-        if(remove(paths[slot])&&errno!=ENOENT){io_error();ok=false;}
++        if(!speed&&serial[slot]&&!protect_origin(w,root,&v->key,paths[slot])){io_error();ok=false;}
++        if(ok&&remove(paths[slot])&&errno!=ENOENT){io_error();ok=false;}
+         if(ok&&rename(temp,paths[slot])){io_error();ok=false;}
+     }
+     if(!ok&&!promote)remove(temp);
+@@ -936,3 +1136,81 @@ bool gallery_speed_prepare(const char *mount) {
+     }
+     return true;
+ }
++
++// Commit the bounded link before advancing the independent full cursor.
++bool gallery_link_annual(const char *root,int category,const char *revision,const char *annual,unsigned works) {
++    char end[11];
++    if(!revision_ok(revision)||!*revision||!works||works>2000||!gallery_catalog_date(works,end)||
++       !gallery_catalog_completed(root,category,annual,works)||!strcmp(revision,annual))return false;
++    char (*chain)[65]=malloc(8u*65u);
++    if(!chain)return false;
++    unsigned depth=guide_delta_chain(root,category,annual,chain,NULL);
++    bool ok=depth<7;
++    for(unsigned i=0;ok&&i<depth;i++)ok=strcmp(chain[i],revision)!=0;
++    free(chain);
++    if(!ok)return false;
++    gallery_paths *w=path_workspace();if(!w)return false;
++    cJSON *link=cJSON_CreateObject();
++    ok=link&&cJSON_AddStringToObject(link,"annual",annual)&&cJSON_AddStringToObject(link,"end",end)&&
++       guide_delta_path(w->paths[0],root,category,revision,NULL)&&guide_delta_write(w,link);
++    cJSON_Delete(link);free(w);return ok;
++}
++
++// The active cursor may point to the annual scope, or a partial retry.
++// Look only at committed guide batches in the category root, never works/.
++static CATALOG_SMALL bool compatible_batch(const char *root,int category,const char *target,
++        const char *images,unsigned works,const char *name,char previous[65],uint8_t *hashes) {
++    if(strlen(name)!=76||strncmp(name,"guide-",6)||strcmp(name+70,"-batch"))return false;
++    char rev[65];memcpy(rev,name+6,64);rev[64]=0;
++    if(!revision_ok(rev)||!strcmp(rev,target)||!gallery_catalog_completed(root,category,rev,works))return false;
++    char (*chain)[65]=malloc(8u*65u);
++    if(!chain)return false;
++    unsigned depth=guide_delta_chain(root,category,rev,chain,NULL);
++    bool ok=depth>0&&depth<7;
++    for(unsigned i=0;ok&&i<depth;i++)
++        ok=strcmp(chain[i],target)&&gallery_catalog_completed(root,category,chain[i],works);
++    if(ok) {
++        gallery_paths *w=path_workspace();
++        uint8_t header[GUIDE_BATCH_HEADER];
++        FILE *file=w?guide_batch_open(w,root,category,rev,header):NULL;
++        ok=file&&u32(header+8)==works&&!memcmp(header+12,chain[0],64)&&!memcmp(header+76,images,64);
++        if(file&&fclose(file))ok=false;
++        free(w);
++    }
++    free(chain);
++    if(!ok||!gallery_guide_batch_summary(root,category,rev,images,hashes,works))return false;
++    memcpy(previous,rev,65);
++    return true;
++}
++bool gallery_find_saved_batch(const char *root,int category,const char *target,const char *images,
++        unsigned works,char previous[65],uint8_t *hashes) {
++    if(!root||category<0||category>1||!works||works>4096||!hashes||!previous||
++       !revision_ok(target)||!*target||!revision_ok(images)||!*images)return false;
++    gallery_paths *w=path_workspace();if(!w)return false;
++    int n=snprintf(w->paths[0],512,"%s/%s",root,category?SD_STORAGE_CALLIGRAPHY_DIR:SD_STORAGE_PAINTING_DIR);
++    bool found=false;unsigned budget=256;
++    if(n>0&&n<510) {
++#ifdef _WIN32
++        strcat(w->paths[0],"/*");
++        struct _finddata_t item;
++        intptr_t dir=_findfirst(w->paths[0],&item);
++        if(dir!=-1){
++            do {
++                if(compatible_batch(root,category,target,images,works,item.name,previous,hashes)){found=true;break;}
++            }while(--budget&&_findnext(dir,&item)==0);
++            _findclose(dir);
++        }
++#else
++        DIR *dir=opendir(w->paths[0]);
++        if(dir){
++            struct dirent *entry;
++            while(budget--&&(entry=readdir(dir))!=NULL){
++                if(compatible_batch(root,category,target,images,works,entry->d_name,previous,hashes)){found=true;break;}
++            }
++            closedir(dir);
++        }
++#endif
++    }
++    free(w);
++    return found;
++}
+diff --git a/firmware/main/gallery_store.h b/firmware/main/gallery_store.h
+index 3cf31645bb188e2d83d140eee53f46322e7267d3..e0a37b7dfdbc0752020924344bcdc73e335c2611 100644
+--- a/firmware/main/gallery_store.h
++++ b/firmware/main/gallery_store.h
+@@ -1,46 +1,65 @@
+-#pragma once
+-#include "gallery_jpeg_cache.h"
+-#include "cJSON.h"
+-
+-typedef uint8_t *(*gallery_store_allocator)(size_t bytes,size_t *capacity);
+-// Portable filesystem core; the caller owns the shared TF-card lock.
+-// Each record binds the JPEG and all reading text to one date/layout/revision.
+-bool gallery_store_get(const char *root,const gallery_image *key,const char *revision,
+-                       gallery_store_allocator allocate,gallery_jpeg *out,cJSON **guide);
+-bool gallery_store_put(const char *root,const gallery_jpeg *value,const char *revision,const gallery_guide *guide);
+-// Rebind unchanged verified JPEG bytes through alternating metadata-only records.
+-// The referenced complete image remains immutable; interrupted metadata cannot
+-// replace the last valid image/text record.
+-bool gallery_store_refresh(const char *root,const gallery_jpeg *value,const char *revision,const gallery_guide *guide);
+-bool gallery_store_media_error(void);
+-typedef struct { unsigned read_bytes,write_bytes,read_us,write_us,sync_us,sync_calls,bulk_bytes,edge_bytes; } gallery_io_profile;
+-void gallery_store_profile_reset(void);
+-gallery_io_profile gallery_store_profile_get(void);
+-// One bounded in-progress image per category. Checksummed append records are
+-// never display sources; final image/text commit still uses alternating .aig.
+-#define GALLERY_RESUME_BLOCK (192u*1024u)
+-typedef struct { size_t offset,file_bytes; bool direct; } gallery_resume;
+-bool gallery_resume_load(const char *root,const gallery_image *key,const char *revision,const char *sha,
+-                         uint8_t *jpeg,size_t total,gallery_resume *state);
++#pragma once
++#include "gallery_jpeg_cache.h"
++#include "cJSON.h"
++
++typedef uint8_t *(*gallery_store_allocator)(size_t bytes,size_t *capacity);
++// Portable filesystem core; the caller owns the shared TF-card lock.
++// Each record binds the JPEG and all reading text to one date/layout/revision.
++bool gallery_store_get(const char *root,const gallery_image *key,const char *revision,
++                       gallery_store_allocator allocate,gallery_jpeg *out,cJSON **guide);
++// Lookup hints are never trusted. A relocated image must match the full
++// work ID, page, orientation and the expected digest of the actual payload.
++uint32_t gallery_work_hint(const char *id);
++// Layouts can live in different ordinary slots or protected backups.
++typedef struct {uint32_t id[8];} gallery_hints;
++void gallery_position_hints(const char *root,gallery_image *key,gallery_hints *hints);
++bool gallery_read_position(const char *root,const gallery_image *key,const char *id,const char *sha,
++                           gallery_store_allocator allocate,void (*release)(uint8_t *),gallery_jpeg *out);
++// Two 32-byte work fingerprints per physical date. Hints never authorize a commit.
++bool gallery_index_date(const char *root,int category,unsigned day,uint8_t *row,gallery_hints *hints);
++bool gallery_index_block(const char *root,int category,unsigned first,unsigned count,uint8_t *rows,gallery_hints *hints,bool save);
++// Caller holds the SD lock and has verified both layouts for every page.
++bool gallery_bind_work(const char *root,const gallery_image *key,const char *revision,
++                       const gallery_guide *guide,const char *origin,const char *hashes);
++bool gallery_store_put(const char *root,const gallery_jpeg *value,const char *revision,const gallery_guide *guide);
++// Rebind unchanged verified JPEG bytes through alternating metadata-only records.
++// The referenced complete image remains immutable; interrupted metadata cannot
++// replace the last valid image/text record.
++bool gallery_store_refresh(const char *root,const gallery_jpeg *value,const char *revision,const gallery_guide *guide);
++bool gallery_store_media_error(void);
++typedef struct { unsigned read_bytes,write_bytes,read_us,write_us,sync_us,sync_calls,bulk_bytes,edge_bytes; } gallery_io_profile;
++void gallery_store_profile_reset(void);
++gallery_io_profile gallery_store_profile_get(void);
++// One bounded in-progress image per category. Checksummed append records are
++// never display sources; final image/text commit still uses alternating .aig.
++#define GALLERY_RESUME_BLOCK (192u*1024u)
++typedef struct { size_t offset,file_bytes; bool direct; } gallery_resume;
++bool gallery_resume_load(const char *root,const gallery_image *key,const char *revision,const char *sha,
++                         uint8_t *jpeg,size_t total,gallery_resume *state);
+ typedef struct { const char *stage; size_t offset,end; int error; } gallery_checkpoint_error;
+ bool gallery_resume_append_with_error(const char *root,const gallery_image *key,const char *revision,const char *sha,
+                            const uint8_t *jpeg,size_t total,size_t end,gallery_resume *state,gallery_checkpoint_error *error);
+-bool gallery_resume_append(const char *root,const gallery_image *key,const char *revision,const char *sha,
+-                           const uint8_t *jpeg,size_t total,size_t end,gallery_resume *state);
+-bool gallery_store_finish(const char *root,const gallery_jpeg *value,const char *revision,const gallery_guide *guide,const gallery_resume *state);
+-bool gallery_resume_clear(const char *root,const gallery_image *key,const char *revision,const char *sha,size_t total);
+-typedef struct { char revision[65]; unsigned works,next; } gallery_catalog;
+-bool gallery_catalog_load(const char *root,int category,const char *revision,gallery_catalog *out);
+-bool gallery_catalog_save(const char *root,int category,const gallery_catalog *value);
+-bool gallery_catalog_completed(const char *root,int category,const char *revision,unsigned works);
++bool gallery_resume_append(const char *root,const gallery_image *key,const char *revision,const char *sha,
++                           const uint8_t *jpeg,size_t total,size_t end,gallery_resume *state);
++bool gallery_store_finish(const char *root,const gallery_jpeg *value,const char *revision,const gallery_guide *guide,const gallery_resume *state);
++bool gallery_resume_clear(const char *root,const gallery_image *key,const char *revision,const char *sha,size_t total);
++typedef struct { char revision[65]; unsigned works,next; } gallery_catalog;
++bool gallery_catalog_load(const char *root,int category,const char *revision,gallery_catalog *out);
++bool gallery_catalog_save(const char *root,int category,const gallery_catalog *value);
++bool gallery_catalog_completed(const char *root,int category,const char *revision,unsigned works);
+ bool gallery_guide_delta_can_link(const char *root,int category,const char *previous);
+-bool gallery_guide_delta_link(const char *root,int category,const char *revision,const char *previous);
+-bool gallery_guide_delta_save(const char *root,const gallery_image *key,const char *revision,const gallery_guide *guide);
+-bool gallery_guide_delta_saved(const char *root,const gallery_image *key,const char *revision);
+-bool gallery_guide_batch_save(const char *root,int category,const char *revision,const uint8_t *data,size_t size,unsigned works,unsigned changed);
+-bool gallery_guide_batch_summary(const char *root,int category,const char *revision,const char *images,uint8_t *hashes,unsigned works);
+-bool gallery_catalog_date(unsigned index,char out[11]);
+-bool gallery_catalog_key(const char *date,unsigned works,char out[11]);
+-
+-// Reserved, bounded diagnostic namespace; existing library remains untouched.
+-bool gallery_speed_prepare(const char *mount);
++bool gallery_guide_delta_link(const char *root,int category,const char *revision,const char *previous);
++bool gallery_guide_delta_save(const char *root,const gallery_image *key,const char *revision,const gallery_guide *guide);
++bool gallery_guide_delta_saved(const char *root,const gallery_image *key,const char *revision);
++bool gallery_guide_batch_save(const char *root,int category,const char *revision,const uint8_t *data,size_t size,unsigned works,unsigned changed);
++bool gallery_guide_batch_summary(const char *root,int category,const char *revision,const char *images,uint8_t *hashes,unsigned works);
++bool gallery_catalog_date(unsigned index,char out[11]);
++bool gallery_catalog_key(const char *date,unsigned works,char out[11]);
++
++// Reserved, bounded diagnostic namespace; existing library remains untouched.
++bool gallery_speed_prepare(const char *mount);
++
++bool gallery_find_saved_batch(const char *root,int category,const char *target,const char *images,
++        unsigned works,char previous[65],uint8_t *hashes);
++
++bool gallery_link_annual(const char *root,int category,const char *revision,const char *annual,unsigned works);
+diff --git a/firmware/main/gallery_work_plan.inc b/firmware/main/gallery_work_plan.inc
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae32e656b0a053cf20c64ef21efba2ffd268c4b6
+--- /dev/null
++++ b/firmware/main/gallery_work_plan.inc
+@@ -0,0 +1,235 @@
++// Called only by the serialized catalog worker, never by the UI or camera.
++static bool plan_cancelled(link_kind link) {
++    return !atomic_load(&storage_enabled)||download_cancelled(link,true)||batch_link_preempted(link);
++}
++static int load_inventory(int category,unsigned works,link_kind link,uint8_t *rows,gallery_hints *ids) {
++    for(unsigned i=0;i<works;i+=16) {
++        unsigned n=works-i>16?16:works-i;
++        if(plan_cancelled(link)||!sd_storage_lock())return -1;
++        bool cached=gallery_index_block(SD_STORAGE_MOUNT,category,i,n,rows+i*64,ids?ids+i:NULL,false);
++        sd_storage_unlock(gallery_store_media_error());
++        if(!cached) {
++            for(unsigned j=0;j<n;j++) {
++                if(plan_cancelled(link)||!sd_storage_lock())return -1;
++                bool ok=gallery_index_date(SD_STORAGE_MOUNT,category,i+j,rows+(i+j)*64,ids?ids+i+j:NULL);
++                sd_storage_unlock(gallery_store_media_error());
++                if(!ok)return 0;
++                atomic_store(&index_progress,i+j+1);
++                vTaskDelay(1);
++            }
++            if(plan_cancelled(link)||!sd_storage_lock())return -1;
++            gallery_index_block(SD_STORAGE_MOUNT,category,i,n,rows+i*64,ids?ids+i:NULL,true);
++            sd_storage_unlock(gallery_store_media_error());
++        }
++        atomic_store(&index_progress,i+n);
++    }
++    return 1;
++}
++
++// The cached fingerprint only selects an origin. Keep the existing integrity
++// guarantee even with stale hints, a swapped card or damaged JPEG bytes.
++static __attribute__((noinline)) bool plan_bind(int category,const gallery_catalog *v,unsigned at,cJSON *line,link_kind link,const gallery_hints *hints) {
++    cJSON *origin=cJSON_GetObjectItemCaseSensitive(line,"origin");
++    const char *hashes=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(line,"hashes"));
++    if(!batch_number(line,"index",at)||!cJSON_IsNumber(origin)||origin->valueint< -1||
++       origin->valuedouble!=origin->valueint||origin->valueint>=(int)v->works||
++       !hashes||!*hashes||strlen(hashes)>8192||strlen(hashes)%128||strspn(hashes,"0123456789abcdef")!=strlen(hashes))return false;
++    gallery_image dst={.category=category,.frames=strlen(hashes)/128},src={.category=category};
++    if(!gallery_catalog_date(at,dst.date))return false;
++    gallery_guide *g=guide_read(cJSON_GetObjectItemCaseSensitive(line,"guide"),dst.date);
++    if(!g)return false;
++    snprintf(dst.work_id,sizeof(dst.work_id),"%s",g->work_id);
++    bool ok=false;
++    uint32_t id=gallery_work_hint(g->work_id);
++    unsigned candidate=origin->valueint,cursor=0;
++    // Keep the v1 wire summary at two fingerprints per day. The local
++    // metadata covers both orientations in all four slots, even when the
++    // desktop did not see a complete pair. Only full validation can bind.
++    for(unsigned attempt=0;attempt<3;attempt++){
++        if(g->transcription_page_count>1&&!gallery_text_pages_complete(g))break;
++        if(attempt||origin->valueint<0){
++            if(!hints||plan_cancelled(link))break;
++            while(cursor<v->works&&(cursor==(unsigned)origin->valueint||!hint_matches(hints+cursor,id)))cursor++;
++            if(cursor>=v->works)break;
++            candidate=cursor++;
++        }
++        if(!gallery_catalog_date(candidate,src.date))break;
++        int64_t began=esp_timer_get_time();
++        for(unsigned j=0;j<2u*dst.frames;j++){
++            if(plan_cancelled(link)||!sd_storage_lock()){ok=false;break;}
++            src.frame=j/2;src.portrait=j%2;
++            gallery_jpeg image={0};
++            ok=gallery_read_position(SD_STORAGE_MOUNT,&src,g->work_id,hashes+j*64,binding_allocate,gallery_release_buffer,&image);
++            sd_storage_unlock(gallery_store_media_error());
++            jpeg_decode_picture_info_t info={0};
++            ok=ok&&jpeg_decoder_get_info(image.data,image.size,&info)==ESP_OK&&info.width==1280&&info.height==720;
++            gallery_release_buffer(image.data);
++            if(!ok)break;
++        }
++        atomic_fetch_add(&plan_check_us,(unsigned)(esp_timer_get_time()-began));
++        if(!ok){atomic_fetch_add(&plan_check_failed,1);continue;}
++        if(plan_cancelled(link)||!sd_storage_lock()){ok=false;break;}
++        began=esp_timer_get_time();
++        ok=gallery_bind_work(SD_STORAGE_MOUNT,&dst,v->revision,g,src.date,hashes);
++        sd_storage_unlock(gallery_store_media_error());
++        atomic_fetch_add(&plan_bind_us,(unsigned)(esp_timer_get_time()-began));
++        if(ok){if(attempt||origin->valueint<0)atomic_fetch_add(&plan_alt,1);break;}
++        atomic_fetch_add(&plan_bind_failed,1);
++    }
++    gallery_guide_free(g);
++    if(ok){
++        atomic_fetch_add(&plan_commits,1);
++        xSemaphoreTake(device_mutex,portMAX_DELAY);card_writes++;xSemaphoreGive(device_mutex);
++    }
++    return ok;
++}
++
++// Keep a bounded set of missing-work manifests. They use the existing
++// ranged authenticated reader and its durable byte checkpoints unchanged.
++static void plan_queue(work_queue *q,unsigned i,const char *line,size_t bytes) {
++    if(!q||q->count>=64||q->bytes+bytes>256*1024||!sync_admit(bytes))return;
++    pending_work *entry=heap_caps_malloc(sizeof(*entry)+bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++    if(!entry)return;
++    entry->at=i;entry->bytes=bytes;memcpy(entry->json,line,bytes);
++    q->items[q->count++]=entry;q->bytes+=bytes;
++}
++static cJSON *planned_manifest(const gallery_image *key,const gallery_catalog *v) {
++    work_queue *q=plans[key->category];
++    if(!q||strcmp(v->revision,q->revision))return NULL;
++    char date[11];if(!gallery_catalog_date(v->next,date)||strcmp(date,key->date))return NULL;
++    for(unsigned j=0;j<q->count;j++) {
++        pending_work *item=q->items[j];if(item->at!=v->next)continue;
++        cJSON *m=cJSON_ParseWithLength(item->json,item->bytes);
++        cJSON *sizes=cJSON_GetObjectItemCaseSensitive(m,"sizes");
++        const char *hashes=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(m,"hashes"));
++        const char *id=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(m,"guide"),"workId"));
++        unsigned at=key->frame*2u+key->portrait;
++        unsigned count=cJSON_IsArray(sizes)?cJSON_GetArraySize(sizes):0;
++        cJSON *size=cJSON_GetArrayItem(sizes,at);
++        if(!batch_number(m,"index",item->at)||!id||!*id||count>128||count%2||at>=count||!hashes||
++           strlen(hashes)!=count*64||strspn(hashes,"0123456789abcdef")!=count*64||!cJSON_IsNumber(size)||
++           size->valuedouble!=size->valueint||size->valueint<16||size->valueint>1048576){cJSON_Delete(m);return NULL;}
++        char sha[65]={0};memcpy(sha,hashes+at*64,64);
++        if(!cJSON_AddNumberToObject(m,"size",size->valueint)||!cJSON_AddNumberToObject(m,"frames",count/2)||
++           !cJSON_AddStringToObject(m,"orientation",key->portrait?"portrait":"landscape")||
++           !cJSON_AddNumberToObject(m,"guideVersion",3)||!cJSON_AddStringToObject(m,"workId",id)||
++           !cJSON_AddStringToObject(m,"frameRevision",v->revision)||!cJSON_AddStringToObject(m,"frameHashes",hashes)||
++           !cJSON_AddStringToObject(m,"sha256",sha)){cJSON_Delete(m);return NULL;}
++        return m;
++    }
++    return NULL;
++}
++
++// No cursor can cross a gap. Later successful bindings are still usable by
++// normal recovery, including after a restart or a change of edition.
++static __attribute__((noinline)) int receive_work_block(int c,gallery_catalog *v,link_kind link,void *http,
++                                                       cJSON *req,const char *from,unsigned start,const gallery_hints *hints) {
++    cJSON_DeleteItemFromObjectCaseSensitive(req,"offset");
++    cJSON_DeleteItemFromObjectCaseSensitive(req,"count");
++    cJSON_DeleteItemFromObjectCaseSensitive(req,"sha256");
++    cJSON_DeleteItemFromObjectCaseSensitive(req,"start");
++    cJSON_AddNumberToObject(req,"start",start);
++    cJSON_ReplaceItemInObjectCaseSensitive(req,"op",cJSON_CreateString("workPlan"));
++    int status=0;
++    cJSON *reply=gallery_call(link,true,http,req,&status,NULL,0,NULL);
++    unsigned end=batch_size(reply,"end",v->works),bytes=batch_size(reply,"bytes",256u*1024);
++    const char *sha=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"sha"));
++    const char *base=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"from"));
++    const char *target=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(reply,"revision"));
++    bool ok=status==200&&base&&!strcmp(base,from)&&target&&!strcmp(target,v->revision)&&
++        sha&&strlen(sha)==64&&batch_number(reply,"works",v->works)&&batch_number(reply,"start",start)&&
++        end>start&&end-start<=32&&bytes&&sync_admit(bytes);
++    uint8_t *data=ok?heap_caps_malloc(bytes+1,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT):NULL;
++    char actual[65];
++    bool interrupted=false;
++    ok=data&&cJSON_AddStringToObject(req,"sha256",sha)&&batch_receive_checked(link,http,req,data,bytes,&interrupted);
++    if(ok){batch_sha(data,bytes,actual);ok=!strcmp(sha,actual);}
++    if(ok)atomic_store(&plan_matches,batch_size(reply,"matched",v->works));
++    cJSON_Delete(reply);
++    if(!ok){
++        free(data);
++        // Leave the catalog probe pending after a lost plan response.
++        return interrupted||status==0||status==503?-1:0;
++    }
++    atomic_fetch_add(&plan_batches,1);
++    atomic_store(&plan_phase,PLAN_APPLY);
++    data[bytes]=0;
++    char *line=(char *)data;
++    unsigned next=v->next;
++    for(unsigned i=start;i<end;i++){
++        char *stop=strchr(line,'\n');
++        if(!stop||stop-line>96*1024||plan_cancelled(link))break;
++        *stop=0;
++        cJSON *obj=cJSON_ParseWithLength(line,stop-line+1);
++        if(obj&&plan_bind(c,v,i,obj,link,hints)){
++            if(i==next)next++;
++            else if(plans[c])plans[c]->saved[i/8]|=1u<<(i%8);
++        }else if(cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(obj,"sizes")))plan_queue(plans[c],i,line,stop-line+1);
++        cJSON_Delete(obj);line=stop+1;
++        atomic_store(&plan_processed,i+1);
++    }
++    free(data);
++    if(next!=v->next&&!plan_cancelled(link)) {
++        gallery_catalog saved=*v;saved.next=next;
++        if(!catalog_save(c,&saved))return -1;
++        *v=saved;
++        xSemaphoreTake(device_mutex,portMAX_DELAY);catalogs[c]=saved;sync_cursor[c]=0;xSemaphoreGive(device_mutex);
++        atomic_store(&last_saved_ms,(unsigned)(esp_timer_get_time()/1000));
++    }
++    return plan_cancelled(link)?-1:(int)end;
++}
++static __attribute__((noinline)) bool sync_work_plan(int c,gallery_catalog *v,cJSON *catalog,link_kind link,void *http) {
++    const char *images=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(catalog,"imageRevision"));
++    if(!images||strlen(images)!=64)return true;
++    if(!sync_admit(v->works*64)){
++        record_pressure(3,SYNC_BASE+v->works*64+128u*1024u,SYNC_BLOCK);
++        return true;
++    }
++    uint8_t *rows=heap_caps_malloc(v->works*64,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++    if(!rows)return true;
++    atomic_store(&plan_check_us,0);atomic_store(&plan_bind_us,0);atomic_store(&plan_alt,0);
++    atomic_store(&plan_check_failed,0);atomic_store(&plan_bind_failed,0);
++    atomic_store(&index_progress,0);atomic_store(&plan_batches,0);atomic_store(&plan_matches,0);atomic_store(&plan_commits,0);
++    atomic_store(&library_saving,true);
++    atomic_store(&plan_category,c);atomic_store(&plan_total,v->works);
++    atomic_store(&plan_processed,v->next);atomic_store(&plan_phase,PLAN_INDEX);
++    free(positions[c]);positions[c]=NULL;
++    size_t bytes=sizeof(gallery_positions)+v->works*sizeof(gallery_hints);
++    gallery_positions *p=sync_admit(bytes)?heap_caps_calloc(1,bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT):NULL;
++    gallery_hints *hints=p?p->hints:NULL;
++    int ready=load_inventory(c,v->works,link,rows,hints);
++    if(p&&ready==1){
++        p->works=p->seen=v->works;
++        positions[c]=p;
++    }else free(p);
++    if(ready<1){free(rows);return ready==0;}
++    if(plan_cancelled(link)){free(rows);return false;}
++    atomic_store(&plan_phase,PLAN_COMPARE);
++    // The desktop expires a connection after 75 s. Indexing a large card
++    // took 447 s in the field. Drop only the socket, not the worker-owned
++    // client. The next authenticated POST opens a new connection.
++    if(link==LINK_WIFI)esp_http_client_close(http);
++    char from[65];batch_sha(rows,v->works*64,from);
++    cJSON *req=cJSON_CreateObject();
++    bool sent=req&&cJSON_AddStringToObject(req,"kind","gallery")&&cJSON_AddStringToObject(req,"op","workSummary")&&
++        cJSON_AddStringToObject(req,"category",c?"calligraphy":"painting")&&cJSON_AddStringToObject(req,"inventory","1")&&
++        cJSON_AddStringToObject(req,"from",from)&&cJSON_AddStringToObject(req,"revision",v->revision)&&
++        cJSON_AddStringToObject(req,"imageRevision",images)&&batch_upload_summary(link,http,req,rows,v->works*2,from);
++    free(rows);
++    plan_release(c);
++    if(!sent){cJSON_Delete(req);return false;}
++    plans[c]=heap_caps_calloc(1,sizeof(work_queue),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++    if(plans[c])memcpy(plans[c]->revision,v->revision,65);
++    int at=v->next;
++    while(at>=0&&(unsigned)at<v->works&&!plan_cancelled(link)){
++        at=receive_work_block(c,v,link,http,req,from,at,hints);
++        if(at<=0)break;
++        // Local verification of a large multi-page batch can also outlive
++        // the connection. Reopen at batch boundaries, never per image.
++        if(link==LINK_WIFI&&(unsigned)at<v->works)esp_http_client_close(http);
++    }
++    cJSON_Delete(req);
++    if(at<0||plan_cancelled(link)||v->next==v->works){free(positions[c]);positions[c]=NULL;}
++    if(at<0||plan_cancelled(link)||v->next==v->works)plan_release(c);
++    return at>=0&&!plan_cancelled(link);
++}
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+index 347120546509462840c79d6da9e624ef66842e00..eb7fdc53dec2ef0f84638ff4946949ba6f993ac4 100644
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -3904,19 +3904,77 @@ static void tf_cache_changed(lv_event_t *e) {
+     lv_obj_remove_state(tf_cache_selector,LV_STATE_DISABLED);tf_storage_refresh();
+ }
+ #if TAB5_LOCAL_ART
++static void gallery_detach_hidden(void) {
++    // Hidden artwork remains owned by the UI after leaving the saver. Detach
++    // its LVGL source on this thread before recycling any decoded pixels;
++    // the camera worker drains the spare and pending result after workers stop.
++    gallery_motion_finish();
++    if(!gallery_pending_page.date[0]&&gallery_presented.pixels) {
++        gallery_pending_page=gallery_presented;gallery_pending_page.pixels=NULL;
++    }
++    gallery_camera_reload=gallery_pending_page.date[0]!=0;
++    visible(gallery_view,false);lv_image_set_src(gallery_view,NULL);
++    gallery_presented=(gallery_image){0};
++    for(int i=0;i<4;i++)gallery_drop(i);
++}
++#ifndef TAB5_UI_PREVIEW
++// Numeric context only. Subpages use the same indices as their UI controls.
++static unsigned gallery_sync_subpage(void) {
++    if(saver)return saver_is_gallery()?(gallery_details_open?2:1):0;
++    if(photo_flow||camera_preview_busy())return 100;
++    if(quick_visible)return 101;
++    if(claude_reader_opened)return 102;
++    if(date_editor_open())return 103;
++    switch(current_page){
++    case 1:return selected_quota;
++    case 2:return weather_section;
++    case 4:return health_open?(health_detail_layer&&!lv_obj_has_flag(health_detail_layer,LV_OBJ_FLAG_HIDDEN)?2:1):0;
++    case 7:return timer_open()?1:clock_picker_is_open()?2:0;
++    case 8:return codex_reply_overlay&&!lv_obj_has_flag(codex_reply_overlay,LV_OBJ_FLAG_HIDDEN);
++    case 9:
++        if(network_diag_window&&!lv_obj_has_flag(network_diag_window,LV_OBJ_FLAG_HIDDEN))return 7;
++        if(network_window&&!lv_obj_has_flag(network_window,LV_OBJ_FLAG_HIDDEN))return 6;
++        for(unsigned i=0;i<SETTINGS_CATEGORIES;i++)if(settings_content==settings_panels[i])return i;
++        break;
++    case 13:return agenda_delete_open()?2:agenda_editor_open()?1:0;
++    }
++    return 0;
++}
++static void gallery_trim_inactive(void) {
++    if(gesture_active())return;
++    if(tab5_draw_cache_trim_idle())return;
++    if(!saver&&!gallery_motion_active&&!gallery_details_open&&gallery_view&&gallery_presented.pixels)
++        gallery_detach_hidden();
++}
++#endif
+ static void gallery_sync_with_memory(void) {
+ #ifndef TAB5_UI_PREVIEW
+-    if(gallery_library_pending()&&gallery_request_ready()) {
+-        unsigned free_bytes=heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+-        if(free_bytes<GALLERY_SYNC_PSRAM_RESERVE) {
++    // A decode may finish after leaving the saver. Only the visible
++    // gallery consumes it. The camera worker owns the drain during startup.
++    if(!(saver&&saver_is_gallery())&&!camera_preview_busy()) {
++        gallery_image abandoned;
++        if(gallery_take(&abandoned))gallery_release_buffer(abandoned.pixels);
++    }
++    unsigned before=0;
++    if((gallery_library_pending()||gallery_sync_blocked())&&gallery_request_ready()) {
++        before=heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++        if(gallery_sync_trim_bytes()){
+             tab5_draw_cache_reclaim_staging();
+-            free_bytes=heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+-            if(free_bytes<GALLERY_SYNC_PSRAM_RESERVE)
+-                tab5_draw_cache_trim_hidden(GALLERY_SYNC_PSRAM_RESERVE-free_bytes);
++            // Release only non-visible entries, never the active gesture.
++            // Stop as soon as both the total and contiguous limits pass.
++            for(unsigned n=0;n<4;n++){
++                unsigned bytes=gallery_sync_trim_bytes();
++                if(!bytes||!tab5_draw_cache_trim_hidden(bytes))break;
++            }
++            // Escalate only after normal reclamation actually failed admission.
++            if(gallery_sync_blocked()&&gallery_sync_trim_bytes())gallery_trim_inactive();
+         }
+     }
+ #endif
+     gallery_sync_library();
++#ifndef TAB5_UI_PREVIEW
++    if(before)gallery_sync_reclaimed(before);
++#endif
+ }
+ #endif
+ // Weekday already conveys ordinary weekends/workdays. Keep exceptional
+@@ -3938,7 +3996,7 @@ static UI_INIT_SMALL void clock_music(int64_t now, bool fresh) {
+             struct tm offline;
+             if(gallery_clock_local(now,&offline)) {
+                 saver_local_time=offline;saver_has_time=true;
+-                gallery_update(&offline);gallery_sync_with_memory();
++                gallery_update(&offline);
+             }else ui_text(gallery_hint,UI_L(134));
+         }
+ #endif
+@@ -3955,12 +4013,11 @@ static UI_INIT_SMALL void clock_music(int64_t now, bool fresh) {
+     if(fresh&&saver_has_time)gallery_clock_sync(local_ms,now);
+ #if TAB5_LOCAL_ART
+     if(fresh){gallery_sync_packs(item(item(shown,"connectionHealth"),"galleryPacks"));gallery_library_supported(num(item(shown,"connectionHealth"),"gallerySyncVersion")==1);}
+-    if(saver&&saver_is_gallery()){gallery_update(&local);gallery_sync_with_memory();return;}
++    if(saver&&saver_is_gallery()){gallery_update(&local);return;}
+     if(!saver&&saver_is_gallery()&&saver_has_time){
+         char gallery_day[11];strftime(gallery_day,sizeof(gallery_day),"%Y-%m-%d",&local);
+         gallery_prefetch_day(gallery_day);
+     }
+-    gallery_sync_with_memory();
+ #endif
+     // Picker thumbnails are snapshots; do not animate an obscured clock.
+     if(!saver && current_page==7 && !timer_open() && lv_obj_has_flag(clock_picker,LV_OBJ_FLAG_HIDDEN))
+@@ -4172,17 +4229,7 @@ static void camera_release_caches(void) {
+     screen_preview_cache_reclaim(true);
+     tab5_draw_cache_drop();
+ #if TAB5_LOCAL_ART
+-    // Hidden artwork remains owned by the UI after leaving the saver. Detach
+-    // its LVGL source on this thread before recycling any decoded pixels;
+-    // the camera worker drains the spare and pending result after workers stop.
+-    gallery_motion_finish();
+-    if(!gallery_pending_page.date[0]&&gallery_presented.pixels) {
+-        gallery_pending_page=gallery_presented;gallery_pending_page.pixels=NULL;
+-    }
+-    gallery_camera_reload=gallery_pending_page.date[0]!=0;
+-    visible(gallery_view,false);lv_image_set_src(gallery_view,NULL);
+-    gallery_presented=(gallery_image){0};
+-    for(int i=0;i<4;i++)gallery_drop(i);
++    gallery_detach_hidden();
+ #endif
+ }
+ static void camera_action(lv_event_t *e) {
+@@ -4290,7 +4337,14 @@ static void clock_tick(lv_timer_t *timer) {
+     if(!saver&&power_second!=now/1000) {
+         power_second=now/1000;battery_render(battery_status_get());sound_header_render();
+     }
++#if TAB5_LOCAL_ART && !defined(TAB5_UI_PREVIEW)
++    gallery_sync_ui_context(current_page,gallery_sync_subpage(),saver);
++#endif
+     clock_music(now,offline_since<0);
++#if TAB5_LOCAL_ART
++    // The scheduler must run even when the clock has no bridge snapshot.
++    gallery_sync_with_memory();
++#endif
+     timer_tick(now);
+ }
+ static void codex_notice_style(void) {
+@@ -5527,6 +5581,9 @@ static void cache_tick_work(lv_timer_t *timer) {
+     // Leave stale-image invalidation above and normal rendering untouched.
+     // Skip only optional warmup, including the settings interaction branch.
+     if(gallery_speed_pause_warmup())return;
++#ifndef TAB5_UI_PREVIEW
++    if(gallery_sync_blocked())return;
++#endif
+ #endif
+     if(screen_preview_cache_paused(esp_timer_get_time()/1000)||saver||quick_visible||agenda_editor_open()||agenda_delete_open()||ota_update_busy()||codex_voice_waiting||photo_flow||
+        !lv_obj_has_flag(camera_layer,LV_OBJ_FLAG_HIDDEN))return;
+diff --git a/firmware/main/ui_gallery_saver.h b/firmware/main/ui_gallery_saver.h
+index c1fce08fa5f3f8b5ed2d04bd1f45c539c127d122..2313223c5d6f9b8a228f467303a7d50ba548f943 100644
+--- a/firmware/main/ui_gallery_saver.h
++++ b/firmware/main/ui_gallery_saver.h
+@@ -20,14 +20,16 @@ void gallery_sync_library(void){}
+ static bool preview_gallery_library_pending,preview_gallery_speed;
+ bool gallery_speed_pause_warmup(void){return preview_gallery_speed;}
+ bool gallery_library_pending(void){return preview_gallery_library_pending;}
++bool gallery_sync_reserving(void){return preview_gallery_library_pending;}
+ void gallery_library_supported(bool enabled){(void)enabled;}
+ static bool preview_gallery_storage_enabled;
+-static bool preview_gallery_low_memory;
++static bool preview_gallery_low_memory,preview_gallery_full_progress;
+ static bool preview_gallery_guide_delta;
+ void gallery_storage_enable(bool enabled){preview_gallery_storage_enabled=enabled;}
+ void gallery_storage_status(char *out,size_t size){
+     if(!preview_gallery_storage_enabled){snprintf(out,size,UI_L(130));return;}
+     if(preview_gallery_guide_delta){snprintf(out,size,UI_L(778));return;}
++    if(preview_gallery_full_progress){snprintf(out,size,"正在保存 · 名画 1765/1765 · 书法 368/929");return;}
+     snprintf(out,size,UI_L(779),preview_gallery_low_memory?UI_L(780):UI_L(781));
+ }
+ static bool preview_gallery_storage_complete;
+diff --git a/tests/ui-preview/CMakeLists.txt b/tests/ui-preview/CMakeLists.txt
+index 8b03ac7609bcb36d56cf3fb59cd03e5c0e3991b8..0ac53bdf06acac7ab91e789e05d3e17080e8079c 100644
+--- a/tests/ui-preview/CMakeLists.txt
++++ b/tests/ui-preview/CMakeLists.txt
+@@ -935,7 +935,7 @@ string(SUBSTRING "${GALLERY_MEMORY_UI}" ${GALLERY_MEMORY_START} ${GALLERY_MEMORY
+ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gallery_memory_ui_under_test.inc" "${GALLERY_MEMORY_BODY}\n")
+ add_executable(gallery-worker-test gallery_worker_test.c "${ROOT}/firmware/main/gallery_jpeg_cache.c" "${ROOT}/firmware/main/gallery_buffer.c" "${ROOT}/.tools/esp-idf/components/json/cJSON/cJSON.c")
+ target_include_directories(gallery-worker-test PRIVATE "${ROOT}/firmware/main" "${CMAKE_CURRENT_BINARY_DIR}" "${ROOT}/.tools/esp-idf/components/json/cJSON" "${ROOT}/.tools/esp-idf/components/esp_rom/include" "${ROOT}/.tools/esp-idf/components/esp_rom/esp32p4")
+-target_compile_definitions(gallery-worker-test PRIVATE TAB5_LOCAL_ART=1)
++target_compile_definitions(gallery-worker-test PRIVATE TAB5_LOCAL_ART=1 TAB5_GALLERY_CAMERA_POOL_TEST=1)
+ target_link_libraries(gallery-worker-test PRIVATE bcrypt)
+ add_executable(gallery-store-test gallery_store_test.c "${ROOT}/.tools/esp-idf/components/json/cJSON/cJSON.c")
+ add_executable(gallery-stream-test gallery_stream_test.c "${ROOT}/.tools/esp-idf/components/json/cJSON/cJSON.c")
+@@ -945,7 +945,14 @@ string(FIND "${RPC_TEXT}" "typedef struct {esp_http_client_handle_t http;rpc_gal
+ string(FIND "${RPC_TEXT}" "bool rpc_gallery_stream_ready(void)" RPC_GALLERY_HTTP_END)
+ math(EXPR RPC_GALLERY_HTTP_LENGTH "${RPC_GALLERY_HTTP_END}-${RPC_GALLERY_HTTP_START}")
+ string(SUBSTRING "${RPC_TEXT}" ${RPC_GALLERY_HTTP_START} ${RPC_GALLERY_HTTP_LENGTH} RPC_GALLERY_HTTP)
+-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gallery_http_pipeline_under_test.inc" "${RPC_GALLERY_HTTP}")
++# Include the same header validation and stream outcomes as the device.
++file(STRINGS "${ROOT}/firmware/main/rpc_link.h" RPC_STREAM_CODES REGEX "^#define RPC_STATUS_STREAM_")
++string(JOIN "\n" RPC_STREAM_CODES ${RPC_STREAM_CODES})
++string(FIND "${RPC_TEXT}" "static int http_rpc_header_status(" RPC_HEADERS_START)
++string(FIND "${RPC_TEXT}" "static uint8_t *http_exchange(" RPC_HEADERS_END)
++math(EXPR RPC_HEADERS_LENGTH "${RPC_HEADERS_END}-${RPC_HEADERS_START}")
++string(SUBSTRING "${RPC_TEXT}" ${RPC_HEADERS_START} ${RPC_HEADERS_LENGTH} RPC_HEADERS)
++file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gallery_http_pipeline_under_test.inc" "${RPC_STREAM_CODES}\n${RPC_HEADERS}\n${RPC_GALLERY_HTTP}")
+ add_executable(gallery-http-pipeline-test gallery_http_pipeline_test.c "${ROOT}/.tools/esp-idf/components/json/cJSON/cJSON.c")
+ target_include_directories(gallery-http-pipeline-test PRIVATE "${ROOT}/firmware/main" "${CMAKE_CURRENT_BINARY_DIR}" "${CMAKE_CURRENT_LIST_DIR}/rpc-stubs" "${ROOT}/.tools/esp-idf/components/json/cJSON")
+ target_link_libraries(gallery-http-pipeline-test PRIVATE bcrypt)
+diff --git a/tests/ui-preview/camera_memory_handoff_test.c b/tests/ui-preview/camera_memory_handoff_test.c
+index 7e8dd6773d3938569ec2efd7c3db056c34010306..b4cb6b90ebd5e9fd2ce78ee4341af86c1f810f6c 100644
+--- a/tests/ui-preview/camera_memory_handoff_test.c
++++ b/tests/ui-preview/camera_memory_handoff_test.c
+@@ -24,15 +24,36 @@ static void esp_http_client_cleanup(void *client){assert(client&&!held);closed++
+ static void gallery_jpeg_clear(int *cache){assert(cache==&jpeg_cache&&held);cleared++;}
+ static uint8_t *gallery_take_buffer(void){uint8_t *p=spare;spare=NULL;return p;}
+ static void tracked_free(void *p){assert(p&&!held);released++;free(p);}
++static void *positions[2];
++static unsigned released_positions;
++static void tracked_gallery_free(void *p){
++    if(!p)return; // free(NULL) is valid on a second camera open.
++    for(int c=0;c<2;c++)if(p==positions[c]){
++        assert(!held&&!working&&!prefetching);
++        assert(!(released_positions&(1u<<c)));
++        released_positions|=1u<<c;free(p);return;
++    }
++    tracked_free(p);
++}
+ static void gallery_release_buffer(uint8_t *p){tracked_free(p);}
+ static bool pool_idle=true;
++static unsigned preview_polls;
++static void screen_preview_cache_reclaim(bool force){
++    assert(force&&!held);
++    if(preview_polls&&!--preview_polls)pool_idle=true;
++}
+ static bool camera_gallery_buffers_idle(void){return pool_idle;}
+ static int64_t esp_timer_get_time(void){return now_us;}
+ static void vTaskDelay(unsigned ms){
+     assert(!held);now_us+=ms*1000;delays++;
+     if(complete_worker&&delays==3){working=false;prefetching=false;spare=malloc(32);result.pixels=malloc(32);}
+ }
+-#define free tracked_free
++static unsigned released_plans;
++static void plan_release(int c){
++    assert(!held&&!working&&!prefetching&&(c==0||c==1));
++    released_plans|=1u<<c;
++}
++#define free tracked_gallery_free
+ #include "gallery_camera_prepare_under_test.inc"
+ #undef free
+ #include "camera_wait_for_gallery_under_test.inc"
+@@ -42,9 +63,10 @@ int main(void) {
+     _set_abort_behavior(0,_WRITE_ABORT_MSG|_CALL_REPORTFAULT);
+ #endif
+     // Camera must wait for the active owners to unwind before using their RAM.
++    positions[0]=malloc(64);positions[1]=malloc(64);assert(positions[0]&&positions[1]);
+     working=true;prefetching=true;keep_running=true;complete_worker=true;
+     library_http_idle=(gallery_http_lease){.client=(void*)1};
+-    assert(camera_wait_for_gallery());assert(delays==3&&closed==1&&released==2&&cancel_prefetch&&!spare&&!result.pixels&&!held);
++    assert(camera_wait_for_gallery());assert(released_plans==3);assert(released_positions==3&&!positions[0]&&!positions[1]);assert(delays==3&&closed==1&&released==2&&cancel_prefetch&&!spare&&!result.pixels&&!held);
+     assert(gallery_camera_prepare()&&closed==1&&released==2); // No duplicate close/free.
+     // A stuck network worker gets a bounded busy outcome, never a false memory
+     // success or a forced free of buffers still owned by that worker.
+@@ -54,6 +76,8 @@ int main(void) {
+     keep_running=false;delays=0;assert(!camera_wait_for_gallery()&&!delays&&!held);
+     working=false;keep_running=true;assert(camera_wait_for_gallery()&&released==3&&!result.pixels);
+     pool_idle=false;assert(!gallery_camera_prepare());
+-    pool_idle=true;assert(gallery_camera_prepare());
++    preview_polls=3;delays=0;
++    assert(camera_wait_for_gallery()&&pool_idle&&delays==2);
++    assert(gallery_camera_prepare());
+     puts("CAMERA_MEMORY_HANDOFF_OK: worker drain, pending decoded result and spare reclamation, idle HTTP outside mutex, timeout, cancellation and reopen");
+ }
+diff --git a/tests/ui-preview/camera_ownership_test.c b/tests/ui-preview/camera_ownership_test.c
+index 260a5e4674ba6b9a5d98e19d764cbe86ea7934e1..e69d116702c0eb5e37aeb8ff53ff06ab93b96d54 100644
+--- a/tests/ui-preview/camera_ownership_test.c
++++ b/tests/ui-preview/camera_ownership_test.c
+@@ -320,6 +320,7 @@ static void camera_viewport_diagnostics(unsigned *a,unsigned *b,unsigned *c,unsi
+ #define close mock_close
+ #define camera_frame_view observe_frame_copy
+ #include "../../firmware/main/gallery_remote.h"
++static unsigned screen_preview_cache_reclaim(bool force){assert(force);return 0;}
+ #define free frame_free
+ #include "camera_preview_under_test.inc"
+ #undef free
+diff --git a/tests/ui-preview/draw_cache_seed_test.c b/tests/ui-preview/draw_cache_seed_test.c
+index b7c21862d66cbb6e8c4eb141fe2428e6c6c9e09f..ddc5da89e933a8cbfa427aad992cae7762477622 100644
+--- a/tests/ui-preview/draw_cache_seed_test.c
++++ b/tests/ui-preview/draw_cache_seed_test.c
+@@ -95,6 +95,11 @@ int main(int argc,char **argv) {
+     assert(!memcmp(saved,published,e->pixels->data_size));free(saved);
+     warm(a,true);check_image(a);
+     lv_obj_set_size(a,1000,500);lv_obj_update_layout(a);warm(a,true);check_image(a);
++    tab5_draw_cache_reclaim_staging();
++    unsigned reclaimed=0;
++    while(tab5_draw_cache_trim_idle())assert(++reclaimed<=2*CACHE_SLOTS);
++    assert(reclaimed&&!find(a)&&!find(b));
++    warm(a,true);check_image(a);
+     tab5_draw_cache_drop();lv_obj_delete(strip);
+     puts("CACHE_SEED_OK bounded copies, complete publication, both rotations, owner switch, mid-copy update, reclaim, resize");
+     return 0;
+diff --git a/tests/ui-preview/gallery_store_test.c b/tests/ui-preview/gallery_store_test.c
+index 5fed709d9922b9759740f0f8ba80e156df53c399..d21f51ecb5a82899193df3a92b1fa27f0908b28e 100644
+--- a/tests/ui-preview/gallery_store_test.c
++++ b/tests/ui-preview/gallery_store_test.c
+@@ -153,10 +153,71 @@ static void check_guide_batch(const char *root) {
+     puts("GALLERY_GUIDE_BATCH_OK one TF payload; digest reload; corrupt payload and failed commit rejected; unchanged guide survives next revision; both JPEG orientations reused");
+ }
+ 
++static void check_dual_origin(const char *root) {
++    char rev[3][65],hashes[129];
++    uint8_t bytes[128],digest[32];
++    gallery_jpeg v={.key={.category=1,.frames=1},.data=bytes,.size=sizeof(bytes),.capacity=sizeof(bytes)};
++    strcpy(v.key.date,"2026-08-22");
++    for(int i=0;i<3;i++){
++        memset(rev[i],'a'+i,64);rev[i][64]=0;
++        gallery_guide g={0};
++        strcpy(g.date,"2026-08-23");snprintf(g.work_id,sizeof(g.work_id),"reserve-%d",i);
++        strcpy(v.key.work_id,g.work_id);strcpy(g.overview,"bound");
++        for(int side=0;side<2;side++){
++            // Same landscape bytes with two different IDs must not alias.
++            v.key.portrait=side;memset(bytes,side?20+i:10,sizeof(bytes));
++            assert(!mbedtls_sha256(bytes,sizeof(bytes),digest,0));
++            for(int n=0;n<32;n++)sprintf(hashes+64*side+2*n,"%02x",digest[n]);
++            if(i<2)assert(gallery_store_put(root,&v,rev[i],NULL));
++        }
++        gallery_image dst=v.key;strcpy(dst.date,g.date);
++        if(i==1){
++            fail_rename=true;
++            assert(!gallery_bind_work(root,&dst,rev[i],&g,v.key.date,hashes));
++            fail_rename=false;
++        }
++        assert(gallery_bind_work(root,&dst,rev[i],&g,v.key.date,hashes)==(i<2));
++    }
++    // Force both originals out of the two physical slots. Interrupt before
++    // the first rename, then retry and reopen both mappings from disk.
++    for(int i=0;i<2;i++)for(int side=0;side<2;side++){
++        strcpy(v.key.work_id,"replacement");v.key.portrait=side;memset(bytes,40+i,sizeof(bytes));
++        if(!i&&!side){
++            fail_rename=true;assert(!gallery_store_put(root,&v,rev[2],NULL));fail_rename=false;
++        }
++        assert(gallery_store_put(root,&v,rev[2],NULL));
++    }
++    for(int i=0;i<2;i++)for(int side=0;side<2;side++){
++        gallery_image k={.category=1,.frames=1,.portrait=side};strcpy(k.date,"2026-08-23");
++        gallery_jpeg out={0};cJSON *raw=NULL;
++        assert(gallery_store_get(root,&k,rev[i],allocate,&out,&raw));
++        assert(raw&&out.size==sizeof(bytes)&&out.data[0]==(side?20+i:10));
++        assert(!strcmp(out.key.work_id,i?"reserve-1":"reserve-0"));release(&out,raw);
++    }
++    // Both protected sources are outside the two wire slots.
++    uint8_t rows[16*64]={0},copy[16*64]={0};
++    gallery_hints local[16]={0},loaded[16]={0},slow={0};
++    assert(gallery_index_date(root,1,233,rows+9*64,&local[9]));
++    gallery_position_hints(root,&v.key,&slow);
++    assert(!memcmp(&slow,&local[9],sizeof(slow)));
++    for(unsigned i=4;i<8;i++)assert(local[9].id[i]==gallery_work_hint(i>=6?"reserve-1":"reserve-0"));
++    assert(gallery_index_block(root,1,224,16,rows,NULL,true));
++    assert(!gallery_index_block(root,1,224,16,copy,loaded,false)); // old block
++    assert(gallery_index_block(root,1,224,16,rows,local,true));
++    assert(gallery_index_block(root,1,224,16,copy,NULL,false)); // old reader
++    assert(gallery_index_block(root,1,224,16,copy,loaded,false));
++    assert(!memcmp(copy,rows,sizeof(rows))&&!memcmp(local,loaded,sizeof(local)));
++    char path[512];assert(index_path(path,root,1,224));
++    FILE *bad=fopen(path,"r+b");assert(bad&&fseek(bad,-1,SEEK_END)==0);
++    int last=fgetc(bad);assert(last>=0&&fseek(bad,-1,SEEK_END)==0&&fputc(last^1,bad)!=EOF&&!fclose(bad));
++    assert(!gallery_index_block(root,1,224,16,copy,loaded,false));
++    puts("FOUR_SLOT_INDEX_OK hidden sources, legacy block rebuild, old reader, torn extension");
++    puts("DUAL_ORIGIN_OK two IDs, both rotations, interrupted reserve and eviction, third refused");
++}
+ int main(void) {
+     workspace_size=sizeof(gallery_paths);
+     char tmp[MAX_PATH],root[MAX_PATH];GetTempPathA(sizeof(tmp),tmp);snprintf(root,sizeof(root),"%saibot-tf-%lu",tmp,GetCurrentProcessId());assert(!_mkdir(root));
+-    check_bulk_io(root);check_incremental_metadata(root);check_workspace_failures(root);check_guide_batch(root);
++    check_dual_origin(root);check_bulk_io(root);check_incremental_metadata(root);check_workspace_failures(root);check_guide_batch(root);
+     uint8_t bytes[50000];for(unsigned i=0;i<sizeof(bytes);i++)bytes[i]=(uint8_t)i;
+     gallery_jpeg value={.key={.category=0,.frame=0,.frames=3,.portrait=false},.data=bytes,.size=sizeof(bytes),.capacity=sizeof(bytes)};
+     strcpy(value.key.date,"2026-10-11");strcpy(value.key.work_id,"museum:reviewed-work");
+diff --git a/tests/ui-preview/gallery_worker_test.c b/tests/ui-preview/gallery_worker_test.c
+index 80053aa6a2f97bbb55f905efe7ad52a50e053202..fb71143e68ead557b22540e7a3e2fe4a53893ebb 100644
+--- a/tests/ui-preview/gallery_worker_test.c
++++ b/tests/ui-preview/gallery_worker_test.c
+@@ -59,8 +59,17 @@ static bool voice_remote_busy(void){return foreground;}
+ static bool ota_update_busy(void){return false;}
+ static bool transport_benchmark_busy(void){return false;}
+ static bool camera_preview_busy(void){return false;}
+-static uint8_t *camera_gallery_buffer_take(void){return NULL;}
+-static bool camera_gallery_buffers_idle(void){return true;}
++static uint8_t fixture_camera[1280*720*2];
++static bool fixture_lend,fixture_loan;
++static uint8_t *camera_gallery_buffer_take(void){
++    if(!fixture_lend||fixture_loan)return NULL;
++    fixture_loan=true;return fixture_camera;
++}
++bool camera_gallery_buffer_release(uint8_t *data){
++    if(data!=fixture_camera)return false;
++    assert(fixture_loan);fixture_loan=false;return true;
++}
++static bool camera_gallery_buffers_idle(void){return !fixture_loan;}
+ static int photo_state(void){return 0;}
+ static int rpc_read_link_select(void){return link;}
+ static bool rpc_read_link_available(int channel){return channel==link;}
+@@ -77,6 +86,9 @@ static void tab5_wifi_wake(void){
+ }
+ static void wifi_performance_bulk(bool active){wifi_users+=active?1:-1;assert(wifi_users>=0);}
+ static unsigned http_created,http_cleaned;
++static unsigned plan_closes,summary_attempts,drop_ack,fail_summaries,replay_offset;
++static bool stale_socket,reject_summary;
++static void esp_http_client_close(void *http){assert(http);plan_closes++;stale_socket=false;}
+ static void *esp_http_client_init(const esp_http_client_config_t *c){
+     assert(c->timeout_ms==8000&&c->buffer_size==GALLERY_HTTP_READ_BYTES);
+     if(http_failure)return NULL;
+@@ -115,6 +127,8 @@ static int mbedtls_sha256(const uint8_t *bytes,size_t size,uint8_t *out,int vari
+ #define gallery_store_put file_store_put
+ #define gallery_store_refresh file_store_refresh
+ #define gallery_store_finish file_store_finish
++#define gallery_find_saved_batch file_find_saved_batch
++#define gallery_link_annual file_link_annual
+ #define gallery_catalog_load file_catalog_load
+ #define gallery_catalog_save file_catalog_save
+ #define gallery_catalog_completed file_catalog_completed
+@@ -131,6 +145,8 @@ static int mbedtls_sha256(const uint8_t *bytes,size_t size,uint8_t *out,int vari
+ #undef gallery_store_put
+ #undef gallery_store_refresh
+ #undef gallery_store_finish
++#undef gallery_find_saved_batch
++#undef gallery_link_annual
+ #undef gallery_catalog_load
+ #undef gallery_catalog_save
+ #undef gallery_catalog_completed
+@@ -157,6 +173,8 @@ static const char *mapped_root(const char *root) {
+     assert(!strcmp(root,"/sdcard/aibot/cache/gallery-speed"));
+     snprintf(sample,sizeof(sample),"%s/aibot/cache/gallery-speed",test_card_root);return sample;
+ }
++bool gallery_link_annual(const char *root,int category,const char *revision,const char *annual,unsigned works){return file_link_annual(mapped_root(root),category,revision,annual,works);}
++bool gallery_find_saved_batch(const char *root,int category,const char *target,const char *images,unsigned works,char previous[65],uint8_t *hashes){return file_find_saved_batch(mapped_root(root),category,target,images,works,previous,hashes);}
+ bool gallery_speed_prepare(const char *root){assert(!locked);return file_speed_prepare(mapped_root(root));}
+ bool gallery_store_get(const char *root,const gallery_image *key,const char *revision,gallery_store_allocator alloc,gallery_jpeg *out,cJSON **guide){test_card_operations++;assert(!locked);return file_store_get(mapped_root(root),key,revision,alloc,out,guide);}
+ bool gallery_store_put(const char *root,const gallery_jpeg *value,const char *revision,const gallery_guide *guide){test_card_operations++;assert(!locked);return file_store_put(mapped_root(root),value,revision,guide);}
+@@ -171,6 +189,8 @@ bool gallery_guide_delta_can_link(const char *root,int category,const char *prev
+ bool gallery_guide_delta_link(const char *root,int category,const char *revision,const char *previous){return file_guide_delta_link(mapped_root(root),category,revision,previous);}
+ bool gallery_resume_load(const char *root,const gallery_image *key,const char *revision,const char *sha,uint8_t *jpeg,size_t total,gallery_resume *state){test_card_operations++;assert(!locked);return file_resume_load(mapped_root(root),key,revision,sha,jpeg,total,state);}
+ bool gallery_resume_append(const char *root,const gallery_image *key,const char *revision,const char *sha,const uint8_t *jpeg,size_t total,size_t end,gallery_resume *state){test_card_operations++;assert(!locked);atomic_store(&card_writing,true);if(slow_card)Sleep(20);bool ok=file_resume_append(mapped_root(root),key,revision,sha,jpeg,total,end,state);atomic_store(&card_writing,false);return ok;}
++static bool test_append_checked(const char *root,const gallery_image *key,const char *revision,const char *sha,const uint8_t *jpeg,size_t total,size_t end,gallery_resume *state,gallery_checkpoint_error *error){test_card_operations++;assert(!locked);atomic_store(&card_writing,true);if(slow_card)Sleep(20);bool ok=gallery_resume_append_with_error(mapped_root(root),key,revision,sha,jpeg,total,end,state,error);atomic_store(&card_writing,false);return ok;}
++#define gallery_resume_append_with_error test_append_checked
+ bool gallery_resume_clear(const char *root,const gallery_image *key,const char *revision,const char *sha,size_t total){test_card_operations++;assert(!locked);return file_resume_clear(mapped_root(root),key,revision,sha,total);}
+ static uint8_t *jpeg_alloc_decoder_mem(size_t n,const jpeg_decode_memory_alloc_cfg_t *c,size_t *capacity){(void)c;*capacity=n;return calloc(1,n);}
+ static int jpeg_decoder_get_info(const uint8_t *p,int n,jpeg_decode_picture_info_t *info){assert(p&&n>16);info->width=1280;info->height=720;return 0;}
+@@ -182,6 +202,7 @@ static void jpeg_del_decoder_engine(void *codec){assert(codec);}
+ static size_t rpc_data_limit(int channel){assert(channel>=0&&channel<=2);return 49152;}
+ static int fixture_guide_version=2;
+ static bool test_catalog;
++static char annual_prefix[65];
+ static char remote_revisions[2][65];
+ static char delta_previous[65];
+ static unsigned delta_work_requests;
+@@ -189,6 +210,8 @@ static unsigned fail_catalogs;
+ static int last_catalog_link;
+ static unsigned batch_range_requests;
+ static bool fail_usb_batch_range;
++static bool swapped,change_one,one_page;
++static unsigned invalid_pages;
+ static int fixture_image_variant;
+ static unsigned range_calls;
+ static const char *fixture_overview="museum context";
+@@ -196,6 +219,15 @@ static cJSON *annual_fixture;
+ static int annual_bad_page=-1,annual_cancel_page=-1,guide_page_calls;
+ static bool guide_references=true,bad_guide_reference;
+ static unsigned full_guides,referenced_guides;
++static const char *plan_dir;
++static int plan_start;
++static bool corrupt_plan;
++static char missing_path[512];
++static unsigned missing_bytes;
++static FILE *plan_file(const char *file) {
++    char path[512];snprintf(path,sizeof(path),"%s/%s",plan_dir,file);
++    FILE *fp=fopen(path,"rb");assert(fp);return fp;
++}
+ static cJSON *rpc_data_call(int channel,void *http,cJSON *request,int *status,char *nonce,
+  const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received) {
+     (void)nonce;(void)upload;(void)upload_size;assert(channel>=0&&channel<=2);assert((channel==LINK_WIFI)==(http!=NULL));network_calls++;
+@@ -215,15 +247,61 @@ static cJSON *rpc_data_call(int channel,void *http,cJSON *request,int *status,ch
+     }
+     if(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(request,"op")),"catalog")) {
+         last_catalog_link=channel;
++        assert(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(request,"annualPrefix")),"1"));
+         cJSON *reply=cJSON_CreateObject();
+         if(fail_catalogs){fail_catalogs--;*status=503;return reply;}
+         *status=test_catalog?200:400;
+         cJSON_AddNumberToObject(reply,"syncVersion",1);cJSON_AddNumberToObject(reply,"works",category_index?2:3);
+         cJSON_AddStringToObject(reply,"baseDate","2026-01-01");cJSON_AddStringToObject(reply,"revision",remote_revisions[category_index]);
++        if(annual_prefix[0]&&category_index){
++            cJSON_AddNumberToObject(reply,"annualWorks",1);
++            cJSON_AddStringToObject(reply,"annualRevision",annual_prefix);
++        }
+         if(delta_previous[0]&&!category_index)cJSON_AddItemToArray(cJSON_AddArrayToObject(reply,"deltaSources"),cJSON_CreateString(delta_previous));
+         return reply;
+     }
+     const char *op=cJSON_GetStringValue(cJSON_GetObjectItem(request,"op"));
++    if(plan_dir) {
++        char name[64];*status=200;
++        if(!strcmp(op,"workSummary")){
++            unsigned offset=cJSON_GetObjectItem(request,"offset")->valueint;
++            summary_attempts++;
++            if(reject_summary){*status=409;return NULL;}
++            if(fail_summaries){fail_summaries--;*status=0;return NULL;}
++            assert(!stale_socket);
++            if(replay_offset){assert(offset==replay_offset);replay_offset=0;}
++            FILE *f=plan_file("rows.bin");assert(!fseek(f,offset,SEEK_SET));
++            for(unsigned j=0;j<upload_size;j++)assert(fgetc(f)==upload[j]);
++            fclose(f);
++            if(drop_ack&&offset){drop_ack--;replay_offset=offset;stale_socket=true;*status=0;return NULL;}
++            cJSON *out=cJSON_CreateObject();cJSON_AddNumberToObject(out,"offset",offset);
++            cJSON_AddNumberToObject(out,"count",upload_size);return out;
++        }
++        if(!strcmp(op,"workPlan")){
++            assert(!stale_socket);
++            plan_start=cJSON_GetObjectItem(request,"start")->valueint;
++            snprintf(name,sizeof(name),"batch-%d.json",plan_start);
++            FILE *f=plan_file(name);char json[512]={0};assert(fread(json,1,511,f)>0);fclose(f);
++            return cJSON_Parse(json);
++        }
++        if(!strcmp(op,"read")){
++            assert(missing_path[0]&&orientation&&!strcmp(orientation,"portrait")&&cJSON_GetObjectItem(request,"frame")->valueint==0);
++            FILE *jpeg=fopen(missing_path,"rb");assert(jpeg);
++            unsigned offset=cJSON_GetObjectItem(request,"offset")->valueint;
++            assert(!fseek(jpeg,offset,SEEK_SET)&&fread(download,1,capacity,jpeg)==capacity);fclose(jpeg);
++            *received=capacity;
++            cJSON *out=cJSON_CreateObject();cJSON_AddNumberToObject(out,"offset",offset);return out;
++        }
++        assert(!strcmp(op,"guideBatchRead"));
++        snprintf(name,sizeof(name),"batch-%d.bin",plan_start);
++        FILE *f=plan_file(name);
++        unsigned offset=cJSON_GetObjectItem(request,"offset")->valueint;
++        assert(!fseek(f,offset,SEEK_SET)&&fread(download,1,capacity,f)==capacity);fclose(f);
++        if(corrupt_plan)download[0]^=1;
++        if(channel==LINK_WIFI&&capacity<rpc_data_limit(channel))stale_socket=true;
++        *received=capacity;
++        cJSON *out=cJSON_CreateObject();cJSON_AddNumberToObject(out,"offset",offset);return out;
++    }
+     if(!strcmp(op,"guideBatchRead")) {
+         batch_range_requests++;
+         if(fail_usb_batch_range){assert(channel==LINK_USB);*status=0;return NULL;}
+@@ -254,23 +332,41 @@ static cJSON *rpc_data_call(int channel,void *http,cJSON *request,int *status,ch
+         return reply;
+     }
+     int frame=cJSON_GetObjectItem(request,"frame")->valueint;
++    if(swapped&&category_index)work_index=1-work_index;
+     int seed=1+fixture_image_variant+category_index*20+work_index*50+frame*2+(orientation&&!strcmp(orientation,"portrait"));
++    if(change_one&&seed==24)seed+=7;
+     const int size=image_bytes;static uint8_t bytes[1048576];for(int i=0;i<size;i++)bytes[i]=(uint8_t)(seed+i);
+     cJSON *reply=cJSON_CreateObject();*status=200;
+     if(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(request,"op")),"manifest")) {
+         manifests++;
++        if(one_page&&frame>0){
++            invalid_pages++;*status=400;
++            cJSON_AddStringToObject(reply,"error","invalid_gallery_frame");return reply;
++        }
+         assert(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request,"includeGuide")));
+         assert(cJSON_GetObjectItemCaseSensitive(request,"guideVersion")->valueint==3);
+         if(fail_offset==-2&&fail_remaining>0){fail_remaining--;*status=fail_status;return reply;}
+         uint8_t hash[32];char hex[65];mbedtls_sha256(bytes,size,hash,0);if(bad_hash)hash[0]^=1;
+         for(int i=0;i<32;i++)sprintf(hex+2*i,"%02x",hash[i]);
+-        cJSON_AddNumberToObject(reply,"size",size);cJSON_AddNumberToObject(reply,"frames",3);
++        cJSON_AddNumberToObject(reply,"size",size);cJSON_AddNumberToObject(reply,"frames",one_page?1:3);
+         cJSON_AddStringToObject(reply,"sha256",hex);cJSON_AddStringToObject(reply,"orientation",orientation?orientation:"landscape");
+         cJSON_AddNumberToObject(reply,"guideVersion",fixture_guide_version);
+         char work_id[80];snprintf(work_id,sizeof(work_id),test_catalog?"fixture-work-%d":"fixture-work",work_index);
+         cJSON *guide=cJSON_CreateObject();cJSON_AddStringToObject(guide,"workId",work_id);
+         cJSON_AddStringToObject(guide,"title","source-bound guide");cJSON_AddStringToObject(guide,"overview",fixture_overview);
+         cJSON_AddStringToObject(guide,"looking","editorial viewing suggestion");cJSON_AddItemToObject(reply,"guide",guide);
++        if((annual_prefix[0]||swapped||change_one)&&cJSON_GetObjectItem(request,"frameRevision")){
++            char list[385];
++            for(int k=0;k<6;k++){
++                for(int j=0;j<size;j++)bytes[j]=(uint8_t)(1+category_index*20+work_index*50+k+j+(change_one&&work_index==0&&k==3?7:0));
++                mbedtls_sha256(bytes,size,hash,0);
++                for(int j=0;j<32;j++)sprintf(list+k*64+j*2,"%02x",hash[j]);
++            }
++            if(one_page)list[128]=0;
++            cJSON_AddStringToObject(reply,"frameHashes",list);
++            cJSON_AddStringToObject(reply,"frameRevision",remote_revisions[category_index]);
++            cJSON_AddStringToObject(reply,"workId",work_id);
++        }
+         if(annual_fixture){cJSON_ReplaceItemInObjectCaseSensitive(reply,"guide",cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(annual_fixture,"guide"),true));cJSON_ReplaceItemInObjectCaseSensitive(reply,"guideVersion",cJSON_CreateNumber(3));}
+         const char *hint=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"guideRevision"));
+         const char *id=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"guideWorkId"));
+@@ -309,15 +405,43 @@ static cJSON *rpc_gallery_stream_call(void *http,cJSON *request,int *status,char
+     }
+     return reply;
+ }
+-static void *heap_caps_malloc(size_t size,int caps){assert(caps==(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));return malloc(size);}
++static size_t fixture_block=SIZE_MAX;
++static unsigned heap_walks;
++static void *heap_caps_malloc(size_t size,int caps){
++    assert(caps==(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
++    return size>fixture_block||size>heap_caps_get_free_size(caps)?NULL:malloc(size);
++}
+ #define TAB5_TEST_EXTERNAL_HEAP
+ #include "ota_zlib_host.h"
+-static size_t heap_caps_get_largest_free_block(int caps){return heap_caps_get_free_size(caps);}
+-static void screen_preview_cache_reclaim(bool all){(void)all;}
++
++static size_t heap_caps_get_largest_free_block(int caps){
++    heap_walks++;
++    size_t available=heap_caps_get_free_size(caps);
++    return available<fixture_block?available:fixture_block;
++}
++static size_t preview_bytes;
++static void screen_preview_cache_reclaim(bool all){assert(all);free_psram+=preview_bytes;preview_bytes=0;}
+ static uint8_t *ui_screen_preview_take_buffer(void){return NULL;}
++#define gallery_position_hints(root,key,h) gallery_position_hints(mapped_root(root),key,h)
++#define gallery_read_position(root,key,id,sha,allocate,release,out) gallery_read_position(mapped_root(root),key,id,sha,allocate,release,out)
++#define gallery_index_date(root,c,d,r,h) gallery_index_date(mapped_root(root),c,d,r,h)
++#define gallery_index_block(root,c,i,n,r,h,s) gallery_index_block(mapped_root(root),c,i,n,r,h,s)
++#define gallery_bind_work(root,key,rev,g,origin,hashes) gallery_bind_work(mapped_root(root),key,rev,g,origin,hashes)
+ #include "gallery_worker_under_test.inc"
++static bool saver;
++static bool saver_is_gallery(void){return true;}
+ static unsigned memory_trim_calls;
+-static void tab5_draw_cache_trim_hidden(unsigned bytes){memory_trim_calls++;free_psram+=bytes;}
++static bool merge_hidden,only_active,pressing;
++static unsigned snapshot_bytes;
++static void gallery_trim_inactive(void){
++    if(!pressing){free_psram+=snapshot_bytes;snapshot_bytes=0;}
++}
++static unsigned tab5_draw_cache_trim_hidden(unsigned bytes){
++    memory_trim_calls++;
++    if(only_active)return 0;
++    if(merge_hidden){fixture_block=512u*1024u;merge_hidden=false;}
++    free_psram+=bytes;return bytes;
++}
+ static unsigned tab5_draw_cache_reclaim_staging(void){return 0;}
+ #include "gallery_memory_ui_under_test.inc"
+ 
+@@ -470,6 +594,24 @@ static void foreground_before_guide_commit(bool request_first,bool changed_image
+     memcpy(complete.revision,newrev,65);assert(gallery_catalog_save(SD_STORAGE_MOUNT,0,&complete));
+     gallery_cache_reclaim();free(gallery_take_buffer());
+     int calls_after_commit=network_calls;
++    if(!request_first){
++        gallery_catalog annual={.works=1,.next=1};memset(annual.revision,'d',64);
++        assert(gallery_catalog_save(SD_STORAGE_MOUNT,0,&annual));
++        char target[65]={0},selected[65]={0};memset(target,'e',64);uint8_t *summary=NULL;
++        gallery_store_profile_reset();
++        assert(batch_base(0,target,3,images,NULL,selected,&summary)==1);
++        assert(!strcmp(selected,newrev)&&summary&&network_calls==calls_after_commit);
++        free(summary);summary=NULL;selected[0]=0;
++        printf("SCOPE_BATCH_OK historical full found behind annual; metadata read=%u; zero image RPC\n",gallery_store_profile_get().read_bytes);
++        assert(!batch_base(0,target,3,old,NULL,selected,&summary)&&!summary);
++        assert(!batch_base(0,target,2,images,NULL,selected,&summary)&&!summary);
++        assert(!batch_base(0,old,3,images,NULL,selected,&summary)&&!summary);
++        assert(!batch_base(1,target,3,images,NULL,selected,&summary)&&!summary);
++        complete.next=2;assert(gallery_catalog_save(SD_STORAGE_MOUNT,0,&complete));
++        assert(gallery_catalog_save(SD_STORAGE_MOUNT,0,&annual));
++        assert(!batch_base(0,target,3,images,NULL,selected,&summary)&&!summary);
++        complete.next=3;assert(gallery_catalog_save(SD_STORAGE_MOUNT,0,&complete));
++    }
+     link=LINK_NONE;display_canonical(1);
+     assert(network_calls==calls_after_commit);
+     if(!request_first) assert(range_calls==ranges_before&&atomic_load(&gallery_image_payload_bytes)==jpeg_before);
+@@ -477,10 +619,212 @@ static void foreground_before_guide_commit(bool request_first,bool changed_image
+         range_calls-ranges_before,atomic_load(&gallery_image_payload_bytes)-jpeg_before,network_calls-calls_after_commit);
+ }
+ int main(int argc,char **argv) {
++#ifdef _WIN32
++    _set_error_mode(_OUT_TO_STDERR);
++    _set_abort_behavior(0,_WRITE_ABORT_MSG|_CALL_REPORTFAULT);
++#endif
++    if(argc==3&&!strcmp(argv[1],"--work-plan")){
++        plan_dir=argv[2];bool gap=!strcmp(plan_dir,"gap");int c=!strcmp(plan_dir,"calligraphy")||gap;assert(c||!strcmp(plan_dir,"painting"));
++        snprintf(test_card_root,sizeof(test_card_root),"plan-test-%lu",GetCurrentProcessId());assert(!_mkdir(test_card_root));
++        test_card=true;link=LINK_USB;selected_mode=LINK_AUTO;gallery_storage_enable(true);free_psram=16*1024*1024;
++        gallery_catalog v={.works=c?929:1765};v.next=v.works-70;
++        FILE *f=plan_file("revision.txt");assert(fread(v.revision,1,64,f)==64);fclose(f);
++        char old[65]={0};memset(old,'a',64);
++        f=plan_file("source.txt");
++        gallery_jpeg image={.key.category=c,.capacity=1048576};image.data=malloc(image.capacity);
++        char name[512],id[256];unsigned day,pages;
++        while(fscanf(f,"%u %255s %u ",&day,id,&pages)==3){
++            assert(gallery_catalog_date(day,image.key.date)&&strlen(id)<sizeof(image.key.work_id));
++            strcpy(image.key.work_id,id);image.key.frames=pages;
++            for(unsigned j=0;j<pages*2;j++){
++                assert(fgets(name,sizeof(name),f));name[strcspn(name,"\r\n")]=0;
++                FILE *jpeg=fopen(name,"rb");assert(jpeg);image.size=fread(image.data,1,image.capacity,jpeg);fclose(jpeg);
++                image.key.frame=j/2;image.key.portrait=j%2;
++                if(!gap||day!=v.works-1||j!=1)assert(gallery_store_put(SD_STORAGE_MOUNT,&image,old,NULL));
++                else {strcpy(missing_path,name);missing_bytes=image.size;}
++            }
++        }
++        fclose(f);free(image.data);
++        assert(gallery_catalog_save(SD_STORAGE_MOUNT,c,&v));
++        gallery_catalog annual={.works=366,.next=366};memcpy(annual.revision,old,65);
++        assert(gallery_catalog_save(SD_STORAGE_MOUNT,c,&annual));
++        gallery_catalog restored={0};
++        assert(gallery_catalog_load(SD_STORAGE_MOUNT,c,v.revision,&restored)&&restored.next==v.works-70);
++        cJSON *catalog=cJSON_CreateObject();cJSON_AddStringToObject(catalog,"imageRevision",old);
++        // Verify reuse and missing-image download with room for metadata
++        // but no heap block larger than 512 KiB.
++        fixture_lend=true;free_psram=4864u*1024u;fixture_block=512u*1024u;
++        corrupt_plan=true;
++        assert(sync_work_plan(c,&restored,catalog,link,NULL)&&restored.next==v.next&&atomic_load(&plan_commits)==0);
++        corrupt_plan=false;
++        if(c&&!gap){
++            unsigned socket=1;link=LINK_WIFI;
++            summary_attempts=0;fail_summaries=3;
++            assert(!sync_work_plan(c,&restored,catalog,link,&socket)&&summary_attempts==3&&restored.next==859);
++            reject_summary=true;summary_attempts=0;
++            assert(!sync_work_plan(c,&restored,catalog,link,&socket)&&summary_attempts==1&&restored.next==859);
++            reject_summary=false;summary_attempts=plan_closes=0;
++            ticks+=447000;stale_socket=true;drop_ack=1;
++            assert(sync_work_plan(c,&restored,catalog,link,&socket));
++            assert(summary_attempts==3&&!drop_ack&&!replay_offset&&plan_closes==4);
++            puts("WIFI_PLAN_OK expired socket after 447s, lost range ACK replay, retry exhaustion, 409 not retried, batch reconnect");
++        }else assert(sync_work_plan(c,&restored,catalog,link,NULL));
++        assert(camera_gallery_buffers_idle());
++        printf("PLAN_RESULT next=%u matches=%u commits=%u batches=%u\n",restored.next,atomic_load(&plan_matches),atomic_load(&plan_commits),atomic_load(&plan_batches));fflush(stdout);
++        if(gap){
++            assert(restored.next==v.next&&atomic_load(&plan_commits)==69&&plans[c]&&plans[c]->count==1);
++            gallery_image missing={.category=c,.portrait=true};
++            assert(gallery_catalog_date(v.next,missing.date));
++            cJSON *manifest=planned_manifest(&missing,&restored);assert(manifest);
++            assert(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(manifest,"orientation")),"portrait"));
++            assert(strlen(cJSON_GetStringValue(cJSON_GetObjectItem(manifest,"sha256")))==64);
++            cJSON_Delete(manifest);
++            assert(gallery_catalog_load(SD_STORAGE_MOUNT,c,v.revision,&restored)&&restored.next==v.next);
++            atomic_store(&indexing,true);atomic_store(&prefetching,true);prefetch_job.purpose=2;
++            assert(!gallery_request_available(c,missing.date,0,true)&&atomic_load(&cancel_prefetch));
++            atomic_store(&prefetching,false);atomic_store(&indexing,false);
++            atomic_store(&cancel_prefetch,false);
++            catalogs[c]=restored;catalog_loaded[c]=true;guide_delta_checked[c]=true;
++            strcpy(pack_revisions[c],restored.revision);
++            for(unsigned j=0;j<128&&catalogs[c].next==v.next;j++){
++                unsigned at=sync_cursor[c];
++                assert(start_request(c,missing.date,at/2,at%2,NULL,true,1));
++            }
++            printf("GAP_BYTES %u expected=%u next=%u\n",atomic_load(&gallery_image_payload_bytes),missing_bytes,catalogs[c].next);fflush(stdout);
++            assert(catalogs[c].next==v.works&&atomic_load(&gallery_image_payload_bytes)==missing_bytes);
++            assert(gallery_catalog_load(SD_STORAGE_MOUNT,c,v.revision,&restored)&&restored.next==v.works);
++            assert(camera_gallery_buffers_idle());
++            assert(!plans[c]);plans[c]=calloc(1,sizeof(work_queue));assert(plans[c]);
++            for(unsigned j=0;j<65;j++)plan_queue(plans[c],j,"{}",2);
++            assert(plans[c]->count==64&&plans[c]->bytes==128&&plans[c]->items[63]->at==63);
++            plan_release(c);
++            plans[c]=calloc(1,sizeof(work_queue));assert(plans[c]);
++            char *line=calloc(1,65536);assert(line);
++            for(unsigned j=0;j<4;j++)plan_queue(plans[c],j,line,65536);
++            free(line);
++            plan_queue(plans[c],4,"{}",2);
++            assert(plans[c]->count==4&&plans[c]->bytes==256*1024);
++            assert(gallery_camera_prepare()&&!plans[c]);
++            puts("PLAN_LIMITS_OK 64 entries, 256 KiB, overflow rejected, camera reclaim");
++            puts("PLAN_GAP_OK missing portrait, held cursor, 69 queued commits, local manifest, preemption, camera reclaim");return 0;
++        }
++        assert(restored.next==v.works&&atomic_load(&plan_commits)==70&&!manifests&&!range_calls);
++        assert(gallery_catalog_load(SD_STORAGE_MOUNT,c,v.revision,&restored)&&restored.next==v.works);
++        for(unsigned i=v.next;i<v.works;i++){
++            gallery_image k={.category=c};assert(gallery_catalog_date(i,k.date));
++            gallery_jpeg j={0};cJSON *g=NULL;
++            assert(gallery_store_get(SD_STORAGE_MOUNT,&k,v.revision,store_allocate,&j,&g)&&g);
++            assert(!strcmp(j.key.work_id,cJSON_GetStringValue(cJSON_GetObjectItem(g,"workId"))));
++            free(j.data);cJSON_Delete(g);
++        }
++        if(!c){
++            // An older duplicate is picked first by the desktop. Its date
++            // already protects another work, so only the other copy can bind.
++            char row[98306];f=plan_file("batch-1695.bin");
++            assert(fgets(row,sizeof(row),f));fclose(f);
++            cJSON *line=cJSON_Parse(row);assert(line);
++            unsigned origin=cJSON_GetObjectItem(line,"origin")->valueint;
++            assert(origin==v.works-1);
++            gallery_image k={.category=c};char day0[11];assert(gallery_catalog_date(0,day0));
++            for(unsigned side=0;side<2;side++){
++                k.portrait=side;assert(gallery_catalog_date(v.next,k.date));
++                gallery_jpeg j={0};cJSON *raw=NULL;
++                assert(gallery_store_get(SD_STORAGE_MOUNT,&k,v.revision,store_allocate,&j,&raw));
++                memcpy(j.key.date,day0,11);
++                assert(gallery_store_put(SD_STORAGE_MOUNT,&j,old,NULL));
++                free(j.data);cJSON_Delete(raw);
++            }
++            gallery_paths *paths=path_workspace();assert(paths);
++            memcpy(k.date,day0,11);strcpy(k.work_id,"prior");
++            assert(reserve_origin(paths,test_card_root,&k,text(line,"hashes")));
++            strcpy(k.work_id,"prior-second");
++            assert(reserve_origin(paths,test_card_root,&k,text(line,"hashes")));free(paths);
++            cJSON_SetNumberValue(cJSON_GetObjectItem(line,"origin"),0);
++            gallery_hints *hints=calloc(v.works,sizeof(*hints));assert(hints);
++            hints[1].id[0]=gallery_work_hint(text(cJSON_GetObjectItem(line,"guide"),"workId")); // false positive: day 1 has no matching JPEG
++            assert(!plan_bind(c,&v,v.next,line,link,hints)&&atomic_load(&plan_bind_failed)==1);
++            assert(camera_gallery_buffers_idle()&&atomic_load(&plan_check_failed)==1);
++            hints[origin].id[7]=hints[1].id[0];
++            assert(plan_bind(c,&v,v.next,line,link,hints)&&atomic_load(&plan_alt)==1);
++            assert(camera_gallery_buffers_idle()&&!manifests&&!range_calls);
++            cJSON_SetNumberValue(cJSON_GetObjectItem(line,"origin"),-1);
++            assert(plan_bind(c,&v,v.next,line,link,hints)&&atomic_load(&plan_alt)==2);
++            assert(camera_gallery_buffers_idle()&&!manifests&&!range_calls);
++            puts("LOCAL_HIDDEN_ORIGIN_OK missed wire fingerprint, full validation, zero RPC");
++            free(hints);cJSON_Delete(line);
++            puts("DUPLICATE_ORIGIN_OK protected first source, false hint rejected, verified alternate, no RPC");
++        }
++        puts("WORK_PLAN_OK scope resume, corrupt batch rejected, 70 offline opens, zero manifests and image RPC");return 0;
++    }
++    if(argc==3&&!strcmp(argv[1],"--bind-inventory")){
++        // Only generated fixtures in an isolated test directory are writable.
++        assert(!strcmp(argv[2],"inventory"));
++        strcpy(test_card_root,argv[2]);test_card=true;gallery_storage_enable(true);
++        FILE *fp=fopen("inventory/expected.tsv","r");assert(fp);
++        gallery_worker_scratch w={0};w.context.transport=LINK_WIFI;w.job.category=1;
++        w.local_catalog.works=929;memset(w.context.revision,'d',64);
++        static gallery_guide g;
++        static char list[8193];
++        unsigned index,n,port,frames,size,count=0,total=0;
++        char id[80],sha[65];
++        gallery_store_profile_reset();
++        while(fscanf(fp,"%u %u %u %u %79[^\t] %64s %u",&index,&n,&port,&frames,id,sha,&size)==7){
++            assert(index<929&&strlen(sha)==64&&n<frames&&frames<=64&&port<2);
++            memcpy(list+64*(2*n+port),sha,64);
++            if(port==1&&n+1==frames){
++                list[128*frames]=0;w.hashes=list;
++                w.local_catalog.next=index;w.job.frames=frames;
++                assert(gallery_catalog_date(index,w.job.date));
++                strcpy(w.job.work_id,id);strcpy(g.work_id,id);strcpy(g.date,w.job.date);
++                assert(relocate_frame(&w,id,list,frames));
++                free(w.stale.data);w.stale.data=NULL;
++                assert(bind_reordered_work(&w,&g));
++            }
++        }
++        assert(feof(fp)&&card_writes==563);
++        free(positions[1]);positions[1]=NULL;
++        gallery_io_profile io=gallery_store_profile_get();
++        assert(io.write_bytes<2*1024*1024);
++        printf("BIND_IO works=%u writes=%u syncs=%u\n",card_writes,io.write_bytes,io.sync_calls);fflush(stdout);
++        rewind(fp);
++        while(fscanf(fp,"%u %u %u %u %79[^\t] %64s %u",&index,&n,&port,&frames,id,sha,&size)==7){
++            w.job.frame=n;w.job.portrait=port;
++            assert(gallery_catalog_date(index,w.job.date));
++            cJSON *raw=NULL;gallery_jpeg j={0};
++            assert(gallery_store_get(SD_STORAGE_MOUNT,&w.job,w.context.revision,store_allocate,&j,&raw));
++            assert(j.size==size&&j.key.frames==frames&&!strcmp(j.key.work_id,id)&&raw&&!strcmp(text(raw,"workId"),id));
++            batch_sha(j.data,j.size,w.actual);assert(!strcmp(w.actual,sha));
++            free(j.data);cJSON_Delete(raw);total+=size;count++;
++        }
++        assert(feof(fp)&&count==4064&&total==945752570);
++        fclose(fp);printf("BIND_OFFLINE_OK frames=%u bytes=%u\n",count,total);
++        return 0;
++    }
++    if(argc==3&&!strcmp(argv[1],"--inventory")){
++        // Read-only migration fixture: old .aig records plus expected target order.
++        assert(strlen(argv[2])<sizeof(test_card_root));
++        strcpy(test_card_root,argv[2]);test_card=true;
++        char path[MAX_PATH+30];snprintf(path,sizeof(path),"%s/expected.tsv",argv[2]);
++        FILE *fp=fopen(path,"r");assert(fp);
++        gallery_worker_scratch w={0};w.context.transport=LINK_WIFI;w.job.category=1;
++        w.local_catalog.works=929;
++        unsigned index,n,port,frames,size,count=0,total=0;
++        char id[80],sha[65];
++        while(fscanf(fp,"%u %u %u %u %79[^\t] %64s %u",&index,&n,&port,&frames,id,sha,&size)==7){
++            assert(index<929&&strlen(sha)==64&&n<frames&&port<2);
++            w.local_catalog.next=index;w.job.frame=n;w.job.portrait=port;
++            assert(gallery_catalog_date(index,w.job.date));
++            assert(relocate_frame(&w,id,sha,frames));
++            assert(w.stale.size==size);total+=size;count++;
++        }
++        assert(feof(fp)&&count==4064&&total==945752570);
++        fclose(fp);free(w.stale.data);free(positions[1]);
++        printf("REORDER_INVENTORY_OK frames=%u bytes=%u\n",count,total);return 0;
++    }
+     if(argc==2&&!strcmp(argv[1],"--saver-foreground-first")){foreground_before_guide_commit(true,false);return 0;}
+     if(argc==2&&!strcmp(argv[1],"--saver-commit-first")){foreground_before_guide_commit(false,false);return 0;}
+     if(argc==2&&!strcmp(argv[1],"--saver-changed-image")){foreground_before_guide_commit(true,true);return 0;}
+-    if(argc==2){annual_long_readers(argv[1]);return 0;}
++    if(argc==2&&strcmp(argv[1],"--storage-resume")&&strcmp(argv[1],"--annual-prefix")&&strcmp(argv[1],"--reorder")&&strcmp(argv[1],"--recover-page")){annual_long_readers(argv[1]);return 0;}
+     char painting_revision[65],calligraphy_revision[65];
+     memset(painting_revision,'a',64);painting_revision[64]=0;
+     memset(calligraphy_revision,'b',64);calligraphy_revision[64]=0;
+@@ -712,7 +1056,43 @@ int main(int argc,char **argv) {
+     assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==3);gallery_library_supported(true);
+     assert(gallery_library_pending());
+     char waiting[160];int paused_calls=network_calls;
+-    free_psram=GALLERY_SYNC_PSRAM_RESERVE-1;
++    result.pixels=malloc(32);assert(result.pixels);saver=true;
++    gallery_sync_with_memory();assert(result.pixels&&network_calls==paused_calls);
++    saver=false;link=LINK_NONE;gallery_sync_with_memory();
++    assert(!result.pixels&&network_calls==paused_calls);link=LINK_USB;
++    free_psram=8u*1024u*1024u;fixture_block=511u*1024u;
++    gallery_sync_library();gallery_storage_status(waiting,sizeof(waiting));
++    assert(network_calls==paused_calls&&strstr(waiting,"等待可用内存"));
++    // Ample total free memory but no 512 KiB extent. Reclaim one
++    // hidden entry without running network or touching camera buffers.
++    link=LINK_NONE;merge_hidden=true;
++    unsigned trims=memory_trim_calls;
++    gallery_sync_with_memory();
++    assert(!merge_hidden&&memory_trim_calls==trims+1&&sync_admit(0)&&network_calls==paused_calls);
++    assert(camera_gallery_buffers_idle());link=LINK_USB;
++    free_psram=GALLERY_SYNC_PSRAM_RESERVE;
++    sync_payload[1]=1048576+1024;
++    assert(gallery_sync_trim_bytes()==SYNC_BASE+1048576+1024+128u*1024u-free_psram);
++    sync_payload[1]=0;
++    puts("SYNC_FRAGMENT_OK sufficient total, hidden extent reclaimed, sized retry");
++    if(argc==2&&!strcmp(argv[1],"--storage-resume")){
++        gallery_sync_ui_context(9,5,0);
++        free_psram=4316u*1024u;only_active=true;pressing=true;snapshot_bytes=1024u*1024u;
++        gallery_sync_with_memory();
++        assert(gallery_sync_blocked()&&snapshot_bytes&&network_calls==paused_calls&&atomic_load(&pressure_ui)==9010);
++        pressing=false;gallery_sync_with_memory();
++        assert(!gallery_sync_blocked()&&!snapshot_bytes&&network_calls>paused_calls);
++        assert(atomic_load(&trim_before)==4316&&atomic_load(&trim_after)>4316);
++        puts("SYNC_STORAGE_RESUME_OK held gesture, no hidden copies, same page, first catalog");
++        return 0;
++    }
++    fixture_block=SIZE_MAX;free_psram=3u*1024u*1024u;
++    preview_bytes=1280u*720u*2u;
++    gallery_sync_library();
++    assert(!preview_bytes&&network_calls>paused_calls&&catalogs[0].works+catalogs[1].works>0);
++    puts("GALLERY_MEMORY_RESUME_OK hidden result drained; idle preview recovered; catalog loaded below 5 MiB");
++    paused_calls=network_calls;
++    free_psram=3u*1024u*1024u;
+     gallery_sync_library();gallery_storage_status(waiting,sizeof(waiting));
+     assert(network_calls==paused_calls&&strstr(waiting,"等待可用内存"));
+     gallery_jpeg expendable={.key={.category=0,.date="2026-01-01",.frames=1},.data=malloc(65536),.size=65536,.capacity=65536};
+@@ -724,15 +1104,189 @@ int main(int argc,char **argv) {
+     gallery_sync_library();
+     assert(network_calls>paused_calls&&catalogs[0].works+catalogs[1].works>0&&!jpeg_cache.bytes);
+     test_psram_usage=NULL;
+-    free_psram=16u*1024u*1024u;
++    // Reproduce the 573903-byte portrait with a fragmented heap.
++    free_psram=4864u*1024u;fixture_block=512u*1024u;
++    size_t loan_capacity=0;
++    assert(!binding_allocate(573903,&loan_capacity));
++    fixture_lend=true;
++    uint8_t *loan=binding_allocate(573903,&loan_capacity);
++    assert(loan==fixture_camera&&loan_capacity>=573903&&!camera_gallery_buffers_idle());
++    assert(!binding_allocate(573903,&loan_capacity));
++    gallery_release_buffer(loan);assert(camera_gallery_buffers_idle());
++    free_psram=SYNC_BASE-1;assert(!binding_allocate(573903,&loan_capacity));
++    fixture_lend=false;fixture_block=SIZE_MAX;
++    puts("GALLERY_PORTRAIT_LOAN_OK");
++    // 4.75 MiB covers the small fixture, not a full 1 MiB image.
++    free_psram=4864u*1024u;
++    assert(sync_admit(65536+1024)&&!sync_admit(1048576+1024));
++    image_bytes=1048576;
++    unsigned denied_ranges=range_calls;
++    gallery_sync_library();
++    assert(sync_payload[0]==1048576+1024&&!sync_payload[1]&&!sync_cursor[0]);
++    gallery_sync_library();
++    assert(sync_payload[1]==1048576+1024&&range_calls==denied_ranges);
++    int denied_calls=network_calls;
++    gallery_sync_library();assert(network_calls==denied_calls);
++    // Simulate a revision change, which must forget the old image sizes.
++    remote_revisions[0][0]='a';remote_revisions[1][0]='b';
++    assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==3);
++    assert(!sync_payload[0]&&!sync_payload[1]);
++    remote_revisions[0][0]='7';remote_revisions[1][0]='8';
++    assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==3);
++    image_bytes=65536;
++    gallery_sync_library();gallery_sync_library();
++    puts("GALLERY_SIZED_ADMISSION_OK large payloads paused before transfer; no retry storm; new revision resumed");
+     unsigned ranges_before=range_calls,full_before=full_guides,ref_before=referenced_guides;int library_decodes_before=decodes;
+     for(int i=0;i<18;i++)gallery_sync_library();
+     assert(catalogs[0].next>=1&&catalogs[1].next>=1&&catalogs[0].next<3);
++    free_psram=16u*1024u*1024u;
+     // A cold restart resumes completed works and reuses saved partial pages.
+     memset(catalogs,0,sizeof(catalogs));memset(catalog_loaded,0,sizeof(catalog_loaded));memset(sync_cursor,0,sizeof(sync_cursor));memset(catalog_check_after,0,sizeof(catalog_check_after));
+     for(int i=0;i<50;i++)gallery_sync_library();
+     assert(catalogs[0].next==3&&catalogs[1].next==2&&range_calls-ranges_before==60&&decodes==library_decodes_before);
+     assert(full_guides-full_before==5&&referenced_guides-ref_before==25);
++    if(argc==2&&!strcmp(argv[1],"--reorder")){
++        int initial=range_calls,before=manifests;
++        unsigned writes_before=card_writes;
++        gallery_store_profile_reset();
++        swapped=true;
++        memset(remote_revisions[1],'d',64);
++        assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==2);
++        sync_category=1;
++        for(int i=0;i<12&&catalogs[1].next!=1;i++)gallery_sync_library();
++        assert(catalogs[1].next==1&&range_calls==initial);
++        // Rebuild the index after the first work has replaced its destination.
++        free(positions[1]);positions[1]=NULL;
++        memset(catalogs,0,sizeof(catalogs));memset(catalog_loaded,0,sizeof(catalog_loaded));
++        memset(sync_cursor,0,sizeof(sync_cursor));memset(catalog_check_after,0,sizeof(catalog_check_after));
++        for(int i=0;i<20;i++)gallery_sync_library();
++        assert(catalogs[1].next==2&&range_calls==initial&&!positions[1]&&manifests-before==2);
++        for(int day=0;day<2;day++)for(int frame=0;frame<3;frame++)for(int port=0;port<2;port++){
++            gallery_image k={.category=1,.frame=frame,.portrait=port};
++            assert(gallery_catalog_date(day,k.date));
++            cJSON *g=NULL;gallery_jpeg j={0};
++            assert(gallery_store_get(SD_STORAGE_MOUNT,&k,remote_revisions[1],store_allocate,&j,&g));
++            assert(j.data[0]==21+(1-day)*50+frame*2+port&&g);
++            assert(!strcmp(j.key.work_id,day?"fixture-work-0":"fixture-work-1"));
++            free(j.data);cJSON_Delete(g);
++        }
++        gallery_io_profile moved_io=gallery_store_profile_get();
++        printf("REORDER_IO writes=%u bytes=%u syncs=%u\n",card_writes-writes_before,moved_io.write_bytes,moved_io.sync_calls);
++        assert(card_writes-writes_before==2&&moved_io.write_bytes<32768);
++        change_one=true;swapped=false;
++        memset(remote_revisions[1],'e',64);
++        assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==2);
++        sync_category=1;
++        for(int i=0;i<20;i++)gallery_sync_library();
++        assert(catalogs[1].next==2&&range_calls==initial+2);
++        // Evict both physical slots under the original mapping. The old
++        // revision must still open the right image without network access.
++        gallery_image src={.category=1,.frame=0,.portrait=false};
++        char bound[65];memset(bound,'d',64);bound[64]=0;
++        assert(gallery_catalog_date(0,src.date));
++        gallery_jpeg j={0};cJSON *raw=NULL;
++        assert(gallery_store_get(SD_STORAGE_MOUNT,&src,remote_revisions[1],store_allocate,&j,&raw));
++        cJSON_Delete(raw);raw=NULL;
++        for(int update=0;update<3;update++){
++            j.data[0]=110+update;
++            assert(gallery_store_put(SD_STORAGE_MOUNT,&j,remote_revisions[1],NULL));
++        }
++        free(j.data);j=(gallery_jpeg){0};
++        assert(gallery_catalog_date(1,src.date));
++        assert(gallery_store_get(SD_STORAGE_MOUNT,&src,bound,store_allocate,&j,&raw));
++        assert(j.data[0]==21&&raw);cJSON_Delete(raw);free(j.data);
++        char map[512];assert(binding_path(map,test_card_root,&src,bound));
++        FILE *bad=fopen(map,"wb");assert(bad);fputs("short",bad);fclose(bad);
++        assert(!gallery_store_get(SD_STORAGE_MOUNT,&src,bound,store_allocate,&j,&raw));
++        puts("BIND_SOURCE_OK source survived eviction; truncated mapping rejected");
++        puts("REORDER_OK swap 12 frames, two manifests, zero image ranges, cold resume, one changed portrait only");
++        return 0;
++    }
++    if(argc==2&&!strcmp(argv[1],"--recover-page")){
++        // Resume a single-page work after both stored layouts advertised
++        // three pages. Only page zero is actually present in this revision.
++        memcpy(annual_prefix,remote_revisions[1],65);
++        gallery_catalog partial={.works=2,.next=1};
++        memset(remote_revisions[1],'d',64);memcpy(partial.revision,remote_revisions[1],65);
++        assert(gallery_catalog_save(SD_STORAGE_MOUNT,1,&partial));
++        for(int port=0;port<2;port++){
++            gallery_image k={.category=1,.frame=0,.portrait=port};
++            assert(gallery_catalog_date(1,k.date));
++            cJSON *g=NULL;gallery_jpeg j={0};
++            assert(gallery_store_get(SD_STORAGE_MOUNT,&k,annual_prefix,store_allocate,&j,&g));
++            assert(j.key.frames==3&&gallery_store_put(SD_STORAGE_MOUNT,&j,partial.revision,NULL));
++            free(j.data);cJSON_Delete(g);
++        }
++        one_page=true;
++        int ranges=range_calls,before=manifests;
++        assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==2);
++        sync_category=1;
++        for(int i=0;i<12&&!invalid_pages;i++)gallery_sync_library();
++        assert(invalid_pages==1&&catalogs[1].next==1&&sync_cursor[1]==0);
++        ticks+=5500;
++        char status[160];
++        atomic_store(&library_saving,true);gallery_storage_status(status,sizeof(status));
++        assert(strstr(status,"等待继续保存"));atomic_store(&library_saving,false);
++        for(int i=0;i<12;i++)gallery_sync_library();
++        assert(catalogs[1].next==2&&invalid_pages==1&&range_calls==ranges&&manifests-before==2);
++        assert(!recheck_pages&&!atomic_load(&retry_wait));
++        for(int port=0;port<2;port++){
++            gallery_image k={.category=1,.frame=0,.portrait=port};
++            assert(gallery_catalog_date(1,k.date));
++            cJSON *g=NULL;gallery_jpeg j={0};
++            assert(gallery_store_get(SD_STORAGE_MOUNT,&k,partial.revision,store_allocate,&j,&g));
++            assert(j.key.frames==1&&g);free(j.data);cJSON_Delete(g);
++        }
++        puts("PAGE_RECOVERY_OK one rejected frame; stable retry; resumed at same work; both layouts corrected; zero image requests");
++        return 0;
++    }
++    if(argc==2&&!strcmp(argv[1],"--annual-prefix")){
++        // Use the first work of a previously verified collection as annual.
++        gallery_catalog annual={.works=1,.next=1};memcpy(annual.revision,remote_revisions[1],65);
++        assert(gallery_catalog_save(SD_STORAGE_MOUNT,1,&annual));
++        memcpy(annual_prefix,annual.revision,65);
++        memset(remote_revisions[1],'d',64);
++        assert(!gallery_link_annual(SD_STORAGE_MOUNT,1,remote_revisions[1],annual_prefix,2));
++        assert(!gallery_link_annual(SD_STORAGE_MOUNT,1,remote_revisions[1],remote_revisions[1],1));
++        assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==2);
++        int before=manifests;
++        sync_category=1;gallery_sync_library();
++        assert(catalogs[1].next==1&&catalogs[1].works==2&&manifests==before);
++        assert(gallery_catalog_completed(SD_STORAGE_MOUNT,1,annual_prefix,1));
++        assert(!gallery_catalog_completed(SD_STORAGE_MOUNT,1,remote_revisions[1],2));
++        char status[160];gallery_sync_library();
++        gallery_storage_status(status,sizeof(status));assert(strstr(status,"正在保存"));
++        ticks+=1250;gallery_storage_status(status,sizeof(status));assert(strstr(status,"正在保存"));
++        ticks+=3100;gallery_storage_status(status,sizeof(status));assert(strstr(status,"等待继续保存"));
++        for(int i=0;i<10;i++)gallery_sync_library();
++        assert(catalogs[1].next==2&&manifests-before==1);
++        gallery_storage_status(status,sizeof(status));assert(strstr(status,"保存完成"));
++        for(int day=1;day<=2;day++)for(int frame=0;frame<3;frame++)for(int port=0;port<2;port++){
++            gallery_image k={.category=1,.frame=frame,.portrait=port};
++            assert(gallery_catalog_date(day-1,k.date));
++            cJSON *g=NULL;gallery_jpeg j={0};
++            assert(gallery_store_get(SD_STORAGE_MOUNT,&k,remote_revisions[1],store_allocate,&j,&g));
++            assert(j.data[0]==21+(day-1)*50+frame*2+port&&g);free(j.data);cJSON_Delete(g);
++        }
++        // One changed page must fall back to a manifest without re-fetching
++        // any other page. The full cursor must survive switching back.
++        memcpy(remote_revisions[1],annual_prefix,65);
++        assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==2);
++        sync_category=1;gallery_sync_library();assert(catalogs[1].next==1);
++        memset(remote_revisions[1],'d',64);
++        assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==2);
++        sync_category=1;gallery_sync_library();assert(catalogs[1].next==2&&manifests-before==1);
++        memset(remote_revisions[1],'e',64);
++        assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==2);
++        sync_category=1;gallery_sync_library();assert(catalogs[1].next==1);
++        gallery_sync_library();assert(library_frame_hashes[1]);
++        library_frame_hashes[1][64]=library_frame_hashes[1][64]=='0'?'1':'0';
++        int ranges=range_calls;
++        for(int i=0;i<10;i++)gallery_sync_library();
++        assert(catalogs[1].next==2&&manifests-before==3&&range_calls==ranges);
++        puts("ANNUAL_PREFIX_OK 11/12 manifests skipped; both orientations offline; short gap stable, long stall visible; full resume, isolated digest mismatch");
++        return 0;
++    }
+     // Switching to a second scope midway and back preserves both cursors.
+     remote_revisions[0][0]='b';assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==1);
+     for(int i=0;i<20&&catalogs[0].next<1;i++)gallery_sync_library();
+@@ -812,7 +1366,10 @@ int main(int argc,char **argv) {
+     link=LINK_WIFI;remote_revisions[0][0]='9';fixture_overview="updated complete reading text";
+     assert(gallery_pack_sync(remote_revisions[0],remote_revisions[1])==1);ranges_before=range_calls;
+     full_before=full_guides;ref_before=referenced_guides;gallery_store_profile_reset();
++    unsigned walks_before=heap_walks;
+     for(int i=0;i<50;i++)gallery_sync_library();
++    printf("INCREMENTAL_HEAP_WALKS %u\n",heap_walks-walks_before);
++    assert(heap_walks==walks_before);
+     assert(catalogs[0].next==3&&catalogs[1].next==2&&range_calls==ranges_before);
+     gallery_io_profile delta=gallery_store_profile_get();
+     assert(full_guides-full_before==3&&referenced_guides-ref_before==15&&delta.write_bytes<32768);
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+index f02ca105c224e52482e8ac6db1e726527048c310..949560a61aaf625fbd9fa19d39e38e9467b80ce5 100644
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2171,6 +2171,7 @@ static void check_saver_wake_inputs(void) {
+ #endif
+ 
+ #include "ui_locale_probe.h"
++#include "gallery_plan_status.h"
+ #include "ui_field_probe.h"
+ #include "google_quota_test.h"
+ #include "resident_check_test.h"
+@@ -2355,8 +2356,13 @@ int main(void) {
+ #ifdef TAB5_SPEED_CACHE_TEST
+             assert(stage_returned==released&&!stage_allocated);
+ #endif
+-            preview_gallery_speed=false;lv_tick_inc(1000);cache_tick(NULL);
+-            assert(4850*1024-tab5_cache_test_free()==released);
++            preview_gallery_speed=false;preview_gallery_library_pending=true;
++            for(int k=0;k<16;k++){lv_tick_inc(30);cache_tick(NULL);}
++            assert(tab5_cache_test_free()==4850*1024&&tab5_draw_cache_has_image(pages[0]));
++            // During sync a complete staging allocation must leave 5 MiB.
++            tab5_cache_test_heap_capacity+=5u*1024u*1024u+released-4850u*1024u;
++            lv_tick_inc(1000);cache_tick(NULL);
++            assert(tab5_cache_test_free()==5u*1024u*1024u);
+ #ifdef TAB5_SPEED_CACHE_TEST
+             assert(stage_allocated==released);
+ #endif
+@@ -2364,6 +2370,13 @@ int main(void) {
+             for(int k=0;k<20;k++)cache_tick(NULL);
+             assert(tab5_draw_cache_is_ready(pages[0]));
+         }
++        // Once sync finishes the original 3 MiB reserve applies again.
++        preview_gallery_library_pending=false;
++        lv_obj_invalidate(pages[0]);
++        unsigned idle_released=tab5_draw_cache_reclaim_staging();assert(idle_released);
++        tab5_cache_test_heap_capacity=4850*1024+tab5_cache_bytes+tab5_native_cache_bytes;
++        tab5_draw_cache_step(pages[0]);
++        assert(4850*1024-tab5_cache_test_free()==idle_released);
+         return 0;
+     }
+ #endif
+@@ -2446,9 +2459,19 @@ int main(void) {
+         preview_gallery_low_memory=false;tf_storage_refresh();
+         assert(strstr(lv_label_get_text(tf_storage_value),"正在保存"));
+         capture("settings-tf-library");
++        preview_gallery_full_progress=true;tf_storage_refresh();
++        capture("settings-tf-full-progress");
++        preview_gallery_full_progress=false;
+         preview_gallery_guide_delta=true;tf_storage_refresh();
+         assert(strstr(lv_label_get_text(tf_storage_value),"书法详情更新 420/585"));
+         capture("settings-tf-guide-delta");
++        for(int en=0;en<2;en++)for(unsigned phase=PLAN_INDEX;phase<=PLAN_APPLY;phase++){
++            char value[160],name[64];
++            gallery_plan_text(value,sizeof(value),en,phase,1,1764,1765);
++            ui_text(tf_storage_value,value);
++            snprintf(name,sizeof(name),"settings-plan-%d-%u",en,phase);
++            capture(name);
++        }
+         return 0;
+     }
+ #endif
+diff --git a/tests/ui-preview/speed_host.py b/tests/ui-preview/speed_host.py
+index 8cce4fb41c07bbb8ddc61669ab65ff8f8043e15d..e21d30580fb1e3efd54601e923a058b3593e48e0 100644
+--- a/tests/ui-preview/speed_host.py
++++ b/tests/ui-preview/speed_host.py
+@@ -14,13 +14,13 @@ s=s.replace('#include <windows.h>','').replace('#include <bcrypt.h>','')
+ s=s[:s.index('static int mbedtls_sha256(')]+s[s.index('#include "gallery_text_allocator'):]
+ s=s.replace('#include "ota_zlib_host.h"','').replace('static int link=', 'static int link=')
+ s=s.replace('static size_t free_psram=', 'static _Atomic size_t free_psram=')
+-s=s.replace('static size_t heap_caps_get_largest_free_block(int caps){return heap_caps_get_free_size(caps);}', 'static size_t heap_caps_get_largest_free_block(int caps){size_t f=heap_caps_get_free_size(caps);return f<largest?f:largest;}')
++s=s.replace('return available<fixture_block?available:fixture_block;', 'return available<largest?available:largest;')
+ s=s.replace('if(!strcmp(name,"tab5_card_save")){','if(!strcmp(name,"tab5_card_save")){if(fail_writer)return 0;')
+ s=s.replace('*capacity=n;return calloc(1,n);','*capacity=n;if(fail_jpeg)return NULL;fixture_usage+=n;return calloc(1,n);')
+ s=s.replace('return malloc(size);}', 'if(size==32768){probe_allocs++;if(fail_probe)return NULL;}return malloc(size);}')
+ s=s.replace('if(progress&&!progress(context,at))','if(drop&&at>=245760)free_psram=3000000;if(fail_commit&&at==capacity)free_psram=4400000;if(progress&&!progress(context,at))')
+ s=s.replace('static void tab5_draw_cache_trim_hidden(unsigned bytes){memory_trim_calls++;free_psram+=bytes;}','static void tab5_draw_cache_trim_hidden(unsigned bytes){(void)bytes;memory_trim_calls++;}')
+-s=s.replace('static void screen_preview_cache_reclaim(bool all){(void)all;}','static void screen_preview_cache_reclaim(bool all){(void)all;if(reclaim)free_psram=4985496;}')
++s=s.replace('static void screen_preview_cache_reclaim(bool all){assert(all);free_psram+=preview_bytes;preview_bytes=0;}','static void screen_preview_cache_reclaim(bool all){(void)all;if(reclaim)free_psram=4985496;}')
+ s=s.replace('"/sdcard','"sdcard')
+ s=s.replace('#define GALLERY_STORE_TEST','''#define GALLERY_STORE_TEST
+ #undef SD_STORAGE_MOUNT

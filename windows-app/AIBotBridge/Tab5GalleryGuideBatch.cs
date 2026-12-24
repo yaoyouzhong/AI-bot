@@ -34,13 +34,15 @@ internal sealed partial class Tab5Gallery
         }
         string directory = CategoryDirectory(category);
         if (from.Length != 64 || from == revision || SyncCatalog(category, directory) is not { } catalog) return Invalid();
-        if (Text("op") == "guideSummary")
+        bool inventory = Text("op") is "workSummary" or "workPlan";
+        string key = inventory ? category + "/works" : category;
+        if (Text("op") is "guideSummary" or "workSummary")
         {
             string sha = Text("sha256");
-            int offset = Number("offset"), total = catalog.Works.Length * 32;
+            int offset = Number("offset"), total = catalog.Works.Length * (inventory ? 64 : 32);
             if (!bulk || Text("imageRevision") != catalog.Images || sha.Length != 64 ||
                 upload.IsEmpty || offset < 0 || offset > total - upload.Length) return Invalid();
-            if (!_guideSummaries.TryGetValue(category, out var summary) ||
+            if (!_guideSummaries.TryGetValue(key, out var summary) ||
                 (summary.Revision, summary.From, summary.Sha) != (revision, from, sha))
             {
                 if (offset != 0) return Invalid();
@@ -57,7 +59,7 @@ internal sealed partial class Tab5Gallery
                 upload.Span.CopyTo(summary.Bytes.AsSpan(offset));
                 summary = summary with { Received = offset + upload.Length };
             }
-            _guideSummaries[category] = summary;
+            _guideSummaries[key] = summary;
             return (200, new { offset, count = upload.Length });
         }
         try
@@ -66,17 +68,24 @@ internal sealed partial class Tab5Gallery
             string? backup = null;
             if (Text("summarySha").Length != 0)
             {
-                if (!_guideSummaries.TryGetValue(category, out var summary) || summary.Revision != revision || summary.From != from ||
-                    summary.Received != catalog.Works.Length * 32 || summary.Sha != Text("summarySha") ||
+                if (!_guideSummaries.TryGetValue(key, out var summary) || summary.Revision != revision || summary.From != from ||
+                    summary.Received != catalog.Works.Length * (inventory ? 64 : 32) || summary.Sha != Text("summarySha") ||
                     !Convert.ToHexString(SHA256.HashData(summary.Bytes)).Equals(summary.Sha, StringComparison.OrdinalIgnoreCase)) return Invalid();
                 saved = summary.Bytes;
             }
             else if (!DeltaSources(category, catalog.Images).TryGetValue(from, out backup)) return Invalid();
+            if (inventory)
+            {
+                if (saved is null || Text("summarySha") != from || Text("imageRevision") != catalog.Images ||
+                    !GalleryPreferences.Full || _packs is null || GalleryPack.Installed(category, _packs) is not { Collection: "full" } pack ||
+                    GalleryPack.Digest(pack, true) != revision) return Invalid();
+                return WorkPlan(category, directory, revision, from, catalog.Works, pack, saved, Number("start"));
+            }
             var batch = BuildGuideBatch(directory, catalog.Images, catalog.Works, from, backup, saved);
             _guideBatches[category] = batch;
             return (200, new { revision, from, works = catalog.Works.Length, batch.Changed, batch.Sha, bytes = batch.Bytes.Length, batch.Decoded });
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or FormatException)
         {
             return Invalid();
         }

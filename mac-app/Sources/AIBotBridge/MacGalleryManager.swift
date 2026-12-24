@@ -4,11 +4,42 @@ import UniformTypeIdentifiers
 
 final class MacGalleryProgress: @unchecked Sendable {
     private let lock = NSLock()
-    private var stopped = false
-    let update: (Double)->Void
-    init(update:@escaping (Double)->Void = { _ in }) { self.update = update }
-    func cancel() { lock.lock(); stopped = true; lock.unlock() }
-    func check() throws { lock.lock(); let cancelled = stopped; lock.unlock(); if cancelled { throw CancellationError() } }
+    private var stopped = false, committed = false
+    private var last = -1
+    private let parent: MacGalleryProgress?
+    private let update: (String,Int,Bool)->Void
+    init(parent: MacGalleryProgress? = nil, update:@escaping (String,Int,Bool)->Void = { _,_,_ in }) {
+        self.parent = parent
+        self.update = update
+    }
+    @discardableResult func cancel() -> Bool {
+        lock.withLock {
+            guard !committed else { return false }
+            stopped = true
+            return true
+        }
+    }
+    func check() throws {
+        try parent?.check()
+        if lock.withLock({ stopped }) { throw CancellationError() }
+    }
+    func commit(_ action: () throws -> Void) throws {
+        try parent?.check()
+        try lock.withLock {
+            guard !stopped else { throw CancellationError() }
+            try action()
+            committed = true
+        }
+    }
+    func report(_ stage: String, _ value: Int) {
+        let event: (Int,Bool)? = lock.withLock {
+            let next = min(1000,max(last,value))
+            guard !stopped, next > last else { return nil }
+            last = next
+            return (next,committed)
+        }
+        if let event { update(stage,event.0,event.1) }
+    }
 }
 
 struct MacGalleryRelease {
@@ -104,9 +135,10 @@ final class MacGalleryDownloader {
 final class MacGalleryManager: NSWindowController, NSWindowDelegate {
     private let gallery:MacTab5Gallery, browse:()->Void, downloader = MacGalleryDownloader()
     private let catalogChanged: ([String: MacGalleryRelease]) -> Void
-    private let status = MacBridgeSettingsStyle.note("")
+    let status = MacBridgeSettingsStyle.note("")
     private var current: [NSTextField] = [], latest: [NSTextField] = [], buttons: [NSButton] = [], controls: [NSButton] = []
-    private let progress = NSProgressIndicator(), cancel = NSButton()
+    let progress = NSProgressIndicator(), cancel = NSButton()
+    private let meter = NSStackView()
     private let collection = MacSettingsControls.popup(keys:["gallery.annual","gallery.full"]), quality = MacSettingsControls.popup(keys:["gallery.standard_edition","gallery.hd_edition"])
     private var operation:Task<Void,Never>?, installation:MacGalleryProgress?, releases:[String:MacGalleryRelease] = [:], checked = false
     private(set) var busy = false
@@ -123,11 +155,13 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
             page.add(MacBridgeSettingsStyle.row([online,NSView(),button]))
         }
         page.section(UiText.text("gallery.quality_notes")); page.add(MacBridgeSettingsStyle.label(UiText.text("gallery.quality_detail"))); page.add(MacBridgeSettingsStyle.note(UiText.text("gallery.same_device_images")))
-        progress.isIndeterminate = false; progress.minValue = 0; progress.maxValue = 100; progress.isHidden = true; page.add(progress)
-        UiText.set(cancel,UiText.text("gallery.cancel")); cancel.target = self; cancel.action = #selector(cancelGalleryOperation); cancel.isHidden = true; page.add(cancel)
+        progress.isIndeterminate = false; progress.minValue = 0; progress.maxValue = 1000; meter.isHidden = true
+        meter.spacing = 12; meter.addArrangedSubview(progress); meter.addArrangedSubview(cancel)
+        progress.setContentHuggingPriority(.defaultLow, for:.horizontal)
+        UiText.set(cancel,UiText.text("gallery.cancel")); cancel.target = self; cancel.action = #selector(cancelGalleryOperation)
         controls = [MacSettingsButton(UiText.text("gallery.browser"),browse),MacSettingsButton(UiText.text("gallery.import")) { [weak self] in self?.importPack() },MacSettingsButton(UiText.text("updates.check")) { [weak self] in self?.check() }]
         page.add(MacBridgeSettingsStyle.row([MacSettingsButton(UiText.text("gallery.directory")) { [weak self] in guard let self else { return }; do { try FileManager.default.createDirectory(at:self.gallery.directory,withIntermediateDirectories:true); NSWorkspace.shared.open(self.gallery.directory) } catch { UiText.raw(self.status,error.localizedDescription) } },MacSettingsButton(UiText.text("gallery.instructions")) { NSWorkspace.shared.open(URL(string:"https://github.com/yaoyouzhong/AI-bot/blob/main/DOWNLOADS.md")!) }]))
-        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:controls); refresh()
+        window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:controls,accessory:meter); refresh()
     }
     required init?(coder:NSCoder) { fatalError() }
     deinit { operation?.cancel(); installation?.cancel() }
@@ -147,7 +181,7 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
         refresh()
     }
     private func installed(_ category:String) -> MacTab5GalleryManifest? { try? gallery.installed(category) }
-    private func refresh() {
+    func refresh() {
         for (i,category) in categories.enumerated() {
             let pack = installed(category), hd = gallery.useHighQuality && FileManager.default.fileExists(atPath:gallery.directory.appendingPathComponent(category+"/desktop/desktop-index.relative.json").path)
             if let pack {
@@ -165,11 +199,11 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
             let newer = release.map { r in pack.flatMap { MacGalleryRelease.number($0.version) }.map { $0.lexicographicallyPrecedes(MacGalleryRelease.number(r.version)!) } ?? true } ?? false
             buttons[i].isEnabled = !busy && !gallery.fullCollection && pack?.collection != "full" && !hd && newer; UiText.set(buttons[i],UiText.text(gallery.fullCollection || pack?.collection == "full" ? "gallery.local_install" : hd ? "gallery.hd_ready" : pack == nil ? "gallery.download":newer ? "gallery.upgrade":"gallery.installed"))
         }
-        controls.forEach { $0.isEnabled = !busy }; controls.last?.isEnabled = !busy && !gallery.fullCollection; collection.isEnabled = !busy; quality.isEnabled = !busy; cancel.isHidden = !busy; progress.isHidden = !busy; window?.contentView?.layoutSubtreeIfNeeded()
+        controls.forEach { $0.isEnabled = !busy }; controls.last?.isEnabled = !busy && !gallery.fullCollection; collection.isEnabled = !busy; quality.isEnabled = !busy; meter.isHidden = !busy; window?.contentView?.layoutSubtreeIfNeeded()
     }
-    @objc private func cancelGalleryOperation() { operation?.cancel(); installation?.cancel(); UiText.set(status,UiText.text("gallery.cancelling")) }
-    private func run(_ message:UiText.Value,_ body:@escaping () async throws -> UiText.Value) {
-        guard !busy else { return }; busy = true; progress.doubleValue = 0; UiText.set(status,message); refresh()
+    @objc private func cancelGalleryOperation() { guard installation?.cancel() != false else { return }; cancel.isEnabled = false; operation?.cancel(); UiText.set(status,UiText.text("gallery.cancelling")) }
+    func run(_ message:UiText.Value,_ body:@escaping () async throws -> UiText.Value) {
+        guard !busy else { return }; busy = true; cancel.isEnabled = true; progress.doubleValue = 0; UiText.set(status,message); refresh()
         operation = Task { [weak self] in guard let self else { return }; do { let text = try await body(); await MainActor.run { UiText.set(self.status,text) } }
             catch { await MainActor.run { UiText.set(self.status,error is CancellationError ? UiText.text("gallery.operation_cancelled"):UiText.text("gallery.operation_failed",error.localizedDescription)) } }
             await MainActor.run { self.busy = false; self.operation = nil; self.installation = nil; self.refresh() }
@@ -185,8 +219,22 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
         guard complete else { throw MacTab5LocalError.invalid("发布目录超过查询范围。") }
         await MainActor.run { self.releases = found; self.checked = true; self.catalogChanged(found) }; return UiText.text("gallery.checked")
     } }
-    private func install(_ url:URL, expected:MacGalleryRelease? = nil) async throws -> UiText.Value {
-        let state = MacGalleryProgress { [weak self] value in DispatchQueue.main.async { self?.progress.doubleValue = 70+value*30 } }; await MainActor.run { self.installation = state; UiText.set(self.status,UiText.text("gallery.installing")) }
+    func showProgress(_ stage: String, _ value: Int, committed: Bool) {
+        guard operation?.isCancelled != true, Double(value) >= progress.doubleValue else { return }
+        meter.isHidden = false
+        progress.doubleValue = Double(value)
+        cancel.isEnabled = !committed
+        UiText.set(status,UiText.text("gallery.stage." + stage,value/10))
+    }
+    func install(_ url:URL, expected:MacGalleryRelease? = nil) async throws -> UiText.Value {
+        let state = MacGalleryProgress { [weak self] stage, value, committed in
+            let total = expected == nil ? value : 600 + value*400/1000
+            DispatchQueue.main.async {
+                guard let self, self.installation != nil, self.operation?.isCancelled != true else { return }
+                self.showProgress(stage,total,committed:committed)
+            }
+        }
+        await MainActor.run { self.installation = state; UiText.set(self.status,UiText.text("gallery.installing")) }
         let result = try await withTaskCancellationHandler(operation:{ try await Task.detached { [gallery] in
             if let expected { let archive = try MacTab5Archive(url); let bytes = try archive.read("PACK.json",maximum:2*1024*1024); let pack = try JSONDecoder().decode(MacTab5GalleryManifest.self,from:bytes); guard pack.category == expected.category, pack.version == expected.version else { throw MacTab5Error.invalidPacket } }
             return try gallery.install(url,progress:state)
@@ -195,7 +243,8 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
     }
     private func importPack() { guard !busy else { return }; let panel = NSOpenPanel(); panel.allowedContentTypes = [.zip]; panel.allowsMultipleSelection = false; panel.title = UiText.get("gallery.select_package"); guard panel.runModal() == .OK, let url = panel.url else { return }; run(UiText.text("gallery.check_package")) { [self] in try await install(url) } }
     private func download(_ index:Int) { guard let release = releases[categories[index]] else { return }; run(UiText.text("gallery.download_resumable")) { [self] in
-        let file = try await downloader.download(release,root:gallery.directory) { [weak self] value in DispatchQueue.main.async { self?.progress.doubleValue = value*70 } }
+        await MainActor.run { self.showProgress("download",0,committed:false) }
+        let file = try await downloader.download(release,root:gallery.directory) { [weak self] value in DispatchQueue.main.async { self?.showProgress("download",Int(value*600),committed:false) } }
         try Task.checkCancellation(); let result = try await install(file,expected:release); try? FileManager.default.removeItem(at:file); return result
     } }
 }
