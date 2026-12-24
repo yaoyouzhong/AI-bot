@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "file": "AI-bot-bridge-v0.6.54-windows-x64-setup.exe",
-      "size": 33407359,
-      "sha256": "4423b501e5c5be0e6c7341513ead20f433d5957cb2bb5945b4acefa751101bc6",
-      "version": "0.6.54",
-      "tag": "v1.0.63"
+      "version": "0.6.55",
+      "tag": "v1.0.64",
+      "file": "AI-bot-bridge-v0.6.55-windows-x64-setup.exe",
+      "size": 33430872,
+      "sha256": "2f40905c5144e05b47936fc79755db30c6e736c7a7b9a25afd7c9b0154ba8ac8"
     },
     "macos": {
-      "file": "AI-bot-bridge-v0.6.54-macos-arm64.zip",
-      "size": 20922226,
-      "sha256": "22873b326c4f57cfeb0b7818c89d61052810bbe3696d938bd1a5ba56774bb092",
-      "version": "0.6.54",
-      "tag": "v1.0.63"
+      "version": "0.6.55",
+      "tag": "v1.0.64",
+      "file": "AI-bot-bridge-v0.6.55-macos-arm64.zip",
+      "size": 20969116,
+      "sha256": "ce795d0ffcd3c88c5bd6a2b4f3313f32dfe5634e972ad896f0e67900d1f265ad"
     },
     "esp8266": {
       "version": "0.5.12",
@@ -23,18 +23,18 @@
       "sha256": "dfb1a24deb15d13d3ce66ebe0a637c8a95c6ca6de07f3a90348e0eb751e565e4"
     },
     "tab5-first": {
-      "version": "0.2.334-ui",
-      "tag": "v1.0.62",
-      "file": "AI-bot-tab5-0.2.334-ui-first-install.zip",
-      "size": 5729869,
-      "sha256": "31d9cf831bf4dc18e1d6617a0a43c458996b3454de387c1bd4d58b2c9431306e"
+      "version": "0.2.335-ui",
+      "tag": "v1.0.64",
+      "file": "AI-bot-tab5-0.2.335-ui-first-install.zip",
+      "size": 5674850,
+      "sha256": "f951a6cc1dad8b37053fc7ef237a62aca94ec7762a84c5dda7ce204d0061e94f"
     },
     "tab5-upgrade": {
-      "version": "0.2.334-ui",
-      "tag": "v1.0.62",
-      "file": "AI-bot-tab5-0.2.334-ui-upgrade.zip",
-      "size": 5701570,
-      "sha256": "d8a00217fddea303d1787347e184cc00dc471487137d7b235c1c0805eb765b87"
+      "version": "0.2.335-ui",
+      "tag": "v1.0.64",
+      "file": "AI-bot-tab5-0.2.335-ui-upgrade.zip",
+      "size": 5646524,
+      "sha256": "e1164ebd62ee0e89088d94b37ba086d5facba76bce360792b5954330201c0fbb"
     },
     "calligraphy": {
       "version": "2026.12.07.2",
@@ -44,12 +44,12 @@
       "sha256": "15af90e5fc66e6693ca2a7d7e8ea65ed211431fc02370bb977fa3c5f9c8792bf"
     },
     "painting": {
-      "file": "AI-bot-gallery-painting-standard-2026.12.22.1.zip",
-      "checksumFile": "AI-bot-gallery-painting-standard-2026.12.22.1.zip.sha256",
-      "size": 200600138,
-      "sha256": "3f864d8e63eeecd75455bce103beb7d4f5d9c30c84c834f543b5cce640f68687",
-      "version": "2026.12.22.1",
-      "tag": "v1.0.63"
+      "version": "2026.12.23.16",
+      "tag": "v1.0.64",
+      "file": "AI-bot-gallery-painting-standard-2026.12.23.16.zip",
+      "size": 200610328,
+      "sha256": "1f9c3a4b7d543d12e7a669ac3386043653e492e8e370c3f996dfec8dd8c5ba19",
+      "checksumFile": "AI-bot-gallery-painting-standard-2026.12.23.16.zip.sha256"
     }
   }
 }

@@ -1,6 +1,6 @@
 # 精品高清图库 / Curated HD collections
 
-名画与书法各 366 件。名画包版本 **2026.12.22.1**，书法内容版次 **2026.3**、包版本 **2026.12.07.2**。[版次说明](GALLERY-VERSIONS.md)。每个完整 HD ZIP 含桌面高清素材、同版 TAB5 标准展示图、导读、已核实原文或明确标注的参考文本，以及来源和许可；无需先安装标准版。TAB5 使用标准展示图，不接收桌面高清原作。
+名画与书法各 366 件。名画包版本 **2026.12.23.16**，书法内容版次 **2026.3**、包版本 **2026.12.07.2**。[版次说明](GALLERY-VERSIONS.md)。每个完整 HD ZIP 含桌面高清素材、同版 TAB5 标准展示图、导读、已核实原文或明确标注的参考文本，以及来源和许可；无需先安装标准版。TAB5 使用标准展示图，不接收桌面高清原作。
 
 <a id="download"></a>
 
@@ -19,14 +19,14 @@
 
 ### 精品高清名画
 
-[名画校验 / Painting SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/AI-bot-gallery-painting-standard-2026.12.22.1.zip.sha256) · [名画分卷清单 / Painting parts manifest](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/HD-Gallery-parts.json)
+[名画校验 / Painting SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-gallery-painting-standard-2026.12.23.16.zip.sha256) · [名画分卷清单 / Painting parts manifest](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/HD-Gallery-parts.json)
 
-完整 ZIP：`AI-bot-gallery-painting-hd-2026.12.22.1.zip`，**3,141,482,504 字节**。
+完整 ZIP：`AI-bot-gallery-painting-hd-2026.12.23.16.zip`，**3,141,500,376 字节**。
 
-SHA-256：`ea507c82d897b543b06f4b109c58308255476708a9c804cc1f0631c92d95b5ca`。
+SHA-256：`100d70ac9dd751e1f51e343ad731ecb6359b17a54fa66ac2bfb29298b6d693d5`。
 
-- [名画第 1 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/AI-bot-gallery-painting-hd-2026.12.22.1.zip.part001)（1,887,436,800 字节） · SHA-256：`5835bdd0b325c57e5fcb7096f8ab7f805c86d0eec9f44f27d0660b19c909f927`
-- [名画第 2 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.63/AI-bot-gallery-painting-hd-2026.12.22.1.zip.part002)（1,254,045,704 字节） · SHA-256：`c28c82c76127bddc011137048eb12399d8f5e1a514635bbb7d9e87aa8017ea70`
+- [名画第 1 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-gallery-painting-hd-2026.12.23.16.zip.part001)（1,887,436,800 字节） · SHA-256：`3ff3a3c669d925014e3c5dbb48f973c308eb9eecce66ca7190f94e5bbd2bae97`
+- [名画第 2 段](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-gallery-painting-hd-2026.12.23.16.zip.part002)（1,254,063,576 字节） · SHA-256：`2c49ce8a3b248a2f7205c571d13470da033b3243c34b9f4e73aa1b5c81906104`
 
 <a id="calligraphy"></a>
 
@@ -50,8 +50,8 @@ SHA-256：`f2130aac17d903c4bf34714685b3351c0df4095201adf39f2121218be72ad89c`。
 ```powershell
 cmd /c copy /b "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part001"+"AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part002" "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip"
 Get-FileHash "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip" -Algorithm SHA256
-cmd /c copy /b "AI-bot-gallery-painting-hd-2026.12.22.1.zip.part001"+"AI-bot-gallery-painting-hd-2026.12.22.1.zip.part002" "AI-bot-gallery-painting-hd-2026.12.22.1.zip"
-Get-FileHash "AI-bot-gallery-painting-hd-2026.12.22.1.zip" -Algorithm SHA256
+cmd /c copy /b "AI-bot-gallery-painting-hd-2026.12.23.16.zip.part001"+"AI-bot-gallery-painting-hd-2026.12.23.16.zip.part002" "AI-bot-gallery-painting-hd-2026.12.23.16.zip"
+Get-FileHash "AI-bot-gallery-painting-hd-2026.12.23.16.zip" -Algorithm SHA256
 ```
 
 ### macOS
@@ -59,8 +59,8 @@ Get-FileHash "AI-bot-gallery-painting-hd-2026.12.22.1.zip" -Algorithm SHA256
 ```bash
 cat "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part001" "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip.part002" > "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip"
 shasum -a 256 "AI-bot-gallery-calligraphy-hd-2026.12.07.2.zip"
-cat "AI-bot-gallery-painting-hd-2026.12.22.1.zip.part001" "AI-bot-gallery-painting-hd-2026.12.22.1.zip.part002" > "AI-bot-gallery-painting-hd-2026.12.22.1.zip"
-shasum -a 256 "AI-bot-gallery-painting-hd-2026.12.22.1.zip"
+cat "AI-bot-gallery-painting-hd-2026.12.23.16.zip.part001" "AI-bot-gallery-painting-hd-2026.12.23.16.zip.part002" > "AI-bot-gallery-painting-hd-2026.12.23.16.zip"
+shasum -a 256 "AI-bot-gallery-painting-hd-2026.12.23.16.zip"
 ```
 
 <details>
@@ -78,7 +78,7 @@ shasum -a 256 "AI-bot-gallery-painting-hd-2026.12.22.1.zip"
 
 ## English
 
-Each HD package contains 366 works, desktop originals, matching TAB5 previews, guides, reviewed readings and source/license records. The painting package is version 2026.12.22.1 (2.93 GiB). The calligraphy package is version 2026.12.07.2 (2.23 GiB), content edition 2026.3. Each category has two parts. Download both matching parts above, verify them against the checksum file for the selected collection, merge them in order to a new ZIP, then compare its SHA-256 with the complete archive digest above. Do not mix older parts or overwrite a different existing ZIP. Reserve at least 6 GiB for download and merging, plus import space.
+Each HD package contains 366 works, desktop originals, matching TAB5 previews, guides, reviewed readings and source/license records. The painting package is version 2026.12.23.16 (2.93 GiB). The calligraphy package is version 2026.12.07.2 (2.23 GiB), content edition 2026.3. Each category has two parts. Download both matching parts above, verify them against the checksum file for the selected collection, merge them in order to a new ZIP, then compare its SHA-256 with the complete archive digest above. Do not mix older parts or overwrite a different existing ZIP. Reserve at least 6 GiB for download and merging, plus import space.
 
 Use the Windows or macOS commands above for your chosen category. In the [Windows or Mac bridge](../DOWNLOADS.en.md), open **Device Center → Bridge settings → Software and firmware** and choose **Screensaver galleries → Manage galleries… → Install gallery package…**. Import the complete ZIP. Individual parts cannot be imported. Standard packages are also available if desktop originals are unnecessary. Older downloads remain available; the historical downloader retains its embedded older manifest and does not imply support for these new resources.
 
