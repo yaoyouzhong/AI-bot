@@ -2,13 +2,13 @@
   "schemaVersion": 2,
   "collections": {
     "painting": {
-      "version": "2026.12.22.1",
-      "tag": "v1.0.63",
+      "version": "2026.12.23.16",
+      "tag": "v1.0.64",
       "manifestFile": "HD-Gallery-parts.json",
-      "file": "AI-bot-gallery-painting-hd-2026.12.22.1.zip",
-      "size": 3141482504,
+      "file": "AI-bot-gallery-painting-hd-2026.12.23.16.zip",
+      "size": 3141500376,
       "parts": 2,
-      "sha256": "ea507c82d897b543b06f4b109c58308255476708a9c804cc1f0631c92d95b5ca"
+      "sha256": "100d70ac9dd751e1f51e343ad731ecb6359b17a54fa66ac2bfb29298b6d693d5"
     },
     "calligraphy": {
       "version": "2026.12.07.2",
