@@ -33,6 +33,13 @@ class DownloadCatalogTests(unittest.TestCase):
         self.assertNotIn("private", index["payload"])
         self.assertNotIn("preview", index["payload"])
         self.assertNotIn(self.data["downloads"]["windows"]["file"], names)
+        win = index["windows"]
+        self.assertEqual(win["head"], index["head"])
+        self.assertEqual(win["files"], [self.data["downloads"]["windows"]["file"], *index["files"][1:]])
+        self.assertEqual(win["sha256"], hashlib.sha256(win["payload"].encode()).hexdigest())
+        win_names = {a["name"] for row in json.loads(win["payload"]) for a in row["assets"]}
+        self.assertTrue(set(win["files"]) <= win_names)
+        self.assertNotIn(index["files"][0], win_names)
         self.assertNotIn(self.data["downloads"]["tab5-first"]["file"], names)
         for key, name in zip(("macos", "esp8266", "tab5-upgrade", "painting", "calligraphy"), index["files"], strict=True):
             item = self.data["downloads"][key]

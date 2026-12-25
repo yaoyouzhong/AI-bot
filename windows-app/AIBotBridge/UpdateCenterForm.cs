@@ -52,7 +52,8 @@ internal sealed class UpdateCenterForm : Form
         var subtitle=UiText.Localize(new Label{Text="查看电脑软件、设备固件和屏保图库更新。",ForeColor=muted,AutoSize=true,Dock=DockStyle.Fill,Margin=Padding.Empty},"updates.subtitle");heading.Controls.Add(subtitle,0,1);root.Controls.Add(heading,0,0);
         var tools=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,Margin=new(0,0,0,14)};var check=UiText.Localize(new Button{Text="检查更新",Name="check",Margin=new(0,0,16,0)},"updates.check");SettingsWindow.StyleButton(check);
         var automatic=UiText.Localize(new CheckBox{Text="自动检查并提醒",AutoSize=true,Checked=UpdateReminder.Read().Automatic,Margin=new(0,7,0,0)},"updates.automatic");
-        tools.Controls.AddRange([check,automatic]);root.Controls.Add(tools,0,1);
+        var last=new Label{Name="last-check",AutoSize=true,ForeColor=muted,Margin=new(8,9,0,0)};
+        tools.Controls.AddRange([check,automatic,last]);root.Controls.Add(tools,0,1);
         var grid=new DataGridView{Name="updates",Dock=DockStyle.Top,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,AllowUserToResizeColumns=false,RowHeadersVisible=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.None,BackgroundColor=Color.White,BorderStyle=BorderStyle.None,CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,EnableHeadersVisualStyles=false,ColumnHeadersHeight=38,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,GridColor=Color.FromArgb(231,236,242),Margin=Padding.Empty};
         grid.RowTemplate.Height=50;
         grid.DefaultCellStyle=new(){ForeColor=ink,BackColor=Color.White,SelectionBackColor=Color.FromArgb(233,242,255),SelectionForeColor=ink,Padding=new(12,0,8,0),WrapMode=DataGridViewTriState.False};
@@ -68,7 +69,7 @@ internal sealed class UpdateCenterForm : Form
         var actions=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Fill,Margin=new(0,12,0,0)};
         var download=UiText.Localize(new Button{Name="download",Text="下载并升级",Margin=new(0,0,12,0)},"updates.download");SettingsWindow.StyleButton(download,true);
         var notes=UiText.Localize(new LinkLabel{Name="release-notes",Text="查看更新说明",AutoSize=true,LinkColor=blue,Margin=new(0,8,16,0)},"updates.notes");
-        var cancel=UiText.Localize(new Button{Text="取消下载",Enabled=false,Visible=false,Margin=Padding.Empty},"updates.cancel");SettingsWindow.StyleButton(cancel);
+        var cancel=UiText.Localize(new Button{Name="update-cancel",Text="取消下载",Enabled=false,Visible=false,Margin=Padding.Empty},"updates.cancel");SettingsWindow.StyleButton(cancel);
         var backupBefore=UiText.Localize(new CheckBox{Name="update-esp-backup-before",AutoSize=true,Visible=false,Margin=new(0,7,16,0)},"flash.backup_before");
         actions.Controls.AddRange([download,backupBefore,notes,cancel]);detail.Controls.Add(actions,0,3);root.Controls.Add(detail,0,3);
         var state=new Label{Name="state",AutoSize=true,Dock=DockStyle.Fill,ForeColor=muted,Margin=new(0,12,0,8)};root.Controls.Add(state,0,4);
@@ -91,12 +92,13 @@ internal sealed class UpdateCenterForm : Form
         // Auto-sized text follows the viewport, including long device names and errors.
         void FitText(){subtitle.MaximumSize=new(Math.Max(100,heading.ClientSize.Width),0);requirement.MaximumSize=new(Math.Max(100,detail.ClientSize.Width-detail.Padding.Horizontal),0);state.MaximumSize=new(Math.Max(100,root.ClientSize.Width-root.Padding.Horizontal),0);}
         root.SizeChanged+=(_,_)=>FitText();detail.SizeChanged+=(_,_)=>FitText();
+        CancellationTokenSource? query=null;
         Row[] rows=[];bool refreshing=false;
         GalleryUpdateOverview gallery=new(0,0,"");
         IReadOnlyDictionary<string,GalleryUpdate>? galleryCatalog=null;
         long galleryRevision=-1;
         Row? Selected()=>grid.CurrentCell is {} c&&c.RowIndex<rows.Length?rows[c.RowIndex]:null;
-        ComponentUpdate? Release(UpdateDevice? d)=>d is not null&&service.Available.TryGetValue(d.Component,out var u)?u:null;
+        ComponentUpdate? Release(UpdateDevice? d)=>d is not null&&service.DisplayDevices.TryGetValue(d.Component,out var u)?u:null;
         ComponentUpdate? shownRelease=null;bool notesInitialized=false;string notesLanguage="";
         string? backupTarget=null;
         void Buttons(){
@@ -119,7 +121,7 @@ internal sealed class UpdateCenterForm : Form
             backupBefore.Visible=nextBackupTarget is not null&&!retained;
             backupBefore.Enabled=!_busy&&blocked is null&&u is not null;
             download.Visible=u is not null&&!retained;
-            download.Enabled=!_busy&&d is not null&&blocked is null;download.Text=d is not null&&UpdateService.IsLegacyEsp(d)?UiText.Get("updates.legacy_prepare"):UiText.Get("updates.upgrade");
+            download.Enabled=!_busy&&query==null&&service.Verified&&d is not null&&blocked is null;download.Text=d is not null&&UpdateService.IsLegacyEsp(d)?UiText.Get("updates.legacy_prepare"):UiText.Get("updates.upgrade");
             notes.Text=UiText.Get("updates.all_notes");notes.Enabled=true;
             requirement.Visible=!retained;
             actions.Margin=new(0,retained?0:12,0,0);
@@ -136,16 +138,17 @@ internal sealed class UpdateCenterForm : Form
             UpdateBlock.Disabled=>"updates.disabled_status",
             UpdateBlock.UnknownVersion=>"updates.unknown_status",
             UpdateBlock.Offline or UpdateBlock.OfflineLegacy=>"updates.offline_status",
-            _=>u is null?(service.CheckedAt is null?"updates.unchecked":"updates.no_info"):"updates.unavailable"};
+            _=>u is null?(service.DisplayTime is null?"updates.unchecked":"updates.no_info"):"updates.unavailable"};
         void RefreshRows(){
             if(refreshing)return;
+            last.Text=service.DisplayTime is {} at?UiText.Format("updates.checked",at.ToLocalTime().ToString("MM-dd HH:mm")):"";
             refreshing=true;
             try {
                 string? id=Selected()?.Id;
                 long revision=GalleryPack.Revision;
-                if(!ReferenceEquals(galleryCatalog,service.Galleries)||galleryRevision!=revision){
-                    gallery=GalleryUpdateCatalog.Overview(service.Galleries);
-                    galleryCatalog=service.Galleries;galleryRevision=revision;
+                if(!ReferenceEquals(galleryCatalog,service.DisplayArt)||galleryRevision!=revision){
+                    gallery=GalleryUpdateCatalog.Overview(service.DisplayArt);
+                    galleryCatalog=service.DisplayArt;galleryRevision=revision;
                 }
                 var next=capture().Select(d=>{
                     var release=Release(d);
@@ -154,8 +157,8 @@ internal sealed class UpdateCenterForm : Form
                         version=d.HasReport?UiText.Format("updates.last_report",d.Version):UiText.Get(d.Online?"updates.unknown_status":"updates.connect_version");
                     return new Row(d.Id,d.Name,version,release?.Version??UiText.Get("updates.query"),Summary(d,release,UpdateService.PreparationReason(d,release)),d);
                 }).Append(new Row(GalleryId,UiText.Get("updates.gallery"),gallery.Installed>0?UiText.Format("updates.installed",gallery.Installed):UiText.Get("updates.not_installed"),
-                    gallery.Available>0?UiText.Format("updates.new_packs",gallery.Available):service.CheckedAt is null?UiText.Get("updates.query"):"—",
-                    gallery.Available>0?"updates.available_status":service.CheckedAt is null?"updates.unchecked":"updates.manageable")).ToArray();
+                    gallery.Available>0?UiText.Format("updates.new_packs",gallery.Available):service.DisplayTime is null?UiText.Get("updates.query"):"—",
+                    gallery.Available>0?"updates.available_status":service.DisplayTime is null?"updates.unchecked":"updates.manageable")).ToArray();
                 if(_prioritizeUpdates)next=next.OrderByDescending(row=>row.Status=="updates.available_status").ToArray();
                 bool focus=_focusPending&&!_busy&&(_focusId is not null||service.CheckedAt is not null);
                 if(focus)id=next.Any(row=>row.Id==_focusId)?_focusId:next.FirstOrDefault(row=>row.Status=="updates.available_status")?.Id??id;
@@ -184,16 +187,20 @@ internal sealed class UpdateCenterForm : Form
         }
         _refreshRows=RefreshRows;
         UiText.Bind(this,target=>target._refreshRows(),"rows");
-        void CatalogChanged(){if(_disposed||IsDisposed)return;RefreshRows();if(!_busy)UiText.SetText(state,service.Error is {} error?UiText.Message("updates.check_incomplete",error):service.CheckedAt is {} time?UiText.Message("updates.checked",time.ToLocalTime().ToString("MM-dd HH:mm")):UiText.Message("updates.never_checked"));}
+        void CatalogChanged(){if(_disposed||IsDisposed)return;RefreshRows();if(!_busy&&query==null)UiText.SetText(state,service.Error is {} error?UiText.Message("updates.check_incomplete",error):service.DisplayTime is {} time?UiText.Message("updates.checked",time.ToLocalTime().ToString("MM-dd HH:mm")):UiText.Message("updates.never_checked"));}
         service.Changed+=CatalogChanged;FormClosed+=(_,_)=>service.Changed-=CatalogChanged;
         automatic.CheckedChanged+=(_,_)=>{try{UserPreferenceFile.Write("updates.json",UpdateReminder.Read() with {Automatic=automatic.Checked});}catch(Exception ex){UiText.SetText(state,UiText.Message("updates.reminder_failed",ex.Message));}};
         grid.CurrentCellChanged+=(_,_)=>{if(!refreshing&&IsHandleCreated)BeginInvoke((Action)(()=>{if(!IsDisposed)Buttons();}));};
         async Task CheckCatalogAsync(UpdateCheckTrigger trigger) {
-            if(_busy||_disposed||!service.IsCheckDue(trigger))return;
-            _busy=true;check.Enabled=false;Buttons();UiText.SetText(state,UiText.Message("updates.checking"));
-            try{await service.CheckAsync(_stop.Token,trigger);}
+            if(_busy||query!=null||_disposed||!service.IsCheckDue(trigger))return;
+            using var pending=CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            query=pending;
+            UiText.SetText(cancel,"updates.cancel_check");cancel.Enabled=cancel.Visible=true;
+            Buttons();UiText.SetText(state,UiText.Message("updates.checking"));
+            try{await service.CheckAsync(pending.Token,trigger);}
+            catch(OperationCanceledException) when(pending.IsCancellationRequested){}
             catch(Exception ex){if(!IsDisposed)UiText.SetText(state,UiText.Message("updates.check_failed",ex.Message));}
-            finally{_busy=false;if(!IsDisposed){check.Enabled=true;CatalogChanged();}}
+            finally{query=null;if(!IsDisposed){cancel.Enabled=cancel.Visible=false;UiText.SetText(cancel,"updates.cancel");CatalogChanged();}}
         }
         _checkCatalog=CheckCatalogAsync;
         check.Click+=async(_,_)=>await CheckCatalogAsync(UpdateCheckTrigger.Manual);
@@ -208,7 +215,7 @@ internal sealed class UpdateCenterForm : Form
             using var dialog=new UpdateNotesForm(null,capture(),Selected()?.Device?.Component??"bridge",ReadPublishedNotes);
             dialog.ShowDialog(this);
         };
-        cancel.Click+=(_,_)=>_operation?.Cancel();
+        cancel.Click+=(_,_)=> (query??_operation)?.Cancel();
         download.Click+=async(_,_)=>{
             if(_busy)return;
             if(Selected()?.Id==GalleryId){
@@ -219,6 +226,7 @@ internal sealed class UpdateCenterForm : Form
                 if(!IsDisposed)RefreshRows();
                 return;
             }
+            if(query!=null||!service.Verified)return;
             var target=Selected()?.Device;var release=Release(target);
             if(target is null||release is null||UpdateService.PreparationBlocked(target,release) is not null)return;
             bool selectedBackup=target.Component=="esp8266"&&backupTarget==target.Id&&backupBefore.Checked;

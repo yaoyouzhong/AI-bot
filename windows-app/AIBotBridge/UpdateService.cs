@@ -17,11 +17,10 @@ internal sealed record PreparedUpdate(ComponentUpdate Release,string File,string
 internal enum UpdateCheckTrigger { Manual, Foreground, Background }
 
 // Public release metadata and files only. No device writes or installer launches.
-internal sealed class UpdateService : IDisposable
+internal sealed partial class UpdateService : IDisposable
 {
     private readonly HttpClient _http;
     private readonly TimeProvider _clock;
-    private readonly SemaphoreSlim _query=new(1,1);
     private DateTimeOffset? _failedAt;
     internal IReadOnlyDictionary<string,ComponentUpdate> Available {get;private set;}=new Dictionary<string,ComponentUpdate>();
     internal IReadOnlyDictionary<string,GalleryUpdate> Galleries {get;private set;}=new Dictionary<string,GalleryUpdate>();
@@ -29,8 +28,10 @@ internal sealed class UpdateService : IDisposable
     internal string? Error {get;private set;}
     internal event Action? Changed;
     internal event Action<string>? TransferTrace;
-    internal UpdateService(HttpMessageHandler? handler=null,TimeProvider? clock=null) {
+    internal UpdateService(HttpMessageHandler? handler=null,TimeProvider? clock=null,string? snapshotFile=null) {
+        _snapshotFile=snapshotFile??(handler==null?Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AI-bot","updates","catalog-v1.json"):null);
         _clock=clock??TimeProvider.System;
+        LoadDisplay();
         _http=new(handler??new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(10)};
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("AI-bot/"+Application.ProductVersion.Split('+')[0]);
     }
@@ -43,29 +44,6 @@ internal sealed class UpdateService : IDisposable
         return (_failedAt??CheckedAt) is not {} last||_clock.GetUtcNow()-last>=delay;
     }
 
-    internal async Task CheckAsync(CancellationToken cancellation,UpdateCheckTrigger trigger=UpdateCheckTrigger.Manual) {
-        await _query.WaitAsync(cancellation);
-        try {
-            // A check that already refreshed the shared catalog also satisfies a queued automatic check.
-            if(!IsCheckDue(trigger))return;
-            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);deadline.CancelAfter(TimeSpan.FromSeconds(45));
-            var next=new Dictionary<string,ComponentUpdate>(StringComparer.Ordinal);
-            var galleries=new Dictionary<string,GalleryUpdate>(StringComparer.Ordinal);
-            for(int page=1;page<=10;page++) {
-                byte[] bytes=await ReadAsync(new($"https://api.github.com/repos/yaoyouzhong/AI-bot/releases?per_page=100&page={page}"),2*1024*1024,deadline.Token);
-                using var doc=JsonDocument.Parse(bytes);
-                foreach(var item in ComponentUpdateCatalog.Read(doc.RootElement))
-                    if(!next.TryGetValue(item.Key,out var old)||ComponentUpdateCatalog.Prefer(item.Value,old))next[item.Key]=item.Value;
-                foreach(var item in GalleryUpdateCatalog.Read(doc.RootElement))
-                    if(!galleries.TryGetValue(item.Key,out var old)||item.Value.Number>old.Number)galleries[item.Key]=item.Value;
-                if(doc.RootElement.GetArrayLength()<100){Available=next;Galleries=galleries;CheckedAt=_clock.GetUtcNow();_failedAt=null;Error=null;Changed?.Invoke();return;}
-            }
-            throw new InvalidDataException("发布记录超过查询范围，请稍后重试。");
-        }
-        catch(OperationCanceledException) when(cancellation.IsCancellationRequested){throw;}
-        catch(Exception ex){_failedAt=_clock.GetUtcNow();Error=ex is OperationCanceledException?"检查超时":ex.Message;Changed?.Invoke();throw;}
-        finally{_query.Release();}
-    }
     internal static string? Blocked(UpdateDevice device,ComponentUpdate? release)=>BlockReason(device,release) is {} reason?UiText.Get(BlockKey(reason),"zh-CN"):null;
     internal static string BlockKey(UpdateBlock reason)=>"updates."+(reason switch { UpdateBlock.Disabled=>"disabled",UpdateBlock.MissingRelease=>"missing_release",UpdateBlock.UnknownVersion=>"unknown_version",UpdateBlock.Current=>"current_block",UpdateBlock.Newer=>"newer_block",UpdateBlock.OfflineLegacy=>"offline_legacy",UpdateBlock.Offline=>"offline_block",_=>"missing_trust" });
     internal static UpdateBlock? BlockReason(UpdateDevice device,ComponentUpdate? release) {
@@ -116,6 +94,8 @@ internal sealed class UpdateService : IDisposable
             if(uri.Scheme!="https"||uri.UserInfo!=""||uri.Port!=443||uri.Host is not ("api.github.com" or "github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
                 throw new InvalidDataException("更新下载地址不受信任。");
             using var request=new HttpRequestMessage(HttpMethod.Get,uri);
+            if(uri.Host=="api.github.com"&&uri.AbsolutePath.EndsWith("/contents/update-index.json",StringComparison.Ordinal))
+                request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
             if(from is not null)request.Headers.Range=new(from,to);
             TransferTrace?.Invoke($"host={uri.Host} request range={from}-{to}");
             var response=await _http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);

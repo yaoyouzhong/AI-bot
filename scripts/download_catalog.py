@@ -283,8 +283,16 @@ def discover(releases):
 
 
 def update_index(releases, catalog):
+    # Keep the original five Mac selections and their ordered history untouched.
+    index = _native_index(releases, catalog, "macos", ("-macos-arm64.zip",))
+    index["windows"] = _native_index(releases, catalog, "windows",
+                                     ("-windows-x64-setup.exe", "-setup-win-x64.exe"))
+    return index
+
+
+def _native_index(releases, catalog, platform, suffixes):
     """Compact stable history. Keep ordering and competing formats for native tie breaks."""
-    slots = ("macos", "esp8266", "tab5-upgrade", "painting", "calligraphy")
+    slots = (platform, "esp8266", "tab5-upgrade", "painting", "calligraphy")
     selected = [catalog["downloads"][key] for key in slots]
     stable = [r for r in releases if not r["draft"] and not r["prerelease"]]
     notes = {item["tag"] for item in selected[:3]}
@@ -292,7 +300,7 @@ def update_index(releases, catalog):
     for release in stable:
         assets = release["assets"]
         packages = {a["name"] for a in assets if a["name"].endswith(
-            ("-macos-arm64.zip", "-flash.zip", "-firmware.zip", "-firmware-materials.zip", "-upgrade.zip"))
+            suffixes + ("-flash.zip", "-firmware.zip", "-firmware-materials.zip", "-upgrade.zip"))
             or a["name"].startswith(("TAB5-upgrade-", "AI-bot-gallery-", "AI-bot-Daily")) and a["name"].endswith(".zip")}
         if not packages:
             continue
