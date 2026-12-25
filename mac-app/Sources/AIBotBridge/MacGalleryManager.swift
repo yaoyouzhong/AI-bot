@@ -42,7 +42,7 @@ final class MacGalleryProgress: @unchecked Sendable {
     }
 }
 
-struct MacGalleryRelease {
+struct MacGalleryRelease: Codable {
     let category:String, version:String, asset:MacComponentRelease.Asset, checksum:MacComponentRelease.Asset
     static func number(_ text:String) -> [Int]? {
         guard text.range(of:"^\\d{4}\\.\\d{2}\\.\\d{2}(?:\\.\\d+)?$",options:.regularExpression) != nil else { return nil }
@@ -62,15 +62,12 @@ struct MacGalleryRelease {
 
     static func parse(_ data:Data) throws -> ([MacGalleryRelease],Int) {
         guard let rows = try JSONSerialization.jsonObject(with:data) as? [[String:Any]] else { throw MacTab5Error.invalidPacket }
+        return (parse(MacReleaseCatalog.records(rows)), rows.count)
+    }
+    static func parse(_ records: [MacReleaseCatalog.Record]) -> [MacGalleryRelease] {
         var releases: [MacGalleryRelease] = []
-        for row in rows where row["draft"] as? Bool == false && row["prerelease"] as? Bool == false {
-            guard let tag = row["tag_name"] as? String, let assets = row["assets"] as? [[String:Any]] else { continue }
-            let files: [MacComponentRelease.Asset] = assets.compactMap { value in
-                guard let name = value["name"] as? String, name == (name as NSString).lastPathComponent,
-                      let raw = value["browser_download_url"] as? String, let url = URL(string:raw), MacUpdateRedirects.allowed(url), url.host == "github.com", url.query == nil, url.fragment == nil,
-                      url.path == "/yaoyouzhong/AI-bot/releases/download/\(tag)/\(name)", let size = MacTab5Protocol.integer(value["size"]), size > 0 else { return nil }
-                return .init(name:name,url:url,size:size)
-            }
+        for record in records {
+            let files = record.files
             for file in files where file.size <= 2*1024*1024*1024 {
                 for (category,prefix) in [("painting","AI-bot-gallery-painting-standard-"),("calligraphy","AI-bot-gallery-calligraphy-standard-"),("painting","AI-bot-DailyPainting-Curated-"),("calligraphy","AI-bot-DailyCalligraphy-Curated-")] {
                     guard file.name.hasPrefix(prefix), file.name.hasSuffix(".zip") else { continue }
@@ -80,7 +77,7 @@ struct MacGalleryRelease {
                 }
             }
         }
-        return (releases,rows.count)
+        return releases
     }
 }
 
@@ -134,6 +131,15 @@ final class MacGalleryDownloader {
 
 final class MacGalleryManager: NSWindowController, NSWindowDelegate {
     private let gallery:MacTab5Gallery, browse:()->Void, downloader = MacGalleryDownloader()
+    var sharedCheck: (() -> Void)?
+    var canImport: () -> Bool = { true }
+    var canDownload: () -> Bool = { true }
+    func showCheck(_ message: UiText.Value?, releases catalog: [String: MacGalleryRelease]? = nil) {
+        if let catalog { releases = catalog; checked = true }
+        guard !busy else { return }
+        if let message { UiText.set(status, message) }
+        refresh()
+    }
     private let catalogChanged: ([String: MacGalleryRelease]) -> Void
     let status = MacBridgeSettingsStyle.note("")
     private var current: [NSTextField] = [], latest: [NSTextField] = [], buttons: [NSButton] = [], controls: [NSButton] = []
@@ -169,7 +175,7 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
         if !busy, let catalog { releases = catalog; checked = true }
         refresh()
         MacSettingsControls.open(self)
-        if !checked && !gallery.fullCollection { check() }
+        if sharedCheck == nil && !checked && !gallery.fullCollection { check() }
     }
     func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text("gallery.wait")) }; return !busy }
     private let categories = ["painting","calligraphy"]
@@ -196,10 +202,10 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
             else if gallery.fullCollection { UiText.set(latest[i],UiText.text("gallery.full_required")) }
             else if let release { UiText.set(latest[i],UiText.text("gallery.online_version",release.version,release.asset.size/1048576)) }
             else { UiText.set(latest[i],UiText.text(checked ? "gallery.online_missing":"gallery.online_unchecked")) }
-            let newer = release.map { r in pack.flatMap { MacGalleryRelease.number($0.version) }.map { $0.lexicographicallyPrecedes(MacGalleryRelease.number(r.version)!) } ?? true } ?? false
-            buttons[i].isEnabled = !busy && !gallery.fullCollection && pack?.collection != "full" && !hd && newer; UiText.set(buttons[i],UiText.text(gallery.fullCollection || pack?.collection == "full" ? "gallery.local_install" : hd ? "gallery.hd_ready" : pack == nil ? "gallery.download":newer ? "gallery.upgrade":"gallery.installed"))
+            let newer = release.map { r in pack.flatMap { MacGalleryRelease.number($0.version) }.map { $0.lexicographicallyPrecedes(MacGalleryRelease.number(r.version) ?? []) } ?? true } ?? false
+            buttons[i].isEnabled = !busy && canDownload() && !gallery.fullCollection && pack?.collection != "full" && !hd && newer; UiText.set(buttons[i],UiText.text(gallery.fullCollection || pack?.collection == "full" ? "gallery.local_install" : hd ? "gallery.hd_ready" : pack == nil ? "gallery.download":newer ? "gallery.upgrade":"gallery.installed"))
         }
-        controls.forEach { $0.isEnabled = !busy }; controls.last?.isEnabled = !busy && !gallery.fullCollection; collection.isEnabled = !busy; quality.isEnabled = !busy; meter.isHidden = !busy; window?.contentView?.layoutSubtreeIfNeeded()
+        controls.forEach { $0.isEnabled = !busy }; controls[1].isEnabled = !busy && canImport(); controls.last?.isEnabled = !busy && !gallery.fullCollection; collection.isEnabled = !busy; quality.isEnabled = !busy; meter.isHidden = !busy; window?.contentView?.layoutSubtreeIfNeeded()
     }
     @objc private func cancelGalleryOperation() { guard installation?.cancel() != false else { return }; cancel.isEnabled = false; operation?.cancel(); UiText.set(status,UiText.text("gallery.cancelling")) }
     func run(_ message:UiText.Value,_ body:@escaping () async throws -> UiText.Value) {
@@ -209,16 +215,15 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
             await MainActor.run { self.busy = false; self.operation = nil; self.installation = nil; self.refresh() }
         }
     }
-    private func check() { run(UiText.text("gallery.checking")) { [self] in
-        var found:[String:MacGalleryRelease] = [:], complete = false
-        for page in 1...10 {
-            let (rows,count) = try MacGalleryRelease.parse(await downloader.metadata(URL(string:"https://api.github.com/repos/yaoyouzhong/AI-bot/releases?per_page=100&page=\(page)")!,maximum:2*1024*1024))
-            MacGalleryRelease.merge(rows, into: &found)
-            if count < 100 { complete = true; break }
+    private func check() {
+        if let sharedCheck { sharedCheck(); return }
+        run(UiText.text("gallery.checking")) { [self] in
+            let found = try await MacUpdateCatalog.load().galleries
+            try Task.checkCancellation()
+            await MainActor.run { self.releases = found; self.checked = true; self.catalogChanged(found) }
+            return UiText.text("gallery.checked")
         }
-        guard complete else { throw MacTab5LocalError.invalid("发布目录超过查询范围。") }
-        await MainActor.run { self.releases = found; self.checked = true; self.catalogChanged(found) }; return UiText.text("gallery.checked")
-    } }
+    }
     func showProgress(_ stage: String, _ value: Int, committed: Bool) {
         guard operation?.isCancelled != true, Double(value) >= progress.doubleValue else { return }
         meter.isHidden = false
@@ -241,8 +246,8 @@ final class MacGalleryManager: NSWindowController, NSWindowDelegate {
         }.value },onCancel:{ state.cancel() })
         return UiText.text("gallery.installed_summary",UiText.text(result.category == "painting" ? "gallery.painting":"gallery.calligraphy"),gallery.hdEdition(result.category).map { UiText.text("gallery.edition_version",UiText.text("gallery.hd_edition"),$0) as Any } ?? result.version,result.works)
     }
-    private func importPack() { guard !busy else { return }; let panel = NSOpenPanel(); panel.allowedContentTypes = [.zip]; panel.allowsMultipleSelection = false; panel.title = UiText.get("gallery.select_package"); guard panel.runModal() == .OK, let url = panel.url else { return }; run(UiText.text("gallery.check_package")) { [self] in try await install(url) } }
-    private func download(_ index:Int) { guard let release = releases[categories[index]] else { return }; run(UiText.text("gallery.download_resumable")) { [self] in
+    private func importPack() { guard !busy, canImport() else { return }; let panel = NSOpenPanel(); panel.allowedContentTypes = [.zip]; panel.allowsMultipleSelection = false; panel.title = UiText.get("gallery.select_package"); guard panel.runModal() == .OK, !busy, canImport(), let url = panel.url else { return }; run(UiText.text("gallery.check_package")) { [self] in try await install(url) } }
+    private func download(_ index:Int) { guard canDownload() else { sharedCheck?(); return }; guard let release = releases[categories[index]] else { return }; run(UiText.text("gallery.download_resumable")) { [self] in
         await MainActor.run { self.showProgress("download",0,committed:false) }
         let file = try await downloader.download(release,root:gallery.directory) { [weak self] value in DispatchQueue.main.async { self?.showProgress("download",Int(value*600),committed:false) } }
         try Task.checkCancellation(); let result = try await install(file,expected:release); try? FileManager.default.removeItem(at:file); return result

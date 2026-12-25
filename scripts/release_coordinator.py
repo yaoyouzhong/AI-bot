@@ -674,7 +674,7 @@ def sync_homepage_source(plan,execute=False):
     require(p.git("merge-base",product_target,target)==product_target,"Closeout ancestry differs")
     # Exact named metadata plus explicit affected media paths; never sync
     # product code, unknown docs or unrelated assets as release closeout.
-    allowed={"README.md","README.en.md","DOWNLOADS.md","DOWNLOADS.en.md","download-catalog.json",
+    allowed={"README.md","README.en.md","DOWNLOADS.md","DOWNLOADS.en.md","download-catalog.json","update-index.json",
              "docs/COMPONENT-VERSIONS.md","docs/FEATURES.zh.md","docs/FEATURES.en.md",
              "docs/FIRST-INSTALL.zh.md","docs/FIRST-INSTALL.en.md","docs/INSTALL.zh.md","docs/INSTALL.en.md",
              "docs/SCREENSHOTS.md","docs/UPDATES.md","docs/QUICKSTART.en.md"}

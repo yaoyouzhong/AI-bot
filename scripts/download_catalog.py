@@ -282,6 +282,31 @@ def discover(releases):
     return validate({"schemaVersion": 1, "downloads": entries})
 
 
+def update_index(releases, catalog):
+    """Compact stable history. Keep ordering and competing formats for native tie breaks."""
+    slots = ("macos", "esp8266", "tab5-upgrade", "painting", "calligraphy")
+    selected = [catalog["downloads"][key] for key in slots]
+    stable = [r for r in releases if not r["draft"] and not r["prerelease"]]
+    notes = {item["tag"] for item in selected[:3]}
+    rows = []
+    for release in stable:
+        assets = release["assets"]
+        packages = {a["name"] for a in assets if a["name"].endswith(
+            ("-macos-arm64.zip", "-flash.zip", "-firmware.zip", "-firmware-materials.zip", "-upgrade.zip"))
+            or a["name"].startswith(("TAB5-upgrade-", "AI-bot-gallery-", "AI-bot-Daily")) and a["name"].endswith(".zip")}
+        if not packages:
+            continue
+        wanted = packages | {name + ".sha256" for name in packages} | {"SHA256SUMS.txt"}
+        tag = release["tag_name"]
+        rows.append({"draft": False, "prerelease": False, "tag_name": tag,
+                     "body": (release.get("body") or "") if tag in notes else "",
+                     "assets": [{k: a[k] for k in ("name", "size", "browser_download_url")}
+                                for a in assets if a["name"] in wanted]})
+    payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+    return {"schema": 1, "head": stable[0]["id"], "files": [item["file"] for item in selected],
+            "payload": payload, "sha256": hashlib.sha256(payload.encode()).hexdigest()}
+
+
 def read_sums(item, filename="SHA256SUMS.txt"):
     with request(asset_url(item, filename)) as response:
         lines = response.read().decode("utf-8-sig").splitlines()
@@ -527,8 +552,13 @@ def main():
         CATALOG = ROOT / "download-catalog.json"
         HD_CATALOG = ROOT / "gallery-hd-downloads.json"
     if args.command == "refresh":
-        data = discover(public_releases())
+        releases = public_releases()
+        data = discover(releases)
         verify_online(data)
+        index = ROOT / "update-index.json"
+        if index.is_symlink():
+            raise ValueError("Unexpected update index link")
+        index.write_text(json.dumps(update_index(releases, data), ensure_ascii=False) + "\n", encoding="utf-8")
         CATALOG.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     else:
         data = load()
