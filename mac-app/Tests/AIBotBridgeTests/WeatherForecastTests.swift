@@ -40,14 +40,29 @@ final class WeatherForecastTests: XCTestCase {
     func testQWeatherCurrentDailyHourlyAndPartialFailure() throws {
         let day = MacWeatherForecast.formatter("yyyy-MM-dd", offset: 28800).string(from: now)
         let time = MacWeatherForecast.formatter("yyyy-MM-dd'T'HH:mmXXXXX", offset: 28800).string(from: now)
-        let c = try JSONSerialization.data(withJSONObject: ["code": "200", "now": ["obsTime": time, "temp": "21", "humidity": "60", "text": "晴", "icon": "100", "pressure": "980"]])
-        let d = try JSONSerialization.data(withJSONObject: ["code": "200", "daily": [["fxDate": day, "textDay": "晴", "tempMin": "10", "tempMax": "25", "sunrise": "06:00", "sunset": "18:00", "precip": "0"]]])
-        let h = try JSONSerialization.data(withJSONObject: ["code": "200", "hourly": [["fxTime": time, "temp": "22", "text": "晴", "pop": "40"]]])
+        let c = try JSONSerialization.data(withJSONObject: ["validTime": time,
+            "temperature": ["value": 21, "unit": "°C"], "humidity": 0.69,
+            "condition": ["text": "晴", "code": "100"], "pressure": ["value": 980, "unit": "hPa"],
+            "metadata": ["attributions": ["https://example.invalid/current"]]])
+        let d = try JSONSerialization.data(withJSONObject: ["days": [[
+            "forecastStartTime": day + "T00:00+08:00",
+            "temperatureMin": ["value": 10, "unit": "°C"], "temperatureMax": ["value": 25, "unit": "°C"],
+            "astro": ["sunrise": day + "T06:00+08:00", "sunset": day + "T18:00+08:00"],
+            "daytime": ["condition": ["text": "晴"], "precipitation": ["amount": ["value": 0, "unit": "mm"], "probability": 0]],
+            "nighttime": ["precipitation": ["amount": ["value": 0, "unit": "mm"], "probability": 0.45]],
+        ]], "metadata": ["attributions": ["https://example.invalid/current", "示例预测数据"]]])
+        let h = try JSONSerialization.data(withJSONObject: ["hours": [[
+            "forecastTime": time, "temperature": ["value": 22, "unit": "°C"],
+            "condition": ["text": "晴"], "precipitation": ["probability": 0.4],
+        ]], "metadata": ["attributions": ["示例小时数据"]]])
         let w = try MacWeatherForecast.qweather(current: c, daily: d, hourly: h, city: "Synthetic", now: now)
         XCTAssertEqual(w.source, "qweather"); XCTAssertEqual(w.weatherCode, 0)
-        XCTAssertEqual(w.pressureHpa, 980); XCTAssertEqual(w.pressureKind, "station")
+        XCTAssertEqual(w.humidity, 69)
+        XCTAssertEqual(w.pressureHpa, 980); XCTAssertEqual(w.pressureKind, "sea_level")
         XCTAssertEqual(w.utcOffsetSeconds, 28800); XCTAssertEqual(w.hourly?.first?.rainProbability, 40)
-        XCTAssertEqual(w.daily?.first?.precipitationMm, 0); XCTAssertNil(w.daily?.first?.rainProbability)
+        XCTAssertEqual(w.daily?.first?.precipitationMm, 0); XCTAssertEqual(w.daily?.first?.rainProbability, 45)
+        XCTAssertEqual(w.daily?.first?.sunrise, "06:00"); XCTAssertEqual(w.daily?.first?.sunset, "18:00")
+        XCTAssertEqual(w.weatherAttributions, ["https://example.invalid/current", "示例预测数据", "示例小时数据"])
         let partial = try MacWeatherForecast.qweather(current: c, daily: d, hourly: Data("error".utf8), city: "Synthetic", now: now)
         XCTAssertEqual(partial.temperature, 21); XCTAssertNil(partial.hourly)
         XCTAssertThrowsError(try MacWeatherForecast.qweather(current: Data(#"{"code":"401"}"#.utf8), daily: d, hourly: h, city: "Synthetic", now: now))
@@ -230,19 +245,25 @@ final class WeatherForecastTests: XCTestCase {
     }
     func testQWeatherRequestsRestrictDestinationAndKeepKeyOutOfURL() throws {
         let key = "synthetic-test-key"
-        let r = try MacQWeatherService.request(host: "test.qweatherapi.com", key: key, path: "/v7/weather/24h", location: "12.34,56.78")
+        let r = try MacQWeatherService.weatherRequest(.hourly, host: "test.qweatherapi.com", key: key,
+                                                      latitude: 56.789, longitude: -12.3451)
         XCTAssertEqual(r.value(forHTTPHeaderField: "X-QW-Api-Key"), key)
         XCTAssertFalse(r.url!.absoluteString.contains(key))
+        XCTAssertEqual(r.url?.path, "/weather/v1/hourly/56.79/-12.35")
+        let query = URLComponents(url: r.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertTrue(query.contains(URLQueryItem(name: "hours", value: "24")))
+        XCTAssertTrue(query.contains(URLQueryItem(name: "localTime", value: "true")))
+        XCTAssertFalse(query.contains { $0.name == "location" })
         for host in ["test.qweatherapi.com", "test.re.qweatherapi.com"] {
             XCTAssertTrue(MacQWeatherService.validHost(host))
-            XCTAssertEqual(try MacQWeatherService.request(host: host, key: key, path: "/v7/weather/now", location: "fixture").url?.host, host)
+            XCTAssertEqual(try MacQWeatherService.weatherRequest(.current, host: host, key: key, latitude: 0, longitude: 0).url?.host, host)
         }
         for host in ["https://test.qweatherapi.com", "test.qweatherapi.com.evil.example", "qweatherapi.com", "a..qweatherapi.com", "a.-re.qweatherapi.com", "a.re-.qweatherapi.com", "test.qweatherapi.com:443", "-test.qweatherapi.com", "test.qweatherapi.com/path", "user@test.qweatherapi.com"] {
             XCTAssertFalse(MacQWeatherService.validHost(host))
-            XCTAssertThrowsError(try MacQWeatherService.request(host: host, key: key, path: "/v7/weather/now", location: "fixture"))
+            XCTAssertThrowsError(try MacQWeatherService.weatherRequest(.current, host: host, key: key, latitude: 0, longitude: 0))
         }
-        XCTAssertThrowsError(try MacQWeatherService.request(host: "test.qweatherapi.com", key: key, path: "/unrelated", location: "fixture"))
-        XCTAssertThrowsError(try MacQWeatherService.request(host: "test.qweatherapi.com", key: "bad\r\nkey", path: "/v7/weather/now", location: "fixture"))
+        XCTAssertThrowsError(try MacQWeatherService.weatherRequest(.current, host: "test.qweatherapi.com", key: key, latitude: .nan, longitude: 0))
+        XCTAssertThrowsError(try MacQWeatherService.weatherRequest(.current, host: "test.qweatherapi.com", key: "bad\r\nkey", latitude: 0, longitude: 0))
     }
 
     @MainActor
