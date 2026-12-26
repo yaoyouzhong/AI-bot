@@ -2,8 +2,8 @@ import AppKit
 import CryptoKit
 import UserNotifications
 
-struct MacComponentRelease {
-    struct Asset { let name: String, url: URL, size: Int64 }
+struct MacComponentRelease: Codable {
+    struct Asset: Codable { let name: String, url: URL, size: Int64 }
     let component: String, version: String, notes: String, tag: String
     let asset: Asset, checksum: Asset?
 }
@@ -24,14 +24,34 @@ enum MacReleaseCatalog {
     }
     static func parse(_ data: Data) throws -> ([MacComponentRelease], Int) {
         guard let rows = try JSONSerialization.jsonObject(with:data) as? [[String:Any]] else { throw MacTab5LocalError.invalid("发布目录无效。") }
-        var releases: [MacComponentRelease] = []
-        for row in rows where row["draft"] as? Bool == false && row["prerelease"] as? Bool == false {
-            guard let tag = row["tag_name"] as? String, let assets = row["assets"] as? [[String:Any]] else { continue }
-            func asset(_ value: [String:Any]) -> MacComponentRelease.Asset? {
-                guard let name = value["name"] as? String, name == (name as NSString).lastPathComponent, let raw = value["browser_download_url"] as? String, let url = URL(string:raw), url.scheme == "https", url.host == "github.com", url.port == nil || url.port == 443, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil, url.path == "/yaoyouzhong/AI-bot/releases/download/\(tag)/\(name)", let size = MacTab5Protocol.integer(value["size"]), size > 0 else { return nil }
-                return .init(name:name,url:url,size:size)
+        return (parse(records(rows)), rows.count)
+    }
+
+    struct Record {
+        let tag: String, notes: String, files: [MacComponentRelease.Asset]
+    }
+
+    static func records(_ rows: [[String: Any]]) -> [Record] {
+        rows.compactMap { row in
+            guard row["draft"] as? Bool == false, row["prerelease"] as? Bool == false,
+                  let tag = row["tag_name"] as? String, !tag.isEmpty, !tag.contains("/"), tag != ".", tag != "..",
+                  let assets = row["assets"] as? [[String: Any]] else { return nil }
+            let files = assets.compactMap { value -> MacComponentRelease.Asset? in
+                guard let name = value["name"] as? String, name == (name as NSString).lastPathComponent,
+                      let raw = value["browser_download_url"] as? String, let url = URL(string: raw),
+                      MacUpdateRedirects.allowed(url), url.host == "github.com", url.query == nil, url.fragment == nil,
+                      url.path == "/yaoyouzhong/AI-bot/releases/download/\(tag)/\(name)",
+                      let size = MacTab5Protocol.integer(value["size"]), size > 0 else { return nil }
+                return .init(name: name, url: url, size: size)
             }
-            let files = assets.compactMap(asset)
+            return Record(tag: tag, notes: row["body"] as? String ?? "", files: files)
+        }
+    }
+
+    static func parse(_ records: [Record]) -> [MacComponentRelease] {
+        var releases: [MacComponentRelease] = []
+        for record in records {
+            let tag = record.tag, files = record.files
             for (component,prefix,suffix,tagPrefix) in [("bridge","AI-bot-bridge-v","-macos-arm64.zip","bridge-v"),("bridge","AIBotBridge-","-local-candidate-macos-arm64.zip","bridge-v"),("esp8266","AI-bot-esp8266-","-flash.zip","esp8266-v"),("esp8266","AI-bot-esp8266-","-firmware.zip","esp8266-v"),("esp8266","AI-bot-","-firmware-materials.zip","esp8266-v"),("tab5","AI-bot-tab5-","-upgrade.zip","tab5-v"),("tab5","TAB5-upgrade-",".zip","tab5-v")] {
                 for file in files where file.name.hasPrefix(prefix) && file.name.hasSuffix(suffix) && file.name.count > prefix.count + suffix.count {
                     let text = String(file.name.dropFirst(prefix.count).dropLast(suffix.count))
@@ -43,11 +63,11 @@ enum MacReleaseCatalog {
                               let sidecar, sidecar.size <= 256 * 1024 else { continue }
                     }
                     let checksum = sidecar ?? files.first { $0.name == "SHA256SUMS.txt" }
-                    releases.append(.init(component:component,version:text,notes:row["body"] as? String ?? "",tag:tag,asset:file,checksum:checksum))
+                    releases.append(.init(component:component,version:text,notes:record.notes,tag:tag,asset:file,checksum:checksum))
                 }
             }
         }
-        return (releases,rows.count)
+        return releases
     }
     static func checksum(_ bytes: Data, name: String) throws -> String {
         guard bytes.count <= 256 * 1024, let text = String(data:bytes,encoding:.utf8) else { throw MacTab5LocalError.invalid("校验清单无效。") }
@@ -172,23 +192,47 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                 guard let self else { return }
                 if self.galleryBrowser == nil { self.galleryBrowser = MacGalleryBrowser(gallery: gallery) }
                 self.galleryBrowser?.open()
-            }, catalogChanged: { [weak self] releases in
-                self?.galleryReleases = releases
-                self?.refreshRows()
             })
+            galleryManager?.sharedCheck = { [weak self] in self?.check(.manual) }
+            galleryManager?.canImport = { [weak self] in self?.installing == false }
+            galleryManager?.canDownload = { [weak self] in
+                guard let self else { return false }
+                return self.fresh && !self.installing
+            }
         }
         galleryManager?.open(releases: checked ? galleryReleases : nil)
+        galleryManager?.showCheck(checking ? UiText.text("gallery.checking") : nil)
     }
 
     private var selectedComponent: String? {
         displayedComponents.indices.contains(table.selectedRow) ? displayedComponents[table.selectedRow] : nil
     }
-    private let session: URLSession
+    private let timestamp = MacBridgeSettingsStyle.note("")
+    private var checkedAt: Date?
+    private var verified = false
+    private var checking: Bool { query != nil }
+    private var checkID = UUID()
+    private var query: Task<Void, Never>?
+    private var historyPage = 0
+    private let useCache: Bool
+    private static let cacheKey = "updates.complete.v1"
+    private var fresh: Bool {
+        guard verified, let checkedAt else { return false }
+        return (0..<300).contains(now().timeIntervalSince(checkedAt))
+    }
+    private func showTimestamp() {
+        timestamp.isHidden = checkedAt == nil
+        if let checkedAt {
+            UiText.set(timestamp, UiText.text(fresh ? "updates.last_success" : "updates.cached_results",
+                DateFormatter.localizedString(from: checkedAt, dateStyle: .short, timeStyle: .medium)))
+        }
+    }
     private let catalogPage: ((Int) async throws -> Data)?
     private let notificationSender: ((UNNotificationRequest, @escaping (Error?) -> Void) -> Void)?
     private let now: () -> Date
     private var checkCadence = MacUpdateCheckCadence()
-    private(set) var busy = false
+    private(set) var installing = false
+    var busy: Bool { installing || checking }
     private var canCancel = false
     static let automaticKey = "bridge_automatic_updates"
     private let automatic = UiText.checkbox("updates.automatic"), progress = NSProgressIndicator()
@@ -222,7 +266,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
             espBackupTarget = target
         }
         espBackupBefore.isHidden = key != "esp8266"
-        espBackupBefore.isEnabled = key == "esp8266" && !busy && downloadButton?.isEnabled == true
+        espBackupBefore.isEnabled = key == "esp8266" && !installing && downloadButton?.isEnabled == true
     }
     init(tab5: MacTab5Service?, registry: MacDeviceRegistry = .shared, defaults: UserDefaults = .standard,
          espConnection: @escaping () -> ESPConnection = { .init() },
@@ -233,6 +277,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
          downloadPackage: ((MacGalleryRelease, @escaping (Double) -> Void) async throws -> URL)? = nil,
          notificationSender: ((UNNotificationRequest, @escaping (Error?) -> Void) -> Void)? = nil,
          installedBridgeVersion: @escaping () -> String? = { Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String }) {
+        useCache = catalogPage == nil || defaults !== UserDefaults.standard
         self.tab5 = tab5; self.registry = registry; self.defaults = defaults; self.espConnection = espConnection
         self.upgradeTools = upgradeTools; self.espTools = espTools; self.installDesktop = installDesktop; self.catalogPage = catalogPage
         self.now = now; self.notificationSender = notificationSender; self.installedBridgeVersion = installedBridgeVersion
@@ -243,13 +288,21 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                 try await downloader.download(release, root: MacProfileFile<[MacBirthday]>.directory.appendingPathComponent("updates"), progress: progress)
             }
         }
-        let configuration = URLSessionConfiguration.ephemeral; configuration.timeoutIntervalForRequest = 30; configuration.timeoutIntervalForResource = 600
-        session = URLSession(configuration:configuration,delegate:MacUpdateRedirects(),delegateQueue:nil)
         super.init(window:MacBridgeSettingsStyle.window(UiText.text("updates.title"),width:800,height:640,minimumHeight:570)); window?.delegate = self
+        if useCache, let data = defaults.data(forKey: Self.cacheKey), data.count <= 512 * 1024,
+           let cache = try? PropertyListDecoder().decode(MacUpdateCatalog.self, from: data),
+           cache.checkedAt <= now(),
+           Set(cache.releases.keys).isSubset(of: ["bridge", "esp8266", "tab5"]),
+           Set(cache.galleries.keys).isSubset(of: ["painting", "calligraphy"]) {
+            checkedAt = cache.checkedAt
+            releases = cache.releases
+            galleryReleases = cache.galleries
+            checked = true
+        }
         let page = MacBridgeSettingsPage(); page.stack.spacing = 10; page.heading(UiText.text("updates.title"))
         automatic.state = self.defaults.bool(forKey:Self.automaticKey) ? .on:.off; automatic.target = self; automatic.action = #selector(changeAutomatic)
         checkButton = MacSettingsButton(UiText.text("updates.check")) { [weak self] in self?.check(.manual) }
-        page.add(MacBridgeSettingsStyle.row([checkButton,automatic])); page.add(table)
+        page.add(MacBridgeSettingsStyle.row([checkButton,automatic,NSView(),timestamp])); page.add(table)
         table.table.rowHeight = 32
         table.table.headerView = MacUpdateTableHeader(frame: NSRect(x: 0, y: 0, width: 0, height: 26))
         table.heightAnchor.constraint(equalToConstant:162).isActive = true
@@ -262,21 +315,26 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         page.add(espBackupBefore); page.add(detail); page.add(requirement)
         downloadButton = MacSettingsButton(UiText.text("updates.upgrade")) { [weak self] in self?.download() }
         downloadButton.bezelColor = .controlAccentColor
-        cancelButton = MacSettingsButton(UiText.text("updates.cancel")) { [weak self] in self?.operation?.cancel() }
+        cancelButton = MacSettingsButton(UiText.text("updates.cancel")) { [weak self] in self?.query?.cancel(); self?.operation?.cancel() }
         let downloads = MacSettingsButton(UiText.text("updates.downloads")) { NSWorkspace.shared.open(URL(string:"https://github.com/yaoyouzhong/AI-bot/blob/main/DOWNLOADS.md")!) }
         window?.contentView = MacBridgeSettingsShell(body:page,status:status,actions:[downloadButton,cancelButton,downloads])
-        table.selected = { [weak self] _ in self?.selection() }; UiText.bind(self,slot:"rows") { $0.refreshRows() }
+        table.selected = { [weak self] _ in
+            guard let self else { return }
+            if self.checking && !self.reloadingRows { self.focusAvailableAfterCheck = false }
+            self.selection()
+        }
+        UiText.bind(self,slot:"rows") { $0.refreshRows() }
         rowTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            guard let self, self.window?.isVisible == true, !self.busy else { return }
+            guard let self, self.window?.isVisible == true, !self.installing else { return }
             self.refreshRows()
         }
     }
-    deinit { automaticTimer?.invalidate(); rowTimer?.invalidate(); operation?.cancel(); session.invalidateAndCancel() }
+    deinit { automaticTimer?.invalidate(); rowTimer?.invalidate(); operation?.cancel(); query?.cancel() }
     required init?(coder:NSCoder) { fatalError() }
     func open(component: String? = nil) {
         let requested = component.flatMap { components.contains($0) ? $0 : nil }
         focusAvailableAfterCheck = requested == nil && !checked
-        refreshRows(select: requested ?? (busy ? selectedComponent : firstAvailableItem))
+        refreshRows(select: installing ? selectedComponent : requested ?? (checking ? selectedComponent : firstAvailableItem))
         MacSettingsControls.open(self)
         check(.foreground)
     }
@@ -299,20 +357,23 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         let available = availableComponents.contains(key)
         downloadButton?.title = gallery ? UiText.get("updates.manage_gallery") : legacy ? UiText.get("updates.legacy_prepare") : UiText.get("updates.upgrade")
         downloadButton?.isHidden = !gallery && !available && !legacy
-        downloadButton?.isEnabled = !busy && (gallery ? tab5 != nil :
+        showTimestamp()
+        downloadButton?.isEnabled = !installing && (gallery ? tab5 != nil :
+            fresh && !galleryBusy &&
             release?.checksum != nil && isEnabled(key) && (key != "esp8266" || esp.port != nil) &&
             (available || legacy) && (key != "tab5" || tab5?.bootTransport != nil || tab5?.usbActive == true))
-        cancelButton?.isHidden = !canCancel
+        cancelButton?.isHidden = !canCancel && !checking
         cancelButton?.title = progress.isHidden ? UiText.get("updates.cancel_check") : UiText.get("updates.cancel")
-        automatic.isEnabled = !busy; checkButton?.isEnabled = !busy
+        automatic.isEnabled = !installing; checkButton?.isEnabled = !installing
         requirement.stringValue = gallery ? "" : legacy ? UiText.get("updates.legacy_note_mac") :
             !available ? "" : key == "bridge" ? UiText.get("updates.bridge_note_mac") :
             key == "tab5" ? UiText.get("updates.tab5_note_mac") :
             UiText.get("updates.esp_note")
         requirement.isHidden = requirement.stringValue.isEmpty
+        detail.reserveHintSpace(!requirement.isHidden)
         updateESPBackupChoice(key,esp,release)
     }
-    func windowShouldClose(_ sender:NSWindow) -> Bool { if busy { UiText.set(status,UiText.text(canCancel ? "updates.busy":"updates.preparing_install")) }; return !busy }
+    func windowShouldClose(_ sender:NSWindow) -> Bool { if installing { UiText.set(status,UiText.text(canCancel ? "updates.busy":"updates.preparing_install")) }; return !installing }
     // Compare only the numeric base. Preserve the original report for display and target identity.
     private func reportedESPBase(_ value: String) -> [Int]? {
         guard value.utf8.count <= 32,
@@ -369,12 +430,13 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         }
         return nil
     }
-    func windowDidBecomeKey(_ notification: Notification) { if !busy { refreshRows() } }
+    func windowDidBecomeKey(_ notification: Notification) { if !installing { refreshRows() } }
 
     private var firstAvailableItem: String? {
         availableComponents.first ?? (galleryReleases.isEmpty || galleryOverview().updates.isEmpty ? nil : Self.galleryID)
     }
 
+    private var reloadingRows = false
     private func refreshRows(select preferred: String? = nil) {
         let selected = preferred ?? selectedComponent
         let gallery = galleryOverview()
@@ -391,6 +453,8 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         }
         let index = selected.flatMap { ordered.firstIndex(of: $0) } ?? 0
         if table.rows != rows || table.selectedRow != index {
+            reloadingRows = true
+            defer { reloadingRows = false }
             displayedComponents = ordered
             table.translatedRows(rows)
             table.select(index)
@@ -411,59 +475,76 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         }
         controls()
     }
-    private func bytes(_ url: URL, maximum: Int, expected: Int64? = nil) async throws -> Data {
-        guard MacUpdateRedirects.allowed(url) else { throw MacTab5LocalError.invalid("下载地址不受信任。") }
-        var request = URLRequest(url:url); request.setValue("AI-bot-mac",forHTTPHeaderField:"User-Agent")
-        let (stream,response) = try await session.bytes(for:request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200, response.expectedContentLength <= maximum else { throw MacTab5LocalError.invalid("下载响应无效或文件过大。") }
-        var data = Data(); if let expected, expected <= maximum { data.reserveCapacity(Int(expected)) }
-        for try await byte in stream { try Task.checkCancellation(); guard data.count < maximum else { throw MacTab5LocalError.invalid("下载文件超过限制。") }; data.append(byte) }
-        guard expected == nil || Int64(data.count) == expected else { throw MacTab5LocalError.invalid("下载大小与发布记录不一致。") }; return data
+    private func showCheckProgress() {
+        UiText.set(status, historyPage == 0 ? UiText.text("updates.reading") : UiText.text("updates.history_page", historyPage))
+        galleryManager?.showCheck(UiText.text("gallery.checking"))
     }
+
     private func check(_ trigger: MacUpdateCheckCadence.Trigger) {
-        guard !busy, checkCadence.isDue(trigger, at: now()) else { return }
-        busy = true; canCancel = true; controls(); UiText.set(status,UiText.text("updates.reading"))
-        operation = Task { @MainActor [weak self] in
+        guard !installing else { return }
+        if checking { showCheckProgress(); return }
+        guard checkCadence.isDue(trigger, at: now()) else { return }
+        let id = UUID()
+        checkID = id
+        historyPage = 0
+        query = Task { @MainActor [weak self] in
             guard let self else { return }
             defer {
-                busy = false
-                canCancel = false
-                controls()
+                if checkID == id {
+                    query = nil
+                    controls()
+                }
             }
             do {
-                var result: [String:MacComponentRelease] = [:], complete = false
-                var galleryResult: [String:MacGalleryRelease] = [:]
-                for page in 1...10 {
-                    let data: Data
-                    if let catalogPage { data = try await catalogPage(page) }
-                    else { data = try await bytes(URL(string:"https://api.github.com/repos/yaoyouzhong/AI-bot/releases?per_page=100&page=\(page)")!,maximum:2*1024*1024) }
-                    try Task.checkCancellation()
-                    let (releases,count) = try MacReleaseCatalog.parse(data)
-                    MacGalleryRelease.merge(try MacGalleryRelease.parse(data).0, into: &galleryResult)
-                    for release in releases {
-                        if let previous = result[release.component], !MacReleaseCatalog.prefers(release, over: previous) { continue }
-                        result[release.component] = release
-                    }
-                    if count < 100 { complete = true; break }
+                var result = try await MacUpdateCatalog.load(page: catalogPage, progress: { @MainActor [weak self] number in
+                    guard let self, !Task.isCancelled else { return }
+                    self.historyPage = number
+                    self.showCheckProgress()
+                })
+                try Task.checkCancellation()
+                // A truncated or malformed page must not silently remove a known component.
+                guard releases.keys.allSatisfy({ result.releases[$0] != nil }),
+                      galleryReleases.keys.allSatisfy({ result.galleries[$0] != nil }) else {
+                    throw MacCatalogRequest.Failure.invalid
                 }
-                guard complete else { throw MacTab5LocalError.invalid("发布记录超过查询范围。") }
-                checkCadence.record(at: now(), succeeded: true)
-                releases = result
-                galleryReleases = galleryResult
+                result.checkedAt = now()
+                checkCadence.record(at: result.checkedAt, succeeded: true)
+                releases = result.releases
+                galleryReleases = result.galleries
+                checkedAt = result.checkedAt
                 checked = true
+                verified = true
+                if useCache, let data = try? PropertyListEncoder().encode(result), data.count <= 512 * 1024 {
+                    defaults.set(data, forKey: Self.cacheKey)
+                }
                 refreshRows(select: focusAvailableAfterCheck ? firstAvailableItem : nil)
                 focusAvailableAfterCheck = false
                 UiText.set(status,UiText.text("updates.checked_mac"))
+                galleryManager?.showCheck(UiText.text("gallery.checked"), releases: galleryReleases)
                 notifyAvailableUpdates()
             } catch {
+                guard checkID == id else { return }
+                let message: UiText.Value
                 if Task.isCancelled || error is CancellationError {
-                    UiText.set(status,UiText.text("updates.check_cancelled"))
+                    message = UiText.text("updates.check_cancelled")
                 } else {
+                    verified = false
                     checkCadence.record(at: now(), succeeded: false)
-                    UiText.set(status,UiText.text(checked ? "updates.check_incomplete":"updates.check_failed",error.localizedDescription))
+                    let detail: String
+                    switch error {
+                    case MacCatalogRequest.Failure.limited: detail = UiText.get("updates.rate_limit")
+                    case MacCatalogRequest.Failure.invalid, MacTab5Error.invalidPacket: detail = UiText.get("updates.invalid_response")
+                    default: detail = error.localizedDescription
+                    }
+                    message = UiText.text(checked ? "updates.check_incomplete":"updates.check_failed", detail)
                 }
+                guard !installing else { return }
+                UiText.set(status, message)
+                galleryManager?.showCheck(message)
             }
         }
+        controls()
+        showCheckProgress()
     }
     private var notifyingComponents = Set<String>()
     var pendingUpdateComponents: [String] {
@@ -473,7 +554,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         }
     }
     func notifyAvailableUpdates() {
-        guard defaults.bool(forKey: Self.automaticKey),
+        guard fresh, defaults.bool(forKey: Self.automaticKey),
               notificationSender != nil || (catalogPage == nil && Bundle.main.bundleIdentifier != nil) else { return }
         for component in pendingUpdateComponents {
             guard let release = releases[component] else { continue }
@@ -500,8 +581,10 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         }
     }
     private func download() {
-        guard !busy, let key = selectedComponent else { return }
+        guard !installing, let key = selectedComponent else { return }
         if key == Self.galleryID { openGalleryManager(); return }
+        guard !galleryBusy else { return }
+        guard fresh else { check(.manual); return }
         guard let release = releases[key], let checksum = release.checksum, isEnabled(key) else { return }
         let version = current(key), esp = espConnection()
         let device = registry.device(key), pair = tab5?.currentPairing?.deviceId
@@ -514,13 +597,23 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
         // checked option cannot be carried over when USB identity/version changed.
         updateESPBackupChoice(key,esp,release)
         let backupBefore = key == "esp8266" && espBackupBefore.state == .on
-        busy = true; canCancel = true; progress.isHidden = false; progress.doubleValue = 0; controls()
+        // A still-valid in-session result can be used during a manual recheck.
+        // Cancel that read before starting a mutually exclusive installation.
+        if checking {
+            checkID = UUID()
+            query?.cancel()
+            query = nil
+            galleryManager?.showCheck(UiText.text("updates.check_cancelled"))
+        }
+        table.table.isEnabled = false
+        installing = true; galleryManager?.refresh(); canCancel = true; progress.isHidden = false; progress.doubleValue = 0; controls()
         UiText.set(status,UiText.text("updates.downloading",UiText.get("updates."+(key=="bridge" ? "bridge_mac":key=="esp8266" ? "esp":"tab5"))))
         operation = Task { @MainActor [weak self] in
             guard let self else { return }
             defer {
                 if key == "esp8266" { espBackupBefore.state = .off; espBackupTarget = nil }
-                busy = false; canCancel = false; progress.isHidden = true; refreshRows()
+                table.table.isEnabled = true
+                installing = false; canCancel = false; progress.isHidden = true; refreshRows(); galleryManager?.refresh()
             }
             do {
                 let request = MacGalleryRelease(category:key,version:release.version,asset:release.asset,checksum:checksum)
@@ -538,12 +631,12 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                     progress.isHidden = true
                     UiText.set(status,UiText.text("updates.verified"))
                     let confirmed = await confirmDesktopInstall(current: version, target: release.version, signing: prepared.signing)
-                    guard confirmed, !Task.isCancelled else {
+                    guard confirmed, !Task.isCancelled, selectedComponent == key, current(key) == version, !galleryBusy else {
                         try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
                         UiText.set(status,UiText.text("updates.retained"))
                         return
                     }
-                    busy = false
+                    installing = false
                     do {
                         try installDesktop(app, release.version)
                         UiText.set(status,UiText.text("updates.reopening_mac"))
@@ -566,7 +659,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                         guard image.version == release.version else { throw MacTab5LocalError.invalid("包内固件版本不匹配。") }
                         return image
                     }.value
-                    guard registry.device(key)?.id == device?.id, isEnabled(key), tab5.currentPairing?.deviceId == pair, current(key) == version,
+                    guard selectedComponent == key, !galleryBusy, registry.device(key)?.id == device?.id, isEnabled(key), tab5.currentPairing?.deviceId == pair, current(key) == version,
                           tab5.bootTransport != nil || tab5.usbActive else { throw MacTab5LocalError.invalid("TAB5 或运行版本已改变，请重新检查更新。") }
                     try upgradeTools()
                     try tab5.firmwareControl.select(image)
@@ -585,7 +678,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                             throw MacTab5LocalError.invalid("固件类型或包内版本不匹配。")
                         }
                     }.value
-                    guard registry.device(key)?.id == device?.id, isEnabled(key), espConnection() == esp else {
+                    guard selectedComponent == key, !galleryBusy, registry.device(key)?.id == device?.id, isEnabled(key), espConnection() == esp else {
                         throw MacTab5LocalError.invalid("USB 小屏或运行版本已改变，请重新检查更新。")
                     }
                     let automatic = !legacy && esp.id != nil
@@ -595,7 +688,7 @@ final class MacUpdateWindow: NSWindowController, NSWindowDelegate {
                         confirm.informativeText = UiText.format("install.esp_confirm",release.version)
                         confirm.addButton(withTitle: UiText.get("install.continue")); confirm.addButton(withTitle: "取消")
                         guard confirm.runModal() == .alertFirstButtonReturn else { throw CancellationError() }
-                        guard registry.device(key)?.id == device?.id, isEnabled(key), espConnection() == esp else {
+                        guard selectedComponent == key, !galleryBusy, registry.device(key)?.id == device?.id, isEnabled(key), espConnection() == esp else {
                             throw MacTab5LocalError.invalid("USB 小屏已改变，请重新检查更新。")
                         }
                     }

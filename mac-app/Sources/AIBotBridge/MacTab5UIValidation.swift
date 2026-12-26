@@ -126,6 +126,8 @@ enum MacTab5UIValidation {
                 """)
         ])
         let newCatalog = try JSONSerialization.data(withJSONObject: [
+            release("gallery-test", ["AI-bot-gallery-painting-standard-2026.11.17.zip", "AI-bot-gallery-calligraphy-standard-2026.11.17.zip"]),
+            release("bridge-v0.0.0", ["AI-bot-bridge-v0.0.0-macos-arm64.zip"]),
             release("v9.1.0", ["AI-bot-esp8266-9.1.0-firmware.zip"], body: "测试用新版说明。")
         ])
         var catalogNow = Date(), catalogRequests = 0
@@ -280,7 +282,7 @@ enum MacTab5UIValidation {
                 catalogOffline = true
                 updates.open(component: "esp8266")
                 guard updates.busy, table.rows == cachedRows,
-                      let checkButton = controls.first(where: { $0.title == "检查更新" }), !checkButton.isEnabled,
+                      let checkButton = controls.first(where: { $0.title == "检查更新" }), checkButton.isEnabled,
                       let cancel = controls.first(where: { $0.title == "取消检查" && !$0.isHidden }),
                       let receipt = descendants(content).compactMap({ $0 as? NSTextField })
                         .first(where: { $0.stringValue == "正在读取正式发布记录…" }) else {

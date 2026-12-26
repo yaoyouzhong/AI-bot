@@ -38,6 +38,8 @@ struct WeatherSnapshot: Codable, Equatable {
     var animation: String? = nil
     var pressureObservedAt: Date? = nil
     var pressureLocation: String? = nil
+    // Desktop display metadata; never serialize onto the existing device protocol.
+    var weatherAttributions: [String] = []
 
     enum CodingKeys: String, CodingKey {
         case city, condition, temperature, high, low, humidity, weatherCode, pm25, airQualityIndex, source, updatedAt, stale

@@ -42,6 +42,8 @@ internal sealed record WeatherSnapshot(
     public WeatherDay[] Daily { get; init; }=[];
     public bool HourlyStale { get; init; }
     public bool DailyStale { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string[] WeatherAttributions { get; init; }=[];
 }
 
 internal sealed record StockQuote(

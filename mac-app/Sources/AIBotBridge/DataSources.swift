@@ -524,11 +524,12 @@ actor MacDataService {
     private var pressureHistory = MacWeatherPressureHistory()
     private var lastStockAttempt = Date.distantPast
     private var refreshingWeather = false
-    private let qweather = MacQWeatherService()
+    private let qweather: MacQWeatherService
     private let demanded: (String) -> Bool
 
-    init(store: MacDataStore, demanded: @escaping (String) -> Bool = { _ in true }) {
+    init(store: MacDataStore, qweather: MacQWeatherService = MacQWeatherService(), demanded: @escaping (String) -> Bool = { _ in true }) {
         self.store = store
+        self.qweather = qweather
         self.demanded = demanded
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 8
@@ -611,7 +612,7 @@ actor MacDataService {
             }
             let city = try await qweather.resolveCity(preferences.city, host: host, key: key)
             return try await qweather.fetch(host: host, key: key, latitude: city.latitude, longitude: city.longitude,
-                                           label: city.name.isEmpty ? "当前位置" : city.name, locationID: city.id)
+                                           label: city.name.isEmpty ? "当前位置" : city.name)
         }
         let location: (latitude: Double, longitude: Double, label: String)
         if let (latitude, longitude) = point {
@@ -639,7 +640,8 @@ actor MacDataService {
 
     private static func forecastNote(_ value: WeatherSnapshot) -> String {
         "天气：\(value.source == "qweather" ? "和风天气" : "Open-Meteo") 已更新 · \(value.hourly?.count ?? 0) 小时 / \(value.daily?.count ?? 0) 天" +
-        ((value.stale || value.hourlyStale == true || value.dailyStale == true) ? " · 部分数据为缓存" : "")
+        ((value.stale || value.hourlyStale == true || value.dailyStale == true) ? " · 部分数据为缓存" : "") +
+        value.weatherAttributions.map { "\n" + $0 }.joined()
     }
 
     private func refreshStocks() async {

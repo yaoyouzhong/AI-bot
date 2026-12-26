@@ -339,7 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if updatesWindow?.showActiveGalleryOperation() == true { return .terminateCancel }
-        if updatesWindow?.busy == true { updatesWindow?.open(); return .terminateCancel }
+        if updatesWindow?.installing == true { updatesWindow?.open(); return .terminateCancel }
         if flasher?.busy == true { flasher?.open(); return .terminateCancel }
         if tab5Installer?.busy == true { tab5Installer?.open(); return .terminateCancel }
         if tab5Window?.busy == true { tab5Window?.open(); return .terminateCancel }

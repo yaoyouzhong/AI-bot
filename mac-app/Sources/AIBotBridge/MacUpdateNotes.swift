@@ -37,6 +37,10 @@ enum MacUpdateNotes {
 
 final class MacUpdateNotesView: NSScrollView {
     private let text = NSTextView()
+    private lazy var notesHeight = heightAnchor.constraint(equalToConstant: 156)
+    func reserveHintSpace(_ visible: Bool) {
+        notesHeight.constant = visible ? 128 : 156
+    }
     private var current = ""
     init() {
         super.init(frame: .zero)
@@ -51,7 +55,7 @@ final class MacUpdateNotesView: NSScrollView {
         text.textContainerInset = NSSize(width: 9, height: 9)
         text.setAccessibilityLabel("所选更新说明")
         documentView = text
-        heightAnchor.constraint(equalToConstant: 156).isActive = true
+        notesHeight.isActive = true
     }
 
     required init?(coder: NSCoder) { fatalError() }

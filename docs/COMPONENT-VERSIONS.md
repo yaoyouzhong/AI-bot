@@ -120,3 +120,5 @@ The bridge, ESP8266 and TAB5 have independent version sources and changelogs. Fo
 Windows 0.6.8 and TAB5 0.2.210-ui are published; Mac retains 0.6.7. See [release scope and acceptance](RELEASE-0.6.8.md).
 
 上一轮已发布 Windows 0.6.10 与 TAB5 0.2.234-ui；版本文件、固定镜像及公开附件一致。Mac/ESP8266 沿用原包；最终验收见 [收尾记录](development/RELEASE-0610-229-CLOSEOUT-20261019.md)。
+
+**TAB5 内部候选编号：** 新公版号重新从 R1 开始（例如 335-R13 → 336-R1）；同一公版号返修才递增 R，不能把上一公版的 R 号带过来。构建前以最后确认的公版号调用 [候选版本检查](../scripts/Tab5CandidateVersion.ps1) 的 Assert-Tab5CandidateVersion；打包时有现有 latest 清单则再次自动核对。镜像内公版号和内部标记必须同时吻合，不能只重命名文件。

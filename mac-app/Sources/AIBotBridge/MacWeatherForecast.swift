@@ -126,6 +126,7 @@ enum MacWeatherForecast {
     }
     static func addQAir(_ data: Data?, to value: inout WeatherSnapshot) {
         guard let data, let r = try? root(data) else { return }
+        appendQAttributions(r, to: &value)
         // The existing device field uses integer AQI. Never round fractional QAQI into that scale.
         let indexes = r["indexes"] as? [[String: Any]] ?? []
         let supported = ["cn-mee", "cn-mee-1h", "us-epa", "us-epa-nc"]
@@ -161,45 +162,93 @@ enum MacWeatherForecast {
             }
         }
     }
+    private static func appendQAttributions(_ root: [String: Any], to value: inout WeatherSnapshot) {
+        guard let entries = path(root, "metadata", "attributions") as? [String] else { return }
+        for entry in entries where !entry.isEmpty && !value.weatherAttributions.contains(entry) {
+            value.weatherAttributions.append(entry)
+        }
+    }
+
+    private static func path(_ root: Any?, _ keys: String...) -> Any? {
+        keys.reduce(root) { value, key in (value as? [String: Any])?[key] }
+    }
+
+    private static func quantity(_ value: Any?, unit: String, range: ClosedRange<Double>) -> Double? {
+        guard let value = value as? [String: Any], value["unit"] as? String == unit else { return nil }
+        return number(value["value"], range: range)
+    }
+
+    private static func percentage(_ value: Any?) -> Double? {
+        number(value, range: 0...1).map { $0 * 100 }
+    }
+
+    private static func qInstant(_ value: Any?) -> (Date, Int)? {
+        guard let text = value as? String,
+              text.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$"#,
+                         options: .regularExpression) != nil,
+              let offset = text.hasSuffix("Z") ? 0 : timeOffset(String(text.suffix(6))) else { return nil }
+        for f in ["yyyy-MM-dd'T'HH:mmXXXXX", "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"] {
+            if let stamp = formatter(f).date(from: text) { return (stamp, offset) }
+        }
+        return nil
+    }
+
+    private static func qSolar(_ value: Any?, day: String) -> String? {
+        guard let (stamp, offset) = qInstant(value),
+              formatter("yyyy-MM-dd", offset: offset).string(from: stamp) == day else { return nil }
+        return formatter("HH:mm", offset: offset).string(from: stamp)
+    }
+
     static func qweather(current: Data, daily: Data, hourly: Data?, city: String, now: Date = Date()) throws -> WeatherSnapshot {
-        let currentRoot = try qRoot(current), dailyRoot = try qRoot(daily)
-        guard let c = currentRoot["now"] as? [String: Any], let temp = number(c["temp"], range: -100...100),
-              let humidity = number(c["humidity"], range: 0...100), let condition = c["text"] as? String,
-              let rows = dailyRoot["daily"] as? [[String: Any]], !rows.isEmpty else { throw MacQWeatherService.Failure.response }
-        let observed = c["obsTime"] as? String ?? ""
-        let offsetText = String(observed.suffix(6))
-        let offset = observed.hasSuffix("Z") ? 0 : timeOffset(offsetText)
-        guard let offset, formatter("yyyy-MM-dd'T'HH:mmXXXXX").date(from: observed) != nil else { throw MacQWeatherService.Failure.response }
+        let currentRoot = try root(current), dailyRoot = try root(daily)
+        guard let temp = quantity(currentRoot["temperature"], unit: "°C", range: -100...100),
+              let humidity = percentage(currentRoot["humidity"]),
+              let condition = path(currentRoot, "condition", "text") as? String, !condition.isEmpty,
+              let (observed, offset) = qInstant(currentRoot["validTime"]),
+              let rows = dailyRoot["days"] as? [[String: Any]], !rows.isEmpty else { throw MacQWeatherService.Failure.response }
         let today = formatter("yyyy-MM-dd", offset: offset).string(from: now)
         var seen = Set<String>()
         let days = rows.compactMap { row -> MacWeatherDay? in
-            guard let d = row["fxDate"] as? String, date(d, format: "yyyy-MM-dd") != nil,
-                  d >= today, seen.insert(d).inserted else { return nil }
-            return MacWeatherDay(date: d, condition: row["textDay"] as? String ?? "--",
-                low: number(row["tempMin"], range: -100...100), high: number(row["tempMax"], range: -100...100),
-                rainProbability: nil, precipitationMm: number(row["precip"], range: 0...10000),
-                sunrise: solar(row["sunrise"], day: d), sunset: solar(row["sunset"], day: d), daylightSeconds: nil)
+            guard let (start, dayOffset) = qInstant(row["forecastStartTime"]) else { return nil }
+            let day = formatter("yyyy-MM-dd", offset: dayOffset).string(from: start)
+            guard day >= today, seen.insert(day).inserted else { return nil }
+            let dayRain = quantity(path(row, "daytime", "precipitation", "amount"), unit: "mm", range: 0...10000)
+            let nightRain = quantity(path(row, "nighttime", "precipitation", "amount"), unit: "mm", range: 0...10000)
+            let precip = dayRain.flatMap { a in nightRain.flatMap { b in a + b <= 10000 ? a + b : nil } }
+            let rainProbability = [percentage(path(row, "daytime", "precipitation", "probability")),
+                                   percentage(path(row, "nighttime", "precipitation", "probability"))].compactMap { $0 }.max()
+            return MacWeatherDay(date: day, condition: String((path(row, "daytime", "condition", "text") as? String ?? "--").prefix(80)),
+                low: quantity(row["temperatureMin"], unit: "°C", range: -100...100),
+                high: quantity(row["temperatureMax"], unit: "°C", range: -100...100),
+                rainProbability: rainProbability, precipitationMm: precip,
+                sunrise: qSolar(path(row, "astro", "sunrise"), day: day),
+                sunset: qSolar(path(row, "astro", "sunset"), day: day), daylightSeconds: nil)
         }.sorted { $0.date < $1.date }.prefix(7).map { $0 }
         guard let first = days.first, first.date == today, let high = first.high, let low = first.low else {
             throw MacQWeatherService.Failure.response
         }
         var value = WeatherSnapshot(city: city, condition: String(condition.prefix(80)), temperature: temp,
-            high: high, low: low, humidity: Int(humidity), weatherCode: qCode(c["icon"] as? String),
+            high: high, low: low, humidity: Int(humidity.rounded()), weatherCode: qCode(path(currentRoot, "condition", "code") as? String),
             pm25: nil, airQualityIndex: nil, source: "qweather", updatedAt: now, stale: false,
             utcOffsetSeconds: offset, daily: days, dailyStale: false)
-        value.pressureHpa = number(c["pressure"], range: 1...1200)
-        value.pressureKind = value.pressureHpa == nil ? nil : "station"
-        value.pressureObservedAt = formatter("yyyy-MM-dd'T'HH:mmXXXXX").date(from: observed)
-        seen.removeAll()
-        if let hourly, let h = try? qRoot(hourly), let rows = h["hourly"] as? [[String: Any]] {
-            value.hourly = rows.compactMap { row -> MacWeatherHour? in
-                guard let t = row["fxTime"] as? String,
-                      let stamp = formatter("yyyy-MM-dd'T'HH:mmXXXXX").date(from: t),
-                      stamp >= now.addingTimeInterval(-3600), seen.insert(t).inserted else { return nil }
-                return MacWeatherHour(time: t, condition: String((row["text"] as? String ?? "--").prefix(80)),
-                    temperature: number(row["temp"], range: -100...100), rainProbability: number(row["pop"], range: 0...100))
-            }.sorted { $0.time < $1.time }.prefix(24).map { $0 }
-            value.hourlyStale = false
+        value.pressureHpa = quantity(currentRoot["pressure"], unit: "hPa", range: 1...1200)
+        value.pressureKind = value.pressureHpa == nil ? nil : "sea_level"
+        value.pressureObservedAt = observed
+        appendQAttributions(currentRoot, to: &value)
+        appendQAttributions(dailyRoot, to: &value)
+        var seenHours = Set<Date>()
+        if let hourly, let h = try? root(hourly), let rows = h["hours"] as? [[String: Any]] {
+            let prepared = rows.compactMap { row -> (Date, MacWeatherHour)? in
+                guard let time = row["forecastTime"] as? String, let (stamp, _) = qInstant(time),
+                      stamp >= now.addingTimeInterval(-3600), seenHours.insert(stamp).inserted else { return nil }
+                return (stamp, MacWeatherHour(time: time, condition: String((path(row, "condition", "text") as? String ?? "--").prefix(80)),
+                    temperature: quantity(row["temperature"], unit: "°C", range: -100...100),
+                    rainProbability: percentage(path(row, "precipitation", "probability"))))
+            }.sorted { $0.0 < $1.0 }.prefix(24).map { $0.1 }
+            if !prepared.isEmpty {
+                value.hourly = prepared; value.hourlyStale = false
+                appendQAttributions(h, to: &value)
+            }
         }
         return value
     }

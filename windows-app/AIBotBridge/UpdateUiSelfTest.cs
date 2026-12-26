@@ -6,7 +6,55 @@ namespace AIBotBridge;
 internal static class UpdateUiSelfTest
 {
     internal static void Run(string directory,bool offlineOnly=false) {
-        Directory.CreateDirectory(directory);byte[] firmware=new byte[2048];firmware[0]=0xe9;
+        Directory.CreateDirectory(directory);
+        {
+            string cache=Path.Combine(directory,"cached-check.json");
+            var rows=JsonSerializer.Serialize(new[]{UpdateSelfTest.Release("bridge","0.6.56","AI-bot-bridge-v0.6.56-windows-x64-setup.exe",[1])});
+            using(var seed=new UpdateService(new UpdateSelfTest.Handler {Reply=(_,_)=>Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(rows)})},snapshotFile:cache))
+                Task.Run(()=>seed.CheckAsync(default)).GetAwaiter().GetResult();
+            int calls=0;
+            var h=new UpdateSelfTest.Handler {Reply=async(_,ct)=>{Interlocked.Increment(ref calls);await Task.Delay(Timeout.Infinite,ct);return new(HttpStatusCode.OK){Content=new StringContent("[]")};}};
+            using var test=new UpdateService(h,snapshotFile:cache);
+            using var view=new UpdateCenterForm(()=>[new UpdateDevice("bridge","AI-bot","0.6.55","",true,"bridge","")],(_,_)=>Task.FromResult(false),test);
+            view.StartPosition=FormStartPosition.Manual;view.Location=new(-30000,-30000);view.ShowInTaskbar=false;
+            Exception? error=null;
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            view.Shown+=async(_,_)=>{try{
+                var table=(DataGridView)view.Controls.Find("updates",true).Single();
+                var upgrade=(Button)view.Controls.Find("download",true).Single();
+                if(table.Rows[0].Cells[2].Value?.ToString()!="0.6.56"||upgrade.Enabled||
+                    view.Controls.Find("last-check",true).Single().Text.Length==0)
+                    throw new Exception("Snapshot must be visible but not installable");
+                table.CurrentCell=table.Rows[table.Rows.Count-1].Cells[0];
+                using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                while(Volatile.Read(ref calls)==0)await Task.Delay(10,timeout.Token);
+                await Task.Delay(50);
+                var button=(Button)view.Controls.Find("download",true).Single();
+                var again=(Button)view.Controls.Find("check",true).Single();
+                again.PerformClick();again.PerformClick();
+                File.WriteAllText(Path.Combine(directory,"sample.txt"),$"ms={watch.ElapsedMilliseconds} gallery={button.Enabled} calls={calls} checked={test.CheckedAt!=null}");
+                if(!button.Enabled||test.CheckedAt!=null||calls!=1)throw new Exception("Slow catalog blocked gallery or duplicated check");
+                bool managed=false;
+                view.BeginInvoke(async ()=>{
+                    var gallery=Application.OpenForms.OfType<GalleryPackForm>().Single();
+                    try {
+                        await Task.Delay(30);
+                        managed=gallery.Controls.Find("gallery-import",true).Single().Enabled&&
+                            gallery.Controls.Find("gallery-browse",true).Single().Enabled&&
+                            !gallery.Controls.Find("painting-update",true).Single().Enabled;
+                    }finally{gallery.Close();}
+                });
+                button.PerformClick();
+                if(!managed||calls!=1||test.CheckedAt!=null)throw new Exception("Gallery blocked or duplicate query during check");
+                var cancelCheck=(Button)view.Controls.Find("update-cancel",true).Single();
+                cancelCheck.PerformClick();
+                while(cancelCheck.Visible)await Task.Delay(10,timeout.Token);
+                if(cancelCheck.Visible||test.CheckedAt!=null||!button.Enabled)throw new Exception("Cancel check");
+            }catch(Exception ex){error=ex;}finally{view.Close();}};
+            Application.Run(view);if(error!=null)throw error;
+        }
+        byte[] firmware=new byte[2048];firmware[0]=0xe9;
         byte[] package=UpdateSelfTest.Zip(new(){["VERSION"]="0.6.0"u8.ToArray(),["firmware.bin"]=firmware});
         string name="AI-bot-0.6.0-firmware-materials.zip",hash=Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant();
         byte[] installer="MZ offline test fixture"u8.ToArray();

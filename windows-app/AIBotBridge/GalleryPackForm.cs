@@ -79,13 +79,14 @@ internal sealed class GalleryPackForm : Form
         operationRow.SizeChanged+=(_,_)=>FitMessage();
         cancel.VisibleChanged+=(_,_)=>FitMessage();
         static UiText.Value CategoryText(string category)=>UiText.Message(category=="painting"?"gallery.painting":"gallery.calligraphy");
+        CancellationTokenSource? query=null;
         void RefreshStatus() {
-            import.Enabled=browse.Enabled=collection.Enabled=quality.Enabled=!_busy;check.Enabled=!_busy&&!GalleryPreferences.Full;
+            import.Enabled=browse.Enabled=collection.Enabled=quality.Enabled=!_busy;check.Enabled=!_busy&&query==null&&!GalleryPreferences.Full;
             foreach(string category in currentLabels.Keys) {
                 var hd=GalleryHdPack.Installed(category);var installed=GalleryPack.Installed(category);
                 bool missingHd=GalleryPreferences.High&&installed is not null&&hd is null;
                 if(missingHd)UiText.SetText(hdLabels[category],"gallery.no_hd");else UiText.SetRawText(hdLabels[category],"");
-                hdLabels[category].Visible=missingHd;_service.Galleries.TryGetValue(category,out var release);
+                hdLabels[category].Visible=missingHd;_service.DisplayArt.TryGetValue(category,out var release);
                 int? displayedWorks=installed is null?null:installed.Collection=="full"&&!GalleryPreferences.Full?GalleryPack.AnnualCount(category,installed):installed.Works;
                 if(installed is null)UiText.SetText(currentLabels[category],"gallery.not_installed");
                 else {
@@ -105,7 +106,7 @@ internal sealed class GalleryPackForm : Form
                 latestLabels[category].ForeColor=Color.FromArgb(88,101,119);
                 UiText.SetText(updateButtons[category],installed is null?"gallery.download":"gallery.upgrade");
                 updateButtons[category].Visible=!GalleryPreferences.Full&&installed?.Collection!="full"&&blocked is not (GalleryUpdateBlock.Current or GalleryUpdateBlock.LocalNewer);
-                updateButtons[category].Enabled=!_busy&&blocked==GalleryUpdateBlock.None;
+                updateButtons[category].Enabled=!_busy&&query==null&&_service.Verified&&blocked==GalleryUpdateBlock.None;
             }
         }
         UiText.Value? messageValue=null;
@@ -125,7 +126,7 @@ internal sealed class GalleryPackForm : Form
         }
         collection.SelectedIndexChanged+=(_,_)=>ChangeChoice();quality.SelectedIndexChanged+=(_,_)=>ChangeChoice();
         void StartOperation(bool installing) {
-            IsInstalling=installing;
+            query?.Cancel();IsInstalling=installing;
             OperationError=null;
             _busy=true;_operation=CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);cancel.Visible=true;cancel.Enabled=true;
             progress.Visible=installing;progress.Value=0;RefreshStatus();
@@ -153,16 +154,24 @@ internal sealed class GalleryPackForm : Form
             else if(_service.CheckedAt is {} checkedAt)Message(UiText.Message("gallery.checked_time",checkedAt.ToLocalTime().ToString("MM-dd HH:mm")));
         }
         async Task CheckAsync() {
-            if(_busy||GalleryPreferences.Full)return;StartOperation(false);UiText.SetText(message,"gallery.checking");
+            if(_busy||query!=null||GalleryPreferences.Full)return;
+            using var pending=CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            query=pending;OperationError=null;cancel.Enabled=cancel.Visible=true;RefreshStatus();
+            UiText.SetText(message,"gallery.checking");
             try {
-                await _service.CheckAsync(_operation!.Token);
-                if(!IsDisposed)ShowCatalogStatus();
-            }catch(Exception ex){OperationError=ex;if(!IsDisposed)Message(UiText.Message("gallery.check_failed",ex.Message));}
-            finally{EndOperation();}
+                await _service.CheckAsync(pending.Token);
+                if(!IsDisposed&&!_busy)ShowCatalogStatus();
+            }catch(OperationCanceledException) when(pending.IsCancellationRequested){
+                if(!IsDisposed&&!_busy)UiText.SetText(message,"gallery.cancelled");
+            }catch(Exception ex){OperationError=ex;if(!IsDisposed&&!_busy)Message(UiText.Message("gallery.check_failed",ex.Message));}
+            finally{query=null;if(!IsDisposed&&!_busy){cancel.Visible=false;RefreshStatus();}}
         }
+        void OnCatalog(){if(!IsDisposed&&!_busy&&query==null){RefreshStatus();ShowCatalogStatus();}}
+        _service.Changed+=OnCatalog;
+        Disposed+=(_,_)=>_service.Changed-=OnCatalog;
         check.Click+=async(_,_)=>await CheckAsync();
         foreach(var (category,button) in updateButtons)button.Click+=async(_,_)=>{
-            if(_busy||!_service.Galleries.TryGetValue(category,out var release)||GalleryUpdateCatalog.Blocked(GalleryPack.Installed(category),release) is not null)return;
+            if(_busy||query!=null||!_service.Verified||!_service.Galleries.TryGetValue(category,out var release)||GalleryUpdateCatalog.Blocked(GalleryPack.Installed(category),release) is not null)return;
             StartOperation(true);var token=_operation!.Token;bool importing=false;int shown=-1;
             Message(UiText.Message("gallery.downloading",CategoryText(category),release.Version));
             PreparedGalleryUpdate? prepared=null;bool installed=false;
@@ -188,7 +197,7 @@ internal sealed class GalleryPackForm : Form
                 EndOperation();
             }
         };
-        cancel.Click+=(_,_)=>{cancel.Enabled=false;_operation?.Cancel();};
+        cancel.Click+=(_,_)=>{cancel.Enabled=false;(_operation??query)?.Cancel();};
         browse.Click+=(_,_)=>{using var form=new GalleryBrowserForm();form.ShowDialog(this);};
         site.Click+=(_,_)=>{try{openUrl("https://github.com/yaoyouzhong/AI-bot/blob/main/DOWNLOADS.md");}catch(Exception ex){RawMessage(ex.Message);}};
         open.Click+=(_,_)=>{try{Directory.CreateDirectory(GalleryPack.Root);Process.Start(new ProcessStartInfo(GalleryPack.Root){UseShellExecute=true});}catch(Exception ex){RawMessage(ex.Message);}};
@@ -212,7 +221,7 @@ internal sealed class GalleryPackForm : Form
         tools.Height=operationRow.Height=1;
         SettingsWindow.AddTitleKey(root,"gallery.manager");
         Shown+=async(_,_)=>{
-            if(_service.CheckedAt is null)await CheckAsync();
+            if(_service.IsCheckDue(UpdateCheckTrigger.Foreground))await CheckAsync();
             else if(!GalleryPreferences.Full)ShowCatalogStatus();
         };
         FormClosing+=(_,_)=>_stop.Cancel();RefreshStatus();SettingsWindow.FitScreen(this);SettingsWindow.FitInitialContentHeight(this,viewport,()=>root.Height+LogicalToDeviceUnits(20));

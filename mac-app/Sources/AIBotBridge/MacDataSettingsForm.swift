@@ -62,7 +62,15 @@ final class MacDataSettingsForm {
                 let draft = try self.preferences(), key = self.weatherKey.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
                 self.checking = true; UiText.set(self.form.status, UiText.text("weather.testing_unsaved"))
                 Task { @MainActor [weak self] in guard let self else { return }; defer { self.checking = false }
-                    do { let value = try await preview(draft,key.isEmpty ? nil:key); UiText.set(self.form.status, UiText.text("weather.test_result_unsaved", value.source, value.city, value.condition, Int(value.temperature.rounded()))) }
+                    do {
+                        let value = try await preview(draft, key.isEmpty ? nil : key)
+                        UiText.bind(self.form.status) { status in
+                            let provider = value.source == "qweather" ? UiText.get("weather.qweather") : value.source
+                            status.stringValue = UiText.format("weather.test_result_unsaved", provider, value.city,
+                                                               value.condition, Int(value.temperature.rounded())) +
+                                value.weatherAttributions.map { "\n" + $0 }.joined()
+                        }
+                    }
                     catch { UiText.set(self.form.status, UiText.text("weather.test_failed", error.localizedDescription)) }
                 }
             } catch { UiText.raw(self.form.status, error.localizedDescription) }

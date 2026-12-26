@@ -1,0 +1,309 @@
+diff --git a/firmware/CMakeLists.txt b/firmware/CMakeLists.txt
+index f807b1b..729ec18 100644
+--- a/firmware/CMakeLists.txt
++++ b/firmware/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ cmake_minimum_required(VERSION 3.16)
+ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/WindowsNinjaResponseFiles.cmake")
+-set(PROJECT_VER "0.2.335-ui")
++set(PROJECT_VER "0.2.336-ui")
+ option(TAB5_LOCAL_ART "Build daily art support; collections are installed separately" ON)
+ if(TAB5_LOCAL_VERSION)
+     set(PROJECT_VER "${TAB5_LOCAL_VERSION}")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 390a81c..02c6975 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R13";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/ui_weather.h b/firmware/main/ui_weather.h
+index a30e85b..bf1d97c 100644
+--- a/firmware/main/ui_weather.h
++++ b/firmware/main/ui_weather.h
+@@ -229,8 +229,98 @@ static void weather_hour_curve(cJSON *hours,int count) {
+ }
+ static lv_obj_t *day_rows[7],*day_weekday[7],*day_date[7],*day_icon[7],*day_condition[7],*day_low[7],*day_high[7],*day_rain[7];
+ static lv_obj_t *day_precipitation_badge[7];
++static lv_obj_t *weather_source_button,*weather_source_label,*weather_source_overlay,*weather_source_copy;
++enum { WEATHER_SOURCE_CREDITS_CAPACITY=4097 };
++static char *weather_source_credits;
++static char weather_source_provider[64];
++
++static char *weather_source_credits_alloc(void) {
++#ifdef ESP_PLATFORM
++    // Never take camera/DMA reserve if PSRAM is unavailable.
++    return heap_caps_malloc(WEATHER_SOURCE_CREDITS_CAPACITY,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
++#else
++    return malloc(WEATHER_SOURCE_CREDITS_CAPACITY);
++#endif
++}
++static bool weather_source_credits_received;
++
++static void weather_source_toggle(lv_event_t *e) {
++    bool open=(intptr_t)lv_event_get_user_data(e)!=0;
++    if(open) {
++        lv_obj_move_foreground(weather_source_overlay);
++        lv_obj_scroll_to_y(lv_obj_get_parent(weather_source_copy),0,LV_ANIM_OFF);
++    }
++    visible(weather_source_overlay,open);
++}
++
++static void weather_source_render(cJSON *w) {
++    const char *provider=text(w,"source");
++    const bool en=ui_locale_english();
++    const char *name=!strcmp(provider,"qweather")?(en?"QWeather":"和风天气"):
++        !strcmp(provider,"open-meteo")?"Open-Meteo":provider;
++    snprintf(weather_source_provider,sizeof(weather_source_provider),"%s",name);
++    ui_text_raw(weather_source_label,en?"Data source  >":"数据来源  >");
++    size_t used=0;
++    weather_source_credits_received=false;
++    cJSON *credits=item(w,"attributions");
++    int count=cJSON_IsArray(credits)?cJSON_GetArraySize(credits):0;
++    if(count>0&&count<=24) {
++        if(!weather_source_credits)weather_source_credits=weather_source_credits_alloc();
++    }else {
++        free(weather_source_credits);weather_source_credits=NULL;
++        weather_source_credits_received=cJSON_IsArray(credits)&&count==0;
++    }
++    if(weather_source_credits) {
++        weather_source_credits_received=true;
++        cJSON *entry;
++        cJSON_ArrayForEach(entry,credits) {
++            if(!cJSON_IsString(entry)||!entry->valuestring[0])continue;
++            size_t size=strlen(entry->valuestring);
++            if(WEATHER_SOURCE_CREDITS_CAPACITY-used<=size+2) {
++                weather_source_credits_received=false;used=0;break;
++            }
++            if(used){weather_source_credits[used++]='\n';weather_source_credits[used++]='\n';}
++            memcpy(weather_source_credits+used,entry->valuestring,size);used+=size;
++        }
++    }
++    if(weather_source_credits)weather_source_credits[used]='\0';
++    const char *detail=used?weather_source_credits:
++        weather_source_credits_received?(en?"No additional credits":"无附加归因"):
++        (en?"No additional credits received":"未收到附加归因");
++    ui_text_raw(lv_obj_get_child(lv_obj_get_child(weather_source_overlay,0),0),en?"Data source":"数据来源");
++    ui_text_raw(lv_obj_get_child(lv_obj_get_child(weather_source_overlay,0),2),weather_source_provider[0]?weather_source_provider:"--");
++    if(strcmp(lv_label_get_text(weather_source_copy),detail)!=0)ui_text_raw(weather_source_copy,detail);
++}
++
++static void weather_source_create(lv_obj_t *parent) {
++    weather_source_button=button(parent,"",978,0,242,weather_source_toggle,1);
++    weather_source_label=lv_obj_get_child(weather_source_button,0);
++    tint(weather_source_label,BLUE);
++    weather_source_overlay=shape(parent,0,0,1220,500,0x080D13,0);
++    lv_obj_set_style_bg_opa(weather_source_overlay,LV_OPA_70,0);
++    lv_obj_add_flag(weather_source_overlay,LV_OBJ_FLAG_CLICKABLE);
++    lv_obj_remove_flag(weather_source_overlay,LV_OBJ_FLAG_SCROLLABLE);
++    lv_obj_add_event_cb(weather_source_overlay,weather_source_toggle,LV_EVENT_CLICKED,NULL);
++    lv_obj_t *panel=shape(weather_source_overlay,642,4,566,438,0x18283A,20);
++    lv_obj_add_flag(panel,LV_OBJ_FLAG_CLICKABLE);
++    lv_obj_remove_flag(panel,LV_OBJ_FLAG_SCROLLABLE);
++    weather_text(panel,"",26,20,422,&tab5_font_30,INK,LV_TEXT_ALIGN_LEFT);
++    button(panel,LV_SYMBOL_CLOSE,480,10,62,weather_source_toggle,0);
++    weather_text(panel,"",26,82,488,&tab5_font_24,BLUE,LV_TEXT_ALIGN_LEFT);
++    lv_obj_t *scroll=shape(panel,24,130,518,274,0x21384F,12);
++    lv_obj_add_flag(scroll,LV_OBJ_FLAG_SCROLLABLE);
++    lv_obj_set_scroll_dir(scroll,LV_DIR_VER);
++    lv_obj_set_scrollbar_mode(scroll,LV_SCROLLBAR_MODE_AUTO);
++    weather_source_copy=label(scroll,"",16,14,482,false);
++    ui_text_font(weather_source_copy,&tab5_font_24,0);
++    tint(weather_source_copy,INK);
++    lv_label_set_long_mode(weather_source_copy,LV_LABEL_LONG_WRAP);
++    visible(weather_source_overlay,false);
++}
++
+ static int weather_section;
+ static void weather_choose(lv_event_t *e) {
++    if(weather_source_overlay)visible(weather_source_overlay,false);
+     weather_section=(int)(intptr_t)lv_event_get_user_data(e);
+     for(int i=0;i<3;i++) {
+         visible(weather_panels[i],i==weather_section);
+@@ -266,6 +356,7 @@ static void weather_day_precipitation(int i,cJSON *day) {
+ }
+ static void weather_forecast_render(cJSON *w) {
+     cJSON *hours=item(w,"hourly"),*days=item(w,"daily");
++    weather_source_render(w);
+     const char *provider=text(w,"source");
+     const char *city=text(w,"city");char source[256];
+     snprintf(source,sizeof(source),"· %s%s",!strcmp(provider,"qweather")?UI_L(1070):!strcmp(provider,"open-meteo")?"Open-Meteo":provider,
+@@ -274,8 +365,8 @@ static void weather_forecast_render(cJSON *w) {
+     lv_point_t city_size,source_size;
+     lv_text_get_size(&city_size,city,&tab5_font_30,0,0,LV_COORD_MAX,LV_TEXT_FLAG_NONE);
+     lv_text_get_size(&source_size,source,&tab5_font_24,0,0,LV_COORD_MAX,LV_TEXT_FLAG_NONE);
+-    int source_width=source_size.x+4>280?280:source_size.x+4;
+-    int city_width=city_size.x+4>630-source_width-20?630-source_width-20:city_size.x+4;
++    int source_width=source_size.x+4>204?204:source_size.x+4;
++    int city_width=city_size.x+4>408-source_width-20?408-source_width-20:city_size.x+4;
+     lv_obj_set_width(weather,city_width);lv_obj_set_width(forecast_note,source_width);
+     lv_obj_set_x(forecast_note,city_width+20);
+     ui_text(weather,city);ui_text(forecast_note,source);
+@@ -350,7 +441,7 @@ static UI_INIT_SMALL void weather_create(lv_obj_t *p) {
+     lv_obj_set_height(forecast_note,32);lv_label_set_long_mode(forecast_note,LV_LABEL_LONG_DOT);
+     const char *names[]={UI_L(1074),UI_L(1075),UI_L(1076)};
+     for(int i=0;i<3;i++) {
+-        weather_nav[i]=button(p,names[i],650+i*192,0,186,weather_choose,i);
++        weather_nav[i]=button(p,names[i],424+i*183,0,174,weather_choose,i);
+         weather_panels[i]=lv_obj_create(p);lv_obj_remove_style_all(weather_panels[i]);
+         lv_obj_set_pos(weather_panels[i],0,72);lv_obj_set_size(weather_panels[i],1220,428);
+         lv_obj_set_scroll_dir(weather_panels[i],LV_DIR_VER);lv_obj_set_scrollbar_mode(weather_panels[i],LV_SCROLLBAR_MODE_AUTO);
+@@ -452,5 +543,6 @@ static UI_INIT_SMALL void weather_create(lv_obj_t *p) {
+         day_rain[i]=weather_text(c,"",6,320,WEATHER_DAY_WIDTH-12,&tab5_font_24,MUTED,LV_TEXT_ALIGN_CENTER);
+     }
+     for(int i=0;i<2;i++){forecast_empty[i]=label(weather_panels[i+1],UI_L(1081),0,160,1220,false);lv_obj_set_style_text_align(forecast_empty[i],LV_TEXT_ALIGN_CENTER,0);}
++    weather_source_create(p);
+     lv_obj_send_event(weather_nav[0],LV_EVENT_CLICKED,NULL);
+ }
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+index 949560a..785a3c0 100644
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2321,7 +2321,36 @@ int main(void) {
+     assert(ui_time_value(&steady,0,0,120000)==1120000); // disconnected local time keeps advancing
+     assert(ui_time_value(&steady,1200000,120100,120100)==1200000); // deliberate large clock correction
+     if(getenv("TAB5_LANGUAGE_BOOT_EN")||getenv("TAB5_CHAT_EN"))preview_display_language=1;
+-    lv_init(); ui_start();
++    lv_init(); ui_start();
++    if(getenv("TAB5_WEATHER_SOURCE_ONLY")){
++        const char *url="https://example.invalid/first-section/long-component/no-truncation/third-and-fourth-section/provider/license/complete-credit/terms?version=1&section=attribution#end";
++        cJSON *sample=cJSON_CreateObject();
++        cJSON_AddStringToObject(sample,"city","Synthetic");
++        cJSON_AddStringToObject(sample,"source","qweather");
++        cJSON *credits=cJSON_AddArrayToObject(sample,"attributions");
++        cJSON_AddItemToArray(credits,cJSON_CreateString("Provider A"));
++        cJSON_AddItemToArray(credits,cJSON_CreateString(url));
++        page(2);
++        weather_forecast_render(sample);
++        assert(lv_obj_has_flag(weather_source_overlay,LV_OBJ_FLAG_HIDDEN));
++        capture("weather-source-default");
++        lv_obj_send_event(weather_source_button,LV_EVENT_CLICKED,NULL);
++        assert(!lv_obj_has_flag(weather_source_overlay,LV_OBJ_FLAG_HIDDEN));
++        char expected[256];snprintf(expected,sizeof(expected),"Provider A\n\n%s",url);
++        assert(!strcmp(lv_label_get_text(weather_source_copy),expected));
++        assert(lv_obj_get_style_text_font(weather_source_copy,0));
++        capture("weather-source-details");
++        lv_obj_send_event(weather_source_overlay,LV_EVENT_CLICKED,NULL);
++        assert(lv_obj_has_flag(weather_source_overlay,LV_OBJ_FLAG_HIDDEN));
++        cJSON_DeleteItemFromObject(sample,"attributions");
++        cJSON_ReplaceItemInObject(sample,"source",cJSON_CreateString("open-meteo"));
++        weather_forecast_render(sample);
++        assert(!strstr(lv_label_get_text(weather_source_copy),"example.invalid"));
++        assert(!strcmp(weather_source_provider,"Open-Meteo"));
++        cJSON_Delete(sample);
++        puts("WEATHER_SOURCE_UI_OK opens closes full_long_url clears_on_provider_fallback");
++        return 0;
++    }
+     if(getenv("TAB5_RESIDENT_ONLY")){resident_test();return 0;}
+ #if TAB5_LOCAL_ART
+     if(getenv("TAB5_SPEED_CACHE_ONLY")){
+@@ -5061,7 +5090,8 @@ int main(void) {
+         cJSON_AddStringToObject(d,"date",stamp);cJSON_AddStringToObject(d,"condition",i%3?"晴":"中雨");cJSON_AddNumberToObject(d,"low",19+i);cJSON_AddNumberToObject(d,"high",25+i);
+         if(i%2)cJSON_AddNumberToObject(d,"rainProbability",20);else cJSON_AddNumberToObject(d,"precipitationMm",2.4);
+     }
+-    page(2);weather_forecast_render(weather_data);capture("weather-current-forecast-tabs");
++    page(2);weather_forecast_render(weather_data);capture("weather-current-forecast-tabs");
++
+     const char *temperature_keys[]={"low","high","temperature"};cJSON *saved_temperatures[3];
+     for(int i=0;i<3;i++)saved_temperatures[i]=cJSON_Duplicate(item(weather_data,temperature_keys[i]),true);
+     const double temperature_cases[][3]={{-12,-2,-7},{4,4,4},{21,29,21},{21,29,29},{21,29,30},{29,21,26},{-101,29,26},{21,101,26}};
+@@ -5112,7 +5142,11 @@ int main(void) {
+     weather_forecast_render(NULL);capture("weather-forecast-unavailable");assert(!lv_obj_has_flag(forecast_empty[1],LV_OBJ_FLAG_HIDDEN));
+     weather_forecast_render(weather_data);lv_obj_send_event(weather_nav[0],LV_EVENT_CLICKED,NULL);workbench_return(NULL);
+     assert(!strcmp(lv_label_get_text(home_lunar),"八月十三"));
+-    assert(!lv_obj_has_flag(home_term,LV_OBJ_FLAG_HIDDEN)&&!strcmp(lv_label_get_text(home_term),"秋分"));
++    printf("HOME_SOLAR_TERM_FIXTURE date=%s raw=[%s] rendered=[%s] visible=%d\n",
++           text(item(shown,"calendar"),"date"),text(item(shown,"calendar"),"solarTermLabel"),
++           lv_label_get_text(home_term),!lv_obj_has_flag(home_term,LV_OBJ_FLAG_HIDDEN));
++    // The overview appends the term to the lunar-date label as a separate suffix.
++    assert(!lv_obj_has_flag(home_term,LV_OBJ_FLAG_HIDDEN)&&!strcmp(lv_label_get_text(home_term)," · 秋分"));
+     cJSON *home_fixture=shown;
+     int64_t home_saved_offline=offline_since;link_kind home_saved_link=last_link;
+     offline_since=-1;last_link=LINK_USB;
+@@ -5892,14 +5926,16 @@ int main(void) {
+     assert(press_text(codex_keyboard,"中英"));
+     lv_textarea_set_text(codex_input,"前后");lv_textarea_set_cursor_pos(codex_input,1);
+     type_spelling("nihao");choose_word("你好");assert(!strcmp(lv_textarea_get_text(codex_input),"前你好后"));
+-    // Pending spelling is saved with its own task, never carried to another draft.
+-    lv_textarea_set_text(codex_input,"");type_spelling("nihao");
++    // Switching tasks keeps confirmed draft text, never commits or leaks pending nine-key composition.
++    lv_textarea_set_text(codex_input,"已确认草稿");type_spelling("nihao");
++    assert(!strcmp(tab5_ime_pending(),"64426"));
+     lv_dropdown_set_selected(codex_project_picker,1);lv_obj_send_event(codex_project_picker,LV_EVENT_VALUE_CHANGED,NULL);
+     lv_obj_send_event(codex_task_rows[0],LV_EVENT_CLICKED,NULL);
+     assert(!tab5_ime_pending()[0]&&!strcmp(lv_textarea_get_text(codex_input),"项目二的草稿"));
+     lv_dropdown_set_selected(codex_project_picker,0);lv_obj_send_event(codex_project_picker,LV_EVENT_VALUE_CHANGED,NULL);
+     lv_obj_send_event(codex_task_rows[0],LV_EVENT_CLICKED,NULL);
+-    assert(!strcmp(lv_textarea_get_text(codex_input),"nihao"));
++    assert(!tab5_ime_pending()[0]&&!strcmp(lv_textarea_get_text(codex_input),"已确认草稿"));
++    puts("CODEX_DRAFT_SWITCH_OK confirmed_text_preserved pending_nine_key_not_committed_or_leaked");
+     lv_textarea_set_text(codex_input,"");
+     lv_area_t keyboard_area,page_area;
+     lv_obj_get_coords(codex_keyboard,&keyboard_area);
+@@ -6129,14 +6165,20 @@ int main(void) {
+     for(int i=0;i<80;i++)codex_drafts[i].dirty=false;
+     saved=codex_draft_for(codex_selected,false);codex_store_text(saved,"",false);saved->loaded=false;codex_set_text("");
+     codex_reading=false;codex_syncing=false;codex_sync_next=0;preview_result_code=-1;
+-    codex_sync_tick(20000);assert(codex_syncing&&!strcmp(preview_operation,"draft-load"));
++    const int64_t draft_test_now=esp_timer_get_time()/1000;
++    // This case is a normal save, not the preceding recovered-checkpoint scenario.
++    printf("DRAFT_SYNC_FIXTURE prior_restored=%d fresh_transport_age=%lld\n",
++           saved->restored,(long long)(draft_test_now-last_received));
++    saved->restored=false;
++    last_received=draft_test_now;
++    codex_sync_tick(draft_test_now);assert(codex_syncing&&!strcmp(preview_operation,"draft-load"));
+     cJSON *draft_view=cJSON_AddObjectToObject(remote,"draftView");
+     cJSON_AddStringToObject(draft_view,"taskId",codex_selected);cJSON_AddStringToObject(draft_view,"requestId",codex_sync_request);cJSON_AddStringToObject(draft_view,"text","旧草稿");
+-    lv_textarea_set_text(codex_input,"刚输入的新内容");preview_result_code=200;codex_sync_tick(20100);
++    lv_textarea_set_text(codex_input,"刚输入的新内容");preview_result_code=200;codex_sync_tick(draft_test_now+100);
+     assert(!strcmp(lv_textarea_get_text(codex_input),"刚输入的新内容")&&saved->dirty);
+     // Save completion only clears the exact revision that was sent.
+-    preview_result_code=-1;codex_sync_tick(25000);assert(codex_syncing&&!strcmp(preview_operation,"draft-save"));
+-    lv_textarea_set_text(codex_input,"保存期间继续输入");preview_result_code=200;codex_sync_tick(25100);assert(saved->dirty);
++    preview_result_code=-1;codex_sync_tick(draft_test_now+5000);assert(codex_syncing&&!strcmp(preview_operation,"draft-save"));
++    lv_textarea_set_text(codex_input,"保存期间继续输入");preview_result_code=200;codex_sync_tick(draft_test_now+5100);assert(saved->dirty);
+     codex_syncing=false;codex_load_waiting=false;
+     char selected_before[37];snprintf(selected_before,sizeof(selected_before),"%s",codex_selected);
+     snprintf(codex_selected,sizeof(codex_selected),"00000000-0000-4000-8000-000000000999");codex_load_draft();
+@@ -6151,12 +6193,17 @@ int main(void) {
+     assert(lv_obj_get_scroll_bottom(market_columns[0])>0);
+     assert(!lv_obj_has_flag(market_scroll_hint,LV_OBJ_FLAG_HIDDEN));
+     capture("markets-scroll");
+-    lv_obj_t *options=NULL,*settings_parent=settings_panels[2];
+-    for(unsigned i=0;i<lv_obj_get_child_count(settings_parent);i++) {
+-        lv_obj_t *candidate=lv_obj_get_child(settings_parent,i),*title=lv_obj_get_child(candidate,0);
+-        if(title&&lv_obj_check_type(title,&lv_label_class)&&!strcmp(lv_label_get_text(title),"总览显示的模型")){options=candidate;break;}
+-    }
+-    assert(options&&lv_obj_get_child_count(options)==14);
++    lv_obj_t *options=display_home_options;
++    assert(options&&lv_obj_get_parent(options)==settings_panels[2]);
++    assert(!strcmp(lv_label_get_text(lv_obj_get_child(options,0)),UI_L(347)));
++    assert(lv_obj_get_parent(home_auto_check)==options&&lv_obj_check_type(home_auto_check,&lv_checkbox_class));
++    for(int model=0;model<UI_HOME_PROVIDERS;model++){
++        assert(home_model_checks[model]&&lv_obj_get_parent(home_model_checks[model])==options);
++        assert(lv_obj_check_type(home_model_checks[model],&lv_checkbox_class));
++        assert(!strcmp(lv_checkbox_get_text(home_model_checks[model]),home_provider_name(model)));
++    }
++    assert(lv_obj_get_child_count(options)==UI_HOME_PROVIDERS+3);
++    printf("OVERVIEW_MODEL_SETTINGS_OK models=%d direct_children=%u\n",UI_HOME_PROVIDERS,(unsigned)lv_obj_get_child_count(options));
+     preview_network_workflow();
+     page(9);
+     for(int i=0;i<SETTINGS_CATEGORIES;i++) {
+@@ -6458,13 +6505,7 @@ int main(void) {
+     lv_indev_set_display(model_touch,lv_display_get_default());lv_indev_set_read_cb(model_touch,camera_touch_read);
+     for(int id=0;id<UI_HOME_PROVIDERS;id++) {
+         lv_obj_t *option=home_model_checks[id],*logo=lv_obj_get_child(option,0);lv_area_t area;
+-        if(id==GOOGLE_QUOTA_INDEX) {
+-            assert(!logo&&!strcmp(lv_checkbox_get_text(option),"Gemini"));
+-            lv_obj_get_coords(option,&area);lv_point_t center={(area.x1+area.x2)/2,(area.y1+area.y2)/2};
+-            gallery_pointer_click(model_touch,center);assert(home_models==(1u<<id)&&preview_saved_models==(1u<<id));
+-            gallery_pointer_click(model_touch,center);assert(home_models==0&&preview_saved_models==0);
+-            continue;
+-        }
++        if(id==GOOGLE_QUOTA_INDEX)assert(logo&&!strcmp(lv_checkbox_get_text(option),"Gemini"));
+         assert(lv_image_get_src(logo)==(id==1?&brand_openai_option_image:home_provider_logos[id])&&!lv_obj_has_flag(logo,LV_OBJ_FLAG_CLICKABLE));
+         for(int large=0;large<2;large++) {
+             lv_point_t size;lv_text_get_size(&size,home_provider_names[id],large?&tab5_font_30:&tab5_font_24,0,0,LV_COORD_MAX,LV_TEXT_FLAG_NONE);
