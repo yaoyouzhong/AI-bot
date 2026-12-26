@@ -67,6 +67,34 @@ final class WeatherForecastTests: XCTestCase {
         XCTAssertEqual(partial.temperature, 21); XCTAssertNil(partial.hourly)
         XCTAssertThrowsError(try MacWeatherForecast.qweather(current: Data(#"{"code":"401"}"#.utf8), daily: d, hourly: h, city: "Synthetic", now: now))
     }
+    func testTab5CarriesCompleteWeatherAttributionsWithoutChangingLegacyWire() throws {
+        let name = "attribution-fixture-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = MacDataStore(defaults: defaults)
+        let reader = SessionActivityReader(metadata: MacActivitySampler(scan: { _ in MacActivityTotals() }))
+        var weather = WeatherSnapshot(city: "Synthetic", condition: "Clear", temperature: 20,
+                                      high: 25, low: 15, humidity: 50, weatherCode: 0,
+                                      source: "qweather", updatedAt: now, stale: false)
+        let credits = ["示例数据来源", "https://example.invalid/provider"]
+        weather.weatherAttributions = credits
+        func wire(_ value: WeatherSnapshot) throws -> [String: Any] {
+            store.update(weather: value)
+            let snapshot = reader.capture(extras: store.snapshot())
+            let frame = try MacTab5Protocol.snapshot(snapshot, device: "001122334455", session: "fixture", sequence: 1, command: nil)
+            let root = try XCTUnwrap(MacTab5Protocol.object(frame)["data"] as? [String: Any])
+            return try XCTUnwrap(root["weather"] as? [String: Any])
+        }
+        let tab5 = try wire(weather)
+        XCTAssertEqual(tab5["attributions"] as? [String], credits)
+        let general = try MacTab5Protocol.object(JSONEncoder().encode(weather))
+        XCTAssertNil(general["attributions"])
+        XCTAssertNil(general["weatherAttributions"])
+        weather.weatherAttributions.append(String(repeating: "x", count: 4096))
+        let oversized = try wire(weather)
+        XCTAssertNil(oversized["attributions"])
+    }
+
     func testForecastCacheAndActualTab5PacketRetainSeries() throws {
         let name = "forecast-fixture-" + UUID().uuidString
         let defaults = UserDefaults(suiteName: name)!
