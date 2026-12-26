@@ -24,13 +24,74 @@ internal static class WeatherForecast
             at.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)==date)return at.ToString("HH:mm",CultureInfo.InvariantCulture);
         return null;
     }
-    internal static WeatherHour[] QHours(JsonElement root)=>root.TryGetProperty("hourly",out var hours)&&hours.ValueKind==JsonValueKind.Array
-        ?hours.EnumerateArray().Select(h=>new WeatherHour(Text(h,"fxTime"),Text(h,"text"),Number(h,"temp"),Percent(Number(h,"pop"))))
-            .Where(h=>DateTimeOffset.TryParse(h.Time,CultureInfo.InvariantCulture,DateTimeStyles.None,out _)).OrderBy(h=>h.Time,StringComparer.Ordinal).Take(24).ToArray():[];
-    internal static WeatherDay[] QDays(JsonElement root)=>root.TryGetProperty("daily",out var days)&&days.ValueKind==JsonValueKind.Array
-        ?days.EnumerateArray().Select(d=>new WeatherDay(Text(d,"fxDate"),Text(d,"textDay"),Number(d,"tempMin"),Number(d,"tempMax"),null,Number(d,"precip"),
-            SolarTime(Text(d,"sunrise"),Text(d,"fxDate")),SolarTime(Text(d,"sunset"),Text(d,"fxDate"))))
-            .Where(d=>DateOnly.TryParseExact(d.Date,"yyyy-MM-dd",out _)).OrderBy(d=>d.Date,StringComparer.Ordinal).Take(7).ToArray():[];
+    internal static JsonElement Child(JsonElement root,string key)=>
+        root.ValueKind==JsonValueKind.Object&&root.TryGetProperty(key,out var value)?value:default;
+    internal static string QText(JsonElement root,string key)=>Child(root,key) is { ValueKind: JsonValueKind.String } item
+        ? item.GetString()??"" : "";
+    internal static double? Quantity(JsonElement root,string key,string unit) {
+        var quantity=Child(root,key);
+        return QText(quantity,"unit")==unit?Number(Child(quantity,"value")):null;
+    }
+    internal static double? RatioPercent(JsonElement root,string key)=>
+        Number(Child(root,key)) is double value&&value is >=0 and <=1?value*100:null;
+    internal static DateTimeOffset? QTime(JsonElement root,string key)=>
+        DateTimeOffset.TryParseExact(QText(root,key),["yyyy-MM-dd'T'HH:mmK","yyyy-MM-dd'T'HH:mm:ssK","yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"],
+            CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var time)?time:null;
+    internal static DateTimeOffset QLocal(DateTimeOffset time,TimeZoneInfo? zone,TimeSpan fallbackOffset)=>
+        zone is not null?TimeZoneInfo.ConvertTime(time,zone):time.Offset==TimeSpan.Zero?time.ToOffset(fallbackOffset):time;
+    internal static TimeZoneInfo? QTimeZone(string zoneId) {
+        if(string.IsNullOrEmpty(zoneId))return null;
+        try{return TimeZoneInfo.FindSystemTimeZoneById(zoneId);}
+        catch(TimeZoneNotFoundException){return null;}
+        catch(InvalidTimeZoneException){return null;}
+    }
+    internal static WeatherHour[] QHours(JsonElement root,TimeZoneInfo? zone,TimeSpan fallbackOffset) {
+        var hours=Child(root,"hours");
+        if(hours.ValueKind!=JsonValueKind.Array)return [];
+        var result=new List<(DateTimeOffset Time,WeatherHour Value)>();
+        foreach(var hour in hours.EnumerateArray()) {
+            if(QTime(hour,"forecastTime") is not DateTimeOffset instant)continue;
+            var local=QLocal(instant,zone,fallbackOffset);
+            result.Add((instant,new(local.ToString("yyyy-MM-dd'T'HH:mmzzz",CultureInfo.InvariantCulture),
+                QText(Child(hour,"condition"),"text"),Quantity(hour,"temperature","°C"),
+                RatioPercent(Child(hour,"precipitation"),"probability"))));
+        }
+        return result.OrderBy(x=>x.Time).Select(x=>x.Value).Take(24).ToArray();
+    }
+    internal static WeatherDay[] QDays(JsonElement root,TimeZoneInfo? zone,TimeSpan fallbackOffset) {
+        var days=Child(root,"days");
+        if(days.ValueKind!=JsonValueKind.Array)return [];
+        var result=new List<WeatherDay>();
+        foreach(var day in days.EnumerateArray()) {
+            var daytime=Child(day,"daytime");
+            if((QTime(day,"forecastStartTime")??QTime(daytime,"forecastStartTime")) is not DateTimeOffset start)continue;
+            var date=QLocal(start,zone,fallbackOffset).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+            var dayPrecip=Child(daytime,"precipitation");
+            var nightPrecip=Child(Child(day,"nighttime"),"precipitation");
+            var dayProbability=RatioPercent(dayPrecip,"probability");
+            var nightProbability=RatioPercent(nightPrecip,"probability");
+            var dayAmount=Quantity(dayPrecip,"amount","mm");
+            var nightAmount=Quantity(nightPrecip,"amount","mm");
+            var astro=Child(day,"astro");
+            if(dayAmount is <0)dayAmount=null;
+            if(nightAmount is <0)nightAmount=null;
+            var sunrise=QLocalSolar(astro,"sunrise",date,zone,fallbackOffset);
+            var sunset=QLocalSolar(astro,"sunset",date,zone,fallbackOffset);
+            double? daylight=sunrise is DateTimeOffset rise&&sunset is DateTimeOffset set&&
+                (set-rise).TotalSeconds is >=0 and <=86400?(set-rise).TotalSeconds:null;
+            result.Add(new(date,QText(Child(daytime,"condition"),"text"),
+                Quantity(day,"temperatureMin","°C"),Quantity(day,"temperatureMax","°C"),
+                dayProbability is double dp&&nightProbability is double np?Math.Max(dp,np):null,
+                dayAmount+nightAmount,sunrise?.ToString("HH:mm",CultureInfo.InvariantCulture),
+                sunset?.ToString("HH:mm",CultureInfo.InvariantCulture),daylight));
+        }
+        return result.OrderBy(d=>d.Date,StringComparer.Ordinal).Take(7).ToArray();
+    }
+    private static DateTimeOffset? QLocalSolar(JsonElement astro,string field,string date,TimeZoneInfo? zone,TimeSpan fallbackOffset) {
+        if(QTime(astro,field) is not DateTimeOffset time)return null;
+        var local=QLocal(time,zone,fallbackOffset);
+        return local.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)==date?local:null;
+    }
     private static double? At(JsonElement array,string key,int i)=>array.TryGetProperty(key,out var values)&&values.ValueKind==JsonValueKind.Array&&i<values.GetArrayLength()?Number(values[i]):null;
     private static string TextAt(JsonElement array,string key,int i)=>array.TryGetProperty(key,out var values)&&values.ValueKind==JsonValueKind.Array&&i<values.GetArrayLength()&&values[i].ValueKind==JsonValueKind.String?values[i].GetString()??"":"";
     internal static WeatherHour[] MeteoHours(JsonElement root,DateTime localNow,Func<int,string> condition) {

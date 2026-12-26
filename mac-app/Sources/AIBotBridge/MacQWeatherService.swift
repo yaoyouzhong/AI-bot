@@ -47,10 +47,11 @@ actor MacQWeatherService {
         }
     }
     private let session: URLSession
-    init() {
+    init(session: URLSession? = nil) {
+        if let session { self.session = session; return }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10; configuration.timeoutIntervalForResource = 15
-        session = URLSession(configuration: configuration, delegate: MacWeatherNoRedirect(), delegateQueue: nil)
+        self.session = URLSession(configuration: configuration, delegate: MacWeatherNoRedirect(), delegateQueue: nil)
     }
     nonisolated static func validHost(_ host: String) -> Bool {
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
@@ -61,32 +62,56 @@ actor MacQWeatherService {
             part.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
         }
     }
-    nonisolated static func request(host: String, key: String, path: String, location: String) throws -> URLRequest {
-        guard validHost(host), ["/v7/weather/now", "/v7/weather/7d", "/v7/weather/24h", "/geo/v2/city/lookup"].contains(path),
-              !key.isEmpty, key.utf8.allSatisfy({ (33...126).contains($0) }) else { throw Failure.configuration }
-        var c = URLComponents(); c.scheme = "https"; c.host = host; c.path = path
-        c.queryItems = [URLQueryItem(name: "location", value: location), URLQueryItem(name: "lang", value: "zh")]
-        if path == "/geo/v2/city/lookup" { c.queryItems?.append(URLQueryItem(name: "number", value: "1")) }
-        var request = URLRequest(url: c.url!)
+    enum WeatherEndpoint: String {
+        case current, hourly, daily
+    }
+
+    private nonisolated static func makeRequest(host: String, key: String, path: String,
+                                                  query: [URLQueryItem]) throws -> URLRequest {
+        guard validHost(host), !key.isEmpty,
+              key.utf8.allSatisfy({ (33...126).contains($0) }) else { throw Failure.configuration }
+        var components = URLComponents()
+        components.scheme = "https"; components.host = host; components.path = path
+        components.queryItems = query
+        guard let url = components.url else { throw Failure.configuration }
+        var request = URLRequest(url: url)
         request.setValue(key, forHTTPHeaderField: "X-QW-Api-Key")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         return request
     }
-    nonisolated static func airRequest(host: String, key: String, latitude: Double, longitude: Double) throws -> URLRequest {
+
+    nonisolated static func geoRequest(host: String, key: String, location: String) throws -> URLRequest {
+        try makeRequest(host: host, key: key, path: "/geo/v2/city/lookup", query: [
+            URLQueryItem(name: "location", value: location), URLQueryItem(name: "lang", value: "zh"),
+            URLQueryItem(name: "number", value: "1"),
+        ])
+    }
+
+    private nonisolated static func coordinates(_ latitude: Double, _ longitude: Double) throws -> String {
         guard latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude), (-180...180).contains(longitude) else {
             throw Failure.configuration
         }
-        var request = try request(host: host, key: key, path: "/v7/weather/now", location: "")
-        var c = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
-        c.path = String(format: "/airquality/v1/current/%.2f/%.2f", locale: Locale(identifier: "en_US_POSIX"), latitude, longitude)
-        c.queryItems = [URLQueryItem(name: "lang", value: "zh")]
-        request.url = c.url!
-        return request
+        return String(format: "%.2f/%.2f", locale: Locale(identifier: "en_US_POSIX"), latitude, longitude)
     }
-    private func get(host: String, key: String, path: String, location: String) async throws -> Data {
-        let request = try Self.request(host: host, key: key, path: path, location: location)
-        return try await get(request)
+
+    nonisolated static func weatherRequest(_ endpoint: WeatherEndpoint, host: String, key: String,
+                                            latitude: Double, longitude: Double) throws -> URLRequest {
+        let location = try coordinates(latitude, longitude)
+        var query = [URLQueryItem(name: "lang", value: "zh"), URLQueryItem(name: "localTime", value: "true")]
+        switch endpoint {
+        case .current: break
+        case .hourly: query.append(URLQueryItem(name: "hours", value: "24"))
+        case .daily: query.append(URLQueryItem(name: "days", value: "7"))
+        }
+        return try makeRequest(host: host, key: key, path: "/weather/v1/\(endpoint.rawValue)/\(location)", query: query)
     }
+
+    nonisolated static func airRequest(host: String, key: String, latitude: Double, longitude: Double) throws -> URLRequest {
+        let location = try coordinates(latitude, longitude)
+        return try makeRequest(host: host, key: key, path: "/airquality/v1/current/\(location)",
+                               query: [URLQueryItem(name: "lang", value: "zh")])
+    }
+
     private func get(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await session.data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw Failure.response }
@@ -105,7 +130,7 @@ actor MacQWeatherService {
 
     func resolveCity(_ city: String, host: String, key: String) async throws -> City {
         guard !city.isEmpty else { throw Failure.configuration }
-        let data = try await get(host: host, key: key, path: "/geo/v2/city/lookup", location: city)
+        let data = try await get(Self.geoRequest(host: host, key: key, location: city))
         return try Self.parseCity(data)
     }
 
@@ -161,22 +186,21 @@ actor MacQWeatherService {
                 if shiftedCity.mainland { city = shiftedCity; lat = shiftedLat; lon = shiftedLon }
             }
         }
-        // Forecast by district ID avoids rounding back across a district edge.
-        // The separate AQI endpoint takes latitude/longitude to two decimals.
-        return try await fetch(host: host, key: key, latitude: lat, longitude: lon, label: city.automaticLabel, locationID: city.id)
+        // v1 accepts coordinates only; retain district lookup for the visible label.
+        return try await fetch(host: host, key: key, latitude: lat, longitude: lon, label: city.automaticLabel)
     }
 
-    func fetch(host: String, key: String, latitude: Double, longitude: Double, label: String, locationID: String? = nil) async throws -> WeatherSnapshot {
-        guard latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude), (-180...180).contains(longitude) else {
-            throw Failure.configuration
-        }
-        let location = locationID ?? String(format: "%.2f,%.2f", locale: Locale(identifier: "en_US_POSIX"), longitude, latitude)
-        async let current = get(host: host, key: key, path: "/v7/weather/now", location: location)
-        async let daily = get(host: host, key: key, path: "/v7/weather/7d", location: location)
-        async let hourly = try? get(host: host, key: key, path: "/v7/weather/24h", location: location)
+    func fetch(host: String, key: String, latitude: Double, longitude: Double, label: String,
+               now: Date = Date()) async throws -> WeatherSnapshot {
+        let currentRequest = try Self.weatherRequest(.current, host: host, key: key, latitude: latitude, longitude: longitude)
+        let dailyRequest = try Self.weatherRequest(.daily, host: host, key: key, latitude: latitude, longitude: longitude)
+        let hourlyRequest = try Self.weatherRequest(.hourly, host: host, key: key, latitude: latitude, longitude: longitude)
+        async let current = get(currentRequest)
+        async let daily = get(dailyRequest)
+        async let hourly = try? get(hourlyRequest)
         async let air = try? get(Self.airRequest(host: host, key: key, latitude: latitude, longitude: longitude))
-        var value = try await MacWeatherForecast.qweather(current: current, daily: daily, hourly: hourly, city: label)
-        value.pressureLocation = location
+        var value = try await MacWeatherForecast.qweather(current: current, daily: daily, hourly: hourly, city: label, now: now)
+        value.pressureLocation = try Self.coordinates(latitude, longitude)
         MacWeatherForecast.addQAir(await air, to: &value)
         return value
     }

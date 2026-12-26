@@ -152,7 +152,12 @@ internal sealed class UiLanguageToolsValidation : IDisposable
     internal static void ValidateMinimumLayouts(string directory) {
         using var computer=new ComputerControlForm(new(Path.Combine(directory,"minimum-tools-launchers.json")));
         using var updates=new UpdateService(new OfflineCatalog());
-        updates.CheckAsync(CancellationToken.None).GetAwaiter().GetResult();
+        // CheckAsync yields before loading its catalog. This fixture is already on
+        // the WinForms STA, so waiting there for a captured UI continuation deadlocks.
+        // Prime the offline catalog on the pool before constructing its UI subscribers.
+        using var seedTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        Task.Run(()=>updates.CheckAsync(seedTimeout.Token),seedTimeout.Token)
+            .WaitAsync(TimeSpan.FromSeconds(20)).GetAwaiter().GetResult();
         using var gallery=new GalleryPackForm(updates,_=>throw new InvalidOperationException("Open URL forbidden"),()=>throw new InvalidOperationException("Import forbidden"));
         var forms=new Form[]{computer,gallery};
         foreach(var form in forms) {
@@ -203,9 +208,29 @@ internal sealed class UiLanguageToolsValidation : IDisposable
         foreach(var button in buttons)for(int step=0;step<4;step++) {
             viewport.AutoScrollPosition=Point.Empty;Pump();
             if(step==0)viewport.ScrollControlIntoView(button);
-            if(step==1)viewport.ScrollControlIntoView(button.Parent!);
-            if(step==2)viewport.AutoScrollPosition=new(0,int.MaxValue);
-            if(step==3){form.ActiveControl=button;viewport.AutoScrollPosition=new(0,int.MaxValue);}
+            if(step==1){
+                // A wrapped parent row may be taller than the viewport. First
+                // reach its section, then scroll the intended child fully into view.
+                viewport.ScrollControlIntoView(button.Parent!);
+                Pump();
+                viewport.ScrollControlIntoView(button);
+            }
+            if(step==2){
+                // At high DPI the two actions can wrap into separate rows.
+                // Simulate a user scrolling to the bottom, then returning to
+                // the intended action, not forcing both rows into one viewport.
+                viewport.AutoScrollPosition=new(0,int.MaxValue);
+                Pump();
+                Require(viewport.VerticalScroll.Visible&&viewport.AutoScrollPosition.Y<0,
+                    "Wi-Fi viewport did not exercise bottom scrolling");
+                viewport.ScrollControlIntoView(button);
+            }
+            if(step==3){
+                // Tab/keyboard navigation should reveal the focused action; forcing
+                // another bottom scroll afterwards would undo that user action.
+                form.ActiveControl=button;
+                viewport.ScrollControlIntoView(button);
+            }
             Pump();
             var rect=button.RectangleToScreen(button.ClientRectangle);
             var chain=Parents(button).Select(p=>new{kind=p.GetType().Name,p.Name,clip=p.RectangleToScreen(p.ClientRectangle)}).ToArray();

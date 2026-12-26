@@ -28,6 +28,12 @@ if($InternalRevision){
     if($InternalRevision -notmatch '^R[1-9]\d*$' -or $version -notmatch '^\d+\.\d+\.\d+-ui$'){throw 'Internal revision requires R1/R2/... and an unchanged public firmware version.'}
     $marker='AIBOT_INTERNAL_REVISION='+$InternalRevision+[char]0
     if(![Text.Encoding]::ASCII.GetString($bytes).Contains($marker)){throw 'Internal revision does not match the embedded image marker.'}
+    . (Join-Path $PSScriptRoot 'Tab5CandidateVersion.ps1')
+    $previousManifest=Join-Path $OutputRoot 'latest/manifest.json'
+    if(Test-Path -LiteralPath $previousManifest){
+        $previous=Get-Content -LiteralPath $previousManifest -Raw -Encoding UTF8 | ConvertFrom-Json
+        Assert-Tab5CandidateVersion -Version $version -InternalRevision $InternalRevision -PreviousVersion $previous.version
+    }
     $archiveVersion+='-'+$InternalRevision.ToLowerInvariant()
 } elseif($version -match '-ui-r\d+$'){throw 'Revision suffixes break existing bridge capability checks; keep the firmware version stable and use -InternalRevision.'}
 $archiveRelative='versions/'+$archiveVersion+'/'+$sha.Substring(0,12)+'-'+$notesHash.Substring(0,8)

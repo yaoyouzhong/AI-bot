@@ -91,6 +91,13 @@ enum MacTab5Protocol {
                          music: MusicSnapshot? = nil, now: Date = Date()) throws -> Data {
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
         var data = try object(encoder.encode(snapshot))
+        // Add the complete list only to TAB5's optional weather projection.
+        if let entries = snapshot.weather?.weatherAttributions, !entries.isEmpty,
+           entries.count <= 24, let size = try? encoder.encode(entries).count, size <= 4096,
+           var weather = data["weather"] as? [String: Any] {
+            weather["attributions"] = entries
+            data["weather"] = weather
+        }
         // ESP8266 display preferences and unavailable capabilities are not TAB5 settings.
         data.removeValue(forKey: "displayPolicy")
         data["epochMilliseconds"] = Int64(snapshot.capturedAt.timeIntervalSince1970 * 1000)

@@ -102,6 +102,7 @@ internal static class WeatherLocationSelfTest
             form.UsePreviewData();form.Locate().GetAwaiter().GetResult();
             Check(form.Controls.Find("weather-result",true).Single().Text.Contains("定位成功"),"Granted lookup did not complete");
         }
+        MigratedWeatherTest.VerifyQWeatherV1SettingsUi(previewDirectory);
         Console.WriteLine("WEATHER_LOCATION_OK coordinate_system mainland_only permission_recovery changed_settings cadence failure_retry denied_save_preserves_settings granted_lookup");
     }
 }

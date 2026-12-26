@@ -8,7 +8,7 @@ import tempfile
 from github_cli import run_cli
 from product_release import valid_product_tag
 
-GENERATED_DOWNLOADS = ("download-catalog.json", "DOWNLOADS.md", "DOWNLOADS.en.md", "README.md", "README.en.md")
+GENERATED_DOWNLOADS = ("download-catalog.json", "update-index.json", "DOWNLOADS.md", "DOWNLOADS.en.md", "README.md", "README.en.md")
 
 
 def git(root, *args):
@@ -28,6 +28,8 @@ def find_pr(repository, branch):
 def refresh_downloads(script_root, checkout, product_tag):
     for name in (*GENERATED_DOWNLOADS, "gallery-hd-downloads.json"):
         path = checkout / name
+        if name == "update-index.json" and not path.exists() and not path.is_symlink():
+            continue  # First closeout after introducing the optional index.
         if path.is_symlink() or not path.is_file():
             raise ValueError("Expected a regular download document: " + name)
     for step in ("refresh", "sync"):

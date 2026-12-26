@@ -10,7 +10,10 @@ internal static class UpdateSelfTest
     internal sealed class Handler : HttpMessageHandler
     {
         internal Func<HttpRequestMessage,CancellationToken,Task<HttpResponseMessage>> Reply=(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("[]")});
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>Reply(request,token);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>
+            request.RequestUri!.AbsolutePath.EndsWith("/contents/update-index.json")&&!HasIndex
+                ?Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)):Reply(request,token);
+        internal bool HasIndex {get;init;}
     }
     internal sealed class Clock : TimeProvider
     {
@@ -114,7 +117,68 @@ internal static class UpdateSelfTest
         Check(ranges==8 && checksumRequests==2, "Damaged installer was not downloaded and verified again");
     }
 
+    private static async Task CheckCompactAsync() {
+        string[] names=["AI-bot-bridge-v0.6.55-windows-x64-setup.exe","AI-bot-esp8266-0.5.12-flash.zip",
+            "AI-bot-tab5-0.2.335-ui-upgrade.zip","AI-bot-gallery-painting-standard-2026.12.23.16.zip",
+            "AI-bot-gallery-calligraphy-standard-2026.12.07.2.zip"];
+        var rows=names.Select((name,i)=>Release("unused","",name,[1],checksumName:name+".sha256",digest:"sha256:"+new string('a',64),productTag:"v1.0."+(64-i))).ToArray();
+        string payload=JsonSerializer.Serialize(rows);
+        string[] mac=["AI-bot-bridge-v0.6.55-macos-arm64.zip",..names.Skip(1)];
+        string Hash(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+        string Index(string data)=>JsonSerializer.Serialize(new {schema=1,head=123,files=mac,payload="[]",sha256=Hash("[]"),
+            windows=new {schema=1,head=123,files=names,payload=data,sha256=Hash(data)}});
+        string path=Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"test-index.json");
+        int history=0,heads=0,requests=0;
+        string mode="ok";
+        var wait=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler=new Handler{HasIndex=true,Reply=async(req,token)=>{
+            if(mode=="offline")throw new HttpRequestException("offline");
+            if(req.RequestUri!.AbsolutePath.EndsWith("/contents/update-index.json")){
+                Interlocked.Increment(ref requests);
+                Check(req.Headers.Accept.ToString()=="application/vnd.github.raw+json","Missing raw content type");
+                if(mode=="limit")return new(HttpStatusCode.TooManyRequests);
+                if(mode=="missing")return new(HttpStatusCode.NotFound);
+                if(mode=="slow")await wait.Task.WaitAsync(token);
+                return new(HttpStatusCode.OK){Content=new StringContent(mode switch {
+                    "corrupt"=>Index(payload).Replace(Hash(payload),new string('0',64)),
+                    "partial"=>Index(JsonSerializer.Serialize(rows.Take(4))),
+                    "old"=>"""{"schema":1}""",_=>Index(payload)})};
+            }
+            if(req.RequestUri.Query=="?per_page=1"){
+                heads++;
+                return new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(new[]{new{id=mode=="stale"?124:123,draft=false,prerelease=false}}))};
+            }
+            history++;
+            return new(HttpStatusCode.OK){Content=new StringContent(payload)};
+        }};
+        using var service=new UpdateService(handler,snapshotFile:path);
+        await service.CheckAsync(default);
+        Check(requests==1&&heads==1&&history==0&&service.Verified&&service.Available.Count==3&&service.Galleries.Count==2,"Fast catalog");
+        Check(service.Available["bridge"].Package!.Sha256==null,"Index cannot attest a release digest");
+        Check(service.Galleries["calligraphy"].Package!.Url.AbsolutePath.Contains("v1.0.60/")&&
+              service.Available["bridge"].Package!.Url.AbsolutePath.Contains("v1.0.64/"),"Independent tags");
+        foreach(var failure in new[]{"missing","corrupt","partial","old","stale"}){
+            mode=failure;int previous=history;
+            await service.CheckAsync(default);
+            Check(history==previous+1&&service.Verified,"No history fallback "+failure);
+        }
+        using var reopened=new UpdateService(handler,snapshotFile:path);
+        Check(reopened.DisplayDevices.Count==3&&reopened.DisplayArt.Count==2&&reopened.DisplayTime!=null&&
+            reopened.Available.Count==0&&reopened.Galleries.Count==0&&!reopened.Verified,"Disk snapshot is display only");
+        mode="offline";await Reject(()=>reopened.CheckAsync(default));
+        Check(reopened.DisplayDevices.Count==3&&!reopened.Verified,"Offline snapshots");
+        mode="slow";int before=requests;
+        using var stop=new CancellationTokenSource();
+        var one=reopened.CheckAsync(stop.Token);var two=reopened.CheckAsync(default);
+        stop.Cancel();await Reject(()=>one);wait.SetResult();await two;
+        Check(requests==before+1&&reopened.Verified,"Shared query cancellation");
+        mode="limit";before=requests;
+        await Reject(()=>reopened.CheckAsync(default));await Reject(()=>reopened.CheckAsync(default));
+        Check(requests==before+1&&history==5&&!reopened.Verified,"Rate limit must not page or immediately retry");
+        Console.WriteLine("WIN_INDEX_OK independent releases, snapshot, offline, cancellation, dedup, five fallbacks, throttle");
+    }
     internal static async Task RunAsync() {
+        await CheckCompactAsync();
         ComponentUpdateSelfTest.Run();
         await CheckCadenceAsync();
         await CheckDesktopDownloadAsync();

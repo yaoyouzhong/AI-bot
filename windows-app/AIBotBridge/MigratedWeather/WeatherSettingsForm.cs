@@ -22,8 +22,10 @@ sealed class WeatherSettingsForm : Form
     bool _fittingScroll;
     readonly Label _location = new() { AutoSize = true, ForeColor = Color.FromArgb(90, 106, 123) };
     readonly Label _status = new() { Name="weather-result",AutoSize = true, Padding = new Padding(10,6,10,6), BackColor = Color.FromArgb(232, 240, 249),Visible=false };
+    readonly TextBox _attributions = new() { Name="weather-attributions", Multiline=true, ReadOnly=true,
+        WordWrap=true, ScrollBars=ScrollBars.Vertical, Height=76, Dock=DockStyle.Fill, Visible=false };
     readonly Button _locate = new() { Name = "weather-locate", Text = "获取当前位置" };
-    readonly Button _test = new() { Text = "测试连接" };
+    readonly Button _test = new() { Name="weather-test", Text = "测试连接" };
     readonly Button _save = new() { Text = "保存并刷新" };
     double _latitude;
     double _longitude;
@@ -58,10 +60,11 @@ sealed class WeatherSettingsForm : Form
         BackColor = Color.FromArgb(247, 249, 252);
         ForeColor = Color.FromArgb(29, 44, 63);
 
-        var root = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=4, Margin=Padding.Empty };
+        var root = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=5, Margin=Padding.Empty };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var header = new TableLayoutPanel { Dock=DockStyle.Fill, AutoSize=true, ColumnCount=1, Padding=new Padding(24,18,24,8), Margin=Padding.Empty, BackColor=Color.White };
@@ -136,6 +139,10 @@ sealed class WeatherSettingsForm : Form
         body.Layout+=(_,_)=>FitScrollRange();
         root.Controls.Add(body,0,1);
         _status.Margin=new Padding(24,10,24,0);_status.Dock=DockStyle.Fill;root.Controls.Add(_status,0,2);
+        _attributions.Margin=new Padding(24,4,24,0);
+        _attributions.AccessibleName=UiText.Get("weather.source");
+        UiText.Bind(_attributions,target=>target.AccessibleName=UiText.Get("weather.source"),"weather-attributions-accessibility");
+        root.Controls.Add(_attributions,0,3);
         root.SizeChanged+=(_,_)=>_status.MaximumSize=new Size(Math.Max(100,root.ClientSize.Width-_status.Margin.Horizontal),0);
 
         var footer = new TableLayoutPanel { Name="weather-actions", Dock=DockStyle.Fill, AutoSize=true, ColumnCount=3, Padding=SettingsWindow.DialogActionPadding, Margin=Padding.Empty, BackColor=Color.White };
@@ -147,7 +154,7 @@ sealed class WeatherSettingsForm : Form
         foreach(var button in new[]{_locate,_test,_save,cancel})SettingsWindow.StyleButton(button,button==_save);
         _test.Margin=Padding.Empty; _save.Margin=new Padding(0,0,10,0); cancel.Margin=Padding.Empty;
         footer.Controls.Add(_test,0,0); footer.Controls.Add(_save,1,0); footer.Controls.Add(cancel,2,0);
-        root.Controls.Add(footer,0,3);
+        root.Controls.Add(footer,0,4);
         Controls.Add(root);
 
         _host.Text=WeatherMonitor.QWeatherApiHost;
@@ -159,8 +166,8 @@ sealed class WeatherSettingsForm : Form
         _qweather.Checked=WeatherMonitor.Provider=="qweather";_free.Checked=!_qweather.Checked;
         UpdateSourceState();
         UpdateLocationState();
-        _autoLocation.CheckedChanged+=(_,_)=>{UpdateLocationState();_status.Visible=false;};
-        _qweather.CheckedChanged+=(_,_)=>{UpdateSourceState();_status.Visible=false;};
+        _autoLocation.CheckedChanged+=(_,_)=>{UpdateLocationState();ClearAttributions();_status.Visible=false;};
+        _qweather.CheckedChanged+=(_,_)=>{UpdateSourceState();ClearAttributions();_status.Visible=false;};
         _locate.Click+=async(_,_)=>await OnLocateClick();
         _test.Click+=async(_,_)=>await TestConnection();
         _save.Click+=async(_,_)=>await SaveSettings();
@@ -255,7 +262,12 @@ sealed class WeatherSettingsForm : Form
         SetBusy(true,"weather.testing");
         try {
             var snapshot=await _weather.TestSettings(_host.Text,_apiKey.Text,_city.Text,_autoLocation.Checked,_latitude,_longitude,SelectedProvider);
-            if(!IsDisposed)UiText.SetText(_status,"weather.test_result",snapshot.Source=="open-meteo"?"Open-Meteo":"QWeather",snapshot.City,snapshot.Condition,snapshot.Temperature.ToString("F0"),snapshot.AirQuality);
+            if(!IsDisposed) {
+                UiText.SetText(_status,"weather.test_result",snapshot.Source=="open-meteo"?"Open-Meteo":"QWeather",snapshot.City,snapshot.Condition,snapshot.Temperature.ToString("F0"),snapshot.AirQuality);
+                var entries=snapshot.Source=="qweather"?snapshot.QWeatherAttributions():[];
+                _attributions.Text=string.Join(Environment.NewLine,entries);
+                _attributions.Visible=entries.Length>0;
+            }
         }
         catch(Exception ex) { if(!IsDisposed)UiText.SetRawText(_status,ex.Message.Trim()); }
         finally { if(!IsDisposed)SetBusy(false); }
@@ -288,12 +300,14 @@ sealed class WeatherSettingsForm : Form
         finally {if(!IsDisposed)SetBusy(false);}
     }
 
+    void ClearAttributions() { _attributions.Visible=false; _attributions.Clear(); }
+
     void SetBusy(bool busy,string message=null)
     {
         _busy=busy;
         _autoLocation.Enabled=_manualLocation.Enabled=_free.Enabled=_qweather.Enabled=_host.Enabled=_apiKey.Enabled=_test.Enabled=_save.Enabled=!busy;
         UpdateLocationState();
-        if(message!=null){UiText.SetText(_status,message);_status.Visible=true;}
+        if(message!=null){ClearAttributions();UiText.SetText(_status,message);_status.Visible=true;}
         UseWaitCursor=busy;
     }
 

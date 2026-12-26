@@ -16,6 +16,37 @@ class DownloadCatalogTests(unittest.TestCase):
     def setUp(self):
         self.data = catalog.load()
 
+    def test_update_index_stable_independent_and_compact(self):
+        rows = self.releases()
+        for i, row in enumerate(rows):
+            row.update(id=100+i, body="notes")
+            for asset in row["assets"]:
+                asset.setdefault("size", 100)
+                asset["browser_download_url"] = catalog.asset_url({"tag": row["tag_name"]}, asset["name"])
+        hidden = [dict(rows[0], id=1, body="private", draft=True),
+                  dict(rows[0], id=2, body="preview", prerelease=True)]
+        index = catalog.update_index(hidden + rows, self.data)
+        self.assertEqual(index["head"], 100)
+        self.assertEqual(index["sha256"], hashlib.sha256(index["payload"].encode()).hexdigest())
+        entries = json.loads(index["payload"])
+        names = {a["name"] for item in entries for a in item["assets"]}
+        self.assertNotIn("private", index["payload"])
+        self.assertNotIn("preview", index["payload"])
+        self.assertNotIn(self.data["downloads"]["windows"]["file"], names)
+        win = index["windows"]
+        self.assertEqual(win["head"], index["head"])
+        self.assertEqual(win["files"], [self.data["downloads"]["windows"]["file"], *index["files"][1:]])
+        self.assertEqual(win["sha256"], hashlib.sha256(win["payload"].encode()).hexdigest())
+        win_names = {a["name"] for row in json.loads(win["payload"]) for a in row["assets"]}
+        self.assertTrue(set(win["files"]) <= win_names)
+        self.assertNotIn(index["files"][0], win_names)
+        self.assertNotIn(self.data["downloads"]["tab5-first"]["file"], names)
+        for key, name in zip(("macos", "esp8266", "tab5-upgrade", "painting", "calligraphy"), index["files"], strict=True):
+            item = self.data["downloads"][key]
+            self.assertEqual(name, item["file"])
+            self.assertIn(name, names)
+            self.assertIn(catalog.checksum_name(item), names)
+
     def test_gallery_checksum_is_separate_from_installer_sums(self):
         item = self.data["downloads"]["painting"]
         item.update(tag="v1.0.63", checksumFile=item["file"] + ".sha256")

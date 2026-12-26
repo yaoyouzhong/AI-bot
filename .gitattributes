@@ -39,3 +39,6 @@ docs/art-guides/reference-texts/** -text
 # Keep firmware inventory hashes and exact patch context across platforms.
 docs/development/tab5-335-source/** -text
 docs/development/tab5-335-source/335.patch -whitespace
+
+/docs/development/tab5-336-source/336.patch -text whitespace=cr-at-eol
+/docs/development/tab5-336-source/SOURCE-SHA256.txt text eol=lf

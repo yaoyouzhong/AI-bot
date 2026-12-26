@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "kind": "aibot-tab5-first-install",
+  "chip": "esp32p4",
+  "project": "aibot_tab5",
+  "version": "0.2.336-ui",
+  "flashBytes": 16777216,
+  "imageSha256": "8a3a3dd9c83c34c7304089ff6be920be4bac424c9318cf2b10ec8cdf549b20fa",
+  "segments": [
+    {
+      "name": "bootloader.bin",
+      "offset": 8192,
+      "size": 23392,
+      "sha256": "2859e5b6bc099d97c1079ec4579481d2a6736bbe28cf0af36ed273ee17804934"
+    },
+    {
+      "name": "partition-table.bin",
+      "offset": 32768,
+      "size": 3072,
+      "sha256": "52a1c65d9ff837241076abf39b4cc93333361f9f52ba1e8fde1ff2b50db0faad"
+    },
+    {
+      "name": "otadata.bin",
+      "offset": 65536,
+      "size": 8192,
+      "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f"
+    },
+    {
+      "name": "application.bin",
+      "offset": 131072,
+      "size": 6918832,
+      "sha256": "4a7ee2c2809760f94a79e0cc04e477ef3244fdf682f63aed44b84709b6087458"
+    }
+  ]
+}

@@ -19,6 +19,7 @@ internal sealed class MigratedWeatherService
                 { PressureHpa=value.PressureHpa,PressureKind=value.PressureKind,AirQualityStandard=value.AirQualityStandard,
                     PressureChange3hHpa=value.Stale?null:value.PressureChange3hHpa,Pm25Index=value.Pm25Index,Pm25Standard=value.Pm25Standard,
                     LocationStatus=_monitor.LocationStatus,Hourly=value.Hourly,Daily=value.Daily,
+                    WeatherAttributions=value.Source=="qweather"?value.QWeatherAttributions():[],
                     HourlyStale=value.Stale||value.HourlyStale,DailyStale=value.Stale||value.DailyStale };
         }
     }

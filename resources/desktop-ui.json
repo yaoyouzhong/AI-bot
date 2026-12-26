@@ -6,6 +6,38 @@
     "en"
   ],
   "macEntries": {
+    "updates.gallery": {
+      "zh-CN": "屏保图库",
+      "en": "Art galleries"
+    },
+    "updates.connect_version": {
+      "zh-CN": "连接设备后查看",
+      "en": "Connect to view"
+    },
+    "updates.automatic": {
+      "zh-CN": "自动检查并提醒",
+      "en": "Auto-check and notify"
+    },
+    "updates.invalid_response": {
+      "zh-CN": "发布目录不完整或格式无效，请稍后重试。",
+      "en": "Invalid or incomplete release list. Try again later."
+    },
+    "updates.last_success": {
+      "zh-CN": "上次检查成功 · {0}",
+      "en": "Checked · {0}"
+    },
+    "updates.cached_results": {
+      "zh-CN": "上次结果 · {0}",
+      "en": "Cached · {0}"
+    },
+    "updates.history_page": {
+      "zh-CN": "正在核对历史发布 · 第 {0} 页",
+      "en": "Checking release history · page {0}"
+    },
+    "updates.rate_limit": {
+      "zh-CN": "GitHub 暂时限制请求，请稍后重试。",
+      "en": "GitHub is limiting requests. Try again later."
+    },
     "features.codex_safety": {
       "en": "If the desktop connection is unavailable, enable direct access and bring the original idle chat to the front. Only text can be sent. Drafts, attachments or questions block submission. Follow-ups use Codex queue or steer settings and cannot include photos. Drafts are encrypted locally.",
       "zh-CN": "旧接口断开时，请在电脑前台打开原会话并启用桌面直达。仅空闲时可发送文字，遇到草稿、附件或提问会暂停。追加遵循 Codex 排队或引导设置，不支持带照片追加。草稿在本机加密保存。"
