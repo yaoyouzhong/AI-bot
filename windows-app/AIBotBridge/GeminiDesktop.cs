@@ -1,0 +1,187 @@
+using System.Text;
+using System.Text.Json;
+
+namespace AIBotBridge;
+
+// Only the App's primary transcript is eligible. Never enumerate nested agents,
+// transcript_full, or paths supplied by the device.
+internal sealed class GeminiDesktop(string home)
+{
+    internal static GeminiDesktop Local => new(AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile));
+    private readonly string root=Path.Combine(home,".gemini","antigravity");
+    private string Brain=>Path.Combine(root,"brain");
+    private const string Prefix="app:";
+    internal static bool IsApp(AntigravitySessionChoice choice)=>choice.Id.StartsWith(Prefix,StringComparison.Ordinal);
+    private static bool Link(string path)=>(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0;
+    private static bool Unreadable(Exception e)=>e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException;
+    private FileInfo? Log(string id)
+    {
+        if(!Guid.TryParseExact(id,"D",out _)||Link(Path.GetDirectoryName(root)!)||Link(root)||Link(Brain))return null;
+        string path=Brain;
+        foreach(var part in new[]{id,".system_generated","logs","transcript.jsonl"}){
+            path=Path.Combine(path,part);
+            if(Link(path))return null;
+        }
+        var file=new FileInfo(path);
+        return file.Exists && file.Length>0 ? file:null;
+    }
+    private string IndexPath=>Path.Combine(root,"conversation_summaries.db");
+    private Dictionary<string,GeminiIndex.Entry>? Index(bool names){
+        if(!Directory.Exists(root)||Link(root)||Link(Path.GetDirectoryName(root)!))return null;
+        return GeminiIndex.Read(IndexPath,names);
+    }
+    private IEnumerable<(string Id,FileInfo File)> Logs(Dictionary<string,GeminiIndex.Entry>? index)
+    {
+        if(!Directory.Exists(Brain)||Link(Brain)||Link(root)||Link(Path.GetDirectoryName(root)!))yield break;
+        if(index==null&&File.Exists(IndexPath))yield break;
+        foreach(var path in Directory.EnumerateDirectories(Brain)){
+            var id=Path.GetFileName(path);
+            if(index!=null&&!index.ContainsKey(id))continue;
+            FileInfo? file;
+            try {file=Log(id);}catch(Exception e) when(Unreadable(e)){continue;}
+            if(file!=null)yield return (id,file);
+        }
+    }
+    internal AntigravitySessionList Catalog()
+    {
+        try {
+            var index=Index(true);
+            if(index==null&&File.Exists(IndexPath))return new(AntigravitySessionState.Unavailable,[]);
+            var choices=Logs(index).OrderByDescending(x=>x.File.LastWriteTimeUtc).Take(96)
+                .Select(x=>{
+                    var info=index?.GetValueOrDefault(x.Id);
+                    var title=AntigravityPreviewText.Safe(info?.Title,AntigravityPreviewText.TitleBytes);
+                    return new AntigravitySessionChoice(Prefix+x.Id,info?.Workspace is {Length:>0} path?path:Brain,
+                        title??$"Gemini {x.File.LastWriteTime:MM-dd HH:mm}",x.File.LastWriteTimeUtc);
+                }).ToArray();
+            return new(AntigravitySessionState.Connected,choices);
+        }catch(Exception e) when(Unreadable(e)){return new(AntigravitySessionState.Unavailable,[]);}
+    }
+    // An incomplete last line may still be under construction. Never act on it.
+    private static IEnumerable<JsonElement> Read(FileInfo file,int budget,Func<bool>? current=null)
+    {
+        using var stream=new FileStream(file.FullName,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+        long end=stream.Length;
+        stream.Position=Math.Max(0,end-budget);
+        bool skip=stream.Position>0;
+        var bytes=new byte[checked((int)(end-stream.Position))];
+        stream.ReadExactly(bytes);
+        for(int start=0;start<bytes.Length;){
+            if(current?.Invoke()==false)yield break;
+            int next=Array.IndexOf(bytes,(byte)'\n',start);
+            if(next<0)yield break;
+            int offset=start;start=next+1;
+            if(skip){skip=false;continue;}
+            if(next-offset is 0 or > 1024*1024)continue;
+            JsonDocument doc;
+            try {doc=JsonDocument.Parse(bytes.AsMemory(offset,next-offset));}
+            catch(JsonException){continue;}
+            using(doc)if(doc.RootElement.ValueKind==JsonValueKind.Object)yield return doc.RootElement;
+        }
+    }
+    private static string Get(JsonElement row,string key)=>row.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
+    private static bool User(JsonElement row)=>Get(row,"source")=="USER_EXPLICIT"&&Get(row,"type")=="USER_INPUT";
+    private static bool Answer(JsonElement row)=>Get(row,"source")=="MODEL"&&Get(row,"type")=="PLANNER_RESPONSE"&&
+        Get(row,"status")=="DONE"&&Get(row,"content").Length!=0&&
+        (!row.TryGetProperty("tool_calls",out var calls)||calls.ValueKind==JsonValueKind.Array&&calls.GetArrayLength()==0);
+    private static string? Question(string text)
+    {
+        const string open="<USER_REQUEST>",close="</USER_REQUEST>";
+        int start=text.IndexOf(open,StringComparison.Ordinal),end=text.IndexOf(close,StringComparison.Ordinal);
+        if(start<0||end<start+open.Length||start!=text.LastIndexOf(open,StringComparison.Ordinal)||
+           end!=text.LastIndexOf(close,StringComparison.Ordinal))return null;
+        return text[(start+open.Length)..end].Trim();
+    }
+    internal AntigravitySessionReplay? Load(AntigravitySessionChoice choice,Func<bool> current)
+    {
+        if(!IsApp(choice)||!current())return null;
+        try {
+            var file=Log(choice.Id[Prefix.Length..]);
+            if(file==null)return null;
+            var messages=new Queue<AntigravityApprovedMessage>();
+            bool filtered=false,truncated=file.Length>AntigravityAcp.MaxReplayBytes;
+            int size=0,turn=-1;
+            foreach(var row in Read(file,AntigravityAcp.MaxReplayBytes,current)){
+                bool user=User(row);
+                if(user)turn++;
+                else if(!Answer(row))continue;
+                if(turn<0)continue;
+                string? content=user?Question(Get(row,"content")):Get(row,"content");
+                if(row.TryGetProperty("truncated_fields",out var cut)&&cut.ValueKind==JsonValueKind.Array&&
+                   cut.EnumerateArray().Any(x=>x.ToString()=="content")){truncated=true;continue;}
+                var text=AntigravityPreviewText.SafeHistory(content?.Replace("\r\n","\n"));
+                if(text is null){filtered=true;continue;}
+                messages.Enqueue(new(user?"user":"assistant",text,turn));
+                size+=Encoding.UTF8.GetByteCount(text);
+                while(messages.Count>AntigravityPreviewText.HistoryMessages||size>AntigravityPreviewText.HistorySessionBytes){
+                    truncated=true;size-=Encoding.UTF8.GetByteCount(messages.Dequeue().Text);
+                }
+            }
+            var visible=messages.GroupBy(m=>m.Turn).SelectMany((g,i)=>g.Select(m=>m with {Turn=i})).ToArray();
+            return current()?new(AntigravitySessionState.Connected,choice.Title,visible,filtered||visible.Length==0,truncated):null;
+        }catch(Exception e) when(Unreadable(e)){return null;}
+    }
+
+    private sealed record Sample(long Length,DateTime Updated,string State,long Step,long EventAt);
+    private readonly Dictionary<string,Sample> previous=new();
+    private readonly HashSet<(string Id,long Step,long At)> emitted=[];
+    private long sequence,completedAt;
+    private readonly DateTimeOffset started=DateTimeOffset.UtcNow;
+    private static Sample? Tail(FileInfo file)
+    {
+        Sample? last=null;
+        foreach(var row in Read(file,65536)){
+            if(!DateTimeOffset.TryParse(Get(row,"created_at"),out var at)||
+               !row.TryGetProperty("step_index",out var idx)||idx.ValueKind!=JsonValueKind.Number||!idx.TryGetInt64(out var step))continue;
+            var state=Get(row,"status") switch {
+                "CANCELED" or "ERROR" or "FAILED"=>"idle",
+                _ when Answer(row)=>"done",
+                _ when User(row)||Get(row,"source")=="MODEL"=>"working",
+                _=>null
+            };
+            if(state!=null)last=new(file.Length,file.LastWriteTimeUtc,state,step,at.ToUnixTimeMilliseconds());
+        }
+        return last;
+    }
+    // Called exclusively by the existing background scanner, never the UI thread.
+    internal ToolState Capture(DateTimeOffset now,Dictionary<string,GeminiIndex.Entry>? suppliedIndex=null)
+    {
+        emitted.RemoveWhere(x=>now.ToUnixTimeMilliseconds()-x.At>=15000);
+        int running=0;
+        long newest=0;
+        var seen=new HashSet<string>();
+        try {
+            var index=suppliedIndex??Index(false);
+            foreach(var (id,file) in Logs(index).OrderByDescending(x=>x.File.LastWriteTimeUtc).Take(96)){
+                seen.Add(id);
+                var info=index?.GetValueOrDefault(id);
+                bool active=info is {Killed:false}&&(info.Busy||info.State=="CASCADE_RUN_STATUS_RUNNING");
+                var modified=new DateTimeOffset(file.LastWriteTimeUtc);
+                // The last step may be larger than the bounded tail or only partially flushed.
+                if(active&&now-modified>=TimeSpan.FromSeconds(-5)&&now-modified<TimeSpan.FromMinutes(10)){
+                    running++;
+                    newest=Math.Max(newest,modified.ToUnixTimeSeconds());
+                }
+                var old=previous.GetValueOrDefault(id);
+                var item=old;
+                if(old==null||old.Length!=file.Length||old.Updated!=file.LastWriteTimeUtc){
+                    try{item=Tail(file);}catch(Exception e) when(Unreadable(e)){continue;}
+                    if(item==null)continue;
+                    previous[id]=item;
+                }
+                if(item==null||item.EventAt>now.ToUnixTimeMilliseconds()+5000)continue;
+                if(!active&&info?.Killed!=true&&item.State=="done"&&item.EventAt>started.ToUnixTimeMilliseconds()&&
+                   now.ToUnixTimeMilliseconds()-item.EventAt is >=0 and <15000&&
+                   emitted.Add((id,item.Step,item.EventAt))){
+                    sequence++;completedAt=now.ToUnixTimeSeconds();
+                }
+                newest=Math.Max(newest,item.EventAt/1000);
+                if(info==null&&item.State=="working"&&now.ToUnixTimeSeconds()-item.EventAt/1000<600)running++;
+            }
+            foreach(var id in previous.Keys.Where(id=>!seen.Contains(id)).ToArray())previous.Remove(id);
+        }catch(Exception e) when(Unreadable(e)){return new("offline",null,completedAt,sequence);}
+        long age=Math.Max(0,now.ToUnixTimeSeconds()-newest);
+        return new(running>0?"working":age<=900?"idle":"offline",newest==0?null:age,completedAt,sequence,
+            CompletionActive:sequence>0&&now.ToUnixTimeSeconds()-completedAt is >=0 and <8){Running=running};
+    }
+}

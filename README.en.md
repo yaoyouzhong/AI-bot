@@ -2,6 +2,8 @@
 
 Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your computer with the bridge for Windows 10/11 x64 or macOS 13 or later on Apple Silicon.
 
+> **Local preview** With the development Windows bridge and TAB5 337-R2, open Chats → Gemini over paired Wi-Fi to read Antigravity desktop conversations. The home task overview shows all three clients. Model details show quota forecasts. Orbit, an original animated companion, also runs on the development ESP8266 firmware.
+
 - **Task status.** See when Codex or Claude Code is working, has finished, or is waiting for input.
 - **Model quotas.** Check Codex, Claude and Gemini quotas, DeepSeek balances, and plan usage or balances from Zhipu GLM, Kimi, MiniMax, Alibaba Cloud Model Studio and Xiaomi MiMo. Availability varies by service, device and account authorization.
 - **Everyday dashboard.** Check the clock, weather, stock watchlist, now-playing details and computer status. Tab5 also supports reminders and to-dos, plus optional daily painting and calligraphy collections.

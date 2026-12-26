@@ -39,6 +39,9 @@ internal static class Program
         if(args is ["--self-test-antigravity-overview-ui",var overviewUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();Tab5OverviewHintUiSelfTest.Run(overviewUiOutput);return;}
         if(args is ["--self-test-antigravity-quota-ui",var googleUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityQuotaUiSelfTest.Preview(googleUiOutput);return;}
         if(args is ["--self-test-antigravity-tab5-session"]){AppPaths.BeginPublicSelfTest();AntigravityTab5SessionSelfTest.Run();return;}
+        if(args is ["--self-test-quota-forecast"]){AppPaths.BeginPublicSelfTest();QuotaForecastSelfTest.Run();return;}
+        if(args is ["--self-test-gemini-desktop"]){AppPaths.BeginPublicSelfTest();GeminiDesktopSelfTest.Run();return;}
+        if(args is ["--diagnose-gemini-desktop"]){GeminiDesktopSelfTest.Inspect();return;}
         if(args is ["--self-test-antigravity-acp"]){AppPaths.BeginPublicSelfTest();AntigravityAcpSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args is ["--self-test-antigravity-acp-ui",var acpUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityAcpUiSelfTest.Preview(acpUiOutput);return;}
         if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}

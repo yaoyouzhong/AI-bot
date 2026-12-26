@@ -78,9 +78,10 @@ internal sealed class BridgeRuntime : IDisposable
             DisplayPolicy = _displayPolicy,
             RuntimeHealth = _sources.Contains("system")?_health.Capture(GuardCheck?.Invoke()):null
         };
-        return snapshot with {FollowApp=_follow.Update(snapshot,Environment.TickCount64)};
+        return snapshot with {FollowApp=_follow.Update(snapshot,Environment.TickCount64),Forecasts=forecast.Capture(snapshot)};
     }
 
+    private readonly QuotaForecast forecast=new();
     internal Func<string?>? EspDisplayLanguage {get;set;}
     internal IReadOnlyList<ResourcePayload> Resources() {
         var language=EspDisplayLanguage?.Invoke();

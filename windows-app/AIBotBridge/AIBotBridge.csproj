@@ -23,6 +23,7 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
     <EmbeddedResource Include="Assets\app-icon.ico" />
     <EmbeddedResource Include="Assets\flash-icon.ico" />
+    <EmbeddedResource Include="../../resources/gemini-orbit.png" LogicalName="AIBotBridge.Orbit" />
     <EmbeddedResource Include="../../resources/device-display-ascii.json" LogicalName="AIBotBridge.DeviceDisplayAscii" />
     <EmbeddedResource Include="../../esp8266/src/StockCodeGlyphs.h" LogicalName="AIBotBridge.StockCodeGlyphs" />
     <EmbeddedResource Include="../../mac-app/Sources/AIBotBridge/Resources/StarlightPet.png" LogicalName="AIBotBridge.StarlightPet" />

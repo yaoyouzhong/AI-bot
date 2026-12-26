@@ -405,12 +405,27 @@ internal sealed class MirrorForm : Form
         g.FillRectangle(progress, 20, 210, (float)(200 * ratio), 8);
     }
 
-    private static void DrawPet(Graphics g, StatusSnapshot s)
+    private static readonly Lazy<Bitmap> Orbit=new(()=>{
+        using var stream=typeof(MirrorForm).Assembly.GetManifestResourceStream("AIBotBridge.Orbit")!;
+        using var source=new Bitmap(stream);
+        return new Bitmap(source);
+    });
+    internal static void DrawPet(Graphics g, StatusSnapshot s)
     {
-        var working = s.Codex.State == "working" || s.Claude.State == "working";
+        var working = s.Gemini?.State=="working" || s.Codex.State == "working" || s.Claude.State == "working";
+        if(s.Gemini is {} gem && (gem.State is "working" or "idle"||gem.CompletionActive)
+           && s.Codex.State!="working" && s.Claude.State!="working"){
+            long ms=s.CapturedAt.ToUnixTimeMilliseconds();
+            int frame=working?2+(int)(ms/240%2):gem.CompletionActive?4+(int)(ms/360%2):ms%3400<150?1:0;
+            int bob=frame>=2?0:3-Math.Abs(3-(int)(ms/240%6));
+            Center(g,"ORBIT",12,14,Color.Cyan,true);Center(g,"GEMINI",32,9,Color.LightGray);
+            g.DrawImage(Orbit.Value,new Rectangle(64,49+bob,112,112),new Rectangle(frame*112,0,112,112),GraphicsUnit.Pixel);
+            Center(g,working?"WORKING":gem.CompletionActive?"DONE":"IDLE",180,16,working?Color.LimeGreen:Color.Cyan,true);
+            DrawResetCredits(g,s,200);return;
+        }
         Center(g, "BYTE SPROUT", 12, 14, working ? Color.LimeGreen : Color.Cyan, true);
         var owner = s.Codex.State == "working" && s.Claude.State == "working" ? "CODEX + CLAUDE"
-            : s.Codex.State == "working" ? "CODEX" : s.Claude.State == "working" ? "CLAUDE" : "READY";
+            : s.Codex.State == "working" ? "CODEX" : s.Claude.State == "working" ? "CLAUDE" : s.Gemini?.State=="working" ? "GEMINI" : "READY";
         Center(g, owner, 32, 9, Color.LightGray);
         if (PetAnimationStore.Shared.Draw(g, 64, 49, s.Claude.State == "working" && s.Codex.State != "working" ? "claude" : "codex", working))
         {

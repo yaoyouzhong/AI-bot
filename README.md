@@ -2,6 +2,8 @@
 
 搭配 Windows 10/11 x64 或 macOS 13 及以上版本（Apple Silicon）的桥接程序，支持 M5Stack TAB5 触控屏和兼容的 ESP8266 小屏。
 
+> **本地开发预览**　配合新版 Windows 桥接与 TAB5 337-R2，在「对话 → Gemini」通过已配对的 Wi-Fi 只读查看 Antigravity 桌面会话。首页「任务总览」集中显示三端状态，「额度 → 模型详情」显示用量预测。原创萌宠 Orbit 也支持 ESP8266 开发固件。
+
 - **任务状态**　查看 Codex、Claude Code 是否在运行、完成或等待输入。
 - **模型额度**　查看 Codex、Claude 和 Gemini 额度、DeepSeek 余额，以及智谱 GLM、Kimi、MiniMax、阿里百炼、小米 MiMo 等服务的套餐用量或余额。可用项目取决于服务、设备和账号授权。
 - **日常看板**　看时钟、天气、自选股票、音乐和电脑状态。TAB5 还支持日程待办与提醒、每日名画与书法。

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## In development · Windows and devices
+
+- Read Gemini desktop sessions by project on a paired TAB5 over Wi-Fi. Follow live activity and completion alerts with Orbit, an original companion also available in the development ESP8266 firmware.
+- Open the home task overview for waiting and running tasks. Model details estimate time left and suggest daily use for weekly quotas. Repeated signs of early exhaustion trigger a warning. Insufficient data shows a collection notice.
+
 ## 0.6.56 - 2026-12-26
 
 ### Windows / macOS 0.6.56

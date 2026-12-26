@@ -11,6 +11,7 @@ internal static class SessionActivityReader
     private static long _nextUsageScan;
     private static readonly BackgroundActivityCache Cache = new(Scan);
 
+    private static readonly Lazy<GeminiDesktop> Gemini=new(()=>GeminiDesktop.Local);
     private static ActivitySample Scan()
     {
         var home = AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -23,7 +24,7 @@ internal static class SessionActivityReader
             _nextUsageScan = Environment.TickCount64 + 5000;
         }
         long? claudeIdleAt = ClaudeNativeTerminal.AllLiveSessionsIdle() ? Environment.TickCount64 : null;
-        return new(codex, _usage, claudeIdleAt);
+        return new(codex, _usage, claudeIdleAt, Gemini.Value.Capture(DateTimeOffset.UtcNow));
     }
 
     internal static object Diagnostics() => Cache.Diagnostics();
@@ -51,7 +52,7 @@ internal static class SessionActivityReader
             CapturedAt: now,
             Codex: MergeCodex(Signals.Apply("codex",sample.Codex with { TokensToday=usage.GetValueOrDefault("codex")?.TokensToday??0 }),CodexLifecycle.TaskActivities,LiveActivity.Fresh()),
             Claude: domestic.State != "offline" ? claude : Signals.Apply("claude",claude),
-            DomesticActivity: domestic);
+            DomesticActivity: domestic, Gemini: sample.Gemini);
     }
     internal static ToolState MergeCodex(ToolState raw,IReadOnlyList<CodexLifecycleTracker.TaskActivity> logs,IReadOnlyList<CodexLifecycleTracker.TaskActivity> live)
     {

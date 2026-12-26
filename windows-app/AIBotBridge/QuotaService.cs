@@ -238,6 +238,7 @@ internal sealed class QuotaService
             var result=await CollectCodexAsync((endpoint, ct) => SendCodexAsync(
                 "https://chatgpt.com/backend-api/wham/" + endpoint, credential.Value, ct),
                 credential.Value.Plan, fingerprint, QuotaHistory.Shared, cancellationToken);
+            if(result is not null)result=result with {ForecastIdentity=fingerprint};
             if(result is not null)CodexConnectionHealth.Shared.Observe("usage","ok",DateTimeOffset.UtcNow);
             return result;
         }

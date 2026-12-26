@@ -2,7 +2,7 @@ namespace AIBotBridge;
 
 internal sealed partial class Tab5Service
 {
-    // Only local ACP results supply paths and IDs. Device input is a page action.
+    // Only local App and ACP results supply paths and IDs. Device input is a page action.
     internal static (string Directory, AntigravitySessionChoice[] Items)[] GeminiPages(
         IEnumerable<AntigravitySessionChoice> choices)
     {
@@ -76,13 +76,21 @@ internal sealed partial class Tab5Service
         try
         {
             var executable=AntigravityQuota.FindExecutable(installedOnly:true);
-            if(executable is null)return;
-            var catalog=await AntigravityAcpConnection.BrowseAsync(executable,Path.GetDirectoryName(executable)!,
-                lifetime.Token,pairedCatalog:true);
-            if(catalog.State!=AntigravitySessionState.Connected || !AntigravityReadRequestCurrent(ticket))return;
-            var pages=GeminiPages(catalog.Choices).Where(p=>AntigravityAcpConnection.ValidWorkspace(p.Directory)).ToArray();
+            var app=GeminiDesktop.Local;
+            var desktop=await Task.Run(app.Catalog);
+            // An App page must not wait for a CLI launch or require CLI login.
+            var appPages=GeminiPages(desktop.Choices);
+            var catalog=executable is null || request.Page<appPages.Length ? new AntigravitySessionList(AntigravitySessionState.Unavailable,[]) :
+                await AntigravityAcpConnection.BrowseAsync(executable,Path.GetDirectoryName(executable)!,
+                    lifetime.Token,pairedCatalog:true);
+            if((catalog.State!=AntigravitySessionState.Connected && desktop.Choices.Count==0) ||
+               !AntigravityReadRequestCurrent(ticket))return;
+            var pages=appPages.Concat(GeminiPages(catalog.Choices)
+                .Where(p=>AntigravityAcpConnection.ValidWorkspace(p.Directory))).ToArray();
             (string directory,AntigravitySessionChoice[] items)=pages.Length==0?("",Array.Empty<AntigravitySessionChoice>()):pages[request.Page%pages.Length];
-            var project=AntigravityPreviewText.Safe(Path.GetFileName(directory.TrimEnd('/')),48)??"Gemini";
+            bool fromApp=items.Length>0&&GeminiDesktop.IsApp(items[0]);
+            var label=Path.GetFileName(directory.TrimEnd('/'));
+            var project=AntigravityPreviewText.Safe(fromApp?(label=="brain"?"Antigravity App":"App · "+label):label,48)??"Gemini";
             Interlocked.Exchange(ref request.LastRead,ReviewedRequestClock());
             if(!PublishPairedGemini(ticket,project,items))return;
             while(AntigravityReadRequestCurrent(ticket) && ReviewedRequestClock()-Interlocked.Read(ref request.LastRead)<30000 &&
@@ -90,6 +98,16 @@ internal sealed partial class Tab5Service
             {
                 if(PendingGeminiSelection(ticket) is not {} selection){await Task.Delay(400);continue;}
                 connection?.Dispose();
+                connection=null;
+                if(fromApp){
+                    var reading=LoadGeminiSelectionAsync(ticket,selection,directory,items,
+                        ()=>Task.Run(app.Catalog),(choice,current)=>Task.Run(()=>app.Load(choice,current)));
+                    while(await Task.WhenAny(reading,Task.Delay(400))!=reading)
+                        if(!Heartbeat()){await reading;return;}
+                    if(!await reading)return;
+                    continue;
+                }
+                if(executable is null)return;
                 var active=connection=new AntigravityAcpConnection();
                 var loading=LoadGeminiSelectionAsync(ticket,selection,directory,items,
                     ()=>AntigravityAcpConnection.BrowseAsync(executable,directory,lifetime.Token),

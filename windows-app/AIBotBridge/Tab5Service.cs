@@ -333,6 +333,7 @@ internal sealed partial class Tab5Service : IDisposable
         var google=CaptureAntigravityShare(pairing);
         long quotaGeneration=QuotaGeneration();
         snapshot=QuotaProjection?.Invoke(snapshot)??snapshot;
+        if(!ActivitySourceEnabled)snapshot=snapshot with { Gemini=null };
         if(quotaGeneration!=QuotaGeneration()){Republish();return;}
         var resource=BackgroundAssetTransferPaused?null:_assets.Next(snapshot);var sequence=Interlocked.Increment(ref _sequence);
         var advertisedImage=Volatile.Read(ref _ota);

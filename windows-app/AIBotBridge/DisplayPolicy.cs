@@ -49,6 +49,7 @@ internal static class DisplayModes
         if (status.Codex.NeedsInput) return "codex";
         if (status.Claude.NeedsInput) return "claude";
         if (status.Codex.CompletionActive) return "codex";
+        if (status.Gemini is {CompletionActive:true} g && status.EpochUtc-g.CompletionAt is >=0 and <8) return "pet";
         var policy = status.DisplayPolicy;
         if (policy?.CycleEnabled == true && policy.Pages.Length > 0)
             return policy.Pages[(int)(Math.Max(0, status.EpochUtc - policy.CycleStartedAt) / Math.Max(1, policy.IntervalSeconds) % policy.Pages.Length)];
@@ -56,6 +57,7 @@ internal static class DisplayModes
         if (status.DomesticActivity?.State == "working") return DomesticPage(status.DomesticActivity.ActiveProvider);
         if(status.FollowApp is "claude" or "codex")return status.FollowApp;
         bool codexWorking=status.Codex.State=="working",claudeWorking=status.Claude.State=="working";
+        if(!codexWorking&&!claudeWorking&&status.Gemini?.State=="working")return "pet";
         if(codexWorking!=claudeWorking)return codexWorking?"codex":"claude";
         int interval=codexWorking?2:6;
         return Math.Max(0,status.EpochUtc-(policy?.CycleStartedAt??0))/interval%2==0?"claude":"codex";

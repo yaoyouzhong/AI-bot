@@ -87,7 +87,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _refreshBusy;
     private bool _startupBusy;
     private DateTimeOffset _nextQuotaWarning;
-    private long _lastCompletionSequence;
+    private long _lastCompletionSequence, _lastGeminiCompletion;
     private bool _codexWasForeground;
     private bool _lastAttention;
     private long _lastWakeCompletion;
@@ -203,6 +203,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _weatherLocationNoticeShown=true;
                 Notify("attention","weather-location",UiText.Get("desktop.weather_location_not_updated"),UiText.Get("notification.location_permission_hint"),ToolTipIcon.Warning);
             }
+            if(status.Forecasts!=null)foreach(var (provider,estimate) in status.Forecasts){
+                if(!estimate.Risk||estimate.EmptyAt is not long end)continue;
+                var hours=Math.Max(0,(end-status.EpochUtc)/3600.0);
+                bool en=UiText.Language=="en";
+                string period=estimate.Window=="week"?(en?"weekly":"周额度"):(en?"current window":"当前周期额度");
+                Notify("quota",$"pace-{provider}-{estimate.Window}-{estimate.Reset}",en?"Quota may run out early":"额度可能提前用完",
+                    en?$"{provider} · {period} · about {hours:0.#} h left":$"{provider} · {period}预计还能用 {hours:0.#} 小时",ToolTipIcon.Warning);
+            }
             timing.Step("capture");
             if(status.RuntimeHealth is {} health&&(health.Session!=_healthSession||health.Sequence>_healthSequence)) {
                 _healthSession=health.Session;_healthSequence=health.Sequence;
@@ -227,6 +235,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _lastCompletionSequence = status.Codex.CompletionSequence;
                 if (status.EpochUtc - status.Codex.CompletionAt < DisplayModes.CompletionNoticeSeconds)
                     Notify("completion",_lastCompletionSequence.ToString(),UiText.Get("desktop.task_completed"),UiText.Get("desktop.the_codex_task_has_completed_view_the_reply_on_your_computer_or_tab5"),ToolTipIcon.Info);
+            }
+            if(status.Gemini is {CompletionActive:true} gemini && gemini.CompletionSequence>_lastGeminiCompletion &&
+               status.EpochUtc-gemini.CompletionAt is >=0 and <8){
+                _lastGeminiCompletion=gemini.CompletionSequence;
+                Notify("completion","gemini-"+_lastGeminiCompletion,"Gemini · "+UiText.Get("desktop.task_completed"),
+                    UiText.Language=="en"?"View the reply in Antigravity or on TAB5.":"请在 Antigravity 或 TAB5 查看回复。",ToolTipIcon.Info);
             }
             bool needsInput=status.Codex.NeedsInput||status.Claude.NeedsInput||status.DomesticActivity?.NeedsInput==true;
             if(needsInput&&!_notificationAttention)Notify("attention",(++_attentionSequence).ToString(),UiText.Get("desktop.task_needs_attention"),UiText.Get("desktop.check_your_computer_for_an_action_that_needs_confirmation"),ToolTipIcon.Info);
@@ -522,7 +536,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     private void Notify(string kind,string key,string title,string message,ToolTipIcon icon) {
-        var decision=_notifications.Evaluate(kind,key,title,DateTimeOffset.Now,completionOnDevice:kind=="completion"&&_tab5?.CompletionNoticeAvailable==true);
+        var decision=_notifications.Evaluate(kind,key,title,DateTimeOffset.Now,completionOnDevice:kind=="completion"&&!key.StartsWith("gemini-",StringComparison.Ordinal)&&_tab5?.CompletionNoticeAvailable==true);
         if(decision.Show){_updateBalloon=false;_weatherBalloon=kind=="attention"&&key=="weather-location";_healthBalloon=kind=="health";_icon.ShowBalloonTip(10000,title,message,icon);}
         if(decision.Sound)_=Task.Run(kind=="health"?CompletionChime.PlayHealth:CompletionChime.Play);
     }
@@ -567,7 +581,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var timeout = BridgeSettings.Load().Get("screensaver_timeout_minutes");
         _screenSaverMinutes = int.TryParse(timeout, out var minutes) && minutes is > 0 and <= 1440 ? minutes : 0;
-        var aiWorking = status.Codex.State == "working" || status.Claude.State == "working" || status.DomesticActivity?.State == "working";
+        var aiWorking = status.Gemini?.State=="working" || status.Codex.State == "working" || status.Claude.State == "working" || status.DomesticActivity?.State == "working";
         var attention = status.Codex.NeedsInput || status.Claude.NeedsInput || status.DomesticActivity?.NeedsInput == true;
         var newAlert = attention && !_lastAttention || status.Codex.CompletionActive && status.Codex.CompletionSequence > _lastWakeCompletion;
         _lastAttention = attention; _lastWakeCompletion = status.Codex.CompletionSequence;

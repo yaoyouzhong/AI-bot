@@ -196,6 +196,7 @@ String inputLine;
 String codexState = "offline";
 String bridgeFollowApp;
 String claudeState = "offline";
+bool geminiIdle = false, geminiWorking = false, geminiComplete = false;
 bool codexNeedsInput = false, claudeNeedsInput = false, domesticNeedsInput = false, completionActive = false;
 uint32_t completionSequence = 0, completionStarted = 0;
 String domesticActivityProvider, domesticActivityState;
@@ -487,6 +488,9 @@ void updateStatus(JsonObjectConst data) {
   bridgeFollowApp = data["followApp"] | "";
   if (bridgeFollowApp != "claude" && bridgeFollowApp != "codex") bridgeFollowApp = "";
   claudeState = data["claude"]["state"] | "offline";
+  geminiIdle = strcmp(data["gemini"]["state"] | "", "idle") == 0;
+  geminiWorking = strcmp(data["gemini"]["state"] | "", "working") == 0;
+  geminiComplete = data["gemini"]["completionActive"] | false;
   codexNeedsInput = data["codex"]["needsInput"] | false;
   claudeNeedsInput = data["claude"]["needsInput"] | false;
   domesticNeedsInput = data["domesticActivity"]["needsInput"] | false;
@@ -1494,6 +1498,15 @@ void drawPixelPetBody(int x, int y, bool step, bool working) {
   display.fillRect(x + rightFoot, y + 90, 17, 8, shell);
 }
 
+#include "GeminiOrbit.h"
+static void drawOrbit(unsigned frame,int y) {
+  uint16_t row[112]; unsigned x=0;
+  for(uint32_t i=orbit_offsets[frame];i<orbit_offsets[frame+1];i+=2){
+    uint16_t run=pgm_read_word(&orbit_runs[i]), color=pgm_read_word(&orbit_runs[i+1]);
+    while(run--)row[x++]=color;
+    if(x==112){display.pushImage(64,y++,112,1,row);x=0;}
+  }
+}
 void drawPet() {
   static uint32_t petGeneration=UINT32_MAX;
   static String previousState;
@@ -1507,12 +1520,13 @@ void drawPet() {
   if (codexQuota.resetExpirations.size() +
       (codexQuota.resetCredits > static_cast<int>(codexQuota.resetExpirations.size()) ? 1 : 0) > 2)
     creditKey += ":" + String(creditCycle);
-  bool working = codexState == "working" || claudeState == "working";
-  String state=codexState+"|"+claudeState+"|"+String(hasCreditFooter);
+  bool orbit=(geminiIdle||geminiWorking||geminiComplete)&&codexState!="working"&&claudeState!="working";
+  bool working = geminiWorking || codexState == "working" || claudeState == "working";
+  String state=codexState+"|"+claudeState+"|"+String(orbit)+String(geminiWorking)+String(geminiComplete)+String(hasCreditFooter);
   bool chrome=petGeneration!=visualGeneration || previousState!=state;
   bool repaintFooter=chrome||creditKey!=lastCreditKey;
   petGeneration=visualGeneration;previousState=state;
-  int frame=working?static_cast<int>(millis()/120):0;
+  int frame=orbit?static_cast<int>(millis()/120):working?static_cast<int>(millis()/120):0;
   bool fallbackChanged=chrome||lastPetFrame!=frame;
   lastCreditCycle = creditCycle;
   lastPetFrame = frame;
@@ -1524,12 +1538,18 @@ void drawPet() {
     x = 16 + travel * 5;
   }
 
-  if(chrome){display.fillScreen(TFT_BLACK);drawCentered("BYTE SPROUT",12,2,working?TFT_GREEN:TFT_CYAN);}
-  bool externalPet = drawPetAnimation(64,49,chrome,working,claudeState=="working"&&codexState!="working");
+  if(chrome){display.fillScreen(TFT_BLACK);drawCentered(orbit?"ORBIT":"BYTE SPROUT",12,2,working?TFT_GREEN:TFT_CYAN);}
+  if(orbit&&fallbackChanged){
+    int offset=working||geminiComplete?0:3-abs(3-(frame/2)%6);
+    display.fillRect(64,49,112,offset,TFT_BLACK);
+    drawOrbit(orbit_frame(millis(),working,geminiComplete),49+offset);
+    display.fillRect(64,161+offset,112,4-offset,TFT_BLACK);
+  }
+  bool externalPet = orbit || drawPetAnimation(64,49,chrome,working,claudeState=="working"&&codexState!="working");
   if(!externalPet&&fallbackChanged){display.fillRect(0,49,240,120,TFT_BLACK);if(!drawRgb565File("/pet.asset",64,49,112,112))drawPixelPetBody(x,54,step,working);}
-  if(chrome)drawCentered(working?"WORKING":"IDLE",180,2,working?TFT_GREEN:TFT_YELLOW);
+  if(chrome)drawCentered(working?"WORKING":orbit&&geminiComplete?"DONE":"IDLE",180,2,working?TFT_GREEN:TFT_YELLOW);
   String owner = codexState == "working" && claudeState == "working" ? "CODEX + CLAUDE"
-      : codexState == "working" ? "CODEX" : claudeState == "working" ? "CLAUDE" : "READY";
+      : codexState == "working" ? "CODEX" : claudeState == "working" ? "CLAUDE" : geminiWorking ? "GEMINI" : geminiComplete ? "GEMINI OK" : orbit ? "GEMINI" : "READY";
   if (hasCreditFooter) {
     if(chrome)drawCentered(owner, 32, 1, TFT_LIGHTGREY);
     if (repaintFooter) {
@@ -2358,6 +2378,7 @@ RenderPage desiredPage() {
     else if (codexNeedsInput) mode = DisplayMode::Codex;
     else if (claudeNeedsInput) mode = DisplayMode::Claude;
     else if (completionActive) mode = DisplayMode::Codex;
+    else if (geminiComplete) mode = DisplayMode::Pet;
   }
   if (mode == DisplayMode::Auto) {
     if (cycleEnabled && cycleCount > 0) mode = cyclePages[(max((int64_t)0, (int64_t)currentEpochUtc() - cycleStartedAt) / cycleInterval) % cycleCount];
@@ -2366,7 +2387,8 @@ RenderPage desiredPage() {
     else if (bridgeFollowApp.length()) mode = parseDisplayMode(bridgeFollowApp);
     else {
       bool cw = codexState == "working", aw = claudeState == "working";
-      if (cw != aw) mode = cw ? DisplayMode::Codex : DisplayMode::Claude;
+      if (!cw && !aw && geminiWorking) mode = DisplayMode::Pet;
+      else if (cw != aw) mode = cw ? DisplayMode::Codex : DisplayMode::Claude;
       else mode = (max((int64_t)0, (int64_t)currentEpochUtc() - cycleStartedAt) / (cw ? 2 : 6)) % 2 == 0
         ? DisplayMode::Claude : DisplayMode::Codex;
     }

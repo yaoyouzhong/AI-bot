@@ -8,7 +8,7 @@ internal static class Tab5StatusRecovery
     // Reserve space for clocks, connection health and stale flags even when
     // an earlier valid frame was already close to the transport ceiling.
     internal const int Budget=Tab5Protocol.MaximumFrame-28-512;
-    private static readonly string[] LiveFields=["time","epochUtc","epochMilliseconds","utcOffsetSeconds","capturedAt","pcInput","codex","claude","cloudActivity","claudeSession","antigravitySession","imageChunkRetry"];
+    private static readonly string[] LiveFields=["time","epochUtc","epochMilliseconds","utcOffsetSeconds","capturedAt","pcInput","codex","claude","gemini","cloudActivity","claudeSession","antigravitySession","imageChunkRetry"];
     internal static byte[] Build(ReadOnlySpan<byte> incoming,byte[]? previous,out string[] deferred,int maximum=Tab5Protocol.MaximumFrame)
     {
         var current=JsonNode.Parse(incoming)!.AsObject();
@@ -30,6 +30,7 @@ internal static class Tab5StatusRecovery
         }
         if(kept["quotaDetails"] is JsonArray details)
             foreach(var detail in details)if(detail is JsonObject value)value["stale"]=true;
+        kept.Remove("quotaForecast");
         kept["resource"]=null;kept["ota"]=null;kept["connectionHealth"]=null;
         foreach(string field in LiveFields){
             // Local ACP consent is live-only, never replay a previous summary.
