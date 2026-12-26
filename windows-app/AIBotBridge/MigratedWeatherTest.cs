@@ -48,6 +48,53 @@ internal static class MigratedWeatherTest
         using var stream=new FileStream(output,FileMode.CreateNew,FileAccess.Write);
         await System.Text.Json.JsonSerializer.SerializeAsync(stream,result);
     }
+    static readonly string[] ExpectedAttributions=[
+        "https://developer.qweather.com/attribution.html","Fixture station · wording  unchanged.",
+        "Daily forecast provider","https://example.invalid/hours","Air quality provider"
+    ];
+
+    internal static void VerifyQWeatherV1SettingsUi(string? previewDirectory)
+    {
+        const string host="fixture.qweatherapi.com";
+        const string key="fixture-key-not-a-credential";
+        using var http=new HttpClient(new QWeatherV1Fixture(host,key));
+        using var form=new MigratedWeather.WeatherSettingsForm(new MigratedWeather.WeatherMonitor(http));
+        form.UsePreviewData();
+        form.StartPosition=FormStartPosition.Manual;
+        form.Location=new(-30000,-30000);
+        form.ShowInTaskbar=false;
+        form.Size=form.MinimumSize;
+        form.Show();
+        T Find<T>(string name) where T:Control => form.Controls.Find(name,true).OfType<T>().Single();
+        Find<TextBox>("weather-host").Text=host;
+        Find<TextBox>("weather-api-key").Text=key;
+        Find<RadioButton>("weather-manual-location").Checked=true;
+        Find<TextBox>("weather-city").Text="朝阳区";
+        var button=Find<Button>("weather-test");
+        button.PerformClick();
+        var deadline=DateTime.UtcNow.AddSeconds(4);
+        while(!button.Enabled&&DateTime.UtcNow<deadline){Application.DoEvents();Thread.Sleep(5);}
+        Application.DoEvents();
+        var status=Find<Label>("weather-result");
+        var attribution=Find<TextBox>("weather-attributions");
+        var footer=Find<TableLayoutPanel>("weather-actions");
+        if(!button.Enabled||!status.Text.Contains("QWeather",StringComparison.Ordinal)||!attribution.Visible||
+            !attribution.ReadOnly||attribution.ScrollBars!=ScrollBars.Vertical||
+            !attribution.Text.Split(Environment.NewLine).SequenceEqual(ExpectedAttributions)||
+            attribution.Top<status.Bottom||attribution.Bottom>footer.Top||
+            attribution.Right>attribution.Parent!.ClientSize.Width||!footer.Visible)
+            throw new InvalidOperationException("QWeather attribution is not complete or does not fit the native weather settings view.");
+        if(previewDirectory is not null) {
+            Directory.CreateDirectory(previewDirectory);
+            using var bitmap=new System.Drawing.Bitmap(form.Width,form.Height);
+            form.DrawToBitmap(bitmap,new(System.Drawing.Point.Empty,form.Size));
+            bitmap.Save(Path.Combine(previewDirectory,"weather-qweather-attribution.png"));
+        }
+        Find<RadioButton>("weather-source-free").Checked=true;
+        if(attribution.Visible||attribution.TextLength!=0)throw new InvalidOperationException("QWeather attribution appeared after changing providers.");
+        Console.WriteLine("QWEATHER_ATTRIBUTION_UI_OK real desktop test button min_size no_truncation clear_on_source_change");
+    }
+
     internal static async Task VerifyQWeatherV1Async()
     {
         const string host="fixture.qweatherapi.com";
@@ -65,6 +112,7 @@ internal static class MigratedWeatherTest
                 data.PressureHpa==1001.5&&data.PressureKind=="sea_level"&&data.UtcOffsetS==28800,"observed timestamp and sea-level pressure");
             Check(data.Hourly is [{Temperature:0,RainProbability:0}]&&data.Daily is [{Date:"2026-12-26",RainProbability:45,PrecipitationMm:0}],"forecast units and zero values");
             Check(data.AirQualityIndex==46&&data.AirQualityStandard=="cn-mee"&&data.Pm25==19&&data.Pm25Index==28&&data.Pm25Standard=="cn-mee-1h","v1 AQI standard unchanged");
+            Check(data.QWeatherAttributions().SequenceEqual(ExpectedAttributions),"each provider attribution string retained without rewriting");
             Check(handler.Requests.Count==5&&handler.Requests.Contains("/geo/v2/city/lookup"),"actual settings Test route uses all five endpoints");
         }
         using(var handler=new QWeatherV1Fixture(host,key){WithMissingHours=true,WithMissingAir=true})
@@ -73,6 +121,7 @@ internal static class MigratedWeatherTest
             var data=await monitor.TestSettings(host,key,"",true,39.921,116.411,"qweather");
             Check(data.Source=="qweather"&&data.Hourly.Length==0&&data.Daily.Length==1&&data.AirQualityIndex is null,
                 "independent hourly/air outages do not discard successful current/daily");
+            Check(data.QWeatherAttributions().SequenceEqual(ExpectedAttributions.Take(3)),"missing optional data contributes no stale attribution");
             Check(handler.Requests.Count(p=>p=="/geo/v2/city/lookup")==2,"mainland automatic Geo refinement is unchanged");
         }
         using(var handler=new QWeatherV1Fixture(host,key){WithMissingCurrent=true})
@@ -80,7 +129,7 @@ internal static class MigratedWeatherTest
             var monitor=new MigratedWeather.WeatherMonitor(client);
             var data=await monitor.FetchSelectedProvider("qweather",host,key,"",true,39.921,116.411);
             Check(data.Source=="open-meteo"&&data.City=="当前位置"&&data.Temperature==12&&
-                data.AirQualityStandard=="us-epa","runtime provider fallback preserves existing source and air semantics");
+                data.AirQualityStandard=="us-epa"&&data.QWeatherAttributions().Length==0,"runtime provider fallback preserves existing source and air semantics");
         }
         Console.WriteLine("QWEATHER_V1_SERVICE_OK settings_test manual_and_mainland_auto current_daily_hourly_units timezone aq_index provider_fallback independent_air_and_hourly");
     }
@@ -113,20 +162,20 @@ internal static class MigratedWeatherTest
                     """),
                 (var q,"/weather/v1/current/39.92/116.41","?lang=zh") when q==host=>WithMissingCurrent?Unavailable():Reply("""
                     {"validTime":"2026-12-26T02:15Z","condition":{"text":"小雨","code":"305"},"temperature":{"value":0,"unit":"°C"},
-                     "humidity":0.69,"pressure":{"value":1001.5,"unit":"hPa"},"metadata":{"attributions":["https://developer.qweather.com/attribution.html"]}}
+                     "humidity":0.69,"pressure":{"value":1001.5,"unit":"hPa"},"metadata":{"attributions":["https://developer.qweather.com/attribution.html","Fixture station · wording  unchanged."]}}
                     """),
                 (var q,"/weather/v1/daily/39.92/116.41","?days=7&localTime=true&lang=zh") when q==host=>Reply("""
                     {"days":[{"forecastStartTime":"2026-12-26T00:00+08:00","temperatureMax":{"value":9,"unit":"°C"},"temperatureMin":{"value":-3,"unit":"°C"},
                      "daytime":{"condition":{"text":"小雨"},"precipitation":{"probability":0.45,"amount":{"value":0,"unit":"mm"}}},
-                     "nighttime":{"precipitation":{"probability":0.08,"amount":{"value":0,"unit":"mm"}}}}]}
+                     "nighttime":{"precipitation":{"probability":0.08,"amount":{"value":0,"unit":"mm"}}}}],"metadata":{"attributions":["Daily forecast provider","https://developer.qweather.com/attribution.html"]}}
                     """),
                 (var q,"/weather/v1/hourly/39.92/116.41","?hours=24&localTime=true&lang=zh") when q==host=>WithMissingHours?Unavailable():Reply("""
                     {"hours":[{"forecastTime":"2026-12-26T10:00+08:00","condition":{"text":"晴"},"temperature":{"value":0,"unit":"°C"},
-                     "precipitation":{"probability":0,"amount":{"value":0,"unit":"mm"}}}]}
+                     "precipitation":{"probability":0,"amount":{"value":0,"unit":"mm"}}}],"metadata":{"attributions":["https://example.invalid/hours"]}}
                     """),
                 (var q,"/airquality/v1/current/39.92/116.41","?lang=zh") when q==host=>WithMissingAir?Unavailable():Reply("""
                     {"indexes":[{"code":"us-epa","aqi":53,"category":"moderate"},{"code":"cn-mee","aqi":46,"category":"优"}],
-                    "pollutants":[{"code":"pm2p5","concentration":{"value":19,"unit":"μg/m3"},"subIndexes":[{"code":"cn-mee-1h","aqi":27.2}]}]}
+                    "pollutants":[{"code":"pm2p5","concentration":{"value":19,"unit":"μg/m3"},"subIndexes":[{"code":"cn-mee-1h","aqi":27.2}]}],"metadata":{"attributions":["Air quality provider"]}}
                     """),
                 ("api.open-meteo.com","/v1/forecast",_)=>Reply("""
                     {"utc_offset_seconds":28800,"current":{"temperature_2m":12,"relative_humidity_2m":65,"weather_code":0,"pressure_msl":1009},

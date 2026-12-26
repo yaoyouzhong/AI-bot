@@ -59,6 +59,14 @@ sealed class WeatherMonitor
         public long UpdatedUtc { get; set; }
         public bool Stale { get; set; }
         public string Source { get; set; } = "";
+        // Desktop and on-disk cache only; not part of the firmware transport DTO.
+        public string[] QWeatherCurrentAttributions { get; set; }=[];
+        public string[] QWeatherDailyAttributions { get; set; }=[];
+        public string[] QWeatherHourlyAttributions { get; set; }=[];
+        public string[] QWeatherAirAttributions { get; set; }=[];
+        internal string[] QWeatherAttributions() =>
+            (QWeatherCurrentAttributions??[]).Concat(QWeatherDailyAttributions??[]).Concat(QWeatherHourlyAttributions??[])
+                .Concat(QWeatherAirAttributions??[]).Distinct(StringComparer.Ordinal).ToArray();
         public WeatherHour[] Hourly { get; set; }=[];
         public WeatherDay[] Daily { get; set; }=[];
         public bool HourlyStale { get; set; }
@@ -346,16 +354,17 @@ sealed class WeatherMonitor
         var zone=WeatherForecast.QTimeZone(WeatherForecast.QText(location,"tz"));
         var coordinate=FormattableString.Invariant($"{resolvedLat:F2}/{resolvedLon:F2}");
 
-        async Task<WeatherHour[]> Hours() {
+        async Task<(WeatherHour[] Data,string[] Attributions)> Hours() {
             try {
                 using var doc=await QWeatherJson(host,apiKey,$"/weather/v1/hourly/{coordinate}?hours=24&localTime=true&lang=zh");
-                return WeatherForecast.QHours(doc.RootElement,zone,fallbackOffset);
+                var hours=WeatherForecast.QHours(doc.RootElement,zone,fallbackOffset);
+                return (hours,hours.Length==0?[]:ReadAttributions(doc.RootElement));
             }
-            catch {return [];}
+            catch {return ([],[]);}
         }
-        async Task<T> Read<T>(string path,Func<JsonElement,T> parse) {
+        async Task<(T Data,string[] Attributions)> Read<T>(string path,Func<JsonElement,T> parse) {
             using var doc=await QWeatherJson(host,apiKey,path);
-            return parse(doc.RootElement);
+            return (parse(doc.RootElement),ReadAttributions(doc.RootElement));
         }
         var currentTask = Read($"/weather/v1/current/{coordinate}?lang=zh", root => {
             var observed=WeatherForecast.QTime(root,"validTime")
@@ -373,13 +382,15 @@ sealed class WeatherMonitor
             root=>WeatherForecast.QDays(root,zone,fallbackOffset));
         var hoursTask=Hours();
         await Task.WhenAll(currentTask,dailyTask,hoursTask);
-        var now=await currentTask;
-        var daily=await dailyTask;
+        var (now,currentAttributions)=await currentTask;
+        var (daily,dailyAttributions)=await dailyTask;
+        var (hours,hourlyAttributions)=await hoursTask;
         var date=WeatherForecast.QLocal(DateTimeOffset.UtcNow,zone,fallbackOffset).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
         var today=daily.FirstOrDefault(day=>day.Date==date)??daily.FirstOrDefault();
         if(today?.High is not double high||today.Low is not double low)
             throw new InvalidOperationException("和风每日预报缺少当地日期的最高或最低温度。");
 
+        string[] airAttributions=[];
         var aqi = (Value: double.NaN, Category: "", Code: "");
         var pm = (Concentration:-1.0,Index:(int?)null,Standard:(string)null);
         try
@@ -387,6 +398,7 @@ sealed class WeatherMonitor
             using var airDoc = await QWeatherJson(host, apiKey,$"/airquality/v1/current/{coordinate}?lang=zh");
             aqi = AirIndex(airDoc.RootElement);
             pm = QPm25(airDoc.RootElement,aqi.Code);
+            if(double.IsFinite(aqi.Value)||pm.Concentration>=0)airAttributions=ReadAttributions(airDoc.RootElement);
         }
         catch
         {
@@ -411,8 +423,20 @@ sealed class WeatherMonitor
             EpochUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             UtcOffsetS = zone is null?offsetSeconds:(int)zone.GetUtcOffset(DateTimeOffset.UtcNow).TotalSeconds,
             UpdatedUtc = updated, Source = "qweather",
-            Hourly=await hoursTask,Daily=daily,ForecastLocation=id,
+            Hourly=hours,Daily=daily,ForecastLocation=id,
+            QWeatherCurrentAttributions=currentAttributions,QWeatherDailyAttributions=dailyAttributions,
+            QWeatherHourlyAttributions=hourlyAttributions,QWeatherAirAttributions=airAttributions,
         };
+    }
+
+    static string[] ReadAttributions(JsonElement root)
+    {
+        var metadata=WeatherForecast.Child(root,"metadata");
+        if(metadata.ValueKind!=JsonValueKind.Object||!metadata.TryGetProperty("attributions",out var values)||
+            values.ValueKind!=JsonValueKind.Array)return [];
+        // Each legal statement belongs to its data unchanged; skip only non-string/empty entries.
+        return values.EnumerateArray().Where(value=>value.ValueKind==JsonValueKind.String)
+            .Select(value=>value.GetString()).Where(value=>!string.IsNullOrWhiteSpace(value)).ToArray();
     }
 
     static string QWeatherDisplayCity(JsonElement location, string fallback)
@@ -515,8 +539,14 @@ sealed class WeatherMonitor
             bool samePlace=snapshot.Source==_snapshot.Source&&snapshot.ForecastLocation.Length>0&&snapshot.ForecastLocation==_snapshot.ForecastLocation;
             snapshot.HourlyStale=snapshot.Hourly.Length==0;
             snapshot.DailyStale=snapshot.Daily.Length==0;
-            if(samePlace&&snapshot.HourlyStale)snapshot.Hourly=_snapshot.Hourly;
-            if(samePlace&&snapshot.DailyStale)snapshot.Daily=_snapshot.Daily;
+            if(samePlace&&snapshot.HourlyStale) {
+                snapshot.Hourly=_snapshot.Hourly;
+                snapshot.QWeatherHourlyAttributions=_snapshot.QWeatherHourlyAttributions;
+            }
+            if(samePlace&&snapshot.DailyStale) {
+                snapshot.Daily=_snapshot.Daily;
+                snapshot.QWeatherDailyAttributions=_snapshot.QWeatherDailyAttributions;
+            }
             _snapshot = snapshot;
         }
         RenderText(snapshot);
@@ -741,6 +771,10 @@ sealed class WeatherMonitor
         Icon = value.Icon, EpochUtc = value.EpochUtc, UtcOffsetS = value.UtcOffsetS,
         UpdatedUtc = value.UpdatedUtc, Stale = value.Stale, Source = value.Source,
         Hourly=value.Hourly?.ToArray()??[],Daily=value.Daily?.ToArray()??[],HourlyStale=value.HourlyStale,DailyStale=value.DailyStale,ForecastLocation=value.ForecastLocation,
+        QWeatherCurrentAttributions=value.QWeatherCurrentAttributions?.ToArray()??[],
+        QWeatherDailyAttributions=value.QWeatherDailyAttributions?.ToArray()??[],
+        QWeatherHourlyAttributions=value.QWeatherHourlyAttributions?.ToArray()??[],
+        QWeatherAirAttributions=value.QWeatherAirAttributions?.ToArray()??[],
     };
 
     async Task<JsonDocument> QWeatherJson(string host, string apiKey, string path)
