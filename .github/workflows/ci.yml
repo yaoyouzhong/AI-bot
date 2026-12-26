@@ -159,6 +159,7 @@ jobs:
           dotnet run --no-build -c Release --project $bridge -- --self-test-antigravity-overview-ui "$env:RUNNER_TEMP/google-tab5-overview-ui"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate desktop UI language and native switch
+        timeout-minutes: 5
         shell: pwsh
         run: |
           dotnet run --project tools/desktop-ui-language/UiLanguage.Tests.csproj -- resources/desktop-ui.json

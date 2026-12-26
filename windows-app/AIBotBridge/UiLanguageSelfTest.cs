@@ -79,7 +79,9 @@ internal static class UiLanguageSelfTest
         using var remaining=new UiLanguageRemainingValidation(directory);
         using var tools=new UiLanguageToolsValidation(directory);
         Capture("zh-device-center");CaptureEditors("zh");services.Capture("zh");support.Capture("zh");remaining.Capture("zh");tools.Capture("zh");
+        var switched=System.Diagnostics.Stopwatch.StartNew();
         control.Selector.SelectedIndex=1;Application.DoEvents();
+        Console.WriteLine("DESKTOP_UI_SWITCH_MS direction=zh_to_en elapsed="+switched.ElapsedMilliseconds);
         Check(UiText.Language=="en"&&center.Text=="AI-bot · Device Center","Selection did not update the actual device center immediately");
         Check(pages.SelectedTab==selected&&content.Text==before&&!content.IsDisposed,"Switch replaced the current page or content");
         CheckEditor();CheckExtraEditors();services.CheckCurrent();support.Check();remaining.Check();tools.Check();
@@ -91,7 +93,9 @@ internal static class UiLanguageSelfTest
         selected.Controls.Add(failure);failure.Selector.SelectedIndex=0;
         Check(UiText.Language=="en"&&failure.Selector.SelectedIndex==1&&failure.Receipt.Visible&&failure.Receipt.Text.StartsWith("Could not save",StringComparison.Ordinal),"Failed save applied a language or claimed success");
         selected.Controls.Remove(failure);
-        control.Selector.SelectedIndex=0;
+        switched.Restart();
+        control.Selector.SelectedIndex=0;Application.DoEvents();
+        Console.WriteLine("DESKTOP_UI_SWITCH_MS direction=en_to_zh elapsed="+switched.ElapsedMilliseconds);
         Check(UiText.Language=="zh-CN"&&center.Text=="AI-bot · 设备中心"&&content.Text==before,"Switch back changed content");
         CheckEditor();CheckExtraEditors();services.CheckCurrent();support.Check();remaining.Check();tools.Check();services.Cancel();support.Complete();remaining.Complete();tools.Complete();
         void CheckEditor(){Check(editor.Handle==editorHandle,"Real editor window identity changed");Check(ReferenceEquals(Children(editor).OfType<TextBox>().Single(field=>field.Name=="birthday-name"),content),"Real editor field identity changed");Check(editor.EditFingerprint==fingerprint,"Real editor draft changed");Check(UnsavedChanges.HasChanges(editor),"Real editor dirty state was reset");}
