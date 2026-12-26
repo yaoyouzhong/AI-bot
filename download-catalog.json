@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.55",
-      "tag": "v1.0.64",
-      "file": "AI-bot-bridge-v0.6.55-windows-x64-setup.exe",
-      "size": 33430872,
-      "sha256": "2f40905c5144e05b47936fc79755db30c6e736c7a7b9a25afd7c9b0154ba8ac8"
+      "version": "0.6.56",
+      "tag": "v1.0.65",
+      "file": "AI-bot-bridge-v0.6.56-windows-x64-setup.exe",
+      "size": 33464462,
+      "sha256": "e0c01b8985666430a7393d15d024648f9f32c1620152fd4f7744f75801b126ca"
     },
     "macos": {
-      "version": "0.6.55",
-      "tag": "v1.0.64",
-      "file": "AI-bot-bridge-v0.6.55-macos-arm64.zip",
-      "size": 20969116,
-      "sha256": "ce795d0ffcd3c88c5bd6a2b4f3313f32dfe5634e972ad896f0e67900d1f265ad"
+      "version": "0.6.56",
+      "tag": "v1.0.65",
+      "file": "AI-bot-bridge-v0.6.56-macos-arm64.zip",
+      "size": 21020605,
+      "sha256": "d0fe29394fc1f67f3ef0e136e44d2cc6e1517f5c25704d80afd575d67c18bcbc"
     },
     "esp8266": {
       "version": "0.5.12",
@@ -23,18 +23,18 @@
       "sha256": "dfb1a24deb15d13d3ce66ebe0a637c8a95c6ca6de07f3a90348e0eb751e565e4"
     },
     "tab5-first": {
-      "version": "0.2.335-ui",
-      "tag": "v1.0.64",
-      "file": "AI-bot-tab5-0.2.335-ui-first-install.zip",
-      "size": 5674850,
-      "sha256": "f951a6cc1dad8b37053fc7ef237a62aca94ec7762a84c5dda7ce204d0061e94f"
+      "version": "0.2.336-ui",
+      "tag": "v1.0.65",
+      "file": "AI-bot-tab5-0.2.336-ui-first-install.zip",
+      "size": 5747612,
+      "sha256": "806908b9a380251f2a16250f923cbb58749b882e2704c60f75030d8bc6daa689"
     },
     "tab5-upgrade": {
-      "version": "0.2.335-ui",
-      "tag": "v1.0.64",
-      "file": "AI-bot-tab5-0.2.335-ui-upgrade.zip",
-      "size": 5646524,
-      "sha256": "e1164ebd62ee0e89088d94b37ba086d5facba76bce360792b5954330201c0fbb"
+      "version": "0.2.336-ui",
+      "tag": "v1.0.65",
+      "file": "AI-bot-tab5-0.2.336-ui-upgrade.zip",
+      "size": 5719245,
+      "sha256": "79ab0c8c9ddad5029a99740724c57cd6ecacb6510df255b11303834556af1163"
     },
     "calligraphy": {
       "version": "2026.12.07.2",

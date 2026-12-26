@@ -157,13 +157,11 @@ Configure up to four app/folder launchers in Device Center → TAB5 → Computer
 
 <!-- latest-product:start -->
 
-**v1.0.64** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.64)
+**v1.0.65** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.65)
 
-Current public versions: Windows 0.6.55 · Mac 0.6.55 · TAB5 0.2.335-ui · ESP8266 0.5.12
+Current public versions: Windows 0.6.56 · Mac 0.6.56 · TAB5 0.2.336-ui · ESP8266 0.5.12
 
-- **Desktop bridge 0.6.55 · Improvements:** Windows and Mac now show installation progress for art collections. The bridge removes old images only after verifying the new collection and can resend missing images during sync.
-- **TAB5 0.2.335-ui · Improvements:** Gallery sync resumes when enough memory becomes available, even if you stay on Storage Management or another page. Sync also resumes when you exit the camera.
-- **366 Selected Paintings 2026.12.23.16:** Both standard and HD editions add and correct transcriptions of inscriptions on selected Chinese paintings. The calligraphy collection remains at 2026.12.07.2.
+- **Windows / Mac bridge 0.6.56:** Update checks run in the background without blocking Gallery Management. The QWeather integration uses the current weather and forecast APIs, while existing configuration and the Open-Meteo fallback are retained.
 
 <!-- latest-product:end -->
 
@@ -180,11 +178,11 @@ v1.0.61 updates only the Mac bridge. No flashing is required. If delivery is unc
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.55 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-bridge-v0.6.55-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.55 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-bridge-v0.6.55-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.56 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/AI-bot-bridge-v0.6.56-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.56 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/AI-bot-bridge-v0.6.56-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/SHA256SUMS.txt) |
 | ESP8266 display · first install / upgrade | 0.5.12 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.335-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-tab5-0.2.335-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.335-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-tab5-0.2.335-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
+| TAB5 · first install from factory system | 0.2.336-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/AI-bot-tab5-0.2.336-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.336-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/AI-bot-tab5-0.2.336-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.65/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
