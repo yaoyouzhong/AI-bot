@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Update QWeather integration to the current weather and forecast APIs. Existing QWeather settings and the Open-Meteo fallback stay in place.
 
 - Send complete weather attribution to TAB5 without changing legacy small-screen messages.
+- Windows: Switching between Chinese and English is faster when several bridge windows are open, and keeps the current page and unsaved edits.
 
 ## 0.6.55 - 2026-12-24
 
