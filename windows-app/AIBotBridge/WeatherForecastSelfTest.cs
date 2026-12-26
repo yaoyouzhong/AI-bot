@@ -51,7 +51,7 @@ internal static class WeatherForecastSelfTest
         var now=DateTimeOffset.UtcNow;
         var snapshot=new StatusSnapshot(1,now.ToString("HH:mm:ss"),now.ToUnixTimeSeconds(),28800,now,new("idle",null),new("idle",null)) {
             Weather=new("测试城市","晴",20,25,15,50,0,19,42,"qweather",now,false,UtcOffsetSeconds:28800){Daily=days,
-                Pm25Index=28,Pm25Standard="cn-mee-1h",PressureChange3hHpa=-1.2}};
+                Pm25Index=28,Pm25Standard="cn-mee-1h",PressureChange3hHpa=-1.2,WeatherAttributions=["示例数据来源","https://example.invalid/provider"]}};
         var bytes=Tab5Protocol.Snapshot(snapshot,"0123456789ab","weather-solar",1);using var frame=JsonDocument.Parse(bytes);
         var weather=frame.RootElement.GetProperty("data").GetProperty("weather");var solarDay=weather.GetProperty("daily")[0];
         Check(solarDay.GetProperty("sunrise").GetString()=="06:12"&&solarDay.GetProperty("sunset").GetString()=="17:43"&&
@@ -59,6 +59,11 @@ internal static class WeatherForecastSelfTest
             weather.GetProperty("daily")[3].GetProperty("daylightSeconds").GetDouble()==86400&&bytes.Length+28<Tab5Protocol.MaximumFrame);
         // The legacy USB heartbeat continues to omit TAB5-only forecast series.
         var legacy=DeviceStatusFrame.Create(snapshot);Check(legacy["data"]?["weather"]?["daily"] is null);
+        Check(weather.GetProperty("attributions").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(snapshot.Weather!.WeatherAttributions));
+        Check(legacy["data"]?["weather"]?["attributions"] is null&&DeviceStatusFrame.CreateLan(snapshot)["weather"]?["attributions"] is null);
+        var large=snapshot with { Weather=snapshot.Weather with { WeatherAttributions = ["keep no partial credit",new string('x',4096)] } };
+        using var bounded=JsonDocument.Parse(Tab5Protocol.Snapshot(large,"0123456789ab","weather-credit-limit",2));
+        Check(!bounded.RootElement.GetProperty("data").GetProperty("weather").TryGetProperty("attributions",out _));
         Check(weather.GetProperty("pm25Index").GetInt32()==28&&weather.GetProperty("pm25Standard").GetString()=="cn-mee-1h"&&
               weather.GetProperty("pressureChange3hHpa").GetDouble()==-1.2);
         using var particles=JsonDocument.Parse("""

@@ -2,6 +2,10 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.336-ui - 2026-12-26
+
+- Open Data Sources in Weather Details to see QWeather attribution and the full URL. The overview layout is unchanged.
+
 ## 0.2.335-ui - 2026-12-24
 
 - Reuse verified images on the card after reordering works and fetch missing images individually.

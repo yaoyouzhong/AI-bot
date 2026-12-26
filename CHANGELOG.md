@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 - The Software & Firmware panel checks for updates in the background, so you can keep using the panel and open Gallery Management while you wait.
 - Update QWeather integration to the current weather and forecast APIs. Existing QWeather settings and the Open-Meteo fallback stay in place.
 
+- Send complete weather attribution to TAB5 without changing legacy small-screen messages.
+
 ## 0.6.55 - 2026-12-24
 
 ### Windows / macOS 0.6.55

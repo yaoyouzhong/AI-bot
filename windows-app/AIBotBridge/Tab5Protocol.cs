@@ -86,16 +86,29 @@ internal static class Tab5Protocol
         var calendar=Calendar(snapshot);
         var agenda=AgendaStore.Shared.Summary();
         var quotaDetails=Tab5Details.Quotas(snapshot);
+        var weather=Tab5Weather(snapshot.Weather);
         var quotaTrend=snapshot.QuotaProviderSelection?.Contains("codex")==false?null:Tab5QuotaTrend.Snapshot();
         return (resource,codexTasks,claudeTasks)=>new {
             version=1, type="tab5_status", deviceId=id, session, sequence,
             data=new { aiDialogueVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
                 snapshot.Codex,snapshot.Claude,
-                pcInput,quotas,antigravityConfiguration,snapshot.Weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
+                pcInput,quotas,antigravityConfiguration,weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
                 snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,cloudActivity,claudeSession,claudeTasks,antigravitySession,ota,connectionHealth,
                 calendar,agenda,quotaDetails,quotaTrend }
         };
     }
+    private static object? Tab5Weather(WeatherSnapshot? weather)
+    {
+        if (weather is null || weather.WeatherAttributions.Length == 0) return weather;
+        // Keep ESP status unchanged. Omit the entire list if it exceeds the
+        // frame allowance rather than publishing a misleading partial credit.
+        var entries = weather.WeatherAttributions;
+        if (entries.Length > 24 || JsonSerializer.SerializeToUtf8Bytes(entries, StatusJson).Length > 4096) return weather;
+        var data = JsonSerializer.SerializeToNode(weather, StatusJson)!.AsObject();
+        data["attributions"] = JsonSerializer.SerializeToNode(entries, StatusJson);
+        return data;
+    }
+
     // Preserve the two existing summary entries and only add the Google
     // subscription model-group observation when it is enabled.
     private sealed record QuotaSummaries(object? Claude,object? Codex,
