@@ -48,6 +48,98 @@ internal static class MigratedWeatherTest
         using var stream=new FileStream(output,FileMode.CreateNew,FileAccess.Write);
         await System.Text.Json.JsonSerializer.SerializeAsync(stream,result);
     }
+    internal static async Task VerifyQWeatherV1Async()
+    {
+        const string host="fixture.qweatherapi.com";
+        const string key="fixture-key-not-a-credential";
+        static void Check(bool condition,string context) {
+            if(!condition)throw new InvalidOperationException("QWeather v1 fixture: "+context);
+        }
+        using(var handler=new QWeatherV1Fixture(host,key))
+        using(var client=new HttpClient(handler)) {
+            var monitor=new MigratedWeather.WeatherMonitor(client);
+            var data=await monitor.TestSettings(host,key,"朝阳区",false,0,0,"qweather");
+            Check(data.Source=="qweather"&&data.City=="北京 朝阳"&&data.ConfiguredCity=="朝阳区","source, place and existing city label");
+            Check(data.Temperature==0&&data.High==9&&data.Low==-3&&data.Humidity==69&&data.Icon==4,"v1 condition, units and daily range");
+            Check(data.UpdatedUtc==new DateTimeOffset(2026,12,26,2,15,0,TimeSpan.Zero).ToUnixTimeSeconds()&&
+                data.PressureHpa==1001.5&&data.PressureKind=="sea_level"&&data.UtcOffsetS==28800,"observed timestamp and sea-level pressure");
+            Check(data.Hourly is [{Temperature:0,RainProbability:0}]&&data.Daily is [{Date:"2026-12-26",RainProbability:45,PrecipitationMm:0}],"forecast units and zero values");
+            Check(data.AirQualityIndex==46&&data.AirQualityStandard=="cn-mee"&&data.Pm25==19&&data.Pm25Index==28&&data.Pm25Standard=="cn-mee-1h","v1 AQI standard unchanged");
+            Check(handler.Requests.Count==5&&handler.Requests.Contains("/geo/v2/city/lookup"),"actual settings Test route uses all five endpoints");
+        }
+        using(var handler=new QWeatherV1Fixture(host,key){WithMissingHours=true,WithMissingAir=true})
+        using(var client=new HttpClient(handler)) {
+            var monitor=new MigratedWeather.WeatherMonitor(client);
+            var data=await monitor.TestSettings(host,key,"",true,39.921,116.411,"qweather");
+            Check(data.Source=="qweather"&&data.Hourly.Length==0&&data.Daily.Length==1&&data.AirQualityIndex is null,
+                "independent hourly/air outages do not discard successful current/daily");
+            Check(handler.Requests.Count(p=>p=="/geo/v2/city/lookup")==2,"mainland automatic Geo refinement is unchanged");
+        }
+        using(var handler=new QWeatherV1Fixture(host,key){WithMissingCurrent=true})
+        using(var client=new HttpClient(handler)) {
+            var monitor=new MigratedWeather.WeatherMonitor(client);
+            var data=await monitor.FetchSelectedProvider("qweather",host,key,"",true,39.921,116.411);
+            Check(data.Source=="open-meteo"&&data.City=="当前位置"&&data.Temperature==12&&
+                data.AirQualityStandard=="us-epa","runtime provider fallback preserves existing source and air semantics");
+        }
+        Console.WriteLine("QWEATHER_V1_SERVICE_OK settings_test manual_and_mainland_auto current_daily_hourly_units timezone aq_index provider_fallback independent_air_and_hourly");
+    }
+
+    private sealed class QWeatherV1Fixture(string host,string key) : HttpMessageHandler
+    {
+        internal bool WithMissingHours {get;init;}
+        internal bool WithMissingAir {get;init;}
+        internal bool WithMissingCurrent {get;init;}
+        internal readonly System.Collections.Concurrent.ConcurrentBag<string> Requests=[];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancellationToken)
+        {
+            var uri=request.RequestUri!;
+            var path=uri.AbsolutePath;
+            Requests.Add(path);
+            if(request.Method!=HttpMethod.Get||uri.Scheme!="https") throw new InvalidOperationException("fixture unsafe transport");
+            if(uri.Host==host) {
+                if(!request.Headers.TryGetValues("X-QW-Api-Key",out var values)||values.Single()!=key||
+                    uri.Query.Contains(key,StringComparison.Ordinal)) throw new InvalidOperationException("fixture authentication must be header only");
+            } else if(request.Headers.Contains("X-QW-Api-Key")) {
+                throw new InvalidOperationException("fixture credential crossed weather provider host");
+            }
+            static Task<HttpResponseMessage> Reply(string json)=>Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) {
+                Content=new StringContent(json,System.Text.Encoding.UTF8,"application/json"),
+            });
+            static Task<HttpResponseMessage> Unavailable()=>Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+            return (uri.Host,path,uri.Query) switch {
+                (var q,"/geo/v2/city/lookup",var query) when q==host&&query.Contains("location=")=>Reply("""
+                    {"code":"200","location":[{"id":"101010300","name":"朝阳区","adm2":"北京市","country":"中国","lat":"39.921","lon":"116.411","tz":"Asia/Shanghai","utcOffset":"+08:00"}]}
+                    """),
+                (var q,"/weather/v1/current/39.92/116.41","?lang=zh") when q==host=>WithMissingCurrent?Unavailable():Reply("""
+                    {"validTime":"2026-12-26T02:15Z","condition":{"text":"小雨","code":"305"},"temperature":{"value":0,"unit":"°C"},
+                     "humidity":0.69,"pressure":{"value":1001.5,"unit":"hPa"},"metadata":{"attributions":["https://developer.qweather.com/attribution.html"]}}
+                    """),
+                (var q,"/weather/v1/daily/39.92/116.41","?days=7&localTime=true&lang=zh") when q==host=>Reply("""
+                    {"days":[{"forecastStartTime":"2026-12-26T00:00+08:00","temperatureMax":{"value":9,"unit":"°C"},"temperatureMin":{"value":-3,"unit":"°C"},
+                     "daytime":{"condition":{"text":"小雨"},"precipitation":{"probability":0.45,"amount":{"value":0,"unit":"mm"}}},
+                     "nighttime":{"precipitation":{"probability":0.08,"amount":{"value":0,"unit":"mm"}}}}]}
+                    """),
+                (var q,"/weather/v1/hourly/39.92/116.41","?hours=24&localTime=true&lang=zh") when q==host=>WithMissingHours?Unavailable():Reply("""
+                    {"hours":[{"forecastTime":"2026-12-26T10:00+08:00","condition":{"text":"晴"},"temperature":{"value":0,"unit":"°C"},
+                     "precipitation":{"probability":0,"amount":{"value":0,"unit":"mm"}}}]}
+                    """),
+                (var q,"/airquality/v1/current/39.92/116.41","?lang=zh") when q==host=>WithMissingAir?Unavailable():Reply("""
+                    {"indexes":[{"code":"us-epa","aqi":53,"category":"moderate"},{"code":"cn-mee","aqi":46,"category":"优"}],
+                    "pollutants":[{"code":"pm2p5","concentration":{"value":19,"unit":"μg/m3"},"subIndexes":[{"code":"cn-mee-1h","aqi":27.2}]}]}
+                    """),
+                ("api.open-meteo.com","/v1/forecast",_)=>Reply("""
+                    {"utc_offset_seconds":28800,"current":{"temperature_2m":12,"relative_humidity_2m":65,"weather_code":0,"pressure_msl":1009},
+                     "daily":{"temperature_2m_max":[17],"temperature_2m_min":[8]}}
+                    """),
+                ("air-quality-api.open-meteo.com","/v1/air-quality",_)=>WithMissingAir?Unavailable():Reply("""
+                    {"current":{"us_aqi":41,"pm2_5":12,"us_aqi_pm2_5":40}}
+                    """),
+                _=>throw new InvalidOperationException("Unexpected weather fixture request"),
+            };
+        }
+    }
+
     internal static async Task RunAsync()
     {
         WeatherForecastSelfTest.Run();
