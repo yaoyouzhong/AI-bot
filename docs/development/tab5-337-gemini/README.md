@@ -13,3 +13,11 @@
 - BIN SHA-256 `ddff43fbf96384ff4e03ed1db2ddb5be716e6184a91514accca4f82df0fae487`
 - ELF SHA-256 `41c1e617605b11809b469f400c827941ee791055184944763ae3c6cce5f08180`
 - 素材完全由本项目的 `scripts/render_gemini_pet.ps1` 绘制。矢量图形分六帧转码，Windows 使用 `resources/gemini-orbit.png`。不包含第三方角色素材。
+
+## TAB5 337-R5
+
+核验完 R2 的清单后，继续按上面的换行规则依次应用 `337-R2-to-R3.patch`、`337-R3-to-R4.patch`、`337-R4-to-R5.patch`。依次包含额度预测卡片、卡片对齐和 Gemini 桌面原会话回复。最后核对 `R5-SOURCE-SHA256.txt` 中全部 1090 个文件，清单 SHA-256 为 `a9386e88099a9846dac2eea332cf5f9f58ed674ebd80b58be12b3627fcce3e10`。
+
+## TAB5 337-R6
+
+从上述 R5 再应用 `337-R5-to-R6.patch`，复用 Codex 输入区。按 `R6-SOURCE-SHA256.txt` 校验 1090 个文件，清单 SHA-256 为 `7b8efef97484b4d58e64588e5956ffacbcd997f2f1eb8899339ac8e0ee3b0a9e`。镜像 SHA-256 为 `04cb731878639510d8485d2aa85bb1a90d6e045fff50a32fc6bf0e3ccd0d9255`。

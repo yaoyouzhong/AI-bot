@@ -15,6 +15,8 @@ internal sealed partial class Tab5Service
     {
         internal long LastRead=Created;
         internal bool Lazy;
+        internal AntigravitySessionChoice? Target;
+        internal string ReplyState="readonly";
         internal AntigravityTab5ReviewedShare.Selection? Selection;
     }
     private long _reviewedRequestRevocation;
@@ -213,6 +215,34 @@ internal sealed partial class Tab5Service
         }
     }
 
+    internal Func<AntigravitySessionChoice,bool> GeminiCanReply {get;set;}=choice=>GeminiDesktop.Local.CanReply(choice);
+    internal Func<Guid,string?,Func<bool>?,Task<string>> GeminiExchange {get;set;}=GeminiChannel.Exchange;
+
+    private bool CurrentReplyLocked(ReadRequest request,Tab5Pairing pair,string share,string id,string snapshot,long issued)=>
+        ReferenceEquals(request,_reviewedGrantRequest)&&RequestCurrentLocked(request,true)&&
+        ReviewedBindingLocked(pair,request) is {} current &&
+        _reviewedAntigravity.CanLease(pair,current.Key,share,id,snapshot,PublicationClock(),issued);
+
+    private async Task DeliverGeminiAsync(ReadRequest request,AntigravitySessionChoice target,
+        string share,string id,string snapshot,long issued,string text)
+    {
+        bool Current(){
+            lock(_reviewedLanGate)return ReferenceEquals(target,request.Target)&&request.ReplyState=="pending"&&
+                ReviewedWallClock()-issued is >=-2000 and <=6000 &&
+                CurrentReplyLocked(request,request.Pair,share,id,snapshot,issued);
+        }
+        string outcome="unknown";
+        try {
+            if(!Current()||!GeminiCanReply(target)){outcome="failed";return;}
+            outcome=await GeminiExchange(Guid.ParseExact(target.Id[4..],"D"),text,Current);
+        }
+        finally {
+            lock(_reviewedLanGate)
+                if(ReferenceEquals(request.Target,target)&&request.ReplyState=="pending"&&
+                    CurrentReplyLocked(request,request.Pair,share,id,snapshot,issued))request.ReplyState=outcome;
+        }
+    }
+
     private (int Status, byte[]? Packet) ReadReviewedAntigravity(JsonElement root, Tab5Pairing pair, byte[] key,
         string nonce, string transport, Action<Func<bool>>? deliveryGuard, CancellationToken token)
     {
@@ -222,9 +252,12 @@ internal sealed partial class Tab5Service
         if (transport != "Wi-Fi" || deliveryGuard is null)
             return Reply(403, new { error = "review_wifi_required" });
 
+        bool replying=Text(root,"kind")=="gemini-reply";
         string op = Text(root, "op");
+        if(replying && op is not ("lease" or "send"))return Reply(400,new{error="invalid_reply"});
         bool detailLease = op == "lease" && (root.TryGetProperty("id", out _) || root.TryGetProperty("snapshot", out _));
-        string[] allowed = op is "list" or "project-list" or "catalog" ? ["kind", "v", "op", "session", "issuedAt"] :
+        string[] allowed = replying && op=="send" ? ["kind","v","op","session","issuedAt","share","id","snapshot","message"] :
+            replying && !detailLease ? [] : op is "list" or "project-list" or "catalog" ? ["kind", "v", "op", "session", "issuedAt"] :
             op == "history" ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot", "turn", "page"] :
             op == "select" || detailLease ? ["kind", "v", "op", "session", "issuedAt", "share", "id", "snapshot"] :
             op == "lease" ? ["kind", "v", "op", "session", "issuedAt", "share"] : [];
@@ -264,10 +297,32 @@ internal sealed partial class Tab5Service
 
         static bool Alias(string value) => value.Length == 32 && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
         string share = Text(root, "share");
-        string? id = op is "history" or "select" || detailLease ? Text(root, "id") : null;
-        string? snapshot = op is "history" or "select" || detailLease ? Text(root, "snapshot") : null;
+        string? id = op is "history" or "select" || detailLease || replying ? Text(root, "id") : null;
+        string? snapshot = op is "history" or "select" || detailLease || replying ? Text(root, "snapshot") : null;
         if (!Alias(share) || id is not null && !Alias(id) || snapshot is not null && !Alias(snapshot))
             return Reply(400, new { error = "invalid_review_read" });
+
+        if(replying)
+        {
+            string? text=op=="send"?Text(root,"message"):null;
+            if(text!=null&&!GeminiChannel.Valid(text))return Reply(400,new{error="invalid_message"});
+            token.ThrowIfCancellationRequested();
+            string state;
+            lock(_reviewedLanGate)
+            {
+                if(_reviewedGrantRequest is not {Lazy:true} request ||
+                   !CurrentReplyLocked(request,pair,share,id!,snapshot!,issued))
+                    return Reply(403,new{error="review_unavailable"});
+                if(text!=null && request is {ReplyState:"ready",Target:{} target})
+                {
+                    // Reserve exactly once before dispatch, even when the HTTP reply is lost.
+                    request.ReplyState="pending";
+                    _=Task.Run(()=>DeliverGeminiAsync(request,target,share,id!,snapshot!,issued,text));
+                }
+                state=request.ReplyState;
+            }
+            return Reply(200,new{v=2,share,id,snapshot,reply=state},share);
+        }
 
         if(op=="select")
         {
@@ -278,6 +333,8 @@ internal sealed partial class Tab5Service
                    ReviewedBindingLocked(pair,request) is not {} current || binding!=current ||
                    _reviewedAntigravity.Select(request,pair,current.Key,share,id!,snapshot!,PublicationClock(),issued) is not {} selection)
                     return Reply(403,new{error="review_unavailable"});
+                request.Target=null;
+                request.ReplyState="readonly";
                 request.Selection=selection;
                 Interlocked.Exchange(ref request.LastRead,ReviewedRequestClock());
             }

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.6.57</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../AIBotBridge/GeminiChannel.cs" Link="GeminiChannel.cs"/>
+  </ItemGroup>
+</Project>

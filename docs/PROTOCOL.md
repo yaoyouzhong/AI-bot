@@ -2072,3 +2072,10 @@ No control, pairing, authorization, content, resource ID or desktop language pre
 ### 只读交互验收
 
 沿用 1280×720 对话页、现有列表、48 像素按钮、字体、颜色和全屏阅读器。未知计数时允许点击，不显示零。确认真空会话后保留无可读文本提示。Windows 与 Mac 原生分别验证配对、轮换、拒绝过期请求及两条不同内容的会话。TAB5 使用双语 `TAB5_GEMINI_REVIEW_ONLY` 离屏触控测试核对无预读、读者切换、断连清空和旧端升级提示。实机和真实账号另验。
+
+## TAB5 337-R6 · Gemini App 原会话文字回复（Windows 开发版）
+
+- 状态 `data.geminiReplyVersion=1` 允许设备在已选详情页查询写入能力。旧桥接继续使用只读租约，旧设备可忽略此字段。`antigravity-read` 的字段及操作保持只读。
+- `kind=gemini-reply` 仅走配对 Wi-Fi 的加密 RPC。请求恰含 `v=2, kind, op, session, issuedAt, share, id, snapshot`，其中 `op=lease` 只读状态，`op=send` 另含非空 `message`（UTF-8 最多 2000 字节，允许换行、回车、制表符）。拒绝其他字段，包括本地路径和原始会话 ID。时间范围为过去 6 秒至未来 2 秒，沿用现有 nonce 防重放。仅按设备选中的本地 App 条目解析目标，发送前核验配对、授权、项目、日志修改时间和空闲状态。
+- 成功响应含 `v=2, share, id, snapshot, reply`。状态为 `readonly`（CLI 等只读来源）、`offline`、`busy`、`ready`、`pending`、`sent`（客户端已接收，模型可能仍在生成）、`failed` 或 `unknown`（需在电脑确认）。同一选择快照最多提交一次，随后仅查询回执。重新读取使用原先的 select 流程并轮换快照。USB、蓝牙、ESP8266、公开状态接口不提供写入。
+- 输入区复用 Codex 的 LVGL 控件，语音服务使用独立 owner。展开查看历史保留本次草稿，关闭阅读页、切换会话或撤销授权时清除。没有跨端草稿同步、图片或工具审批。仅在本机 Sidecar 运行时通过当前 Windows 用户专用命名管道交付。不会记录消息正文。和其他命令行参数一样，调用期间同用户进程可能看到参数。

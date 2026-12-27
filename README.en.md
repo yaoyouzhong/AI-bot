@@ -2,7 +2,7 @@
 
 Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your computer with the bridge for Windows 10/11 x64 or macOS 13 or later on Apple Silicon.
 
-> **Local preview** With the development Windows bridge and TAB5 337-R2, open Chats → Gemini over paired Wi-Fi to read Antigravity desktop conversations. The home task overview shows all three clients. Model details show quota forecasts. Orbit, an original animated companion, also runs on the development ESP8266 firmware.
+> **Local preview** With the Windows 0.6.57 development bridge and TAB5 337-R6, open Chats → Gemini over paired Wi-Fi to read Antigravity desktop conversations. With the [AI-bot Sidecar](docs/development/GEMINI-REPLY-HANDOFF-20261227.md) enabled, open an idle desktop session, tap Reply → Send, then Reload to see new messages. The home task overview shows all three clients. Model details show quota forecasts. Orbit, an original animated companion, also runs on the development ESP8266 firmware.
 
 - **Task status.** See when Codex or Claude Code is working, has finished, or is waiting for input.
 - **Model quotas.** Check Codex, Claude and Gemini quotas, DeepSeek balances, and plan usage or balances from Zhipu GLM, Kimi, MiniMax, Alibaba Cloud Model Studio and Xiaomi MiMo. Availability varies by service, device and account authorization.
@@ -75,7 +75,7 @@ https://github.com/user-attachments/assets/d5bd4094-cadd-400a-88b4-7f2d4414c2c8
 
 See [model account setup and verification](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts) for details on each Chinese AI service.
 
-**Gemini**　Sign in to the official Antigravity CLI, then select Gemini in the device’s data settings. On ESP8266, also select the Gemini page in display settings. Subscription allowances are separate from API project usage. After pairing TAB5 and enabling session activity, open Chats → Gemini over Wi-Fi to browse CLI conversations from authorized projects in read-only mode. Messages load on selection. Existing App and IDE conversations and sending are unsupported.
+**Gemini**　Sign in to the official Antigravity CLI, then select Gemini in the device’s data settings. On ESP8266, also select the Gemini page in display settings. Subscription allowances are separate from API project usage. After pairing TAB5 and enabling session activity, open Chats → Gemini over Wi-Fi to browse CLI conversations from authorized projects in read-only mode. Messages load on selection. This describes the public release. See the preview above for Windows App support.
 
 Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a daily display on Tab5 and full-screen viewing on the computer.
 

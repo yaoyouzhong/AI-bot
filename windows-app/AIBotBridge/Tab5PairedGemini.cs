@@ -55,6 +55,11 @@ internal sealed partial class Tab5Service
         var matches=scoped.Choices.Where(c=>c.Id==selected.Id&&AntigravityAcp.SameDirectory(directory,c.Directory)).ToArray();
         if(matches.Length!=1)return false;
         var replay=await load(matches[0],Current);
+        var target=matches[0];
+        string state="readonly";
+        if(replay!=null && Current() && GeminiDesktop.IsApp(target) &&
+           Guid.TryParseExact(target.Id.AsSpan(4),"D",out var id) && id!=Guid.Empty)
+            state=GeminiCanReply(target)?await GeminiExchange(id,null,null):"busy";
         lock(_reviewedLanGate)
         {
             long wall=ReviewedWallClock();
@@ -63,6 +68,8 @@ internal sealed partial class Tab5Service
                !_reviewedAntigravity.CompleteSelection(ticket,request.Pair,binding.Key,selection,replay,
                    PublicationClock(),(wall/1000+1)*1000))return false;
             request.Selection=null;
+            request.Target=state=="ready"?target:null;
+            request.ReplyState=state;
             Interlocked.Exchange(ref request.LastRead,ReviewedRequestClock());
             return true;
         }

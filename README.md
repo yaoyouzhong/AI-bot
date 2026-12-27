@@ -2,7 +2,7 @@
 
 搭配 Windows 10/11 x64 或 macOS 13 及以上版本（Apple Silicon）的桥接程序，支持 M5Stack TAB5 触控屏和兼容的 ESP8266 小屏。
 
-> **本地开发预览**　配合新版 Windows 桥接与 TAB5 337-R2，在「对话 → Gemini」通过已配对的 Wi-Fi 只读查看 Antigravity 桌面会话。首页「任务总览」集中显示三端状态，「额度 → 模型详情」显示用量预测。原创萌宠 Orbit 也支持 ESP8266 开发固件。
+> **本地开发预览**　配合Windows 0.6.57 开发桥接与 TAB5 337-R6，可在「对话 → Gemini」通过已配对的 Wi-Fi 查看 Antigravity 桌面会话。启用 [AI-bot Sidecar](docs/development/GEMINI-REPLY-HANDOFF-20261227.md) 后，打开空闲桌面会话，点「回复 → 发送」，再点「重新读取」查看新消息。首页「任务总览」集中显示三端状态，「额度 → 模型详情」显示用量预测。原创萌宠 Orbit 也支持 ESP8266 开发固件。
 
 - **任务状态**　查看 Codex、Claude Code 是否在运行、完成或等待输入。
 - **模型额度**　查看 Codex、Claude 和 Gemini 额度、DeepSeek 余额，以及智谱 GLM、Kimi、MiniMax、阿里百炼、小米 MiMo 等服务的套餐用量或余额。可用项目取决于服务、设备和账号授权。
@@ -75,7 +75,7 @@ https://github.com/user-attachments/assets/d5bd4094-cadd-400a-88b4-7f2d4414c2c8
 
 国产服务的配置方式和验证范围见[模型额度设置](docs/DOMESTIC_QUOTA_SETUP.md)。
 
-**Gemini**　登录官方 Antigravity CLI 后，在设备的数据设置中选择 Gemini，小屏还需在显示设置中选择 Gemini 页面。订阅额度与 API 项目用量分开计算。TAB5 配对并启用会话活动后，可通过 Wi-Fi 在「对话 → Gemini」只读浏览已授权项目的 CLI 会话，点开才加载正文。暂不支持既有 App 或 IDE 会话，也不能从屏幕发送消息。
+**Gemini**　登录官方 Antigravity CLI 后，在设备的数据设置中选择 Gemini，小屏还需在显示设置中选择 Gemini 页面。订阅额度与 API 项目用量分开计算。TAB5 配对并启用会话活动后，可通过 Wi-Fi 在「对话 → Gemini」只读浏览已授权项目的 CLI 会话，点开才加载正文。以上为正式版范围。Windows 开发版的 App 支持见页首预览。
 
 TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以在电脑上全屏欣赏。
 

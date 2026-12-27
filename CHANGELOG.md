@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## In development · Windows and devices
 
+- Send text to the original idle Gemini App session with the Windows Sidecar and TAB5 337-R6. Tap Reload to read the reply. CLI sessions remain read-only.
+
 - Read Gemini desktop sessions by project on a paired TAB5 over Wi-Fi. Follow live activity and completion alerts with Orbit, an original companion also available in the development ESP8266 firmware.
 - Open the home task overview for waiting and running tasks. Model details estimate time left and suggest daily use for weekly quotas. Repeated signs of early exhaustion trigger a warning. Insufficient data shows a collection notice.
 

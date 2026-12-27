@@ -93,7 +93,7 @@ internal static class Tab5Protocol
         var quotaTrend=snapshot.QuotaProviderSelection?.Contains("codex")==false?null:Tab5QuotaTrend.Snapshot();
         return (resource,codexTasks,claudeTasks)=>new {
             version=1, type="tab5_status", deviceId=id, session, sequence,
-            data=new { aiDialogueVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
+            data=new { aiDialogueVersion=1,geminiReplyVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
                 snapshot.Codex,snapshot.Claude,snapshot.Gemini,
                 pcInput,quotas,antigravityConfiguration,weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
                 snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,cloudActivity,claudeSession,claudeTasks,antigravitySession,ota,connectionHealth,

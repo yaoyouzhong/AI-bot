@@ -111,7 +111,18 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Rpc(Request("catalog")).Status==202,"automatic re-entry");
         automatic=service.TakeAntigravityReadRequest()!;
         const string directory="C:/Fixture";
-        AntigravitySessionChoice[] items=[new("alpha","/C:/Fixture","First"),new("beta","/c/Fixture","Second")];
+        var testId=Guid.NewGuid();
+        string alpha="app:"+testId;
+        int sent=0;
+        const string sample="--你好 & '%'\n原会话";
+        service.GeminiCanReply=choice=>choice.Id==alpha;
+        service.GeminiExchange=(id,message,current)=>{
+            if(message is null)return Task.FromResult("ready");
+            Check(id==testId&&message==sample&&current?.Invoke()==true,"original target, literal message and live authorization");
+            Interlocked.Increment(ref sent);
+            return Task.FromResult("sent");
+        };
+        AntigravitySessionChoice[] items=[new(alpha,"/C:/Fixture","First"),new("beta","/c/Fixture","Second")];
         Check(service.PublishPairedGemini(automatic,"Fixture",items),"publish only local catalog metadata");
         service.RefreshPublication();ObserveLink();wall+=1000;
         var direct=Rpc(Request("project-list"));var directRows=direct.Body.GetProperty("sessions");
@@ -129,7 +140,7 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             (choice,current)=>{
                 Check(current(),"current before actual load");
                 loads++;
-                var source=choice.Id=="alpha"?preview:secondPreview;
+                var source=choice.Id==alpha?preview:secondPreview;
                 return Task.FromResult<AntigravitySessionReplay?>(new AntigravitySessionReplay(
                     AntigravitySessionState.Connected,choice.Title,source.Messages,source.Filtered,source.Truncated));
             }).GetAwaiter().GetResult();
@@ -145,7 +156,7 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             "stale, foreign, unpaired transport and mixed aliases rejected before load");
         Check(Rpc(SelectRow(directRows[0])).Status==202&&direct.Delivery?.Invoke()==false&&
             Rpc(Request("project-list")).Status==403&&Rpc(SelectRow(directRows[0])).Status==403,"single pending selection");
-        Check(!LoadSelected([new("alpha","C:/Other",null)])&&!LoadSelected([items[1]])&&loads==0,
+        Check(!LoadSelected([new(alpha,"C:/Other",null)])&&!LoadSelected([items[1]])&&loads==0,
             "workspace and session must still match before load");
         Check(LoadSelected(items)&&loads==1,"only clicked session loaded");
         wall+=1000;
@@ -153,6 +164,22 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(loaded.Body.GetProperty("share").GetString()==pageShare&&RowId(loadedRows[0])==RowId(directRows[0])&&
             RowToken(loadedRows[0])!=RowToken(directRows[0])&&loadedRows[0].GetProperty("turnCount").GetInt32()==2&&
             loadedRows[1].EnumerateObject().Count()==3&&Rpc(SelectRow(directRows[1])).Status==403,"stable page, fresh generation");
+        Dictionary<string,object?> ReplyQuery(JsonElement row,string? message=null)
+        {
+            var q=Lease(pageShare,RowId(row),RowToken(row));
+            q["kind"]="gemini-reply";
+            if(message!=null){q["op"]="send";q["message"]=message;}
+            return q;
+        }
+        string Receipt(JsonElement row)=>Rpc(ReplyQuery(row)).Body.GetProperty("reply").GetString()!;
+        var send=ReplyQuery(loadedRows[0],sample);
+        Check(Receipt(loadedRows[0])=="ready"&&Rpc(send,"USB").Status==403&&Rpc(send,"BLE").Status==403&&
+            Rpc(ReplyQuery(directRows[0],sample)).Status==403&&Rpc(ReplyQuery(loadedRows[1],sample)).Status==403&&
+            Rpc(ReplyQuery(loadedRows[0]," ")).Status==400&&Rpc(ReplyQuery(loadedRows[0],new string('中',667))).Status==400&&
+            Rpc(new Dictionary<string,object?>(send){["kind"]="antigravity-read"}).Status==400&&
+            Rpc(new Dictionary<string,object?>(send){["target"]=testId}).Status==400&&sent==0,"no unbound sends");
+        Check(Rpc(send).Body.GetProperty("reply").GetString()=="pending"&&Rpc(send).Status==200&&
+            SpinWait.SpinUntil(()=>Receipt(loadedRows[0])=="sent",2000)&&sent==1,"one delivery per selection");
         var firstHistory=Rpc(History(pageShare,RowId(loadedRows[0]),RowToken(loadedRows[0])));
         Check(firstHistory.Body.GetProperty("entries")[1].GetProperty("text").GetString()=="Reviewed synthetic answer"&&
             Rpc(SelectRow(loadedRows[1])).Status==202&&firstHistory.Delivery?.Invoke()==false&&
@@ -160,6 +187,8 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(LoadSelected(items)&&loads==2,"second click loads only second");
         wall+=1000;
         var switchedPage=Rpc(Request("project-list"));var nextRows=switchedPage.Body.GetProperty("sessions");
+        Check(Rpc(send).Status==403&&Receipt(nextRows[1])=="readonly"&&
+            Rpc(ReplyQuery(nextRows[1],sample)).Body.GetProperty("reply").GetString()=="readonly"&&sent==1,"revoked and CLI cannot send");
         var nextHistory=Rpc(History(pageShare,RowId(nextRows[1]),RowToken(nextRows[1])));
         Check(nextRows[0].EnumerateObject().Count()==3&&nextHistory.Body.GetProperty("entries")[0].GetProperty("text").GetString()=="Second session text"&&
             Rpc(Lease(pageShare,RowId(loadedRows[0]),RowToken(loadedRows[0]))).Status==403,"second result bound to second click only");
@@ -439,6 +468,6 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Begin(), "new grant before listener loss");
         service.SetBinding(null);
         Check(Rpc(Request("list")).Status == 403 && !service.ObserveAntigravityPreview(owner,true), "listener loss");
-        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated Wi-Fi catalog/project-list/select/list/history/lease only; pending dedup/replacement/stale/replay/wrong device/alias/transport/revoke; no public status");
+        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated Wi-Fi catalog/project-list/select/list/history/lease and isolated App reply; pending dedup/replacement/stale/replay/wrong device/alias/transport/revoke; no public status");
     }
 }

@@ -42,6 +42,17 @@ internal sealed class GeminiDesktop(string home)
             if(file!=null)yield return (id,file);
         }
     }
+    internal bool CanReply(AntigravitySessionChoice choice)
+    {
+        if(!IsApp(choice))return false;
+        string id=choice.Id[Prefix.Length..];
+        try {
+            return Index(true)?.GetValueOrDefault(id) is {Killed:false,Busy:false,State:"CASCADE_RUN_STATUS_IDLE"} info &&
+                AntigravityAcp.SameDirectory(info.Workspace.Length==0?Brain:info.Workspace,choice.Directory) &&
+                Log(id) is {} file && choice.UpdatedAt==file.LastWriteTimeUtc;
+        }catch(Exception e) when(Unreadable(e)){return false;}
+    }
+
     internal AntigravitySessionList Catalog()
     {
         try {

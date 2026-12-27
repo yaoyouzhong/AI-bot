@@ -1,0 +1,304 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -372,6 +372,7 @@
+     *remaining=(reset-now)/duration;
+     return true;
+ }
++static bool render_pace(const char *key,bool stale,int64_t now);
+ #include "ui_google_quota.h"
+ // Match the exact independent Gemini group window consumed by the renderer.
+ static google_quota_kind overview_gemini_value(cJSON *group,int row,double *remaining) {
+@@ -791,10 +792,6 @@
+ static UI_INIT_SMALL void quota_create(lv_obj_t *p) {
+     quota_plan=plan_badge(p,304,4);
+     quota_status=muted(p,"",520,11,660);
+-    pace_note=muted(p,"",496,11,710);
+-    ui_text_font(pace_note,&tab5_font_20,0);
+-    lv_obj_set_height(pace_note,32);lv_obj_set_style_text_align(pace_note,LV_TEXT_ALIGN_RIGHT,0);
+-    lv_label_set_long_mode(pace_note,LV_LABEL_LONG_DOT);visible(pace_note,false);
+     lv_obj_t *usage=quota_panels[0]=card(p,0,64,748,224);
+     quota_empty=label(usage,UI_L(714),10,80,690,false);
+     const char *titles[]={UI_L(715),UI_L(716),UI_L(717)};
+@@ -830,6 +827,16 @@
+     lv_obj_set_style_text_align(quota_weekly_time,LV_TEXT_ALIGN_RIGHT,0);
+     visible(quota_weekly_time,false);
+     lv_obj_t *resets=quota_panels[1]=card(p,772,64,448,448);
++    // One read-only footer moves between the reset panel and Gemini's own model card.
++    pace_note=shape(resets,6,280,388,124,SURFACE,0);
++    shape(pace_note,0,0,LV_PCT(100),1,TRACK,0);
++    for(int i=0;i<6;i++){
++        lv_obj_t *v=label(pace_note,"",0,0,180,false);
++        ui_text_font(v,&tab5_font_20,0);
++        lv_label_set_long_mode(v,LV_LABEL_LONG_DOT);
++        if(i%2)lv_obj_set_style_text_align(v,LV_TEXT_ALIGN_RIGHT,0);
++    }
++    visible(pace_note,false);
+     quota_reset_title=muted(resets,UI_L(718),6,4,400);
+     quota_resets=label(resets,UI_L(719),6,52,400,false);
+     lv_obj_set_style_text_line_space(quota_resets,0,0);
+@@ -880,6 +887,13 @@
+     }
+ }
+ static void quota_countdown(int64_t now_epoch) {
++    if(pace_note&&!lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN)){
++        bool google=selected_quota==GOOGLE_QUOTA_INDEX;
++        cJSON *details=cJSON_GetArrayItem(item(shown,"quotaDetails"),selected_quota);
++        cJSON *p=item(item(shown,"quotaForecast"),google?"gemini":text(details,"id"));
++        if(offline_since>=0||now_epoch>=num(p,"reset")||(google?google_quota_cached(google_quota_data()):yes(details,"stale")))
++            visible(pace_note,false);
++    }
+     if(selected_quota==GOOGLE_QUOTA_INDEX){
+         if(google_quota_panel&&google_quota_cached(google_quota_data())!=google_quota_rendered_cached)google_quota_render();
+         if(google_quota_panel)google_quota_time(now_epoch);
+@@ -907,23 +921,60 @@
+     lv_obj_set_width(quota_weekly_remaining,310-width-gap);
+     ui_text(quota_weekly_remaining,UI_L(725));
+ }
+-static void render_pace(const char *key,bool stale){
++// Status is supplied by the bridge. A single early sample never raises a warning.
++static bool render_pace(const char *key,bool stale,int64_t now) {
++    bool google=selected_quota==GOOGLE_QUOTA_INDEX;
+     cJSON *p=item(item(shown,"quotaForecast"),key);
+-    int64_t now=(int64_t)num(shown,"epochUtc"),end=(int64_t)num(p,"reset");
+-    if(stale||offline_since>=0||now<946684800||end<=now||!cJSON_IsObject(p))return;
+-    bool week=!strcmp(text(p,"window"),"week"),risk=yes(p,"risk"),en=ui_locale_english();
+-    const char *period=week?(en?"Weekly":"周额度"):(en?"Current window":"当前周期");
+-    char estimate[128],daily[80]="";
+-    if(!cJSON_IsNumber(item(p,"emptyAt")))snprintf(estimate,sizeof(estimate),"%s",en?"Collecting data":"数据积累中");
+-    else {
+-        int64_t left=(int64_t)num(p,"emptyAt")-now;
+-        if(left>=end-now)snprintf(estimate,sizeof(estimate),"%s",en?"On track until reset":"预计可用至重置");
+-        else if(left<=0)snprintf(estimate,sizeof(estimate),"%s",en?"Check remaining quota":"请检查剩余额度");
+-        else snprintf(estimate,sizeof(estimate),en?"Est. %.1f h left":"预计可用 %.1f 小时",left/3600.0);
+-        if(week&&cJSON_IsNumber(item(p,"daily")))snprintf(daily,sizeof(daily),en?"  ·  %.1f%% per day":"  ·  建议每天 %.1f%%",num(p,"daily"));
+-    }
+-    ui_text_fmt(pace_note,"%s%s  ·  %s%s",risk?(en?"Low  ·  ":"预警  ·  "):"",period,estimate,daily);
+-    tint(pace_note,risk?AMBER:BLUE);visible(pace_note,true);
++    bool week=!strcmp(text(p,"window"),"week");
++    int64_t end=(int64_t)num(p,"reset");
++    if(stale||offline_since>=0||now<946684800||end<=now||!cJSON_IsObject(p)||
++       (!week&&strcmp(text(p,"window"),"short")))return false;
++    if(google){
++        cJSON *q=google_quota_data();
++        double amount;
++        if(google_quota_source_state(q)!=GOOGLE_OK||google_quota_cached(q)||
++           google_quota_read_value(google_quota_window(google_quota_group(q,0),week?604800:18000),&amount)!=GOOGLE_VALUE_PERCENT)
++            return false;
++    }
++    bool en=ui_locale_english(),known=cJSON_IsNumber(item(p,"emptyAt"));
++    bool daily=known&&week&&cJSON_IsNumber(item(p,"daily"))&&num(p,"daily")>=0&&num(p,"daily")<=100;
++    int64_t left=(int64_t)num(p,"emptyAt")-now;
++    bool early=known&&left<end-now,risk=early&&yes(p,"risk");
++    bool urgent=risk&&left<=3600;
++    const char *status=!known?(en?"Collecting data":"数据积累中"):
++        urgent?(en?"Critical":"紧急预警"):risk?(en?"May run out":"可能提前耗尽"):
++        early?(en?"Estimating":"持续观察中"):(en?"On track":"用量正常");
++    uint32_t color=!known?MUTED:urgent?RED:risk?AMBER:early?BLUE:GREEN;
++    char estimate[48]="",budget[48]="";
++    if(known){
++        if(!early)snprintf(estimate,sizeof(estimate),"%s",en?"Until reset":"至重置");
++        else if(left<=0)snprintf(estimate,sizeof(estimate),"%s",en?"Check quota":"请核对余量");
++        else if(left<3600)snprintf(estimate,sizeof(estimate),google?(en?"%d min left":"可用 %d 分钟"):(en?"%d min":"%d 分钟"),(int)((left+59)/60));
++        else snprintf(estimate,sizeof(estimate),google?(en?"%.1f h left":"可用 %.1f 小时"):(en?"%.1f h":"%.1f 小时"),left/3600.0);
++    }
++    if(daily)snprintf(budget,sizeof(budget),google?(en?"%.1f%% / day":"建议每天 %.1f%%"):"%.1f%%",num(p,"daily"));
++    lv_obj_t *parent=google?lv_obj_get_parent(google_quota_groups[0]):quota_panels[1];
++    if(lv_obj_get_parent(pace_note)!=parent)lv_obj_set_parent(pace_note,parent);
++    int width=google?lv_obj_get_style_width(google_quota_groups[0],0):388;
++    lv_obj_set_pos(pace_note,6,google?268:280);
++    lv_obj_set_size(pace_note,width,google?78:124);
++    const char *values[]={week?(en?"Weekly forecast":"周额度预测"):(en?"Window forecast":"当前周期预测"),status,
++        google?estimate:(en?"Time left":"预计可用"),google?budget:estimate,en?"Daily target":"建议每日使用",budget};
++    for(int i=0;i<6;i++){
++        lv_obj_t *v=lv_obj_get_child(pace_note,i+1);
++        bool show=i<2||(known&&(i==2||(!google&&i==3)))||(daily&&(google?i==3:i>=4));
++        visible(v,show);if(!show)continue;
++        int split=google?width/2:176;
++        int y=i<2?10:google?42:i==2?52:i==3?48:91;
++        int x=i%2?split+4:0;
++        lv_obj_set_pos(v,x,y);
++        lv_obj_set_width(v,i%2?width-x:split-4);
++        ui_text_font(v,!google&&i==3?&tab5_font_24:&tab5_font_20,0);
++        ui_text(v,values[i]);
++        tint(v,i==1?color:(i==(google?2:3))?(risk?color:INK):i==0?INK:MUTED);
++    }
++    visible(pace_note,true);
++    return true;
+ }
+ static void quota_render(void) {
+     visible(pace_note,false);
+@@ -933,11 +984,6 @@
+         for(int i=0;i<4;i++)visible(quota_panels[i],false);
+         for(int i=0;i<2;i++)visible(payg_panels[i],false);
+         google_quota_render();
+-        cJSON *g=google_quota_data();
+-        if(google_quota_source_state(g)==GOOGLE_OK&&!google_quota_cached(g)){
+-            render_pace("gemini",false);
+-            if(!lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN))visible(google_quota_status,false);
+-        }
+         return;
+     }
+     if(google_quota_panel){visible(google_quota_panel,false);visible(google_quota_status,false);}
+@@ -980,7 +1026,7 @@
+         return;
+     }
+     ui_text(quota_status,yes(q,"stale")?UI_L(732):"");
+-    render_pace(text(q,"id"),yes(q,"stale"));
++    bool forecast=render_pace(text(q,"id"),yes(q,"stale"),(int64_t)num(shown,"epochUtc"));
+     bool primary_allowed=selected_quota!=1||codex_plus(text(q,"plan"));
+     int count=0;for(int i=0;i<3;i++) count+=(i!=0||primary_allowed)&&cJSON_IsNumber(item(q,keys[i]))?1:0;
+     visible(quota_empty,count==0);
+@@ -1025,7 +1071,7 @@
+     }
+     lv_obj_update_layout(quota_panels[0]);
+     quota_countdown((int64_t)num(shown,"epochUtc"));
+-    ui_text(quota_reset_title,UI_L(718));
++    ui_text(quota_reset_title,forecast?(ui_locale_english()?"Quota reset and forecast":"额度重置与预测"):UI_L(718));
+     if(coding) {
+         const char *expiry=text(q,"planExpiry");
+         size_t used=strlen(resets);
+@@ -1034,18 +1080,22 @@
+     ui_text(quota_resets,resets[0]?resets:UI_L(739));
+     int reset_lines=1;
+     for(const char *p=resets;*p;p++)if(*p=='\n')reset_lines++;
+-    int credit_y=116+(reset_lines-1)*32;
++    bool compact=forecast&&reset_lines>=3;
++    ui_text_font(quota_resets,compact?&tab5_font_20:&tab5_font_24,0);
++    lv_obj_set_y(quota_resets,compact?36:52);
++    int credit_y=compact?158:116+(reset_lines-1)*32;
+     if(credit_y>212)credit_y=212;
+-    lv_obj_set_y(quota_split,credit_y-16);
++    int credit_end=forecast?270:400;
++    lv_obj_set_y(quota_split,credit_y-(compact?8:16));
+     lv_obj_set_y(quota_panels[2],credit_y);
+-    lv_obj_set_height(quota_panels[2],400-credit_y);
+-    lv_obj_set_height(credit_list,400-credit_y-48);
++    lv_obj_set_height(quota_panels[2],credit_end-credit_y);
++    lv_obj_set_height(credit_list,credit_end-credit_y-48);
+     cJSON *expires=item(q,"creditExpiries");int dates=cJSON_GetArraySize(expires);
+     bool has_count=cJSON_IsNumber(item(q,"credits"));
+     int credits=has_count?(int)num(q,"credits"):dates;
+     if(credits<dates)credits=dates;
+     int rows=dates+(credits>dates?1:0);if(!rows)rows=1;
+-    bool credit_scroll=(rows-1)*68+64>lv_obj_get_height(credit_list);
++    bool credit_scroll=(rows-1)*68+64>credit_end-credit_y-48;
+     if(has_count||dates)ui_text_fmt(credit_count,UI_L(740),credits);
+     else ui_text(credit_count,"--");
+     lv_obj_set_scrollbar_mode(credit_list,credit_scroll?LV_SCROLLBAR_MODE_ON:LV_SCROLLBAR_MODE_OFF);
+@@ -1079,7 +1129,7 @@
+             } else ui_text(expiry,raw);
+         } else {
+             if(credits>dates)ui_text_fmt(expiry,UI_L(742),credits-dates);
+-            else ui_text(expiry,has_count?UI_L(743):UI_L(744));
++            else ui_text(expiry,has_count?UI_L(743):ui_locale_english()?"No reset card data":UI_L(744));
+         }
+     }
+     cJSON *trend=item(shown,"quotaTrend"),*days=item(trend,"days");
+--- a/firmware/main/ui_google_quota.h
++++ b/firmware/main/ui_google_quota.h
+@@ -258,13 +258,6 @@
+         visible(google_quota_header[2][j],rows[j]);
+         visible(google_quota_values[2][j],rows[j]);
+         visible(google_quota_resets[2][j],rows[j]);
+-        if(rows[j]) {
+-            int y=84+(j&&rows[0]?136:0);
+-            lv_obj_set_y(google_quota_header[2][j],y);
+-            lv_obj_set_y(google_quota_values[2][j],y);
+-            lv_obj_set_y(google_bars[2][j],y+60);
+-            lv_obj_set_y(google_quota_resets[2][j],y+76);
+-        }
+     }
+     bool third=rows[0]||rows[1];
+     visible(lv_obj_get_parent(google_quota_groups[2]),third);
+@@ -286,12 +279,30 @@
+         }
+     }
+ }
++// Reserve two lines for the Gemini forecast without moving the source note
++// or assigning this estimate to Claude/GPT or Argon.
++static void google_pace_layout(bool compact) {
++    for(int i=0;i<3;i++){
++        lv_obj_t *header=google_quota_groups[i];
++        lv_obj_set_y(header,compact?0:6);
++        lv_obj_set_y(lv_obj_get_child(lv_obj_get_parent(header),1),compact?48:62);
++        for(int j=0;j<2;j++){
++            int row=i==2&&lv_obj_has_flag(google_quota_header[2][0],LV_OBJ_FLAG_HIDDEN)?0:j;
++            int y=compact?60+row*108:84+row*136;
++            lv_obj_set_y(google_quota_header[i][j],y);
++            lv_obj_set_y(google_quota_values[i][j],y);
++            lv_obj_set_y(google_bars[i][j],y+(compact?54:60));
++            lv_obj_set_y(google_quota_resets[i][j],y+(compact?66:76));
++        }
++    }
++}
+ static void google_quota_render(void) {
+     google_quota_create(pages[1]);
+     visible(google_quota_panel,true);visible(google_quota_status,true);
+     google_quota_state_render();
+     cJSON *q=google_quota_data();bool cached=google_quota_cached(q);google_quota_rendered_cached=cached;
+     google_quota_layout(q);
++    google_pace_layout(render_pace("gemini",cached,(int64_t)num(shown,"epochUtc")));
+     ui_text(google_quota_scope,google_quota_zh_en("Antigravity CLI · 订阅额度使用情况（非 Gemini API Key 项目）","Antigravity CLI · Subscription usage, separate from Gemini API-key project"));
+     const char *groups[]={google_quota_zh_en("Gemini 模型","Gemini Models"),google_quota_zh_en("Claude 与 GPT 模型","Claude and GPT Models"),"Gemini Argon"};
+     for(int i=0;i<3;i++) {
+--- a/tests/ui-preview/google_quota_test.h
++++ b/tests/ui-preview/google_quota_test.h
+@@ -915,8 +915,49 @@
+             assert(!task_overview&&home_gemini);
+             selected_quota=1;page(1);quota_render();assert(!lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));
+             capture(lang?"forecast-en":"forecast-zh");
+-            assert(lv_text_get_width(lv_label_get_text(pace_note),strlen(lv_label_get_text(pace_note)),&tab5_font_20,0)<=710);
++            assert(lv_obj_get_parent(pace_note)==quota_panels[1]&&lv_obj_get_y(pace_note)>lv_obj_get_y(quota_panels[2])+lv_obj_get_height(quota_panels[2]));
++            assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,4)),"18.0"));
+             selected_quota=11;quota_render();capture(lang?"gemini-forecast-en":"gemini-forecast-zh");
++            assert(!lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN)&&lv_obj_get_parent(pace_note)==lv_obj_get_parent(google_quota_groups[0]));
++            assert(lv_obj_get_y(google_quota_resets[0][1])+lv_obj_get_height(google_quota_resets[0][1])<lv_obj_get_y(pace_note));
++            assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,4)),"10.6%"));
++            cJSON *groups=item(google_quota_data(),"groups"),*argon=cJSON_DetachItemFromArray(groups,2);
++            cJSON *gp=item(forecasts,"gemini");
++            cJSON_ReplaceItemInObject(gp,"emptyAt",cJSON_CreateNumber(1797300000));
++            cJSON_ReplaceItemInObject(gp,"risk",cJSON_CreateFalse());
++            quota_render();capture(lang?"gemini-safe-en":"gemini-safe-zh");
++            assert(lv_obj_get_width(pace_note)==554&&!lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));
++            cJSON_AddItemToArray(groups,argon);
++            cJSON_ReplaceItemInObject(gp,"window",cJSON_CreateString("short"));
++            cJSON_ReplaceItemInObject(gp,"emptyAt",cJSON_CreateNumber(1796977200));
++            cJSON_ReplaceItemInObject(gp,"risk",cJSON_CreateTrue());
++            quota_render();capture(lang?"gemini-urgent-en":"gemini-urgent-zh");
++            assert(lv_obj_get_width(pace_note)==348&&lv_obj_has_flag(lv_obj_get_child(pace_note,4),LV_OBJ_FLAG_HIDDEN));
++            assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,3)),"20"));
++            quota_countdown(1797200000);assert(lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));
++            cJSON_ReplaceItemInObject(gp,"window",cJSON_CreateString("week"));
++            cJSON_ReplaceItemInObject(gp,"emptyAt",cJSON_CreateNumber(1797040800));
++            cJSON_ReplaceItemInObject(google_quota_data(),"stale",cJSON_CreateTrue());
++            quota_render();assert(lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));
++            cJSON_ReplaceItemInObject(google_quota_data(),"stale",cJSON_CreateFalse());
++            selected_quota=1;
++            cJSON *dates=cJSON_AddArrayToObject(cx,"creditExpiries");
++            for(int i=0;i<4;i++)cJSON_AddItemToArray(dates,cJSON_CreateString("2026-12-27 23:00"));
++            cJSON_ReplaceItemInObject(cx,"plan",cJSON_CreateString("PLUS"));
++            cJSON_AddNumberToObject(cx,"primary",35);cJSON_AddStringToObject(cx,"primaryReset","12-12 08:00");
++            cJSON_AddNumberToObject(cx,"planPercent",15);cJSON_AddStringToObject(cx,"planReset","12-31 08:00");
++            quota_render();capture(lang?"forecast-dense-en":"forecast-dense-zh");
++            assert(lv_obj_get_height(credit_list)>=64&&lv_obj_get_scroll_bottom(credit_list)>0);
++            assert(lv_obj_get_y(quota_resets)+lv_obj_get_height(quota_resets)<lv_obj_get_y(quota_split));
++            assert(lv_obj_get_y(pace_note)>lv_obj_get_y(quota_panels[2])+lv_obj_get_height(quota_panels[2]));
++            cJSON_DeleteItemFromObject(cx,"creditExpiries");cJSON_ReplaceItemInObject(cx,"plan",cJSON_CreateString("PRO"));
++            cJSON_DeleteItemFromObject(cx,"primary");cJSON_DeleteItemFromObject(cx,"primaryReset");
++            cJSON_DeleteItemFromObject(cx,"planPercent");cJSON_DeleteItemFromObject(cx,"planReset");
++            cJSON_DeleteItemFromObject(risk,"emptyAt");quota_render();capture(lang?"forecast-wait-en":"forecast-wait-zh");
++            assert(!lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN)&&lv_obj_has_flag(lv_obj_get_child(pace_note,4),LV_OBJ_FLAG_HIDDEN));
++            cJSON_AddNumberToObject(risk,"emptyAt",1797040800);
++            offline_since=0;quota_render();assert(lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));offline_since=-1;
++            selected_quota=0;quota_render();assert(lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));
+         }
+         cJSON_ReplaceItemInObject(gem,"state",cJSON_CreateString("idle"));
+         cJSON_AddTrueToObject(gem,"completionActive");cJSON_AddNumberToObject(gem,"completionSequence",1);
