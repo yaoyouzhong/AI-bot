@@ -21,3 +21,7 @@
 ## TAB5 337-R6
 
 从上述 R5 再应用 `337-R5-to-R6.patch`，复用 Codex 输入区。按 `R6-SOURCE-SHA256.txt` 校验 1090 个文件，清单 SHA-256 为 `7b8efef97484b4d58e64588e5956ffacbcd997f2f1eb8899339ac8e0ee3b0a9e`。镜像 SHA-256 为 `04cb731878639510d8485d2aa85bb1a90d6e045fff50a32fc6bf0e3ccd0d9255`。
+
+## TAB5 337-R7
+
+在 R6 上应用 `337-R6-to-R7.patch`，保留后台权限核对期间的会话读取点击。用 `R7-SOURCE-SHA256.txt` 校验 1090 个文件，清单 SHA-256 为 `4f481bc44eee599f28c7cf47b297e25a40948de4863968b883fbafea4264a934`。

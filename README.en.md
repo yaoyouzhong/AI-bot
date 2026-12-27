@@ -2,7 +2,7 @@
 
 Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your computer with the bridge for Windows 10/11 x64 or macOS 13 or later on Apple Silicon.
 
-> **Local preview** With the Windows 0.6.57 development bridge and TAB5 337-R6, open Chats → Gemini over paired Wi-Fi to read Antigravity desktop conversations. With the [AI-bot Sidecar](docs/development/GEMINI-REPLY-HANDOFF-20261227.md) enabled, open an idle desktop session, tap Reply → Send, then Reload to see new messages. The home task overview shows all three clients. Model details show quota forecasts. Orbit, an original animated companion, also runs on the development ESP8266 firmware.
+> **Local preview** With the Windows 0.6.57 development bridge and TAB5 337-R7, open Chats → Gemini over paired Wi-Fi to read Antigravity desktop conversations. With the [AI-bot Sidecar](docs/development/GEMINI-REPLY-HANDOFF-20261227.md) enabled, open an idle desktop session, tap Reply → Send, then Reload to see new messages. The home task overview shows all three clients. Model details show quota forecasts. Orbit, an original animated companion, also runs on the development ESP8266 firmware.
 
 - **Task status.** See when Codex or Claude Code is working, has finished, or is waiting for input.
 - **Model quotas.** Check Codex, Claude and Gemini quotas, DeepSeek balances, and plan usage or balances from Zhipu GLM, Kimi, MiniMax, Alibaba Cloud Model Studio and Xiaomi MiMo. Availability varies by service, device and account authorization.
