@@ -384,16 +384,21 @@
 "app.weather_saved" = "天气将立即刷新；网络失败时保留最近一次成功数据。";
 "appearance.autosave" = "自动保存";
 "appearance.choose" = "选择动画";
+"appearance.done" = "已完成";
 "appearance.esp_title" = "ESP8266 · 外观设置";
 "appearance.external" = "导入外部桌宠…";
 "appearance.gallery" = "素材图库";
 "appearance.general" = "通用";
+"appearance.guide" = "萌宠图鉴";
+"appearance.guide_hint" = "仅在此窗口预览，不影响小屏";
 "appearance.house" = "像素小屋";
+"appearance.idle" = "待命";
 "appearance.import" = "导入动画…";
 "appearance.legacy_icons" = "导入本机旧版图标…";
 "appearance.legacy_pets" = "导入本机旧版桌宠…";
 "appearance.off" = "关闭动画";
 "appearance.owner" = "{0} 动画";
+"appearance.pause" = "暂停";
 "appearance.pet" = "天气萌宠";
 "appearance.pet_gallery" = "桌宠图库…";
 "appearance.pets" = "桌宠动画";
@@ -404,6 +409,7 @@
 "appearance.resources" = "资源导入";
 "appearance.restored" = "已恢复默认动画。";
 "appearance.restored_owner" = "{0} 已恢复默认动画";
+"appearance.resume" = "继续";
 "appearance.robot" = "天气机器人";
 "appearance.saved" = "已保存，连接设备后自动同步。";
 "appearance.screensaver" = "自动屏保…";
@@ -411,6 +417,7 @@
 "appearance.weather" = "天气动画";
 "appearance.weather_note" = "ESP8266 天气动画和桌宠；修改天气动画后随下一次状态发送。";
 "appearance.weather_saved" = "天气动画自动保存，设备连接后更新。";
+"appearance.working" = "工作中";
 "approval.allow" = "允许本次";
 "approval.deny" = "拒绝";
 "approval.hint" = "请核对本次操作参数。允许仅适用于这一次请求。";

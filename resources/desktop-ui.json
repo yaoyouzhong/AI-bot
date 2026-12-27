@@ -4024,6 +4024,34 @@
       "zh-CN": "已保存，连接设备后自动同步。",
       "en": "Saved. Syncs when the device connects."
     },
+    "appearance.guide": {
+      "zh-CN": "萌宠图鉴",
+      "en": "Pet guide"
+    },
+    "appearance.guide_hint": {
+      "zh-CN": "仅在此窗口预览，不影响小屏",
+      "en": "Preview only. No device changes."
+    },
+    "appearance.idle": {
+      "zh-CN": "待命",
+      "en": "Idle"
+    },
+    "appearance.working": {
+      "zh-CN": "工作中",
+      "en": "Working"
+    },
+    "appearance.done": {
+      "zh-CN": "已完成",
+      "en": "Done"
+    },
+    "appearance.pause": {
+      "zh-CN": "暂停",
+      "en": "Pause"
+    },
+    "appearance.resume": {
+      "zh-CN": "继续",
+      "en": "Resume"
+    },
     "appearance.autosave": {
       "zh-CN": "自动保存",
       "en": "Saved automatically"

@@ -1178,32 +1178,14 @@ Claude: {1}</value>
   <data xml:space="preserve" name="app.weather_saved">
     <value>Weather will refresh now. The last successful data is retained if the network fails.</value>
   </data>
-  <data xml:space="preserve" name="appearance.guide">
-    <value>Pet guide</value>
-  </data>
-  <data xml:space="preserve" name="appearance.guide_hint">
-    <value>Preview only. No device changes.</value>
-  </data>
-  <data xml:space="preserve" name="appearance.idle">
-    <value>Idle</value>
-  </data>
-  <data xml:space="preserve" name="appearance.working">
-    <value>Working</value>
-  </data>
-  <data xml:space="preserve" name="appearance.done">
-    <value>Done</value>
-  </data>
-  <data xml:space="preserve" name="appearance.pause">
-    <value>Pause</value>
-  </data>
-  <data xml:space="preserve" name="appearance.resume">
-    <value>Resume</value>
-  </data>
   <data xml:space="preserve" name="appearance.autosave">
     <value>Saved automatically</value>
   </data>
   <data xml:space="preserve" name="appearance.choose">
     <value>Choose animation</value>
+  </data>
+  <data xml:space="preserve" name="appearance.done">
+    <value>Done</value>
   </data>
   <data xml:space="preserve" name="appearance.esp_title">
     <value>ESP8266 · Appearance</value>
@@ -1217,8 +1199,17 @@ Claude: {1}</value>
   <data xml:space="preserve" name="appearance.general">
     <value>General</value>
   </data>
+  <data xml:space="preserve" name="appearance.guide">
+    <value>Pet guide</value>
+  </data>
+  <data xml:space="preserve" name="appearance.guide_hint">
+    <value>Preview only. No device changes.</value>
+  </data>
   <data xml:space="preserve" name="appearance.house">
     <value>Pixel house</value>
+  </data>
+  <data xml:space="preserve" name="appearance.idle">
+    <value>Idle</value>
   </data>
   <data xml:space="preserve" name="appearance.import">
     <value>Import animation…</value>
@@ -1234,6 +1225,9 @@ Claude: {1}</value>
   </data>
   <data xml:space="preserve" name="appearance.owner">
     <value>{0} animation</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pause">
+    <value>Pause</value>
   </data>
   <data xml:space="preserve" name="appearance.pet">
     <value>Weather companion</value>
@@ -1265,6 +1259,9 @@ Claude: {1}</value>
   <data xml:space="preserve" name="appearance.restored_owner">
     <value>Restored the default {0} animation</value>
   </data>
+  <data xml:space="preserve" name="appearance.resume">
+    <value>Resume</value>
+  </data>
   <data xml:space="preserve" name="appearance.robot">
     <value>Weather robot</value>
   </data>
@@ -1285,6 +1282,9 @@ Claude: {1}</value>
   </data>
   <data xml:space="preserve" name="appearance.weather_saved">
     <value>Weather animation is saved automatically and updated when the device connects.</value>
+  </data>
+  <data xml:space="preserve" name="appearance.working">
+    <value>Working</value>
   </data>
   <data xml:space="preserve" name="approval.allow">
     <value>Allow once</value>

@@ -384,16 +384,21 @@
 "app.weather_saved" = "Weather will refresh now. The last successful data is retained if the network fails.";
 "appearance.autosave" = "Saved automatically";
 "appearance.choose" = "Choose animation";
+"appearance.done" = "Done";
 "appearance.esp_title" = "ESP8266 · Appearance";
 "appearance.external" = "Import external companion…";
 "appearance.gallery" = "Animation gallery";
 "appearance.general" = "General";
+"appearance.guide" = "Pet guide";
+"appearance.guide_hint" = "Preview only. No device changes.";
 "appearance.house" = "Pixel house";
+"appearance.idle" = "Idle";
 "appearance.import" = "Import animation…";
 "appearance.legacy_icons" = "Import local legacy icons…";
 "appearance.legacy_pets" = "Import local legacy companions…";
 "appearance.off" = "Animation off";
 "appearance.owner" = "{0} animation";
+"appearance.pause" = "Pause";
 "appearance.pet" = "Weather companion";
 "appearance.pet_gallery" = "Companion gallery…";
 "appearance.pets" = "Companion animations";
@@ -404,6 +409,7 @@
 "appearance.resources" = "Import resources";
 "appearance.restored" = "Default animation restored.";
 "appearance.restored_owner" = "Restored the default {0} animation";
+"appearance.resume" = "Resume";
 "appearance.robot" = "Weather robot";
 "appearance.saved" = "Saved. Syncs when the device connects.";
 "appearance.screensaver" = "Automatic screensaver…";
@@ -411,6 +417,7 @@
 "appearance.weather" = "Weather animation";
 "appearance.weather_note" = "ESP8266 weather and companion animations. Changes are sent with the next status update.";
 "appearance.weather_saved" = "Weather animation is saved automatically and updated when the device connects.";
+"appearance.working" = "Working";
 "approval.allow" = "Allow once";
 "approval.deny" = "Deny";
 "approval.hint" = "Review the parameters. Allow applies only to this single request.";
