@@ -3,6 +3,7 @@ import CryptoKit
 import CoreFoundation
 
 actor MacQuotaService {
+    private var claudeSession: Int?
     private let store: MacDataStore
     private let session: URLSession
     private let antigravity: MacAntigravityQuota
@@ -23,7 +24,7 @@ actor MacQuotaService {
         async let codex = fetchCodex()
         let values = await (claude, codex)
         store.mergeQuotas(claude: collection?.selected("claude") == false ? nil:values.0,
-                          codex: collection?.selected("codex") == false ? nil:values.1)
+                          codex: collection?.selected("codex") == false ? nil:values.1, claudeSession: claudeSession)
         await google
     }
 
@@ -110,6 +111,8 @@ actor MacQuotaService {
             guard collection?.selected("claude") != false else { return nil }
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { collection?.observeReadAvailability("claude",available:false);return nil }
             let value=try Self.parseClaude(data,credentialPlan:credential.plan)
+            // Process-local change detector only. Never persist an identity.
+            claudeSession = credential.token.hashValue
             collection?.observeReadAvailability("claude",available:true)
             return value
         } catch {

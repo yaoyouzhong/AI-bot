@@ -92,6 +92,14 @@ final class MacNotifications {
             completions[id] = max(state.completionAt, completions[id] ?? 0)
             if state.needsInput { if attention.insert(id).inserted, initialized { record("attention", UiText.format("notification.attention", id), options: options) } } else { attention.remove(id) }
         }
+        if let gemini = snapshot.gemini {
+            let last = completions["Gemini"] ?? 0
+            if initialized, gemini.completionActive, gemini.completionSequence > last {
+                record("completion", UiText.format("notification.task_complete", "Gemini"),
+                       options: options, systemCompletion: true)
+            }
+            completions["Gemini"] = max(last, gemini.completionSequence)
+        }
         for value in [snapshot.quotas?.codex, snapshot.quotas?.claude].compactMap({ $0 }) {
             let abnormal = value.stale || max(value.primaryPercent ?? 0, value.weeklyPercent ?? 0) >= 90
             if abnormal { if quota.insert(value.provider).inserted, initialized { record("quota", UiText.format("notification.quota", value.provider), options: options) } } else { quota.remove(value.provider) }
@@ -110,14 +118,16 @@ final class MacNotifications {
         if let last, at.timeIntervalSince(last) < (kind == "quota" ? 300:10) { return "coalesced" }
         return kind == "completion" ? (options.sound ? "backup_sound":"sound_off") : "requested"
     }
-    private func record(_ kind: String, _ title: String, options: MacNotificationOptions, onDevice:Bool = false) {
+    private func record(_ kind: String, _ title: String, options: MacNotificationOptions, onDevice:Bool = false, systemCompletion: Bool = false) {
         let now = Date(), stamp = DateFormatter.localizedString(from: now, dateStyle: .short, timeStyle: .medium)
-        let outcome = Self.outcomeCode(kind:kind,options:options,at:now,last:lastShown[kind],onDevice:onDevice)
+        let key = systemCompletion ? "gemini" : kind
+        var outcome = Self.outcomeCode(kind:kind,options:options,at:now,last:lastShown[key],onDevice:onDevice)
+        if systemCompletion && ["backup_sound","sound_off"].contains(outcome) { outcome = "requested" }
         append(stamp,title,outcome)
-        guard ["requested","backup_sound","sound_off"].contains(outcome) else { return }; lastShown[kind] = now
-        if kind == "completion" { if options.sound { NSSound.beep() }; return }
+        guard ["requested","backup_sound","sound_off"].contains(outcome) else { return }; lastShown[key] = now
+        if kind == "completion" && !systemCompletion { if options.sound { NSSound.beep() }; return }
         let content = UNMutableNotificationContent(); content.title = "AI-bot"; content.body = title
-        if options.sound && kind == "health" { content.sound = .default }
+        if options.sound && (kind == "health" || systemCompletion) { content.sound = .default }
         let request = UNNotificationRequest(identifier:UUID().uuidString,content:content,trigger:nil)
         UNUserNotificationCenter.current().add(request) { [weak self] error in
             if error != nil { DispatchQueue.main.async { self?.append(stamp,title,"rejected") } }

@@ -124,7 +124,11 @@ final class MacDeviceRegistry {
         return MacStatusSnapshot(version: value.version, time: value.time, epochUtc: value.epochUtc, utcOffsetSeconds: value.utcOffsetSeconds, capturedAt: value.capturedAt,
             codex: activity ? value.codex : ToolState(state: "idle", ageSeconds: nil), claude: activity ? value.claude : ToolState(state: "idle", ageSeconds: nil), musicPlaying: music ? value.musicPlaying : false,
             weather: sources.contains("weather") ? weather : nil, stocks: sources.contains("stocks") ? value.stocks : nil, systemMetrics: sources.contains("system") ? value.systemMetrics : nil,
-            quotas: quotas && (mainQuotas.claude != nil || mainQuotas.codex != nil || mainQuotas.antigravity != nil) ? mainQuotas:nil, music: music ? value.music : nil, displayPolicy: value.displayPolicy, domesticActivity: activity ? value.domesticActivity : nil, domesticQuotas: quotas ? domestic : nil, followApp: activity ? value.followApp : nil, quotaTrend: quotas && providers.contains("codex") ? value.quotaTrend:nil)
+            quotas: quotas && (mainQuotas.claude != nil || mainQuotas.codex != nil || mainQuotas.antigravity != nil) ? mainQuotas:nil, music: music ? value.music : nil, displayPolicy: value.displayPolicy, domesticActivity: activity ? value.domesticActivity : nil, domesticQuotas: quotas ? domestic : nil, followApp: activity ? value.followApp : nil, quotaTrend: quotas && providers.contains("codex") ? value.quotaTrend:nil,
+            gemini: activity ? value.gemini : nil,
+            quotaForecast: quotas ? value.quotaForecast?.filter { key, _ in
+                providers.contains(key == "gemini" ? "antigravity" : key == "alibaba" ? "qwen" : key)
+            } : nil)
     }
     func edit(_ kind: String, dataOnly: Bool = false) throws -> Bool {
         guard var value = device(kind) else { throw MacTab5LocalError.invalid("请先添加此型号设备。") }

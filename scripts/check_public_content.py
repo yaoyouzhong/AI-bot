@@ -232,6 +232,7 @@ REVIEWED_PRODUCT_MEDIA = frozenset({
 })
 
 REVIEWED_PET_MEDIA = frozenset({
+    "mac-app/Sources/AIBotBridge/Resources/gemini-orbit.png",
     "docs/assets/pet/AI-bot-mascot.png",
     "docs/assets/pet/AI-bot-mascot.gif",
     "docs/assets/pet/AI-bot-pet.zip",

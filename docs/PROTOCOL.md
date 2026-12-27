@@ -2059,6 +2059,13 @@ status headers support Wi-Fi observation. English resource catalogs omit only le
 4, 7 and 8 (28536 bytes); Chinese/unknown restores the full catalog with existing CRC deduplication.
 No control, pairing, authorization, content, resource ID or desktop language preference changes.
 
+## macOS 0.6.57 与 TAB5 337-R7 的可选字段
+
+- v1 的 `data.gemini` 沿用客户端状态与完成字段，`running` 仅在有活动任务时发送正整数。ESP8266 只接收 `state` 和 `completionActive`，不含会话、项目或回复能力。任务总览沿用 Codex 和 Claude 的只读任务清单。
+- `data.quotaForecast[provider]` 只随已启用的 TAB5 额度源发送。`window` 取 `week` 或 `short`，`reset` 与可选 `emptyAt` 为 Unix 秒，`risk` 为布尔值。可选的 `daily` 表示每天可用的总额度百分点。样本不足时省略 `emptyAt` 与 `daily`。
+- 桌面 App 目录先于下节 CLI 目录，索引无法验证主会话时关闭 App 入口。两者共用 `catalog`、`project-list`、`select` 和只读租约。重新读取使用同一行当前的快照发起 `select`，成功后必须换用新快照。计数针对完整的可读快照，过滤及截断另有标记。
+- 配对 Wi-Fi 上的 `data.geminiReplyVersion=1` 表示可查询回复状态。加密 `gemini-reply` 仅接受 `v=2,kind,op,session,issuedAt,share,id,snapshot`。操作 `lease` 只查询，`send` 另须提供非空的 `message`，上限 2000 个 UTF-8 字节。请求时间限过去 6 秒到未来 2 秒。返回 `v,share,id,snapshot,reply`。Mac 未核验 App 托管的 Sidecar，当前正式运行路径固定返回 `readonly`。测试桩中 `sent` 表示客户端接收，`unknown` 表示须在电脑核对，不得重发。
+
 ## TAB5 按需查看 Gemini CLI 会话（Windows / macOS）
 
 本节取代旧的逐项目审核和整页预载流程。沿用加密的 `antigravity-read` v2 认证、时效和防重放检查，仅允许已配对、启用会话活动且有新鲜直连 Wi-Fi 心跳的设备。USB、BLE、小屏和公开状态不承载历史。无需桌面弹窗。每次打开 Gemini 页从新目录请求开始。

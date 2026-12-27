@@ -82,6 +82,15 @@ final class MacQuotaHistory {
         } catch { warning = true }
     }
 
+    // The fresh sample must be the tip. Never search past a different
+    // account, an invalid reading, a reset or a gap for a convenient baseline.
+    func forecastBaseline(at: Date, account: String) -> [Observation] {
+        guard let last = rows.last, last.at == at, last.account == account, !account.isEmpty else { return [] }
+        return rows.dropLast().reversed().prefix(1440).prefix {
+            $0.plan == last.plan && $0.account == account && at.timeIntervalSince($0.at) <= 86400
+        }.reversed()
+    }
+
     func snapshot(now: Date = Date()) -> MacQuotaTrend {
         if let cached, now >= cached.at, now.timeIntervalSince(cached.at) < 30,
            Self.calendar.isDate(now, inSameDayAs: cached.at) { return cached.trend }

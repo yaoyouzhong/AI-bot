@@ -167,7 +167,8 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
 
     @MainActor func testAuthenticatedReviewedReadRPC() throws {try authenticatedFixture(direct:false)}
     @MainActor func testDirectPairedCatalogRPC() throws {try authenticatedFixture(direct:true)}
-    @MainActor private func authenticatedFixture(direct:Bool) throws {
+    @MainActor func testGeminiDesktopThroughAuthenticatedRPC() throws { try authenticatedFixture(direct:true, app:true) }
+    @MainActor private func authenticatedFixture(direct:Bool, app:Bool = false) throws {
         // Isolated fixture stores, synthetic pairing key and no real transport.
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
@@ -232,13 +233,29 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             """#
             XCTAssertTrue(FileManager.default.createFile(atPath:cli.path,contents:Data(script.utf8),attributes:[.posixPermissions:0o700]))
         }
+        let fixture = app ? try GeminiFixture(directory) : nil
+        let target = try fixture?.add()
+        if let fixture, let target {
+            try fixture.append(target, 2, String(repeating:"画", count:2100), user:false)
+            try fixture.append(target, 3, "second request")
+            try fixture.append(target, 4, "latest reply", user:false)
+            try fixture.add("Project", rank:0)
+        }
+        let calls = NSLock()
+        var submissions = 0
+        let submit: MacGeminiReply.Submit = { id, text, current in
+            guard id == target, current(), text == "hello 中文" else { return .failed }
+            calls.lock(); submissions += 1; calls.unlock()
+            return .sent
+        }
         let service = MacTab5Service(port:0,host:{nil},gallery:MacTab5Gallery(directory:directory),
             computer:MacTab5Computer(defaults:defaults,backend:.init(read:{[:]},perform:{_,_,_ in false})),
             codex:codex,voice:MacTab5Voice(enabled:{false}),birthdays:MacBirthdays(directory:directory),
             agenda:MacAgenda(directory:directory),unlock:MacHostUnlock(defaults:defaults,read:{nil},write:{_ in},remove:{},locked:{nil}),
             sourceEnabled:{state.source($0)},claudeReplies:MacClaudeReplyReader(root:claudeRoot,enabled:{false}),
             load:{pair},save:{_ in},claudeWorkspace:claude,hostInput:{(state.tick(),0)},wifiClock:{state.tick()},
-            antigravityOwner:{state.owner($0)},reviewedWallClock:{state.wall()},antigravityCLI:direct ? {cli.path}:nil,antigravityReadRequest:{ token in requested.append(token);requestReady?.fulfill() })
+            antigravityOwner:{state.owner($0)},reviewedWallClock:{state.wall()},antigravityCLI:direct ? {cli.path}:nil,
+            geminiDesktop:fixture?.desktop,geminiSubmit:app ? submit:nil,antigravityReadRequest:{ token in requested.append(token);requestReady?.fulfill() })
         defer { service.stop() }
         let date = Date(timeIntervalSince1970:1_800_000_000)
         let snapshot = MacStatusSnapshot(version:1,time:"12:00:00",epochUtc:Int64(date.timeIntervalSince1970),utcOffsetSeconds:0,capturedAt:date,
@@ -353,7 +370,7 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             let firstPage=try rpc(request("project-list"))
             let share=try XCTUnwrap(firstPage.body["share"] as? String)
             let trace=directory.appendingPathComponent("trace")
-            XCTAssertEqual(try String(contentsOf:trace,encoding:.utf8),"session/list\n")
+            if !app { XCTAssertEqual(try String(contentsOf:trace,encoding:.utf8),"session/list\n") }
             let firstID=try XCTUnwrap(rows[0]["id"] as? String)
             let firstSnapshot=try XCTUnwrap(rows[0]["snapshot"] as? String)
             func select(_ id:String,_ snapshot:String)->[String:Any]{
@@ -365,6 +382,75 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             XCTAssertFalse(firstPage.delivery?() ?? true)
             XCTAssertEqual(try rpc(select(firstID,firstSnapshot)).status,403)
             let loaded=try catalog()
+            if app, let fixture, let target {
+                let frame = try MacTab5Protocol.object(service.frame(includeResources:false))
+                XCTAssertEqual((frame["data"] as? [String:Any])?["geminiReplyVersion"] as? Int, 1)
+                XCTAssertFalse(FileManager.default.fileExists(atPath:trace.path))
+                XCTAssertEqual(loaded[0]["turnCount"] as? Int,2)
+                XCTAssertEqual(loaded[0]["messageCount"] as? Int,4)
+                XCTAssertGreaterThan(try XCTUnwrap(loaded[0]["pageCount"] as? Int),2)
+                let revision = try XCTUnwrap(loaded[0]["snapshot"] as? String)
+                let latest = try rpc(history(share,firstID,revision,1))
+                let entries = try XCTUnwrap(latest.body["entries"] as? [[String:Any]])
+                XCTAssertEqual(entries.compactMap { $0["text"] as? String }, ["second request","latest reply"])
+                let encoded = String(decoding:try MacTab5Protocol.json(firstPage.body),as:UTF8.self)
+                XCTAssertFalse(encoded.contains(target) || encoded.contains(directory.path))
+                var query = lease(share,firstID,revision)
+                query["kind"] = "gemini-reply"
+                XCTAssertEqual(try rpc(query).body["reply"] as? String,"ready")
+                var send = query
+                send["op"] = "send"
+                XCTAssertEqual(try rpc(send).status,400)
+                for invalid in ["","  ","a\u{0}b",String(repeating:"字",count:667)] {
+                    send["message"] = invalid
+                    XCTAssertEqual(try rpc(send).status,400)
+                }
+                send["message"] = "hello 中文"
+                for key in send.keys {
+                    var missing = send
+                    missing[key] = nil
+                    XCTAssertNotEqual(try rpc(missing).status,200)
+                }
+                for key in ["share","id","snapshot"] {
+                    var wrong = send
+                    wrong[key] = MacTab5Protocol.identifier()
+                    XCTAssertEqual(try rpc(wrong).status,403)
+                }
+                var wrong = send
+                wrong["id"] = loaded[1]["id"]
+                XCTAssertEqual(try rpc(wrong).status,403)
+                wrong = send
+                wrong["issuedAt"] = state.wall() - 6001
+                XCTAssertEqual(try rpc(wrong).status,409)
+                wrong = send
+                wrong["cwd"] = directory.path
+                XCTAssertEqual(try rpc(wrong).status,400)
+                for transport in ["USB","BLE"] { XCTAssertEqual(try rpc(send,transport:transport).status,403) }
+                let alien = try seal(send)
+                XCTAssertNotEqual(service.rpc(device:"other",nonce:alien.nonce,proof:alien.proof,packet:alien.packet,
+                                              transport:"Wi-Fi",reviewedDelivery:{_ in}).0,200)
+                XCTAssertEqual(try rpc(send).body["reply"] as? String,"pending")
+                _ = try rpc(send)
+                let deadline = Date().addingTimeInterval(2)
+                while try rpc(query).body["reply"] as? String == "pending" && Date() < deadline {
+                    RunLoop.current.run(until:Date().addingTimeInterval(0.02))
+                }
+                XCTAssertEqual(try rpc(send).body["reply"] as? String,"sent")
+                calls.lock(); let count = submissions; calls.unlock()
+                XCTAssertEqual(count,1)
+                try fixture.append(target,5,"new turn")
+                XCTAssertEqual(try rpc(select(firstID,revision)).status,202)
+                let updated = try catalog()
+                XCTAssertNotEqual(updated[0]["snapshot"] as? String, revision)
+                XCTAssertEqual(updated[0]["turnCount"] as? Int,3)
+                XCTAssertEqual(try rpc(send).status,403)
+                let next = try XCTUnwrap(updated[0]["snapshot"] as? String)
+                send["snapshot"] = next
+                state.setRegistration(nil)
+                XCTAssertEqual(try rpc(send).status,403)
+                XCTAssertFalse(latest.delivery?() ?? true)
+                return
+            }
             XCTAssertEqual(loaded[0]["turnCount"] as? Int,1)
             XCTAssertNil(loaded[1]["turnCount"])
             let revision=try XCTUnwrap(loaded[0]["snapshot"] as? String)
@@ -382,6 +468,11 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             let secondRevision=try XCTUnwrap(switched[1]["snapshot"] as? String)
             let other=try rpc(history(share,secondID,secondRevision))
             XCTAssertEqual((other.body["entries"] as? [[String:Any]])?.first?["text"] as? String,"Question second")
+            var cliSend = lease(share, secondID, secondRevision)
+            cliSend["kind"] = "gemini-reply"
+            cliSend["op"] = "send"
+            cliSend["message"] = "test"
+            XCTAssertEqual(try rpc(cliSend).body["reply"] as? String, "readonly")
             XCTAssertEqual(try String(contentsOf:trace,encoding:.utf8),"session/list\nsession/list\nsession/load\nfirst\nsession/list\nsession/load\nsecond\n")
             state.setRegistration(nil)
             XCTAssertFalse(tap.delivery?() ?? true)

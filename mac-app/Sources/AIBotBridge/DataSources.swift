@@ -10,6 +10,7 @@ struct MacDataExtras {
     let musicCover: Data?
     var musicTab5Cover: Data? = nil
     var quotaTrend: MacQuotaTrend? = nil
+    var quotaForecast: [String: MacQuotaEstimate]?
     var domesticQuotas: DomesticQuotaSnapshot? = nil
 
     static let empty = MacDataExtras(weather: nil, stocks: nil, systemMetrics: nil,
@@ -71,6 +72,10 @@ final class MacDataStore {
     private var quotas: QuotaSnapshot?
     private var domesticQuotas: DomesticQuotaSnapshot?
     private var domesticContent: [String: DomesticProviderQuotaSnapshot] = [:]
+    private var forecast = MacQuotaForecast()
+    private var restoreForecast = true
+    private var forecastIdentities = [String: String]()
+    private var pendingCodexIdentity: (Date, String?)?
     private var domesticGenerations: [String: Int] = [:]
     private var initializedDomestic: Set<String> = []
     private var deepSeekUsageUpdatedAt: Date?
@@ -146,9 +151,14 @@ final class MacDataStore {
             visibleDomestic?[provider] = normalized
         }
         if !Self.usageFresh(deepSeekUsageUpdatedAt,now:now) { visibleDomestic?.deepSeek?.usedCost = nil }
+        var identities = forecastIdentities
+        for (provider, generation) in domesticGenerations {
+            identities[provider == "qwen" ? "alibaba" : provider] = String(generation)
+        }
+        let estimates = forecast.capture(now: now, quotas: quotas, domestic: visibleDomestic, identities: identities)
         return MacDataExtras(weather: weather, stocks: stocks, systemMetrics: systemMetrics,
                              quotas: quotas, music: music, musicCover: musicCover, musicTab5Cover: musicTab5Cover, quotaTrend: quotaHistory?.snapshot(),
-                             domesticQuotas: visibleDomestic)
+                             quotaForecast: estimates.isEmpty ? nil : estimates, domesticQuotas: visibleDomestic)
     }
     // Devices always receive the web account observation, never an API balance
     // paired with a different account's spending.
@@ -305,6 +315,7 @@ final class MacDataStore {
     }
     func clearDomestic(_ provider: String) {
         lock.lock(); defer { lock.unlock() }; domesticQuotas?[provider] = nil
+        domesticGenerations[provider, default: 0] += 1
         if provider == "deepseek" { deepSeekUsageUpdatedAt = nil; defaults.removeObject(forKey:"deepseek_usage_updated_at") }
         if provider == "zhipu" { defaults.removeObject(forKey:"glm_paired_quota_cache_v1") }
         if let current = domesticQuotas, let data = Self.encode(current) { defaults.set(data,forKey:"domestic_quota_cache") }
@@ -408,8 +419,16 @@ final class MacDataStore {
         musicTab5Cover = tab5Cover ?? (sameTrack ? musicTab5Cover : nil)
     }
 
-    func mergeQuotas(claude: ProviderQuotaSnapshot?, codex: ProviderQuotaSnapshot?) {
+    func mergeQuotas(claude: ProviderQuotaSnapshot?, codex: ProviderQuotaSnapshot?, claudeSession: Int? = nil) {
         lock.lock()
+        if claude != nil { forecastIdentities["claude"] = claudeSession.map(String.init) }
+        if let codex {
+            forecastIdentities["codex"] = pendingCodexIdentity?.0 == codex.updatedAt ? pendingCodexIdentity?.1 : nil
+            if restoreForecast, !codex.stale, let account = forecastIdentities["codex"], let quotaHistory {
+                forecast.restore(quotaHistory.forecastBaseline(at:codex.updatedAt, account:account), account:account)
+            }
+            restoreForecast = false
+        }
         let next = QuotaSnapshot(claude: claude ?? Self.stale(quotas?.claude),
                                  codex: Self.mergeCodex(codex, previous: quotas?.codex), antigravity:quotas?.antigravity)
         guard next.claude != nil || next.codex != nil || next.antigravity != nil else { lock.unlock(); return }
@@ -421,6 +440,7 @@ final class MacDataStore {
 
     func mergeAntigravityQuota(_ fresh: AntigravityQuotaSnapshot?) {
         lock.lock(); defer { lock.unlock() }
+        forecastIdentities["gemini"] = fresh?.usageIdentity.map(String.init)
         let previous=quotas?.antigravity
         var next=quotas ?? QuotaSnapshot(claude:nil,codex:nil)
         next.antigravity=fresh.map { MacAntigravityQuota.merge($0,previous:previous) }
@@ -447,6 +467,7 @@ final class MacDataStore {
 
     func recordCodexQuota(_ value: ProviderQuotaSnapshot, account: String?) {
         lock.lock(); defer { lock.unlock() }
+        pendingCodexIdentity = (value.updatedAt, account)
         quotaHistory?.record(value, account: account)
     }
 

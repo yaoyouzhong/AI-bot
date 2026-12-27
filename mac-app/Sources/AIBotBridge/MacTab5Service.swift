@@ -81,9 +81,12 @@ final class MacTab5Service {
         let createdAt:TimeInterval
         let page:Int
         var lastRead:TimeInterval
+        var reply: MacGeminiReply?
         var authorized=false // only changed while service lock held
         init(_ binding:AntigravityRequestBinding,now:TimeInterval,page:Int) {self.binding=binding;self.createdAt=now;self.page=page;self.lastRead=now}
     }
+    private let geminiDesktop: MacGeminiDesktop?
+    private let geminiSubmit: MacGeminiReply.Submit?
     private var pendingAntigravityRead: AntigravityReadRequest?
     private var lastAntigravityRequest: TimeInterval = -.infinity
     private let onAntigravityReadRequest: ((AnyObject)->Void)?
@@ -179,9 +182,12 @@ final class MacTab5Service {
          antigravityOwner: @escaping (String) -> MacAntigravityTab5Status.Owner? = { _ in nil },
          reviewedWallClock: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
          antigravityCLI:(()->String?)? = nil,
+         geminiDesktop: MacGeminiDesktop? = nil, geminiSubmit: MacGeminiReply.Submit? = nil,
          antigravityReadRequest: ((AnyObject)->Void)? = nil) {
         self.localDiagnostics = diagnostics; self.hostInput = hostInput
         self.wifiClock = wifiClock; self.reviewedWallClock = reviewedWallClock; self.firmwareControl = firmwareControl
+        self.geminiDesktop = geminiDesktop
+        self.geminiSubmit = geminiSubmit
         self.antigravityCLI=antigravityCLI
         self.antigravityOwner = antigravityOwner; self.onAntigravityReadRequest = antigravityReadRequest
         antigravityStatus = MacAntigravityTab5Status(clock:wifiClock)
@@ -377,6 +383,7 @@ final class MacTab5Service {
               let binding=reviewedBindingLocked(pair,connection:request),
               let (project,epoch)=reviewedAntigravity.select(owner:request,binding:binding,share:share,id:id,
                                                             snapshot:snapshot,now:wifiClock(),issued:issued) else{return nil}
+        request.reply = nil
         request.lastRead=wifiClock()
         let allowed:()->Bool={ [weak self] in
             guard let self else{return false}
@@ -386,10 +393,17 @@ final class MacTab5Service {
             guard let self,allowed(),let browser=self.antigravityBrowser else{return}
             let started=browser.select(project:project,id:id,permitted:allowed) { [weak self] preview in
                 guard let self,allowed() else{return}
+                self.lock.lock()
+                defer { self.lock.unlock() }
+                guard self.antigravityRequestCurrentLocked(request),
+                      self.reviewedAntigravity.deliveryEpoch() == epoch else { return }
                 guard let preview,self.reviewedAntigravity.complete(owner:request,binding:binding,selection:epoch,
                                                                      preview:preview,now:self.wifiClock()) else {
-                    self.finishAntigravityReadRequest(request);return
+                    self.pendingAntigravityRead = nil
+                    self.revokeAntigravityStatus()
+                    return
                 }
+                request.reply = MacGeminiReply(desktop: self.geminiDesktop, target: browser.appSelection, submit: self.geminiSubmit)
             }
             if !started && allowed(){self.finishAntigravityReadRequest(request)}
         }
@@ -471,9 +485,12 @@ final class MacTab5Service {
         // revocation. Direct authenticated Wi-Fi is the only reviewed path.
         guard transport == "Wi-Fi", reviewedDelivery != nil else { return reply(403,["error":"review_wifi_required"]) }
         let op = root["op"] as? String
+        let replying = root["kind"] as? String == "gemini-reply"
         let detailLease = op == "lease" && (root.keys.contains("id") || root.keys.contains("snapshot"))
         let startOp=antigravityCLI == nil ? "request":"catalog"
-        let allowed: Set<String> = ["list","project-list",startOp].contains(op ?? "") ? ["kind","v","op","session","issuedAt"]
+        let replyFields: Set<String> = ["kind","v","op","session","issuedAt","share","id","snapshot"]
+        let allowed: Set<String> = replying ? (op == "send" ? replyFields.union(["message"]) : op == "lease" ? replyFields : [])
+            : ["list","project-list",startOp].contains(op ?? "") ? ["kind","v","op","session","issuedAt"]
             : op == "history" ? ["kind","v","op","session","issuedAt","share","id","snapshot","turn","page"]
             : (detailLease || op == "select") ? ["kind","v","op","session","issuedAt","share","id","snapshot"]
             : op == "lease" ? ["kind","v","op","session","issuedAt","share"] : []
@@ -495,8 +512,7 @@ final class MacTab5Service {
                 guard let self,self.antigravityReadRequestCurrent(request) else{return}
                 if let resolve=self.antigravityCLI {
                     self.antigravityBrowser?.cancel()
-                    guard let executable=resolve() else{self.finishAntigravityReadRequest(request);return}
-                    let browser=MacAntigravityBrowser(executable:executable){[weak self] in
+                    let browser=MacAntigravityBrowser(executable:resolve(), desktop:self.geminiDesktop, pageIndex:request.page){[weak self] in
                         self?.antigravityReadRequestCurrent(request)==true
                     }
                     self.antigravityBrowser=browser
@@ -532,6 +548,29 @@ final class MacTab5Service {
         }
         guard let share = alias(root["share"]) else { return reply(400,["error":"invalid_review_read"]) }
         let id = alias(root["id"]), snapshot = alias(root["snapshot"])
+        if replying {
+            guard let id, let snapshot, op == "lease" || MacGeminiReply.valid(root["message"]) else {
+                return reply(400, ["error":"invalid_reply"])
+            }
+            func authorized(_ owner: AntigravityReadRequest) -> Bool {
+                antigravityRequestCurrentLocked(owner) && reviewedAntigravity.deliveryEpoch() == epoch &&
+                reviewedAntigravity.canLease(binding: reviewedBindingLocked(pair, connection: owner),
+                    share: share, id: id, snapshot: snapshot, now: wifiClock(), issuedAt: issued)
+            }
+            lock.lock()
+            guard let owner = pendingAntigravityRead, authorized(owner), let channel = owner.reply else {
+                lock.unlock()
+                return reply(403, ["error":"review_unavailable"])
+            }
+            let state = channel.reserve(root["message"] as? String) { [weak self, weak owner] in
+                guard let self, let owner else { return false }
+                self.lock.lock()
+                defer { self.lock.unlock() }
+                return authorized(owner)
+            }
+            lock.unlock()
+            return reply(200, ["v":2,"share":share,"id":id,"snapshot":snapshot,"reply":state], grant:share)
+        }
         if op == "select" {
             guard let id,let snapshot else{return reply(400,["error":"invalid_review_read"])}
             guard let selection=selectCatalogRow(pair:pair,share:share,id:id,snapshot:snapshot,issued:issued) else{return reply(403,["error":"review_unavailable"])}
@@ -904,6 +943,7 @@ final class MacTab5Service {
         let antigravity = antigravityStatus.access(owner:antigravityRecipient(pair))
         let sessionWire = Self.freshWiFiSample(sampledAt,now:wifiClock()) ? antigravity.wire:nil
         additions["antigravitySession"] = sessionWire
+        if sessionWire != nil, geminiDesktop != nil { additions["geminiReplyVersion"] = 1 }
         let input = hostInput()
         if let tick = inputActivity.sample(uptime: input.uptime, idle: input.idle) {
             additions["pcInput"] = ["session": session, "sequence": sequence, "lastInputTickMs": tick]
@@ -1201,7 +1241,7 @@ final class MacTab5Service {
             }
         }
         lock.unlock()
-        if dispatchOperation && root["kind"] as? String == "antigravity-read" {
+        if dispatchOperation && ["antigravity-read", "gemini-reply"].contains(root["kind"] as? String ?? "") {
             defer { lock.lock(); activeOperations -= 1; lock.unlock() }
             guard raw.isEmpty,Self.strictReviewedWire(authenticatedClear,expected:Set(root.keys)) else { return (400,Data()) }
             return readReviewedAntigravity(root,pair:pair,nonce:nonce,transport:transport,reviewedDelivery:reviewedDelivery)
