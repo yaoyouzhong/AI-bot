@@ -2,6 +2,12 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.337-ui - 2026-12-27
+
+- Use the home task overview to see waiting and running tasks first.
+- Browse paired Gemini conversations and view four quota levels when the bridge provides them.
+- Play task-completion announcements in the TAB5 interface language, retaining the existing Chinese Codex and Claude clips.
+
 ## 0.2.336-ui - 2026-12-26
 
 - Open Data Sources in Weather Details to see QWeather attribution and the full URL. The overview layout is unchanged.

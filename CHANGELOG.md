@@ -2,12 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## In development · Windows and devices
+## 0.6.57 - 2026-12-27
 
-- Send text to the original idle Gemini App session with the Windows Sidecar and TAB5 337-R7. Tap Reload to read the reply. CLI sessions remain read-only.
+### Windows / macOS 0.6.57
 
-- Read Gemini desktop sessions by project on a paired TAB5 over Wi-Fi. Follow live activity and completion alerts with Orbit, an original companion also available in the development ESP8266 firmware.
-- Open the home task overview for waiting and running tasks. Model details estimate time left and suggest daily use for weekly quotas. Repeated signs of early exhaustion trigger a warning. Insufficient data shows a collection notice.
+- Show four quota levels for Codex, Claude, and Gemini. Alert only when risk rises to a higher level within the same quota window.
+- Estimate remaining usage time and suggest a daily budget for the weekly quota when enough data is available.
+- Preview three companions in the small-screen pet guide without changing the device settings.
+- Browse Gemini desktop sessions by project. Windows with the sending component enabled can send text to an idle Gemini desktop session; macOS and CLI sessions remain read-only.
 
 ## 0.6.56 - 2026-12-26
 

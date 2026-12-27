@@ -2,6 +2,10 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
+## 0.5.13 - 2026-12-27
+
+- Add the original Orbit companion for the mirrored Gemini activity state. This records the development version; inclusion in a public release is separate.
+
 ## 0.5.12 - 2026-12-15
 
 ### Improvements
