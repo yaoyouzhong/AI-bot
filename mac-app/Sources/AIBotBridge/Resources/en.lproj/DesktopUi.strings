@@ -388,6 +388,13 @@
 "appearance.external" = "Import external companion…";
 "appearance.gallery" = "Animation gallery";
 "appearance.general" = "General";
+"appearance.guide.done" = "Done";
+"appearance.guide.idle" = "Idle";
+"appearance.guide.note" = "Preview only. No device changes.";
+"appearance.guide.pause" = "Pause";
+"appearance.guide.resume" = "Resume";
+"appearance.guide.title" = "Pet guide";
+"appearance.guide.working" = "Working";
 "appearance.house" = "Pixel house";
 "appearance.import" = "Import animation…";
 "appearance.legacy_icons" = "Import local legacy icons…";

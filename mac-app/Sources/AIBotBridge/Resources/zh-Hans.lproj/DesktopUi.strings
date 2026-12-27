@@ -388,6 +388,13 @@
 "appearance.external" = "导入外部桌宠…";
 "appearance.gallery" = "素材图库";
 "appearance.general" = "通用";
+"appearance.guide.done" = "已完成";
+"appearance.guide.idle" = "待命";
+"appearance.guide.note" = "仅在此窗口预览，不影响小屏";
+"appearance.guide.pause" = "暂停";
+"appearance.guide.resume" = "继续";
+"appearance.guide.title" = "萌宠图鉴";
+"appearance.guide.working" = "工作中";
 "appearance.house" = "像素小屋";
 "appearance.import" = "导入动画…";
 "appearance.legacy_icons" = "导入本机旧版图标…";

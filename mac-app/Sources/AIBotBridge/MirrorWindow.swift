@@ -294,7 +294,7 @@ final class MacMirrorView:NSView {
     }
     // The source is tagged 96 DPI. NSImage source rectangles use points,
     // so explicitly map the six 112-pixel frames to a 1:1 coordinate space.
-    private static let orbit: NSImage? = {
+    static let orbit: NSImage? = {
         guard let url = MacAppResources.bundle.url(forResource: "gemini-orbit", withExtension: "png"),
               let image = NSImage(contentsOf: url) else { return nil }
         image.size = NSSize(width: 672, height: 112)

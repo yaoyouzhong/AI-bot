@@ -6,6 +6,34 @@
     "en"
   ],
   "macEntries": {
+    "appearance.guide.title": {
+      "zh-CN": "萌宠图鉴",
+      "en": "Pet guide"
+    },
+    "appearance.guide.note": {
+      "zh-CN": "仅在此窗口预览，不影响小屏",
+      "en": "Preview only. No device changes."
+    },
+    "appearance.guide.idle": {
+      "zh-CN": "待命",
+      "en": "Idle"
+    },
+    "appearance.guide.working": {
+      "zh-CN": "工作中",
+      "en": "Working"
+    },
+    "appearance.guide.done": {
+      "zh-CN": "已完成",
+      "en": "Done"
+    },
+    "appearance.guide.pause": {
+      "zh-CN": "暂停",
+      "en": "Pause"
+    },
+    "appearance.guide.resume": {
+      "zh-CN": "继续",
+      "en": "Resume"
+    },
     "updates.gallery": {
       "zh-CN": "屏保图库",
       "en": "Art galleries"
