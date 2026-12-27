@@ -81,7 +81,8 @@ internal sealed class BridgeRuntime : IDisposable
         return snapshot with {FollowApp=_follow.Update(snapshot,Environment.TickCount64),Forecasts=forecast.Capture(snapshot)};
     }
 
-    private readonly QuotaForecast forecast=new();
+    private readonly QuotaForecast forecast=new(Path.Combine(
+        AppPaths.GetFolderPath(Environment.SpecialFolder.ApplicationData),"AI-bot","quota-pace-v1.json"));
     internal Func<string?>? EspDisplayLanguage {get;set;}
     internal IReadOnlyList<ResourcePayload> Resources() {
         var language=EspDisplayLanguage?.Invoke();
@@ -117,6 +118,7 @@ internal sealed class BridgeRuntime : IDisposable
     public void Dispose()
     {
         _shutdown.Cancel();_quotas.Stop();
+        forecast.Flush();
         _domesticQuotas.Dispose();
         // Worker token sources are released after cancellation; cached data remains available.
         foreach(var worker in _workers.Values){worker.Stop.Cancel();_=worker.Run.ContinueWith(_=>worker.Stop.Dispose(),TaskScheduler.Default);}

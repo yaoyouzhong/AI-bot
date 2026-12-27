@@ -8,7 +8,11 @@ namespace AIBotBridge;
 
 internal sealed record AntigravityQuotaWindow(int DurationSeconds,double? RemainingPercent,double? RemainingCount,DateTimeOffset? ResetAt,bool? Disabled);
 internal sealed record AntigravityQuotaGroup(string Id,string Name,IReadOnlyList<AntigravityQuotaWindow> Windows);
-internal sealed record AntigravityQuotaSnapshot(string Source,string Status,DateTimeOffset? UpdatedAt,bool Stale,IReadOnlyList<AntigravityQuotaGroup> Groups);
+internal sealed record AntigravityQuotaSnapshot(string Source,string Status,DateTimeOffset? UpdatedAt,bool Stale,IReadOnlyList<AntigravityQuotaGroup> Groups)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal string? ForecastIdentity { get; init; }
+}
 
 internal sealed class AntigravityQuota
 {
@@ -84,7 +88,12 @@ internal sealed class AntigravityQuota
                 var windows=rows.Where(row=>row.Key.Item1==id).OrderBy(row=>row.Key.Item2).Select(row=>row.Value).ToArray();
                 if(windows.Length>0)result.Add(new(id,name,windows));
             }
-            return new("agy_usage","ok",now,false,result);
+            var data=Field(Field(root,"command"),"data");
+            var account=Text(data,"account_id");
+            return new("agy_usage","ok",now,false,result) {
+                ForecastIdentity=string.IsNullOrWhiteSpace(account)?null:Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(account)))
+            };
         }
         catch(JsonException){return Missing("unsupported_format");}
     }

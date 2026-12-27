@@ -205,11 +205,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
             if(status.Forecasts!=null)foreach(var (provider,estimate) in status.Forecasts){
                 if(!estimate.Risk||estimate.EmptyAt is not long end)continue;
-                var hours=Math.Max(0,(end-status.EpochUtc)/3600.0);
                 bool en=UiText.Language=="en";
                 string period=estimate.Window=="week"?(en?"weekly":"周额度"):(en?"current window":"当前周期额度");
-                Notify("quota",$"pace-{provider}-{estimate.Window}-{estimate.Reset}",en?"Quota may run out early":"额度可能提前用完",
-                    en?$"{provider} · {period} · about {hours:0.#} h left":$"{provider} · {period}预计还能用 {hours:0.#} 小时",ToolTipIcon.Warning);
+                bool urgent=estimate.Level=="critical";
+                string title=urgent?(en?"Quota nearly exhausted":"额度即将耗尽"):(en?"Quota may run out early":"额度可能提前用完");
+                string time=estimate.TimeLeft(status.EpochUtc,en);
+                string message=end<=status.EpochUtc?time:en?$"about {time} left":$"预计还能用 {time}";
+                Notify("quota",$"pace-{provider}-{estimate.Window}-{estimate.Reset}",title,
+                    $"{provider} · {period} · {message}",ToolTipIcon.Warning);
             }
             timing.Step("capture");
             if(status.RuntimeHealth is {} health&&(health.Session!=_healthSession||health.Sequence>_healthSequence)) {

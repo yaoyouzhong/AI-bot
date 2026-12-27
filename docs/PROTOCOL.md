@@ -2079,3 +2079,15 @@ No control, pairing, authorization, content, resource ID or desktop language pre
 - `kind=gemini-reply` 仅走配对 Wi-Fi 的加密 RPC。请求恰含 `v=2, kind, op, session, issuedAt, share, id, snapshot`，其中 `op=lease` 只读状态，`op=send` 另含非空 `message`（UTF-8 最多 2000 字节，允许换行、回车、制表符）。拒绝其他字段，包括本地路径和原始会话 ID。时间范围为过去 6 秒至未来 2 秒，沿用现有 nonce 防重放。仅按设备选中的本地 App 条目解析目标，发送前核验配对、授权、项目、日志修改时间和空闲状态。
 - 成功响应含 `v=2, share, id, snapshot, reply`。状态为 `readonly`（CLI 等只读来源）、`offline`、`busy`、`ready`、`pending`、`sent`（客户端已接收，模型可能仍在生成）、`failed` 或 `unknown`（需在电脑确认）。同一选择快照最多提交一次，随后仅查询回执。重新读取使用原先的 select 流程并轮换快照。USB、蓝牙、ESP8266、公开状态接口不提供写入。
 - 输入区复用 Codex 的 LVGL 控件，语音服务使用独立 owner。展开查看历史保留本次草稿，关闭阅读页、切换会话或撤销授权时清除。没有跨端草稿同步、图片或工具审批。仅在本机 Sidecar 运行时通过当前 Windows 用户专用命名管道交付。不会记录消息正文。和其他命令行参数一样，调用期间同用户进程可能看到参数。
+
+## TAB5 337-R9 额度预测 / Adaptive quota forecast
+
+Windows 0.6.57 对 TAB5 的 `data.quotaForecast` 按提供方传递每家一个窗口。`codex`、`claude` 与 `gemini` 使用相同规则。只读取账户百分比和对应的重置时间，Gemini 只取启用的 Gemini Models，按 100 减去剩余百分比计算已用量。与本机 token、次数、现金余额无关。ESP8266 帧不含这些字段。
+
+- 保留 `window`（`short` 或 `week`）、`reset`、`emptyAt`、`daily`、`risk`。时间是 Unix 秒，`daily` 是周额度建议每日可用的百分点。缺少有效时间时等待样本。
+- 可选 `earliestAt` 与 `latestAt` 成对给出波动范围，包围 `emptyAt`。这是基于速度差估算的区间，没有统计置信度承诺。显示时上限截至重置，缺失或无效时按单值处理。旧固件可继续读取 `emptyAt`。
+- 可选 `level` 为 `normal`、`watch`、`tight`、`critical`。区间跨过重置或风险未确认时只显示关注。连续两个不同采样点的耗尽上界均比重置早超过 5 分钟才设置 `risk=true`，此时单点预测剩余不超过一小时为 `critical`，其余为 `tight`。旧桥接不提供等级时沿用 `risk`。优先显示已确认风险，其次关注，再优先有预测的窗口。
+- 至少 4 个样本，短周期 15 分钟、周周期 30 分钟，累计增量至少 0.25 个百分点。过期、断档超过 11 分钟、额度回升、重置时间明显变化或已识别的账号变化后重新检查序列。重复时间戳不增加预警次数。
+- Windows 仅在本机按提供方、窗口和可用账号标识分隔近 30 天的两小时汇总，分工作日和周末，使用历史数据前至少覆盖两天、两小时。不在协议中发送账号、指纹或习惯数据。上游未提供标识时仅能根据来源、套餐、重置和读数变化判断，不能保证识别同套餐的无痕换号。
+
+The optional range and severity extend the existing TAB5 forecast without a protocol version change. Unix timestamps are seconds. Older readers can use the point estimate and risk flag. Neither local usage history nor account identifiers are added to the device frame.

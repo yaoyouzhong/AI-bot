@@ -218,7 +218,11 @@ internal sealed class QuotaService
         {
             using var response = await Http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
-            return ParseClaude(await response.Content.ReadAsStringAsync(cancellationToken), credential.Value.Plan);
+            var account=credential.Value.Account;
+            return ParseClaude(await response.Content.ReadAsStringAsync(cancellationToken), credential.Value.Plan) with {
+                ForecastIdentity=string.IsNullOrWhiteSpace(account)?null:
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(account)))
+            };
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         {
@@ -355,7 +359,7 @@ internal sealed class QuotaService
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException){return MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;}
     }
 
-    private static (string Token, string? Plan)? ReadClaudeCredential()
+    private static (string Token, string? Plan, string? Account)? ReadClaudeCredential()
     {
         var path = Path.Combine(AIBotBridge.AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".claude", ".credentials.json");
@@ -365,7 +369,7 @@ internal sealed class QuotaService
             var oauth = document.RootElement.GetProperty("claudeAiOauth");
             var token = String(oauth, "accessToken");
             return string.IsNullOrWhiteSpace(token) ? null
-                : (token, String(oauth, "subscriptionType") ?? String(oauth, "subscription_type"));
+                : (token, String(oauth, "subscriptionType") ?? String(oauth, "subscription_type"), String(oauth,"accountUuid") ?? String(oauth,"account_uuid"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException)
         {
