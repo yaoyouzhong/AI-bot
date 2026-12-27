@@ -3,16 +3,21 @@ import UniformTypeIdentifiers
 
 /// Presentation keeps stable animation IDs; language refresh never selects or saves.
 final class MacAppearanceWindow: NSWindowController {
+    let guide: MacPetGuide
     private let animation = NSPopUpButton(), status = MacBridgeSettingsStyle.note("")
     private let ids = ["robot","house","plant","pet","off"]
     private let selectAnimation: (String) -> Void
-    init(animation selected:String, selectAnimation:@escaping (String) -> Void,
+    init(animation selected:String, pets:MacPetCache = .shared,
+         previewClock:@escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         selectAnimation:@escaping (String) -> Void,
          importAnimation:@escaping (String,URL) throws -> Void,
          restore:@escaping (String) throws -> Void, action:@escaping (String) -> Void) {
         self.selectAnimation=selectAnimation
+        guide = MacPetGuide(selection:pets.selection, clock:previewClock)
         super.init(window:MacBridgeSettingsStyle.window(UiText.text("appearance.title"),height:650))
         let page=MacBridgeSettingsPage()
-        page.heading(UiText.text("appearance.title"),subtitle:UiText.text("appearance.weather_note"))
+        page.heading(UiText.text("appearance.title"))
+        guide.add(to:page)
         animation.identifier = .init("appearance-animation")
         animation.addItems(withTitles:ids.map { UiText.get("appearance."+$0) })
         animation.selectItem(at:ids.firstIndex(of:selected) ?? 0)
@@ -20,23 +25,28 @@ final class MacAppearanceWindow: NSWindowController {
         UiText.bind(animation,slot:"options") { popup in
             for (index,id) in ["robot","house","plant","pet","off"].enumerated() { popup.item(at:index)?.title=UiText.get("appearance."+id) }
         }
-        page.field(UiText.text("appearance.weather"),animation)
+        page.section(UiText.text("appearance.pets"))
         UiText.set(status,UiText.text("appearance.weather_saved"))
         for owner in ["claude","codex"] {
-            page.section(UiText.text("appearance.owner",owner == "claude" ? "Claude":"Codex"))
             page.add(MacBridgeSettingsStyle.row([
+                MacBridgeSettingsStyle.label(UiText.text("appearance.owner",owner == "claude" ? "Claude":"Codex")),
+                NSView(),
                 MacSettingsButton(UiText.text("appearance.import")) { [weak self] in
                     let panel=NSOpenPanel();panel.allowedContentTypes=[.png,.jpeg,.bmp,.gif]
                     guard panel.runModal() == .OK,let url=panel.url else { return }
-                    do { try importAnimation(owner,url);if let self { UiText.set(self.status,UiText.text("appearance.saved")) } }
+                    do { try importAnimation(owner,url);if let self { self.guide.reload(); UiText.set(self.status,UiText.text("appearance.saved")) } }
                     catch { if let self { UiText.raw(self.status,error.localizedDescription) } }
                 },
                 MacSettingsButton(UiText.text("appearance.reset")) { [weak self] in
-                    do { try restore(owner);if let self { UiText.set(self.status,UiText.text("appearance.restored")) } }
+                    do { try restore(owner);if let self { self.guide.reload(); UiText.set(self.status,UiText.text("appearance.restored")) } }
                     catch { if let self { UiText.raw(self.status,error.localizedDescription) } }
                 }
             ]))
         }
+        animation.widthAnchor.constraint(equalToConstant:220).isActive = true
+        page.add(MacBridgeSettingsStyle.row([
+            MacBridgeSettingsStyle.label(UiText.text("appearance.weather")), NSView(), animation
+        ]))
         page.section(UiText.text("appearance.previews"))
         page.add(MacBridgeSettingsStyle.row([
             MacSettingsButton(UiText.text("appearance.pet_gallery")) { action("gallery") },
@@ -52,7 +62,7 @@ final class MacAppearanceWindow: NSWindowController {
     }
     required init?(coder:NSCoder) { fatalError() }
     @objc private func changed() { guard ids.indices.contains(animation.indexOfSelectedItem) else { return };selectAnimation(ids[animation.indexOfSelectedItem]) }
-    func open() { MacSettingsControls.open(self) }
+    func open() { MacSettingsControls.open(self); guide.openPreview() }
 }
 
 enum MacAboutWindow {

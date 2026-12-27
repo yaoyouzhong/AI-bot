@@ -12,7 +12,11 @@ final class MacAntigravityBrowser {
         let projectID:String, projectTitle:String, id:String, title:String
     }
     private let current:()->Bool
-    private let executable:String
+    private let executable:String?
+    private let desktop: MacGeminiDesktop?
+    private let pageIndex: Int
+    private var appRows = Set<String>()
+    private(set) var appSelection: MacGeminiDesktop.Selection?
     private var peer:MacAntigravityAcpConnection?
     private var choices:[String:MacAntigravitySessionChoice]=[:]
     private var rows:[Row]?
@@ -20,7 +24,9 @@ final class MacAntigravityBrowser {
     private var selection:String?
     private var generation=UUID()
     private var loaded:MacAntigravityApprovedPreview?
-    init(executable:String,current:@escaping ()->Bool) {
+    init(executable:String?, desktop: MacGeminiDesktop? = nil, pageIndex: Int = 0, current:@escaping ()->Bool) {
+        self.desktop = desktop
+        self.pageIndex = pageIndex
         self.current=current
         self.executable=executable
     }
@@ -44,6 +50,7 @@ final class MacAntigravityBrowser {
         generation=UUID()
         selection=nil
         loaded=nil
+        appSelection=nil
         let old=peer
         peer=nil
         old?.disconnect()
@@ -51,23 +58,46 @@ final class MacAntigravityBrowser {
     func start() {
         guard valid(),peer==nil,rows==nil else{return}
         monitor()
+        guard let desktop else { browseCLI(after: []); return }
+        DispatchQueue.global(qos: .utility).async { [weak self, current] in
+            let app = desktop.entries(names: true, current: current) ?? []
+            DispatchQueue.main.async {
+                guard let self, self.valid() else { return }
+                let rows = self.makeRows(app.map { $0.choice }, app: true)
+                let pages = Dictionary(grouping: rows, by: { $0.projectID }).values.reduce(0) { $0 + ($1.count + 3) / 4 }
+                if self.pageIndex < pages { self.rows = rows }
+                else { self.browseCLI(after: rows) }
+            }
+        }
+    }
+
+    private func makeRows(_ values: [MacAntigravitySessionChoice], app: Bool) -> [Row] {
+        var projects = [String: String]()
+        return values.map { item in
+            let project = projects[item.directory] ?? MacTab5Protocol.identifier()
+            projects[item.directory] = project
+            let label = URL(fileURLWithPath: item.directory).lastPathComponent
+            let name = app ? (label == "brain" ? "Antigravity App" : "App · " + label) : label
+            let id = MacTab5Protocol.identifier()
+            choices[id] = item
+            if app { appRows.insert(id) }
+            return Row(projectID: project, projectTitle: MacAntigravityPreviewText.safe(name, limit: 48) ?? "Project",
+                       id: id, title: item.title ?? "Gemini")
+        }
+    }
+
+    private func browseCLI(after app: [Row]) {
+        guard let executable else {
+            if app.isEmpty { cancel() } else { rows = app }
+            return
+        }
         let client=MacAntigravityAcpConnection(mayRead:current,changed:{})
         peer=client
         client.browseLocalCatalog(executable:executable){[weak self,weak client] result in
             guard let self,let client,self.peer === client,self.valid() else{return}
             self.peer=nil
-            guard result.state == .connected else{self.cancel();return}
-            var projects=[String:String](), output=[Row]()
-            for item in result.choices {
-                let project=projects[item.directory] ?? MacTab5Protocol.identifier()
-                projects[item.directory]=project
-                let label=URL(fileURLWithPath:item.directory).lastPathComponent
-                let id=MacTab5Protocol.identifier()
-                self.choices[id]=item
-                output.append(Row(projectID:project,projectTitle:MacAntigravityPreviewText.safe(label,limit:48) ?? "Project",
-                                  id:id,title:item.title ?? "Gemini"))
-            }
-            self.rows=output
+            if result.state != .connected && app.isEmpty { self.cancel(); return }
+            self.rows = app + self.makeRows(result.state == .connected ? result.choices : [], app: false)
         }
     }
     static func page(_ rows:[Row],index:Int)->[Row] {
@@ -92,6 +122,19 @@ final class MacAntigravityBrowser {
         selection=id
         let token=generation
         let allowed={ [current] in current() && permitted() }
+        if appRows.contains(id), let desktop {
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let item = desktop.load(choice, current: allowed)
+                DispatchQueue.main.async {
+                    guard let self, self.generation == token, self.valid(), allowed() else { return }
+                    self.appSelection = item
+                    self.loaded = item?.preview
+                    completed(self.loaded)
+                }
+            }
+            return true
+        }
+        guard let executable else { return false }
         let check=MacAntigravityAcpConnection(mayRead:allowed,changed:{})
         peer=check
         check.browse(executable:executable,directory:choice.directory){[weak self] result in
@@ -107,12 +150,12 @@ final class MacAntigravityBrowser {
                 completed(self.loaded)
             }
             self.peer=loader
-            loader.openSelected(executable:self.executable,directory:choice.directory,choice:choice)
+            loader.openSelected(executable:executable,directory:choice.directory,choice:choice)
         }
         return true
     }
     func detail(project:String,id:String)->MacAntigravityApprovedPreview? {
-        guard valid(),selection==id,peer?.publicationState == .connected,
+        guard valid(),selection==id,appSelection != nil || peer?.publicationState == .connected,
               rows?.contains(where:{$0.id==id && $0.projectID==project})==true else{return nil}
         return loaded
     }

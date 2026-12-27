@@ -8,6 +8,7 @@ struct ToolState: Codable, Equatable {
     var completionSequence: Int64 = 0
     var completionAt: Int64 = 0
     var tokensToday: Int64 = 0
+    var running: Int? = nil
 }
 
 struct WeatherSnapshot: Codable, Equatable {
@@ -217,6 +218,15 @@ struct MacStatusSnapshot: Codable {
     var followApp: String? = nil
     var quotaTrend: MacQuotaTrend? = nil
     var tab5Configuration: [String:Bool]? = nil
+    var gemini: ToolState?
+    var quotaForecast: [String: MacQuotaEstimate]?
+
+    // Forecasts are added only to the paired TAB5 projection.
+    private enum CodingKeys: String, CodingKey {
+        case version, time, epochUtc, utcOffsetSeconds, capturedAt, codex, claude, musicPlaying
+        case weather, stocks, systemMetrics, quotas, music, displayPolicy, domesticActivity
+        case domesticQuotas, followApp, quotaTrend, tab5Configuration, gemini
+    }
 }
 
 final class SessionActivityReader {
@@ -264,6 +274,8 @@ final class SessionActivityReader {
         )
         snapshot.followApp=follow.update(snapshot,milliseconds:Int64(ProcessInfo.processInfo.systemUptime*1000))
         snapshot.quotaTrend = extras.quotaTrend
+        snapshot.quotaForecast = extras.quotaForecast
+        snapshot.gemini = activity.gemini
         snapshot.domesticQuotas = extras.domesticQuotas
         return snapshot
     }

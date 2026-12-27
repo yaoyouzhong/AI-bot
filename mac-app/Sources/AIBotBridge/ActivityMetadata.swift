@@ -11,6 +11,7 @@ private func codexCompletionVisible(_ completedAt: Int64, at now: Date) -> Bool 
 struct MacActivityTotals {
     var codex = ToolState(state: "offline", ageSeconds: nil)
     var claude = ToolState(state: "offline", ageSeconds: nil)
+    var gemini: ToolState?
     var claudeTerminalIdle = false
     var domestic: MacDomesticActivity? = nil
 }
@@ -40,10 +41,14 @@ final class MacActivitySampler {
     private var scanning = false
 
     init(queue: DispatchQueue = DispatchQueue(label: "AI-bot.activity-sampling", qos: .utility),
-         scan: ((Date) -> MacActivityTotals)? = nil) {
+         gemini: MacGeminiActivity? = nil, scan: ((Date) -> MacActivityTotals)? = nil) {
         self.queue = queue
         let metadata = MacActivityMetadata()
-        self.scan = scan ?? { metadata.capture(now: $0) }
+        self.scan = scan ?? { now in
+            var result = metadata.capture(now: now)
+            result.gemini = gemini?.capture(now: now)
+            return result
+        }
     }
 
     func capture(now: Date) -> MacActivityTotals {
@@ -62,7 +67,11 @@ final class MacActivitySampler {
                 }
             }
             // An unfinished scan is not evidence that an old task is still active.
+            if let gemini = value.gemini, Int64(now.timeIntervalSince1970) - gemini.completionAt >= 8 {
+                value.gemini?.completionActive = false
+            }
             if elapsed > 30 {
+                value.gemini = nil
                 value.codex.state = "unknown"; value.claude.state = "unknown"
                 value.domestic?.state = "unknown"
             }

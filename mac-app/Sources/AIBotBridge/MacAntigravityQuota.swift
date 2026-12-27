@@ -20,6 +20,8 @@ struct AntigravityQuotaSnapshot: Codable, Equatable {
     let updatedAt: Date?
     let stale: Bool
     let groups: [AntigravityQuotaGroup]
+    var usageIdentity: String? = nil
+    private enum CodingKeys: String, CodingKey { case source, status, updatedAt, stale, groups }
 }
 
 // Only the documented local CLI read-only command, with bounded execution and a
@@ -84,7 +86,8 @@ actor MacAntigravityQuota {
             guard let windows = rows[id] else { return nil }
             return .init(id:id,name:name,windows:windows.values.sorted {$0.durationSeconds < $1.durationSeconds})
         }
-        return .init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:normalized)
+        return .init(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:normalized,
+                     usageIdentity:MacQuotaReading.fingerprint(payload["account_id"] as? String))
     }
     static func supportedVersion(_ output: String) -> Bool {
         guard let version = readVersion(output) else { return false }; return !version.lexicographicallyPrecedes([1,5,22])

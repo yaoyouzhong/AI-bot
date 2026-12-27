@@ -6,6 +6,78 @@
     "en"
   ],
   "macEntries": {
+    "quota.level.heading": {
+      "zh-CN": "当前额度状态",
+      "en": "Current quota status"
+    },
+    "quota.level.normal": {
+      "zh-CN": "用量正常",
+      "en": "Normal"
+    },
+    "quota.level.watch": {
+      "zh-CN": "注意用量",
+      "en": "Watch usage"
+    },
+    "quota.level.tight": {
+      "zh-CN": "额度紧张",
+      "en": "Quota tight"
+    },
+    "quota.level.critical": {
+      "zh-CN": "即将耗尽",
+      "en": "Nearly depleted"
+    },
+    "quota.level.exhausted": {
+      "zh-CN": "已耗尽",
+      "en": "Depleted"
+    },
+    "quota.level.short": {
+      "zh-CN": "5 小时",
+      "en": "5h"
+    },
+    "quota.level.week": {
+      "zh-CN": "周额度",
+      "en": "Weekly"
+    },
+    "quota.level.switch": {
+      "zh-CN": "建议切换模型",
+      "en": "Consider switching models"
+    },
+    "quota.level.reserve": {
+      "zh-CN": "请为重要任务保留额度",
+      "en": "Save quota for important tasks"
+    },
+    "quota.level.spent": {
+      "zh-CN": "请切换模型或等待重置",
+      "en": "Switch models or wait for reset"
+    },
+    "appearance.guide.title": {
+      "zh-CN": "萌宠图鉴",
+      "en": "Pet guide"
+    },
+    "appearance.guide.note": {
+      "zh-CN": "仅在此窗口预览，不影响小屏",
+      "en": "Preview only. No device changes."
+    },
+    "appearance.guide.idle": {
+      "zh-CN": "待命",
+      "en": "Idle"
+    },
+    "appearance.guide.working": {
+      "zh-CN": "工作中",
+      "en": "Working"
+    },
+    "appearance.guide.done": {
+      "zh-CN": "已完成",
+      "en": "Done"
+    },
+    "appearance.guide.pause": {
+      "zh-CN": "暂停",
+      "en": "Pause"
+    },
+    "appearance.guide.resume": {
+      "zh-CN": "继续",
+      "en": "Resume"
+    },
     "updates.gallery": {
       "zh-CN": "屏保图库",
       "en": "Art galleries"

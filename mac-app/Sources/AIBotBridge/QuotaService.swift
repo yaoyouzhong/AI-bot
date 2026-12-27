@@ -18,12 +18,15 @@ actor MacQuotaService {
     }
 
     func refresh() async {
+        store.beginQuotaRefresh()
+        defer { store.endQuotaRefresh() }
         async let google: Void = antigravity.refresh()
         async let claude = fetchClaude()
         async let codex = fetchCodex()
         let values = await (claude, codex)
-        store.mergeQuotas(claude: collection?.selected("claude") == false ? nil:values.0,
-                          codex: collection?.selected("codex") == false ? nil:values.1)
+        store.mergeQuotas(claude: collection?.selected("claude") == false ? nil:values.0?.quota,
+                          codex: collection?.selected("codex") == false ? nil:values.1, claudeSession:values.0?.session,
+                          claudeAccount:values.0?.account)
         await google
     }
 
@@ -95,7 +98,7 @@ actor MacQuotaService {
             stale: false, primaryWindowSeconds: primaryWindow, weeklyWindowSeconds: weeklyWindow)
     }
 
-    private func fetchClaude() async -> ProviderQuotaSnapshot? {
+    private func fetchClaude() async -> (quota:ProviderQuotaSnapshot,session:Int,account:String?)? {
         guard collection?.mayCheckAuthorization("claude") != false else { return nil }
         let local = Self.readClaudeCredential()
         collection?.observeLocalAuthorization("claude",local != nil)
@@ -110,8 +113,10 @@ actor MacQuotaService {
             guard collection?.selected("claude") != false else { return nil }
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { collection?.observeReadAvailability("claude",available:false);return nil }
             let value=try Self.parseClaude(data,credentialPlan:credential.plan)
+            // Session changes break a trend. Only a stable account ID (or the
+            // plan fallback) can distinguish warning cycles across launches.
             collection?.observeReadAvailability("claude",available:true)
-            return value
+            return (value,credential.token.hashValue,credential.account)
         } catch {
             if collection?.selected("claude") != false { collection?.observeReadAvailability("claude",available:false) }
             return nil
@@ -179,7 +184,7 @@ actor MacQuotaService {
         return (response as? HTTPURLResponse)?.statusCode == 200 ? data : nil
     }
 
-    private static func readClaudeCredential() -> (token: String, plan: String?)? {
+    private static func readClaudeCredential() -> (token: String, plan: String?, account:String?)? {
         let path = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/.credentials.json")
         guard let data = try? Data(contentsOf: path),
@@ -187,7 +192,9 @@ actor MacQuotaService {
               let oauth = dictionary(root["claudeAiOauth"]),
               let token = text(oauth["accessToken"]),
               !token.isEmpty else { return nil }
-        return (token, text(oauth["subscriptionType"]) ?? text(oauth["subscription_type"]))
+        let account = text(oauth["accountUuid"]) ?? text(oauth["account_id"]) ?? text(oauth["accountId"])
+        return (token, text(oauth["subscriptionType"]) ?? text(oauth["subscription_type"]),
+                MacQuotaReading.fingerprint(account))
     }
 
     private static func readCodexCredential() -> CodexCredential? {

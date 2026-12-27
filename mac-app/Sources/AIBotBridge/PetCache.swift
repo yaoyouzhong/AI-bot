@@ -27,10 +27,13 @@ struct MacPetAnimation {
         for d in delays { result.append(UInt8(d&255)); result.append(UInt8(d>>8)) }
         frames.forEach { result.append($0) }; return result
     }
-    func image(milliseconds: Int) -> NSImage? {
+    func frameIndex(milliseconds: Int) -> Int {
         var phase = max(0,milliseconds) % delays.reduce(0,+), index=0
         while index+1<delays.count && phase>=delays[index] { phase-=delays[index]; index+=1 }
-        return Self.image(frames[index], width: width, height: height)
+        return index
+    }
+    func image(milliseconds: Int) -> NSImage? {
+        Self.image(frames[frameIndex(milliseconds: milliseconds)], width: width, height: height)
     }
     static func image(_ pixels: Data, width: Int, height: Int) -> NSImage? {
         guard pixels.count==width*height*2 else { return nil }

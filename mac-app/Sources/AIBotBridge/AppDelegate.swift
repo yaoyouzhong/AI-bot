@@ -21,7 +21,11 @@ final class MacWeatherSourceFields: NSObject {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
-    private let reader = SessionActivityReader()
+    private let reader = SessionActivityReader(metadata: MacActivitySampler(
+        gemini: MacGeminiActivity(desktop: .init(home: FileManager.default.homeDirectoryForCurrentUser)) {
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.antigravity")
+                .contains { !$0.isTerminated }
+        }))
     private let recentActivity = MacRecentActivity()
     private let devices = MacDeviceRegistry.shared
     private var stocksWindow: MacStocksWindow?
@@ -40,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         return await MacPermissionSetup.state(.systemEvents, enabled: self.permissionEnabled, startSystemEvents: startHelper)
     }
     private var preparingPermissions = true
-    private let dataStore = MacDataStore(quotaHistory: MacQuotaHistory())
+    private let dataStore = MacDataStore(quotaHistory: MacQuotaHistory(), habits: MacQuotaHabits.live())
     private lazy var dataService = MacDataService(store: dataStore, demanded: { MacDeviceRegistry.shared.demanded($0) })
     private lazy var quotaService = MacQuotaService(store:dataStore,collection:devices.quotaCollection)
     private lazy var domesticQuotaService = MacDomesticQuotaService(store:dataStore,collection:devices.quotaCollection)
@@ -116,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             let media = dataStore.snapshot(); return (media.music, media.musicTab5Cover ?? media.musicCover)
         }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared,
            antigravityOwner:{ MacDeviceRegistry.shared.antigravityOwner(deviceID:$0) },
-           antigravityCLI:MacAntigravityBrowser.installedCLI)
+           antigravityCLI:MacAntigravityBrowser.installedCLI, geminiDesktop: .init(home: FileManager.default.homeDirectoryForCurrentUser))
         self.tab5 = tab5
         residentChecks = try? MacTab5ResidentIPC(service: tab5) { [weak self] in
             guard let self, let device = self.devices.device("esp8266"), device.enabled else { throw MacTab5Error.unavailable }
@@ -502,7 +506,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             else if provider=="codex" || provider=="claude" { dataStore.markLocalQuotaPaused(provider) }
             else { dataStore.markDomesticQuotaPaused(provider) }
         }
-        let snapshot = reader.capture(extras: dataStore.snapshot())
+        let extras = dataStore.snapshot()
+        let snapshot = reader.capture(extras: extras)
         tab5?.assets.updatePets([MacPetCache.shared.selection("claude"), MacPetCache.shared.selection("codex")])
         let deviceSnapshot = reader.capture(extras: dataStore.deviceSnapshot())
         tab5?.publish(devices.filter(deviceSnapshot, kind: "tab5"))
@@ -525,7 +530,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         updateAutomaticScreenSaver(snapshot)
         let health = runtimeHealth.snapshot(metrics:snapshot.systemMetrics,now:Date(),logicalProcessors:ProcessInfo.processInfo.activeProcessorCount,codexEnabled:tab5?.codex.isEnabled ?? false,desktopObserved:tab5?.codex.canMutate ?? false,network:networkDiagnostics.snapshot())
         let keys = (health?["alerts"] as? [[String:Any]] ?? []).compactMap { $0["key"] as? String }
-        notifications.observe(snapshot,deviceOnline:tab5?.usbActive == true || tab5?.bootTransport != nil,healthKeys:keys)
+        notifications.observe(snapshot,deviceOnline:tab5?.usbActive == true || tab5?.bootTransport != nil,healthKeys:keys,quotaReadings:extras.quotaReadings)
     }
 
     @objc private func selectDisplayMode(_ sender: NSMenuItem) {
@@ -958,7 +963,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let attention=snapshot.codex.needsInput || snapshot.claude.needsInput || snapshot.domesticActivity?.needsInput == true
         if attention && !lastAttention || snapshot.codex.completionSequence>lastCompletion {wakeUntil=Date().addingTimeInterval(12)}
         lastAttention=attention;lastCompletion=max(lastCompletion,snapshot.codex.completionSequence)
-        let aiWorking = snapshot.codex.state == "working" || snapshot.claude.state == "working" || snapshot.domesticActivity?.state == "working" || Date()<wakeUntil
+        let aiWorking = snapshot.codex.state == "working" || snapshot.claude.state == "working" || snapshot.gemini?.state == "working" || snapshot.domesticActivity?.state == "working" || Date()<wakeUntil
         guard let mode = screenSaverState.desiredMode(
             idleSeconds: MacIdleTime.seconds(), timeoutMinutes: Self.screenSaverMinutes(),
             aiWorking: aiWorking, musicPlaying: snapshot.music?.playing == true,
