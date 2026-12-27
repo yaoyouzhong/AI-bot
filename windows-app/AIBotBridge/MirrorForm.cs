@@ -28,6 +28,7 @@ internal sealed class MirrorForm : Form
     private readonly DisplayPolicy _fallbackPolicy=DisplayModes.Load(BridgeSettings.Load());
     private string _pageSignature="";
     private long _lastBrightness;
+    private int _deviceRead;
     private readonly Func<string,bool>? _select;
     private long _autoFeedbackUntil;
     private string _autoFeedback="",_lastSelected="auto";
@@ -167,7 +168,30 @@ internal sealed class MirrorForm : Form
         Place(_trendButton,14,461,332,26);ClientSize=new(Px(360),Px(501));
         using var outline=PreviewButton.Round(new RectangleF(0,0,Width,Height),14*scale);var previous=Region;Region=new Region(outline);previous?.Dispose();
     }
-    private async Task RefreshDevice(){if(_readDevice is null)return;var requestedAt=_lastBrightness;try{var info=await _readDevice();if(IsDisposed||!Visible||requestedAt!=_lastBrightness)return;_brightness.Value=Math.Clamp(info.Brightness,0,100);_level.Text=info.Brightness+"%";UiText.SetText(_status,"mirror.usb");UiText.ToolTip(_tips,_status,"mirror.usb");}catch(Exception ex)when(ex is IOException or TimeoutException or InvalidOperationException){if(!IsDisposed&&requestedAt==_lastBrightness){UiText.SetText(_status,"mirror.offline_short");UiText.ToolTip(_tips,_status,"mirror.offline");}}}
+    private async Task RefreshDevice()
+    {
+        if(_readDevice is null)return;
+        var read=++_deviceRead;
+        var requestedAt=_lastBrightness;
+        // A read from a previous opening may finish after a successful reconnect.
+        bool Current()=>!IsDisposed&&!Disposing&&Visible&&read==_deviceRead&&requestedAt==_lastBrightness;
+        UsbDeviceInfo info;
+        try {info=await _readDevice();}
+        catch(Exception ex) when(ex is IOException or TimeoutException or InvalidOperationException
+            or System.Net.Sockets.SocketException or HttpRequestException or OperationCanceledException
+            or System.Text.Json.JsonException)
+        {
+            if(!Current())return;
+            UiText.SetText(_status,"mirror.offline_short");
+            UiText.ToolTip(_tips,_status,"mirror.offline");
+            return;
+        }
+        if(!Current())return;
+        _brightness.Value=Math.Clamp(info.Brightness,0,100);
+        _level.Text=info.Brightness+"%";
+        UiText.SetText(_status,"mirror.usb");
+        UiText.ToolTip(_tips,_status,"mirror.usb");
+    }
     private void SendBrightness(bool final){_level.Text=_brightness.Value+"%";if(!final&&Environment.TickCount64-_lastBrightness<250)return;_lastBrightness=Environment.TickCount64;bool sent=_sendBrightness?.Invoke(_brightness.Value)==true;UiText.SetText(_status,sent?"mirror.sent":"mirror.not_sent_short");UiText.ToolTip(_tips,_status,sent?"mirror.sent":"mirror.not_sent");}
     internal void ShowAtTray(){SyncModes();LayoutShortcuts();var area=Screen.FromPoint(Cursor.Position).WorkingArea;Location=new Point(Math.Clamp(Cursor.Position.X-Width/2,area.Left+8,Math.Max(area.Left+8,area.Right-Width-8)),Math.Max(area.Top,area.Bottom-Height-8));Show();Activate();}
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData){if(keyData==Keys.Escape){Hide();return true;}return base.ProcessCmdKey(ref msg,keyData);}

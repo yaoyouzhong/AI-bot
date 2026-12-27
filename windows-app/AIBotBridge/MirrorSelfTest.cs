@@ -2,6 +2,37 @@ namespace AIBotBridge;
 
 internal static class MirrorSelfTest
 {
+    private static void CheckMirrorReadRecovery(StatusSnapshot status)
+    {
+        var pending=new TaskCompletionSource<UsbDeviceInfo>();
+        var errors=new Exception[] {
+            new System.Net.Sockets.SocketException(995),new HttpRequestException("LAN reset"),
+            new TaskCanceledException(),new System.Text.Json.JsonException(),new IOException("USB disconnected")
+        };
+        int reads=0,writes=0;
+        Task<UsbDeviceInfo> Read() {
+            int index=reads++;
+            if(index<errors.Length)return Task.FromException<UsbDeviceInfo>(errors[index]);
+            if(index==errors.Length)return pending.Task;
+            return Task.FromResult(new UsbDeviceInfo("AI-bot",1,"","auto",73,true,true,1,1,0));
+        }
+        using var popup=new MirrorForm(()=>status,()=>"auto",brightness:_=>{writes++;return true;},readDevice:Read,watch:false)
+            {Location=new(-30000,-30000),PassiveTestWindow=true};
+        var slider=popup.Controls.OfType<PreviewBrightness>().Single();
+        bool HasStatus(string key)=>popup.Controls.OfType<Label>().Any(l=>l.Text==UiText.Get(key));
+        foreach(var error in errors) {
+            popup.Show();Application.DoEvents();
+            if(!HasStatus("mirror.offline_short"))throw new InvalidOperationException("Missing offline status for "+error.GetType().Name);
+            popup.Hide();
+        }
+        popup.Show();popup.Hide();popup.Show();Application.DoEvents();
+        pending.SetException(new System.Net.Sockets.SocketException(995));
+        Application.DoEvents();
+        if(reads!=errors.Length+2||writes!=0||slider.Value!=73||!HasStatus("mirror.usb"))
+            throw new InvalidOperationException("Late mirror read overwrote current connection or wrote brightness.");
+        Console.WriteLine("MIRROR_READ_RECOVERY_OK abort=995 http cancel json usb late-response reopen no-write");
+    }
+
     internal static string Run(string outputPath)
     {
         var now = DateTimeOffset.Now;
@@ -117,6 +148,7 @@ internal static class MirrorSelfTest
             if(on.GetPixel(5,120).ToArgb()!=Color.FromArgb(255,59,48).ToArgb() || off.GetPixel(5,120).ToArgb()==Color.FromArgb(255,59,48).ToArgb())
                 throw new InvalidOperationException("Input alert must alternate red and restored quota border every 400 ms.");
         }
+        CheckMirrorReadRecovery(status);
         var selected = "weather";
         long baseEpoch=status.EpochUtc;
         var brightnessSent=new List<int>();
