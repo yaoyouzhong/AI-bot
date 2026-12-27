@@ -103,6 +103,47 @@ internal sealed class GeminiDesktop(string home)
            end!=text.LastIndexOf(close,StringComparison.Ordinal))return null;
         return text[(start+open.Length)..end].Trim();
     }
+    // The App can append USER_INPUT even if its CLI acknowledgement is lost.
+    // Only the first NEW explicit step of this exact transcript can confirm it.
+    internal long LastStep(Guid id)
+    {
+        try {
+            return Log(id.ToString("D")) is {} file ? Read(file,AntigravityAcp.MaxReplayBytes)
+                .Select(Step).DefaultIfEmpty(-1).Max():-1;
+        }catch(Exception e) when(Unreadable(e)){return -1;}
+    }
+    private static long Step(JsonElement row)=>row.TryGetProperty("step_index",out var value)&&
+        value.ValueKind==JsonValueKind.Number&&value.TryGetInt64(out long step)?step:-1;
+    internal bool ConfirmUserStep(Guid id,long previous,string text)
+    {
+        if(previous<0)return false;
+        try {
+            if(Log(id.ToString("D")) is not {} file)return false;
+            foreach(var row in Read(file,AntigravityAcp.MaxReplayBytes)){
+                if(Step(row)<=previous||!User(row))continue;
+                return Get(row,"status")=="DONE"&&
+                    (!row.TryGetProperty("truncated_fields",out var fields)||
+                        fields.ValueKind==JsonValueKind.Array&&!fields.EnumerateArray().Any(x=>x.ToString()=="content"))&&
+                    Question(Get(row,"content"))?.ReplaceLineEndings()==text.Trim().ReplaceLineEndings();
+            }
+        }catch(Exception e) when(Unreadable(e)){return false;}
+        return false;
+    }
+    internal static async Task<string> ReplyAsync(Guid id,string? message,Func<bool>? current)
+    {
+        if(message is null)return await GeminiChannel.Exchange();
+        var app=Local;
+        long previous=app.LastStep(id);
+        if(previous<0)return "failed";
+        string state=await GeminiChannel.Exchange(id,message,current);
+        if(state!="unknown")return state;
+        for(int i=0;i<13;i++){
+            if(i>0)await Task.Delay(400);
+            if(app.ConfirmUserStep(id,previous,message))return "sent";
+        }
+        return "unknown";
+    }
+
     internal AntigravitySessionReplay? Load(AntigravitySessionChoice choice,Func<bool> current)
     {
         if(!IsApp(choice)||!current())return null;

@@ -47,6 +47,17 @@ internal static class GeminiDesktopSelfTest
         Check(GeminiIndex.Workspace("file:///c%3A/Work/My%20Demo")=="C:/Work/My Demo"&&
             GeminiIndex.Workspace("file://remote/share/private")==""&&GeminiIndex.Workspace("https://example.com")=="","local workspace only");
         var id=item.Id[4..];
+        var isolated=FileFor();
+        var target=Guid.Parse(Directory.GetParent(isolated)!.Parent!.Parent!.Name);
+        File.WriteAllText(isolated,prompt+answer);
+        long marker=app.LastStep(target);
+        Check(marker==2&&!app.ConfirmUserStep(target,marker,"问题"),"old text cannot confirm");
+        File.AppendAllText(isolated,Row(3,"USER_INPUT","<USER_REQUEST>问题</USER_REQUEST>").TrimEnd());
+        Check(!app.ConfirmUserStep(target,marker,"问题"),"partial input cannot confirm");
+        File.AppendAllText(isolated,"\n"+Row(4,"USER_INPUT","<USER_REQUEST>other</USER_REQUEST>"));
+        Check(app.ConfirmUserStep(target,marker,"问题")&&!app.ConfirmUserStep(target,marker,"other")&&
+            !app.ConfirmUserStep(Guid.NewGuid(),marker,"问题"),"same target, first new user step only");
+        File.Delete(isolated);
         var indexed=new GeminiDesktop(home);
         var meta=new Dictionary<string,GeminiIndex.Entry>{{id,new("Demo","","CASCADE_RUN_STATUS_RUNNING",false,false)}};
         File.AppendAllText(one,Row(5,"PLANNER_RESPONSE","Ready"));

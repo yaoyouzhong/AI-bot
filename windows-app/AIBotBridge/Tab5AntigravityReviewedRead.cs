@@ -216,7 +216,7 @@ internal sealed partial class Tab5Service
     }
 
     internal Func<AntigravitySessionChoice,bool> GeminiCanReply {get;set;}=choice=>GeminiDesktop.Local.CanReply(choice);
-    internal Func<Guid,string?,Func<bool>?,Task<string>> GeminiExchange {get;set;}=GeminiChannel.Exchange;
+    internal Func<Guid,string?,Func<bool>?,Task<string>> GeminiExchange {get;set;}=GeminiDesktop.ReplyAsync;
 
     private bool CurrentReplyLocked(ReadRequest request,Tab5Pairing pair,string share,string id,string snapshot,long issued)=>
         ReferenceEquals(request,_reviewedGrantRequest)&&RequestCurrentLocked(request,true)&&

@@ -27,6 +27,8 @@ while(true)
         byte result=GeminiChannel.Valid(text)?await Submit(id.ToString("D"),text):(byte)0;
         deadline.CancelAfter(1000);
         await pipe.WriteAsync(new byte[]{result},deadline.Token);
+        // Let the client consume the result and close before disconnecting the server.
+        await pipe.ReadAsync(header.AsMemory(0,1),deadline.Token);
     } catch(Exception e) when(e is IOException or OperationCanceledException or ArgumentException or InvalidOperationException) {
         // Probe, cancellation or malformed payload. Never echo any request data.
     }
