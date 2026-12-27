@@ -434,16 +434,19 @@ internal sealed class MirrorForm : Form
         using var source=new Bitmap(stream);
         return new Bitmap(source);
     });
+    internal static void DrawOrbit(Graphics g,int x,int y,long ms,bool working,bool complete)
+    {
+        int frame=working?2+(int)(ms/240%2):complete?4+(int)(ms/360%2):ms%3400<150?1:0;
+        int bob=frame>=2?0:3-Math.Abs(3-(int)(ms/240%6));
+        g.DrawImage(Orbit.Value,new Rectangle(x,y+bob,112,112),new Rectangle(frame*112,0,112,112),GraphicsUnit.Pixel);
+    }
     internal static void DrawPet(Graphics g, StatusSnapshot s)
     {
         var working = s.Gemini?.State=="working" || s.Codex.State == "working" || s.Claude.State == "working";
         if(s.Gemini is {} gem && (gem.State is "working" or "idle"||gem.CompletionActive)
            && s.Codex.State!="working" && s.Claude.State!="working"){
-            long ms=s.CapturedAt.ToUnixTimeMilliseconds();
-            int frame=working?2+(int)(ms/240%2):gem.CompletionActive?4+(int)(ms/360%2):ms%3400<150?1:0;
-            int bob=frame>=2?0:3-Math.Abs(3-(int)(ms/240%6));
             Center(g,"ORBIT",12,14,Color.Cyan,true);Center(g,"GEMINI",32,9,Color.LightGray);
-            g.DrawImage(Orbit.Value,new Rectangle(64,49+bob,112,112),new Rectangle(frame*112,0,112,112),GraphicsUnit.Pixel);
+            DrawOrbit(g,64,49,s.CapturedAt.ToUnixTimeMilliseconds(),working,gem.CompletionActive);
             Center(g,working?"WORKING":gem.CompletionActive?"DONE":"IDLE",180,16,working?Color.LimeGreen:Color.Cyan,true);
             DrawResetCredits(g,s,200);return;
         }

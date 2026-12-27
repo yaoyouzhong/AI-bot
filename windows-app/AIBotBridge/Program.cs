@@ -45,6 +45,10 @@ internal static class Program
         if(args is ["--self-test-antigravity-acp"]){AppPaths.BeginPublicSelfTest();AntigravityAcpSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args is ["--self-test-antigravity-acp-ui",var acpUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityAcpUiSelfTest.Preview(acpUiOutput);return;}
         if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}
+        if(args is ["--self-test-pet-guide",var guideOutput]){
+            AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();
+            PetGuideSelfTest.Run(Path.GetFullPath(guideOutput));return;
+        }
         if(args.Length>=1&&args[0] is "--isolated-desktop-ui" or "--isolated-desktop-ui-probe") {
             try {
                 bool probe=args[0]=="--isolated-desktop-ui-probe";

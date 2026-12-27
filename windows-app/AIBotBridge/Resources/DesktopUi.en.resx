@@ -1178,6 +1178,27 @@ Claude: {1}</value>
   <data xml:space="preserve" name="app.weather_saved">
     <value>Weather will refresh now. The last successful data is retained if the network fails.</value>
   </data>
+  <data xml:space="preserve" name="appearance.guide">
+    <value>Pet guide</value>
+  </data>
+  <data xml:space="preserve" name="appearance.guide_hint">
+    <value>Preview only. No device changes.</value>
+  </data>
+  <data xml:space="preserve" name="appearance.idle">
+    <value>Idle</value>
+  </data>
+  <data xml:space="preserve" name="appearance.working">
+    <value>Working</value>
+  </data>
+  <data xml:space="preserve" name="appearance.done">
+    <value>Done</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pause">
+    <value>Pause</value>
+  </data>
+  <data xml:space="preserve" name="appearance.resume">
+    <value>Resume</value>
+  </data>
   <data xml:space="preserve" name="appearance.autosave">
     <value>Saved automatically</value>
   </data>

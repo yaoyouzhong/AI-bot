@@ -1178,6 +1178,27 @@ Claude：{1}</value>
   <data xml:space="preserve" name="app.weather_saved">
     <value>天气将立即刷新；网络失败时保留最近一次成功数据。</value>
   </data>
+  <data xml:space="preserve" name="appearance.guide">
+    <value>萌宠图鉴</value>
+  </data>
+  <data xml:space="preserve" name="appearance.guide_hint">
+    <value>仅在此窗口预览，不影响小屏</value>
+  </data>
+  <data xml:space="preserve" name="appearance.idle">
+    <value>待命</value>
+  </data>
+  <data xml:space="preserve" name="appearance.working">
+    <value>工作中</value>
+  </data>
+  <data xml:space="preserve" name="appearance.done">
+    <value>已完成</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pause">
+    <value>暂停</value>
+  </data>
+  <data xml:space="preserve" name="appearance.resume">
+    <value>继续</value>
+  </data>
   <data xml:space="preserve" name="appearance.autosave">
     <value>自动保存</value>
   </data>
