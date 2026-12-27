@@ -50,6 +50,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private string _healthSession="";
     private long _healthSequence;
     private readonly BridgeNotifications _notifications=new();
+    private readonly QuotaEscalations _quotaEscalations=new();
     private bool _notificationAttention;
     private long _attentionSequence;
     private readonly Dictionary<string,List<Form>> _deviceWindows=new();
@@ -203,7 +204,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _weatherLocationNoticeShown=true;
                 Notify("attention","weather-location",UiText.Get("desktop.weather_location_not_updated"),UiText.Get("notification.location_permission_hint"),ToolTipIcon.Warning);
             }
+            if(_quotaEscalations.Capture(status,UiText.Language=="en") is {} escalation)
+                Notify("quota",escalation.Key,escalation.Title,escalation.Message,ToolTipIcon.Warning,quotaEscalation:true);
             if(status.Forecasts!=null)foreach(var (provider,estimate) in status.Forecasts){
+                if(provider is "codex" or "claude" or "gemini")continue;
                 if(!estimate.Risk||estimate.EmptyAt is not long end)continue;
                 bool en=UiText.Language=="en";
                 string period=estimate.Window=="week"?(en?"weekly":"周额度"):(en?"current window":"当前周期额度");
@@ -538,8 +542,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         finally{_startupBusy=false;}
     }
 
-    private void Notify(string kind,string key,string title,string message,ToolTipIcon icon) {
-        var decision=_notifications.Evaluate(kind,key,title,DateTimeOffset.Now,completionOnDevice:kind=="completion"&&!key.StartsWith("gemini-",StringComparison.Ordinal)&&_tab5?.CompletionNoticeAvailable==true);
+    private void Notify(string kind,string key,string title,string message,ToolTipIcon icon,bool quotaEscalation=false) {
+        var decision=_notifications.Evaluate(kind,key,title,DateTimeOffset.Now,completionOnDevice:kind=="completion"&&!key.StartsWith("gemini-",StringComparison.Ordinal)&&_tab5?.CompletionNoticeAvailable==true,quotaEscalation:quotaEscalation);
         if(decision.Show){_updateBalloon=false;_weatherBalloon=kind=="attention"&&key=="weather-location";_healthBalloon=kind=="health";_icon.ShowBalloonTip(10000,title,message,icon);}
         if(decision.Sound)_=Task.Run(kind=="health"?CompletionChime.PlayHealth:CompletionChime.Play);
     }

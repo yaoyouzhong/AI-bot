@@ -2,8 +2,10 @@ namespace AIBotBridge;
 
 // Rates are percentage points of the provider's allowance per hour.
 internal sealed record QuotaEstimate(string Window,long Reset,long? EmptyAt,double? Daily,bool Risk,
-    string? Level=null,long? EarliestAt=null,long? LatestAt=null)
+    string? Level=null,long? EarliestAt=null,long? LatestAt=null,bool? Exhausted=null)
 {
+    internal int Severity => Level switch { "critical"=>4,"tight"=>3,"watch"=>2,"normal"=>1,_=>Risk?3:0 };
+
     internal string TimeLeft(long now,bool en)
     {
         if (EmptyAt is not long end || end<=now) return en?"Check remaining quota":"请核对余量";
@@ -105,6 +107,25 @@ internal sealed class QuotaForecast(string? profilePath = null)
         return(time+remaining/rate,spread);
     }
 
+    // The measured balance sets the baseline. A sustained burn can raise it
+    // by one step, never straight from a healthy balance to an urgent alert.
+    private static QuotaEstimate Grade(Series series,string window,double left,long now,
+        long? empty=null,long? lo=null,long? hi=null)
+    {
+        long reset=series.Reset;
+        bool soon=reset-now<=300;
+        bool early=(hi??empty) is long upper && upper+300<reset;
+        series.RiskSamples=early?Math.Min(2,series.RiskSamples+1):0;
+        bool sustained=series.RiskSamples>=2;
+        string level=left==0?"critical":
+            soon?(left<=30?"watch":"normal"):
+            left<=5 || (left<=15 && sustained && empty-now<=3600)?"critical":
+            left<=15 || (left<=30 && sustained)?"tight":
+            left<=30 || (lo??empty)<reset?"watch":"normal";
+        double? daily=window=="week"?Math.Floor(left/Math.Max(1,(reset-now)/86400d)*10)/10:null;
+        return new(window,reset,empty,daily,level is "tight" or "critical",level,lo,hi,left==0?true:null);
+    }
+
     private QuotaEstimate? Observe(string id,string window,string? plan,DateTimeOffset now,DateTimeOffset at,
         double? used,DateTimeOffset? reset,bool stale,string? identity)
     {
@@ -121,7 +142,12 @@ internal sealed class QuotaForecast(string? profilePath = null)
             if(id=="codex")SeedCodex(s,key,identity,at,reset.Value,used.Value,seed);
         }else if(s.Points.Count>0){
             var prior=s.Points[^1];
-            if(prior.At==at)return s.Estimate;
+            if(prior.At==at){
+                // A cached sample can enter the reset grace period while the tray is running.
+                if(adaptive&&s.Reset-now.ToUnixTimeSeconds()<=300&&used.Value<100&&s.Estimate?.Risk==true)
+                    s.Estimate=s.Estimate with {Level="watch",Risk=false};
+                return s.Estimate;
+            }
             if(adaptive&&prior.Used<100)habits.Learn(key,prior.At,at,used.Value-prior.Used);
         }
         var points=s.Points;
@@ -132,25 +158,22 @@ internal sealed class QuotaForecast(string? profilePath = null)
         var span=at-points[0].At;
         double left=100-used.Value,delta=used.Value-points[0].Used;
         if(points.Count<4||span.TotalMinutes<(window=="week"?30:15)||delta<0.25){
+            if(adaptive)return s.Estimate=Grade(s,window,left,now.ToUnixTimeSeconds());
             s.RiskSamples=0;return s.Estimate=new(window,s.Reset,null,null,false);
         }
         var (hours,spread)=adaptive?Estimate(key,points,left,reset.Value):(span.TotalHours*left/delta,0d);
         long seconds=(long)Math.Ceiling(Math.Min(365*86400,Math.Round(hours*3600,6)));
         long empty=at.ToUnixTimeSeconds()+seconds;
-        var remaining=(reset.Value-now).TotalDays;
-        double? budget=window=="week"?Math.Floor(left/Math.Max(1,remaining)*10)/10:null;
         long? lo=null,hi=null;
         if(adaptive&&spread>=0.30&&seconds>=120&&hours<=192){
             long margin=(long)Math.Ceiling(seconds*Math.Clamp(spread*0.28,0.12,0.65));
             lo=empty-margin;hi=Math.Min(empty+margin,at.ToUnixTimeSeconds()+192*3600);
         }
-        // A reset inside the plausible interval is a watch, not a notification.
-        bool early=(hi??empty)+300<s.Reset;
-        s.RiskSamples=early?Math.Min(2,s.RiskSamples+1):0;
-        bool risk=s.RiskSamples>=2;
-        string? level=!adaptive?null:risk?(seconds<=3600?"critical":"tight"):
-            (lo??empty)<s.Reset?"watch":"normal";
-        return s.Estimate=new(window,s.Reset,empty,budget,risk,level,lo,hi);
+        if(adaptive)return s.Estimate=Grade(s,window,left,now.ToUnixTimeSeconds(),empty,lo,hi);
+        var remaining=(reset.Value-now).TotalDays;
+        double? budget=window=="week"?Math.Floor(left/Math.Max(1,remaining)*10)/10:null;
+        s.RiskSamples=empty+300<s.Reset?Math.Min(2,s.RiskSamples+1):0;
+        return s.Estimate=new(window,s.Reset,empty,budget,s.RiskSamples>=2);
     }
 
     internal Dictionary<string,QuotaEstimate> Capture(StatusSnapshot snapshot)
@@ -162,8 +185,8 @@ internal sealed class QuotaForecast(string? profilePath = null)
                 double? primary,DateTimeOffset? primaryEnd,string? identity=null){
                 var week=Observe(id,"week",plan,now,at,weekly,weekEnd,stale,identity);
                 var first=Observe(id,"short",plan,now,at,primary,primaryEnd,stale,identity);
-                var best=new[]{week,first}.OfType<QuotaEstimate>().OrderByDescending(v=>v.Risk)
-                    .ThenByDescending(v=>v.Level=="watch")
+                var best=new[]{week,first}.OfType<QuotaEstimate>().OrderByDescending(v=>v.Severity)
+                    .ThenByDescending(v=>v.Exhausted==true)
                     .ThenByDescending(v=>v.EmptyAt!=null).ThenBy(v=>v.Risk?v.EmptyAt:0).FirstOrDefault();
                 if(best!=null)output[id]=best;
             }

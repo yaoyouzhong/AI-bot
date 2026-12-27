@@ -2091,3 +2091,21 @@ Windows 0.6.57 对 TAB5 的 `data.quotaForecast` 按提供方传递每家一个�
 - Windows 仅在本机按提供方、窗口和可用账号标识分隔近 30 天的两小时汇总，分工作日和周末，使用历史数据前至少覆盖两天、两小时。不在协议中发送账号、指纹或习惯数据。上游未提供标识时仅能根据来源、套餐、重置和读数变化判断，不能保证识别同套餐的无痕换号。
 
 The optional range and severity extend the existing TAB5 forecast without a protocol version change. Unix timestamps are seconds. Older readers can use the point estimate and risk flag. Neither local usage history nor account identifiers are added to the device frame.
+
+## TAB5 337-R10 额度等级 / Quota severity
+
+0.6.57 的四级预警修订沿用 `data.quotaForecast`。Codex、Claude、Gemini Models 的新规则替代 R9 的分级与主次顺序，估算方法、时间单位及有效性校验不变。国内提供方与 ESP8266 不变。
+
+| 等级 | level | 本周期可用量 | 桌面行为 |
+|---|---|---|---|
+| 1 用量正常 | normal | 大于 30% | 页面显示 |
+| 2 注意用量 | watch | 大于 15% 且不超过 30% | 页面显示 |
+| 3 额度紧张 | tight | 大于 5% 且不超过 15% | 建议切换模型 |
+| 4 即将耗尽 | critical | 不超过 5% | 建议为重要任务保留额度 |
+
+1. 有有效百分比和未来重置时间就能分级。`emptyAt` 和区间独立可选，缺少样本时仍显示等级。实际为零时附加可选 `exhausted=true`，仍为 4 级，提示已耗尽并等待重置。没有 `level` 的旧桥接仍走原有回退逻辑。
+2. 若估计区间下界或单值早于重置，1 级最多升为 2 级。连续两个不同时间戳的耗尽上界（无区间则为单值）均比重置早超过 5 分钟，2 级可升为 3 级，3 级仅在估计一小时内耗尽时升为 4 级。每次最多在余量基础上升一档。当距重置不超过 5 分钟且还有余量时，最多显示 2 级。已耗尽仍显示 4 级。风险字段 `risk` 为真当且仅当最终等级为 3 或 4。
+3. 短周期和周周期分别分级，每家显示较高者。同级优先已耗尽，其次有时间估计，再按既有次序选择。每家显示的窗口独立计入提醒。过期、禁用、无效读数均不产生提醒。
+4. Windows 只在本机保存提供方、窗口与账号（缺失时按套餐或来源）组合的哈希、重置时刻和已经处理的最高等级。同一周期重置时刻允许 60 秒抖动。3 级与 4 级各提醒一次，跳级只报最高级，不因回落、切换语言或重启重报。多家同轮升级合并为一条并逐行列出，后续升级不受旧的五分钟普通通知节流影响。禁用或勿扰期间的升级静默处理，退出勿扰不补弹。系统气泡实际出现与否仍受操作系统设置影响。
+
+Severity is independent of an ETA. Use the measured remaining percentage first and let sustained consumption raise the baseline by at most one level. A missing ETA must not hide the grade. The optional `exhausted` flag distinguishes an observed zero from a prediction. Keep the highest handled severity per provider, account, window and reset on the host. No alert history is included in device payloads.

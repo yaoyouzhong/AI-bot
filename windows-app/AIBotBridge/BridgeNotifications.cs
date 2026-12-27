@@ -43,7 +43,7 @@ internal sealed class BridgeNotifications
         _pendingBalloon=null;
     }
     internal void IgnoreUntrackedBalloon()=>_pendingBalloon=null;
-    internal NotificationDecision Evaluate(string kind,string key,string title,DateTimeOffset at,bool completionOnDevice=false) {
+    internal NotificationDecision Evaluate(string kind,string key,string title,DateTimeOffset at,bool completionOnDevice=false,bool quotaEscalation=false) {
         if(kind is not ("completion" or "attention" or "quota" or "health"))throw new ArgumentException("Unknown notification kind");
         var options=Options;
         foreach(var old in _seen.Where(p=>at-p.Value>TimeSpan.FromHours(24)).Select(p=>p.Key).ToArray())_seen.Remove(old);
@@ -51,7 +51,8 @@ internal sealed class BridgeNotifications
         if(_seen.Count>=512)_seen.Remove(_seen.MinBy(p=>p.Value).Key);_seen[identity]=at;
         bool enabled=kind switch{"completion"=>options.Completion,"attention"=>options.Attention,"health"=>options.Health,_=>options.Quota};
         var outcome=kind=="completion"&&completionOnDevice?NotificationOutcome.OnDevice:!enabled?NotificationOutcome.Disabled:options.IsQuiet(at.LocalDateTime)?NotificationOutcome.Quiet:
-            _lastShown.TryGetValue(kind,out var previous)&&at-previous<TimeSpan.FromSeconds(kind=="quota"?300:10)?NotificationOutcome.Coalesced:NotificationOutcome.Requested;
+            // A confirmed L4 following L3 is a distinct alert, even within five minutes.
+            !(kind=="quota"&&quotaEscalation)&&_lastShown.TryGetValue(kind,out var previous)&&at-previous<TimeSpan.FromSeconds(kind=="quota"?300:10)?NotificationOutcome.Coalesced:NotificationOutcome.Requested;
         bool deliver=outcome==NotificationOutcome.Requested,show=deliver&&kind!="completion";if(deliver)_lastShown[kind]=at;
         if(deliver&&kind=="completion")outcome=options.Sound?NotificationOutcome.BackupSound:NotificationOutcome.SoundOff;
         var entry=new NotificationEntry(at,kind,title,outcome);_history.Add(entry);if(show)_pendingBalloon=entry;
