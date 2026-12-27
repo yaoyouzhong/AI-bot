@@ -33,3 +33,9 @@ R8 为同轮双语完成播报的独立候选。已从 R7 源包与 R8 的九个
 R9 基于 R8，应用 `337-R8-to-R9.patch`，只修改修订标记、额度卡渲染和两份离屏测试源文件。升级时使用 0.2.337-ui 与内嵌 R9。退格实现所在的 `firmware/main/ui.c` 与 R8 相同，SHA-256 为 `9f3a3103b55566dda9b56d83235e4cc8f9f443ad71ed01b7667fab34265d3d1b`。
 
 在独立的无 Git 元数据的源码副本中分别执行 `git -c core.autocrlf=false apply --no-index --whitespace=nowarn <补丁绝对路径>`。每次应用后分别校验 `R8-SOURCE-SHA256.txt` 和 `R9-SOURCE-SHA256.txt`，两次均已从干净的 R7 回放并核对 1094 个文件。R9 清单 SHA-256 为 `0cb89eee77f1299c61b6db5ff939a072bb7aa64857a3ba41edc53e9a27c47714`。
+
+## TAB5 337-R10
+
+在干净的 R9 源码副本中执行 `git -c core.autocrlf=false apply --no-index --whitespace=nowarn <337-R9-to-R10.patch 的绝对路径>`。补丁仅涉及 `firmware/main/build_revision.h`、`firmware/main/ui_dashboard.h` 和 `tests/ui-preview/google_quota_test.h`。R10 的预警以额度等级为主，预计时间为辅，实测零额显示已耗尽。保留 R8 播报和 R9 退格手势。
+
+已从 R9 回放并按 `R10-SOURCE-SHA256.txt` 核对 1094 个文件。清单 SHA-256 为 `e15b6c6574efad0b2f2c10461e46184efce26e68fc9bd33d58c68835797c8593`，补丁 SHA-256 为 `2d9f012bd63d5474f5ec52711e8065f58e547a21fd282f9363f5b2772543d720`。镜像版本为 0.2.337-ui，内嵌修订 R10。详见[四级额度预警交接](../QUOTA-LEVELS-HANDOFF-20261227.md)。
