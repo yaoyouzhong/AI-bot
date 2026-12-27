@@ -82,6 +82,26 @@ final class MacQuotaHistory {
         } catch { warning = true }
     }
 
+    // Keep adjacent samples adjacent. Filtering out another account first
+    // could invent consumption across a switch or across two reset windows.
+    func seedHabits(_ habits: MacQuotaHabits, at: Date, account: String, plan: String?) {
+        guard let tip = rows.last, tip.at == at, tip.account == account, tip.plan == plan else { return }
+        let week = MacQuotaHabits.scope(provider:"codex",window:"week",identity:account,plan:plan)
+        let short = MacQuotaHabits.scope(provider:"codex",window:"short",identity:account,plan:plan)
+        func add(_ key: String, _ a: Observation, _ b: Observation, _ old: Double?, _ new: Double?,
+                 _ reset: Date?, _ nextReset: Date?) {
+            guard let old, let new, let reset, let nextReset, reset > a.at, nextReset > b.at,
+                  abs(nextReset.timeIntervalSince(reset)) <= 60 else { return }
+            habits.record(key,from:a.at,used:old,to:b.at,next:new)
+        }
+        let recent = rows.suffix(from:rows.firstIndex { at.timeIntervalSince($0.at) <= 31 * 86400 } ?? rows.endIndex)
+        for (a,b) in zip(recent,recent.dropFirst()) where
+            a.account == account && b.account == account && a.plan == plan && b.plan == plan {
+            add(week,a,b,a.weekly,b.weekly,a.reset,b.reset)
+            if plan?.uppercased() == "PLUS" { add(short,a,b,a.primary,b.primary,a.primaryReset,b.primaryReset) }
+        }
+    }
+
     // The fresh sample must be the tip. Never search past a different
     // account, an invalid reading, a reset or a gap for a convenient baseline.
     func forecastBaseline(at: Date, account: String) -> [Observation] {

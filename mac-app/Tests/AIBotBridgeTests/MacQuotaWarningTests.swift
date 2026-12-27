@@ -68,9 +68,17 @@ final class MacQuotaWarningTests: XCTestCase {
         XCTAssertNil(capture(q)["gemini"])
     }
 
+    func testNearResetOverridesEarlyEstimateAndWeeklyBudgetNeedsNoETA() throws {
+        XCTAssertEqual(MacQuotaLevel.assess(left:35,now:1000,reset:1300,emptyAt:1050,earliest:1010,latest:1100,consecutive:2),.normal)
+        for value in capture(providers(29.95,end:2*86400)).values {
+            XCTAssertEqual(value.daily,14.9)
+            XCTAssertNil(value.emptyAt)
+        }
+    }
+
     func testSingleStepAndConservativeRange() {
         func level(_ left: Double,_ first: Int64,_ last: Int64,_ count: Int = 2) -> MacQuotaLevel {
-            .assess(left:left,now:1000,reset:8200,earliest:first,latest:last,consecutive:count)
+            .assess(left:left,now:1000,reset:8200,emptyAt:last,earliest:first,latest:last,consecutive:count)
         }
         XCTAssertEqual(level(80,8200,8200),.normal)
         XCTAssertEqual(level(80,8199,9000,1),.watch)
@@ -82,6 +90,10 @@ final class MacQuotaWarningTests: XCTestCase {
         XCTAssertEqual(level(10,1200,4601),.tight)
         XCTAssertEqual(level(10,1200,4600),.critical)
         XCTAssertEqual(level(10,1200,4600,1),.tight)
+        XCTAssertEqual(MacQuotaLevel.assess(left:10,now:1000,reset:11800,emptyAt:4300,
+                                            earliest:3100,latest:5500,consecutive:2),.critical)
+        XCTAssertEqual(MacQuotaLevel.assess(left:10,now:1000,reset:11800,emptyAt:4300,
+                                            earliest:3100,latest:11500,consecutive:2),.tight)
     }
 
     func testDistinctReadingsRangeAndWindowPriority() throws {
@@ -96,7 +108,10 @@ final class MacQuotaWarningTests: XCTestCase {
         XCTAssertEqual(accelerated.count,3)
         for value in accelerated.values {
             XCTAssertEqual(value.level,.tight)
-            XCTAssertLessThan(try XCTUnwrap(value.earliestAt),try XCTUnwrap(value.latestAt))
+            XCTAssertEqual(value.reset,1_800_086_400)
+            XCTAssertEqual(value.emptyAt,1_800_008_948)
+            XCTAssertNil(value.earliestAt)
+            XCTAssertNil(value.latestAt)
             XCTAssertNotNil(value.daily)
         }
         XCTAssertTrue(capture(providers(19,at:3000),account:"different").values.allSatisfy { $0.emptyAt == nil && !$0.risk })
@@ -106,6 +121,37 @@ final class MacQuotaWarningTests: XCTestCase {
         for i in 0...3 { _ = capture(providers(80,at:i*300,short:75-Double(i))) }
         let withTime = capture(providers(60,at:900,short:72))
         XCTAssertTrue(withTime.values.allSatisfy { $0.window == "short" && $0.emptyAt != nil })
+    }
+
+    func testPointInsideOneHourAndUpperBoundOutside() throws {
+        var values = [String:MacQuotaEstimate]()
+        for i in 0...12 {
+            let used = i <= 9 ? 76 + 5.25 * Double(i)/9 : 81.25 + 8.75 * Double(i-9)/3
+            values = capture(providers(100-used,at:i*600,end:18000))
+        }
+        XCTAssertEqual(values.count,3)
+        for row in values.values {
+            XCTAssertLessThan(try XCTUnwrap(row.emptyAt),1_800_010_800)
+            XCTAssertGreaterThan(try XCTUnwrap(row.latestAt),1_800_010_800)
+            XCTAssertEqual(row.level,.critical)
+        }
+    }
+
+    func testCachedSampleRechecksResetCapWithoutPromotingOrReplaying() {
+        let q = providers(4,end:301)
+        func cached(_ sample: QuotaSnapshot, delay: Double) -> [String:MacQuotaEstimate] {
+            forecast.capture(now:start.addingTimeInterval(delay),quotas:sample,domestic:nil)
+        }
+        let first = cached(q,delay:0)
+        XCTAssertEqual(first.count,3)
+        XCTAssertTrue(first.values.allSatisfy { $0.level == .critical })
+        XCTAssertEqual(cached(providers(0,end:301),delay:0),first)
+        let near = cached(q,delay:1)
+        XCTAssertEqual(near.count,3)
+        XCTAssertTrue(near.values.allSatisfy { $0.level == .watch && !$0.risk })
+        let spent = cached(providers(0,at:2,end:301),delay:2)
+        XCTAssertTrue(spent.values.allSatisfy { $0.exhausted == true && $0.level == .critical })
+        XCTAssertEqual(cached(providers(0,at:2,end:301),delay:3),spent)
     }
 
     func testProtocolKeysOldPacketAndPrivacy() throws {
@@ -120,9 +166,10 @@ final class MacQuotaWarningTests: XCTestCase {
         let entries = try XCTUnwrap(data["quotaForecast"] as? [String:[String:Any]])
         XCTAssertEqual(Set(entries.keys),["codex","claude","gemini"])
         for entry in entries.values {
-            XCTAssertEqual(Set(entry.keys),["window","reset","risk","level","exhausted"])
+            XCTAssertEqual(Set(entry.keys),["window","reset","risk","level","exhausted","daily"])
             XCTAssertEqual(entry["level"] as? String,"critical")
             XCTAssertEqual(entry["exhausted"] as? Bool,true)
+            XCTAssertEqual(entry["daily"] as? Double,0)
             XCTAssertEqual(entry["reset"] as? Int,1_800_086_400)
         }
         XCTAssertFalse(String(decoding:frame,as:UTF8.self).contains("fixture-only"))
@@ -245,8 +292,8 @@ final class MacQuotaWarningTests: XCTestCase {
         try service.file.write(.init(quota:false))
         let q = providers(14)
         notify(service,q)
-        let mixed = QuotaSnapshot(claude:providers(23).claude,codex:providers(68).codex,
-                                  antigravity:providers(0).antigravity)
+        let mixed = QuotaSnapshot(claude:providers(23,at:1).claude,codex:providers(68,at:1).codex,
+                                  antigravity:providers(0,at:1).antigravity)
         notify(service,mixed)
         let controller = MacNotificationWindow(service:service)
         let window = try XCTUnwrap(controller.window), view = try XCTUnwrap(window.contentView)
@@ -287,11 +334,11 @@ final class MacQuotaWarningTests: XCTestCase {
         XCTAssertEqual(service.history.count,2)
     }
 
-    func testRangeProjectionHabitAndIsolationAcrossFiveHourWindow() throws {
+    func testRangeProjectionAndIsolationAcrossFiveHourWindow() throws {
         var values = [String:MacQuotaEstimate]()
         var latest = providers(80)
         // Three half-hour samples at different rates, a brief burst at the end.
-        for (index,used) in [20,21,22,23,24,25,26,27,28,36].enumerated() {
+        for (index,used) in [20,21,22,23,24,25,26,27,28,38].enumerated() {
             latest = providers(100-Double(used),at:index*600,end:3*86400,short:99)
             values = capture(latest)
         }
@@ -306,6 +353,10 @@ final class MacQuotaWarningTests: XCTestCase {
             let earliest = try XCTUnwrap(row["earliestAt"] as? Int)
             let latest = try XCTUnwrap(row["latestAt"] as? Int)
             let center = try XCTUnwrap(row["emptyAt"] as? Int)
+            // 24 and 12 pp/h blend to 14.4 pp/h. Spread 1/3 gives a 12% margin.
+            XCTAssertEqual(center,1_800_005_400 + 15_500)
+            XCTAssertEqual(earliest,center - 1860)
+            XCTAssertEqual(latest,center + 1860)
             XCTAssertLessThanOrEqual(earliest,center)
             XCTAssertLessThanOrEqual(center,latest)
             XCTAssertLessThan(earliest,latest)

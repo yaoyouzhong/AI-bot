@@ -73,14 +73,13 @@ final class MacDataStore {
     private var quotas: QuotaSnapshot?
     private var domesticQuotas: DomesticQuotaSnapshot?
     private var domesticContent: [String: DomesticProviderQuotaSnapshot] = [:]
-    private var forecast = MacQuotaForecast()
+    private var forecast: MacQuotaForecast
     private var quotaRefreshes = 0
     // The three asynchronous collectors may finish on different UI ticks.
     // Defer only desktop alerts until this refresh has a complete result.
     func beginQuotaRefresh() { lock.lock(); quotaRefreshes += 1; lock.unlock() }
     func endQuotaRefresh() { lock.lock(); quotaRefreshes -= 1; lock.unlock() }
     private var claudeSession: Int?
-    private var restoreForecast = true
     private var forecastIdentities = [String: String]()
     private var pendingCodexIdentity: (Date, String?)?
     private var domesticGenerations: [String: Int] = [:]
@@ -100,7 +99,9 @@ final class MacDataStore {
         return value
     }()
 
-    init(defaults: UserDefaults = .standard, quotaHistory: MacQuotaHistory? = nil) {
+    init(defaults: UserDefaults = .standard, quotaHistory: MacQuotaHistory? = nil,
+         habits: MacQuotaHabits = MacQuotaHabits()) {
+        forecast = MacQuotaForecast(habits:habits)
         self.defaults = defaults
         self.quotaHistory = quotaHistory
         if let data = defaults.data(forKey: "weather_cache"),
@@ -436,11 +437,12 @@ final class MacDataStore {
             forecastIdentities["claude"] = claudeAccount
         }
         if let codex {
-            forecastIdentities["codex"] = pendingCodexIdentity?.0 == codex.updatedAt ? pendingCodexIdentity?.1 : nil
-            if restoreForecast, !codex.stale, let account = forecastIdentities["codex"], let quotaHistory {
-                forecast.restore(quotaHistory.forecastBaseline(at:codex.updatedAt, account:account), account:account)
+            let identity = pendingCodexIdentity?.0 == codex.updatedAt ? pendingCodexIdentity?.1 : nil
+            if !codex.stale, let identity, let quotaHistory,
+               forecastIdentities["codex"] != identity || quotas?.codex?.plan != codex.plan {
+                forecast.restore(quotaHistory,at:codex.updatedAt,account:identity,plan:codex.plan)
             }
-            restoreForecast = false
+            forecastIdentities["codex"] = identity
         }
         let next = QuotaSnapshot(claude: claude ?? Self.stale(quotas?.claude),
                                  codex: Self.mergeCodex(codex, previous: quotas?.codex), antigravity:quotas?.antigravity)

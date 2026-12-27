@@ -8,14 +8,14 @@ enum MacQuotaLevel: String, Codable {
         switch self { case .normal: return 1; case .watch: return 2; case .tight: return 3; case .critical: return 4 }
     }
 
-    static func assess(left: Double, now: Int64, reset: Int64, earliest: Int64?,
+    static func assess(left: Double, now: Int64, reset: Int64, emptyAt: Int64?, earliest: Int64?,
                        latest: Int64?, consecutive: Int) -> Self {
         if left == 0 { return .critical }
-        if left > 30 { return (earliest ?? .max) < reset ? .watch : .normal }
-        if reset - now <= 300 { return .watch }
-        let confirmed = consecutive >= 2 && (latest ?? .max) < reset - 300
+        if reset - now <= 300 { return left > 30 ? .normal : .watch }
+        if left > 30 { return (earliest ?? emptyAt ?? .max) < reset ? .watch : .normal }
+        let confirmed = consecutive >= 2 && (latest ?? emptyAt ?? .max) < reset - 300
         if left > 15 { return confirmed ? .tight : .watch }
-        if left > 5 { return confirmed && (latest ?? .max) <= now + 3600 ? .critical : .tight }
+        if left > 5 { return confirmed && (emptyAt ?? .max) <= now + 3600 ? .critical : .tight }
         return .critical
     }
 }
@@ -67,66 +67,86 @@ struct MacQuotaForecast {
         let plan: String?, identity: String?, end: Int64
         var points: [Point] = []
         var early = 0
-        var estimates: [Int64] = []
+        var cached: MacQuotaEstimate?
     }
     private var series: [Key: Series] = [:]
     private(set) var readings: [MacQuotaReading] = []
+    private let habits: MacQuotaHabits
+
+    init(habits: MacQuotaHabits = MacQuotaHabits()) { self.habits = habits }
 
     mutating func clear(_ provider: String) {
         series = series.filter { $0.key.provider != provider }
     }
 
-    // Restore only Codex history. Escalation still requires two fresh samples.
-    mutating func restore(_ baseline: [MacQuotaHistory.Observation], account: String) {
-        for item in baseline {
+    // Restore only an uninterrupted tail. Habit aggregates can cover other
+    // cycles, but cannot count as two fresh early-depletion observations.
+    mutating func restore(_ history: MacQuotaHistory, at: Date, account: String, plan: String?) {
+        clear("codex")
+        habits.advance(to:at)
+        history.seedHabits(habits, at:at, account:account, plan:plan)
+        for item in history.forecastBaseline(at:at, account:account) {
             _ = observe(Key(provider:"codex", window:"week"), plan:item.plan, identity:account,
-                        now:item.at, at:item.at, used:item.weekly, reset:item.reset)
+                        now:item.at, at:item.at, used:item.weekly, reset:item.reset, restoring:true)
             if item.plan?.uppercased() == "PLUS" {
                 _ = observe(Key(provider:"codex", window:"short"), plan:item.plan, identity:account,
-                            now:item.at, at:item.at, used:item.primary, reset:item.primaryReset)
+                            now:item.at, at:item.at, used:item.primary, reset:item.primaryReset, restoring:true)
             }
         }
-        for key in series.keys where key.provider == "codex" { series[key]?.early = 0 }
     }
 
-    // Use the longest supported interval for the point estimate. Recent pace
-    // and longer usage patterns bound it only if they have independent coverage.
-    private static func times(_ points: [Point], weekly: Bool, graded: Bool) -> [Int64] {
-        guard points.count >= 4, let last = points.last, last.used < 100 else { return [] }
-        let horizon: TimeInterval = weekly ? 86400 : 7200
-        let spans: [TimeInterval] = !graded ? [horizon] : weekly ? [86400,7200,1800] : [7200,1800]
-        var times: [Int64] = []
-        for span in spans {
-            guard let i = points.firstIndex(where: { last.date.timeIntervalSince($0.date) <= span }),
-                  points.count - i >= 4 else { continue }
-            let dt = last.date.timeIntervalSince(points[i].date), delta = last.used - points[i].used
-            guard dt >= (weekly ? 1800 : 900), delta >= 0.25 else { continue }
-            let empty = Int64(last.date.timeIntervalSince1970 + ceil(dt * (100 - last.used) / delta))
-            if !times.contains(empty) { times.append(empty) }
+    // R10 blends recent, two-hour and daily speeds in percentage points/hour.
+    // Other providers keep the older single-interval estimate.
+    private func predict(_ points: [Point], weekly: Bool, scope: String?, result: inout MacQuotaEstimate) {
+        guard points.count >= 4, let first = points.first, let last = points.last, last.used < 100 else { return }
+        let span = last.date.timeIntervalSince(first.date)
+        let delta = last.used - first.used, left = 100 - last.used
+        guard span >= (weekly ? 1800 : 900), delta >= 0.25 else { return }
+        guard let scope else {
+            result.emptyAt = Int64(last.date.timeIntervalSince1970 + ceil(span * left / delta))
+            return
         }
-        // After three non-overlapping half-hour samples, include a typical
-        // pace. A single burst must not count as an established habit.
-        if graded, !times.isEmpty, last.date.timeIntervalSince(points[0].date) >= 5400 {
-            var rates = [Double](), start = 0
-            for i in points.indices {
-                let elapsed = points[i].date.timeIntervalSince(points[start].date)
-                guard elapsed >= 1800, i-start >= 3 else { continue }
-                rates.append((points[i].used-points[start].used) / elapsed)
-                start = i
-            }
-            if rates.count >= 3 {
-                let rate = rates.sorted()[(rates.count-1)/2]
-                if rate * 1800 >= 0.25 {
-                    let typical = Int64(last.date.timeIntervalSince1970 + ceil((100-last.used) / rate))
-                    if !times.contains(typical) { times.append(typical) }
-                }
-            }
+        func speed(_ seconds: TimeInterval) -> Double {
+            let start = points.last(where: { last.date.timeIntervalSince($0.date) >= seconds }) ?? first
+            return (last.used - start.used) * 3600 / last.date.timeIntervalSince(start.date)
         }
-        return times
+        let fast = speed(1800), medium = speed(7200), long = speed(86400)
+        let urgency = min(1, max(0, 1 - left / max(medium,0.01) / 4))
+        let a = (0.20 + 0.25 * urgency) * min(1,fast / 4)
+        let b = 0.45 * min(1,span / 21600)
+        let rate = max(0.2 * long, a * fast + (1 - a - b) * medium + b * long)
+        var spread = (abs(medium - long) + 0.4 * abs(fast - medium)) / max(rate,0.01)
+        let table = habits.rates(scope,at:last.date)
+        let start = Int64(last.date.timeIntervalSince1970)
+        let horizon = min(168, Double(result.reset - start) / 3600)
+        var hours = 0.0, remaining = left
+        while !table.slots.isEmpty, hours < horizon, remaining > 0 {
+            let step = min(0.5, horizon - hours)
+            let t = hours + step / 2
+            let typical = table.rate(at:last.date.addingTimeInterval(t * 3600)) ?? rate
+            let pace = rate + (min(typical,max(3 * rate,1)) - rate) * 0.60 * t / (t + 3)
+            spread = max(spread,abs(rate - typical) / max(rate,typical,0.01))
+            if remaining <= pace * step {
+                hours += remaining / pace
+                remaining = 0
+                break
+            }
+            remaining -= pace * step
+            hours += step
+        }
+        hours += remaining / rate
+        let roundedSeconds = (hours * 3600 * 1e6).rounded(.toNearestOrEven) / 1e6
+        let seconds = Int64(ceil(min(365 * 86400,roundedSeconds)))
+        result.emptyAt = start + seconds
+        if spread >= 0.30, seconds >= 120, hours <= 192 {
+            let margin = Int64(ceil(Double(seconds) * min(0.65,max(0.12,0.28 * spread))))
+            result.earliestAt = start + seconds - margin
+            result.latestAt = start + min(seconds + margin,192 * 3600)
+        }
     }
 
     private mutating func observe(_ key: Key, plan: String?, identity: String?, now: Date, at: Date,
-                                  used: Double?, reset: Date?) -> MacQuotaEstimate? {
+                                  used: Double?, reset: Date?, restoring: Bool = false) -> MacQuotaEstimate? {
         let age = now.timeIntervalSince(at)
         guard let used, (0...100).contains(used), let reset, reset > now, reset > at,
               reset <= Date.distantFuture, at.timeIntervalSince1970 > 0, (-30...660).contains(age) else {
@@ -137,46 +157,58 @@ struct MacQuotaForecast {
         guard end > current else { series[key] = nil; return nil }
         let weekly = key.window == "week"
         let graded = ["codex","claude","gemini"].contains(key.provider)
-        let fresh = Series(plan: plan, identity: identity, end: end)
-        var window = series.removeValue(forKey: key) ?? fresh
+        let fresh = Series(plan:plan,identity:identity,end:end)
+        var window = series.removeValue(forKey:key) ?? fresh
         if let last = window.points.last,
            window.identity != identity || window.plan != plan || abs(window.end - end) > 60 ||
             !(0...660).contains(at.timeIntervalSince(last.date)) || used < last.used {
             window = fresh
         }
-        if window.points.last?.date != at {
-            window.points.append((at, used))
-            window.points.removeAll { at.timeIntervalSince($0.date) > (weekly ? 86400 : 7200) }
-            if window.points.count > 1441 { window.points.removeFirst(window.points.count - 1441) }
-            window.estimates = Self.times(window.points,weekly:weekly,graded:graded)
-            window.early = (window.estimates.max() ?? .max) < end - 300 ? min(2,window.early + 1) : 0
-        }
+        guard window.end > current else { return nil }
         defer { series[key] = window }
-        var result = MacQuotaEstimate(window:key.window, reset:end)
-        let left = 100 - used
-        if left > 0, let time = window.estimates.first {
-            result.emptyAt = time
-            if window.estimates.count > 1 {
-                result.earliestAt = window.estimates.min()
-                result.latestAt = window.estimates.max()
+        if window.points.last?.date == at, var cached = window.cached {
+            if graded, window.end - current <= 300, let last = window.points.last, last.used < 100 {
+                cached.level = last.used < 70 ? .normal : .watch
+                cached.risk = false
             }
-            if weekly { result.daily = floor(left / max(1, reset.timeIntervalSince(now) / 86400) * 10) / 10 }
+            return cached
         }
+        let previous = window.points.last
+        window.points.append((at,used))
+        let horizon: TimeInterval = graded || weekly ? 86400 : 7200
+        window.points.removeAll { at.timeIntervalSince($0.date) > horizon }
+        if window.points.count > 1441 { window.points.removeFirst(window.points.count - 1441) }
+        guard !restoring else { return nil }
+        let scope = graded ? MacQuotaHabits.scope(provider:key.provider,window:key.window,identity:identity,plan:plan) : nil
+        if let scope, let previous {
+            habits.record(scope,from:previous.date,used:previous.used,to:at,next:used)
+        }
+        var result = MacQuotaEstimate(window:key.window,reset:graded ? window.end : end)
+        predict(window.points,weekly:weekly,scope:scope,result:&result)
+        let left = 100 - used
+        if weekly, graded || result.emptyAt != nil {
+            result.daily = floor(left / max(1,Double(result.reset - current) / 86400) * 10) / 10
+        }
+        let upper = result.latestAt ?? result.emptyAt
+        window.early = (upper ?? .max) < result.reset - 300 ? min(2,window.early + 1) : 0
         if graded {
-            let level = MacQuotaLevel.assess(left:left, now:current, reset:end,
-                earliest:result.earliestAt ?? result.emptyAt, latest:result.latestAt ?? result.emptyAt, consecutive:window.early)
+            let level = MacQuotaLevel.assess(left:left,now:current,reset:result.reset,emptyAt:result.emptyAt,
+                earliest:result.earliestAt,latest:result.latestAt,consecutive:window.early)
             result.level = level
             result.risk = level.rank >= 3
             result.exhausted = left == 0 ? true : nil
         } else {
-            result.risk = window.early >= 2 && (result.emptyAt ?? .max) < end - 300
+            result.risk = window.early >= 2
         }
+        window.cached = result
         return result
     }
 
     mutating func capture(now: Date, quotas: QuotaSnapshot?, domestic: DomesticQuotaSnapshot?,
                           identities: [String: String] = [:]) -> [String: MacQuotaEstimate] {
         var output = [String: MacQuotaEstimate]()
+        habits.advance(to:now)
+        defer { habits.flush() }
         readings.removeAll(keepingCapacity:true)
         func add(_ id: String, _ plan: String?, _ at: Date, _ week: Double?, _ weekEnd: Date?,
                  _ short: Double?, _ shortEnd: Date?) {

@@ -148,7 +148,7 @@ final class MacQuotaForecastTests: XCTestCase {
         let frame = try MacTab5Protocol.snapshot(filtered,device:"test",session:"session",sequence:1,command:nil)
         let body = try XCTUnwrap(MacTab5Protocol.object(frame)["data"] as? [String:Any])
         let forecast = try XCTUnwrap(body["quotaForecast"] as? [String:[String:Any]])
-        XCTAssertEqual(Set(try XCTUnwrap(forecast["codex"]).keys), ["window","risk","reset","level"])
+        XCTAssertEqual(Set(try XCTUnwrap(forecast["codex"]).keys), ["window","risk","reset","level","daily"])
         XCTAssertNil((body["gemini"] as? [String:Any])?["running"])
         device.sources = []
         try registry.file.write([device])

@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         return await MacPermissionSetup.state(.systemEvents, enabled: self.permissionEnabled, startSystemEvents: startHelper)
     }
     private var preparingPermissions = true
-    private let dataStore = MacDataStore(quotaHistory: MacQuotaHistory())
+    private let dataStore = MacDataStore(quotaHistory: MacQuotaHistory(), habits: MacQuotaHabits.live())
     private lazy var dataService = MacDataService(store: dataStore, demanded: { MacDeviceRegistry.shared.demanded($0) })
     private lazy var quotaService = MacQuotaService(store:dataStore,collection:devices.quotaCollection)
     private lazy var domesticQuotaService = MacDomesticQuotaService(store:dataStore,collection:devices.quotaCollection)

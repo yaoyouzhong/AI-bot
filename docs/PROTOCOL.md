@@ -2059,11 +2059,13 @@ status headers support Wi-Fi observation. English resource catalogs omit only le
 4, 7 and 8 (28536 bytes); Chinese/unknown restores the full catalog with existing CRC deduplication.
 No control, pairing, authorization, content, resource ID or desktop language preference changes.
 
-## macOS 0.6.57 与 TAB5 337-R7 的可选字段
+## macOS 0.6.57 与 TAB5 337-R7、337-R10 的可选字段
 
 - v1 的 `data.gemini` 沿用客户端状态与完成字段，`running` 仅在有活动任务时发送正整数。ESP8266 只接收 `state` 和 `completionActive`，不含会话、项目或回复能力。任务总览沿用 Codex 和 Claude 的只读任务清单。
-- `data.quotaForecast[provider]` 只随已启用的 TAB5 额度源发送。`window` 取 `week` 或 `short`，`reset` 与可选 `emptyAt` 为 Unix 秒，`risk` 为布尔值。可选的 `daily` 表示每天可用的总额度百分点。样本不足时省略 `emptyAt` 与 `daily`。
-- Mac 为 337-R10 在 `codex`、`claude`、`gemini` 的有效额度上增加 `level`。当前编码为 `normal`、`watch`、`tight`、`critical`，对应 1 至 4 级。只有 3、4 级的 `risk` 为真。仅实测余量为零时发送 `exhausted: true`。有多个不同估计时可同时带 `earliestAt` 与 `latestAt`，均为 Unix 秒。没有估计也可以给出等级。双窗口先选等级较高者，同级先选实测耗尽，再选有估计的窗口。旧报文允许缺少新增字段。账号、去重标识和提醒记录均不进入该对象。ESP8266 不接收此对象。
+- `data.quotaForecast[provider]` 只随已启用的 TAB5 额度源发送。`window` 取 `week` 或 `short`，`reset` 和可选的 `emptyAt` 为 Unix 秒，`risk` 为布尔值。样本不足时省略 `emptyAt`。旧版可同时省略 `daily`。
+- 337-R10 对 `codex`、`claude`、`gemini` 的有效窗口读取小写字符串 `level`。依次为 `normal`、`watch`、`tight`、`critical`，对应 1 至 4 级。只有 3、4 级的 `risk` 为真。仅实测余量为零时发送 `exhausted: true`。缺少或无法识别 `level` 时，设备沿用旧版时间和风险提示。
+- 有效周窗提供 `daily`，表示每天可用的总额度百分点。用余量除以距重置天数（最少按 1 天计），向下保留一位小数。无需预计耗尽时间。短窗不带此值。满足估算条件时可附 `emptyAt`，离散程度至少 0.30 且预计时长在 120 秒至 192 小时之间时附 `earliestAt`、`latestAt`，均为 Unix 秒。
+- 每家只发一个窗口。先选等级较高者，同级先选实测耗尽，再选有估计的窗口。同为风险且都有估计时优先更早的 `emptyAt`，其余相同优先周窗。账号、去重标识、用量习惯和提醒记录均不进入此对象。ESP8266 不接收此对象。
 - 桌面 App 目录先于下节 CLI 目录，索引无法验证主会话时关闭 App 入口。两者共用 `catalog`、`project-list`、`select` 和只读租约。重新读取使用同一行当前的快照发起 `select`，成功后必须换用新快照。计数针对完整的可读快照，过滤及截断另有标记。
 - 配对 Wi-Fi 上的 `data.geminiReplyVersion=1` 表示可查询回复状态。加密 `gemini-reply` 仅接受 `v=2,kind,op,session,issuedAt,share,id,snapshot`。操作 `lease` 只查询，`send` 另须提供非空的 `message`，上限 2000 个 UTF-8 字节。请求时间限过去 6 秒到未来 2 秒。返回 `v,share,id,snapshot,reply`。Mac 未核验 App 托管的 Sidecar，当前正式运行路径固定返回 `readonly`。测试桩中 `sent` 表示客户端接收，`unknown` 表示须在电脑核对，不得重发。
 
