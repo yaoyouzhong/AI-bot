@@ -1695,6 +1695,17 @@
 "preview.status.unavailable" = "当前固件的设备预览暂不可用，修复将随统一固件更新。";
 "preview.status.unsupported" = "当前固件暂不支持设备预览。";
 "preview.title" = "设备预览";
+"quota.level.critical" = "即将耗尽";
+"quota.level.exhausted" = "已耗尽";
+"quota.level.heading" = "当前额度状态";
+"quota.level.normal" = "用量正常";
+"quota.level.reserve" = "请为重要任务保留额度";
+"quota.level.short" = "5 小时";
+"quota.level.spent" = "请切换模型或等待重置";
+"quota.level.switch" = "建议切换模型";
+"quota.level.tight" = "额度紧张";
+"quota.level.watch" = "注意用量";
+"quota.level.week" = "周额度";
 "recovery.cancel" = "取消";
 "recovery.confirm" = "已在电脑确认送达";
 "recovery.empty" = "无待确认记录";

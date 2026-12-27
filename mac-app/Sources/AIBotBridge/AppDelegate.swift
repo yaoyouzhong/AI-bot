@@ -506,7 +506,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             else if provider=="codex" || provider=="claude" { dataStore.markLocalQuotaPaused(provider) }
             else { dataStore.markDomesticQuotaPaused(provider) }
         }
-        let snapshot = reader.capture(extras: dataStore.snapshot())
+        let extras = dataStore.snapshot()
+        let snapshot = reader.capture(extras: extras)
         tab5?.assets.updatePets([MacPetCache.shared.selection("claude"), MacPetCache.shared.selection("codex")])
         let deviceSnapshot = reader.capture(extras: dataStore.deviceSnapshot())
         tab5?.publish(devices.filter(deviceSnapshot, kind: "tab5"))
@@ -529,7 +530,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         updateAutomaticScreenSaver(snapshot)
         let health = runtimeHealth.snapshot(metrics:snapshot.systemMetrics,now:Date(),logicalProcessors:ProcessInfo.processInfo.activeProcessorCount,codexEnabled:tab5?.codex.isEnabled ?? false,desktopObserved:tab5?.codex.canMutate ?? false,network:networkDiagnostics.snapshot())
         let keys = (health?["alerts"] as? [[String:Any]] ?? []).compactMap { $0["key"] as? String }
-        notifications.observe(snapshot,deviceOnline:tab5?.usbActive == true || tab5?.bootTransport != nil,healthKeys:keys)
+        notifications.observe(snapshot,deviceOnline:tab5?.usbActive == true || tab5?.bootTransport != nil,healthKeys:keys,quotaReadings:extras.quotaReadings)
     }
 
     @objc private func selectDisplayMode(_ sender: NSMenuItem) {

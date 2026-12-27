@@ -6,6 +6,50 @@
     "en"
   ],
   "macEntries": {
+    "quota.level.heading": {
+      "zh-CN": "当前额度状态",
+      "en": "Current quota status"
+    },
+    "quota.level.normal": {
+      "zh-CN": "用量正常",
+      "en": "Normal"
+    },
+    "quota.level.watch": {
+      "zh-CN": "注意用量",
+      "en": "Watch usage"
+    },
+    "quota.level.tight": {
+      "zh-CN": "额度紧张",
+      "en": "Quota tight"
+    },
+    "quota.level.critical": {
+      "zh-CN": "即将耗尽",
+      "en": "Nearly depleted"
+    },
+    "quota.level.exhausted": {
+      "zh-CN": "已耗尽",
+      "en": "Depleted"
+    },
+    "quota.level.short": {
+      "zh-CN": "5 小时",
+      "en": "5h"
+    },
+    "quota.level.week": {
+      "zh-CN": "周额度",
+      "en": "Weekly"
+    },
+    "quota.level.switch": {
+      "zh-CN": "建议切换模型",
+      "en": "Consider switching models"
+    },
+    "quota.level.reserve": {
+      "zh-CN": "请为重要任务保留额度",
+      "en": "Save quota for important tasks"
+    },
+    "quota.level.spent": {
+      "zh-CN": "请切换模型或等待重置",
+      "en": "Switch models or wait for reset"
+    },
     "appearance.guide.title": {
       "zh-CN": "萌宠图鉴",
       "en": "Pet guide"

@@ -72,19 +72,48 @@ struct MacNotificationOptions: Codable {
 }
 final class MacNotifications {
     let file: MacProfileFile<MacNotificationOptions>
-    init(directory: URL? = nil) { file = .init("notifications.json",directory:directory,initial:{.init()},validate:{ try $0.validate() }) }
+    private let quotaWarnings: MacQuotaWarnings
+    private let deliver: (UNNotificationRequest, @escaping (Error?) -> Void) -> Void
+    init(directory: URL? = nil, deliver: @escaping (UNNotificationRequest, @escaping (Error?) -> Void) -> Void = {
+        UNUserNotificationCenter.current().add($0,withCompletionHandler:$1)
+    }) {
+        file = .init("notifications.json",directory:directory,initial:{.init()},validate:{ try $0.validate() })
+        quotaWarnings = MacQuotaWarnings(directory:directory)
+        self.deliver = deliver
+    }
     var usesSystemNotifications: Bool {
         guard let options = try? file.read() else { return false }
         return options.attention || options.quota || options.health
     }
-    private struct Entry { let stamp: String, title: String, outcome: String }
+    private struct Entry {
+        let stamp: String, title: String, outcome: String
+        let warnings: [MacQuotaWarning]
+    }
     private var entries: [Entry] = []
+    private var currentQuota: [MacQuotaWarning] = []
+    var quotaSummary: String {
+        currentQuota.map { $0.name + " · " + $0.summary }.joined(separator:"\n")
+    }
     var history: [[String]] { entries.map { [$0.stamp,$0.title,UiText.get("notice."+$0.outcome,language:"zh-CN")] } }
-    var localizedHistory: [[String]] { entries.map { [$0.stamp,$0.title,UiText.get("notice."+$0.outcome)] } }
-    private func append(_ stamp: String, _ title: String, _ outcome: String) { entries.insert(Entry(stamp:stamp,title:title,outcome:outcome),at:0); entries=Array(entries.prefix(100)) }
-    private var completions: [String: Int64] = [:], attention = Set<String>(), quota = Set<String>(), health = Set<String>()
+    var localizedHistory: [[String]] {
+        entries.flatMap { entry -> [[String]] in
+            let outcome = UiText.get("notice."+entry.outcome)
+            if entry.warnings.isEmpty { return [[entry.stamp, entry.title, outcome]] }
+            return entry.warnings.map { [entry.stamp, $0.name + " · " + $0.summary, outcome] }
+        }
+    }
+    private func append(_ stamp: String, _ title: String, _ outcome: String, _ warnings: [MacQuotaWarning] = []) {
+        entries.insert(Entry(stamp:stamp,title:title,outcome:outcome,warnings:warnings),at:0)
+        entries=Array(entries.prefix(100))
+    }
+    private var completions: [String: Int64] = [:], attention = Set<String>(), health = Set<String>()
     private var lastShown: [String: Date] = [:], initialized = false
-    func observe(_ snapshot: MacStatusSnapshot, deviceOnline: Bool, healthKeys: [String]) {
+    func observe(_ snapshot: MacStatusSnapshot, deviceOnline: Bool, healthKeys: [String],
+                 quotaReadings: [MacQuotaReading] = []) {
+        currentQuota = ["codex","claude","gemini"].compactMap { id in
+            guard let estimate = snapshot.quotaForecast?[id], estimate.level != nil else { return nil }
+            return MacQuotaWarning(provider:id,estimate:estimate)
+        }
         guard let options = try? file.read() else { return }
         defer { initialized = true }
         for (id, state) in [("Codex", snapshot.codex), ("Claude", snapshot.claude)] {
@@ -100,9 +129,9 @@ final class MacNotifications {
             }
             completions["Gemini"] = max(last, gemini.completionSequence)
         }
-        for value in [snapshot.quotas?.codex, snapshot.quotas?.claude].compactMap({ $0 }) {
-            let abnormal = value.stale || max(value.primaryPercent ?? 0, value.weeklyPercent ?? 0) >= 90
-            if abnormal { if quota.insert(value.provider).inserted, initialized { record("quota", UiText.format("notification.quota", value.provider), options: options) } } else { quota.remove(value.provider) }
+        if let warnings = try? quotaWarnings.consume(quotaReadings,at:snapshot.capturedAt), !warnings.isEmpty {
+            record("quota",warnings.map(\.message).joined(separator:"\n"),options:options,
+                   now:snapshot.capturedAt,warnings:warnings)
         }
         let current = Set(healthKeys)
         if initialized, !current.subtracting(health).isEmpty { record("health", UiText.get("notification.health"), options: options) }; health = current
@@ -118,25 +147,27 @@ final class MacNotifications {
         if let last, at.timeIntervalSince(last) < (kind == "quota" ? 300:10) { return "coalesced" }
         return kind == "completion" ? (options.sound ? "backup_sound":"sound_off") : "requested"
     }
-    private func record(_ kind: String, _ title: String, options: MacNotificationOptions, onDevice:Bool = false, systemCompletion: Bool = false) {
-        let now = Date(), stamp = DateFormatter.localizedString(from: now, dateStyle: .short, timeStyle: .medium)
+    private func record(_ kind: String, _ title: String, options: MacNotificationOptions, onDevice:Bool = false, systemCompletion: Bool = false,
+                        now: Date = Date(), warnings: [MacQuotaWarning] = []) {
+        let stamp = DateFormatter.localizedString(from: now, dateStyle: .short, timeStyle: .medium)
         let key = systemCompletion ? "gemini" : kind
-        var outcome = Self.outcomeCode(kind:kind,options:options,at:now,last:lastShown[key],onDevice:onDevice)
+        var outcome = Self.outcomeCode(kind:kind,options:options,at:now,last:warnings.isEmpty ? lastShown[key] : nil,onDevice:onDevice)
         if systemCompletion && ["backup_sound","sound_off"].contains(outcome) { outcome = "requested" }
-        append(stamp,title,outcome)
+        append(stamp,title,outcome,warnings)
         guard ["requested","backup_sound","sound_off"].contains(outcome) else { return }; lastShown[key] = now
         if kind == "completion" && !systemCompletion { if options.sound { NSSound.beep() }; return }
         let content = UNMutableNotificationContent(); content.title = "AI-bot"; content.body = title
         if options.sound && (kind == "health" || systemCompletion) { content.sound = .default }
         let request = UNNotificationRequest(identifier:UUID().uuidString,content:content,trigger:nil)
-        UNUserNotificationCenter.current().add(request) { [weak self] error in
-            if error != nil { DispatchQueue.main.async { self?.append(stamp,title,"rejected") } }
+        deliver(request) { [weak self] error in
+            if error != nil { DispatchQueue.main.async { self?.append(stamp,title,"rejected",warnings) } }
         }
     }
 
 }
 final class MacNotificationWindow: NSWindowController {
     private let service: MacNotifications, status = MacBridgeSettingsStyle.note("")
+    private let quotaSummary = MacBridgeSettingsStyle.note("")
     private var boxes: [NSButton] = [], timer: Timer?
     private var draftGuard: MacSettingsDraft?
     var hasUnsavedChanges: Bool { draftGuard?.hasChanges == true }
@@ -158,12 +189,23 @@ final class MacNotificationWindow: NSWindowController {
             start.widthAnchor.constraint(equalToConstant:90).isActive = true; end.widthAnchor.constraint(equalToConstant:90).isActive = true
             page.add(quietRow); quietChanged()
         } catch { UiText.raw(status,error.localizedDescription) }
+        quotaSummary.identifier = .init("notification-quota-summary")
+        page.add(quotaSummary)
+        table.table.tableColumns[0].width = 164
+        table.table.tableColumns[1].width = 270
+        table.table.tableColumns[2].width = 116
         page.section(UiText.text("notice.history")); page.add(table); table.heightAnchor.constraint(equalToConstant: 220).isActive = true; table.rows = service.localizedHistory
         window?.contentView = MacBridgeSettingsShell(body: page, status: status, actions: [MacSettingsButton(key: "common.save", role: .primary) { [weak self] in self?.save() }, MacSettingsButton(key: "common.cancel", role: .cancel) { [weak self] in self?.window?.performClose(nil) }])
         draftGuard = MacSettingsDraft(window) { [weak self] in guard let self else { return "" }; return MacSettingsDraft.values(self.boxes + [self.start,self.end]) }
         draftGuard?.confirmDiscard = confirmDiscard
-        UiText.bind(self,slot:"history") { $0.table.translatedRows($0.service.localizedHistory) }
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in guard let self else { return }; self.table.translatedRows(self.service.localizedHistory) }
+        UiText.bind(self,slot:"history") { $0.refreshHistory() }
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refreshHistory() }
+    }
+    private func refreshHistory() {
+        let summary = service.quotaSummary
+        quotaSummary.isHidden = summary.isEmpty
+        quotaSummary.stringValue = UiText.get("quota.level.heading") + "\n" + summary
+        table.translatedRows(service.localizedHistory)
     }
     deinit { timer?.invalidate() }
     required init?(coder: NSCoder) { fatalError() }

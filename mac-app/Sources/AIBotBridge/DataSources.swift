@@ -11,6 +11,7 @@ struct MacDataExtras {
     var musicTab5Cover: Data? = nil
     var quotaTrend: MacQuotaTrend? = nil
     var quotaForecast: [String: MacQuotaEstimate]?
+    var quotaReadings: [MacQuotaReading] = []
     var domesticQuotas: DomesticQuotaSnapshot? = nil
 
     static let empty = MacDataExtras(weather: nil, stocks: nil, systemMetrics: nil,
@@ -73,6 +74,12 @@ final class MacDataStore {
     private var domesticQuotas: DomesticQuotaSnapshot?
     private var domesticContent: [String: DomesticProviderQuotaSnapshot] = [:]
     private var forecast = MacQuotaForecast()
+    private var quotaRefreshes = 0
+    // The three asynchronous collectors may finish on different UI ticks.
+    // Defer only desktop alerts until this refresh has a complete result.
+    func beginQuotaRefresh() { lock.lock(); quotaRefreshes += 1; lock.unlock() }
+    func endQuotaRefresh() { lock.lock(); quotaRefreshes -= 1; lock.unlock() }
+    private var claudeSession: Int?
     private var restoreForecast = true
     private var forecastIdentities = [String: String]()
     private var pendingCodexIdentity: (Date, String?)?
@@ -158,7 +165,8 @@ final class MacDataStore {
         let estimates = forecast.capture(now: now, quotas: quotas, domestic: visibleDomestic, identities: identities)
         return MacDataExtras(weather: weather, stocks: stocks, systemMetrics: systemMetrics,
                              quotas: quotas, music: music, musicCover: musicCover, musicTab5Cover: musicTab5Cover, quotaTrend: quotaHistory?.snapshot(),
-                             quotaForecast: estimates.isEmpty ? nil : estimates, domesticQuotas: visibleDomestic)
+                             quotaForecast: estimates.isEmpty ? nil : estimates, quotaReadings:quotaRefreshes == 0 ? forecast.readings : [],
+                             domesticQuotas: visibleDomestic)
     }
     // Devices always receive the web account observation, never an API balance
     // paired with a different account's spending.
@@ -419,9 +427,14 @@ final class MacDataStore {
         musicTab5Cover = tab5Cover ?? (sameTrack ? musicTab5Cover : nil)
     }
 
-    func mergeQuotas(claude: ProviderQuotaSnapshot?, codex: ProviderQuotaSnapshot?, claudeSession: Int? = nil) {
+    func mergeQuotas(claude: ProviderQuotaSnapshot?, codex: ProviderQuotaSnapshot?, claudeSession: Int? = nil,
+                     claudeAccount: String? = nil) {
         lock.lock()
-        if claude != nil { forecastIdentities["claude"] = claudeSession.map(String.init) }
+        if claude != nil {
+            if self.claudeSession != claudeSession { forecast.clear("claude") }
+            self.claudeSession = claudeSession
+            forecastIdentities["claude"] = claudeAccount
+        }
         if let codex {
             forecastIdentities["codex"] = pendingCodexIdentity?.0 == codex.updatedAt ? pendingCodexIdentity?.1 : nil
             if restoreForecast, !codex.stale, let account = forecastIdentities["codex"], let quotaHistory {
@@ -440,7 +453,7 @@ final class MacDataStore {
 
     func mergeAntigravityQuota(_ fresh: AntigravityQuotaSnapshot?) {
         lock.lock(); defer { lock.unlock() }
-        forecastIdentities["gemini"] = fresh?.usageIdentity.map(String.init)
+        forecastIdentities["gemini"] = fresh?.usageIdentity
         let previous=quotas?.antigravity
         var next=quotas ?? QuotaSnapshot(claude:nil,codex:nil)
         next.antigravity=fresh.map { MacAntigravityQuota.merge($0,previous:previous) }

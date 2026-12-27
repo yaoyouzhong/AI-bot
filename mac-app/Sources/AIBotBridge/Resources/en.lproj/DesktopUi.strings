@@ -1695,6 +1695,17 @@
 "preview.status.unavailable" = "Display preview is unavailable in this firmware. A fix will come with a firmware update.";
 "preview.status.unsupported" = "This firmware does not support display preview.";
 "preview.title" = "Display preview";
+"quota.level.critical" = "Nearly depleted";
+"quota.level.exhausted" = "Depleted";
+"quota.level.heading" = "Current quota status";
+"quota.level.normal" = "Normal";
+"quota.level.reserve" = "Save quota for important tasks";
+"quota.level.short" = "5h";
+"quota.level.spent" = "Switch models or wait for reset";
+"quota.level.switch" = "Consider switching models";
+"quota.level.tight" = "Quota tight";
+"quota.level.watch" = "Watch usage";
+"quota.level.week" = "Weekly";
 "recovery.cancel" = "Cancel";
 "recovery.confirm" = "Confirmed delivered on the computer";
 "recovery.empty" = "No unconfirmed records";

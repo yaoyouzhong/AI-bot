@@ -34,8 +34,12 @@ final class MacQuotaForecastTests: XCTestCase {
             let estimates = sample(i*5,60 + Double(i))
             XCTAssertEqual(estimates.count,4)
             let actual = try XCTUnwrap(estimates["gemini"])
-            XCTAssertTrue(estimates.values.allSatisfy { $0 == actual })
-            XCTAssertEqual(actual.risk, i >= 7)
+            XCTAssertEqual(estimates["codex"],actual)
+            XCTAssertEqual(estimates["claude"],actual)
+            XCTAssertEqual(estimates["kimi"]?.risk,i >= 7)
+            XCTAssertNil(estimates["kimi"]?.level)
+            XCTAssertEqual(actual.level, i >= 6 ? .watch : .normal)
+            XCTAssertFalse(actual.risk, "Above 30% remaining can only rise one level")
             XCTAssertEqual(actual.emptyAt == nil, i < 6)
             if i == 6 { XCTAssertEqual(sample(30,66)["claude"]?.risk,false) }
         }
@@ -54,13 +58,13 @@ final class MacQuotaForecastTests: XCTestCase {
 
     func testShortBoundariesAndRiskRecovery() throws {
         for i in 0...4 {
-            let q = try XCTUnwrap(sample(i*5, 1, short:Double(i*5), shortEnd:105)["codex"])
+            let q = try XCTUnwrap(sample(i*5, 1, short:70+Double(i)*1.5, shortEnd:105)["codex"])
             XCTAssertFalse(q.risk, "exactly five minutes is not early")
             if i >= 3 { XCTAssertEqual(q.window,"short"); XCTAssertNil(q.daily) }
         }
-        XCTAssertFalse(try XCTUnwrap(sample(25, 1, short:30, shortEnd:105)["codex"]).risk)
-        XCTAssertTrue(try XCTUnwrap(sample(30, 1, short:32, shortEnd:105)["codex"]).risk)
-        XCTAssertFalse(try XCTUnwrap(sample(35, 1, short:32, shortEnd:105)["codex"]).risk)
+        XCTAssertFalse(try XCTUnwrap(sample(25, 1, short:79, shortEnd:105)["codex"]).risk)
+        XCTAssertTrue(try XCTUnwrap(sample(30, 1, short:79.6, shortEnd:105)["codex"]).risk)
+        XCTAssertFalse(try XCTUnwrap(sample(35, 1, short:79.6, shortEnd:105)["codex"]).risk)
         XCTAssertNil(sample(40,1,short:33,shortEnd:110)["codex"]?.emptyAt)
         XCTAssertTrue(sample(60,1,atOverride:48).isEmpty)
         XCTAssertTrue(sample(60,1,atOverride:61).isEmpty)
@@ -68,7 +72,7 @@ final class MacQuotaForecastTests: XCTestCase {
 
     func testEarlierRiskWinsNoCostAndNoSyntheticConsumption() throws {
         for i in 0...4 {
-            let q = sample(i*10, 60 + Double(i), weekEnd:720, short:Double(i*10), balance:5)
+            let q = sample(i*10, 60 + Double(i), weekEnd:720, short:51+Double(i*7), balance:5)
             XCTAssertNil(q["kimi"])
             if i == 4 {
                 XCTAssertEqual(q["gemini"]?.window,"short")
@@ -103,7 +107,7 @@ final class MacQuotaForecastTests: XCTestCase {
         let account = String(repeating:"a", count:64)
         let history = MacQuotaHistory(file:file)
         func q(_ i: Int) -> ProviderQuotaSnapshot {
-            .init(provider:"codex",plan:"PLUS",primaryPercent:nil,primaryResetsAt:nil,weeklyPercent:60+Double(i),
+            .init(provider:"codex",plan:"PLUS",primaryPercent:nil,primaryResetsAt:nil,weeklyPercent:70+Double(i),
                   weeklyResetsAt:zero.addingTimeInterval(86400),resetCreditsAvailable:nil,resetCreditExpiresAt:[],
                   updatedAt:zero.addingTimeInterval(Double(i*600)),stale:false)
         }
@@ -144,7 +148,7 @@ final class MacQuotaForecastTests: XCTestCase {
         let frame = try MacTab5Protocol.snapshot(filtered,device:"test",session:"session",sequence:1,command:nil)
         let body = try XCTUnwrap(MacTab5Protocol.object(frame)["data"] as? [String:Any])
         let forecast = try XCTUnwrap(body["quotaForecast"] as? [String:[String:Any]])
-        XCTAssertEqual(Set(try XCTUnwrap(forecast["codex"]).keys), ["window","risk","reset"])
+        XCTAssertEqual(Set(try XCTUnwrap(forecast["codex"]).keys), ["window","risk","reset","level"])
         XCTAssertNil((body["gemini"] as? [String:Any])?["running"])
         device.sources = []
         try registry.file.write([device])
