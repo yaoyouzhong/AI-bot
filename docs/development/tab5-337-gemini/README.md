@@ -25,3 +25,11 @@
 ## TAB5 337-R7
 
 在 R6 上应用 `337-R6-to-R7.patch`，保留后台权限核对期间的会话读取点击。用 `R7-SOURCE-SHA256.txt` 校验 1090 个文件，清单 SHA-256 为 `4f481bc44eee599f28c7cf47b297e25a40948de4863968b883fbafea4264a934`。
+
+## TAB5 337-R8 和 337-R9
+
+R8 为同轮双语完成播报的独立候选。已从 R7 源包与 R8 的九个文件生成完整二进制补丁 `337-R7-to-R8.patch`，包括四个新增语音资源和内部修订。仅在 R7 上使用，已合入 R8 的树无需再应用。R8 原始覆盖包 SHA-256 为 `5f1592583fd7318f75ea55b3a25b586499da4daba3794048206b191892407b5e`。
+
+R9 基于 R8，应用 `337-R8-to-R9.patch`，只修改修订标记、额度卡渲染和两份离屏测试源文件。升级时使用 0.2.337-ui 与内嵌 R9。退格实现所在的 `firmware/main/ui.c` 与 R8 相同，SHA-256 为 `9f3a3103b55566dda9b56d83235e4cc8f9f443ad71ed01b7667fab34265d3d1b`。
+
+在独立的无 Git 元数据的源码副本中分别执行 `git -c core.autocrlf=false apply --no-index --whitespace=nowarn <补丁绝对路径>`。每次应用后分别校验 `R8-SOURCE-SHA256.txt` 和 `R9-SOURCE-SHA256.txt`，两次均已从干净的 R7 回放并核对 1094 个文件。R9 清单 SHA-256 为 `0cb89eee77f1299c61b6db5ff939a072bb7aa64857a3ba41edc53e9a27c47714`。
