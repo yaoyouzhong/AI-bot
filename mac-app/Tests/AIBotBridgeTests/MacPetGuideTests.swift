@@ -10,6 +10,28 @@ final class MacPetGuideTests: XCTestCase {
         XCTAssertEqual([-1,0,79,80,289,290,324,325,405].map(pet.frameIndex), [0,0,0,1,1,2,2,0,1])
     }
 
+    @MainActor func testPlaybackIconFollowsLanguageAndAction() {
+        _ = NSApplication.shared
+        let original = UiText.language
+        defer { UiText.apply(original) }
+        let guide = MacPetGuide(selection:{ _ in nil })
+        if guide.paused { guide.pause.performClick(nil) }
+        func check(_ action: String) {
+            XCTAssertEqual(guide.pause.title, action)
+            XCTAssertEqual(guide.pause.image?.accessibilityDescription, action)
+        }
+        UiText.apply("zh-CN")
+        check("暂停")
+        guide.pause.performClick(nil)
+        check("继续")
+        UiText.apply("en")
+        check("Resume")
+        guide.pause.performClick(nil)
+        check("Pause")
+        UiText.apply("zh-CN")
+        check("暂停")
+    }
+
     @MainActor func testAppearanceSelected() throws { try exercise(useAssets:true) }
     @MainActor func testAppearanceByteSprout() throws { try exercise(useAssets:false) }
 

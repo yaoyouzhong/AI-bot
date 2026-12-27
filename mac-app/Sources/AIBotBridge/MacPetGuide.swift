@@ -80,8 +80,9 @@ final class MacPetGuide: NSView {
         }
         choices.setAccessibilityLabel(UiText.get("appearance.guide.title"))
         setAccessibilityLabel("Codex, Claude, Gemini · " + (choices.label(forSegment:pose.rawValue) ?? ""))
-        pause.image = NSImage(systemSymbolName:paused ? "play.fill" : "pause.fill", accessibilityDescription:nil)
-        pause.title = UiText.get(paused ? "appearance.guide.resume" : "appearance.guide.pause")
+        let action = UiText.get(paused ? "appearance.guide.resume" : "appearance.guide.pause")
+        pause.title = action
+        pause.image = NSImage(systemSymbolName:paused ? "play.fill" : "pause.fill", accessibilityDescription:action)
     }
 
     @objc private func selectPose() {
