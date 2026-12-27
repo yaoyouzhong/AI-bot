@@ -3,7 +3,7 @@ import Foundation
 /// One channel per selection epoch. Production has no submitter until an
 /// App-managed Mac Sidecar has been verified. There is no CLI fallback.
 final class MacGeminiReply {
-    enum Receipt { case sent, failed, unknown }
+    enum Receipt { case sent, failed, unknown, offline }
     typealias Submit = (String, String, () -> Bool) -> Receipt
     private let desktop: MacGeminiDesktop?
     private let target: MacGeminiDesktop.Selection?
@@ -38,9 +38,15 @@ final class MacGeminiReply {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             var result = "failed"
             defer { lock.lock(); state = result; lock.unlock() }
-            guard current(), let live = desktop.resolve(target.entry.choice, current: current),
-                  live.idle, target.entry.matches(live), current() else { return }
-            switch submit(live.choice.id, message, current) {
+            // A peer probe may take time. Recheck the grant, project, inode,
+            // length, timestamp and idle state immediately before dispatch.
+            func ready() -> Bool {
+                guard current(), let live = desktop.resolve(target.entry.choice, current: current) else { return false }
+                return live.idle && target.entry.matches(live) && current()
+            }
+            guard ready() else { return }
+            switch submit(target.entry.choice.id, message, ready) {
+            case .offline: result = "offline"
             case .sent: result = "sent"
             case .failed: break
             case .unknown:

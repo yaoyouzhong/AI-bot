@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SQLite3
 
 /// Local App metadata. Only an explicit selection can load a history.
@@ -85,7 +86,8 @@ struct MacGeminiDesktop {
 
     // Read a bounded tail from a verified regular file. Ignore an uncommitted
     // final line. No path or conversation identifier comes from the wire.
-    func lines(_ entry: Entry, limit: Int, current: () -> Bool, incomplete: () -> Void = {},
+    func lines(_ entry: Entry, limit: Int, current: () -> Bool, after: Selection? = nil,
+               capture: ((SHA256.Digest) -> Void)? = nil, incomplete: () -> Void = {},
                visit: ([String: Any]) -> Void) -> Bool {
         guard current(), MacAntigravityAcp.validLocalDirectory(entry.url.deletingLastPathComponent().path) else { return false }
         let fd = open(entry.url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
@@ -94,16 +96,26 @@ struct MacGeminiDesktop {
         defer { try? handle.close() }
         var st = stat()
         guard fstat(fd, &st) == 0, st.st_ino == entry.inode, st.st_size == entry.length else { return false }
-        let start = max(0, entry.length - limit)
+        let start = after?.entry.length ?? max(0, entry.length - limit)
         do {
+            if let after {
+                // A truncation followed by an in-place rewrite can keep the inode.
+                // Require the original bounded replay bytes at the original offset.
+                let count = min(start, limit)
+                guard entry.inode == after.entry.inode, (1...limit).contains(entry.length - start) else { return false }
+                try handle.seek(toOffset: UInt64(start - count))
+                guard let old = try handle.read(upToCount:count), old.count == count,
+                      SHA256.hash(data: old) == after.digest, current() else { return false }
+            }
             try handle.seek(toOffset: UInt64(start))
             guard let data = try handle.read(upToCount: entry.length - start), data.count == entry.length - start else { return false }
-            if data.last != 10 { incomplete() }
+            capture?(SHA256.hash(data:data))
+            if data.last != 10 && after == nil { incomplete() }
             var offset = 0
             while let lf = data[offset...].firstIndex(of: 10) {
                 guard current() else { return false }
                 defer { offset = lf + 1 }
-                if offset == 0 && start != 0 { continue }
+                if offset == 0 && start != 0 && after == nil { continue }
                 guard (1...1_048_576).contains(lf - offset),
                       let row = (try? JSONSerialization.jsonObject(with: data[offset..<lf])) as? [String: Any] else {
                     incomplete()
@@ -138,6 +150,7 @@ struct MacGeminiDesktop {
         let entry: Entry
         let preview: MacAntigravityApprovedPreview
         let lastStep: Int64?
+        let digest: SHA256.Digest
     }
 
     func load(_ choice: MacAntigravitySessionChoice, current: () -> Bool) -> Selection? {
@@ -145,9 +158,9 @@ struct MacGeminiDesktop {
         var turn = -1, visibleTurn = -1, lastTurn = -1, size = 0, filtered = false
         var truncated = entry.length > MacAntigravityAcp.maxReplayBytes
         var messages = [MacAntigravityApprovedMessage](), lastStep: Int64?
-        var baselineComplete = true
+        var baselineComplete = true, digest: SHA256.Digest?
         let ok = lines(entry, limit: MacAntigravityAcp.maxReplayBytes, current: current,
-                       incomplete: { baselineComplete = false }) { row in
+                       capture: { digest = $0 }, incomplete: { baselineComplete = false }) { row in
             if let step = MacTab5Protocol.integer(row["step_index"]), step >= 0 { lastStep = max(lastStep ?? 0, step) }
             else { baselineComplete = false }
             let question = Self.user(row)
@@ -166,27 +179,25 @@ struct MacGeminiDesktop {
                 size -= messages.removeFirst().text.utf8.count
             }
         }
-        guard ok, let fresh = resolve(choice, current: current), entry.matches(fresh), current() else { return nil }
+        guard ok, let digest, let fresh = resolve(choice, current: current), entry.matches(fresh), current() else { return nil }
         let first = messages.first?.turn ?? 0
         let visible = messages.map { MacAntigravityApprovedMessage(role: $0.role, text: $0.text, turn: $0.turn - first) }
         return Selection(entry: fresh, preview: .init(title: fresh.choice.title ?? "Gemini", messages: visible,
-                        filtered: filtered || messages.isEmpty, truncated: truncated), lastStep: baselineComplete ? lastStep : nil)
+                        filtered: filtered || messages.isEmpty, truncated: truncated), lastStep: baselineComplete ? lastStep : nil, digest: digest)
     }
 
     func confirmed(_ target: Selection, text: String, current: () -> Bool) -> Bool {
         guard let previous = target.lastStep, let entry = resolve(target.entry.choice, current: current),
-              entry.inode == target.entry.inode, entry.length > target.entry.length,
-              entry.length - target.entry.length < MacAntigravityAcp.maxReplayBytes else { return false }
+              entry.length > target.entry.length else { return false }
         var found: Bool?
-        var complete = true
-        let ok = lines(entry, limit: MacAntigravityAcp.maxReplayBytes, current: current,
-                       incomplete: { complete = false }) { row in
+        let ok = lines(entry, limit: MacAntigravityAcp.maxReplayBytes, current: current, after: target,
+                       incomplete: { if found == nil { found = false } }) { row in
             guard found == nil, Self.user(row) else { return }
             guard let step = MacTab5Protocol.integer(row["step_index"]) else { found = false; return }
-            guard step > previous else { return }
+            guard step > previous else { found = false; return }
             found = Self.content(row)?.replacingOccurrences(of: "\r\n", with: "\n") ==
                     text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\r\n", with: "\n")
         }
-        return ok && complete && found == true
+        return ok && found == true && current()
     }
 }

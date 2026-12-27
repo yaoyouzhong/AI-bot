@@ -243,11 +243,15 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         }
         let calls = NSLock()
         var submissions = 0
-        let submit: MacGeminiReply.Submit = { id, text, current in
-            guard id == target, current(), text == "hello 中文" else { return .failed }
+        let peer = app ? LocalGeminiPeer(MacGeminiSidecar(managed: { true }) { argv in
+            guard let target, argv == ["agentapi","send-message","--as-user","--",target,"hello 中文"] else {
+                return .notStarted
+            }
             calls.lock(); submissions += 1; calls.unlock()
-            return .sent
-        }
+            return .finished(exit:0, acceptedConversation:UUID(uuidString:target))
+        }) : nil
+        defer { peer?.stop() }
+        let submit = peer.map { MacGeminiSidecar.submitter(connection:$0.connection) }
         let service = MacTab5Service(port:0,host:{nil},gallery:MacTab5Gallery(directory:directory),
             computer:MacTab5Computer(defaults:defaults,backend:.init(read:{[:]},perform:{_,_,_ in false})),
             codex:codex,voice:MacTab5Voice(enabled:{false}),birthdays:MacBirthdays(directory:directory),
@@ -255,7 +259,7 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             sourceEnabled:{state.source($0)},claudeReplies:MacClaudeReplyReader(root:claudeRoot,enabled:{false}),
             load:{pair},save:{_ in},claudeWorkspace:claude,hostInput:{(state.tick(),0)},wifiClock:{state.tick()},
             antigravityOwner:{state.owner($0)},reviewedWallClock:{state.wall()},antigravityCLI:direct ? {cli.path}:nil,
-            geminiDesktop:fixture?.desktop,geminiSubmit:app ? submit:nil,antigravityReadRequest:{ token in requested.append(token);requestReady?.fulfill() })
+            geminiDesktop:fixture?.desktop,geminiSubmit:submit,antigravityReadRequest:{ token in requested.append(token);requestReady?.fulfill() })
         defer { service.stop() }
         let date = Date(timeIntervalSince1970:1_800_000_000)
         let snapshot = MacStatusSnapshot(version:1,time:"12:00:00",epochUtc:Int64(date.timeIntervalSince1970),utcOffsetSeconds:0,capturedAt:date,

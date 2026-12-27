@@ -48,3 +48,17 @@
 待验收：Windows / TAB5｜协调端合入前先核对 Mac 增量与 Windows 存档并统一版本。Windows 修订后原会话发送回执和生成后点击读取按原交接另验，实发需另有授权。
 
 待验收：ESP8266｜实物 Orbit、拔线后 Wi-Fi 恢复、重连与原展示顺序保持。未部署或刷机。
+
+## 受管理 Sidecar 的隔离复核
+
+接续 Mac 提交 `5314a3693aa3b993664c1151226bd3819842a593`。Windows 已回报核验前一份 ZIP 和参考树。Windows 运行代码已到 cf0dfe43，此处没有将其作为 Mac 构建基线。
+
+[Google Sidecars 文档](https://antigravity.google/docs/sidecars/)说明，App 从全局目录发现清单，由用户在 Automations 启用并由 App 管理进程和 agentapi。当前 Mac 的 Antigravity 2.43.1 及随附 language_server 通过 Apple 严格签名验证，签名团队均为 EQHXZ8M8AV。随附工具摘要为 `fe6d2adcf92165d09ac06f29d162daf8e2155f562f061e4b79e10e82d5aa0669`，帮助限定 --as-user 仅供 Sidecar。未发现约定的 aibot-gemini/sidecar.json。未读用户配置正文，未创建、启用或安装服务。
+
+MacGeminiSidecar.swift 提供内存清单预览、一次性定向票据和 XPC 请求响应。仅测试创建匿名同进程端点。客户端适配器以桩返回结构化接收结果。真实启动、跨进程身份信任及输出格式均未验证，AppDelegate 继续不接入提交器。探测后再核验选择和授权。未启动返回失败，交付后超时、回执错目标或无确证保留未知，不重发。
+
+MacGeminiSidecarTests 的两项合成回归曾出现三处断言失败。旧逻辑可能因助手尾行尚在写入漏认已提交输入，也可能在原文件被重写或新增记录复用旧步骤时误认后续同文。现按原长度、文件身份和内存中的有限历史摘要确认连续性，只比对新增区首个明确用户输入。修复后 26 项定向测试通过，含 8 项 Sidecar 测试，并从加密 Wi-Fi RPC 合成入口走到匿名 XPC 与客户端桩。这些为 Mac 合成发现，Windows 当时回执丢失的原因仍需独立确认。
+
+待验收：macOS｜另获授权后才可部署经签名的独立助手、由用户审阅并启用、核验 App 托管的启动环境及双向进程身份、确认 agentapi 在 Mac 上的应答格式。确认这些条件后，另获实发授权再核对指定测试会话。调用参数可能被本机同用户进程看到，App 也可能保存事件。助手不得把正文或凭据输出到日志。
+
+待验收：Windows｜复核首条新增输入后紧跟半行、原文件被原地重写及步骤复用，不能借用 Mac 的桩结果确认实发。
