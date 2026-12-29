@@ -90,20 +90,33 @@ internal sealed class Tab5DisplaySettingsForm : Form
         _body.Controls.Add(fields,0,1);
 
         var order=Bar(5);
+        order.RowCount=2;
+        order.RowStyles.Add(new(SizeType.AutoSize));
         order.Margin=new(0,6,0,8);
         _cycle.Font=SettingsWindow.SectionFont();
         _cycle.Anchor=AnchorStyles.Left;
         _cycle.Margin=Padding.Empty;
-        order.Controls.Add(_cycle,0,0);
-        order.Controls.Add(UiText.Localize(new Label{AutoSize=true,Anchor=AnchorStyles.Left,Margin=new(6,0,6,0)},"display.spacing"),1,0);
+        order.Controls.Add(_cycle,0,1);
+        order.Controls.Add(UiText.Localize(new Label{AutoSize=true,Anchor=AnchorStyles.Left,Margin=new(6,0,6,0)},"display.spacing"),1,1);
         _interval.Width=Math.Max(74,LogicalToDeviceUnits(65));
         _interval.Anchor=AnchorStyles.Left;
         _interval.Margin=new(0,0,10,0);
-        order.Controls.Add(_interval,2,0);
+        order.Controls.Add(_interval,2,1);
         var up=UiText.Localize(new Button{Name="tab5-page-up",Margin=new(0,0,6,0)},"display.order_up");
         var down=UiText.Localize(new Button{Name="tab5-page-down",Margin=Padding.Empty},"display.order_down");
-        order.Controls.Add(up,3,0);
-        order.Controls.Add(down,4,0);
+        order.Controls.Add(up,3,1);
+        order.Controls.Add(down,4,1);
+        // Give the checkbox its own line only when the localized row cannot fit.
+        order.Layout+=(_,_)=>{
+            int required=order.Controls.Cast<Control>().Sum(c=>
+                (c.AutoSize?c.GetPreferredSize(Size.Empty).Width:c.Width)+c.Margin.Horizontal);
+            bool wrap=required>order.DisplayRectangle.Width;
+            if(order.GetRow(_cycle)==(wrap?0:1))return;
+            order.SuspendLayout();
+            order.SetRow(_cycle,wrap?0:1);
+            order.SetColumnSpan(_cycle,wrap?order.ColumnCount:1);
+            order.ResumeLayout(false);
+        };
         _body.Controls.Add(order,0,2);
         _pages.Columns.Add(UiText.Get("display.cycle_pages"),300);
         _pages.Dock=DockStyle.Fill;
