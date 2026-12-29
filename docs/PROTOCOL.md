@@ -2067,7 +2067,7 @@ No control, pairing, authorization, content, resource ID or desktop language pre
 - 有效周窗提供 `daily`，表示每天可用的总额度百分点。用余量除以距重置天数（最少按 1 天计），向下保留一位小数。无需预计耗尽时间。短窗不带此值。满足估算条件时可附 `emptyAt`，离散程度至少 0.30 且预计时长在 120 秒至 192 小时之间时附 `earliestAt`、`latestAt`，均为 Unix 秒。
 - 每家只发一个窗口。先选等级较高者，同级先选实测耗尽，再选有估计的窗口。同为风险且都有估计时优先更早的 `emptyAt`，其余相同优先周窗。账号、去重标识、用量习惯和提醒记录均不进入此对象。ESP8266 不接收此对象。
 - 桌面 App 目录先于下节 CLI 目录，索引无法验证主会话时关闭 App 入口。两者共用 `catalog`、`project-list`、`select` 和只读租约。重新读取使用同一行当前的快照发起 `select`，成功后必须换用新快照。计数针对完整的可读快照，过滤及截断另有标记。
-- 配对 Wi-Fi 上的 `data.geminiReplyVersion=1` 表示可查询回复状态。加密 `gemini-reply` 仅接受 `v=2,kind,op,session,issuedAt,share,id,snapshot`。操作 `lease` 只查询，`send` 另须提供非空的 `message`，上限 2000 个 UTF-8 字节。请求时间限过去 6 秒到未来 2 秒。返回 `v,share,id,snapshot,reply`。Mac 未核验 App 托管的 Sidecar，当前正式运行路径固定返回 `readonly`。测试桩中 `sent` 表示客户端接收，`unknown` 表示须在电脑核对，不得重发。
+- 配对 Wi-Fi 以及下文 337-R11 起受支持的已认证自动目录通道上的 `data.geminiReplyVersion=1` 表示可查询回复状态。加密 `gemini-reply` 仅接受 `v=2,kind,op,session,issuedAt,share,id,snapshot`。操作 `lease` 只查询，`send` 另须提供非空的 `message`，上限 2000 个 UTF-8 字节。请求时间限过去 6 秒到未来 2 秒。返回 `v,share,id,snapshot,reply`。Mac 仅在核验 App 托管的 Sidecar 后声明此能力，CLI 会话始终只读。`sent` 表示客户端接收，`unknown` 表示须在电脑核对，不得重发。
 
 ## TAB5 按需查看 Gemini CLI 会话（Windows / macOS）
 
@@ -2149,3 +2149,9 @@ All three clients share the same overview states. An idle desktop app stays read
 ## TAB5 337-R16 分组目录与回复展示
 
 沿用 v2 请求与字段。设备可在同一有效配对授权内显示已校验的连续目录前缀，剩余批次到达前不绑定尚未读取的行。断链、撤销、主机或会话变化及离页均清理。暂时失败只允许重试只读项目与目录请求及无内容列表续期，不重放选择或发送。历史传输中的 page 是同一 turn 的分片，依据 message、part、parts 按序拼接，turn 的边界仍为显式用户输入。会话级 filtered、truncated 不代表每一轮都被裁剪。桌面 App 的正文处理见 [双端交接](development/GEMINI-LINKS-HANDOFF-20261228.md)。
+
+## macOS 0.6.57 与 TAB5 337-R25 的 Gemini 会话
+
+Mac 沿用上文 R11 的通道规则及分组目录协议。首次认证可先准备索引，仍须收到有效状态确认才能读取。未选择会话且目录完整时，设备在原有效期内可以保留标题显示。换通道后，桥接按新连接重新核对权限并发放新的目录授权。旧标题不能用于选择、读取详情、续期或发送。正常退出时，桥接停止提供新的备用 Wi-Fi 目录，在最后一份备用状态失效前维持 USB 的实际采样和有效续期。此过程不延长授权。
+
+只有同一登录用户、由 Antigravity 托管且通过同构建验证的辅助进程可用时，Mac 才声明回复能力。仅可向已明确选定、工作区有效、处于空闲且步骤基线完整的 App 主会话提交文字。失联后停止声明，已提交快照仍可查询终态。CLI 始终只读，ESP8266 不接收目录和回复能力。历史记录按零基轮次与轮内分片读取，切换通道不得重放选择和发送。

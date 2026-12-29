@@ -427,7 +427,7 @@ final class MacTab5Codex {
                            live.publicItems.contains(where: { !($0["text"] as? String ?? "").isEmpty }) {
                             ready[task] = live.turn
                         }
-                    } catch MacCodexDesktopError.unavailable {
+                    } catch is MacCodexDesktopIPC.NoListener, MacCodexDesktopError.unavailable {
                         // Disk evidence is only for the overview and companion.
                         // It cannot verify a pending request or authorize control.
                         if let state = localDisplayActivity?(task) { catalog[index]["companionState"] = state }

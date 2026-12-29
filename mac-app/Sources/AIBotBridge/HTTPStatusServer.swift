@@ -181,30 +181,52 @@ final class HTTPStatusServer {
                     if observe { self.statusDiagnosticLock.lock(); self.statusRequests += 1; self.statusDiagnosticLock.unlock() }
                     let transfer = UUID()
                     let response = self.response(for: request, raw: next, loopback: loopback, otaTransfer:transfer)
-                    let generated = ProcessInfo.processInfo.systemUptime
-                    if observe {
-                        let code = Int(String(data:response.prefix(12),encoding:.utf8)?.split(separator:" ").last ?? "") ?? 0
-                        self.statusDiagnosticLock.lock()
-                        self.statusResponses += 1; self.statusCode = code; self.statusBytes = response.count
-                        self.statusResponseMS = Int(max(0,generated-start)*1000); self.statusMaximumMS = max(self.statusMaximumMS,self.statusResponseMS)
-                        self.statusDiagnosticLock.unlock()
+                    let finish: (Data) -> Void = { [weak self] response in
+                        guard let self else { connection.cancel(); return }
+                        let generated = ProcessInfo.processInfo.systemUptime
+                        if observe {
+                            let code = Int(String(data:response.prefix(12),encoding:.utf8)?.split(separator:" ").last ?? "") ?? 0
+                            self.statusDiagnosticLock.lock()
+                            self.statusResponses += 1; self.statusCode = code; self.statusBytes = response.count
+                            self.statusResponseMS = Int(max(0,generated-start)*1000); self.statusMaximumMS = max(self.statusMaximumMS,self.statusResponseMS)
+                            self.statusDiagnosticLock.unlock()
+                        }
+                        let ota = request.method == "GET" && request.target.hasPrefix("/tab5/v1/ota/") && response.starts(with:Data("HTTP/1.1 200 ".utf8))
+                        let fast = request.headers["x-aibot-ota-flow"] == "tcp-v2"
+                        let headerBytes = response.range(of:Data("\r\n\r\n".utf8))?.upperBound ?? response.count
+                        let total = response.count-headerBytes
+                        self.deliver(response, connection: connection, timeoutSeconds:ota ? 360:180,
+                            chunkSize:ota && !fast ? 2048:16384, pause:ota && !fast ? 0.064:0,
+                            paced: !(ota && fast && self.tab5?.pipelinedOTA == true),
+                            progress:ota ? { [weak self] offset in
+                                self?.tab5?.firmwareControl.httpProgress(transfer,bytes:max(0,offset-headerBytes),total:total,elapsed:ProcessInfo.processInfo.systemUptime-generated)
+                            }:nil, observation: ota ? { [weak self] error in
+                                if error != 0 { self?.tab5?.firmwareControl.httpProgress(transfer,bytes:0,total:total,elapsed:ProcessInfo.processInfo.systemUptime-generated,error:error) }
+                            } : observe ? { [weak self] error in
+                            guard let self else { return }; self.statusDiagnosticLock.lock(); defer { self.statusDiagnosticLock.unlock() }
+                            if error == 0 { self.statusSends += 1 } else { self.statusSendErrors += 1 }
+                            self.statusSendError = error; self.statusSendMS = Int(max(0,ProcessInfo.processInfo.systemUptime-generated)*1000)
+                        } : nil)
                     }
-                    let ota = request.method == "GET" && request.target.hasPrefix("/tab5/v1/ota/") && response.starts(with:Data("HTTP/1.1 200 ".utf8))
-                    let fast = request.headers["x-aibot-ota-flow"] == "tcp-v2"
-                    let headerBytes = response.range(of:Data("\r\n\r\n".utf8))?.upperBound ?? response.count
-                    let total = response.count-headerBytes
-                    self.deliver(response, connection: connection, timeoutSeconds:ota ? 360:180,
-                        chunkSize:ota && !fast ? 2048:16384, pause:ota && !fast ? 0.064:0,
-                        paced: !(ota && fast && self.tab5?.pipelinedOTA == true),
-                        progress:ota ? { [weak self] offset in
-                            self?.tab5?.firmwareControl.httpProgress(transfer,bytes:max(0,offset-headerBytes),total:total,elapsed:ProcessInfo.processInfo.systemUptime-generated)
-                        }:nil, observation: ota ? { [weak self] error in
-                            if error != 0 { self?.tab5?.firmwareControl.httpProgress(transfer,bytes:0,total:total,elapsed:ProcessInfo.processInfo.systemUptime-generated,error:error) }
-                        } : observe ? { [weak self] error in
-                        guard let self else { return }; self.statusDiagnosticLock.lock(); defer { self.statusDiagnosticLock.unlock() }
-                        if error == 0 { self.statusSends += 1 } else { self.statusSendErrors += 1 }
-                        self.statusSendError = error; self.statusSendMS = Int(max(0,ProcessInfo.processInfo.systemUptime-generated)*1000)
-                    } : nil)
+                    // R22 polls ~2 s apart. Give only the authenticated status GET
+                    // one short, nonblocking chance to use the newly prepared frame
+                    // before responding. Never repeat a POST or a failed proof.
+                    if observe, response.starts(with: Data("HTTP/1.1 503 ".utf8)),
+                       self.tab5?.preparingWiFiCatalog == true {
+                        let raw = next, local = loopback, generation = self.listenerGeneration
+                        let deadline = start + 0.6
+                        func resumeStatus() {
+                            guard self.listenerGeneration == generation else { connection.cancel(); return }
+                            if ProcessInfo.processInfo.systemUptime < deadline, self.tab5?.preparingWiFiCatalog == true {
+                                self.queue.asyncAfter(deadline: .now() + .milliseconds(20)) { resumeStatus() }
+                                return
+                            }
+                            finish(self.response(for: request, raw: raw, loopback: local))
+                        }
+                        resumeStatus()
+                        return
+                    }
+                    finish(response)
                 }
             } catch {
                 connection.send(content: self.http(status: "400 Bad Request", body: Data()), completion: .contentProcessed { _ in connection.cancel() })

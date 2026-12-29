@@ -29,12 +29,12 @@ final class LocalGeminiPeer: NSObject, NSXPCListenerDelegate {
 final class MacGeminiSidecarTests: XCTestCase {
     private let id = UUID().uuidString.lowercased()
 
-    func testManifestIsOnlyAnInMemoryPreview() throws {
+    func testManifestPointsAtSameBinaryWithoutPermissions() throws {
         let bytes = try JSONEncoder().encode(MacGeminiSidecar.Manifest())
         let value = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
         XCTAssertEqual(Set(value.keys), ["display_name", "command", "args", "restart_policy"])
-        XCTAssertEqual(value["command"] as? String, "/Applications/AIBotBridge.app/Contents/Helpers/AIBotGeminiSidecar")
-        XCTAssertEqual(value["args"] as? [String], [])
+        XCTAssertEqual(value["command"] as? String, "/Applications/AIBotBridge.app/Contents/MacOS/AIBotBridge")
+        XCTAssertEqual(value["args"] as? [String], ["--gemini-sidecar"])
         XCTAssertEqual(value["restart_policy"] as? String, "always")
     }
 

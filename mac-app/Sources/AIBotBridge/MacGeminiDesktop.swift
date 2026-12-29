@@ -9,7 +9,7 @@ struct MacGeminiDesktop {
     private var brain: URL { root.appendingPathComponent("brain") }
 
     struct Entry {
-        let choice: MacAntigravitySessionChoice
+        var choice: MacAntigravitySessionChoice
         let url: URL, length: Int, inode: UInt64
         let state: String, busy: Bool, killed: Bool
         var active: Bool { !killed && (busy || state == "CASCADE_RUN_STATUS_RUNNING") }
@@ -26,6 +26,29 @@ struct MacGeminiDesktop {
         return attrs
     }
 
+    // A clean WAL shutdown can leave only the main file. Never ignore a live
+    // journal or accept a snapshot that changed during the read.
+    private struct ClosedIndex: Equatable {
+        let device: dev_t, inode: ino_t, size: off_t
+        let modified: Int, modifiedNS: Int, changed: Int, changedNS: Int
+
+        init?(_ path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+                  info.st_uid == geteuid(), info.st_nlink == 1 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+            size = info.st_size
+            modified = info.st_mtimespec.tv_sec
+            modifiedNS = info.st_mtimespec.tv_nsec
+            changed = info.st_ctimespec.tv_sec
+            changedNS = info.st_ctimespec.tv_nsec
+            for suffix in ["-wal", "-shm", "-journal"] {
+                guard lstat(path + suffix, &info) == -1, errno == ENOENT else { return nil }
+            }
+        }
+    }
+
     // Do not infer membership by enumerating brain when the primary index
     // cannot prove an entry is a non-archived root conversation.
     func entries(names: Bool, current: () -> Bool = { true }) -> [Entry]? {
@@ -39,21 +62,51 @@ struct MacGeminiDesktop {
         guard sqlite3_open_v2(canonical, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK else { return nil }
         sqlite3_busy_timeout(db, 60)
         let labels = names ? "substr(title,1,512),substr(workspace_uris,1,8192)" : "'',''"
+        // Older indexes may not have project_id. Quoted identifiers can turn
+        // into string literals on SQLite, so check the schema explicitly.
+        let projects = names && sqlite3_table_column_metadata(db,nil,"conversation_summaries","project_id",nil,nil,nil,nil,nil) == SQLITE_OK
+        let projectColumn = projects ? "substr(project_id,1,37)" : "NULL"
         let sql = """
-          SELECT conversation_id,status,not_fully_idle,killed,\(labels) FROM conversation_summaries
+          SELECT conversation_id,status,not_fully_idle,killed,\(labels),\(projectColumn) FROM conversation_summaries
           WHERE nesting_depth=0 AND coalesce(parent_conversation_id,'')=''
           AND conversation_id NOT IN (SELECT conversation_id FROM conversations_fts WHERE archived=1)
           ORDER BY last_modified_time DESC LIMIT 96
           """
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        var snapshot: ClosedIndex?
+        let prepared = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        if prepared != SQLITE_OK {
+            // Apple's read-only SQLite cannot create missing WAL sidecars.
+            // Retain normal locking for every active database and fail closed
+            // on malformed schemas, busy writers or ambiguous file state.
+            guard prepared == SQLITE_CANTOPEN, let stamp = ClosedIndex(canonical) else { return nil }
+            sqlite3_finalize(stmt)
+            stmt = nil
+            sqlite3_close(db)
+            db = nil
+            let uri = URL(fileURLWithPath: canonical).absoluteString + "?mode=ro&immutable=1"
+            let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_URI
+            guard sqlite3_open_v2(uri, &db, flags, nil) == SQLITE_OK,
+                  sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+            snapshot = stamp
+        }
         func column(_ index: Int32) -> String {
             guard let ptr = sqlite3_column_text(stmt, index), sqlite3_column_bytes(stmt, index) <= 65536 else { return "" }
             return String(decoding: UnsafeBufferPointer(start: ptr, count: Int(sqlite3_column_bytes(stmt, index))), as: UTF8.self)
         }
         var result = [Entry](), seen = Set<UUID>()
+        var live = [UUID:Set<String>]()
+        var missing = [Int:UUID]()
         while current() {
             let step = sqlite3_step(stmt)
-            if step == SQLITE_DONE { return result }
+            if step == SQLITE_DONE {
+                if let snapshot, ClosedIndex(canonical) != snapshot { return nil }
+                for (i, project) in missing {
+                    if let paths = live[project], paths.count == 1 {
+                        result[i].choice.displayWorkspace = paths.first
+                    }
+                }
+                return result
+            }
             guard step == SQLITE_ROW else { return nil }
             let id = column(0)
             guard let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id.lowercased() else { continue }
@@ -64,13 +117,24 @@ struct MacGeminiDesktop {
                   let size = attrs[.size] as? Int, size > 0, let inode = attrs[.systemFileNumber] as? UInt64,
                   let modified = attrs[.modificationDate] as? Date else { continue }
             var workspace = brain.path
+            var unresolved: String?
+            let project = UUID(uuidString: column(6)).flatMap {
+                $0.uuidString == "00000000-0000-0000-0000-000000000000" ? nil : $0
+            }
             if names, let uris = try? JSONDecoder().decode([String].self, from: Data(column(5).utf8)),
                let uri = uris.first, let local = URL(string: uri), local.isFileURL, (local.host ?? "").isEmpty,
-               local.query == nil, local.fragment == nil, MacAntigravityAcp.validLocalDirectory(local.path) {
-                workspace = local.path
+               local.query == nil, local.fragment == nil {
+                if MacAntigravityAcp.validLocalDirectory(local.path) {
+                    workspace = local.path
+                    if let project, uris.count == 1 { live[project,default:[]].insert(workspace) }
+                } else {
+                    unresolved = "missing:" + (project?.uuidString ?? id)
+                    if let project, uris.count == 1 { missing[result.count] = project }
+                }
             }
             let title = MacAntigravityPreviewText.safe(column(4), limit: 96) ?? "Gemini"
-            let choice = MacAntigravitySessionChoice(id: id, directory: workspace, title: title, updatedAt: modified)
+            var choice = MacAntigravitySessionChoice(id: id, directory: workspace, title: title, updatedAt: modified)
+            choice.missingWorkspace = unresolved
             result.append(Entry(choice: choice, url: url, length: size, inode: inode, state: column(1),
                                 busy: sqlite3_column_type(stmt, 2) != SQLITE_INTEGER || sqlite3_column_int(stmt, 2) != 0,
                                 killed: sqlite3_column_type(stmt, 3) != SQLITE_INTEGER || sqlite3_column_int(stmt, 3) != 0))
@@ -80,7 +144,7 @@ struct MacGeminiDesktop {
 
     func resolve(_ choice: MacAntigravitySessionChoice, current: () -> Bool) -> Entry? {
         entries(names: true, current: current)?.first {
-            $0.choice.id == choice.id && $0.choice.directory == choice.directory
+            $0.choice.id == choice.id && $0.choice.directory == choice.directory && $0.choice.groupKey == choice.groupKey
         }
     }
 
@@ -166,7 +230,11 @@ struct MacGeminiDesktop {
             let question = Self.user(row)
             if question { turn += 1 }
             guard turn >= 0, question || Self.answer(row) else { return }
-            guard let text = MacAntigravityPreviewText.safeHistory(Self.content(row)?.replacingOccurrences(of: "\r\n", with: "\n")) else {
+            let clipped = row["truncated_fields"] != nil && (row["truncated_fields"] as? [String])?.contains("content") != false
+            let visible = question ? MacAntigravityPreviewText.safeHistory(Self.content(row)?.replacingOccurrences(of: "\r\n", with: "\n"))
+                : MacAntigravityPreviewText.desktopAnswer(row["content"] as? String ?? "", clipped: clipped,
+                                                        filtered: &filtered, truncated: &truncated)
+            guard let text = visible else {
                 filtered = true
                 if row["truncated_fields"] != nil { truncated = true }
                 return

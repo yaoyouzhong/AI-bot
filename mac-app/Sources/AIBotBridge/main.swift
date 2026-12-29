@@ -1,5 +1,17 @@
 import AppKit
 import MacKeychainSupport
+if CommandLine.arguments.dropFirst().first == "--gemini-sidecar" {
+    guard CommandLine.arguments.count == 2 else { exit(2) }
+    exit(MacGeminiLink.serve())
+}
+if CommandLine.arguments.dropFirst().first == "--gemini-sidecar-status" {
+    exit(MacGeminiLink.probe() ? 0 : 1)
+}
+if CommandLine.arguments.dropFirst().first == "--gemini-sidecar-manifest" {
+    guard let path = Bundle.main.executableURL?.path, path.hasSuffix(".app/Contents/MacOS/AIBotBridge") else { exit(2) }
+    FileHandle.standardOutput.write(try JSONEncoder().encode(MacGeminiSidecar.Manifest(command:path)))
+    exit(0)
+}
 if CommandLine.arguments.count==3,CommandLine.arguments[1]=="--self-test-device-status-ui" {
     do { try MainActor.assumeIsolated { try MacDeviceStatusUiValidation.run(URL(fileURLWithPath:CommandLine.arguments[2],isDirectory:true)) };exit(0) }
     catch { fputs("Device status UI verification failed: \(error)\n",stderr);exit(1) }

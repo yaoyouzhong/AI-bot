@@ -27,6 +27,30 @@ struct AntigravityQuotaSnapshot: Codable, Equatable {
 // Only the documented local CLI read-only command, with bounded execution and a
 // version gate. Never read Google credential files, Keychain or private APIs.
 actor MacAntigravityQuota {
+    static let displayKey = "antigravity_display_v1"
+    static func display(_ sample: AntigravityQuotaSnapshot, now: Date) -> AntigravityQuotaSnapshot? {
+        guard sample.source == "agy_usage", sample.status == "ok", let date = sample.updatedAt,
+              (0...604800).contains(now.timeIntervalSince(date)), (1...3).contains(sample.groups.count) else { return nil }
+        let names = ["gemini":"Gemini Models", "claude_gpt":"Claude and GPT Models", "gemini_argon":"Gemini Argon"]
+        var seen = Set<String>(), groups = [AntigravityQuotaGroup]()
+        var usable = false
+        for group in sample.groups {
+            guard let name = names[group.id], seen.insert(group.id).inserted, (1...2).contains(group.windows.count) else { return nil }
+            var durations = Set<Int>()
+            for w in group.windows {
+                guard [18000,604800].contains(w.durationSeconds), durations.insert(w.durationSeconds).inserted,
+                      group.id != "gemini_argon" || w.durationSeconds == 604800 else { return nil }
+                if let n = w.remainingPercent {
+                    guard (0...100).contains(n), w.remainingCount == nil else { return nil }
+                }
+                if let n = w.remainingCount, !(0...1e15).contains(n) { return nil }
+                if w.disabled != true && (w.remainingPercent != nil || w.remainingCount != nil) { usable = true }
+            }
+            groups.append(.init(id:group.id, name:name, windows:group.windows))
+        }
+        return usable ? .init(source:"agy_usage", status:"ok", updatedAt:date, stale:true, groups:groups) : nil
+    }
+
     static let setting = "antigravity_quota_enabled"
     private var nextPoll = Date.distantPast
     private var inFlight = false

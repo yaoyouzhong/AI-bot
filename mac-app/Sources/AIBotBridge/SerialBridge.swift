@@ -132,11 +132,11 @@ final class SerialBridge {
     var deviceHost: String? { connectionState.snapshot().host }
     var espVerifiedHandshake: MacESPVerifiedHandshake? { connectionState.verifiedHandshake() }
 
-    func start() {
+    func start(deferringFirstProbeOf port: String? = nil) {
         lock.lock()
         stopped = false
         lock.unlock()
-        queue.async { [weak self] in self?.run() }
+        queue.async { [weak self] in self?.run(deferringFirstProbeOf: port) }
     }
 
     func stop() {
@@ -225,10 +225,21 @@ final class SerialBridge {
         return true
     }
 
-    private func run() {
+    // Small-screen probing holds an exclusive lease for several seconds.
+    // Let a paired TAB5 claim its port first. A stale path must not hide an
+    // ESP that later reuses the port, so defer it for just one scan.
+    static func probePorts(_ ports: [String], deferred: inout String?) -> [String] {
+        guard let path = deferred else { return ports }
+        deferred = nil
+        return ports.filter { $0 != path }
+    }
+
+    private func run(deferringFirstProbeOf port: String?) {
+        var deferred = port
         while !isStopped {
-            let ports = Self.candidatePorts()
-            if ports.isEmpty { noteProbe("未发现 USB 串口") }
+            let discovered = Self.candidatePorts()
+            let ports = Self.probePorts(discovered, deferred: &deferred)
+            if discovered.isEmpty { noteProbe("未发现 USB 串口") }
             for path in ports where !isStopped && enabled() {
                 run(path: path)
             }

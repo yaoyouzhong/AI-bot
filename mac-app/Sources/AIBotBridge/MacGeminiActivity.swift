@@ -4,7 +4,7 @@ import Foundation
 final class MacGeminiActivity {
     private let desktop: MacGeminiDesktop
     private let started: Date
-    private let appRunning: () -> Bool
+    private let appRunning: (() -> Bool)?
     private var observedBusy = Set<String>()
     private struct Event {
         let step: Int64, date: Date, done: Bool
@@ -22,7 +22,7 @@ final class MacGeminiActivity {
         return f
     }()
 
-    init(desktop: MacGeminiDesktop, started: Date = Date(), appRunning: @escaping () -> Bool = { false }) {
+    init(desktop: MacGeminiDesktop, started: Date = Date(), appRunning: (() -> Bool)? = nil) {
         self.appRunning = appRunning
         self.desktop = desktop
         self.started = started
@@ -43,14 +43,15 @@ final class MacGeminiActivity {
     func capture(now: Date) -> ToolState {
         let epoch = Int64(now.timeIntervalSince1970)
         emitted = emitted.filter { now.timeIntervalSince($0.value) < 15 }
-        guard let entries = desktop.entries(names: false) else {
+        let online = appRunning?()
+        guard online != false, let entries = desktop.entries(names: false) else {
             samples.removeAll()
             observedBusy.removeAll()
-            return ToolState(state: "offline", ageSeconds: nil, completionSequence: sequence, completionAt: completedAt)
+            return ToolState(state: online == true ? "idle" : "offline", ageSeconds: nil, completionSequence: sequence, completionAt: completedAt)
         }
         var next = [String: Sample](), newest: Date?, running = 0
         var active = Set<String>()
-        let keepQuietTurns = !observedBusy.isEmpty && appRunning()
+        let keepQuietTurns = online == true
         for entry in entries {
             let id = entry.choice.id
             guard let modified = entry.choice.updatedAt, now.timeIntervalSince(modified) >= -5 else { continue }
@@ -82,7 +83,7 @@ final class MacGeminiActivity {
         samples = next
         observedBusy = active
         let age = newest.map { max(0, Int64(now.timeIntervalSince($0))) }
-        let state = running > 0 ? "working" : (age ?? 901) <= 900 ? "idle" : "offline"
+        let state = running > 0 ? "working" : online == true || (age ?? 901) <= 900 ? "idle" : "offline"
         return ToolState(state: state, ageSeconds: age,
                          completionActive: state != "offline" && sequence > 0 && (0..<8).contains(epoch - completedAt),
                          completionSequence: sequence, completionAt: completedAt, running: running == 0 ? nil : running)

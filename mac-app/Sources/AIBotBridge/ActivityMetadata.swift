@@ -12,6 +12,8 @@ struct MacActivityTotals {
     var codex = ToolState(state: "offline", ageSeconds: nil)
     var claude = ToolState(state: "offline", ageSeconds: nil)
     var gemini: ToolState?
+    var codexOnline: Bool?
+    var claudeOnline: Bool?
     var claudeTerminalIdle = false
     var domestic: MacDomesticActivity? = nil
 }
@@ -41,12 +43,16 @@ final class MacActivitySampler {
     private var scanning = false
 
     init(queue: DispatchQueue = DispatchQueue(label: "AI-bot.activity-sampling", qos: .utility),
-         gemini: MacGeminiActivity? = nil, scan: ((Date) -> MacActivityTotals)? = nil) {
+         gemini: MacGeminiActivity? = nil, detectClients: Bool = false, scan: ((Date) -> MacActivityTotals)? = nil) {
         self.queue = queue
         let metadata = MacActivityMetadata()
         self.scan = scan ?? { now in
             var result = metadata.capture(now: now)
             result.gemini = gemini?.capture(now: now)
+            if detectClients {
+                (result.codexOnline, result.claudeOnline) = MacDesktopPresence.capture()
+                if result.claudeTerminalIdle { result.claudeOnline = true }
+            }
             return result
         }
     }
@@ -58,7 +64,7 @@ final class MacActivitySampler {
             let elapsed = max(0, Int64(now.timeIntervalSince(sampledAt)))
             if let age = value.codex.ageSeconds {
                 value.codex.ageSeconds = age + elapsed
-                if age + elapsed > 900 { value.codex.state = "offline" }
+                if age + elapsed > 900 && value.codexOnline != true { value.codex.state = "offline" }
             }
             if let age = value.claude.ageSeconds {
                 value.claude.ageSeconds = age + elapsed
@@ -71,7 +77,7 @@ final class MacActivitySampler {
                 value.gemini?.completionActive = false
             }
             if elapsed > 30 {
-                value.gemini = nil
+                value.gemini = nil; value.codexOnline = nil; value.claudeOnline = nil
                 value.codex.state = "unknown"; value.claude.state = "unknown"
                 value.domestic?.state = "unknown"
             }
@@ -335,7 +341,7 @@ final class MacActivityMetadata {
         }
         snapshot.claudeTerminalIdle = MacClaudeNativeClient.allLiveTerminalsIdle(config: home.appendingPathComponent(".claude"))
         if snapshot.claudeTerminalIdle { snapshot.claude.state = "idle" }
-        if newest != .distantPast { snapshot.codex = ToolState(state: now.timeIntervalSince(newest)>900 ? "offline":codexState,ageSeconds:max(0,Int64(now.timeIntervalSince(newest))),completionAt:completion,tokensToday:usage["codex"] ?? 0) }
+        if newest != .distantPast { snapshot.codex = ToolState(state: now.timeIntervalSince(newest)>900 && codexState != "working" ? "offline":codexState,ageSeconds:max(0,Int64(now.timeIntervalSince(newest))),completionAt:completion,tokensToday:usage["codex"] ?? 0) }
         if let domestic = latest.filter({ !["claude","codex"].contains($0.key) }).max(by: { $0.value < $1.value }), now.timeIntervalSince(domestic.value) <= 900 {
             let providers = Dictionary(uniqueKeysWithValues: latest.filter { !["claude", "codex"].contains($0.key) && now.timeIntervalSince($0.value) <= 900 }.map { key, date in
                 (key, MacProviderActivity(tokensToday: usage[key] ?? 0, lastActivity: Int64(date.timeIntervalSince1970)))

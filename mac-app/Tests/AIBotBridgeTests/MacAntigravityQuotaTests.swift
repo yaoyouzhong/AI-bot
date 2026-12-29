@@ -28,6 +28,39 @@ final class MacAntigravityQuotaTests: XCTestCase {
         XCTAssertEqual(MacAntigravityQuota.parse(Data(#"{"status":"FAILED"}"#.utf8)).status,"unavailable")
         let stale=MacAntigravityQuota.merge(MacAntigravityQuota.missing("unavailable"),previous:q);XCTAssertTrue(stale.stale);XCTAssertEqual(stale.updatedAt,now);XCTAssertEqual(stale.groups,q.groups)
     }
+    func testDisplayCacheColdStartExpiresAndDoesNotSeedForecast() throws {
+        let suite = "quota.r21." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let store = MacDataStore(defaults:defaults)
+        let now = Date(timeIntervalSince1970:floor(Date().timeIntervalSince1970)-30)
+        var fresh = MacAntigravityQuota.parse(Data(fixture.utf8), now:now)
+        fresh.usageIdentity = "synthetic identity"
+        store.mergeAntigravityQuota(fresh)
+        let encoded = try XCTUnwrap(defaults.data(forKey:MacAntigravityQuota.displayKey))
+        let text = String(decoding:encoded,as:UTF8.self)
+        for item in ["synthetic identity","private text","untrusted name","usageIdentity"] { XCTAssertFalse(text.contains(item)) }
+        let restored = MacDataStore(defaults:defaults)
+        let previous = try XCTUnwrap(restored.snapshot().quotas?.antigravity)
+        XCTAssertEqual(previous.updatedAt,now)
+        XCTAssertTrue(previous.stale)
+        XCTAssertEqual(previous.groups.first?.windows.last?.remainingPercent,0)
+        XCTAssertNil(restored.snapshot().quotaForecast?["gemini"])
+        XCTAssertNil(MacAntigravityQuota.display(fresh,now:now.addingTimeInterval(604801)))
+        XCTAssertNil(MacAntigravityQuota.display(fresh,now:now.addingTimeInterval(-1)))
+        let invalid = AntigravityQuotaSnapshot(source:"agy_usage",status:"ok",updatedAt:now,stale:false,groups:[
+            .init(id:"gemini",name:"Untrusted",windows:[.init(durationSeconds:18000,remainingPercent:101,
+                remainingCount:nil,resetAt:nil,disabled:false)])])
+        for bad in [invalid,MacAntigravityQuota.missing("unavailable")] {
+            restored.mergeAntigravityQuota(bad)
+            XCTAssertEqual(restored.snapshot().quotas?.antigravity?.groups,previous.groups)
+            XCTAssertEqual(defaults.data(forKey:MacAntigravityQuota.displayKey),encoded)
+        }
+        restored.mergeAntigravityQuota(MacAntigravityQuota.parse(Data(fixture.replacingOccurrences(of:"0.375",with:"0.5").utf8)))
+        XCTAssertEqual(restored.snapshot().quotas?.antigravity?.stale,false)
+        XCTAssertEqual(MacDataStore(defaults:defaults).snapshot().quotas?.antigravity?.groups.first?.windows.first?.remainingPercent,50)
+    }
+
     func testVersionGateAndNoRealCLI() {
         XCTAssertTrue(MacAntigravityQuota.supportedVersion("Antigravity CLI version 1.5.22"));XCTAssertTrue(MacAntigravityQuota.supportedVersion("v1.6.0"));XCTAssertFalse(MacAntigravityQuota.supportedVersion("1.5.21"));XCTAssertFalse(MacAntigravityQuota.supportedVersion("unknown response 1.5.22"))
         var calls:[[String]]=[]
@@ -186,6 +219,10 @@ final class MacAntigravityQuotaTests: XCTestCase {
         func descendants(_ view:NSView)->[NSView]{[view]+view.subviews.flatMap(descendants)}
         let page=try XCTUnwrap(descendants(content).compactMap{$0 as? MacBridgeSettingsPage}.first)
         let hint=try XCTUnwrap(descendants(content).compactMap{$0 as? NSTextField}.first{$0.identifier?.rawValue=="antigravity-tab5-overview-hint"})
+        let help=try XCTUnwrap(descendants(content).first{$0.identifier?.rawValue=="tab5-gemini-help"} as? NSButton)
+        XCTAssertTrue(hint.isHidden)
+        help.performClick(nil)
+        XCTAssertFalse(hint.isHidden)
         let draft=MacSettingsDraft.editableValues(in:content)
         let output=ProcessInfo.processInfo.environment["AIBOT_ANTIGRAVITY_QUOTA_UI_PREVIEW_DIR"].map {URL(fileURLWithPath:$0)}
         if let output {try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)}
@@ -212,6 +249,37 @@ final class MacAntigravityQuotaTests: XCTestCase {
                 if let output {try MacTab5UIValidation.render(content,to:output.appendingPathComponent("antigravity-tab5-overview-\(context).png"))}
             }
         }
+        help.performClick(nil)
+        let form = try XCTUnwrap(editor as? MacTab5SettingsForm)
+        let before = try form.value()
+        func move(_ tag:Int) throws -> NSButton {
+            try XCTUnwrap(descendants(content).compactMap{$0 as? NSButton}.first{ $0.tag == tag && ["↑","↓"].contains($0.title) })
+        }
+        XCTAssertFalse(try move(0).isEnabled)
+        XCTAssertFalse(try move(15).isEnabled)
+        try move(1).performClick(nil)
+        XCTAssertEqual(try form.value().order,[1,0,2,3,4,5,6,7])
+        for language in ["zh-CN","en","zh-CN"] {
+            UiText.apply(language)
+            XCTAssertEqual(help.title,UiText.get("display.gemini_help"))
+            XCTAssertTrue(hint.isHidden)
+            XCTAssertEqual(try form.value().order.first,1)
+            let save = try XCTUnwrap(descendants(content).compactMap{$0 as? NSButton}.first{ $0.title == UiText.get("desktop.save_to_tab5") })
+            for bottom in [false,true] {
+                content.layoutSubtreeIfNeeded()
+                page.fitDocument()
+                page.contentView.scroll(to:.init(x:0,y:bottom ? max(0,(page.documentView?.frame.height ?? 0)-page.contentSize.height) : 0))
+                page.reflectScrolledClipView(page.contentView)
+                content.layoutSubtreeIfNeeded()
+                XCTAssertFalse(page.hasHorizontalScroller)
+                XCTAssertTrue(content.bounds.contains(save.convert(save.bounds,to:content)))
+                if let output, !FileManager.default.fileExists(atPath:output.appendingPathComponent("settings-\(language)-\(bottom ? "order":"top").png").path) {
+                    try MacTab5UIValidation.render(content,to:output.appendingPathComponent("settings-\(language)-\(bottom ? "order":"top").png"))
+                }
+            }
+        }
+        try move(0).performClick(nil)
+        XCTAssertEqual(try form.value(),before)
         if let output {
             try JSONSerialization.data(withJSONObject:geometry,options:[.prettyPrinted,.sortedKeys]).write(to:output.appendingPathComponent("antigravity-tab5-overview-layout.json"),options:.atomic)
         }

@@ -1,8 +1,6 @@
 import Foundation
 
-// Only for a pre-authenticated, App-managed connection. The app does not
-// discover peers, install helpers, launch agentapi or register a Mach service.
-// The isolated tests use an anonymous endpoint and an injected client.
+// The same one-use handler serves the signed local transport and anonymous XPC tests.
 @objc protocol MacGeminiSidecarRPC {
     func prepare(_ conversation: String, reply: @escaping (String) -> Void)
     func deliver(_ ticket: String, conversation: String, message: String,
@@ -10,11 +8,12 @@ import Foundation
 }
 
 final class MacGeminiSidecar: NSObject, MacGeminiSidecarRPC {
-    // Registration preview only. Never derive a command from the device.
+    // The managed process enters before AppKit or the bridge singleton.
     struct Manifest: Encodable {
         let display_name = "AI-bot · Gemini 会话"
-        let command = "/Applications/AIBotBridge.app/Contents/Helpers/AIBotGeminiSidecar"
-        let args: [String] = []
+        let command: String
+        let args = ["--gemini-sidecar"]
+        init(command: String = "/Applications/AIBotBridge.app/Contents/MacOS/AIBotBridge") { self.command = command }
         let restart_policy = "always"
     }
 
@@ -39,7 +38,7 @@ final class MacGeminiSidecar: NSObject, MacGeminiSidecarRPC {
         self.run = run
     }
 
-    private static func validID(_ text: String) -> Bool {
+    static func validID(_ text: String) -> Bool {
         guard let uuid = UUID(uuidString: text) else { return false }
         return uuid.uuidString.lowercased() == text.lowercased() && text != "00000000-0000-0000-0000-000000000000"
     }

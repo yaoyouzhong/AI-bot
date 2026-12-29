@@ -29,7 +29,7 @@ final class GeminiFixture {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: log(id).deletingLastPathComponent(), withIntermediateDirectories: true)
         try sql("""
-          INSERT INTO conversation_summaries VALUES ('\(id)','CASCADE_RUN_STATUS_IDLE',0,0,'Demo',
+          INSERT INTO conversation_summaries(conversation_id,status,not_fully_idle,killed,title,workspace_uris,nesting_depth,parent_conversation_id,last_modified_time) VALUES ('\(id)','CASCADE_RUN_STATUS_IDLE',0,0,'Demo',
           '["\(dir.absoluteString)"]',\(depth),'\(parent)',\(rank));
           INSERT INTO conversations_fts VALUES ('\(id)',\(archived ? 1 : 0));
           """)
@@ -59,6 +59,110 @@ final class MacGeminiDesktopTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { try FileManager.default.removeItem(at: dir) }
         return try GeminiFixture(dir)
+    }
+
+    @MainActor func testMissingRootUsesOnlyUniqueLiveProjectEvidenceForDisplay() throws {
+        let f = try fixture()
+        try f.sql("ALTER TABLE conversation_summaries ADD COLUMN project_id TEXT")
+        let old = try f.add("old"), live = try f.add("current"), other = try f.add("other")
+        let project = UUID().uuidString
+        try FileManager.default.removeItem(at: f.home.appendingPathComponent("old"))
+        func choices() throws -> [MacAntigravitySessionChoice] {
+            try XCTUnwrap(f.desktop.entries(names:true)).map(\.choice)
+        }
+        func oldChoice() throws -> MacAntigravitySessionChoice {
+            try XCTUnwrap(choices().first { $0.id == old })
+        }
+        try f.sql("UPDATE conversation_summaries SET project_id='00000000-0000-0000-0000-000000000000' WHERE conversation_id!='\(other)'")
+        XCTAssertNil(try oldChoice().displayWorkspace)
+        try f.sql("UPDATE conversation_summaries SET project_id='\(project)' WHERE conversation_id='\(old)'")
+        let unresolved = try oldChoice()
+        XCTAssertNotNil(unresolved.missingWorkspace)
+        XCTAssertNil(unresolved.displayWorkspace)
+        XCTAssertNotEqual(unresolved.groupLabel, "brain")
+        try f.sql("UPDATE conversation_summaries SET project_id='\(project)' WHERE conversation_id='\(live)'")
+        let mapped = try oldChoice()
+        XCTAssertEqual(mapped.groupLabel, "current")
+        XCTAssertEqual(mapped.directory,unresolved.directory)
+        XCTAssertNil(f.desktop.resolve(unresolved, current:{true}))
+        let browser = MacAntigravityBrowser(executable:nil, desktop:f.desktop, grouped:true, cached:try choices(), current:{true})
+        defer { browser.cancel() }
+        browser.start()
+        let menu = try XCTUnwrap(browser.catalog())
+        XCTAssertEqual(Set(menu.map(\.projectID)).count,2)
+        XCTAssertEqual(menu.filter { $0.projectTitle == "current" }.count,2)
+        let target = try XCTUnwrap(f.desktop.load(mapped,current:{true}))
+        let reply = MacGeminiReply(desktop:f.desktop,target:target,submit:{_,_,_ in XCTFail(); return .failed})
+        XCTAssertEqual(reply.reserve(nil,current:{true}),"readonly")
+        try f.sql("UPDATE conversation_summaries SET project_id='\(project)' WHERE conversation_id='\(other)'")
+        XCTAssertNil(try oldChoice().displayWorkspace)
+        XCTAssertNil(f.desktop.resolve(mapped,current:{true}))
+        try f.sql("UPDATE conversations_fts SET archived=1 WHERE conversation_id!='\(old)'")
+        XCTAssertNil(try oldChoice().displayWorkspace)
+    }
+
+    func testClosedWALWithoutSidecarsSupportsCatalogAndStatusReadOnly() throws {
+        let f = try fixture()
+        let id = try f.add()
+        try f.add(archived: true)
+        try f.add(depth: 1)
+        try f.sql("PRAGMA journal_mode=WAL")
+        let before = try Data(contentsOf: f.index)
+        XCTAssertEqual(Array(before[18...19]), [2, 2])
+        for names in [false, true] {
+            XCTAssertEqual(f.desktop.entries(names: names)?.map { $0.choice.id }, [id])
+            XCTAssertEqual(try Data(contentsOf: f.index), before)
+            for suffix in ["-wal", "-shm", "-journal"] {
+                XCTAssertFalse(FileManager.default.fileExists(atPath: f.index.path + suffix))
+            }
+        }
+    }
+
+    func testLiveWALHonorsArchiveChangesNotYetCheckpointed() throws {
+        let f = try fixture()
+        try f.add()
+        try f.sql("PRAGMA journal_mode=WAL")
+        let before = try Data(contentsOf: f.index)
+        var writer: OpaquePointer?
+        defer { sqlite3_close(writer) }
+        XCTAssertEqual(sqlite3_open(f.index.path, &writer), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(writer, "UPDATE conversations_fts SET archived=1", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(try Data(contentsOf: f.index), before)
+        XCTAssertEqual(f.desktop.entries(names: true)?.count, 0)
+    }
+
+    func testClosedWALDiscardsResultsIfWriterAppearsDuringRead() throws {
+        let f = try fixture()
+        try f.add()
+        try f.sql("PRAGMA journal_mode=WAL")
+        var checks = 0
+        let rows = f.desktop.entries(names: true) {
+            checks += 1
+            if checks == 2 {
+                XCTAssertTrue(FileManager.default.createFile(atPath: f.index.path + "-wal", contents: nil))
+            }
+            return true
+        }
+        XCTAssertGreaterThanOrEqual(checks, 2)
+        XCTAssertNil(rows)
+    }
+
+    func testClosedWALRejectsReplacementEvenWithoutSidecars() throws {
+        let f = try fixture()
+        try f.add()
+        try f.sql("PRAGMA journal_mode=WAL")
+        let replacement = try fixture()
+        try replacement.add(archived: true)
+        try replacement.sql("PRAGMA journal_mode=WAL")
+        var checks = 0
+        let rows = f.desktop.entries(names: true) {
+            checks += 1
+            if checks == 2 { XCTAssertEqual(rename(replacement.index.path, f.index.path), 0) }
+            return true
+        }
+        XCTAssertGreaterThanOrEqual(checks, 2)
+        XCTAssertNil(rows)
+        XCTAssertEqual(f.desktop.entries(names: true)?.count, 0)
     }
 
     @MainActor func testAppFirstPagesWithoutCLIAndDuplicateTitles() throws {
@@ -111,6 +215,76 @@ final class MacGeminiDesktopTests: XCTestCase {
         try Data("corrupt".utf8).write(to:f.index)
         XCTAssertNil(f.desktop.entries(names:true))
         XCTAssertNil(f.desktop.load(choice, current:{true}))
+    }
+
+    func testMixedDesktopAnswerKeepsSafeProseAndTurnBoundaries() throws {
+        let f = try fixture(), id = try f.add()
+        try f.append(id,2,"First answer",user:false)
+        try f.append(id,3,"Second request")
+        try f.append(id,4,"Read [guide](https://example.test/private) today.\npassword:\nHIDDEN\n```swift\nINTERNAL\n```\nSee /private/hidden here.\nNext paragraph",user:false)
+        try f.append(id,5,"Third request")
+        try f.append(id,6,"Complete line\nUnfinished",user:false,extra:["truncated_fields":["content"]])
+        let choice = try XCTUnwrap(f.desktop.entries(names:true)?.first?.choice)
+        let preview = try XCTUnwrap(f.desktop.load(choice,current:{true})?.preview)
+        XCTAssertEqual(preview.messages.map(\.turn),[0,0,1,1,2,2])
+        let text = preview.messages.map(\.text).joined(separator:"\n")
+        for ok in ["First answer","Read guide today.","Next paragraph","Complete line","[…]"] { XCTAssertTrue(text.contains(ok),ok) }
+        for hidden in ["example","private","HIDDEN","INTERNAL","Unfinished","password"] { XCTAssertFalse(text.contains(hidden),hidden) }
+        XCTAssertTrue(preview.filtered && preview.truncated)
+    }
+
+    func testFirstCatalogScanIsScopedAndDoesNotRequireAnyTitles() {
+        var index = MacGeminiCatalogIndex()
+        XCTAssertFalse(index.hasCompletedScan)
+        index.record([], at: 1)
+        XCTAssertTrue(index.hasCompletedScan)
+        XCTAssertEqual(index.revision(at: 1), 0)
+        XCTAssertTrue(index.due(11))
+        XCTAssertTrue(index.hasCompletedScan)
+        index.clear()
+        XCTAssertFalse(index.hasCompletedScan)
+        index.record(nil, at: 12)
+        XCTAssertTrue(index.hasCompletedScan)
+        XCTAssertNil(index.choices(at: 12))
+    }
+
+    func testRevisionOnlyTracksOrderedTitleMetadataAndTransientReadGrace() throws {
+        let f = try fixture()
+        try f.add("A"); try f.add("B")
+        var choices = try XCTUnwrap(f.desktop.entries(names:true)).map(\.choice)
+        var index = MacGeminiCatalogIndex()
+        index.record(choices,at:1)
+        XCTAssertEqual(index.revision(at:1),1)
+        let item = choices[0]
+        choices[0] = .init(id:item.id,directory:item.directory,title:item.title,updatedAt:Date.distantFuture)
+        index.record(choices,at:11)
+        XCTAssertEqual(index.revision(at:11),1)
+        choices.reverse()
+        index.record(choices,at:21)
+        XCTAssertEqual(index.revision(at:21),2)
+        choices[1] = .init(id:item.id,directory:item.directory,title:"New title",updatedAt:nil)
+        index.record(choices,at:31)
+        XCTAssertEqual(index.revision(at:31),3)
+        index.record(nil,at:41)
+        XCTAssertEqual(index.revision(at:60.99),3)
+        XCTAssertNil(index.choices(at:61))
+        index.record(choices,at:62)
+        XCTAssertEqual(index.revision(at:62),4)
+        index.clear()
+        XCTAssertEqual(index.revision(at:63),0)
+        index.record([],at:64)
+        XCTAssertNil(index.choices(at:64))
+    }
+
+    func testExplicitDesktopExitDominatesStaleTasksWithoutCrossClientChanges() {
+        let busy = ToolState(state:"working",ageSeconds:2,needsInput:true,completionActive:true,running:2)
+        let closed = busy.withPresence(false)
+        XCTAssertEqual(closed.state,"offline")
+        XCTAssertFalse(closed.needsInput || closed.completionActive)
+        XCTAssertNil(closed.running)
+        XCTAssertEqual(busy.withPresence(true),busy)
+        XCTAssertEqual(busy.withPresence(nil),busy)
+        XCTAssertEqual(ToolState(state:"offline",ageSeconds:3600).withPresence(true).state,"idle")
     }
 
     func testReceiptOnlyFirstNewExplicitStep() throws {
@@ -171,6 +345,25 @@ final class MacGeminiDesktopTests: XCTestCase {
         poll(unknown,"unknown")
     }
 
+    func testOpenAppWithoutRecentActivityStaysIdleWithoutGrantingHistory() throws {
+        let f = try fixture(), id = try f.add()
+        var open = true
+        let now = Date().addingTimeInterval(3600)
+        let monitor = MacGeminiActivity(desktop: f.desktop, started: now, appRunning: { open })
+        XCTAssertEqual(monitor.capture(now: now).state, "idle")
+        try f.sql("UPDATE conversations_fts SET archived=1 WHERE conversation_id='\(id)'")
+        XCTAssertEqual(monitor.capture(now: now).state, "idle")
+        XCTAssertEqual(f.desktop.entries(names: true)?.count, 0)
+        try f.sql("DROP TABLE conversation_summaries")
+        let unavailable = monitor.capture(now: now)
+        XCTAssertEqual(unavailable.state, "idle")
+        XCTAssertNil(unavailable.running)
+        XCTAssertFalse(unavailable.completionActive)
+        XCTAssertNil(f.desktop.entries(names: true))
+        open = false
+        XCTAssertEqual(monitor.capture(now: now).state, "offline")
+    }
+
     func testLongQuietTaskAndReconnection() throws {
         let f = try fixture(), id = try f.add()
         let start = Date()
@@ -186,7 +379,7 @@ final class MacGeminiDesktopTests: XCTestCase {
         let backup = f.index.appendingPathExtension("offline")
         try FileManager.default.moveItem(at:f.index,to:backup)
         let disconnected = activity.capture(now:start.addingTimeInterval(2703))
-        XCTAssertEqual(disconnected.state,"offline")
+        XCTAssertEqual(disconnected.state,"idle")
         XCTAssertFalse(disconnected.completionActive)
         try FileManager.default.moveItem(at:backup,to:f.index)
         XCTAssertEqual(activity.capture(now:start.addingTimeInterval(2704)).completionSequence,1)

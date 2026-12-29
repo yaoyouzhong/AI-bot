@@ -118,6 +118,12 @@ final class MacDataStore {
            let value = try? decoder.decode(QuotaSnapshot.self, from: data) {
             quotas = QuotaSnapshot(claude: Self.stale(value.claude), codex: Self.stale(value.codex))
         }
+        if let data = defaults.data(forKey: MacAntigravityQuota.displayKey), data.count <= 16384,
+           let sample = try? decoder.decode(AntigravityQuotaSnapshot.self, from: data),
+           let cached = MacAntigravityQuota.display(sample, now: Date()) {
+            if quotas == nil { quotas = QuotaSnapshot(claude:nil, codex:nil) }
+            quotas?.antigravity = cached
+        }
         if let data = defaults.data(forKey: "domestic_quota_cache"),
            let value = try? decoder.decode(DomesticQuotaSnapshot.self, from: data) {
             domesticQuotas = value
@@ -455,6 +461,16 @@ final class MacDataStore {
 
     func mergeAntigravityQuota(_ fresh: AntigravityQuotaSnapshot?) {
         lock.lock(); defer { lock.unlock() }
+        if let fresh, fresh.status == "ok", !fresh.stale {
+            if let cached = MacAntigravityQuota.display(fresh, now: Date()), let bytes = Self.encode(cached) {
+                defaults.set(bytes, forKey:MacAntigravityQuota.displayKey)
+            } else if let old = quotas?.antigravity, old.updatedAt != nil,
+                      MacAntigravityQuota.display(fresh, now: fresh.updatedAt ?? Date()) == nil {
+                quotas?.antigravity = MacAntigravityQuota.merge(MacAntigravityQuota.missing("unsupported_format"),
+                                                               previous: old)
+                return
+            }
+        }
         forecastIdentities["gemini"] = fresh?.usageIdentity
         let previous=quotas?.antigravity
         var next=quotas ?? QuotaSnapshot(claude:nil,codex:nil)

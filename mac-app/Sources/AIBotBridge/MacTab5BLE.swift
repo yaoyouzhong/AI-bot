@@ -104,6 +104,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private struct SuspendedRPC {
         let characteristic: CBCharacteristic, packets: [Data], index: Int
         let schedule: MacTab5BLEWriteSchedule, deadline: TimeInterval
+        let valid: (() -> Bool)?
         let completion: (Result<Void, Error>) -> Void
     }
     private var suspendedRPC: SuspendedRPC?
@@ -624,7 +625,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         // The response bytes and cursor stay at the last confirmed ATT boundary.
         // Only the separate voice mailbox can run here.
         suspendedRPC = SuspendedRPC(characteristic: characteristic, packets: packets, index: packetIndex,
-                                   schedule: schedule, deadline: deadline, completion: completion)
+                                   schedule: schedule, deadline: deadline, valid: writeValidity, completion: completion)
         writing = nil; packets = []; writeSchedule = nil; writeCompletion = nil; writeValidity = nil
         service.bleDiagnostics.suspendRPC()
         pump(endpoint, pair: pair)
@@ -762,9 +763,10 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
             let array = [UInt8](request)
             guard let nonce = String(bytes: array[0..<32], encoding: .ascii), let proof = String(bytes: array[32..<96], encoding: .ascii), let peer else { throw MacTab5Error.invalidPacket }
             service.bleDiagnostics.stage(.processing)
+            var delivery: (() -> Bool)?
             let reply = endpoint.uuid == MacTab5BLEWire.voice
                 ? service.voicePacket(device: pair.deviceId, nonce: nonce, proof: proof, packet: Data(array[96...]), transport: "BLE")
-                : service.rpc(device: pair.deviceId, nonce: nonce, proof: proof, packet: Data(array[96...]), transport: "BLE")
+                : service.rpc(device: pair.deviceId, nonce: nonce, proof: proof, packet: Data(array[96...]), transport: "BLE", reviewedDelivery: { delivery = $0 })
             guard reply.0 == 200 else { throw MacTab5Error.invalidPacket }
             let size = writeMaximum(peer) - 9
             guard size > 0 else { throw MacTab5Error.invalidPacket }
@@ -772,7 +774,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
                 var packet = Data([2]); MacTab5Mailbox.append32(id, to: &packet); MacTab5Mailbox.append16(offset, to: &packet); MacTab5Mailbox.append16(reply.1.count, to: &packet)
                 packet.append(reply.1[offset..<min(offset + size, reply.1.count)]); return packet
             }
-            write(fragments, to: endpoint) { [weak self] result in
+            write(fragments, to: endpoint, valid: delivery) { [weak self] result in
                 do {
                     try result.get(); guard let self else { return }
                     self.service.bleDiagnostics.finish(diagnostic, success: true); self.completed[endpoint.uuid] = id
@@ -790,6 +792,7 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         if let suspended = suspendedRPC {
             suspendedRPC = nil
             writing = suspended.characteristic; packets = suspended.packets; packetIndex = suspended.index
+            writeValidity = suspended.valid
             writeSchedule = suspended.schedule; deadline = suspended.deadline; writeCompletion = suspended.completion
             service.bleDiagnostics.resumeRPC()
             guard now <= deadline else { reset("蓝牙控制回复超时，等待重连"); return }

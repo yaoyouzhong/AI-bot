@@ -9,6 +9,20 @@ struct ToolState: Codable, Equatable {
     var completionAt: Int64 = 0
     var tokensToday: Int64 = 0
     var running: Int? = nil
+
+    func withPresence(_ online: Bool?) -> Self {
+        guard let online else { return self }
+        var value = self
+        if !online {
+            value.state = "offline"
+            value.running = nil
+            value.needsInput = false
+            value.completionActive = false
+        } else if state == "offline" {
+            value.state = "idle"
+        }
+        return value
+    }
 }
 
 struct WeatherSnapshot: Codable, Equatable {
@@ -261,8 +275,8 @@ final class SessionActivityReader {
             epochUtc: Int64(now.timeIntervalSince1970),
             utcOffsetSeconds: TimeZone.current.secondsFromGMT(for: now),
             capturedAt: now,
-            codex: MacDisplayPolicy.displayCodexState(signals.apply("codex", raw: activity.codex, now: now), epoch:Int64(now.timeIntervalSince1970)),
-            claude: claude,
+            codex: MacDisplayPolicy.displayCodexState(signals.apply("codex", raw: activity.codex, now: now), epoch:Int64(now.timeIntervalSince1970)).withPresence(activity.codexOnline),
+            claude: claude.withPresence(activity.claudeOnline),
             musicPlaying: extras.music?.playing ?? false,
             weather: extras.weather,
             stocks: extras.stocks,

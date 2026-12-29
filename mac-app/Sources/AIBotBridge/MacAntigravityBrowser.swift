@@ -15,6 +15,8 @@ final class MacAntigravityBrowser {
     private let executable:String?
     private let desktop: MacGeminiDesktop?
     private let pageIndex: Int
+    private let grouped: Bool
+    private var cached: [MacAntigravitySessionChoice]?
     private var appRows = Set<String>()
     private(set) var appSelection: MacGeminiDesktop.Selection?
     private var peer:MacAntigravityAcpConnection?
@@ -24,9 +26,12 @@ final class MacAntigravityBrowser {
     private var selection:String?
     private var generation=UUID()
     private var loaded:MacAntigravityApprovedPreview?
-    init(executable:String?, desktop: MacGeminiDesktop? = nil, pageIndex: Int = 0, current:@escaping ()->Bool) {
+    init(executable:String?, desktop: MacGeminiDesktop? = nil, pageIndex: Int = 0,
+         grouped: Bool = false, cached: [MacAntigravitySessionChoice]? = nil, current:@escaping ()->Bool) {
         self.desktop = desktop
         self.pageIndex = pageIndex
+        self.grouped = grouped
+        self.cached = cached
         self.current=current
         self.executable=executable
     }
@@ -43,6 +48,8 @@ final class MacAntigravityBrowser {
     func cancel() {
         stopped=true
         rows=nil
+        cached = nil
+        appRows.removeAll()
         choices.removeAll()
         clearSelection()
     }
@@ -59,11 +66,17 @@ final class MacAntigravityBrowser {
         guard valid(),peer==nil,rows==nil else{return}
         monitor()
         guard let desktop else { browseCLI(after: []); return }
+        if grouped, let cached { self.cached = nil; rows = menu(cached); return }
         DispatchQueue.global(qos: .utility).async { [weak self, current] in
-            let app = desktop.entries(names: true, current: current) ?? []
+            let result = desktop.entries(names: true, current: current)
             DispatchQueue.main.async {
                 guard let self, self.valid() else { return }
-                let rows = self.makeRows(app.map { $0.choice }, app: true)
+                if self.grouped {
+                    guard let result else { self.cancel(); return }
+                    self.rows = self.menu(result.map { $0.choice })
+                    return
+                }
+                let rows = self.makeRows((result ?? []).map { $0.choice }, app: true)
                 let pages = Dictionary(grouping: rows, by: { $0.projectID }).values.reduce(0) { $0 + ($1.count + 3) / 4 }
                 if self.pageIndex < pages { self.rows = rows }
                 else { self.browseCLI(after: rows) }
@@ -71,12 +84,46 @@ final class MacAntigravityBrowser {
         }
     }
 
+    // Match the single-line LVGL title budget. Keep the original choice local,
+    // including when two workspaces or two shortened titles look identical.
+    private func menu(_ values: [MacAntigravitySessionChoice]) -> [Row] {
+        let groups = Dictionary(grouping: values, by: { $0.groupKey })
+        var visited = Set<String>(), labels = Set<String>(), titles = Set<String>()
+        var result = [Row]()
+        for item in values where visited.insert(item.groupKey).inserted {
+            let leaf = item.groupLabel
+            let base = MacAntigravityPreviewText.safe(leaf == "brain" ? "Antigravity" : leaf, limit: 40) ?? "Gemini"
+            var label = base, number = 2
+            while !labels.insert(label.lowercased()).inserted { label = base + " (\(number))"; number += 1 }
+            let project = MacTab5Protocol.identifier()
+            for choice in groups[item.groupKey] ?? [] {
+                let raw = choice.title ?? "Gemini"
+                var text = "", width = 0
+                for scalar in raw.unicodeScalars {
+                    width += "0123456789abcdefghijklmnopqrstuvwxyz .-".unicodeScalars.contains(scalar) ? 18 : 26
+                    if width > 286 { text = text.trimmingCharacters(in: .whitespaces) + "…"; break }
+                    text.unicodeScalars.append(scalar)
+                }
+                var suffix = result.count + 1
+                while !titles.insert(text).inserted {
+                    text = String(raw.unicodeScalars.prefix(6)) + "… \(suffix)"
+                    suffix += 1
+                }
+                let alias = MacTab5Protocol.identifier()
+                choices[alias] = choice
+                appRows.insert(alias)
+                result.append(.init(projectID: project, projectTitle: label, id: alias, title: text))
+            }
+        }
+        return result
+    }
+
     private func makeRows(_ values: [MacAntigravitySessionChoice], app: Bool) -> [Row] {
         var projects = [String: String]()
         return values.map { item in
-            let project = projects[item.directory] ?? MacTab5Protocol.identifier()
-            projects[item.directory] = project
-            let label = URL(fileURLWithPath: item.directory).lastPathComponent
+            let project = projects[item.groupKey] ?? MacTab5Protocol.identifier()
+            projects[item.groupKey] = project
+            let label = item.groupLabel
             let name = app ? (label == "brain" ? "Antigravity App" : "App · " + label) : label
             let id = MacTab5Protocol.identifier()
             choices[id] = item

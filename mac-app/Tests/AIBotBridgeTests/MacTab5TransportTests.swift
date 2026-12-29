@@ -98,6 +98,17 @@ final class MacTab5TransportTests: XCTestCase {
         service.stop()
     }
 
+    func testPairedTab5GetsFirstProbeWithoutStarvingSmallScreen() {
+        let ports = ["esp", "tab5", "other"]
+        var deferred: String? = "tab5"
+        XCTAssertEqual(SerialBridge.probePorts(ports, deferred: &deferred), ["esp", "other"])
+        XCTAssertEqual(SerialBridge.probePorts(ports, deferred: &deferred), ports)
+        deferred = "missing"
+        XCTAssertEqual(SerialBridge.probePorts(ports, deferred: &deferred), ports)
+        XCTAssertNil(deferred)
+        XCTAssertEqual(SerialBridge.probePorts(ports, deferred: &deferred), ports)
+    }
+
     func testSerialScannersCannotOwnTheSamePort() {
         let path = "/dev/cu.usbmodem-test-lease"
         XCTAssertTrue(MacSerialPortLease.acquire(path)); XCTAssertFalse(MacSerialPortLease.acquire(path))

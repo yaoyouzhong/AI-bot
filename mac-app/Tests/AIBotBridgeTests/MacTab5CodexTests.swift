@@ -826,6 +826,26 @@ final class MacTab5CodexTests: XCTestCase {
         XCTAssertNil(activity())
     }
 
+    func testNoListenerUsesOnlyVerifiedTaskActivityForOverview() throws {
+        let task = UUID().uuidString.lowercased()
+        var signal: String? = "working"
+        let desktop = MacCodexDesktopIPC(connect: { throw MacCodexDesktopIPC.NoListener() })
+        let codex = MacTab5Codex(store: try store(), enabled: { true }, sendEnabled: { true },
+            desktop: desktop, call: { _, _ in
+                ["data": [["id": task, "cwd": "/project", "updatedAt": 1]]]
+            }, localDisplayActivity: { $0 == task ? signal : nil })
+        for expected in ["working", "idle", "unknown"] {
+            signal = expected == "unknown" ? nil : expected
+            codex.refresh()
+            let overview = try XCTUnwrap(codex.snapshot()?["overviewTask"] as? [String: Any])
+            XCTAssertEqual(overview["id"] as? String, task)
+            XCTAssertEqual(overview["companionState"] as? String, expected)
+            XCTAssertEqual(overview["state"] as? String, "unknown")
+            XCTAssertFalse(codex.canMutate)
+            XCTAssertFalse(codex.prepareMutation(task: task))
+        }
+    }
+
     func testUnavailableDesktopUsesDisplayActivityWithoutEnablingControl() throws {
         let older = UUID().uuidString.lowercased(), newer = UUID().uuidString.lowercased()
         var error = MacCodexDesktopError.unavailable

@@ -1,7 +1,6 @@
 import Foundation
 
-/// One channel per selection epoch. Production has no submitter until an
-/// App-managed Mac Sidecar has been verified. There is no CLI fallback.
+/// One channel per selection epoch. There is no CLI fallback.
 final class MacGeminiReply {
     enum Receipt { case sent, failed, unknown, offline }
     typealias Submit = (String, String, () -> Bool) -> Receipt
@@ -15,7 +14,7 @@ final class MacGeminiReply {
         self.desktop = desktop
         self.target = target
         self.submit = submit
-        if let target, desktop != nil, submit != nil {
+        if let target, target.entry.choice.missingWorkspace == nil, desktop != nil, submit != nil {
             state = target.entry.idle && target.lastStep != nil ? "ready" : "busy"
         } else { state = "readonly" }
     }

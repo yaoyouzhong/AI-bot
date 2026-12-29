@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         gemini: MacGeminiActivity(desktop: .init(home: FileManager.default.homeDirectoryForCurrentUser)) {
             NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.antigravity")
                 .contains { !$0.isTerminated }
-        }))
+        }, detectClients: true))
     private let recentActivity = MacRecentActivity()
     private let devices = MacDeviceRegistry.shared
     private var stocksWindow: MacStocksWindow?
@@ -116,12 +116,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         catch { show(UiText.get("app.token_access"), UiText.get("app.token_access_help")) }
         screenSaverState.select(MacDisplayPolicy.load().selectedMode)
         let music = { [dataStore] in dataStore.snapshot().music }
+        let gemini = MacGeminiLink()
         let tab5 = MacTab5Service(port: port, computer: MacTab5Computer(music: music, musicUpdated: { [dataStore] in dataStore.update(music: $0) }), networkDiagnostics: { [networkDiagnostics] in networkDiagnostics.snapshot() }, music: { [dataStore] in
             let media = dataStore.snapshot(); return (media.music, media.musicTab5Cover ?? media.musicCover)
         }, enabled: { MacDeviceRegistry.shared.enabled("tab5") }, sourceEnabled: { MacDeviceRegistry.shared.source($0, kind: "tab5") }, claudeSessions: MacClaudeSessionSampler(), claudeIdentity:reader.signals.claudeIdentity, diagnostics: .shared,
            antigravityOwner:{ MacDeviceRegistry.shared.antigravityOwner(deviceID:$0) },
-           antigravityCLI:MacAntigravityBrowser.installedCLI, geminiDesktop: .init(home: FileManager.default.homeDirectoryForCurrentUser))
+           antigravityCLI:MacAntigravityBrowser.installedCLI, geminiDesktop: .init(home: FileManager.default.homeDirectoryForCurrentUser),
+           geminiSubmit: gemini.submit, geminiAvailable: { gemini.ready })
         self.tab5 = tab5
+        tab5.refreshGeminiStatus = { [weak self, weak tab5] in
+            guard let self, let tab5, self.tab5 === tab5, tab5.canShareAntigravityStatus else { return }
+            let sample = self.reader.capture(extras: self.dataStore.deviceSnapshot())
+            tab5.publish(self.devices.filter(sample, kind: "tab5"))
+            self.tab5USB?.requestStatusRefresh()
+        }
         residentChecks = try? MacTab5ResidentIPC(service: tab5) { [weak self] in
             guard let self, let device = self.devices.device("esp8266"), device.enabled else { throw MacTab5Error.unavailable }
             let snapshot = self.devices.filter(self.reader.capture(extras:self.dataStore.snapshot()), kind:"esp8266")
@@ -166,9 +174,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             guard let self else { return [] }
             return self.resourceSnapshot()
         }, enabled: { MacDeviceRegistry.shared.enabled("esp8266") && MacDeviceRegistry.shared.device("esp8266")?.connection != "wifi" })
-        serial?.start()
         tab5USB = MacTab5USB(service: tab5)
         tab5USB?.start()
+        let paired = tab5.isEnabled ? tab5.currentPairing : nil
+        serial?.start(deferringFirstProbeOf: paired?.confirmed == true ? paired?.usbPath : nil)
         tab5BLE = MacTab5BLE(service: tab5)
         let espDiscovery = MacESPDiscovery(token:PairingTokenStore.read,
             enabled:{ MacDeviceRegistry.shared.enabled("esp8266") && MacDeviceRegistry.shared.device("esp8266")?.connection != "usb" },
@@ -342,6 +351,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard terminationReadiness() == .terminateNow else { return .terminateCancel }
+        guard let tab5 else { return .terminateNow }
+        let delay = tab5.beginStandbyShutdown()
+        guard delay > 0 else { return .terminateNow }
+        // AppKit's termination loop suspends the default-mode sampling timer.
+        // Capture live device samples while the serial worker is still serving
+        // its original lease. Never advance the timestamp of a cached sample.
+        tab5.refreshGeminiStatus?()
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay / 2) {
+            tab5.refreshGeminiStatus?()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            let ready = self?.terminationReadiness() == .terminateNow
+            if !ready { tab5.cancelStandbyShutdown() }
+            sender.reply(toApplicationShouldTerminate:ready)
+        }
+        return .terminateLater
+    }
+
+    private func terminationReadiness() -> NSApplication.TerminateReply {
         if updatesWindow?.showActiveGalleryOperation() == true { return .terminateCancel }
         if updatesWindow?.installing == true { updatesWindow?.open(); return .terminateCancel }
         if flasher?.busy == true { flasher?.open(); return .terminateCancel }
@@ -637,7 +666,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             guard let self, !self.deviceOperationBusy, !self.tab5ToolsBusy else { throw MacTab5Error.busy }
             try self.flashWindow().installDownloaded(url, port: port, automaticDevice: automaticDevice, backupBefore: backupBefore)
         }, installDesktop: { [weak self] app, version in
-            guard let self, !self.deviceOperationBusy, self.applicationShouldTerminate(NSApp) == .terminateNow else {
+            guard let self, !self.deviceOperationBusy, self.terminationReadiness() == .terminateNow else {
                 throw MacTab5Error.busy
             }
             try MacDesktopUpdate.install(app, replacing: Bundle.main.bundleURL, version: version)

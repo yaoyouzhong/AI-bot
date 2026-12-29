@@ -18,7 +18,7 @@ final class MacTab5ResidentIPC {
         else { throw MacTab5Error.identity }
         return hash
     }
-    private static func verify(_ socket: MacClaudeLocalSocket) throws {
+    static func verify(_ socket: MacClaudeLocalSocket) throws {
         var peer = try socket.residentPeer()
         var local = audit_token_t()
         var count = mach_msg_type_number_t(MemoryLayout<audit_token_t>.size / MemoryLayout<integer_t>.size)
