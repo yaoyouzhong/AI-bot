@@ -96,10 +96,29 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Rpc(Request("request")).Status==400&&Rpc(Request("browse")).Status==400&&
             service.TakeAntigravityReadRequest() is null,"old operations fail closed");
         Check(Rpc(Request("catalog")).Status==403&&service.TakeAntigravityReadRequest() is null,"request without Wi-Fi");
+        AntigravitySessionList Index(string title)=>new(AntigravitySessionState.Connected,
+            [new("private-session-id",@"C:\private-project",title)]);
+        Check(!service.UpdateGeminiIndex(()=>throw new InvalidOperationException("unpaired probe")),"no authenticated link");
         ObserveLink();
+        Check(service.UpdateGeminiIndex(()=>Index("private-heading")),"index available");
+        var version=service.GeminiCatalogRevision(pair);
+        Check(version>0&&service.UpdateGeminiIndex(()=>Index("private-heading"))&&
+            version==service.GeminiCatalogRevision(pair),"stable revision");
+        service.RefreshPublication();
+        using(var indexFrame=JsonDocument.Parse(service.CurrentFrame!)){
+            Check(indexFrame.RootElement.GetProperty("data").GetProperty("geminiCatalogRevision").GetInt64()==version&&
+                !indexFrame.RootElement.GetRawText().Contains("private-"),"status never contains directory data");
+        }
+        Check(!service.UpdateGeminiIndex(()=>new(AntigravitySessionState.Unavailable,[]))&&
+            version==service.GeminiCatalogRevision(pair),"short index failure keeps the last directory");
+        Check(service.UpdateGeminiIndex(()=>Index("changed"))&&version<service.GeminiCatalogRevision(pair),"changed title");
+        registration=null;
+        Check(service.GeminiCatalogRevision(pair)==0&&!service.UpdateGeminiIndex(()=>throw new InvalidOperationException("revoked probe")),"registration revoked");
+        registration="synthetic-registration";
+        Check(service.GeminiCatalogRevision(pair)==0,"registration cannot resurrect old directory");
         Check(Rpc(Request("catalog"),"USB").Status==403&&Rpc(Request("catalog"),"BLE").Status==403&&
-            Rpc(Request("catalog"),guard:false).Status==403,"request only on authenticated direct Wi-Fi");
-        Check(Rpc(Request("catalog"),"USB").Status==403&&Rpc(Request("catalog")).Status==202,"paired Wi-Fi browse only");
+            Rpc(Request("catalog"),guard:false).Status==403,"no authorization from another link or without delivery checks");
+        Check(Rpc(Request("catalog"),"USB").Status==403&&Rpc(Request("catalog")).Status==202,"a Wi-Fi heartbeat does not authorize USB");
         var automatic=service.TakeAntigravityReadRequest()!;
         Check(service.PublishPairedGemini(automatic,"Gemini",[]),"empty paired catalog without desktop confirmation");
         service.RefreshPublication();ObserveLink();wall+=1000;
@@ -107,6 +126,65 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(emptyCatalog.Status==200&&emptyCatalog.Body.GetProperty("sessions").GetArrayLength()==0,"empty directory is a valid response");
         service.StopAntigravityShare(automatic);service.EndAntigravityReadRequest(automatic);
         Check(emptyCatalog.Delivery?.Invoke()==false,"closed catalog cannot be delivered");
+
+        // Test the same encrypted catalog, selection, text and receipt path
+        // without exposing any real session or dispatching to an app.
+        foreach(string link in new[]{"USB","BLE"})
+        {
+            requestClock+=10000;
+            service.ObserveReviewedMailbox(link,pair);
+            Check(Rpc(Request("catalog"),link,guard:false).Status==403,"mailbox writer required");
+            Check(Rpc(Request("catalog"),link).Status==202,link+" catalog");
+            var mailboxTicket=service.TakeAntigravityReadRequest()!;
+            var targetId=Guid.NewGuid();
+            AntigravitySessionChoice[] demo=[new("app:"+targetId,"C:/Demo","Local")];
+            int deliveries=0;
+            service.GeminiCanReply=c=>c.Id==demo[0].Id;
+            service.GeminiExchange=(id,value,current)=>{
+                if(value is null)return Task.FromResult("ready");
+                Check(id==targetId&&value=="fixture"&&current?.Invoke()==true,"bound mailbox delivery");
+                Interlocked.Increment(ref deliveries);return Task.FromResult("sent");
+            };
+            Check(service.PublishPairedGemini(mailboxTicket,"Demo",demo),"mailbox publish");
+            wall+=1000;
+            var catalogReply=Rpc(Request("project-list"),link);
+            Check(catalogReply.Status==200&&catalogReply.Delivery?.Invoke()==true&&
+                Rpc(Request("project-list")).Status==403,"no cross-link grant");
+            var mailboxAlias=catalogReply.Body.GetProperty("share").GetString()!;
+            var row=catalogReply.Body.GetProperty("sessions")[0];
+            var select=Lease(mailboxAlias,RowId(row),RowToken(row));select["op"]="select";
+            Check(Rpc(select,link).Status==202&&service.LoadGeminiSelectionAsync(mailboxTicket,
+                service.PendingGeminiSelection(mailboxTicket)!,"C:/Demo",demo,
+                ()=>Task.FromResult(new AntigravitySessionList(AntigravitySessionState.Connected,demo)),
+                (_,_)=>Task.FromResult<AntigravitySessionReplay?>(new AntigravitySessionReplay(
+                    AntigravitySessionState.Connected,"Demo",preview.Messages))).GetAwaiter().GetResult(),"mailbox selection");
+            wall+=1000;
+            row=Rpc(Request("project-list"),link).Body.GetProperty("sessions")[0];
+            var detail=Rpc(History(mailboxAlias,RowId(row),RowToken(row)),link);
+            Check(detail.Status==200&&detail.Body.GetProperty("entries")[1].GetProperty("text").GetString()=="Reviewed synthetic answer",
+                "mailbox selected history");
+            var query=Lease(mailboxAlias,RowId(row),RowToken(row));query["kind"]="gemini-reply";
+            var submit=new Dictionary<string,object?>(query){["op"]="send",["message"]="fixture"};
+            Check(Rpc(submit).Status==403&&Rpc(submit,link).Status==200&&Rpc(submit,link).Status==200&&
+                SpinWait.SpinUntil(()=>Rpc(query,link).Body.GetProperty("reply").GetString()=="sent",2000)&&deliveries==1,
+                "same link, one delivery with receipt");
+            service.ObserveReviewedMailbox(link,null);
+            service.ObserveReviewedMailbox(link,pair);
+            Check(detail.Delivery?.Invoke()==false&&Rpc(query,link).Status==403&&!service.AntigravityReadRequestCurrent(mailboxTicket),
+                "reconnection cannot resurrect the previous grant");
+            service.StopAntigravityShare(mailboxTicket);service.EndAntigravityReadRequest(mailboxTicket);
+            service.ObserveReviewedMailbox(link,null);
+        }
+        // A revoked response must stop even when a fragment was already sent.
+        byte[] frame=new byte[132];frame[0]=1;frame[6]=124;
+        int fragments=0;
+        var pump=new Tab5BleVoice(_=>Task.FromResult(frame),(_,_)=>{
+            fragments++;return Task.CompletedTask;},(_,_,_,_)=>{
+                Tab5BleVoice.BindDelivery(()=>fragments==0);
+                return Task.FromResult<(int Status,byte[]? Packet)>((200,new byte[500]));
+            },247);
+        try{pump.PumpAsync(CancellationToken.None).GetAwaiter().GetResult();Check(false,"revoked fragment escaped");}
+        catch(IOException e) when(e.Message=="Mailbox response revoked"){Check(fragments==1,"only one fragment before revocation");}
         requestClock+=10000;service.RefreshPublication();ObserveLink();
         Check(Rpc(Request("catalog")).Status==202,"automatic re-entry");
         automatic=service.TakeAntigravityReadRequest()!;
@@ -211,6 +289,60 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(!pendingLoad.GetAwaiter().GetResult(),"late metadata cannot load a session on the next page");
         service.StopAntigravityShare(automatic);service.EndAntigravityReadRequest(automatic);
         service.EndAntigravityReadRequest(service.TakeAntigravityReadRequest()!);
+        requestClock+=10000;service.RefreshPublication();ObserveLink();
+        Check(Rpc(Request("projects")).Status==202,"explicit App directory");
+        var menu=service.TakeAntigravityReadRequest()!;
+        string full="多客户端项目管理与会话选择及阅读历史";
+        var labels=Tab5Service.GeminiMenuTitles([full,full+"续","Short",new string('W',40),"项目😀测试"]);
+        Check(labels.Distinct().Count()==5&&labels[0].EndsWith("…")&&labels[0].Length<=12&&
+              labels[2]=="Short"&&labels[3].Length<=12&&labels[4]=="项目😀测试","display-safe distinct labels");
+        var ten=Enumerable.Range(0,10).Select(i=>new AntigravitySessionChoice($"app:{Guid.NewGuid():D}",
+            i<6?"C:/Fixture":"C:/Other",i==6?full:$"Row {i}")).ToArray();
+        Check(service.PublishPairedGemini(menu,"Gemini",ten),"directory beyond one legacy page");
+        service.RefreshPublication();ObserveLink();wall+=1000;
+        var firstMenu=Rpc(Request("project-list"));
+        string menuAlias=firstMenu.Body.GetProperty("share").GetString()!;
+        Dictionary<string,object?> At(string op,int offset){
+            var query=Request(op);query["share"]=menuAlias;query["offset"]=offset;return query;
+        }
+        var batch=Rpc(At("directory",0));var tail=Rpc(At("directory",8));
+        Check(batch.Status==200&&batch.Body.GetProperty("total").GetInt32()==10&&
+            batch.Body.GetProperty("entries").GetArrayLength()==8&&tail.Body.GetProperty("entries").GetArrayLength()==2&&
+            tail.Body.GetProperty("entries")[1].GetProperty("project").GetString()=="Other"&&
+            Rpc(At("row",9)).Body.GetProperty("sessions")[0].GetProperty("title").GetString()=="Row 9"&&
+            Rpc(At("row",10)).Status==403&&Rpc(At("directory",-1)).Status==403,"complete bounded menu, last row and offset guards");
+        var wrong=At("row",0);wrong["share"]=pageShare;
+        Check(Rpc(wrong).Status==403&&service.PendingGeminiSelection(menu)==null,"old share denied, no implicit load");
+        // Exercise the full grouped path, including a previously resolved row and
+        // a row beyond both the legacy page and the first metadata batch.
+        foreach(int index in new[]{9,0,6,9}){
+            var menuRow=Rpc(At("row",index)).Body.GetProperty("sessions")[0];
+            var heading=(index<8?batch:tail).Body.GetProperty("entries")[index%8].GetProperty("title").GetString();
+            Check(menuRow.GetProperty("title").GetString()==heading&&(index!=6||heading==labels[0]),
+                "directory and row keep identical compact title");
+            var selection=Lease(menuAlias,RowId(menuRow),RowToken(menuRow));selection["op"]="select";
+            Check(Rpc(selection).Status==202,"select grouped row");
+            var pending=service.PendingGeminiSelection(menu)!;
+            Check(pending.Index==index&&Rpc(Request("project-list")).Status==403,"loading cannot expose old grant");
+            Check(service.LoadGeminiSelectionAsync(menu,pending,ten[index].Directory,ten,
+                ()=>Task.FromResult(new AntigravitySessionList(AntigravitySessionState.Connected,ten)),
+                (choice,current)=>Task.FromResult<AntigravitySessionReplay?>(choice==ten[index]&&current()
+                    ?new(AntigravitySessionState.Connected,choice.Title,preview.Messages,false,false):null))
+                .GetAwaiter().GetResult(),"load selected grouped session");
+            wall+=1000;
+            var result=Rpc(Request("project-list"));
+            var rows=result.Body.GetProperty("sessions");var resolved=rows[0];
+            Check(rows.GetArrayLength()==1&&RowId(resolved)==RowId(menuRow)&&RowToken(resolved)!=RowToken(menuRow)
+                &&result.Delivery?.Invoke()==true,"one fresh resolved alias");
+            var read=History(menuAlias,RowId(resolved),RowToken(resolved),1);
+            var latest=Rpc(read);
+            Check(latest.Status==200&&latest.Delivery?.Invoke()==true&&latest.Body.GetProperty("turn").GetInt32()==1,
+                "read latest turn in selected project");
+            var renewed=Lease(menuAlias,RowId(resolved),RowToken(resolved));renewed["kind"]="gemini-reply";
+            Check(Rpc(renewed).Status==200&&Rpc(selection).Status==403,"lease current only, stale selection denied");
+        }
+        service.StopAntigravityShare(menu);service.EndAntigravityReadRequest(menu);
+        Check(batch.Delivery?.Invoke()==false&&Rpc(At("directory",0)).Status==403,"menu revoked with ticket");
         requestClock+=10000;service.RefreshPublication();ObserveLink();
         var extraRequest=Request("catalog");extraRequest["path"]=@"C:\Synthetic\Project";
         Check(Rpc(extraRequest).Status==400,"remote project selection rejected");
@@ -468,6 +600,6 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
         Check(Begin(), "new grant before listener loss");
         service.SetBinding(null);
         Check(Rpc(Request("list")).Status == 403 && !service.ObserveAntigravityPreview(owner,true), "listener loss");
-        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated Wi-Fi catalog/project-list/select/list/history/lease and isolated App reply; pending dedup/replacement/stale/replay/wrong device/alias/transport/revoke; no public status");
+        Console.WriteLine("ANTIGRAVITY_REVIEWED_RPC_SELF_TEST_OK authenticated USB/BLE/Wi-Fi catalog/project-list/select/list/history/lease and isolated App reply; pending dedup/replacement/stale/replay/wrong device/alias/transport/revoke; no public status");
     }
 }

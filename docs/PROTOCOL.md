@@ -2119,3 +2119,33 @@ The optional range and severity extend the existing TAB5 forecast without a prot
 4. Windows 只在本机保存提供方、窗口与账号（缺失时按套餐或来源）组合的哈希、重置时刻和已经处理的最高等级。同一周期重置时刻允许 60 秒抖动。3 级与 4 级各提醒一次，跳级只报最高级，不因回落、切换语言或重启重报。多家同轮升级合并为一条并逐行列出，后续升级不受旧的五分钟普通通知节流影响。禁用或勿扰期间的升级静默处理，退出勿扰不补弹。系统气泡实际出现与否仍受操作系统设置影响。
 
 Severity is independent of an ETA. Use the measured remaining percentage first and let sustained consumption raise the baseline by at most one level. A missing ETA must not hide the grade. The optional `exhausted` flag distinguishes an observed zero from a prediction. Keep the highest handled severity per provider, account, window and reset on the host. No alert history is included in device payloads.
+
+## TAB5 337-R13 Gemini 桌面目录
+
+从 337-R19 起，配对状态可带整数 data.geminiCatalogRevision。正值表示当前桥接进程的本机 App 目录可用。标题、工作区、会话成员或顺序变化时递增，时间戳单独变化不触发。仅在已启用活动来源、注册有效且有认证链路时采集，短暂读取失败最多沿用原索引 30 秒。0 表示不提供后台目录，缺字段沿用旧设备的对话页预取。该字段不含名称或路径，也不授予访问权。
+
+设备在唤醒且 Gemini 可见时可跨页预取，沿用认证的 projects、project-list、directory 和不带选中标识的 lease。授权绑定配对、链路、主机和会话，离线、换机或失效即清除。后台不读正文、不请求发送能力，点选后仍以当前 App 目录核对原会话。版本变化仅在未选中客户端且无草稿时换目录。查看回复可对同一授权的行与正文临时读取失败重试至多两次，绝不重发 select 或 send。
+
+配对状态中的 `geminiProjectVersion=1` 表示支持以下 v2 `antigravity-read` 扩展。旧设备的 `catalog` 保留原分页语义。新固件接旧桥接时沿用旧协议。新模式不启动 CLI，不把本机路径、会话原始 ID、标题或项目清单加入公共状态。仅已配对且开启会话活动的设备可按原通道读取。
+
+- 点 Gemini 时发 `projects`，基本字段与 `catalog` 相同。202 后按原规则等待可读的 `project-list`。桥接只列本机 App 的主会话，排除归档、子代理及无可读主记录的项目，沿用最多 96 条的索引范围。按最近活动的项目排序，每个项目内按会话活动倒序。对同名目录增加区分序号。
+- 首次 `project-list` 返回授权标识及至多一条元数据。设备用 `directory` 加 `share` 和从零开始的 `offset` 连续取回标题。响应仅含 `v, share, offset, total, entries`，每条为 `group, project, title`。每批最多 8 条，按编码大小缩小以符合 4096 字节上限。分组编号从零连续递增。设备验证同一授权、偏移、总数及组名一致后一次展示。空项目集不发目录请求。
+- 下拉切换只改本地视图。点击会话后以 `row` 加 `share, offset` 取该行最新别名，响应格式同单行 `project-list`。随后按既有 `select`、`project-list`、历史和续期流程核实选中会话及其回复能力。原始会话与目录只由主机解析。列表续期不改变下拉框或重排会话。离开、换主机、断链和撤销均清空目录。再次进入可重新取得最新快照。
+
+## TAB5 337-R12 任务总览与切换
+
+R12 延用 R11 的协议和任务排序。三个客户端共用三个主状态。绿点“运行中”表示有进行中的任务，包含尚未结束、等待输入的任务。蓝点“空闲”对应 `idle`，即原来的“待命”。白点“离线”表示明确离线或没有有效连接。历史任务和完成提示不能覆盖明确的离线状态。等待、任务数及短时完成提示仅作辅助信息。
+
+Gemini 点击切换与原客户端共用输入保护。共享通道正在读取或同步时先显示会话页，通道释放后只发起一次目录读取。离页、主机或会话变化、连接变化或超时均取消等候，不排队发送文字。
+
+## TAB5 337-R11 桌面状态与 Gemini 会话
+
+任务总览沿用三家共用的优先级。待处理（等待用户输入或被阻塞）优先，其次运行中、已完成、待命、离线。运行中显示活动任务数，完成只在完成提示期内显示。已启动、没有待处理或正在执行的任务时显示待命。客户端退出后显示离线。最近事件的时间只表示活动新旧，不能用 15 分钟无消息推断进程退出。Windows 使用当前系统会话的进程和原有任务信号，Gemini 对应 Antigravity 桌面客户端。
+
+此修订替代此前自动会话仅允许 Wi-Fi 的限制。配对状态帧新增 `data.geminiTransportVersion=1`，声明自动目录支持 USB、Wi-Fi、BLE。旧桥接缺少此字段时，仍可走配对 Wi-Fi。原有手动授权的预览继续限于 Wi-Fi。所有会话操作沿用 v2 的严格 JSON、设备和会话鉴权、时间戳与防重放，不启用二进制扩展。目录、选择、历史、续期和回复绑定同一设备及通道的有效授权。USB 和 BLE 需要各自的确认心跳，检查每个响应片段提交时的授权。切换通道或主机、断开、超时、撤销后清空旧内容，需重新读取。结果不明的发送不自动重试。
+
+All three clients share the same overview states. An idle desktop app stays ready even after a long quiet period. Paired Gemini requests stay on the originating USB, Wi-Fi or BLE link. Require a new catalog after a link change and never replay an uncertain send.
+
+## TAB5 337-R16 分组目录与回复展示
+
+沿用 v2 请求与字段。设备可在同一有效配对授权内显示已校验的连续目录前缀，剩余批次到达前不绑定尚未读取的行。断链、撤销、主机或会话变化及离页均清理。暂时失败只允许重试只读项目与目录请求及无内容列表续期，不重放选择或发送。历史传输中的 page 是同一 turn 的分片，依据 message、part、parts 按序拼接，turn 的边界仍为显式用户输入。会话级 filtered、truncated 不代表每一轮都被裁剪。桌面 App 的正文处理见 [双端交接](development/GEMINI-LINKS-HANDOFF-20261228.md)。

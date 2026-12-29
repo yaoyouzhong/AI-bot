@@ -947,7 +947,10 @@
 "display.esp_note" = "Changes apply automatically. Slideshow pages and order are retained when changing modes.";
 "display.esp_window" = "ESP8266 · Display settings";
 "display.follow" = "Smart follow";
+"display.gemini_help" = "Gemini quota setup";
+"display.gemini_steps" = "PC   Device data > Model quota > Google / Antigravity\nTAB5   Settings > Pages & cycle > Overview models > Gemini\nShows remaining 5-hour and weekly quotas.";
 "display.interval" = "Slideshow interval";
+"display.interval_short" = "{0} s";
 "display.minutes" = "{0} minutes";
 "display.mode" = "Display mode";
 "display.mode.antigravity" = "Gemini";
@@ -972,6 +975,8 @@
 "display.muted" = "Mute";
 "display.off" = "Off";
 "display.one_page" = "Keep at least one slideshow page.";
+"display.order_down" = "Down";
+"display.order_up" = "Up";
 "display.pages" = "Pages";
 "display.quotas" = "Dual model quotas";
 "display.read" = "Read again";

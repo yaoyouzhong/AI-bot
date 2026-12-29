@@ -1,0 +1,155 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R24";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R25";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -772,11 +772,27 @@
+        gemini_view.read_host!=device_host_epoch()||!device_get_config().paired||
+        num(shown,"geminiProjectVersion")!=1||
+        strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session")))return false;
++    // A cold acquisition has no completed desktop grant to advance.
++    // Keep its existing ten-second coalescing window (plus transport
++    // margin), instead of retrying in the middle of the same window.
++    int64_t due=now+250;
++    if(gemini_view.background_load&&!gemini_view.list_valid&&gemini_view.prepare_after+750>due)
++        due=gemini_view.prepare_after+750;
+     gemini_review_clear(GEMINI_REVIEW_IDLE);
+     gemini_view.background_retry=true;gemini_view.prepare_once=true;
+     strcpy(gemini_view.read_session,text(item(shown,"pcInput"),"session"));
+-    gemini_view.prepare_after=now+250;
++    gemini_view.prepare_after=due;
+     return true;
++}
++// The first authenticated USB status can precede the first mailbox
++// poll. Keep only the already displayed pixels, within the original
++// lease. All RPCs still require the full authenticated request route.
++static bool gemini_viewport_route(int64_t now,int64_t revision){
++    if(gemini_review_ui_route(now))return true;
++    if(last_link!=LINK_USB||!gemini_view_fresh(now)||revision<=0||
++       num(shown,"geminiCatalogRevision")!=revision||num(shown,"geminiTransportVersion")!=1)return false;
++    gemini_session_state state=gemini_view_state(now);
++    return state==GEMINI_SESSION_CONNECTED||state==GEMINI_SESSION_CONNECTING||!item(shown,"antigravitySession");
+ }
+ static void gemini_titles_interrupted(int64_t now) {
+     if(gemini_reprime(now))return;
+@@ -792,7 +808,7 @@
+         now>=gemini_view.read_lease-GEMINI_REVIEW_LEASE_MS;
+     bool usb=gemini_view.read_link==LINK_USB;
+     bool switched=(usb&&last_link==LINK_WIFI)||(gemini_view.read_link==LINK_WIFI&&last_link==LINK_USB);
+-    if(complete&&switched&&gemini_review_ui_route(now)&&num(shown,"geminiProjectVersion")==1&&
++    if(complete&&switched&&gemini_viewport_route(now,gemini_view.directory_revision)&&num(shown,"geminiProjectVersion")==1&&
+        num(shown,"geminiCatalogRevision")>0&&!strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))){
+         chat_remember(CHAT_APP_SLOT);
+         gemini_view.titles_visible_until=gemini_view.read_lease;
+@@ -841,6 +857,7 @@
+     }
+     int64_t window=gemini_titles_only()?GEMINI_REVIEW_LEASE_MS:GEMINI_REVIEW_AUTH_WAIT_MS;
+     if(waiting&&(now>=gemini_view.authorization_until||now<gemini_view.authorization_until-window)) {
++        if(!terminal&&now>=gemini_view.authorization_until&&gemini_reprime(now))return;
+         gemini_review_clear(GEMINI_REVIEW_AUTH_EXPIRED);return;
+     }
+     // A lost USB renewal can expire just before the heartbeat does. Discard
+@@ -863,6 +880,7 @@
+     }
+     if((gemini_view.pending&&(now<gemini_view.read_started||now-gemini_view.read_started>GEMINI_REVIEW_LEASE_MS))||
+        (gemini_view.list_valid&&(now<gemini_view.read_lease-GEMINI_REVIEW_LEASE_MS||now>=gemini_view.read_lease))) {
++        if(!terminal&&now>=gemini_view.read_started&&gemini_reprime(now))return;
+         gemini_review_clear(GEMINI_REVIEW_EXPIRED);return;
+     }
+     if(received) {
+@@ -1305,7 +1323,7 @@
+     if(gemini_view.titles_visible_until){
+         bool bound=gemini_view.read_host==device_host_epoch()&&device_get_config().paired&&!saver&&current_page==8&&
+             !strcmp(chat_views[CHAT_APP_SLOT].session,text(item(shown,"pcInput"),"session"))&&
+-            num(shown,"geminiProjectVersion")==1&&num(shown,"geminiCatalogRevision")>0&&gemini_review_ui_route(now);
++            num(shown,"geminiProjectVersion")==1&&num(shown,"geminiCatalogRevision")>0&&gemini_viewport_route(now,gemini_view.titles_revision);
+         if(!bound||now>=gemini_view.titles_visible_until||now<gemini_view.titles_visible_until-GEMINI_REVIEW_LEASE_MS){
+             gemini_release_viewport(false);
+             if(!bound&&gemini_review_request_route(now)&&
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -344,6 +344,71 @@
+ }
+ 
+ 
++static void review_usb_status_first(lv_indev_t *touch,const char *single){
++    unsigned history=preview_gemini_review_history_reads,selects=preview_gemini_review_selects,writes=preview_submit_count;
++    for(int t=0;t<4;t++){
++        gemini_review_clear(GEMINI_REVIEW_IDLE);preview_config.paired=true;
++        last_link=LINK_WIFI;wifi_connected=true;
++        cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(7));
++        gemini_start_catalog(esp_timer_get_time()/1000);
++        review_titles_ack();review_titles_begin(single);review_titles_first(false);
++        assert(lv_obj_is_visible(codex_list));
++        review_age(1080);review_lease(4);review_age(400);
++        unsigned n=preview_gemini_review_reads;
++        // device_receive_checked publishes authenticated USB status before
++        // rpc_link_read sees the first poll of the new mailbox generation.
++        last_link=LINK_USB;preview_gemini_review_route_ready=false;
++        review_age(10);review_age(250);
++        assert(!gemini_view.pending&&!gemini_view.list_valid&&!gemini_view.headings);
++        assert(lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty));
++        if(!t)review_capture("usb-first-status");
++        if(t==1)preview_config.paired=false;
++        if(t==2)++preview_computer_host_epoch;
++        if(t==3)review_age(5600);
++        review_age(1);
++        if(t){
++            assert(!lv_obj_is_visible(codex_task_rows[0])&&!lv_label_get_text(codex_task_titles[0])[0]);
++            assert(preview_gemini_review_reads==n);
++            preview_config.paired=true;preview_gemini_review_route_ready=true;continue;
++        }
++        google_overview_click(touch,codex_task_rows[0]);assert(!gemini_view.chosen&&!gemini_view.queued);
++        assert(preview_gemini_review_reads==n);
++        preview_gemini_review_route_ready=true;review_age(1200);
++        assert(gemini_view.pending==GEMINI_READ_PROJECTS&&preview_gemini_review_reads==n+1);
++        review_titles_ack();review_age(1300);preview_gemini_review_complete(200,single);review_age(0);review_age(880);
++        assert(lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty));
++        review_titles_first(false);
++    }
++    for(int t=0;t<4;t++){
++        gemini_review_clear(GEMINI_REVIEW_IDLE);gemini_view.catalog_paused=false;gemini_view.prepare_once=false;
++        page(0);last_link=LINK_USB;
++        cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(8));
++        chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++        assert(gemini_view.pending==GEMINI_READ_PROJECTS&&gemini_view.catalog_only);
++        unsigned n=preview_gemini_review_reads;
++        if(!t){review_age(5800);preview_gemini_review_reply.failure=GEMINI_REVIEW_FAILURE_ROUTE;preview_gemini_review_done=true;review_age(0);}
++        if(t==1){review_titles_ack();review_age(1300);preview_gemini_review_complete(403,"{\"error\":\"review_unavailable\"}");review_age(0);review_age(4800);n++;}
++        if(t==2){review_age(6100);}
++        if(t==3){preview_gemini_review_complete(403,"{\"error\":\"revoked\"}");review_age(0);review_age(6100);}
++        review_age(500);chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++        assert(preview_gemini_review_reads==n&&!gemini_view.pending);
++        review_age(6500);chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++        if(t==3){
++            assert(preview_gemini_review_reads==n&&!gemini_view.pending);
++            page(8);google_overview_click(touch,gemini_view.tab);
++            continue;
++        }
++        assert(preview_gemini_review_reads==n+1&&gemini_view.pending==GEMINI_READ_PROJECTS);
++        review_titles_ack();review_titles_begin(single);review_titles_first(false);
++        assert(gemini_view.catalog_only&&gemini_menu_loaded());
++        page(8);google_overview_click(touch,gemini_view.tab);
++        assert(lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty)&&preview_gemini_review_reads==n+3);
++    }
++    assert(history==preview_gemini_review_history_reads&&selects==preview_gemini_review_selects&&writes==preview_submit_count);
++    puts("GEMINI_STATUS_FIRST_OK status before RPC, lease bound, unpair, host, delayed cold prefetch, explicit revoke, first tap");
++}
++
++
+ static void review_titles_reconnect(lv_indev_t *touch,const char *single){
+     cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
+     page(8);codex_syncing=codex_reading=codex_load_waiting=false;
+@@ -353,6 +418,7 @@
+     link_kind original=last_link;
+     review_handoff(touch,single);
+     review_instant(touch,single);
++    review_usb_status_first(touch,single);
+     last_link=original;wifi_connected=original==LINK_WIFI;
+     cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
+     gemini_review_clear(GEMINI_REVIEW_IDLE);gemini_start_catalog(esp_timer_get_time()/1000);

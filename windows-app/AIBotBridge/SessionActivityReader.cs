@@ -24,7 +24,8 @@ internal static class SessionActivityReader
             _nextUsageScan = Environment.TickCount64 + 5000;
         }
         long? claudeIdleAt = ClaudeNativeTerminal.AllLiveSessionsIdle() ? Environment.TickCount64 : null;
-        return new(codex, _usage, claudeIdleAt, Gemini.Value.Capture(DateTimeOffset.UtcNow));
+        return new(codex, _usage, claudeIdleAt, Gemini.Value.Capture(DateTimeOffset.UtcNow),
+            CodexLifecycleTracker.ClientRunning("claude"));
     }
 
     internal static object Diagnostics() => Cache.Diagnostics();
@@ -41,7 +42,7 @@ internal static class SessionActivityReader
         var activity = usage.GetValueOrDefault("claude");
         long? age = activity is null ? null : Math.Max(0, now.ToUnixTimeSeconds() - activity.LastActivity);
         bool terminalIdle = sample.ClaudeIdleObservedAt is long observed && Environment.TickCount64 - observed is >= 0 and <= 15000;
-        var claude = new ToolState(terminalIdle ? "idle" : age is null ? "offline" : age < 90 ? "working" : age <= 900 ? "idle" : "offline",
+        var claude = new ToolState(ClaudeState(sample.ClaudeRunning,terminalIdle,age),
             age, TokensToday: activity?.TokensToday ?? 0);
         var domestic = Domestic(now, usage);
         return new StatusSnapshot(
@@ -54,6 +55,10 @@ internal static class SessionActivityReader
             Claude: domestic.State != "offline" ? claude : Signals.Apply("claude",claude),
             DomesticActivity: domestic, Gemini: sample.Gemini);
     }
+    internal static string ClaudeState(bool? running,bool terminalIdle,long? age) =>
+        terminalIdle?"idle":running==false?"offline":age is >=0 and <90?"working":
+        running==true||age is <=900?"idle":"offline";
+
     internal static ToolState MergeCodex(ToolState raw,IReadOnlyList<CodexLifecycleTracker.TaskActivity> logs,IReadOnlyList<CodexLifecycleTracker.TaskActivity> live)
     {
         if(raw.State=="offline")return raw;

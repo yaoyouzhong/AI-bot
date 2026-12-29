@@ -12,12 +12,15 @@ internal sealed class QuotaService
     private readonly QuotaCollectionGate _collection=new();
     private readonly Dictionary<string,ProviderConfigurationStatus> _configuration=new(StringComparer.Ordinal);
     private volatile bool _legacyGoogleUsageAllowed;
+    private readonly bool _useGoogleCache;
     internal IReadOnlyDictionary<string,ProviderConfigurationStatus> ConfigurationSnapshot { get {lock(_sync){var values=new Dictionary<string,ProviderConfigurationStatus>(_configuration,StringComparer.Ordinal);values["antigravity"]=Antigravity.ConfigurationStatus;return values;}} }
     internal bool IsSelected(string provider)=>_collection.Contains(provider);
     internal void SetSelection(IEnumerable<string> providers,bool legacyGoogleUsageAllowed){
         var selected=providers.ToHashSet(StringComparer.Ordinal);_legacyGoogleUsageAllowed=legacyGoogleUsageAllowed;
+        bool startingGoogle=_useGoogleCache&&!IsSelected("antigravity");
         _collection.Set(selected.Where(id=>id is "claude" or "codex" or "antigravity"));
         if(!selected.Contains("antigravity"))Antigravity.StopCollection();
+        else if(startingGoogle&&Antigravity.Snapshot is null)Antigravity.RestoreDisplayCache();
         lock(_sync){if(_snapshot is {} old)_snapshot=new(selected.Contains("claude")?old.Claude:Stale(old.Claude),selected.Contains("codex")?old.Codex:Stale(old.Codex));}
     }
     internal void Stop()=>SetSelection([],false);
@@ -27,6 +30,8 @@ internal sealed class QuotaService
         if(lease is null)return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.NotSelected);
         var diagnostic=await Antigravity.RefreshAsync(lease.Token,force,_legacyGoogleUsageAllowed).ConfigureAwait(false);
         if(lease.IsCancellationRequested&&!token.IsCancellationRequested)return diagnostic with{Outcome=AntigravityQuotaOutcome.Revoked,NormalizedStatus=null,SnapshotState=AntigravityQuotaSnapshotState.NoSnapshot,KnownWindowCount=0};
+        if(_useGoogleCache&&!lease.IsCancellationRequested&&diagnostic.Outcome==AntigravityQuotaOutcome.Success)
+            AntigravityQuota.SaveDisplayCache(Antigravity.Snapshot);
         return diagnostic;
     }
     internal AntigravityQuota Antigravity { get; }
@@ -41,6 +46,7 @@ internal sealed class QuotaService
             SetSelection(["antigravity"],legacyGoogleUsageAllowed:false);
             return;
         }
+        _useGoogleCache=true;
         bool? legacyGoogle=QuotaProviderSelection.LegacyGoogleChoice(BridgeSettings.Load());
         SetSelection(DeviceRegistryStore.ProviderIds.Where(id=>id!="antigravity"||legacyGoogle!=false),legacyGoogle==true);
         var cached = SnapshotCache.Load<QuotaSnapshot>("usage-cache.json");
@@ -75,7 +81,7 @@ internal sealed class QuotaService
 
     internal QuotaSnapshot? Snapshot
     {
-        get { lock (_sync) { var google=Antigravity.Snapshot; return google is null?_snapshot:(_snapshot??new QuotaSnapshot(null,null)) with {Antigravity=google}; } }
+        get { lock (_sync) { var google=IsSelected("antigravity")?Antigravity.Snapshot:null; return google is null?_snapshot:(_snapshot??new QuotaSnapshot(null,null)) with {Antigravity=google}; } }
     }
 
     internal async Task RunAsync(CancellationToken cancellationToken)

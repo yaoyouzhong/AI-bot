@@ -5,7 +5,7 @@ namespace AIBotBridge;
 
 // Only the App's primary transcript is eligible. Never enumerate nested agents,
 // transcript_full, or paths supplied by the device.
-internal sealed class GeminiDesktop(string home)
+internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
 {
     internal static GeminiDesktop Local => new(AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile));
     private readonly string root=Path.Combine(home,".gemini","antigravity");
@@ -159,9 +159,16 @@ internal sealed class GeminiDesktop(string home)
                 else if(!Answer(row))continue;
                 if(turn<0)continue;
                 string? content=user?Question(Get(row,"content")):Get(row,"content");
-                if(row.TryGetProperty("truncated_fields",out var cut)&&cut.ValueKind==JsonValueKind.Array&&
-                   cut.EnumerateArray().Any(x=>x.ToString()=="content")){truncated=true;continue;}
-                var text=AntigravityPreviewText.SafeHistory(content?.Replace("\r\n","\n"));
+                bool clipped=row.TryGetProperty("truncated_fields",out var cut)&&cut.ValueKind==JsonValueKind.Array&&
+                    cut.EnumerateArray().Any(x=>x.ToString()=="content");
+                string? text;
+                if(user){
+                    if(clipped){truncated=true;continue;}
+                    text=AntigravityPreviewText.SafeHistory(content?.Replace("\r\n","\n"));
+                }else{
+                    text=AntigravityPreviewText.DesktopAnswer(content!,clipped,out bool omitted,out bool shortened);
+                    filtered|=omitted;truncated|=shortened;
+                }
                 if(text is null){filtered=true;continue;}
                 messages.Enqueue(new(user?"user":"assistant",text,turn));
                 size+=Encoding.UTF8.GetByteCount(text);
@@ -199,6 +206,10 @@ internal sealed class GeminiDesktop(string home)
     internal ToolState Capture(DateTimeOffset now,Dictionary<string,GeminiIndex.Entry>? suppliedIndex=null)
     {
         emitted.RemoveWhere(x=>now.ToUnixTimeMilliseconds()-x.At>=15000);
+        // A quiet foreground client is still present. Transcript age only
+        // bounds work evidence, never the lifetime of the desktop app.
+        bool online=isRunning?.Invoke()??CodexLifecycleTracker.ClientRunning("Antigravity");
+        if(!online)return new("offline",null,completedAt,sequence);
         int running=0;
         long newest=0;
         var seen=new HashSet<string>();
@@ -231,9 +242,9 @@ internal sealed class GeminiDesktop(string home)
                 if(info==null&&item.State=="working"&&now.ToUnixTimeSeconds()-item.EventAt/1000<600)running++;
             }
             foreach(var id in previous.Keys.Where(id=>!seen.Contains(id)).ToArray())previous.Remove(id);
-        }catch(Exception e) when(Unreadable(e)){return new("offline",null,completedAt,sequence);}
+        }catch(Exception e) when(Unreadable(e)){return new("idle",null,completedAt,sequence);}
         long age=Math.Max(0,now.ToUnixTimeSeconds()-newest);
-        return new(running>0?"working":age<=900?"idle":"offline",newest==0?null:age,completedAt,sequence,
+        return new(running>0?"working":"idle",newest==0?null:age,completedAt,sequence,
             CompletionActive:sequence>0&&now.ToUnixTimeSeconds()-completedAt is >=0 and <8){Running=running};
     }
 }

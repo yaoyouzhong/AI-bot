@@ -11,6 +11,19 @@ internal sealed class Tab5BleVoice(
     Func<string,string,byte[],CancellationToken,Task<(int Status,byte[]? Packet)>> handle,
     int mtu, int maximumResponse=12288, int deadlineSeconds=12, int fragmentSize=480, int responseChunk=0,string transportMode="read/ack",int maximumRequest=12288,Func<bool>? bulkPriority=null,Func<long>? clock=null,Action<string>? responseAccepted=null,Func<CancellationToken,Task<byte[]>>? poll=null)
 {
+    // PumpAsync owns the asynchronous flow. The same lease follows a reply
+    // through the USB gate and every GATT batch, including recovery writes.
+    private sealed class Delivery { internal Func<bool>? Valid; }
+    private static readonly AsyncLocal<Delivery?> CurrentDelivery=new();
+    internal static void BindDelivery(Func<bool> valid)
+    {
+        var delivery=CurrentDelivery.Value??throw new IOException("No mailbox writer");
+        delivery.Valid=valid;
+    }
+    internal static void CheckDelivery()
+    {
+        if(CurrentDelivery.Value?.Valid?.Invoke()==false)throw new IOException("Mailbox response revoked");
+    }
     private uint _completed;
     internal long LastActive {get;private set;}
     internal uint CompletedCount {get;private set;}
@@ -72,6 +85,7 @@ internal sealed class Tab5BleVoice(
         }
         Progress="handle authenticated request";
         long handling=Now;
+        CurrentDelivery.Value=new Delivery();
         var (status,response)=await handle(Encoding.ASCII.GetString(request,0,32),Encoding.ASCII.GetString(request,32,64),request[96..],token);
         long writing=Now;
         if(status!=200||response is null||(response.Length<28||response.Length>maximumResponse))throw new IOException($"RPC response rejected: status={status}, bytes={response?.Length??0}");
@@ -85,7 +99,7 @@ internal sealed class Tab5BleVoice(
             BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(1),id);
             BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(5),(ushort)offset);
             BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(7),(ushort)response.Length);
-            response.AsSpan(offset,count).CopyTo(packet.AsSpan(9));await write(packet,token);
+            response.AsSpan(offset,count).CopyTo(packet.AsSpan(9));CheckDelivery();await write(packet,token);
         }
         _completed=id;CompletedCount++;Progress=$"response accepted {response.Length}/{response.Length}";
         responseAccepted?.Invoke(Encoding.ASCII.GetString(request,0,32));
@@ -94,6 +108,7 @@ internal sealed class Tab5BleVoice(
         Timing=$"request={handling-started}ms; handler={writing-handling}ms; response={LastActive-writing}ms; requestBytes={total}; bytes={response.Length}; mtu={mtu}; flow={transportMode}";
         succeeded=true;return true;
         } finally {
+            CurrentDelivery.Value=null;
             // Keep only successfully completed bulk traffic prioritized across
             // short inter-chunk gaps. Small/duplicate/idle polls never renew it.
             if(succeeded)Interlocked.Exchange(ref _interactiveCompletedAt,Now);

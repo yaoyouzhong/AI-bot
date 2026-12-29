@@ -1,0 +1,323 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R10";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R11";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/gemini_review_remote.c
++++ b/firmware/main/gemini_review_remote.c
+@@ -11,7 +11,7 @@
+ // Only one ephemeral result in PSRAM. No persisted messages, launchers,
+ // executor, drafts, credentials or secondary connection can be reached.
+ typedef struct {
+-    gemini_read_result result;
++    link_kind link;gemini_read_result result;
+     char session[40],message[2001];gemini_review_query query;
+     int64_t issued,started;
+     unsigned host_epoch;
+@@ -21,13 +21,13 @@
+ static void destroy(gemini_review_job *value) {
+     gemini_review_wipe(value,sizeof(*value));free(value);
+ }
+-bool gemini_review_remote_route(const char *session,unsigned host_epoch,int64_t now_ms) {
+-    if(!gemini_review_session_token(session)||host_epoch!=device_host_epoch()||device_host_changing()||
+-       !device_pairing_identity(NULL)||!rpc_read_link_available(LINK_WIFI))return false;
++bool gemini_review_remote_route(link_kind link,const char *session,unsigned host_epoch,int64_t now_ms) {
++    if(link<LINK_USB||link>LINK_BLE||!gemini_review_session_token(session)||host_epoch!=device_host_epoch()||device_host_changing()||
++       !device_pairing_identity(NULL)||!rpc_read_link_available(link))return false;
+     xSemaphoreTake(device_mutex,portMAX_DELAY);
+-    int64_t received=device_links.received_ms[LINK_WIFI];
+-    bool same=link_state_active(&device_links,now_ms)==LINK_WIFI&&
+-        !strcmp(device_links.session[LINK_WIFI],session);
++    int64_t received=device_links.received_ms[link];
++    bool same=link_state_active(&device_links,now_ms)==link&&
++        !strcmp(device_links.session[link],session);
+     xSemaphoreGive(device_mutex);
+     return same&&received>=0&&now_ms>=received&&now_ms-received<=6000&&host_epoch==device_host_epoch()&&!device_host_changing();
+ }
+@@ -36,24 +36,28 @@
+     xSemaphoreTake(device_mutex,portMAX_DELAY);bool allowed=!value->cancelled;xSemaphoreGive(device_mutex);
+     int64_t now=esp_timer_get_time()/1000;
+     cJSON *reply=NULL,*request=NULL;
+-    if(allowed&&now>=value->started&&now-value->started<=6000&&gemini_review_remote_route(value->session,value->host_epoch,now)) {
++    if(allowed&&now>=value->started&&now-value->started<=6000&&gemini_review_remote_route(value->link,value->session,value->host_epoch,now)) {
+         request=gemini_review_request(value->result.kind,value->session,value->issued,
+             gemini_review_no_query(value->result.kind)?NULL:&value->query);
+-        device_config cfg=device_get_config();char url[96];int length=snprintf(url,sizeof(url),"http://%s:%d/tab5/v1/rpc",cfg.host,cfg.port);
+-        bool endpoint=cfg.paired&&cfg.host[0]&&cfg.port>0&&length>0&&length<(int)sizeof(url);
+-        gemini_review_wipe(&cfg,sizeof(cfg)); // The existing RPC owns authentication.
+-        if(request&&endpoint&&value->host_epoch==device_host_epoch()&&!device_host_changing()) {
+-            esp_http_client_config_t options={.url=url,.method=HTTP_METHOD_POST,.timeout_ms=4000,.disable_auto_redirect=true,.buffer_size=2048};
+-            esp_http_client_handle_t client=esp_http_client_init(&options);
+-            if(client) {
+-                int status=0;char nonce[33];reply=rpc_http_call(client,request,&status,nonce);
+-                esp_http_client_cleanup(client);
+-                now=esp_timer_get_time()/1000;
+-                if(now>=value->started&&now-value->started<=6000&&
+-                   gemini_review_remote_route(value->session,value->host_epoch,now)) {
+-                    gemini_review_parse_result(&value->result,status,reply,&value->query);
++        int status=0;char nonce[33];
++        if(request&&value->host_epoch==device_host_epoch()&&!device_host_changing()) {
++            if(value->link!=LINK_WIFI)reply=rpc_call(value->link,request,&status,nonce);
++            else {
++                device_config cfg=device_get_config();char url[96];
++                int length=snprintf(url,sizeof(url),"http://%s:%d/tab5/v1/rpc",cfg.host,cfg.port);
++                bool endpoint=cfg.paired&&cfg.host[0]&&cfg.port>0&&length>0&&length<(int)sizeof(url);
++                gemini_review_wipe(&cfg,sizeof(cfg));
++                esp_http_client_config_t options={.url=url,.method=HTTP_METHOD_POST,.timeout_ms=4000,.disable_auto_redirect=true,.buffer_size=2048};
++                esp_http_client_handle_t client=endpoint?esp_http_client_init(&options):NULL;
++                if(client) {
++                    reply=rpc_http_call(client,request,&status,nonce);
++                    esp_http_client_cleanup(client);
+                 }
+             }
++            now=esp_timer_get_time()/1000;
++            if(now>=value->started&&now-value->started<=6000&&
++               gemini_review_remote_route(value->link,value->session,value->host_epoch,now))
++                gemini_review_parse_result(&value->result,status,reply,&value->query);
+         }
+     }
+     gemini_review_wipe_json(reply);cJSON_Delete(reply);gemini_review_wipe_json(request);cJSON_Delete(request);
+@@ -64,15 +68,15 @@
+     xSemaphoreGive(device_mutex);
+     vTaskDeleteWithCaps(NULL);
+ }
+-bool gemini_review_remote_start(uint32_t tag,gemini_read_kind kind,const char *session,
++bool gemini_review_remote_start(link_kind link,uint32_t tag,gemini_read_kind kind,const char *session,
+                                int64_t issued,const gemini_review_query *query) {
+     unsigned epoch=device_host_epoch();int64_t now=esp_timer_get_time()/1000;
+     if(!tag||issued<=0||issued>9007199254740991LL||
+        !gemini_review_kind_query(kind,query)||
+-       !gemini_review_remote_route(session,epoch,now))return false;
++       !gemini_review_remote_route(link,session,epoch,now))return false;
+     gemini_review_job *value=heap_caps_calloc(1,sizeof(*value),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+     if(!value)return false;
+-    value->result.tag=tag;value->result.kind=kind;value->started=now;value->issued=issued;value->host_epoch=epoch;
++    value->link=link;value->result.tag=tag;value->result.kind=kind;value->started=now;value->issued=issued;value->host_epoch=epoch;
+     strcpy(value->session,session);
+     if(query)value->query=*query;
+     if(query&&query->message) {
+--- a/firmware/main/gemini_review_remote.h
++++ b/firmware/main/gemini_review_remote.h
+@@ -1,10 +1,11 @@
+ #pragma once
++#include "link_state.h"
+ #include "gemini_reviewed_share.h"
+ 
+-// One one-shot paired Wi-Fi RPC; no queue/retry or action API. The UI
++// One one-shot paired RPC on the active link; no queue/retry or action API. The UI
+ // invalidates the tag and cancels disclosure on navigation, route or expiry.
+-bool gemini_review_remote_start(uint32_t tag,gemini_read_kind kind,const char *session,
++bool gemini_review_remote_start(link_kind link,uint32_t tag,gemini_read_kind kind,const char *session,
+                                int64_t issued,const gemini_review_query *query);
+ bool gemini_review_remote_take(gemini_read_result *out);
+ void gemini_review_remote_cancel(void);
+-bool gemini_review_remote_route(const char *session,unsigned host_epoch,int64_t now_ms);
++bool gemini_review_remote_route(link_kind link,const char *session,unsigned host_epoch,int64_t now_ms);
+--- a/firmware/main/rpc_link.c
++++ b/firmware/main/rpc_link.c
+@@ -371,10 +371,10 @@
+     bool ota_request=kind&&(!strcmp(kind,"ota")||!strcmp(kind,"ota_probe"));
+     bool reviewed=kind&&(!strcmp(kind,"antigravity-read")||!strcmp(kind,"gemini-reply"));
+     *status=ota_request?RPC_OTA_LOCAL_LINK:0;
+-    // Reviewed messages are never admitted to CDC/GATT mailboxes or binary
+-    // capability envelopes. Strict session JSON over direct paired Wi-Fi.
+-    if(reviewed&&(link!=LINK_WIFI||!http||upload||download||!gemini_review_request_valid(request)||
+-                  !rpc_read_link_available(LINK_WIFI)||device_host_changing()))return NULL;
++    // All three transports authenticate the same strict JSON request. No binary
++    // extensions, link fallback or HTTP client on a mailbox connection.
++    if(reviewed&&((link==LINK_WIFI)!=(http!=NULL)||upload||download||!gemini_review_request_valid(request)||
++                  !rpc_read_link_available(link)||device_host_changing()))return NULL;
+     if((upload&&(!upload_size||upload_size>RPC_BULK_DATA||cJSON_HasObjectItem(request,"data")))||(download&&!received))return NULL;
+     unsigned host_generation=device_host_epoch();
+     device_config cfg=device_get_config();if(!cfg.paired)return NULL;
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -362,7 +362,7 @@
+         gemini_review_query query;gemini_review_cursor cursor;
+         gemini_review_lease selecting;char selecting_project[GEMINI_REVIEW_ID];
+         char read_session[40],reader_header[128];
+-        uint32_t read_tag;unsigned read_host;int64_t read_started,read_lease,renew_at,authorization_until;
++        link_kind read_link;uint32_t read_tag;unsigned read_host;int64_t read_started,read_lease,renew_at,authorization_until;
+         gemini_read_kind pending;int notice,selected_row,deferred_read;
+         bool active,list_valid,history_valid,reader_open;
+     } gemini_session;
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -27,9 +27,10 @@
+ enum { GEMINI_REVIEW_IDLE,GEMINI_REVIEW_DENIED,GEMINI_REVIEW_EXPIRED,
+        GEMINI_REVIEW_UNAUTHORIZED,GEMINI_REVIEW_INCOMPATIBLE,GEMINI_REVIEW_AUTH_EXPIRED };
+ static bool gemini_review_route_available(int64_t now) {
+-    return !saver&&current_page==8&&last_link==LINK_WIFI&&
++    return !saver&&current_page==8&&last_link!=LINK_NONE&&
++        (last_link==LINK_WIFI||num(shown,"geminiTransportVersion")==1)&&
+         offline_since<0&&now>=last_received&&now-last_received<=GEMINI_REVIEW_LEASE_MS&&
+-        gemini_review_remote_route(text(item(shown,"pcInput"),"session"),device_host_epoch(),now);
++        gemini_review_remote_route(last_link,text(item(shown,"pcInput"),"session"),device_host_epoch(),now);
+ }
+ static bool gemini_review_request_route(int64_t now) {
+     return gemini_view.active&&gemini_review_route_available(now);
+@@ -150,12 +151,12 @@
+     const char *session=text(item(shown,"pcInput"),"session");
+     unsigned host=device_host_epoch();double stamp=num(shown,"epochMilliseconds");int64_t age=now-last_received;
+     if(!isfinite(stamp)||stamp<=0||stamp>9007199254740991.0||age<0||age>6000||
+-       !gemini_review_remote_start(gemini_view.read_tag,kind,session,(int64_t)stamp+age,query)||
++       !gemini_review_remote_start(last_link,gemini_view.read_tag,kind,session,(int64_t)stamp+age,query)||
+        host!=device_host_epoch()) {
+         gemini_review_clear(GEMINI_REVIEW_DENIED);return false;
+     }
+     if(query)gemini_view.query=*query;
+-    strcpy(gemini_view.read_session,session);gemini_view.read_host=host;
++    gemini_view.read_link=last_link;strcpy(gemini_view.read_session,session);gemini_view.read_host=host;
+     gemini_view.pending=kind;gemini_view.read_started=now;gemini_view.notice=GEMINI_REVIEW_IDLE;return true;
+ }
+ static bool gemini_review_begin_list(int64_t now) {
+@@ -278,7 +279,7 @@
+     int64_t now=esp_timer_get_time()/1000;
+     gemini_review_entry *entry=gemini_review_selected();
+     if(!entry||!gemini_editor_ready()||!gemini_editing()||!lv_obj_is_visible(codex_input)||codex_voice_waiting||gemini_view.pending||
+-        !gemini_review_ui_route(now)||now>=gemini_view.read_lease||gemini_view.read_host!=device_host_epoch()||
++        !gemini_review_ui_route(now)||now>=gemini_view.read_lease||gemini_view.read_link!=last_link||gemini_view.read_host!=device_host_epoch()||
+         strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))||tab5_ime_chat_has_input())return;
+     const char *draft=lv_textarea_get_text(codex_input);
+     if(!gemini_reply_valid(draft))return;
+@@ -349,7 +350,7 @@
+     bool request_only=gemini_view.pending==GEMINI_READ_REQUEST||
+         (waiting&&!gemini_view.selecting.id[0]&&!gemini_view.pending&&!gemini_view.list_valid);
+     if(!(request_only?gemini_review_request_route(now):gemini_review_ui_route(now))||
+-       gemini_view.read_host!=device_host_epoch()||strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))) {
++       gemini_view.read_link!=last_link||gemini_view.read_host!=device_host_epoch()||strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))) {
+         gemini_review_clear(GEMINI_REVIEW_DENIED);return;
+     }
+     if(waiting&&(now>=gemini_view.authorization_until||now<gemini_view.authorization_until-GEMINI_REVIEW_AUTH_WAIT_MS)) {
+@@ -495,14 +496,14 @@
+     gemini_review_disabled(gemini_view.authorize,!gemini_review_request_route(now)||busy);
+     const char *empty=NULL;
+     if(!gemini_view.list_valid||!gemini_view.list.count) {
+-        if(last_link!=LINK_WIFI)empty=gemini_view_text("会话文本仅支持配对 Wi-Fi。","Session text requires paired Wi-Fi.");
++        if(!gemini_review_request_route(now))empty=gemini_view_text("请检查设备与桥接的连接","Check the bridge connection.");
+         else if(gemini_view.pending==GEMINI_READ_REQUEST||gemini_view.pending==GEMINI_READ_SELECT)empty=gemini_view_text("正在读取会话…","Loading sessions…");
+         else if(gemini_view.pending==GEMINI_READ_PROJECT_LIST)empty=gemini_view_text("正在读取项目…","Loading project…");
+         else if(awaiting)empty=gemini_view_text("正在读取会话…","Loading sessions…");
+         else if(gemini_view.notice==GEMINI_REVIEW_EXPIRED)empty=gemini_view_text("连接已过期，请重试","Connection expired. Retry.");
+         else if(gemini_view.notice==GEMINI_REVIEW_AUTH_EXPIRED)empty=gemini_view_text("读取超时，请重试","Read timed out. Retry.");
+         else if(gemini_view.notice==GEMINI_REVIEW_INCOMPATIBLE)empty=gemini_view_text("桥接版本不支持，请升级","Bridge update required for project sharing.");
+-        else if(gemini_view.notice==GEMINI_REVIEW_UNAUTHORIZED)empty=gemini_view_text("会话暂不可用，请重试","Sessions unavailable. Retry.");
++        else if(gemini_view.notice==GEMINI_REVIEW_UNAUTHORIZED)empty=gemini_view_text("请检查配对和会话活动设置","Check pairing and activity.");
+         else if(gemini_view.notice==GEMINI_REVIEW_DENIED)empty=gemini_view_text("无法读取，请重试","Unable to read. Retry.");
+         else empty=gemini_view_text("暂无会话","No sessions");
+     }
+@@ -543,7 +544,7 @@
+             requesting?gemini_view_text("正在读取会话…","Loading sessions…"):
+             gemini_view.list_valid?
+             gemini_view_text("暂无会话","No sessions"):
+-            gemini_view_text("通过配对 Wi-Fi 读取会话。","Read sessions over paired Wi-Fi."));
++            gemini_view_text("从已配对的电脑读取会话。","Read sessions from the paired computer."));
+         ui_text(gemini_view.boundary,state==GEMINI_SESSION_UNKNOWN?
+             gemini_view_text("请检查电脑端连接状态。","Check the desktop connection."):
+             gemini_view_text("仅显示会话中的普通文本。","Only plain text is shown."));
+@@ -600,14 +601,19 @@
+ }
+ static void gemini_session_clicked(lv_event_t *e) {
+     (void)e;if(gemini_view.active)return;
+-    // A fresh frame may omit the session before the first paired Wi-Fi read.
++    // The first paired read may precede the session summary.
+     // Never infer availability from quota, stale data or another client's sync.
+     int64_t clicked_at=esp_timer_get_time()/1000;
+     gemini_session_state state=gemini_view_state(clicked_at);
+     bool no_share=shown&&gemini_view_fresh(clicked_at)&&!item(shown,"antigravitySession");
+     if(state==GEMINI_SESSION_INCOMPATIBLE||state==GEMINI_SESSION_MISSING_EXECUTABLE||
+        (no_share&&!gemini_review_route_available(clicked_at))) {
+-        ui_text(codex_voice_hint,gemini_view_text("暂未开通此功能","This feature is not available yet."));
++        bool old_bridge=state==GEMINI_SESSION_INCOMPATIBLE||
++            (last_link!=LINK_WIFI&&num(shown,"geminiTransportVersion")!=1);
++        ui_text(codex_voice_hint,state==GEMINI_SESSION_MISSING_EXECUTABLE?
++            gemini_view_text("请检查桌面客户端","Check the desktop app"):
++            old_bridge?gemini_view_text("请更新桥接或切换到 Wi-Fi","Update bridge or use Wi-Fi"):
++            gemini_view_text("请检查桥接连接后重试","Check bridge and retry"));
+         return;
+     }
+     if(workspace_switch_busy()||workspace_switch_pending>=0||workspace_open_target[0]){ui_text(codex_voice_hint,UI_L(67));return;}
+--- a/tests/ui-preview/gemini_review_remote_preview.h
++++ b/tests/ui-preview/gemini_review_remote_preview.h
+@@ -8,13 +8,13 @@
+ static unsigned preview_gemini_review_leases,preview_gemini_review_history_reads,preview_gemini_review_list_reads;
+ static unsigned preview_gemini_review_selects,preview_gemini_review_auth_requests,preview_gemini_review_legacy_list_reads;
+ static gemini_read_result preview_gemini_review_reply;
+-static bool gemini_review_remote_route(const char *session,unsigned host_epoch,int64_t now) {
+-    (void)now;return preview_gemini_review_route_ready&&wifi_connected&&preview_config.paired&&
++static bool gemini_review_remote_route(link_kind link,const char *session,unsigned host_epoch,int64_t now) {
++    (void)now;return preview_gemini_review_route_ready&&(link==LINK_WIFI?wifi_connected:link==LINK_USB||link==LINK_BLE)&&preview_config.paired&&
+         host_epoch==device_host_epoch()&&gemini_review_session_token(session);
+ }
+-static bool gemini_review_remote_start(uint32_t tag,gemini_read_kind kind,const char *session,
++static bool gemini_review_remote_start(link_kind link,uint32_t tag,gemini_read_kind kind,const char *session,
+                                int64_t issued,const gemini_review_query *query) {
+-    if(preview_gemini_review_pending||!gemini_review_remote_route(session,device_host_epoch(),0))return false;
++    if(preview_gemini_review_pending||!gemini_review_remote_route(link,session,device_host_epoch(),0))return false;
+     cJSON *request=gemini_review_request(kind,session,issued,query);
+     bool ok=request&&gemini_review_request_valid(request);cJSON_Delete(request);
+     if(!ok)return false;
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -281,7 +281,7 @@
+     google_overview_click(touch,gemini_view.view_reply);review_wait_selection(0);assert(gemini_view.pending==GEMINI_READ_HISTORY);
+     last_link=LINK_USB;gemini_session_refresh(esp_timer_get_time()/1000);review_assert_cleared();
+     h=review_history(0,1,0,1);review_message(h,"assistant","late synthetic",3,0,1);review_complete(h);review_assert_cleared();
+-    review_capture("wifi-required");
++    review_capture("link-changed");
+     last_link=LINK_WIFI;gemini_session_refresh(esp_timer_get_time()/1000);
+     loaded_row=-1;google_overview_click(touch,gemini_view.refresh);review_fixture_list();
+     ++preview_computer_host_epoch;gemini_session_refresh(esp_timer_get_time()/1000);review_assert_cleared();
+@@ -369,6 +369,20 @@
+     google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
+     assert(gemini_view.authorization_until>0);++preview_computer_host_epoch;
+     gemini_session_refresh(esp_timer_get_time()/1000);assert(!gemini_view.authorization_until);
++    cJSON_AddNumberToObject(shown,"geminiTransportVersion",1);
++    for(int i=0;i<2;i++){
++        last_link=i?LINK_BLE:LINK_USB;wifi_connected=false;
++        last_received=esp_timer_get_time()/1000;
++        gemini_session_refresh(last_received);
++        assert(gemini_review_request_route(last_received));
++        assert(gemini_review_start(GEMINI_READ_REQUEST,NULL,last_received));
++        assert(gemini_view.read_link==last_link);
++        last_link=i?LINK_USB:LINK_BLE;
++        gemini_session_refresh(last_received);review_assert_cleared();
++    }
++    cJSON_DeleteItemFromObject(shown,"geminiTransportVersion");
++    wifi_connected=true;
++    last_link=LINK_WIFI;
+     google_overview_click(touch,gemini_view.authorize);preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");gemini_session_refresh(esp_timer_get_time()/1000);
+     assert(gemini_view.authorization_until>0);
+     page(0);assert(!gemini_session_active());review_assert_cleared();assert(!gemini_view.authorization_until);
+--- a/tests/ui-preview/gemini_session_test.h
++++ b/tests/ui-preview/gemini_session_test.h
+@@ -45,7 +45,7 @@
+         for(int sync=0;sync<2;sync++){
+             codex_syncing=sync;google_overview_click(touch,gemini_view.tab);
+             assert(!gemini_session_active()&&codex_syncing==sync&&preview_gemini_review_auth_requests==requests);
+-            assert(!strcmp(lv_label_get_text(codex_voice_hint),en?"This feature is not available yet.":"暂未开通此功能"));
++            assert(!strcmp(lv_label_get_text(codex_voice_hint),en?"Update bridge or use Wi-Fi":"请更新桥接或切换到 Wi-Fi"));
+         }
+         capture(en?"gemini-unavailable-en":"gemini-unavailable-zh");
+         last_received=preview_now_us/1000-6001;
+@@ -81,13 +81,13 @@
+     last_received=preview_now_us/1000;last_link=LINK_NONE;gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Unavailable"));
+     last_link=LINK_USB;offline_since=-1;cJSON *status=item(shown,"antigravitySession");cJSON_ReplaceItemInObject(status,"state",cJSON_CreateString("disconnected"));gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Disconnected"));capture("gemini-session-disconnected-en");
+     cJSON_DeleteItemFromObject(shown,"antigravitySession");gemini_session_refresh(preview_now_us/1000);assert(!strcmp(lv_label_get_text(gemini_view.status),"Unavailable"));locale_test_select(0);assert(strstr(lv_label_get_text(gemini_view.boundary),"请检查电脑端连接状态。"));capture("gemini-session-unknown-zh");
+-    // Missing authorization in the existing paired-Wi-Fi surface is an empty
+-    // list, not an instruction to open a desktop provider-specific window.
++    // A missing route must be distinguishable from an authenticated empty catalog.
+     last_link=LINK_WIFI;gemini_session_refresh(preview_now_us/1000);
+-    assert(!strcmp(lv_label_get_text(gemini_view.left_empty),"暂无会话"));
++    assert(!strcmp(lv_label_get_text(gemini_view.left_empty),"请检查设备与桥接的连接"));
+     assert(lv_obj_has_flag(gemini_view.view_reply,LV_OBJ_FLAG_HIDDEN)&&lv_obj_has_state(gemini_view.refresh,LV_STATE_DISABLED));
+     capture("gemini-no-session-zh");
+-    locale_test_select(1);assert(!strcmp(lv_label_get_text(gemini_view.left_empty),"No sessions"));
++    locale_test_select(1);assert(!strcmp(lv_label_get_text(gemini_view.left_empty),"Check the bridge connection."));
++    assert(!strcmp(lv_label_get_text(gemini_view.scope),"Read sessions from the paired computer."));
+     capture("gemini-no-session-en");locale_test_select(0);
+     last_link=LINK_USB;gemini_session_refresh(preview_now_us/1000);
+     cJSON_AddItemToObject(shown,"antigravitySession",cJSON_Parse("{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}"));

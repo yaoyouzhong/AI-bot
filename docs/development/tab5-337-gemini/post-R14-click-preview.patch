@@ -1,0 +1,110 @@
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -435,4 +435,6 @@
+ }
+ static void gemini_menu_highlight(void){
++    // DOT labels mutate their buffers. Never lend them the directory being validated.
++    lv_label_set_text(gemini_view.workspace_title,gemini_view.chosen?gemini_view.headings[gemini_view.chosen-1].title:UI_L(52));
+     for(unsigned j=0;j<gemini_view.total;j++){
+         lv_obj_t *row=gemini_view.directory_rows[j];if(!row)continue;
+@@ -467,5 +469,5 @@
+     for(unsigned j=0;j<gemini_view.total;j++){
+         gemini_heading *h=&gemini_view.headings[j];if(h->group!=group)continue;
+-        if(!y)lv_label_set_text_static(gemini_view.caption,h->project);
++        if(!y)lv_label_set_text(gemini_view.caption,h->project);
+         lv_obj_t *row=gemini_view.directory_rows[j]=button(list,NULL,0,y,332,gemini_menu_row,j);
+         lv_obj_clean(row);lv_obj_set_height(row,80);lv_obj_set_style_pad_all(row,10,0);
+@@ -474,5 +476,5 @@
+         lv_obj_set_height(title,60);lv_label_set_long_mode(title,LV_LABEL_LONG_DOT);
+         lv_obj_remove_flag(title,LV_OBJ_FLAG_CLICKABLE);
+-        lv_label_set_text_static(title,h->title);y+=88;
++        lv_label_set_text(title,h->title);y+=88;
+     }
+     lv_obj_scroll_to_y(list,0,LV_ANIM_OFF);gemini_menu_highlight();
+@@ -535,4 +537,5 @@
+     }
+     if(!ready){
++        ui_text(gemini_view.workspace_title,UI_L(52));
+         ui_text(gemini_view.caption,UI_L(51));
+         visible(gemini_view.left_empty,true);
+@@ -556,5 +559,4 @@
+     visible(gemini_view.status_box,false);visible(gemini_view.workspace_notice,false);
+     visible(gemini_view.reader,false);
+-    gemini_review_static_label(gemini_view.workspace_title,gemini_view.chosen?gemini_view.headings[gemini_view.chosen-1].title:UI_L(52));
+     visible(gemini_view.view_reply,true);
+     bool enabled=gemini_editor_ready(),voice=codex_voice_waiting||codex_voice_start_pending;
+@@ -899,9 +901,11 @@
+     if(gemini_view.open_until) {
+         if(num(shown,"geminiProjectVersion")==1)gemini_view.grouped=true;
+-        if(!gemini_review_request_route(now)||gemini_view.read_link!=last_link||
++        if(gemini_view.read_link!=last_link||saver||current_page!=8||!gemini_view_fresh(now)||
+            gemini_view.read_host!=device_host_epoch()||strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session")))
+             gemini_review_clear(GEMINI_REVIEW_DENIED);
+         else if(now>=gemini_view.open_until)gemini_review_clear(GEMINI_REVIEW_EXPIRED);
+-        else if(!codex_reading&&!codex_syncing&&!codex_remote_busy()) {
++        else if(!gemini_review_request_route(now)) {
++            if(!gemini_view.grouped)gemini_review_clear(GEMINI_REVIEW_DENIED);
++        }else if(!codex_reading&&!codex_syncing&&!codex_remote_busy()) {
+             gemini_view.open_until=0;
+             gemini_start_catalog(now);
+@@ -927,5 +931,5 @@
+     bool no_share=shown&&gemini_view_fresh(clicked_at)&&!item(shown,"antigravitySession");
+     if(state==GEMINI_SESSION_INCOMPATIBLE||state==GEMINI_SESSION_MISSING_EXECUTABLE||
+-       (no_share&&!gemini_review_route_available(clicked_at))) {
++       (no_share&&num(shown,"geminiProjectVersion")!=1&&!gemini_review_route_available(clicked_at))) {
+         bool old_bridge=state==GEMINI_SESSION_INCOMPATIBLE||
+             (last_link!=LINK_WIFI&&num(shown,"geminiTransportVersion")!=1);
+@@ -949,7 +953,11 @@
+     // Show the tab immediately. Only the first read waits for the shared transport.
+     gemini_view.grouped=num(shown,"geminiProjectVersion")==1;
+-    if(gemini_review_request_route(now)) {
++    const char *session=text(item(shown,"pcInput"),"session");
++    // Only the tab opens before transport readiness. Pin the paired context
++    // now. All reads still require the authenticated route, including retries.
++    if(gemini_view.grouped?(gemini_view_fresh(now)&&gemini_review_session_token(session)):
++       gemini_review_request_route(now)) {
+         gemini_view.read_link=last_link;gemini_view.read_host=device_host_epoch();
+-        strcpy(gemini_view.read_session,text(item(shown,"pcInput"),"session"));
++        strcpy(gemini_view.read_session,session);
+         gemini_view.open_until=now+GEMINI_REVIEW_LEASE_MS;
+     }else if(gemini_view.grouped)gemini_view.notice=GEMINI_REVIEW_DENIED;
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -412,9 +412,17 @@
+     cJSON_ReplaceItemInObject(item(shown,"antigravitySession"),"state",cJSON_CreateString("connected"));
+     page(8);render_codex();codex_syncing=codex_reading=codex_load_waiting=false;
++    cJSON_DeleteItemFromObject(shown,"antigravitySession");
++    preview_gemini_review_route_ready=false;
++    unsigned initial_requests=preview_gemini_review_auth_requests;
+     google_overview_click(touch,gemini_view.tab);
++    assert(gemini_view.active&&gemini_view.open_until&&!gemini_view.pending);
++    review_age(200);
++    assert(preview_gemini_review_auth_requests==initial_requests);
++    preview_gemini_review_route_ready=true;review_age(50);
+     assert(gemini_view.pending==GEMINI_READ_PROJECTS);
++    cJSON_AddItemToObject(shown,"antigravitySession",cJSON_Parse("{\"scope\":\"owned_cli_acp\",\"state\":\"connected\"}"));
+     preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");review_age(1300);review_age(1300);
+     assert(gemini_view.pending==GEMINI_READ_PROJECT_LIST);
+-    const char *single="{\"v\":2,\"share\":\"" REVIEW_GRANT "\",\"project\":{\"id\":\"" REVIEW_PROJECT "\",\"title\":\"Gemini\"},\"sessions\":[{\"id\":\"" REVIEW_ID_A "\",\"snapshot\":\"" REVIEW_SNAP_B "\",\"title\":\"Example\"}]}";
++    const char *single="{\"v\":2,\"share\":\"" REVIEW_GRANT "\",\"project\":{\"id\":\"" REVIEW_PROJECT "\",\"title\":\"Gemini\"},\"sessions\":[{\"id\":\"" REVIEW_ID_A "\",\"snapshot\":\"" REVIEW_SNAP_B "\",\"title\":\"这是用于验证标题省略不会影响目录校验和重复点选的长会话名称\"}]}";
+     preview_gemini_review_complete(200,single);review_age(0);
+     for(int start=0;start<10;start+=8){
+@@ -429,5 +437,5 @@
+             char title[64];snprintf(title,sizeof(title),review_en?"Session %d":"会话示例 %d",i+1);
+             cJSON_AddNumberToObject(h,"group",group);cJSON_AddStringToObject(h,"project",names[group]);
+-            cJSON_AddStringToObject(h,"title",i==9?"Example":title);
++            cJSON_AddStringToObject(h,"title",i==9?"这是用于验证标题省略不会影响目录校验和重复点选的长会话名称":title);
+         }
+         review_complete(packet);
+@@ -455,9 +463,10 @@
+     google_overview_click(touch,gemini_view.directory_rows[9]);
+     assert(gemini_view.pending==GEMINI_READ_ROW&&preview_gemini_review_query.page==9);
++    assert(!strcmp(gemini_view.headings[9].title,"这是用于验证标题省略不会影响目录校验和重复点选的长会话名称"));
+     preview_gemini_review_complete(200,single);review_age(0);
+     assert(gemini_view.pending==GEMINI_READ_SELECT);
+     preview_gemini_review_complete(202,"{\"v\":2,\"pending\":true}");review_age(0);review_age(1300);
+     assert(gemini_view.pending==GEMINI_READ_PROJECT_LIST);
+-    preview_gemini_review_complete(200,"{\"v\":2,\"share\":\"" REVIEW_GRANT "\",\"project\":{\"id\":\"" REVIEW_PROJECT "\",\"title\":\"Gemini\"},\"sessions\":[{\"id\":\"" REVIEW_ID_A "\",\"snapshot\":\"" REVIEW_SNAP_A "\",\"title\":\"Example\",\"messageCount\":4,\"turnCount\":2,\"pageCount\":3,\"filtered\":false,\"truncated\":false}]}");
++    preview_gemini_review_complete(200,"{\"v\":2,\"share\":\"" REVIEW_GRANT "\",\"project\":{\"id\":\"" REVIEW_PROJECT "\",\"title\":\"Gemini\"},\"sessions\":[{\"id\":\"" REVIEW_ID_A "\",\"snapshot\":\"" REVIEW_SNAP_A "\",\"title\":\"这是用于验证标题省略不会影响目录校验和重复点选的长会话名称\",\"messageCount\":4,\"turnCount\":2,\"pageCount\":3,\"filtered\":false,\"truncated\":false}]}");
+     unsigned grouped_history=preview_gemini_review_history_reads;
+     review_age(0);

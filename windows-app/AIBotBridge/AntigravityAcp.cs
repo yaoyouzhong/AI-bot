@@ -57,6 +57,60 @@ internal static partial class AntigravityPreviewText
             if((Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)&&rune.Value!='\n'&&rune.Value!='\t')return null;
         return raw;
     }
+    // Only reduce the App's final, user-visible answer to plain text. The
+    // shared preview and frozen-history validators still run on every result.
+    internal static string? DesktopAnswer(string raw,bool sourceCut,out bool omitted,out bool shortened)
+    {
+        omitted=false;shortened=sourceCut;
+        const string gap="[…]", end="[… 原文未完整提供]";
+        string text=raw.Replace("\r\n","\n");
+        if(!sourceCut&&!text.Contains("~~~",StringComparison.Ordinal)&&SafeHistory(text) is {} safe)return safe;
+        // Don't emit the unfinished final line of a clipped credential or path.
+        if(sourceCut)text=text[..(text.LastIndexOf('\n')+1)];
+        var output=new StringBuilder();
+        int remaining=HistoryMessageBytes-Encoding.UTF8.GetByteCount("\n"+end);
+        bool hidden=false,skipValue=false;
+        string? fence=null;
+        foreach(var line in text.Split('\n')){
+            var trim=line.Trim();
+            if(fence!=null){
+                if(trim.StartsWith(fence,StringComparison.Ordinal))fence=null;
+                continue;
+            }
+            if(trim.StartsWith("```",StringComparison.Ordinal)||trim.StartsWith("~~~",StringComparison.Ordinal)){
+                fence=trim[..3];hidden=omitted=true;continue;
+            }
+            if(trim.Length==0)continue;
+            if(trim.StartsWith("-----BEGIN ",StringComparison.Ordinal)){
+                fence="-----END ";hidden=omitted=true;continue;
+            }
+            if(Sensitive.IsMatch(line)){
+                skipValue=trim.EndsWith(':')||trim.EndsWith('：')||trim.EndsWith('=');
+                hidden=omitted=true;continue;
+            }
+            if(skipValue){skipValue=false;hidden=omitted=true;continue;}
+            // Keep a link caption or surrounding prose, never the destination.
+            string plain=DesktopLink.Replace(line,"$1");
+            plain=DesktopCode.Replace(plain,m=>SafeHistory(m.Groups[1].Value)??gap);
+            plain=DesktopAddress.Replace(plain,gap);
+            if(plain.Contains(gap,StringComparison.Ordinal)||DesktopLink.IsMatch(line))omitted=true;
+            if(Encoding.UTF8.GetByteCount(plain)>HistoryMessageBytes){shortened=true;break;}
+            if(SafeHistory(plain)==null||!plain.Replace(gap,"").Any(char.IsLetterOrDigit)){
+                hidden=omitted=true;continue;
+            }
+            string segment=(output.Length==0?"":"\n")+(hidden?gap+"\n":"")+plain;
+            int bytes=Encoding.UTF8.GetByteCount(segment);
+            if(bytes>remaining){shortened=true;break;}
+            output.Append(segment);remaining-=bytes;hidden=false;
+        }
+        if(output.Length==0)return null;
+        if(shortened)output.Append('\n').Append(end);
+        else if(hidden)output.Append('\n').Append(gap);
+        return SafeHistory(output.ToString());
+    }
+    private static readonly Regex DesktopLink=new(@"\[([^\[\]\r\n]+)\]\([^()\r\n]+\)",RegexOptions.NonBacktracking);
+    private static readonly Regex DesktopCode=new(@"`([^`\r\n]+)`",RegexOptions.NonBacktracking);
+    private static readonly Regex DesktopAddress=new(@"[^\s，。；、！？（）【】]*[/\\@][^\s，。；、！？（）【】]*",RegexOptions.NonBacktracking);
     private static readonly Regex Sensitive=new(@"password|passphrase|secret|token|api[ _-]*key|credential|authorization|bearer|cookie|private[ _-]*key|密码|口令|密钥|令牌|凭据|授权码",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     private static readonly Regex Opaque=new(@"[A-Za-z0-9_=-]{24,}",RegexOptions.CultureInvariant);
     internal static string? Safe(string? raw,int limit) {

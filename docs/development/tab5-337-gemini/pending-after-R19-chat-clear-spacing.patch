@@ -1,0 +1,63 @@
+--- a/firmware/main/ui_locale_ui.h
++++ b/firmware/main/ui_locale_ui.h
+@@ -64,7 +64,7 @@
+     font=locale_supported_font(font,value);
+     if(!ui_locale_english()||!lv_obj_check_type(object,&lv_label_class))return font;
+     unsigned id=ui_locale_id(value);
+-    if(id==289||(id>=302&&id<=307))return &tab5_font_20;
++    if(id==289||id==294||(id>=302&&id<=307))return &tab5_font_20;
+     lv_obj_t *parent=lv_obj_get_parent(object);
+     if(!parent||!lv_obj_check_type(parent,&lv_button_class))return font;
+     int width=lv_obj_get_width(parent)-lv_obj_get_style_pad_left(parent,0)-lv_obj_get_style_pad_right(parent,0);
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -71,6 +71,14 @@
+ }
+ static void review_capture(const char *suffix) {
+     char filename[100];snprintf(filename,sizeof(filename),"phase1-gemini-%s-%s",suffix,review_en?"en":"zh");capture(filename);
++}
++static void review_clear_spacing(lv_obj_t *reply) {
++    lv_area_t box,words,view;
++    lv_obj_get_coords(codex_clear_button,&box);
++    lv_obj_get_coords(lv_obj_get_child(codex_clear_button,0),&words);
++    lv_obj_get_coords(reply,&view);
++    printf("CLEAR_BUTTON padding=%d,%d gap=%d height=%d\n",words.x1-box.x1,box.x2-words.x2,view.x1-box.x2-1,box.y2-box.y1+1);
++    assert(words.x1-box.x1>=12&&box.x2-words.x2>=12&&view.x1-box.x2>=17&&box.y2-box.y1+1==48);
+ }
+ static void review_assert_cleared(void) {
+     assert(!gemini_view.list_valid&&!gemini_view.history_valid&&!gemini_view.pending&&!gemini_view.list.share[0]&&!gemini_view.list.project_id[0]&&!gemini_view.list.project_title[0]&&gemini_view.selected_row==-1&&!gemini_view.history.id[0]&&!gemini_view.reader_open&&!gemini_view.reader_header[0]&&!gemini_view.cursor.valid);
+@@ -457,14 +465,14 @@
+     google_overview_click(touch,workspace_buttons[0]);
+     assert(!gemini_view.active&&gemini_view.catalog_only&&gemini_menu_loaded());
+     assert(!gemini_view.history_valid&&!gemini_view.list.count&&!gemini_view.reply_state[0]);
+-    review_capture("common-codex");
++    review_capture("common-codex");review_clear_spacing(codex_reply_button);
+     review_age(2050);assert(gemini_view.pending==GEMINI_READ_LEASE&&!preview_gemini_review_query.id[0]);
+     review_lease(4);
+     google_overview_click(touch,gemini_view.tab);
+     assert(gemini_view.active&&gemini_menu_loaded()&&!gemini_view.pending&&lv_obj_is_visible(codex_task_rows[0]));
+     google_overview_click(touch,workspace_buttons[1]);
+     assert(!gemini_view.active&&gemini_view.catalog_only);
+-    review_capture("common-claude");
++    review_capture("common-claude");review_clear_spacing(codex_reply_button);
+     google_overview_click(touch,gemini_view.tab);
+     assert(gemini_view.active&&gemini_menu_loaded()&&lv_dropdown_get_option_count(codex_project_picker)==5);
+     assert(cached_requests==preview_gemini_review_auth_requests&&cached_reads==preview_gemini_review_history_reads);
+@@ -528,7 +536,7 @@
+     preview_gemini_review_complete(200,"{\"v\":2,\"share\":\"" REVIEW_GRANT "\",\"id\":\"" REVIEW_ID_A "\",\"snapshot\":\"" REVIEW_SNAP_A "\",\"reply\":\"ready\"}");
+     review_age(0);
+     assert(gemini_editing()&&!lv_obj_is_visible(gemini_view.reader)&&!lv_obj_has_state(codex_input,LV_STATE_DISABLED)&&lv_obj_has_state(codex_camera_button,LV_STATE_DISABLED));
+-    codex_set_text("Gemini draft");review_age(0);review_capture("inline");
++    codex_set_text("Gemini draft");review_age(0);review_capture("inline");review_clear_spacing(gemini_view.view_reply);
+     // The grouped composer shares the actual mic/cancel buttons. A mailbox
+     // wait during recording must not change selection, close the editor or
+     // treat the partial transcript as an outgoing message.
+@@ -697,7 +705,7 @@
+         google_overview_click(touch,gemini_view.tab);
+         assert(gemini_view.active&&gemini_view.directory_rows[0]==codex_task_rows[0]&&
+             !gemini_view.pending&&!lv_obj_is_visible(gemini_view.left_empty)&&preview_gemini_review_auth_requests==joined);
+-        review_capture("home-instant");
++        review_capture("home-instant");review_clear_spacing(gemini_view.view_reply);
+         page(0);assert(!gemini_view.active&&gemini_view.catalog_only&&gemini_menu_loaded());
+         chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
+     }

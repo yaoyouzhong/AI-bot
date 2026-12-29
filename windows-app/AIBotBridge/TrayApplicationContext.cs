@@ -63,13 +63,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     internal event Action? StartupUnavailable;
     private DeviceDataDemand _demand=new([],[]);
     private Tab5ConnectionForm? _tab5Form;
-    private Task? _pairedGeminiRead;
-    private void PollAntigravityReadRequest()
-    {
-        if(_exiting||_exitPending||_pairedGeminiRead is {IsCompleted:false}||_tab5 is not {} service)return;
-        if(service.TakeAntigravityReadRequest() is {} ticket)
-            _pairedGeminiRead=Task.Run(()=>service.ReadPairedGeminiAsync(ticket));
-    }
     private string? _tab5Error;
     private readonly NotifyIcon _icon;
     private readonly System.Windows.Forms.Timer _timer;
@@ -194,7 +187,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (firstRefresh) startupTiming?.Invoke("first_refresh_entered");
             _startupObserved = true;
             while (_flashActions.TryDequeue(out var action)) action();
-            PollAntigravityReadRequest();
             timing.Step("actions");
             int collectorFaults=_runtime.FaultedCollectors;
             _healthGuard?.Pulse(_runtime.Health.Snapshot,_runtime.MonitorExpected,_runtime.Health.Options.Enabled,collectorFaults+_services.FaultedServices,_services.FaultSources|(collectorFaults>0?RuntimeFaultSource.Collectors:0));

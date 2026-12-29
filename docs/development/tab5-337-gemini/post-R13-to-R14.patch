@@ -1,0 +1,32 @@
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -2773,7 +2773,9 @@
+     lv_obj_t *tabs[UI_CHAT_MAX];bool show[UI_CHAT_MAX];
+     unsigned selected=o->count;
+     for(unsigned i=0;i<o->count;i++){
+-        int index=chat_lookup(o->keys[i]);tabs[i]=chat_tabs_state.clients[index].tab;
++        int index=chat_lookup(o->keys[i]);
++        if(index<0)return; // Keep the last complete layout if the registry changed.
++        tabs[i]=chat_tabs_state.clients[index].tab;
+         bool active=tabs[i]==chat_active_tab();
+         bool enabled=tabs[i]==workspace_buttons[0]?available[0]:tabs[i]==workspace_buttons[1]?available[1]:true;
+         // A direct notification may open a normally hidden client. Keep its context visible until leaving.
+@@ -2787,7 +2789,9 @@
+     unsigned enabled=0;
+     for(unsigned i=0;i<o->count;i++)enabled+=!(o->keys[i]&UI_CHAT_HIDE);
+     for(unsigned i=0;i<o->count;i++){
+-        int index=chat_lookup(o->keys[i]);lv_obj_t *tab=chat_tabs_state.clients[index].tab;
++        int index=chat_lookup(o->keys[i]);
++        if(index<0)return;
++        lv_obj_t *tab=chat_tabs_state.clients[index].tab;
+         bool hidden=o->keys[i]&UI_CHAT_HIDE,active=tab==chat_active_tab();
+         lv_image_set_src(chat_tabs_state.logos[i],lv_image_get_src(lv_obj_get_child(tab,0)));
+         lv_obj_set_style_opa(chat_tabs_state.logos[i],hidden?LV_OPA_50:LV_OPA_COVER,0);
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R13";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R14";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)

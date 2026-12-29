@@ -33,6 +33,23 @@ internal static class AntigravityQuotaSelfTest
         Check(AntigravityQuota.Parse(Sample.Replace("gemini-weekly","gemini-5h"),now).Status=="unsupported_format","Mismatched IDs accepted");
         Check(AntigravityQuota.Parse(Sample.Replace("usage\"","other\""),now).Status=="unsupported_format"&&AntigravityQuota.Parse("{",now).Status=="unsupported_format","Unexpected schema accepted");
         Check(AntigravityQuota.Parse("{\"status\":\"FAILED\"}",now).Status=="unavailable","Failed usage was treated as successful");
+        var observed=DateTimeOffset.UtcNow.AddMinutes(-2);
+        var saved=q with {UpdatedAt=observed,ForecastIdentity="private"};
+        AntigravityQuota.SaveDisplayCache(saved);
+        AntigravityQuota.SaveDisplayCache(AntigravityQuota.Missing("unavailable"));
+        var restarted=new QuotaService();
+        restarted.SetSelection(["antigravity"],false);
+        var restored=restarted.Snapshot?.Antigravity;
+        Check(restored is {Stale:true,ForecastIdentity:null,Status:"ok"}&&restored.UpdatedAt==observed&&
+            restored.Groups[0].Windows[0].RemainingPercent==37.5&&restored.Groups[0].Windows[1].RemainingPercent==0,"restart lost Gemini cache or zero");
+        restarted.SetSelection(["claude"],false);
+        Check(restarted.Snapshot?.Antigravity==null,"deselection leaked cached Gemini quota");
+        Check(AntigravityQuota.DisplayCache(saved with {Source="other"},observed)==null&&
+            AntigravityQuota.DisplayCache(saved,observed.AddDays(8))==null&&
+            AntigravityQuota.DisplayCache(saved with {Groups=[saved.Groups[0],saved.Groups[0]]},observed)==null&&
+            AntigravityQuota.DisplayCache(saved with {Groups=[new("gemini","untrusted",[new(18000,105,null,null,null)])]},observed)==null,
+            "invalid or expired quota cache");
+        Check(AntigravityQuota.Merge(q,restored)==q,"new sample did not replace cache");
         var old=AntigravityQuota.Merge(AntigravityQuota.Missing("unavailable"),q);
         Check(old.Stale&&old.Status=="unavailable"&&old.Groups.SequenceEqual(q.Groups)&&old.UpdatedAt==now,"Refresh failure discarded or relabeled cache");
         var clean=JsonSerializer.Serialize(q);

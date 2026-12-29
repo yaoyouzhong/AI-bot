@@ -101,6 +101,7 @@ internal sealed class DeviceServiceManager
                 service.MusicCapture=()=>_runtime.Music;
                 _tabStop=CancellationTokenSource.CreateLinkedTokenSource(_shutdown);var token=_tabStop.Token;
                 _tabTasks=[Start("tab5-usb",service.RunUsbAsync,token),Start("tab5-ble",service.RunBleAsync,token),
+                    Start("tab5-gemini",service.RunPairedGeminiAsync,token),
                     Start("tab5-status",ct=>Tab5StatusPublisher.RunAsync(()=>service.Publish(_runtime.Capture()),ct,refresh:service.RefreshPublication),token)];
                 }catch(Exception ex){Tab5?.Dispose();Tab5=null;failed=ex;}
             }

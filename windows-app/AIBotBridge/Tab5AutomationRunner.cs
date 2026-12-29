@@ -83,12 +83,7 @@ internal static class Tab5AutomationRunner
             service.AntigravityRegistryAllows=id=>!stop.IsCancellationRequested&&id==device.HardwareId&&
                 new DeviceRegistryStore().Snapshot.Devices.Any(d=>d.Kind==HardwareKind.Tab5&&d.Id==device.Id&&
                 d.Enabled&&d.HardwareId==id&&d.Sources.Contains("activity"))?device.Id:null;
-            workers.Add(Task.Run(async()=>{
-                while(!stop.IsCancellationRequested){
-                    if(service.TakeAntigravityReadRequest() is {} ticket)await service.ReadPairedGeminiAsync(ticket);
-                    await Task.Delay(200,stop.Token);
-                }
-            }));
+            workers.Add(Task.Run(()=>service.RunPairedGeminiAsync(stop.Token)));
             var discovery=new LanDiscoveryServer{Tab5Response=service.Discover,LegacyEnabled=()=>false};
             workers.Add(Task.Run(()=>discovery.RunAsync(stop.Token)));
             workers.Add(Task.Run(()=>LanBindingManager.RunAsync(port,serial,runtime.Capture,runtime.Resources,stop.Token,

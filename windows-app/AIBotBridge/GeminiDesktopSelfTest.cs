@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace AIBotBridge;
@@ -11,7 +12,32 @@ internal static class GeminiDesktopSelfTest
         var pages=Tab5Service.GeminiPages(items);
         var replies=items.Select(c=>app.Load(c,()=>true)).ToArray();
         var status=app.Capture(DateTimeOffset.UtcNow);
-        Console.WriteLine(JsonSerializer.Serialize(new {sessions=items.Count,pages=pages.Length,
+        int turns=0,paired=0,userOnly=0,readPages=0,answerPages=0,missing=0;
+        foreach(var reply in replies){
+            if(reply is null||reply.Messages.Count==0)continue;
+            var frozen=new AntigravityTab5ReviewedShare();
+            object owner=new(),pair=new();
+            var preview=new AntigravityApprovedPreview("Gemini",reply.Messages,reply.Filtered,reply.Truncated);
+            if(!frozen.Begin(owner,pair,"local",true,[preview],10))throw new InvalidOperationException("Invalid App replay");
+            var catalog=frozen.ReadCatalog(pair,"local",10)!;
+            var entry=catalog.Sessions.Single();
+            foreach(var group in reply.Messages.GroupBy(m=>m.Turn)){
+                turns++;
+                bool user=group.Any(m=>m.Role=="user"),answer=group.Any(m=>m.Role=="assistant");
+                if(user&&answer)paired++;
+                if(user&&!answer)userOnly++;
+                var text=new StringBuilder();
+                for(int page=0;;page++){
+                    var history=frozen.ReadHistory(pair,"local",catalog.Share,entry.Id,entry.Snapshot,group.Key,page,10)!;
+                    readPages++;
+                    if(history.Entries.Any(e=>e.Role=="assistant"))answerPages++;
+                    foreach(var fragment in history.Entries)text.Append(fragment.Text);
+                    if(page+1==history.PageCount)break;
+                }
+                if(text.ToString()!=string.Concat(group.Select(m=>m.Text)))missing++;
+            }
+        }
+        Console.WriteLine(JsonSerializer.Serialize(new {sessions=items.Count,pages=pages.Length,turns,paired,userOnly,readPages,answerPages,missing,
             loaded=replies.Count(x=>x?.Messages.Count>0),users=replies.Sum(x=>x?.Messages.Count(m=>m.Role=="user")??0),
             assistants=replies.Sum(x=>x?.Messages.Count(m=>m.Role=="assistant")??0),status.State,status.CompletionSequence}));
     }
@@ -19,7 +45,13 @@ internal static class GeminiDesktopSelfTest
     {
         static void Check(bool ok,string stage){if(!ok)throw new InvalidOperationException(stage);}
         var home=AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var app=new GeminiDesktop(home);
+        bool online=true;
+        var app=new GeminiDesktop(home,()=>online);
+        Check(app.Capture(DateTimeOffset.UtcNow).State=="idle","open app with no history");
+        Check(SessionActivityReader.ClaudeState(true,false,40000)=="idle"&&
+              SessionActivityReader.ClaudeState(false,false,10)=="offline"&&
+              SessionActivityReader.ClaudeState(true,true,5)=="idle"&&
+              SessionActivityReader.ClaudeState(true,false,5)=="working","Claude presence and explicit idle");
         var now=DateTimeOffset.UtcNow.AddSeconds(2);
         string FileFor()=>Path.Combine(Directory.CreateDirectory(Path.Combine(home,".gemini","antigravity","brain",
             Guid.NewGuid().ToString(),".system_generated","logs")).FullName,"transcript.jsonl");
@@ -58,7 +90,7 @@ internal static class GeminiDesktopSelfTest
         Check(app.ConfirmUserStep(target,marker,"问题")&&!app.ConfirmUserStep(target,marker,"other")&&
             !app.ConfirmUserStep(Guid.NewGuid(),marker,"问题"),"same target, first new user step only");
         File.Delete(isolated);
-        var indexed=new GeminiDesktop(home);
+        var indexed=new GeminiDesktop(home,()=>online);
         var meta=new Dictionary<string,GeminiIndex.Entry>{{id,new("Demo","","CASCADE_RUN_STATUS_RUNNING",false,false)}};
         File.AppendAllText(one,Row(5,"PLANNER_RESPONSE","Ready"));
         Check(indexed.Capture(now.AddSeconds(6),meta) is {Running:1,CompletionSequence:0},"indexed busy");
@@ -70,7 +102,35 @@ internal static class GeminiDesktopSelfTest
         meta[id]=meta[id] with {Killed=true};
         File.AppendAllText(one,Row(10,"PLANNER_RESPONSE","Canceled"));
         Check(indexed.Capture(now.AddSeconds(11),meta).CompletionSequence==1,"killed");
-        Check(indexed.Capture(now.AddSeconds(12),new()).State=="offline","archived");
+        Check(indexed.Capture(now.AddSeconds(12),new()) is {State:"idle",Running:0,AgeSeconds:null},"archived sessions hidden, app still ready");
+        Check(indexed.Capture(now.AddHours(12),meta).State=="idle","long idle is not offline");
+        online=false;
+        Check(indexed.Capture(now.AddHours(12),meta).State=="offline","client exit");
+        online=true;
+        Check(indexed.Capture(now.AddHours(12),meta).State=="idle","quiet restart");
+        var mixed=Row(5,"USER_INPUT","<USER_REQUEST>第二轮</USER_REQUEST>")+
+            Row(6,"PLANNER_RESPONSE","开头\n请看 [项目](https://example.test/private) 和 `README.md`。\n"+
+                "password: SECRET\n```\nHIDDEN\n```\n结尾\n本地 `C:\\PRIVATE\\data` 已检查")+
+            Row(7,"USER_INPUT","<USER_REQUEST>第三轮</USER_REQUEST>")+
+            JsonSerializer.Serialize(new {source="MODEL",type="PLANNER_RESPONSE",status="DONE",
+                content="可见段落\n尚未完成的 PRIVATE",truncated_fields=new[]{"content"}})+"\n"+
+            JsonSerializer.Serialize(new {source="MODEL",type="PLANNER_RESPONSE",status="DONE",
+                content="PRIVATE",tool_calls=new[]{"private"}})+"\n";
+        var path=FileFor();
+        File.WriteAllText(path,prompt+answer+mixed);
+        var choice=app.Catalog().Choices.Single(c=>c.Id.EndsWith(new FileInfo(path).Directory!.Parent!.Parent!.Name));
+        var history=app.Load(choice,()=>true)!;
+        Check(history.Filtered&&history.Truncated&&history.Messages.Select(m=>m.Turn).SequenceEqual(new[]{0,0,1,1,2,2})&&
+            history.Messages.Select(m=>m.Role).SequenceEqual(new[]{"user","assistant","user","assistant","user","assistant"}),"paired user and model turns");
+        string shown=history.Messages[3].Text;
+        Check(shown.Contains("开头")&&shown.Contains("项目")&&shown.Contains("README.md")&&shown.Contains("结尾")&&
+            history.Messages[5].Text.StartsWith("可见段落")&&
+            history.Messages.All(m=>new[]{"SECRET","HIDDEN","private","PRIVATE","example.test"}.All(s=>!m.Text.Contains(s))&&
+                AntigravityPreviewText.SafeHistory(m.Text)==m.Text),"safe prose survives mixed content and clipping");
+        Check(AntigravityPreviewText.DesktopAnswer("password:\nABC123\n普通结论",false,out _,out _) is {} tail&&
+              tail.Contains("普通结论")&&!tail.Contains("ABC123"),"separate sensitive value");
+        Check(AntigravityPreviewText.DesktopAnswer("开头\n"+new string('界',6000),false,out _,out bool shortened) is {} bounded&&
+            bounded.StartsWith("开头")&&shortened&&Encoding.UTF8.GetByteCount(bounded)<=AntigravityPreviewText.HistoryMessageBytes,"UTF8 bound");
         Directory.CreateDirectory("artifacts");
         for(int i=0;i<3;i++){
             var stamp=DateTimeOffset.FromUnixTimeMilliseconds(1700000000410);

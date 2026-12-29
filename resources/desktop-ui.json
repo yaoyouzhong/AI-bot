@@ -5444,6 +5444,26 @@
       "zh-CN": "国产模型",
       "en": "Other models"
     },
+    "display.order_up": {
+      "zh-CN": "上移",
+      "en": "Up"
+    },
+    "display.order_down": {
+      "zh-CN": "下移",
+      "en": "Down"
+    },
+    "display.interval_short": {
+      "zh-CN": "{0} 秒",
+      "en": "{0} s"
+    },
+    "display.gemini_help": {
+      "zh-CN": "如何显示 Gemini 额度？",
+      "en": "Gemini quota setup"
+    },
+    "display.gemini_steps": {
+      "zh-CN": "电脑　设备数据 → 模型额度 → Google / Antigravity（5 小时、每周）\nTAB5　设置 → 内容轮播 → 总览显示的模型 → Gemini",
+      "en": "PC   Device data > Model quota > Google / Antigravity\nTAB5   Settings > Pages & cycle > Overview models > Gemini\nShows remaining 5-hour and weekly quotas."
+    },
     "display.screensaver": {
       "zh-CN": "屏保",
       "en": "Screensaver"

@@ -68,7 +68,7 @@ internal static class Tab5Protocol
         JsonSerializer.SerializeToUtf8Bytes(CaptureStatus(snapshot,id,session,sequence,assetIds,ota,connectionHealth,claudeSession,inputClock)(resource,codexTasks,claudeTasks),StatusJson);
 
     internal static Func<object?,object?,object?,object> CaptureStatus(StatusSnapshot snapshot,string id,string session,long sequence,
-        string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock,Tab5CloudSummary? cloudActivity=null,AntigravitySessionSummary? antigravitySession=null)
+        string?[]? assetIds,object? ota,object? connectionHealth,object? claudeSession,Func<long?>? inputClock,Tab5CloudSummary? cloudActivity=null,AntigravitySessionSummary? antigravitySession=null,long geminiCatalogRevision=0)
     {
         // Every capacity variant of one publication carries the same sampled state.
         var pcInput=new {session,sequence,lastInputTickMs=inputClock is null?SystemIdleTime.LastInputTickMilliseconds():inputClock()};
@@ -93,7 +93,7 @@ internal static class Tab5Protocol
         var quotaTrend=snapshot.QuotaProviderSelection?.Contains("codex")==false?null:Tab5QuotaTrend.Snapshot();
         return (resource,codexTasks,claudeTasks)=>new {
             version=1, type="tab5_status", deviceId=id, session, sequence,
-            data=new { aiDialogueVersion=1,geminiReplyVersion=1,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
+            data=new { aiDialogueVersion=1,geminiReplyVersion=1,geminiTransportVersion=1,geminiProjectVersion=1,geminiCatalogRevision,imageBinary=1,imageChunkRetry=1,rpcBinary=1,rpcBulk=1,rpcOtaZlib=1,rpcOtaResume=1,rpcOtaBleRadioLease=1,snapshot.Time,snapshot.EpochUtc,epochMilliseconds=snapshot.CapturedAt.ToUnixTimeMilliseconds(),snapshot.UtcOffsetSeconds,snapshot.CapturedAt,
                 snapshot.Codex,snapshot.Claude,snapshot.Gemini,
                 pcInput,quotas,antigravityConfiguration,weather,stocks,systemMetrics,snapshot.Music,domesticActivity,
                 snapshot.FollowApp,snapshot.RuntimeHealth,resource,assetIds,codexTasks,cloudActivity,claudeSession,claudeTasks,antigravitySession,ota,connectionHealth,

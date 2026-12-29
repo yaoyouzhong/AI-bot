@@ -14,10 +14,18 @@ internal sealed class CodexLifecycleTracker
         _now = now ?? (() => DateTimeOffset.UtcNow);
         _started = _now();
     }
-    private static bool IsCodexRunning()
+    private static bool IsCodexRunning()=>ClientRunning("codex");
+    internal static bool ClientRunning(string name)
     {
-        var processes=Process.GetProcessesByName("codex");
-        try { return processes.Length>0; }
+        using var current=Process.GetCurrentProcess();
+        var processes=Process.GetProcessesByName(name);
+        try {
+            foreach(var process in processes){
+                try {if(!process.HasExited&&process.SessionId==current.SessionId)return true;}
+                catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+            return false;
+        }
         finally { foreach(var process in processes) process.Dispose(); }
     }
     internal static bool HasActiveWriter(string directory,string path)

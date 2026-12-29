@@ -8,6 +8,30 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+#if AIBOT_LOCAL_DEVELOPMENT
+        // Local diagnostics only. Never install, self-elevate or replace the registered app.
+        if(args is ["--development-tray"] or ["--check-development-tray"]){
+            var exe=Environment.ProcessPath;
+            if(BridgeElevation.IsAdministrator||exe is null||BridgeInstallation.IsMachineExecutable(exe)||
+               string.Equals(StartupRegistration.InstalledExecutable(),exe,StringComparison.OrdinalIgnoreCase)){
+                Environment.ExitCode=1;return;
+            }
+            AppProfileGuard.EnsureDesktopProfile();
+            if(args[0]=="--check-development-tray"){Console.WriteLine("Development profile ready");return;}
+            using var local=new Mutex(false,@"Local\AIBotBridge.Instance."+BridgeElevation.Owner);
+            bool acquired;
+            try{acquired=local.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
+            if(!acquired){Environment.ExitCode=2;return;}
+            try{
+                Environment.SetEnvironmentVariable("AIBOT_HTTP_PORT","18765");
+                ApplicationConfiguration.Initialize();
+                using var pointer=new PointerVisibility();
+                using var tray=new TrayApplicationContext(null);
+                Application.Run(tray);
+            }finally{local.ReleaseMutex();}
+            return;
+        }
+#endif
         if(args is ["--review-claude-send",var reviewParent,var reviewNonce]){
             Environment.ExitCode=ClaudeSendReview.Worker(reviewParent,reviewNonce);return;
         }

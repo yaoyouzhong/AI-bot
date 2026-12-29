@@ -2860,8 +2860,18 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="display.follow">
     <value>智能跟随</value>
   </data>
+  <data xml:space="preserve" name="display.gemini_help">
+    <value>如何显示 Gemini 额度？</value>
+  </data>
+  <data xml:space="preserve" name="display.gemini_steps">
+    <value>电脑　设备数据 → 模型额度 → Google / Antigravity（5 小时、每周）
+TAB5　设置 → 内容轮播 → 总览显示的模型 → Gemini</value>
+  </data>
   <data xml:space="preserve" name="display.interval">
     <value>轮播间隔</value>
+  </data>
+  <data xml:space="preserve" name="display.interval_short">
+    <value>{0} 秒</value>
   </data>
   <data xml:space="preserve" name="display.minutes">
     <value>{0} 分钟</value>
@@ -2934,6 +2944,12 @@ USB 配对结果未确认，请重新配对。</value>
   </data>
   <data xml:space="preserve" name="display.one_page">
     <value>至少保留一个轮播页面。</value>
+  </data>
+  <data xml:space="preserve" name="display.order_down">
+    <value>下移</value>
+  </data>
+  <data xml:space="preserve" name="display.order_up">
+    <value>上移</value>
   </data>
   <data xml:space="preserve" name="display.pages">
     <value>页面</value>

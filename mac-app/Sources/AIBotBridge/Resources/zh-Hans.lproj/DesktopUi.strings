@@ -947,7 +947,10 @@
 "display.esp_note" = "调整自动生效；轮播页面和顺序会在切换显示方式后保留。";
 "display.esp_window" = "ESP8266 · 显示设置";
 "display.follow" = "智能跟随";
+"display.gemini_help" = "如何显示 Gemini 额度？";
+"display.gemini_steps" = "电脑　设备数据 → 模型额度 → Google / Antigravity（5 小时、每周）\nTAB5　设置 → 内容轮播 → 总览显示的模型 → Gemini";
 "display.interval" = "轮播间隔";
+"display.interval_short" = "{0} 秒";
 "display.minutes" = "{0} 分钟";
 "display.mode" = "显示方式";
 "display.mode.antigravity" = "Gemini";
@@ -972,6 +975,8 @@
 "display.muted" = "静音";
 "display.off" = "关闭";
 "display.one_page" = "至少保留一个轮播页面。";
+"display.order_down" = "下移";
+"display.order_up" = "上移";
 "display.pages" = "页面";
 "display.quotas" = "双模型额度";
 "display.read" = "重新读取";

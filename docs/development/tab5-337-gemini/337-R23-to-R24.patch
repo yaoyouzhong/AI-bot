@@ -1,0 +1,282 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R23";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R24";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -384,7 +384,8 @@
+         int8_t deferred_navigation;
+         int64_t directory_revision,prepare_after,open_deadline;
+         int64_t titles_visible_until;
+-        bool require_wifi;
++        bool require_wifi,background_load,background_retry;
++        int64_t titles_revision;
+         unsigned resume_row,read_retries;
+         char *turn_text;
+         unsigned turn_used,turn_last;
+@@ -5472,6 +5473,10 @@
+     // Drawing remains deferred until release. A scroll must not starve
+     // authorization checks while the paired link is still sending updates.
+     bool refresh_session=gemini_session_active()&&now-last_received>=2000;
++#if TAB5_GEMINI_SESSION_ENABLED
++    if(ui_voice_work&&(gemini_view.active||gemini_view.catalog_only)&&
++       (active!=last_link||now-last_received>=2000))refresh_session=true;
++#endif
+     if ((!interacting||refresh_session)&&active != LINK_NONE && (active != last_link || device_links.received_ms[active] != last_received)) {
+         cJSON *next = cJSON_Duplicate(device_snapshots[active], true);
+         if (next) {
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -163,7 +163,7 @@
+ // of transport. No aliases, query, capability or backing directory survives.
+ static void gemini_release_viewport(bool replace) {
+     if(!gemini_view.titles_visible_until)return;
+-    gemini_view.titles_visible_until=0;
++    gemini_view.titles_visible_until=gemini_view.titles_revision=0;
+     lv_obj_add_flag(codex_project_picker,LV_OBJ_FLAG_CLICKABLE);
+     if(!replace){
+         gemini_clear_viewport();
+@@ -208,6 +208,7 @@
+ }
+ static void gemini_review_clear(int notice) {
+     gemini_view.require_wifi=false;
++    gemini_view.background_load=gemini_view.background_retry=false;
+     if(notice!=GEMINI_REVIEW_RECONNECT)gemini_release_viewport(false);
+     bool keep_layout=gemini_view.active&&gemini_view.grouped&&notice!=GEMINI_REVIEW_IDLE;
+     // Do not let background prefetch silently restart a stopped request
+@@ -284,7 +285,13 @@
+ // The only periodic operation is an authorization-only lease, with no title,
+ // content, prompt or ACP request. Never renew hidden details or expired data.
+ static void gemini_review_begin_lease(int64_t now) {
+-    if(!gemini_view.list_valid||gemini_view.pending||now<gemini_view.renew_at||now>=gemini_view.read_lease)return;
++    // Leave room for a USB takeover while an unselected Wi-Fi menu is visible.
++    // A failed renewal still expires at the original six-second deadline.
++    bool early=gemini_view.active&&gemini_view.grouped&&gemini_view.read_link==LINK_WIFI&&
++        !gemini_view.chosen&&!gemini_view.reader_open&&!gemini_view.lease_delayed&&
++        gemini_view.directory_revision>0&&gemini_view.renew_at==gemini_view.read_lease-
++            GEMINI_REVIEW_LEASE_MS+GEMINI_REVIEW_LEASE_RENEW_MS;
++    if(!gemini_view.list_valid||gemini_view.pending||now+(early?1000:0)<gemini_view.renew_at||now>=gemini_view.read_lease)return;
+     gemini_review_query query={0};strcpy(query.share,gemini_view.list.share);
+     if(gemini_view.reader_open||gemini_bound_selection()) {
+         gemini_review_entry *entry=gemini_review_selected();
+@@ -755,7 +762,24 @@
+         (gemini_view.list_valid&&(gemini_view.pending==GEMINI_READ_DIRECTORY||
+          !gemini_view.pending||gemini_view.pending==GEMINI_READ_LEASE));
+ }
++// A completed off-screen menu or the original background fetch may
++// re-prime once after a transient loss. Never restart an explicit read
++// abandoned on page exit. Retain only the host and session guard.
++static bool gemini_reprime(int64_t now){
++    if(!gemini_view.catalog_only||gemini_view.active||saver||gemini_view.catalog_retried||
++       !gemini_titles_only()||(!gemini_view.background_load&&
++        (!gemini_view.list_valid||!gemini_view.loaded||gemini_view.loaded!=gemini_view.total))||
++       gemini_view.read_host!=device_host_epoch()||!device_get_config().paired||
++       num(shown,"geminiProjectVersion")!=1||
++       strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session")))return false;
++    gemini_review_clear(GEMINI_REVIEW_IDLE);
++    gemini_view.background_retry=true;gemini_view.prepare_once=true;
++    strcpy(gemini_view.read_session,text(item(shown,"pcInput"),"session"));
++    gemini_view.prepare_after=now+250;
++    return true;
++}
+ static void gemini_titles_interrupted(int64_t now) {
++    if(gemini_reprime(now))return;
+     bool retry=gemini_view.active&&current_page==8&&!saver&&!gemini_view.catalog_retried&&
+         gemini_view.read_host==device_host_epoch()&&device_get_config().paired&&gemini_titles_only();
+     // A complete list starts a new acquisition on reconnect. Only an
+@@ -772,6 +796,7 @@
+        num(shown,"geminiCatalogRevision")>0&&!strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))){
+         chat_remember(CHAT_APP_SLOT);
+         gemini_view.titles_visible_until=gemini_view.read_lease;
++        gemini_view.titles_revision=gemini_view.directory_revision;
+         lv_obj_remove_flag(codex_project_picker,LV_OBJ_FLAG_CLICKABLE);
+     }else gemini_release_viewport(false);
+     gemini_review_clear(retry?GEMINI_REVIEW_RECONNECT:GEMINI_REVIEW_DENIED);
+@@ -794,6 +819,10 @@
+     if(received&&(!gemini_view.pending||result->tag!=gemini_view.read_tag||result->kind!=gemini_view.pending)){
+         gemini_review_clear(GEMINI_REVIEW_DENIED);return;
+     }
++    bool terminal=received&&!result->ok&&!result->retryable&&result->failure!=GEMINI_REVIEW_FAILURE_ROUTE;
++    if(!terminal&&gemini_view.catalog_only&&gemini_view.directory_revision>0&&
++       (num(shown,"geminiCatalogRevision")<=0||
++        (gemini_view.list_valid&&now>=gemini_view.read_lease))&&gemini_reprime(now))return;
+     if(gemini_view.read_host!=device_host_epoch()||(!lost_route&&gemini_view.directory_revision>0&&
+        (num(shown,"geminiCatalogRevision")<=0||num(shown,"geminiProjectVersion")!=1))){
+         gemini_review_clear(GEMINI_REVIEW_DENIED);return;
+@@ -882,7 +911,9 @@
+             // In the original 202 window a snapshot may still be unpublished.
+             // Only poll project-list. Do not extend the window or repeat projects.
+             if(waiting&&result->snapshot_unavailable) {
+-                gemini_review_reset_request();gemini_view.renew_at=now+1200;return;
++                gemini_review_reset_request();
++                gemini_view.renew_at=gemini_view.titles_visible_until?gemini_catalog_due(now):now+1200;
++                return;
+             }
+             // A row lookup is read-only. Its failure must not drop the other
+             // projects. Revalidate the existing grant, never replay a select.
+@@ -1035,6 +1066,12 @@
+         if(gemini_bound_selection()&&!gemini_view.reply_state[0]&&
+            num(shown,"geminiReplyVersion")==1)gemini_view.renew_at=now;
+         if(directory){
++            // Only a validated, nonempty project list grants a fresh lease.
++            // With the identical index the same labels can stay on screen
++            // until the new directory is complete. Never reuse old aliases.
++            if(gemini_view.titles_visible_until&&gemini_view.titles_revision==gemini_view.directory_revision&&
++               gemini_view.titles_revision==num(shown,"geminiCatalogRevision"))
++                gemini_view.titles_visible_until=gemini_view.read_lease;
+             if(!gemini_menu_query(GEMINI_READ_DIRECTORY,0,now))gemini_review_clear(GEMINI_REVIEW_DENIED);
+             return;
+         }
+@@ -1226,6 +1263,16 @@
+        chat_hidden(CHAT_GEMINI)||num(shown,"geminiProjectVersion")!=1||
+        !gemini_review_route_available(now))return;
+     int64_t revision=num(shown,"geminiCatalogRevision");
++    if(gemini_view.background_retry){
++        if(gemini_view.read_host!=device_host_epoch()||!device_get_config().paired||
++           strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))||
++           now>gemini_view.prepare_after+30000){
++            gemini_view.background_retry=false;gemini_view.catalog_paused=true;
++            gemini_review_wipe(gemini_view.read_session,sizeof(gemini_view.read_session));
++            return;
++        }
++        if(revision<=0||now<gemini_view.prepare_after||gemini_review_remote_draining())return;
++    }
+     if(gemini_view.catalog_only){
+         if(revision<=0||gemini_view.directory_revision==revision||gemini_view.pending||
+            !gemini_view.list_valid||gemini_view.loaded!=gemini_view.total)return;
+@@ -1239,6 +1286,8 @@
+     if(!gemini_review_session_token(session))return;
+     gemini_view.directory_revision=revision;gemini_view.prepare_after=now+10000;
+     gemini_view.prepare_once=true;gemini_view.catalog_only=true;gemini_view.grouped=true;
++    gemini_view.background_load=true;gemini_view.catalog_retried=gemini_view.background_retry;
++    gemini_view.background_retry=false;
+     gemini_view.read_link=last_link;gemini_view.read_host=device_host_epoch();
+     strcpy(gemini_view.read_session,session);
+     gemini_view.open_until=now+GEMINI_REVIEW_LEASE_MS;
+@@ -1246,7 +1295,8 @@
+ static void gemini_session_refresh(int64_t now) {
+     if(!gemini_view.right||(!gemini_view.active&&!gemini_view.catalog_only))return;
+     if(gemini_view.catalog_only&&((!gemini_view.directory_revision&&current_page!=8)||
+-       (gemini_view.directory_revision&&num(shown,"geminiCatalogRevision")<=0)||saver||chat_hidden(CHAT_GEMINI)||
++       (gemini_view.directory_revision&&num(shown,"geminiCatalogRevision")<=0&&
++        !gemini_view.pending&&!gemini_view.list_valid&&!gemini_view.authorization_until)||saver||chat_hidden(CHAT_GEMINI)||
+        num(shown,"geminiProjectVersion")!=1)){
+         if(gemini_view.directory_revision>0&&num(shown,"geminiCatalogRevision")<=0)
+             gemini_view.catalog_paused=true;
+@@ -1383,6 +1433,7 @@
+     workspace_cancel_recent_entry();lv_dropdown_close(codex_project_picker);codex_keyboard_done(NULL);
+     chat_remember(workspace_client);
+     bool reuse=gemini_view.catalog_only;
++    gemini_view.background_load=gemini_view.background_retry=false;
+     gemini_view.catalog_only=false;gemini_view.prepare_once=true;
+     gemini_view.active=true;gemini_view.selected_row=-1;
+     chat_tabs_state.direct=false;
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -256,6 +256,94 @@
+     assert(selects==preview_gemini_review_selects&&history==preview_gemini_review_history_reads&&writes==preview_submit_count);
+     puts("GEMINI_HANDOFF_GUARDS_OK lease, host, pairing, revoke, session, leave, revision, zero-then-positive, timeout");
+ }
++// R23: a long return to USB could uncover the empty picker, and a lost
++// off-screen renewal permanently disabled warm starts until the next tap.
++static void review_instant(lv_indev_t *touch,const char *single){
++    unsigned history=preview_gemini_review_history_reads,selects=preview_gemini_review_selects,writes=preview_submit_count;
++    for(int t=0;t<10;t++){
++        gemini_review_clear(GEMINI_REVIEW_IDLE);
++        last_link=LINK_WIFI;wifi_connected=true;preview_config.paired=true;
++        cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
++        gemini_start_catalog(esp_timer_get_time()/1000);
++        review_titles_ack();review_titles_begin(single);
++        review_handoff_batch(false,0);review_handoff_batch(false,5);review_age(1);
++        assert(gemini_menu_loaded()&&gemini_view.loaded==10);
++        if(t==8){
++            // If the new grant itself takes 3.923 s, the visible Wi-Fi
++            // directory has already renewed before the transport changes.
++            review_age(1050);assert(gemini_view.pending==GEMINI_READ_LEASE);review_lease(4);
++            review_age(1050);assert(gemini_view.pending==GEMINI_READ_LEASE);
++            last_link=LINK_USB;review_age(1);review_age(20);review_titles_ack();
++            review_age(1300);review_age(2623);
++            assert(gemini_view.pending==GEMINI_READ_PROJECT_LIST&&lv_obj_is_visible(codex_list));
++            preview_gemini_review_complete(200,single);review_age(0);review_titles_first(false);
++            assert(lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty));
++            continue;
++        }
++        if(t<2){
++            review_age(3150);assert(gemini_view.pending==GEMINI_READ_LEASE);
++            last_link=LINK_USB;review_age(1);review_age(20);review_titles_ack();
++            review_age(1300);assert(gemini_view.pending==GEMINI_READ_PROJECT_LIST);
++            if(t==1){
++                // 202 and a positive revision alone never renew the old view.
++                review_age(1700);
++                assert(!lv_obj_is_visible(codex_list)&&lv_obj_is_visible(gemini_view.left_empty));
++                continue;
++            }
++            preview_gemini_review_complete(200,single);review_age(0);
++            assert(gemini_view.pending==GEMINI_READ_DIRECTORY);
++            review_age(2623);
++            assert(lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty));
++            review_capture("instant-usb-gap");
++            review_handoff_batch(true,0);review_age(127);
++            assert(lv_obj_is_visible(codex_list)&&lv_obj_is_visible(codex_task_rows[0]));
++            google_overview_click(touch,codex_task_rows[0]);
++            assert(!gemini_view.queued&&!gemini_view.chosen);
++            review_handoff_batch(true,5);review_age(1);
++            assert(gemini_menu_loaded()&&gemini_view.loaded==10);
++            continue;
++        }
++        page(0);assert(gemini_view.catalog_only&&gemini_menu_loaded());
++        unsigned reads=preview_gemini_review_reads;
++        if(t==2){last_link=LINK_USB;review_age(20);}
++        if(t==3){
++            cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(0));review_age(20);
++            assert(!gemini_view.headings&&!gemini_view.list_valid&&!gemini_view.pending);
++            cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(4));
++        }
++        if(t==4){review_age(2000);reads++;assert(gemini_view.pending==GEMINI_READ_LEASE);review_age(4100);}
++        if(t==5){review_age(2000);assert(gemini_view.pending==GEMINI_READ_LEASE);reads++;preview_gemini_review_complete(403,"{\"error\":\"revoked\"}");review_age(0);}
++        if(t==6){last_link=LINK_USB;review_age(20);++preview_computer_host_epoch;}
++        if(t==9){last_link=LINK_USB;review_age(20);review_age(31000);}
++        if(t==7){last_link=LINK_USB;review_age(20);preview_config.paired=false;}
++        review_age(500);chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++        if(t>=5){
++            review_age(12000);chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++            assert(preview_gemini_review_reads==reads&&!gemini_view.pending&&!gemini_view.headings);
++            preview_config.paired=true;
++            page(8);google_overview_click(touch,gemini_view.tab);
++            continue;
++        }
++        assert(gemini_view.catalog_only&&gemini_view.pending==GEMINI_READ_PROJECTS);
++        assert(preview_gemini_review_reads==reads+1);
++        review_titles_ack();review_titles_begin(single);review_titles_first(false);
++        for(int i=0;i<60;i++){
++            review_age(2000);assert(gemini_view.pending==GEMINI_READ_LEASE&&!preview_gemini_review_query.id[0]);
++            review_lease(4);
++            chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++        }
++        assert(preview_gemini_review_reads==reads+63);
++        page(8);codex_reading=codex_syncing=codex_load_waiting=false;
++        google_overview_click(touch,gemini_view.tab);
++        assert(gemini_view.active&&lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty));
++        assert(!gemini_view.pending&&preview_gemini_review_reads==reads+63);
++        if(t==2)review_capture("instant-first-tap");
++    }
++    assert(history==preview_gemini_review_history_reads&&selects==preview_gemini_review_selects&&writes==preview_submit_count);
++    puts("GEMINI_INSTANT_OK USB delayed 3923+127ms, 202 expiry, hidden switch, revision zero, expired renewal, 120s, revoke, host, unpair");
++}
++
++
+ static void review_titles_reconnect(lv_indev_t *touch,const char *single){
+     cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
+     page(8);codex_syncing=codex_reading=codex_load_waiting=false;
+@@ -264,6 +352,7 @@
+     unsigned selects=preview_gemini_review_selects,history=preview_gemini_review_history_reads,writes=preview_submit_count;
+     link_kind original=last_link;
+     review_handoff(touch,single);
++    review_instant(touch,single);
+     last_link=original;wifi_connected=original==LINK_WIFI;
+     cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
+     gemini_review_clear(GEMINI_REVIEW_IDLE);gemini_start_catalog(esp_timer_get_time()/1000);

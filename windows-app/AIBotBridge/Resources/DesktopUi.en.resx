@@ -2860,8 +2860,19 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="display.follow">
     <value>Smart follow</value>
   </data>
+  <data xml:space="preserve" name="display.gemini_help">
+    <value>Gemini quota setup</value>
+  </data>
+  <data xml:space="preserve" name="display.gemini_steps">
+    <value>PC   Device data &gt; Model quota &gt; Google / Antigravity
+TAB5   Settings &gt; Pages &amp; cycle &gt; Overview models &gt; Gemini
+Shows remaining 5-hour and weekly quotas.</value>
+  </data>
   <data xml:space="preserve" name="display.interval">
     <value>Slideshow interval</value>
+  </data>
+  <data xml:space="preserve" name="display.interval_short">
+    <value>{0} s</value>
   </data>
   <data xml:space="preserve" name="display.minutes">
     <value>{0} minutes</value>
@@ -2934,6 +2945,12 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   </data>
   <data xml:space="preserve" name="display.one_page">
     <value>Keep at least one slideshow page.</value>
+  </data>
+  <data xml:space="preserve" name="display.order_down">
+    <value>Down</value>
+  </data>
+  <data xml:space="preserve" name="display.order_up">
+    <value>Up</value>
   </data>
   <data xml:space="preserve" name="display.pages">
     <value>Pages</value>

@@ -195,12 +195,12 @@ internal sealed class AntigravityTab5ReviewedShare
 
     // A lazy catalog has no Frozen objects until an authenticated click.
     // Paths and ACP session IDs remain with the owner and never enter the wire rows.
-    internal bool AttachMetadata(object owner,string[] titles)
+    internal bool AttachMetadata(object owner,string[] titles,bool directory=false)
     {
         lock(_gate)
         {
             if(!ReferenceEquals(_owner,owner)||_project is null||_rows is not null||_entries.Count!=0||
-               titles.Length>MaximumSessions||titles.Any(t=>!ValidText(t,MaximumTitleBytes,true,out _)))return false;
+               titles.Length>(directory?96:MaximumSessions)||titles.Any(t=>!ValidText(t,MaximumTitleBytes,true,out _)))return false;
             _rows=titles.Select(t=>new Metadata(Guid.NewGuid().ToString("N"),Guid.NewGuid().ToString("N"),t)).ToArray();
             return true;
         }
