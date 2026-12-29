@@ -11,6 +11,7 @@ internal static class SessionActivityReader
     private static long _nextUsageScan;
     private static readonly BackgroundActivityCache Cache = new(Scan);
 
+    private static readonly Lazy<GeminiDesktop> Gemini=new(()=>GeminiDesktop.Local);
     private static ActivitySample Scan()
     {
         var home = AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -23,7 +24,8 @@ internal static class SessionActivityReader
             _nextUsageScan = Environment.TickCount64 + 5000;
         }
         long? claudeIdleAt = ClaudeNativeTerminal.AllLiveSessionsIdle() ? Environment.TickCount64 : null;
-        return new(codex, _usage, claudeIdleAt);
+        return new(codex, _usage, claudeIdleAt, Gemini.Value.Capture(DateTimeOffset.UtcNow),
+            CodexLifecycleTracker.ClientRunning("claude"));
     }
 
     internal static object Diagnostics() => Cache.Diagnostics();
@@ -40,7 +42,7 @@ internal static class SessionActivityReader
         var activity = usage.GetValueOrDefault("claude");
         long? age = activity is null ? null : Math.Max(0, now.ToUnixTimeSeconds() - activity.LastActivity);
         bool terminalIdle = sample.ClaudeIdleObservedAt is long observed && Environment.TickCount64 - observed is >= 0 and <= 15000;
-        var claude = new ToolState(terminalIdle ? "idle" : age is null ? "offline" : age < 90 ? "working" : age <= 900 ? "idle" : "offline",
+        var claude = new ToolState(ClaudeState(sample.ClaudeRunning,terminalIdle,age),
             age, TokensToday: activity?.TokensToday ?? 0);
         var domestic = Domestic(now, usage);
         return new StatusSnapshot(
@@ -51,8 +53,12 @@ internal static class SessionActivityReader
             CapturedAt: now,
             Codex: MergeCodex(Signals.Apply("codex",sample.Codex with { TokensToday=usage.GetValueOrDefault("codex")?.TokensToday??0 }),CodexLifecycle.TaskActivities,LiveActivity.Fresh()),
             Claude: domestic.State != "offline" ? claude : Signals.Apply("claude",claude),
-            DomesticActivity: domestic);
+            DomesticActivity: domestic, Gemini: sample.Gemini);
     }
+    internal static string ClaudeState(bool? running,bool terminalIdle,long? age) =>
+        terminalIdle?"idle":running==false?"offline":age is >=0 and <90?"working":
+        running==true||age is <=900?"idle":"offline";
+
     internal static ToolState MergeCodex(ToolState raw,IReadOnlyList<CodexLifecycleTracker.TaskActivity> logs,IReadOnlyList<CodexLifecycleTracker.TaskActivity> live)
     {
         if(raw.State=="offline")return raw;

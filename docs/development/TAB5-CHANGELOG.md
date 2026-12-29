@@ -2,6 +2,16 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.337-ui - 2026-12-27
+
+**New**
+- The home task overview prioritizes waiting and running tasks. Open Quota → Model Details for four quota levels and forecasts when available from the bridge.
+- Browse sessions by project in Chats → Gemini. Details load when you select a session.
+- Task-completion announcements follow the interface language and retain the existing Chinese Codex and Claude recordings.
+
+**Improvements**
+- When switching from USB to Wi-Fi, TAB5 can retry loading a previously displayed Gemini list after a temporary rate limit or timeout, once the connection and permissions are verified again. Reconnecting to the original computer also prompts a recovery attempt. Messages are never resent automatically.
+
 ## 0.2.336-ui - 2026-12-26
 
 - Open Data Sources in Weather Details to see QWeather attribution and the full URL. The overview layout is unchanged.

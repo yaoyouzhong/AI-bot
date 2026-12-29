@@ -1,0 +1,147 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R9";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R10";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -937,19 +937,28 @@
+             return false;
+     }
+     bool en=ui_locale_english(),known=cJSON_IsNumber(item(p,"emptyAt"));
+-    bool daily=known&&week&&cJSON_IsNumber(item(p,"daily"))&&num(p,"daily")>=0&&num(p,"daily")<=100;
+-    int64_t left=(int64_t)num(p,"emptyAt")-now;
+-    bool early=known&&left<end-now,risk=early&&yes(p,"risk");
+     const char *level=text(p,"level");
+     bool graded=!strcmp(level,"normal")||!strcmp(level,"watch")||!strcmp(level,"tight")||!strcmp(level,"critical");
+-    bool urgent=risk&&(graded?!strcmp(level,"critical"):left<=3600);
+-    bool watch=known&&!risk&&(graded?!strcmp(level,"watch"):early);
+-    const char *status=!known?(en?"Collecting data":"数据积累中"):
+-        urgent?(en?"Critical":"即将耗尽"):risk?(graded?(en?"Tight":"紧张"):(en?"May run out":"可能提前耗尽")):
+-        watch?(graded?(en?"Watch":"注意"):(en?"Estimating":"持续观察中")):(en?"On track":"用量正常");
+-    uint32_t color=!known?MUTED:urgent?RED:risk?AMBER:watch?BLUE:GREEN;
++    bool daily=(known||graded)&&week&&cJSON_IsNumber(item(p,"daily"))&&num(p,"daily")>=0&&num(p,"daily")<=100;
++    int64_t left=(int64_t)num(p,"emptyAt")-now;
++    bool early=known&&left<end-now;
++    // A fresh remaining balance can determine severity before a time estimate exists.
++    bool urgent=graded?!strcmp(level,"critical"):early&&yes(p,"risk")&&left<=3600;
++    bool risk=graded?(urgent||!strcmp(level,"tight")):early&&yes(p,"risk");
++    bool watch=graded?!strcmp(level,"watch"):early&&!risk;
++    bool depleted=graded&&urgent&&yes(p,"exhausted");
++    const char *status=graded?
++        (depleted?(en?"L4  Exhausted":"4级  已耗尽"):
++         urgent?(en?"L4  Critical":"4级  即将耗尽"):
++         risk?(en?"L3  Tight":"3级  额度紧张"):
++         watch?(en?"L2  Watch":"2级  注意用量"):(en?"L1  Normal":"1级  用量正常")):
++        !known?(en?"Collecting data":"数据积累中"):urgent?(en?"Critical":"即将耗尽"):
++        risk?(en?"May run out":"可能提前耗尽"):watch?(en?"Estimating":"持续观察中"):(en?"On track":"用量正常");
++    uint32_t color=!known&&!graded?MUTED:urgent?RED:risk?AMBER:watch?BLUE:GREEN;
+     char estimate[56]="",budget[48]="";
+-    if(known){
++    if(depleted)snprintf(estimate,sizeof(estimate),"%s",en?"Await reset":"等待重置");
++    else if(graded&&!known)snprintf(estimate,sizeof(estimate),"%s",en?"Estimating":"数据积累中");
++    else if(known){
+         double lo=num(p,"earliestAt"),hi=num(p,"latestAt");
+         bool range=cJSON_IsNumber(item(p,"earliestAt"))&&cJSON_IsNumber(item(p,"latestAt"))&&
+             lo>now&&lo<=num(p,"emptyAt")&&hi>=num(p,"emptyAt")&&hi>lo&&hi-now<=8*86400&&lo<end;
+@@ -972,21 +981,25 @@
+     int width=google?lv_obj_get_style_width(google_quota_groups[0],0):388;
+     lv_obj_set_pos(pace_note,6,google?268:280);
+     lv_obj_set_size(pace_note,width,google?78:132);
+-    const char *values[]={week?(en?"Weekly forecast":"周额度预测"):(en?"Window forecast":"当前周期预测"),status,
++    const char *period=graded?(week?(en?"Weekly quota":"周额度"):(en?"5h quota":"5小时额度")):
++        (week?(en?"Weekly forecast":"周额度预测"):(en?"Window forecast":"当前周期预测"));
++    const char *values[]={period,status,
+         google?estimate:(en?"Time left":"预计可用"),google?budget:estimate,en?"Daily target":"建议每日使用",budget};
+     for(int i=0;i<6;i++){
+         lv_obj_t *v=lv_obj_get_child(pace_note,i+1);
+-        bool show=i<2||(known&&(i==2||(!google&&i==3)))||(daily&&(google?i==3:i>=4));
++        bool show=i<2||((known||graded)&&(i==2||(!google&&i==3)))||(daily&&(google?i==3:i>=4));
+         visible(v,show);if(!show)continue;
+-        int split=google?width/2:176;
++        int split=google?(graded&&i<2?width*44/100:width/2):176;
+         // Keep the daily row level with the trend dates. Gemini has a separate two-line footer.
+-        int y=google?(i<2?10:42):(i<2?20:i==2?61:i==3?57:100);
++        int y=google?(i<2?10:42):(i<2?20:i<4?61:100);
++        if(graded&&i==1)y-=2;
++        if(!graded&&!google&&i==3)y-=4;
+         int x=i%2?split+4:0;
+         lv_obj_set_pos(v,x,y);
+         lv_obj_set_width(v,i%2?width-x:split-4);
+-        ui_text_font(v,!google&&i==3?&tab5_font_24:&tab5_font_20,0);
++        ui_text_font(v,(graded?i==1:!google&&i==3)?&tab5_font_24:&tab5_font_20,0);
+         ui_text(v,values[i]);
+-        tint(v,i==1?color:(i==(google?2:3))?(risk?color:INK):i==0?INK:MUTED);
++        tint(v,i==1?color:graded?(i==0?INK:MUTED):(i==(google?2:3))?(risk?color:INK):i==0?INK:MUTED);
+     }
+     visible(pace_note,true);
+     return true;
+--- a/tests/ui-preview/google_quota_test.h
++++ b/tests/ui-preview/google_quota_test.h
+@@ -927,12 +927,12 @@
+             cJSON_AddNumberToObject(adaptive,"earliestAt",1797033600);
+             cJSON_AddNumberToObject(adaptive,"latestAt",1797048000);
+             quota_render();lv_obj_update_layout(pace_note);
+-            assert(!strcmp(lv_label_get_text(lv_obj_get_child(pace_note,2)),lang?"Tight":"紧张"));
++            assert(!strcmp(lv_label_get_text(lv_obj_get_child(pace_note,2)),lang?"L3  Tight":"3级  额度紧张"));
+             assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,3)),"16-20"));
+             capture(lang?"gemini-range-en":"gemini-range-zh");
+             cJSON_ReplaceItemInObject(adaptive,"level",cJSON_CreateString("watch"));
+             cJSON_ReplaceItemInObject(adaptive,"risk",cJSON_CreateFalse());
+-            quota_render();assert(!strcmp(lv_label_get_text(lv_obj_get_child(pace_note,2)),lang?"Watch":"注意"));
++            quota_render();assert(!strcmp(lv_label_get_text(lv_obj_get_child(pace_note,2)),lang?"L2  Watch":"2级  注意用量"));
+             cJSON_ReplaceItemInObject(adaptive,"earliestAt",cJSON_CreateNumber(1797050000));
+             quota_render();assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,3)),"18.0"));
+             cJSON_DeleteItemFromObject(adaptive,"level");cJSON_DeleteItemFromObject(adaptive,"earliestAt");
+@@ -951,7 +951,8 @@
+             assert(lv_obj_get_width(pace_note)==348&&lv_obj_has_flag(lv_obj_get_child(pace_note,4),LV_OBJ_FLAG_HIDDEN));
+             assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,3)),"20"));
+             cJSON_AddStringToObject(gp,"level","critical");
+-            quota_render();assert(!strcmp(lv_label_get_text(lv_obj_get_child(pace_note,2)),lang?"Critical":"即将耗尽"));
++            quota_render();assert(!strcmp(lv_label_get_text(lv_obj_get_child(pace_note,2)),lang?"L4  Critical":"4级  即将耗尽"));
++            capture(lang?"level4-gemini-en":"level4-gemini-zh");
+             cJSON_DeleteItemFromObject(gp,"level");
+             quota_countdown(1797200000);assert(lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));
+             cJSON_ReplaceItemInObject(gp,"window",cJSON_CreateString("week"));
+@@ -979,6 +980,38 @@
+             selected_quota=0;quota_render();assert(!lv_obj_has_flag(pace_note,LV_OBJ_FLAG_HIDDEN));
+             assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,4)),"16-20"));
+             capture(lang?"claude-range-en":"claude-range-zh");
++            // Exercise all four states on each card, including cold start without an ETA.
++            const char *ids[]={"codex","claude","gemini"};
++            const int positions[]={1,0,GOOGLE_QUOTA_INDEX};
++            const char *levels[]={"normal","watch","tight","critical"};
++            for(int k=0;k<3;k++){
++                cJSON *entry=item(forecasts,ids[k]);
++                cJSON *original=cJSON_Duplicate(entry,true);
++                selected_quota=positions[k];
++                cJSON_DeleteItemFromObject(entry,"level");cJSON_DeleteItemFromObject(entry,"emptyAt");
++                cJSON_DeleteItemFromObject(entry,"earliestAt");cJSON_DeleteItemFromObject(entry,"latestAt");
++                cJSON_AddStringToObject(entry,"level",levels[0]);
++                for(int n=0;n<4;n++){
++                    cJSON_ReplaceItemInObject(entry,"risk",cJSON_CreateBool(n>=2));
++                    cJSON_ReplaceItemInObject(entry,"level",cJSON_CreateString(levels[n]));
++                    quota_render();lv_obj_update_layout(pace_note);
++                    lv_obj_t *badge=lv_obj_get_child(pace_note,2),*eta=lv_obj_get_child(pace_note,k==2?3:4);
++                    assert(lv_obj_is_visible(badge)&&lv_obj_is_visible(eta));
++                    const char *title=lv_label_get_text(badge);
++                    assert(title[lang?1:0]=='1'+n);
++                    assert(lv_obj_get_style_text_font(badge,0)==&tab5_font_24);
++                    assert(lv_obj_get_style_text_font(eta,0)==&tab5_font_20);
++                    assert(lv_text_get_width(title,strlen(title),&tab5_font_24,0)<=lv_obj_get_width(badge));
++                    assert(!strcmp(lv_label_get_text(eta),lang?"Estimating":"数据积累中"));
++                    if((k==0&&n==0)||(k==1&&n==1)||(k==2&&n==3)){
++                        char name[64];snprintf(name,sizeof(name),"levels-%s-%s",ids[k],lang?"en":"zh");capture(name);
++                    }
++                }
++                cJSON_AddTrueToObject(entry,"exhausted");quota_render();
++                assert(strstr(lv_label_get_text(lv_obj_get_child(pace_note,2)),lang?"Exhausted":"已耗尽"));
++                cJSON_ReplaceItemInObject(forecasts,ids[k],original);
++            }
++            risk=item(forecasts,"codex");
+             cJSON_DeleteItemFromObject(forecasts,"claude");cJSON_DeleteItemFromObject(claude,"id");
+             selected_quota=1;cJSON_DeleteItemFromObject(risk,"level");
+             cJSON_DeleteItemFromObject(risk,"earliestAt");cJSON_DeleteItemFromObject(risk,"latestAt");

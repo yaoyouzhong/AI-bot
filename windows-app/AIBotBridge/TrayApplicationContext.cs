@@ -50,6 +50,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private string _healthSession="";
     private long _healthSequence;
     private readonly BridgeNotifications _notifications=new();
+    private readonly QuotaEscalations _quotaEscalations=new();
     private bool _notificationAttention;
     private long _attentionSequence;
     private readonly Dictionary<string,List<Form>> _deviceWindows=new();
@@ -62,13 +63,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     internal event Action? StartupUnavailable;
     private DeviceDataDemand _demand=new([],[]);
     private Tab5ConnectionForm? _tab5Form;
-    private Task? _pairedGeminiRead;
-    private void PollAntigravityReadRequest()
-    {
-        if(_exiting||_exitPending||_pairedGeminiRead is {IsCompleted:false}||_tab5 is not {} service)return;
-        if(service.TakeAntigravityReadRequest() is {} ticket)
-            _pairedGeminiRead=Task.Run(()=>service.ReadPairedGeminiAsync(ticket));
-    }
     private string? _tab5Error;
     private readonly NotifyIcon _icon;
     private readonly System.Windows.Forms.Timer _timer;
@@ -87,7 +81,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _refreshBusy;
     private bool _startupBusy;
     private DateTimeOffset _nextQuotaWarning;
-    private long _lastCompletionSequence;
+    private long _lastCompletionSequence, _lastGeminiCompletion;
     private bool _codexWasForeground;
     private bool _lastAttention;
     private long _lastWakeCompletion;
@@ -193,7 +187,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (firstRefresh) startupTiming?.Invoke("first_refresh_entered");
             _startupObserved = true;
             while (_flashActions.TryDequeue(out var action)) action();
-            PollAntigravityReadRequest();
             timing.Step("actions");
             int collectorFaults=_runtime.FaultedCollectors;
             _healthGuard?.Pulse(_runtime.Health.Snapshot,_runtime.MonitorExpected,_runtime.Health.Options.Enabled,collectorFaults+_services.FaultedServices,_services.FaultSources|(collectorFaults>0?RuntimeFaultSource.Collectors:0));
@@ -202,6 +195,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if(_runtime.Weather.LocationNeedsPermission&&!_weatherLocationNoticeShown&&!_requestingWeatherLocation) {
                 _weatherLocationNoticeShown=true;
                 Notify("attention","weather-location",UiText.Get("desktop.weather_location_not_updated"),UiText.Get("notification.location_permission_hint"),ToolTipIcon.Warning);
+            }
+            if(_quotaEscalations.Capture(status,UiText.Language=="en") is {} escalation)
+                Notify("quota",escalation.Key,escalation.Title,escalation.Message,ToolTipIcon.Warning,quotaEscalation:true);
+            if(status.Forecasts!=null)foreach(var (provider,estimate) in status.Forecasts){
+                if(provider is "codex" or "claude" or "gemini")continue;
+                if(!estimate.Risk||estimate.EmptyAt is not long end)continue;
+                bool en=UiText.Language=="en";
+                string period=estimate.Window=="week"?(en?"weekly":"周额度"):(en?"current window":"当前周期额度");
+                bool urgent=estimate.Level=="critical";
+                string title=urgent?(en?"Quota nearly exhausted":"额度即将耗尽"):(en?"Quota may run out early":"额度可能提前用完");
+                string time=estimate.TimeLeft(status.EpochUtc,en);
+                string message=end<=status.EpochUtc?time:en?$"about {time} left":$"预计还能用 {time}";
+                Notify("quota",$"pace-{provider}-{estimate.Window}-{estimate.Reset}",title,
+                    $"{provider} · {period} · {message}",ToolTipIcon.Warning);
             }
             timing.Step("capture");
             if(status.RuntimeHealth is {} health&&(health.Session!=_healthSession||health.Sequence>_healthSequence)) {
@@ -227,6 +234,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _lastCompletionSequence = status.Codex.CompletionSequence;
                 if (status.EpochUtc - status.Codex.CompletionAt < DisplayModes.CompletionNoticeSeconds)
                     Notify("completion",_lastCompletionSequence.ToString(),UiText.Get("desktop.task_completed"),UiText.Get("desktop.the_codex_task_has_completed_view_the_reply_on_your_computer_or_tab5"),ToolTipIcon.Info);
+            }
+            if(status.Gemini is {CompletionActive:true} gemini && gemini.CompletionSequence>_lastGeminiCompletion &&
+               status.EpochUtc-gemini.CompletionAt is >=0 and <8){
+                _lastGeminiCompletion=gemini.CompletionSequence;
+                Notify("completion","gemini-"+_lastGeminiCompletion,"Gemini · "+UiText.Get("desktop.task_completed"),
+                    UiText.Language=="en"?"View the reply in Antigravity or on TAB5.":"请在 Antigravity 或 TAB5 查看回复。",ToolTipIcon.Info);
             }
             bool needsInput=status.Codex.NeedsInput||status.Claude.NeedsInput||status.DomesticActivity?.NeedsInput==true;
             if(needsInput&&!_notificationAttention)Notify("attention",(++_attentionSequence).ToString(),UiText.Get("desktop.task_needs_attention"),UiText.Get("desktop.check_your_computer_for_an_action_that_needs_confirmation"),ToolTipIcon.Info);
@@ -521,8 +534,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         finally{_startupBusy=false;}
     }
 
-    private void Notify(string kind,string key,string title,string message,ToolTipIcon icon) {
-        var decision=_notifications.Evaluate(kind,key,title,DateTimeOffset.Now,completionOnDevice:kind=="completion"&&_tab5?.CompletionNoticeAvailable==true);
+    private void Notify(string kind,string key,string title,string message,ToolTipIcon icon,bool quotaEscalation=false) {
+        var decision=_notifications.Evaluate(kind,key,title,DateTimeOffset.Now,completionOnDevice:kind=="completion"&&!key.StartsWith("gemini-",StringComparison.Ordinal)&&_tab5?.CompletionNoticeAvailable==true,quotaEscalation:quotaEscalation);
         if(decision.Show){_updateBalloon=false;_weatherBalloon=kind=="attention"&&key=="weather-location";_healthBalloon=kind=="health";_icon.ShowBalloonTip(10000,title,message,icon);}
         if(decision.Sound)_=Task.Run(kind=="health"?CompletionChime.PlayHealth:CompletionChime.Play);
     }
@@ -567,7 +580,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var timeout = BridgeSettings.Load().Get("screensaver_timeout_minutes");
         _screenSaverMinutes = int.TryParse(timeout, out var minutes) && minutes is > 0 and <= 1440 ? minutes : 0;
-        var aiWorking = status.Codex.State == "working" || status.Claude.State == "working" || status.DomesticActivity?.State == "working";
+        var aiWorking = status.Gemini?.State=="working" || status.Codex.State == "working" || status.Claude.State == "working" || status.DomesticActivity?.State == "working";
         var attention = status.Codex.NeedsInput || status.Claude.NeedsInput || status.DomesticActivity?.NeedsInput == true;
         var newAlert = attention && !_lastAttention || status.Codex.CompletionActive && status.Codex.CompletionSequence > _lastWakeCompletion;
         _lastAttention = attention; _lastWakeCompletion = status.Codex.CompletionSequence;

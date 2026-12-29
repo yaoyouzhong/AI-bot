@@ -11,6 +11,16 @@ struct MacAntigravitySessionChoice {
     let directory: String
     let title: String?
     let updatedAt: Date?
+    // Display evidence only. Never use the inferred group to open a workspace.
+    var missingWorkspace: String?
+    var displayWorkspace: String?
+    var groupKey: String { displayWorkspace ?? missingWorkspace ?? directory }
+    var groupLabel: String {
+        if missingWorkspace != nil && displayWorkspace == nil {
+            return UiText.language == "en" ? "Unverified project" : "项目待确认"
+        }
+        return URL(fileURLWithPath: displayWorkspace ?? directory).lastPathComponent
+    }
     init(id:String,directory:String,title:String?,updatedAt:Date? = nil) { self.id=id;self.directory=directory;self.title=title;self.updatedAt=updatedAt }
 }
 struct MacAntigravitySessionList {
@@ -66,6 +76,58 @@ enum MacAntigravityPreviewText {
         }
         return raw
     }
+    // Only for completed, tool-free desktop answers. User text and CLI
+    // messages still have to pass the original whole-message policy.
+    static func desktopAnswer(_ raw: String, clipped: Bool, filtered: inout Bool, truncated: inout Bool) -> String? {
+        var text = raw.replacingOccurrences(of: "\r\n", with: "\n")
+        if !clipped, !text.contains("~~~"), let safe = safeHistory(text) { return safe }
+        var shortened = clipped
+        if clipped {
+            truncated = true
+            guard let end = text.lastIndex(of: "\n") else { return nil }
+            text = String(text[..<end])
+        }
+        let gap = "[…]", end = "[… 原文未完整提供]"
+        var output = "", remaining = historyMessageBytes - end.utf8.count - 1
+        var fence: String?, hidden = false, skipNext = false
+        for line in text.components(separatedBy: "\n") {
+            let trim = line.trimmingCharacters(in: .whitespaces)
+            if let closing = fence {
+                if trim.hasPrefix(closing) { fence = nil }
+                continue
+            }
+            if trim.hasPrefix("```") || trim.hasPrefix("~~~") || trim.hasPrefix("-----BEGIN ") {
+                fence = trim.hasPrefix("-----BEGIN ") ? "-----END " : String(trim.prefix(3))
+                hidden = true; filtered = true; continue
+            }
+            if trim.isEmpty { continue }
+            if sensitive.firstMatch(in: line, range: NSRange(line.startIndex...,in:line)) != nil {
+                skipNext = [":","：","="].contains(String(trim.suffix(1)))
+                filtered = true; hidden = true; continue
+            }
+            if skipNext { skipNext = false; filtered = true; hidden = true; continue }
+            if line.utf8.count > historyMessageBytes { shortened = true; break }
+            var plain = line.replacingOccurrences(of: #"\[([^\[\]\r\n]+)\]\([^()\r\n]+\)"#, with:"$1", options:.regularExpression)
+            plain = plain.replacingOccurrences(of: #"`([^`\r\n]+)`"#, with:"$1", options:.regularExpression)
+            if plain.contains("/") || plain.contains("\\") || plain.contains("@") {
+                plain = plain.replacingOccurrences(of: #"[^\s，。；、！？（）【】]*[/\\@][^\s，。；、！？（）【】]*"#, with:gap, options:.regularExpression)
+            }
+            if line != plain { filtered = true }
+            guard safeHistory(plain) != nil, plain.rangeOfCharacter(from:.alphanumerics) != nil else {
+                hidden = true; filtered = true; continue
+            }
+            let part = (output.isEmpty ? "" : "\n") + (hidden ? gap + "\n" : "") + plain
+            if part.utf8.count > remaining { shortened = true; break }
+            remaining -= part.utf8.count
+            output += part
+            hidden = false
+        }
+        if shortened { truncated = true }
+        guard !output.isEmpty else { return nil }
+        if shortened || hidden { output += "\n" + (shortened ? end : gap) }
+        return safeHistory(output)
+    }
+
     private static let sensitive = try! NSRegularExpression(pattern:#"password|passphrase|secret|token|api[ _-]*key|credential|authorization|bearer|cookie|private[ _-]*key|密码|口令|密钥|令牌|凭据|授权码"#,options:.caseInsensitive)
     private static let opaque = try! NSRegularExpression(pattern:#"[A-Za-z0-9_=-]{24,}"#)
     private static let whitespace = try! NSRegularExpression(pattern:#"\s+"#)

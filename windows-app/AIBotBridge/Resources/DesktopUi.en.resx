@@ -1184,6 +1184,9 @@ Claude: {1}</value>
   <data xml:space="preserve" name="appearance.choose">
     <value>Choose animation</value>
   </data>
+  <data xml:space="preserve" name="appearance.done">
+    <value>Done</value>
+  </data>
   <data xml:space="preserve" name="appearance.esp_title">
     <value>ESP8266 · Appearance</value>
   </data>
@@ -1196,8 +1199,17 @@ Claude: {1}</value>
   <data xml:space="preserve" name="appearance.general">
     <value>General</value>
   </data>
+  <data xml:space="preserve" name="appearance.guide">
+    <value>Pet guide</value>
+  </data>
+  <data xml:space="preserve" name="appearance.guide_hint">
+    <value>Preview only. No device changes.</value>
+  </data>
   <data xml:space="preserve" name="appearance.house">
     <value>Pixel house</value>
+  </data>
+  <data xml:space="preserve" name="appearance.idle">
+    <value>Idle</value>
   </data>
   <data xml:space="preserve" name="appearance.import">
     <value>Import animation…</value>
@@ -1213,6 +1225,9 @@ Claude: {1}</value>
   </data>
   <data xml:space="preserve" name="appearance.owner">
     <value>{0} animation</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pause">
+    <value>Pause</value>
   </data>
   <data xml:space="preserve" name="appearance.pet">
     <value>Weather companion</value>
@@ -1244,6 +1259,9 @@ Claude: {1}</value>
   <data xml:space="preserve" name="appearance.restored_owner">
     <value>Restored the default {0} animation</value>
   </data>
+  <data xml:space="preserve" name="appearance.resume">
+    <value>Resume</value>
+  </data>
   <data xml:space="preserve" name="appearance.robot">
     <value>Weather robot</value>
   </data>
@@ -1264,6 +1282,9 @@ Claude: {1}</value>
   </data>
   <data xml:space="preserve" name="appearance.weather_saved">
     <value>Weather animation is saved automatically and updated when the device connects.</value>
+  </data>
+  <data xml:space="preserve" name="appearance.working">
+    <value>Working</value>
   </data>
   <data xml:space="preserve" name="approval.allow">
     <value>Allow once</value>
@@ -2839,8 +2860,19 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   <data xml:space="preserve" name="display.follow">
     <value>Smart follow</value>
   </data>
+  <data xml:space="preserve" name="display.gemini_help">
+    <value>Gemini quota setup</value>
+  </data>
+  <data xml:space="preserve" name="display.gemini_steps">
+    <value>PC   Device data &gt; Model quota &gt; Google / Antigravity
+TAB5   Settings &gt; Pages &amp; cycle &gt; Overview models &gt; Gemini
+Shows remaining 5-hour and weekly quotas.</value>
+  </data>
   <data xml:space="preserve" name="display.interval">
     <value>Slideshow interval</value>
+  </data>
+  <data xml:space="preserve" name="display.interval_short">
+    <value>{0} s</value>
   </data>
   <data xml:space="preserve" name="display.minutes">
     <value>{0} minutes</value>
@@ -2913,6 +2945,12 @@ Settings, pairing recovery data, birthdays and backups are retained. The device 
   </data>
   <data xml:space="preserve" name="display.one_page">
     <value>Keep at least one slideshow page.</value>
+  </data>
+  <data xml:space="preserve" name="display.order_down">
+    <value>Down</value>
+  </data>
+  <data xml:space="preserve" name="display.order_up">
+    <value>Up</value>
   </data>
   <data xml:space="preserve" name="display.pages">
     <value>Pages</value>

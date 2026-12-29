@@ -199,6 +199,12 @@ final class MacTab5USB {
         ((try? FileManager.default.contentsOfDirectory(atPath: "/dev")) ?? [])
             .filter(SerialBridge.isCandidateDeviceName).sorted().map { "/dev/" + $0 }
     }
+    // Coalesce changes on the USB queue. Only the normal authenticated
+    // status step may write; leave mailbox and voice scheduling intact.
+    func requestStatusRefresh() {
+        queue.async { [weak self] in self?.statusCadence = .init() }
+    }
+
     func start() {
         queue.async { [weak self] in
             guard let self, self.timer == nil else { return }
@@ -341,7 +347,8 @@ final class MacTab5USB {
         defer { service.assets.recordUSBStep(started:stepStarted,status:statusTime,rpc:rpcTime,
                                              generation:generationTime,rawBytes:statusBytes,wireBytes:wireBytes,chunks:chunks) }
         do {
-            if wire == nil {
+            let opening = wire == nil
+            if opening {
                 let now = ProcessInfo.processInfo.systemUptime
                 guard now >= nextProbe else { return }; nextProbe = now + 2
                 var ports = Self.ports(); ports.removeAll { $0 == pair.usbPath }; ports.insert(pair.usbPath, at: 0)
@@ -365,6 +372,7 @@ final class MacTab5USB {
                 if statusCadence.isDue(started) || urgent || previewUrgent {
                     phase = .hostClaim
                     try wire.authenticate(pair, endpoint: authenticationEndpoint())
+                    if opening && wire.requiresHostProof { service.prepareCatalogAfterUSBClaim(pair) }
                     phase = .statusBuild
                     let publication = try service.statusFrame(includeResources: !service.voice.needsTransportPriority)
                     let frame = publication.data, root = try MacTab5Protocol.object(frame)
@@ -447,14 +455,14 @@ final class MacTab5USB {
         timer.schedule(deadline: .now() + .milliseconds(milliseconds), repeating: .milliseconds(milliseconds))
     }
 
-    private func mailbox(_ wire: MacTab5SerialWire, device: String, data: Data? = nil) throws -> Data {
+    private func mailbox(_ wire: MacTab5SerialWire, device: String, data: Data? = nil, valid: (() -> Bool)? = nil) throws -> Data {
         let capabilities = mailboxCapabilities(wire)
-        if capabilities.binary { return try wire.binaryMailbox(device:device, data:data) }
+        if capabilities.binary { return try wire.binaryMailbox(device:device, data:data, valid:valid) }
         let tag = MacTab5Protocol.identifier()
         let chunk = capabilities.chunk
         var command: [String: Any] = ["version": 1, "type": "tab5_rpc", "deviceId": device, "tag": tag, "chunk": chunk]
         command["data"] = data.map { $0.base64EncodedString() as Any } ?? NSNull()
-        try wire.send(command)
+        try wire.sendJSON(MacTab5Protocol.json(command),valid:valid)
         let reply = try wire.reply("tab5_rpc")
         guard reply["deviceId"] as? String == device, reply["tag"] as? String == tag,
               reply["ok"] as? Bool == true else { throw MacTab5Error.invalidPacket }
@@ -490,8 +498,10 @@ final class MacTab5USB {
         guard let pairing = service.currentPairing, pairing.deviceId == device else { throw MacTab5Error.identity }
         service.usbOperationBegan()
         defer { service.usbOperationEnded() }
+        // The operation result publishes both the bytes and their delivery guard.
+        let delivery = MacTab5DeliveryGate()
         let pending = MacTab5USBOperationResult {
-            service.rpc(device: device, nonce: nonce, proof: proof, packet: packet)
+            service.rpc(device: device, nonce: nonce, proof: proof, packet: packet, reviewedDelivery: delivery.install)
         }
         let (status, response) = try MacTab5USBOperationWait.run(deadline: deadline,
             clock: { ProcessInfo.processInfo.systemUptime }, poll: pending.poll, pause: pending.pause,
@@ -501,7 +511,7 @@ final class MacTab5USB {
         guard status == 200, (28...MacTab5Binary.maximumMailbox).contains(response.count) else { throw MacTab5Error.invalidPacket }
         for fragment in try MacTab5Mailbox.response(response, id: id, chunk:mailboxCapabilities(wire).chunk) {
             guard ProcessInfo.processInfo.systemUptime < deadline else { throw MacTab5Error.timeout }
-            _ = try mailbox(wire, device: device, data: fragment)
+            _ = try mailbox(wire, device: device, data: fragment, valid:delivery.current)
         }
         completed = id
         rpcPoll.completed(bytes:response.count, at:ProcessInfo.processInfo.systemUptime)
@@ -616,6 +626,7 @@ private final class MacTab5SerialWire {
     private var lastWriteMs = 0
     private var discovered = false
     private var hostSession = MacTab5USBHostSession()
+    var requiresHostProof: Bool { hostSession.required }
     private(set) var packedStatus = false
     private(set) var deltaStatus = false
     private(set) var deltaLease = false
@@ -672,9 +683,11 @@ private final class MacTab5SerialWire {
     func sendJSON(_ json: Data, valid: (() -> Bool)?) throws {
         var line = Data(MacTab5Protocol.prefix.utf8); line.append(json); line.append(10); try write(line,valid:valid)
     }
-    func binaryMailbox(device: String, data: Data?) throws -> Data {
+    func binaryMailbox(device: String, data: Data?, valid: (() -> Bool)? = nil) throws -> Data {
         let deadline = ProcessInfo.processInfo.systemUptime + 4
-        return try mailboxCapabilities.exchange(device:device, data:data, send:send, write:write,
+        return try mailboxCapabilities.exchange(device:device, data:data,
+            send: { try self.write(MacTab5Protocol.line($0),valid:valid) },
+            write: { try self.write($0,valid:valid) },
             read: { try self.readExactly($0, deadline:deadline) })
     }
     private func readExactly(_ count: Int, deadline: TimeInterval) throws -> Data {

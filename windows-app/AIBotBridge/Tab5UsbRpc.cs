@@ -22,6 +22,7 @@ internal sealed partial class Tab5Service
             long acquired=Tab5GalleryHostProfile.Now;
             var pair=_store.Current;
             if(_usbRpcVersion!=1||pair is null||_usbPort is not {} port)throw new IOException("USB RPC disconnected");
+            if(data is not null)Tab5BleVoice.CheckDelivery();
             if(_usbRpcBinary) {
                 int chunk=_usbRpcChunk;
                 if(data?.Length>chunk+9)throw new IOException("USB binary request too large");
@@ -66,7 +67,7 @@ internal sealed partial class Tab5Service
             long generation=Interlocked.Read(ref _usbGeneration);
             int chunk=_usbRpcChunk;if(pumpChunk!=chunk||pumpGeneration!=generation){pump=null;pumpChunk=chunk;pumpGeneration=generation;}
             pump??=new Tab5BleVoice(ct=>UsbRpcPacketAsync(null,generation,ct),async(data,ct)=>{await UsbRpcPacketAsync(data,generation,ct);},
-                (nonce,proof,packet,ct)=>RpcAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct),247,Tab5RpcBinary.MailboxMaximum,75,chunk,chunk,maximumRequest:Tab5RpcBinary.MailboxMaximum,
+                (nonce,proof,packet,ct)=>RpcAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,reviewedDelivery:Tab5BleVoice.BindDelivery),247,Tab5RpcBinary.MailboxMaximum,75,chunk,chunk,maximumRequest:Tab5RpcBinary.MailboxMaximum,
                 responseAccepted:_voiceTransportPriority.Acknowledge);
             _usbRpcPump=pump;
             uint before=pump.CompletedCount;

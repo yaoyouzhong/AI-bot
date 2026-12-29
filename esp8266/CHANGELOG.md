@@ -2,6 +2,11 @@
 
 ESP8266 versions are independent of the desktop bridge and TAB5.
 
+## 0.5.13 - 2026-12-27
+
+**New**
+- Orbit, a new animated companion in mirror mode, switches between idle, working, and completion animations as Gemini activity changes.
+
 ## 0.5.12 - 2026-12-15
 
 ### Improvements

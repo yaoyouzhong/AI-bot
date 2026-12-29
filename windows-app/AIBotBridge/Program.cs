@@ -8,6 +8,30 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+#if AIBOT_LOCAL_DEVELOPMENT
+        // Local diagnostics only. Never install, self-elevate or replace the registered app.
+        if(args is ["--development-tray"] or ["--check-development-tray"]){
+            var exe=Environment.ProcessPath;
+            if(BridgeElevation.IsAdministrator||exe is null||BridgeInstallation.IsMachineExecutable(exe)||
+               string.Equals(StartupRegistration.InstalledExecutable(),exe,StringComparison.OrdinalIgnoreCase)){
+                Environment.ExitCode=1;return;
+            }
+            AppProfileGuard.EnsureDesktopProfile();
+            if(args[0]=="--check-development-tray"){Console.WriteLine("Development profile ready");return;}
+            using var local=new Mutex(false,@"Local\AIBotBridge.Instance."+BridgeElevation.Owner);
+            bool acquired;
+            try{acquired=local.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
+            if(!acquired){Environment.ExitCode=2;return;}
+            try{
+                Environment.SetEnvironmentVariable("AIBOT_HTTP_PORT","18765");
+                ApplicationConfiguration.Initialize();
+                using var pointer=new PointerVisibility();
+                using var tray=new TrayApplicationContext(null);
+                Application.Run(tray);
+            }finally{local.ReleaseMutex();}
+            return;
+        }
+#endif
         if(args is ["--review-claude-send",var reviewParent,var reviewNonce]){
             Environment.ExitCode=ClaudeSendReview.Worker(reviewParent,reviewNonce);return;
         }
@@ -39,9 +63,16 @@ internal static class Program
         if(args is ["--self-test-antigravity-overview-ui",var overviewUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();Tab5OverviewHintUiSelfTest.Run(overviewUiOutput);return;}
         if(args is ["--self-test-antigravity-quota-ui",var googleUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityQuotaUiSelfTest.Preview(googleUiOutput);return;}
         if(args is ["--self-test-antigravity-tab5-session"]){AppPaths.BeginPublicSelfTest();AntigravityTab5SessionSelfTest.Run();return;}
+        if(args is ["--self-test-quota-forecast"]){AppPaths.BeginPublicSelfTest();QuotaForecastSelfTest.Run();return;}
+        if(args is ["--self-test-gemini-desktop"]){AppPaths.BeginPublicSelfTest();GeminiDesktopSelfTest.Run();return;}
+        if(args is ["--diagnose-gemini-desktop"]){GeminiDesktopSelfTest.Inspect();return;}
         if(args is ["--self-test-antigravity-acp"]){AppPaths.BeginPublicSelfTest();AntigravityAcpSelfTest.RunAsync().GetAwaiter().GetResult();return;}
         if(args is ["--self-test-antigravity-acp-ui",var acpUiOutput]){AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();AntigravityAcpUiSelfTest.Preview(acpUiOutput);return;}
         if(args is ["--self-test-ui-resources"]){UiResourceSelfTest.Run();return;}
+        if(args is ["--self-test-pet-guide",var guideOutput]){
+            AppPaths.BeginPublicSelfTest();ApplicationConfiguration.Initialize();
+            PetGuideSelfTest.Run(Path.GetFullPath(guideOutput));return;
+        }
         if(args.Length>=1&&args[0] is "--isolated-desktop-ui" or "--isolated-desktop-ui-probe") {
             try {
                 bool probe=args[0]=="--isolated-desktop-ui-probe";

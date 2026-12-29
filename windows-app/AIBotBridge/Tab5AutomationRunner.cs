@@ -79,6 +79,11 @@ internal static class Tab5AutomationRunner
         List<Task> workers=[Task.Run(()=>service.RunUsbAsync(stop.Token)),
             Task.Run(()=>Tab5StatusPublisher.RunAsync(()=>service.Publish(runtime.Capture()),stop.Token,TimeSpan.FromMilliseconds(400)))];
         if(suite is null&&screenCheck is null){
+            // Use the same authenticated, activity-gated read path as the tray for device acceptance.
+            service.AntigravityRegistryAllows=id=>!stop.IsCancellationRequested&&id==device.HardwareId&&
+                new DeviceRegistryStore().Snapshot.Devices.Any(d=>d.Kind==HardwareKind.Tab5&&d.Id==device.Id&&
+                d.Enabled&&d.HardwareId==id&&d.Sources.Contains("activity"))?device.Id:null;
+            workers.Add(Task.Run(()=>service.RunPairedGeminiAsync(stop.Token)));
             var discovery=new LanDiscoveryServer{Tab5Response=service.Discover,LegacyEnabled=()=>false};
             workers.Add(Task.Run(()=>discovery.RunAsync(stop.Token)));
             workers.Add(Task.Run(()=>LanBindingManager.RunAsync(port,serial,runtime.Capture,runtime.Resources,stop.Token,

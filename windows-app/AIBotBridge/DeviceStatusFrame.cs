@@ -20,6 +20,9 @@ internal static class DeviceStatusFrame
     private static void RemoveUnusedViews(JsonObject data)
     {
         data.Remove("runtimeHealth");
+        if(data["gemini"] is JsonObject gemini){
+            foreach(var key in gemini.Select(p=>p.Key).Where(k=>k is not ("state" or "completionActive")).ToArray())gemini.Remove(key);
+        }else data.Remove("gemini");
         if(data["weather"] is JsonObject weather) {
             weather.Remove("hourly");weather.Remove("daily");
             weather.Remove("hourlyStale");weather.Remove("dailyStale");

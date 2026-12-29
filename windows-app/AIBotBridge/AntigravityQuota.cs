@@ -8,7 +8,11 @@ namespace AIBotBridge;
 
 internal sealed record AntigravityQuotaWindow(int DurationSeconds,double? RemainingPercent,double? RemainingCount,DateTimeOffset? ResetAt,bool? Disabled);
 internal sealed record AntigravityQuotaGroup(string Id,string Name,IReadOnlyList<AntigravityQuotaWindow> Windows);
-internal sealed record AntigravityQuotaSnapshot(string Source,string Status,DateTimeOffset? UpdatedAt,bool Stale,IReadOnlyList<AntigravityQuotaGroup> Groups);
+internal sealed record AntigravityQuotaSnapshot(string Source,string Status,DateTimeOffset? UpdatedAt,bool Stale,IReadOnlyList<AntigravityQuotaGroup> Groups)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal string? ForecastIdentity { get; init; }
+}
 
 internal sealed class AntigravityQuota
 {
@@ -35,6 +39,41 @@ internal sealed class AntigravityQuota
     internal void StopCollection(){lock(_lock){if(_snapshot is {} old)_snapshot=old with {Stale=true};_nextPoll=0;_enableGeneration++;_diagnostic=null;}}
     internal AntigravityQuotaSnapshot? Snapshot { get { lock(_lock) return _snapshot; } }
 
+    // A short-lived diagnostic bridge publishes before its first poll too.
+    // Cache only normalized display windows, never CLI output or forecast identity.
+    private const string CacheName="antigravity-usage-cache.json";
+    internal static AntigravityQuotaSnapshot? DisplayCache(AntigravityQuotaSnapshot? sample,DateTimeOffset now)
+    {
+        if(sample is not {Source:"agy_usage",Status:"ok",UpdatedAt:{} time,Groups:{Count:>0 and <=3}}||
+           time>now||time<now.AddDays(-7))return null;
+        var ids=new HashSet<string>();
+        var groups=new List<AntigravityQuotaGroup>();
+        foreach(var group in sample.Groups){
+            string? name=group?.Id switch {"gemini"=>"Gemini Models","claude_gpt"=>"Claude and GPT Models","gemini_argon"=>"Gemini Argon",_=>null};
+            if(name==null||group?.Windows is not {Count:>0 and <=2}||!ids.Add(group.Id))return null;
+            var durations=new HashSet<int>();
+            foreach(var window in group.Windows){
+                if(window==null||window.DurationSeconds is not (18000 or 604800)||!durations.Add(window.DurationSeconds)||
+                    group.Id=="gemini_argon"&&window.DurationSeconds!=604800||
+                    window.RemainingPercent is {} pct&&(!double.IsFinite(pct)||pct<0||pct>100||window.RemainingCount!=null)||
+                    window.RemainingCount is {} count&&(!double.IsFinite(count)||count<0||count>1e15))return null;
+            }
+            groups.Add(new(group.Id,name,group.Windows));
+        }
+        if(!groups.Any(g=>g.Windows.Any(w=>w.Disabled!=true&&(w.RemainingPercent!=null||w.RemainingCount!=null))))return null;
+        return new("agy_usage","ok",time,true,groups);
+    }
+
+    internal void RestoreDisplayCache()
+    {
+        var cached=DisplayCache(SnapshotCache.Load<AntigravityQuotaSnapshot>(CacheName),DateTimeOffset.UtcNow);
+        if(cached!=null)lock(_lock)_snapshot??=cached;
+    }
+    internal static void SaveDisplayCache(AntigravityQuotaSnapshot? sample)
+    {
+        if(sample is {Stale:false}&&DisplayCache(sample,DateTimeOffset.UtcNow) is {} display)
+            SnapshotCache.Save(CacheName,display);
+    }
     internal static AntigravityQuotaSnapshot Missing(string status) => new("agy_usage",status,null,true,[]);
     internal static AntigravityQuotaSnapshot Merge(AntigravityQuotaSnapshot fresh,AntigravityQuotaSnapshot? previous) =>
         fresh.Status == "ok" ? fresh : previous?.UpdatedAt is not null
@@ -84,7 +123,12 @@ internal sealed class AntigravityQuota
                 var windows=rows.Where(row=>row.Key.Item1==id).OrderBy(row=>row.Key.Item2).Select(row=>row.Value).ToArray();
                 if(windows.Length>0)result.Add(new(id,name,windows));
             }
-            return new("agy_usage","ok",now,false,result);
+            var data=Field(Field(root,"command"),"data");
+            var account=Text(data,"account_id");
+            return new("agy_usage","ok",now,false,result) {
+                ForecastIdentity=string.IsNullOrWhiteSpace(account)?null:Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(account)))
+            };
         }
         catch(JsonException){return Missing("unsupported_format");}
     }

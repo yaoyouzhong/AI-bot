@@ -1,0 +1,655 @@
+--- a/firmware/main/gemini_review_remote.c
++++ b/firmware/main/gemini_review_remote.c
+@@ -15,7 +15,8 @@
+     char session[40],message[2001];gemini_review_query query;
+     int64_t issued,started;
+     unsigned host_epoch;
+-    bool done,cancelled;
++    bool done;
++    atomic_bool cancelled;
+ } gemini_review_job;
+ static gemini_review_job *job;
+ static void destroy(gemini_review_job *value) {
+@@ -50,7 +51,12 @@
+             gemini_review_no_query(value->result.kind)?NULL:&value->query);
+         int status=0;char nonce[33];
+         if(request&&value->host_epoch==device_host_epoch()&&!device_host_changing()) {
+-            if(value->link!=LINK_WIFI)reply=rpc_call(value->link,request,&status,nonce);
++            gemini_read_kind kind=value->result.kind;
++            bool titles=kind==GEMINI_READ_PROJECTS||kind==GEMINI_READ_PROJECT_LIST||kind==GEMINI_READ_DIRECTORY||
++                (kind==GEMINI_READ_LEASE&&!value->query.id[0]&&!value->query.reply&&!value->query.message);
++            if(value->link==LINK_USB&&titles)
++                reply=rpc_usb_titles(request,&status,nonce,&value->cancelled);
++            else if(value->link!=LINK_WIFI)reply=rpc_call(value->link,request,&status,nonce);
+             else {
+                 device_config cfg=device_get_config();char url[96];
+                 int length=snprintf(url,sizeof(url),"http://%s:%d/tab5/v1/rpc",cfg.host,cfg.port);
+@@ -86,6 +92,7 @@
+        !gemini_review_remote_route(link,session,epoch,now))return false;
+     gemini_review_job *value=heap_caps_calloc(1,sizeof(*value),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+     if(!value)return false;
++    atomic_init(&value->cancelled,false);
+     value->link=link;value->result.tag=tag;value->result.kind=kind;value->started=now;value->issued=issued;value->host_epoch=epoch;
+     strcpy(value->session,session);
+     if(query)value->query=*query;
+--- a/firmware/main/rpc_link.c
++++ b/firmware/main/rpc_link.c
+@@ -171,7 +171,7 @@
+     return link_state_image(&links,now,session,wifi_connected,ready[0]&&tab5_usb_connected(),ready[1]&&ble_connected&&ble_host_authorized());
+ }
+ bool rpc_read_link_ready(void){return rpc_read_link_select()!=LINK_NONE;}
+-static uint8_t *exchange(link_kind link,const char *nonce,const char *proof,const uint8_t *data,size_t size,size_t *reply_size,uint32_t generation,unsigned timeout_ms,unsigned admission_ms,unsigned host_generation,int *status) {
++static uint8_t *exchange(link_kind link,const char *nonce,const char *proof,const uint8_t *data,size_t size,size_t *reply_size,uint32_t generation,unsigned timeout_ms,unsigned admission_ms,unsigned host_generation,int *status,const atomic_bool *cancelled) {
+     *reply_size=0;rpc_mailbox *m=box(link);
+     if(!rpc_lock||!m||!m->out||!m->in||size+96>RPC_REQUEST_MAX)return NULL;
+     int64_t began=esp_timer_get_time()/1000,deadline=began+timeout_ms;
+@@ -184,7 +184,7 @@
+         bool current=m->generation==generation&&host_generation==device_host_epoch()&&!device_host_changing()&&
+             (link!=LINK_USB||tab5_usb_connected())&&
+             (link!=LINK_BLE||(ble_connected&&ble_host_authorized()));
+-        if(!current||now>=deadline){xSemaphoreGive(rpc_lock);return NULL;}
++        if(!current||now>=deadline||(cancelled&&atomic_load(cancelled))){xSemaphoreGive(rpc_lock);return NULL;}
+         if(!m->active)break;
+         xSemaphoreGive(rpc_lock);
+         if(now-began>=admission_ms){*status=RPC_STATUS_UNPUBLISHED_BUSY;return NULL;}
+@@ -211,11 +211,15 @@
+             xSemaphoreGive(rpc_lock);break;
+         }
+         xSemaphoreGive(rpc_lock);
+-        // Complete/reset wake the owning request immediately. Keep the original
+-        // bounded deadline and a low-memory fallback, never poll faster in a loop.
++        // USB can remain configured on battery without a DTR edge. Only the
++        // owner of a cancelled read detaches it, using the serial check below.
++        if(cancelled&&atomic_load(cancelled))break;
+         int64_t remaining=deadline-esp_timer_get_time()/1000;
+         if(remaining<=0)break;
+-        if(done){if(xSemaphoreTake(done,pdMS_TO_TICKS(remaining))!=pdTRUE)break;}
++        if(done){
++            int64_t wait=cancelled&&remaining>50?50:remaining;
++            if(xSemaphoreTake(done,pdMS_TO_TICKS(wait))!=pdTRUE&&wait==remaining)break;
++        }
+         else vTaskDelay(pdMS_TO_TICKS(10));
+     }
+     xSemaphoreTake(rpc_lock,portMAX_DELAY);
+@@ -376,7 +380,7 @@
+ #pragma GCC push_options
+ #pragma GCC optimize ("Os")
+ static cJSON *rpc_call_impl(link_kind link,cJSON *request,int *status,char nonce[33],esp_http_client_handle_t http,
+-    const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received,rpc_gallery_progress progress,void *progress_context) {
++    const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received,rpc_gallery_progress progress,void *progress_context,const atomic_bool *cancelled) {
+     if(received)*received=0;
+     const char *kind=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"kind"));
+     bool ota_request=kind&&(!strcmp(kind,"ota")||!strcmp(kind,"ota_probe"));
+@@ -498,7 +502,7 @@
+     unsigned timeout_ms=link==LINK_BLE&&kind&&!strcmp(kind,"image-chunk")?15000:rpc_exchange_timeout(kind,ota_probe);
+     if(photo_upload){photo_tx_phase(PHOTO_TX_EXCHANGE);photo_display_probe_mark(PHOTO_DISPLAY_PROBE_NETWORK);}
+     size_t reviewed_max=GEMINI_REVIEW_JSON_MAX+28;
+-    size_t reply_size=0;uint8_t *reply=http?http_exchange(http,&cfg,nonce,proof,packet,n+28,&reply_size,status,reviewed?reviewed_max:RPC_RESPONSE_MAX):exchange(link,nonce,proof,packet,n+28,&reply_size,generation,timeout_ms,admission_ms,host_generation,status);
++    size_t reply_size=0;uint8_t *reply=http?http_exchange(http,&cfg,nonce,proof,packet,n+28,&reply_size,status,reviewed?reviewed_max:RPC_RESPONSE_MAX):exchange(link,nonce,proof,packet,n+28,&reply_size,generation,timeout_ms,admission_ms,host_generation,status,cancelled);
+     int64_t decode_start=esp_timer_get_time();
+     if(profile){profile->exchange_us+=decode_start-exchange_start;profile->wire_rx+=reply_size;profile_memory(profile);}
+     free(packet);
+@@ -547,13 +551,16 @@
+     cJSON_Delete(root);return result;
+ }
+ #pragma GCC pop_options
+-cJSON *rpc_call(link_kind link,cJSON *request,int *status,char nonce[33]) {return rpc_call_impl(link,request,status,nonce,NULL,NULL,0,NULL,0,NULL,NULL,NULL);}
+-cJSON *rpc_http_call(void *client,cJSON *request,int *status,char nonce[33]) {return rpc_call_impl(LINK_WIFI,request,status,nonce,client,NULL,0,NULL,0,NULL,NULL,NULL);}
++cJSON *rpc_usb_titles(cJSON *request,int *status,char nonce[33],const atomic_bool *cancelled) {
++    return rpc_call_impl(LINK_USB,request,status,nonce,NULL,NULL,0,NULL,0,NULL,NULL,NULL,cancelled);
++}
++cJSON *rpc_call(link_kind link,cJSON *request,int *status,char nonce[33]) {return rpc_call_impl(link,request,status,nonce,NULL,NULL,0,NULL,0,NULL,NULL,NULL,NULL);}
++cJSON *rpc_http_call(void *client,cJSON *request,int *status,char nonce[33]) {return rpc_call_impl(LINK_WIFI,request,status,nonce,client,NULL,0,NULL,0,NULL,NULL,NULL,NULL);}
+ #include "rpc_bulk_radio.inc"
+ cJSON *rpc_data_call(link_kind link,void *http,cJSON *request,int *status,char nonce[33],
+     const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received) {
+     bool radio_owner=rpc_bulk_radio_begin(link,request,upload_size,capacity);
+-    cJSON *result=rpc_call_impl(link,request,status,nonce,http,upload,upload_size,download,capacity,received,NULL,NULL);
++    cJSON *result=rpc_call_impl(link,request,status,nonce,http,upload,upload_size,download,capacity,received,NULL,NULL,NULL);
+     rpc_bulk_radio_end(radio_owner,result&&*status==200);
+     return result;
+ }
+@@ -562,7 +569,7 @@
+     if(!http||!rpc_gallery_stream_ready()||!cJSON_IsString(kind)||strcmp(kind->valuestring,"gallery")||
+        !cJSON_IsString(op)||(strcmp(op->valuestring,"read")&&strcmp(op->valuestring,"guideBatchRead"))){*status=0;*received=0;return NULL;}
+     if(!cJSON_AddBoolToObject(request,"streamReply",true)){*status=0;*received=0;return NULL;}
+-    cJSON *result=rpc_call_impl(LINK_WIFI,request,status,nonce,http,NULL,0,download,capacity,received,progress,context);
++    cJSON *result=rpc_call_impl(LINK_WIFI,request,status,nonce,http,NULL,0,download,capacity,received,progress,context,NULL);
+     cJSON_DeleteItemFromObjectCaseSensitive(request,"streamReply");return result;
+ }
+ static unsigned ota_payload_bytes[3];
+--- a/firmware/main/rpc_link.h
++++ b/firmware/main/rpc_link.h
+@@ -4,6 +4,7 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <stdbool.h>
++#include <stdatomic.h>
+ #include "gallery_profile.h"
+ // Bounded, authenticated application RPC over CDC or GATT. A request stays on
+ // its selected transport; uncertain sends are never retried on another link.
+@@ -39,6 +40,9 @@
+ bool rpc_read_link_ready(void);
+ // The paired bridge advertises this capability inside encrypted state.
+ size_t rpc_data_limit(link_kind link);
++// Only for an unselected USB title read. The calling worker owns the flag
++// until this synchronous call returns. Cancellation never resets the link.
++cJSON *rpc_usb_titles(cJSON *request,int *status,char nonce[33],const atomic_bool *cancelled);
+ cJSON *rpc_call(link_kind link,cJSON *request,int *status,char nonce[33]);
+ cJSON *rpc_http_call(void *client,cJSON *request,int *status,char nonce[33]);
+ cJSON *rpc_data_call(link_kind link,void *http,cJSON *request,int *status,char nonce[33],
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -383,6 +383,8 @@
+         bool catalog_only,prepare_once,open_requested,request_writes,lease_delayed,catalog_retried,catalog_paused;
+         int8_t deferred_navigation;
+         int64_t directory_revision,prepare_after,open_deadline;
++        int64_t titles_visible_until;
++        bool require_wifi;
+         unsigned resume_row,read_retries;
+         char *turn_text;
+         unsigned turn_used,turn_last;
+@@ -1493,10 +1495,13 @@
+     return !n||(n==2&&!strncmp(s,"--",2))||
+         (n>=3&&s[0]=='<'&&s[n-1]=='>'&&strcspn(s+1,"<>")==n-2);
+ }
++static void chat_project_style(void){
++    if(codex_project_caption)tint(codex_project_caption,lv_obj_has_state(codex_project_picker,LV_STATE_DISABLED)?0x829196:INK);
++}
+ static void codex_control_style(void) {
+     if(gemini_editing())return;
+     if(!codex_send_button)return;
+-    if(codex_project_caption)tint(codex_project_caption,lv_obj_has_state(codex_project_picker,LV_STATE_DISABLED)?0x829196:INK);
++    chat_project_style();
+     if(codex_clear_button) {
+         if(codex_can_clear())lv_obj_remove_state(codex_clear_button,LV_STATE_DISABLED);
+         else lv_obj_add_state(codex_clear_button,LV_STATE_DISABLED);
+@@ -3117,7 +3122,14 @@
+ static void codex_list_scrolled(lv_event_t *e) {
+     (void)e;if(codex_list_rebinding||current_page!=8)return;
+ #if TAB5_GEMINI_SESSION_ENABLED
+-    if(gemini_session_active()){if(gemini_menu_loaded())gemini_menu_highlight();return;}
++    if(gemini_session_active()){
++        if(gemini_view.titles_visible_until){
++            codex_list_rebinding=true;
++            lv_obj_scroll_to_y(codex_list,chat_views[CHAT_APP_SLOT].scroll,LV_ANIM_OFF);
++            codex_list_rebinding=false;
++        }else if(gemini_menu_loaded())gemini_menu_highlight();
++        return;
++    }
+ #endif
+     render_codex();
+ }
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -151,17 +151,46 @@
+     if(gemini_view.reader)visible(gemini_view.reader,false);
+     gemini_view.reader_open=gemini_view.history_failed=false;
+ }
++static void gemini_clear_viewport(void){
++    lv_dropdown_set_options(codex_project_picker,"");
++    ui_text(codex_project_caption,"");
++    for(unsigned i=0;i<8;i++){
++        session_source_text(codex_task_titles[i],"");
++        visible(codex_task_rows[i],false);
++    }
++}
++// Only the already rendered, unselected viewport survives a verified change
++// of transport. No aliases, query, capability or backing directory survives.
++static void gemini_release_viewport(bool replace) {
++    if(!gemini_view.titles_visible_until)return;
++    gemini_view.titles_visible_until=0;
++    lv_obj_add_flag(codex_project_picker,LV_OBJ_FLAG_CLICKABLE);
++    if(!replace){
++        gemini_clear_viewport();
++        tab5_draw_cache_drop();
++        return;
++    }
++    // Project ordinals can change. A display name may restore a viewport,
++    // never a selection. Fall back to the first group if it is ambiguous.
++    char project[GEMINI_REVIEW_PROJECT_TITLE];
++    lv_dropdown_get_selected_str(codex_project_picker,project,sizeof(project));
++    unsigned matches=0,group=0;
++    for(unsigned i=0;i<gemini_view.loaded;i++){
++        const gemini_heading *h=&gemini_view.headings[i];
++        if(i&&h->group==(h-1)->group)continue;
++        if(!strcmp(h->project,project)){matches++;group=h->group;}
++    }
++    if(matches==1){
++        gemini_view.group=group;
++        chat_views[CHAT_APP_SLOT].restore=true;
++    }
++}
+ static void gemini_menu_reset(void) {
+     if(!gemini_view.grouped&&!gemini_view.headings)return;
+     lv_label_set_text_static(gemini_view.workspace_title,"");
+     if(gemini_view.active){
+         lv_dropdown_close(codex_project_picker);
+-        lv_dropdown_set_options(codex_project_picker,"");
+-        ui_text(codex_project_caption,"");
+-        for(unsigned i=0;i<8;i++){
+-            session_source_text(codex_task_titles[i],"");
+-            visible(codex_task_rows[i],false);
+-        }
++        if(!gemini_view.titles_visible_until)gemini_clear_viewport();
+     }
+     for(unsigned i=0;i<gemini_view.total;i++) {
+         if(gemini_view.drafts[i]) {
+@@ -178,6 +207,8 @@
+     gemini_view.grouped=gemini_view.browsing=false;gemini_view.open_requested=false;
+ }
+ static void gemini_review_clear(int notice) {
++    gemini_view.require_wifi=false;
++    if(notice!=GEMINI_REVIEW_RECONNECT)gemini_release_viewport(false);
+     bool keep_layout=gemini_view.active&&gemini_view.grouped&&notice!=GEMINI_REVIEW_IDLE;
+     // Do not let background prefetch silently restart a stopped request
+     // after leaving the page. Explicit entry starts a new acquisition.
+@@ -526,7 +557,7 @@
+     return (chat_row_data){NULL,gemini_view.headings[row].title,NULL};
+ }
+ static void gemini_menu_highlight(void){
+-    if(!gemini_view.active||!gemini_menu_loaded()||codex_list_rebinding)return;
++    if(!gemini_view.active||!gemini_menu_loaded()||codex_list_rebinding||gemini_view.titles_visible_until)return;
+     unsigned start=0,count=0;
+     while(start<gemini_view.loaded&&gemini_view.headings[start].group!=gemini_view.group)start++;
+     while(start+count<gemini_view.loaded&&gemini_view.headings[start+count].group==gemini_view.group)count++;
+@@ -538,7 +569,7 @@
+     lv_label_set_text(gemini_view.workspace_title,gemini_view.chosen?gemini_view.headings[gemini_view.chosen-1].title:UI_L(52));
+ }
+ static void gemini_menu_pick(unsigned index,int64_t now){
+-    if(!gemini_menu_loaded()||gemini_menu_busy()||index>=gemini_view.loaded||
++    if(gemini_view.titles_visible_until||!gemini_menu_loaded()||gemini_menu_busy()||index>=gemini_view.loaded||
+        gemini_view.headings[index].group!=gemini_view.group||!gemini_review_ui_route(now)||
+        (!gemini_view.selecting.id[0]&&now>=gemini_view.read_lease))return;
+     if(gemini_view.chosen==index+1&&gemini_bound_selection()&&!gemini_view.history_failed)return;
+@@ -566,7 +597,7 @@
+ }
+ static void gemini_menu_change(lv_event_t *e){
+     (void)e;
+-    if(!gemini_menu_loaded())return;
++    if(!gemini_menu_loaded()||gemini_view.titles_visible_until)return;
+     unsigned group=lv_dropdown_get_selected(gemini_view.picker);
+     if(group==gemini_view.group)return;
+     if(group>gemini_view.headings[gemini_view.loaded-1].group||gemini_menu_busy()||!gemini_menu_save()){
+@@ -612,13 +643,14 @@
+     gemini_menu_title();gemini_menu_highlight();
+ }
+ static void gemini_menu_render(void){
+-    bool ready=gemini_menu_loaded(),busy=gemini_menu_busy();
++    bool ready=gemini_menu_loaded()||gemini_view.titles_visible_until,busy=gemini_menu_busy();
+     visible(gemini_view.left_hint,false);visible(gemini_view.refresh,false);
+     visible(gemini_view.left,!ready);
+     if(!ready){lv_obj_set_y(gemini_view.left,136);lv_obj_set_height(gemini_view.left,328);lv_obj_set_y(gemini_view.list_scroll,0);}
+     visible(gemini_view.list_scroll,!ready);visible(gemini_view.directory_list,ready);
+     visible(gemini_view.picker,true);visible(gemini_view.group_label,true);
+     gemini_review_disabled(gemini_view.picker,!ready||busy);
++    chat_project_style();
+     visible(gemini_view.authorize,false);
+     bool failed=!ready&&!gemini_view.pending&&!gemini_view.authorization_until&&
+         !gemini_view.open_until&&gemini_view.notice!=GEMINI_REVIEW_IDLE;
+@@ -627,8 +659,8 @@
+         ui_text(lv_obj_get_child(gemini_view.retry,0),gemini_view_text("重试","Retry"));
+         gemini_review_disabled(gemini_view.retry,!gemini_review_request_route(esp_timer_get_time()/1000));
+     }
++    if(!ready||gemini_view.titles_visible_until)ui_text(gemini_view.workspace_title,UI_L(52));
+     if(!ready){
+-        ui_text(gemini_view.workspace_title,UI_L(52));
+         ui_text(gemini_view.caption,UI_L(51));
+         visible(gemini_view.left_empty,true);
+         ui_text(gemini_view.left_empty,gemini_view.notice==GEMINI_REVIEW_RECONNECT?
+@@ -730,10 +762,23 @@
+     // interruption of an unfinished acquisition spends its single retry.
+     bool incomplete=!gemini_view.list_valid||gemini_view.loaded<gemini_view.total||
+         gemini_view.pending==GEMINI_READ_DIRECTORY;
++    bool expired_lease=gemini_view.pending==GEMINI_READ_LEASE&&now>=gemini_view.read_lease&&
++        gemini_view.read_link==last_link&&last_received<=gemini_view.read_started;
++    bool complete=retry&&!incomplete&&gemini_view.loaded&&now<gemini_view.read_lease&&
++        now>=gemini_view.read_lease-GEMINI_REVIEW_LEASE_MS;
++    bool usb=gemini_view.read_link==LINK_USB;
++    bool switched=(usb&&last_link==LINK_WIFI)||(gemini_view.read_link==LINK_WIFI&&last_link==LINK_USB);
++    if(complete&&switched&&gemini_review_ui_route(now)&&num(shown,"geminiProjectVersion")==1&&
++       num(shown,"geminiCatalogRevision")>0&&!strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session"))){
++        chat_remember(CHAT_APP_SLOT);
++        gemini_view.titles_visible_until=gemini_view.read_lease;
++        lv_obj_remove_flag(codex_project_picker,LV_OBJ_FLAG_CLICKABLE);
++    }else gemini_release_viewport(false);
+     gemini_review_clear(retry?GEMINI_REVIEW_RECONNECT:GEMINI_REVIEW_DENIED);
++    gemini_view.require_wifi=retry&&usb&&expired_lease;
+     if(retry){
+         gemini_view.catalog_retried=incomplete;
+-        gemini_view.prepare_after=now+1000;
++        gemini_view.prepare_after=now+(gemini_view.titles_visible_until?0:1000);
+     }
+ }
+ static void gemini_review_tick(int64_t now) {
+@@ -768,6 +813,13 @@
+     int64_t window=gemini_titles_only()?GEMINI_REVIEW_LEASE_MS:GEMINI_REVIEW_AUTH_WAIT_MS;
+     if(waiting&&(now>=gemini_view.authorization_until||now<gemini_view.authorization_until-window)) {
+         gemini_review_clear(GEMINI_REVIEW_AUTH_EXPIRED);return;
++    }
++    // A lost USB renewal can expire just before the heartbeat does. Discard
++    // the grant now, and only allow recovery on the paired Wi-Fi fallback.
++    if(!received&&gemini_view.pending==GEMINI_READ_LEASE&&gemini_view.read_link==LINK_USB&&
++       gemini_view.list_valid&&now>=gemini_view.read_lease&&last_received<=gemini_view.read_started&&
++       gemini_titles_only()){
++        gemini_titles_interrupted(now);return;
+     }
+     // If the whole grace period was lost to temporary transport failures,
+     // discard the expired grant first. Request headings once, never an old
+@@ -901,8 +953,9 @@
+             if(!batch)gemini_review_open_selected(now);
+             else {
+                 if(gemini_view.loaded==gemini_view.total)gemini_view.catalog_retried=false;
+-                // Draw the verified prefix immediately. Never bind unfilled rows.
+-                gemini_menu_bind();
++                // A warm viewport swaps once. Cold loads still draw verified prefixes.
++                if(gemini_view.loaded==gemini_view.total)gemini_release_viewport(true);
++                if(!gemini_view.titles_visible_until)gemini_menu_bind();
+                 if(gemini_view.loaded<gemini_view.total){
+                     if(!gemini_menu_query(GEMINI_READ_DIRECTORY,gemini_view.loaded,now))gemini_review_clear(GEMINI_REVIEW_DENIED);
+                 }else if(gemini_view.queued){
+@@ -935,7 +988,7 @@
+             }
+             gemini_view.authorization_until=0;
+             gemini_view.list=result->list;gemini_view.list_valid=true;
+-            if(!result->list.count)gemini_view.catalog_retried=false;
++            if(!result->list.count){gemini_view.catalog_retried=false;gemini_release_viewport(false);}
+             gemini_view.selected_row=directory||(gemini_view.grouped&&(!gemini_view.chosen||gemini_view.queued))?-1:row;
+             for(unsigned i=0;i<gemini_view.list.count;i++)
+                 lv_label_set_text_static(gemini_view.row_titles[i],gemini_view.list.entries[i].title);
+@@ -1199,14 +1252,32 @@
+             gemini_view.catalog_paused=true;
+         gemini_review_clear(GEMINI_REVIEW_IDLE);return;
+     }
++    if(gemini_view.titles_visible_until){
++        bool bound=gemini_view.read_host==device_host_epoch()&&device_get_config().paired&&!saver&&current_page==8&&
++            !strcmp(chat_views[CHAT_APP_SLOT].session,text(item(shown,"pcInput"),"session"))&&
++            num(shown,"geminiProjectVersion")==1&&num(shown,"geminiCatalogRevision")>0&&gemini_review_ui_route(now);
++        if(!bound||now>=gemini_view.titles_visible_until||now<gemini_view.titles_visible_until-GEMINI_REVIEW_LEASE_MS){
++            gemini_release_viewport(false);
++            if(!bound&&gemini_review_request_route(now)&&
++               (num(shown,"geminiCatalogRevision")<=0||num(shown,"geminiProjectVersion")!=1))
++                gemini_review_clear(GEMINI_REVIEW_DENIED);
++            if(bound&&gemini_menu_loaded())gemini_menu_bind();
++        }
++    }
+     if(gemini_view.active&&gemini_view.notice==GEMINI_REVIEW_RECONNECT){
++        // The first Wi-Fi heartbeat may arrive before a new index. A zero
++        // never grants access. Wait only on this unrequested fallback route.
++        bool warming=gemini_view.read_link==LINK_USB&&!gemini_view.catalog_retried&&last_link==LINK_WIFI&&
++            gemini_view_state(now)==GEMINI_SESSION_CONNECTED;
+         if(gemini_view.read_host!=device_host_epoch()||!device_get_config().paired||saver||current_page!=8||
+            now>gemini_view.prepare_after+30000||(gemini_review_request_route(now)&&
+-           (num(shown,"geminiProjectVersion")!=1||num(shown,"geminiCatalogRevision")<=0)))
+-            gemini_view.notice=GEMINI_REVIEW_DENIED;
+-        else if(now>=gemini_view.prepare_after&&num(shown,"geminiProjectVersion")==1&&
++           (num(shown,"geminiProjectVersion")!=1||(!warming&&num(shown,"geminiCatalogRevision")<=0))))
++            gemini_review_clear(GEMINI_REVIEW_DENIED);
++        else if(now>=gemini_view.prepare_after&&(!gemini_view.require_wifi||last_link==LINK_WIFI)&&
++                num(shown,"geminiProjectVersion")==1&&
+                 num(shown,"geminiCatalogRevision")>0&&gemini_review_request_route(now)&&
+                 gemini_review_session_token(text(item(shown,"pcInput"),"session"))&&!gemini_review_remote_draining()){
++            gemini_view.require_wifi=false;
+             gemini_view.notice=GEMINI_REVIEW_IDLE;
+             gemini_start_catalog(now);
+         }
+@@ -1249,6 +1320,7 @@
+ static void gemini_switch_away(void){
+     if(!gemini_view.active)return;
+     int64_t now=esp_timer_get_time()/1000;
++    if(gemini_view.titles_visible_until){gemini_session_leave();return;}
+     // Switching tabs during a cold first read must not cancel and restart it.
+     bool preparing=gemini_view.grouped&&!gemini_view.chosen&&!gemini_view.selecting.id[0]&&
+        !gemini_view.list_valid&&(gemini_view.open_until||gemini_view.authorization_until||
+--- a/tests/ui-preview/gemini_review_v2_core_test.c
++++ b/tests/ui-preview/gemini_review_v2_core_test.c
+@@ -120,7 +120,13 @@
+     cJSON_AddStringToObject(project,"path","not accepted");assert(!gemini_review_project_list_parse(body,&list));
+     cJSON_DeleteItemFromObject(project,"path");
+     result.kind=GEMINI_READ_PROJECT_LIST;gemini_review_parse_result(&result,200,body,NULL);assert(result.ok&&result.list.count==2);cJSON_Delete(body);
+-    body=cJSON_CreateObject();gemini_review_parse_result(&result,403,body,NULL);assert(!result.ok&&result.failure==GEMINI_REVIEW_FAILURE_UNAUTHORIZED);
++    body=cJSON_CreateObject();gemini_review_parse_result(&result,403,body,NULL);
++    assert(!result.ok&&!result.retryable&&!result.snapshot_unavailable&&result.failure==GEMINI_REVIEW_FAILURE_UNAVAILABLE);
++    cJSON_AddStringToObject(body,"error","review_unavailable");gemini_review_parse_result(&result,403,body,NULL);
++    assert(!result.ok&&!result.retryable&&result.snapshot_unavailable&&result.failure==GEMINI_REVIEW_FAILURE_UNAVAILABLE);
++    cJSON_ReplaceItemInObject(body,"error",cJSON_CreateString("revoked"));gemini_review_parse_result(&result,403,body,NULL);
++    assert(!result.ok&&!result.retryable&&!result.snapshot_unavailable&&result.failure==GEMINI_REVIEW_FAILURE_UNAUTHORIZED);
++    cJSON_DeleteItemFromObject(body,"error");
+     gemini_review_parse_result(&result,400,body,NULL);assert(!result.ok&&result.failure==GEMINI_REVIEW_FAILURE_INCOMPATIBLE);cJSON_Delete(body);
+     gemini_review_parse_result(&result,403,NULL,NULL);assert(!result.ok&&result.failure==GEMINI_REVIEW_FAILURE_UNAVAILABLE);
+     body=cJSON_Parse(list_json);assert(gemini_review_list_parse(body,&list));cJSON_Delete(body);
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -136,12 +136,137 @@
+     review_age(1100);assert(preview_gemini_review_reads==reads);
+     last_link=link;review_age(0);review_age(5);
+ }
++static void review_handoff_batch(bool fresh,unsigned offset){
++    cJSON *body=cJSON_CreateObject();cJSON_AddNumberToObject(body,"v",2);
++    cJSON_AddStringToObject(body,"share",REVIEW_GRANT);
++    cJSON_AddNumberToObject(body,"total",10);cJSON_AddNumberToObject(body,"offset",offset);
++    cJSON *rows=cJSON_AddArrayToObject(body,"entries");
++    for(unsigned i=offset;i<offset+5;i++){
++        cJSON *row=cJSON_CreateObject();cJSON_AddItemToArray(rows,row);
++        unsigned group=fresh?i==9:i!=0;
++        cJSON_AddNumberToObject(row,"group",group);
++        cJSON_AddStringToObject(row,"project",group==!fresh?"Studio":"Demo");
++        char title[96];
++        snprintf(title,sizeof(title),"%s %u · %s",review_en?"Session":"会话",
++            fresh?i+1:i,fresh?(review_en?"Updated":"已更新"):(review_en?"Planning":"项目规划"));
++        cJSON_AddStringToObject(row,"title",title);
++    }
++    review_complete(body);
++}
++static void review_handoff(lv_indev_t *touch,const char *single){
++    unsigned writes=preview_submit_count,selects=preview_gemini_review_selects,history=preview_gemini_review_history_reads;
++    last_link=LINK_USB;wifi_connected=true;
++    gemini_review_clear(GEMINI_REVIEW_IDLE);gemini_start_catalog(esp_timer_get_time()/1000);
++    review_titles_ack();review_titles_begin(single);
++    review_handoff_batch(false,0);review_handoff_batch(false,5);
++    gemini_menu_group(1);review_age(1);review_age(250);
++    lv_obj_scroll_to_y(codex_list,176,LV_ANIM_OFF);review_age(1);
++    assert(lv_obj_get_scroll_y(codex_list)==176);
++    review_age(2020);assert(gemini_view.pending==GEMINI_READ_LEASE);
++    lv_tick_inc(250);lv_anim_refr_now();review_capture("handoff-before");
++    unsigned reads=preview_gemini_review_reads;
++    last_link=LINK_WIFI;preview_gemini_draining=true;review_age(5);
++    assert(!gemini_view.pending&&!gemini_view.headings&&!gemini_view.list_valid&&!gemini_view.list.share[0]);
++    assert(lv_obj_is_visible(codex_list)&&lv_obj_is_visible(codex_task_rows[2])&&!lv_obj_is_visible(gemini_view.left_empty));
++    lv_obj_scroll_to_y(codex_list,0,LV_ANIM_OFF);
++    assert(lv_obj_get_scroll_y(codex_list)==176);
++    review_capture("handoff-drain");
++    preview_gemini_draining=false;review_age(55);assert(preview_gemini_review_reads==reads+1);
++    review_titles_ack();review_capture("handoff-ack");review_titles_begin(single);
++    review_handoff_batch(true,0);review_age(30);
++    assert(gemini_view.pending==GEMINI_READ_DIRECTORY&&lv_obj_get_scroll_y(codex_list)==176);
++    review_capture("handoff-partial");
++    google_overview_click(touch,codex_task_rows[2]);
++    assert(!gemini_view.chosen&&!gemini_view.queued&&gemini_view.pending==GEMINI_READ_DIRECTORY);
++    review_handoff_batch(true,5);review_age(1);
++    assert(gemini_view.group==0&&gemini_view.loaded==10&&gemini_view.list_valid&&
++           lv_obj_get_scroll_y(codex_list)==176&&!strcmp(lv_label_get_text(codex_project_caption),"Studio"));
++    assert(!gemini_view.chosen&&!gemini_view.pending&&lv_obj_has_flag(codex_project_picker,LV_OBJ_FLAG_CLICKABLE));
++    review_capture("handoff-after");
++    last_link=LINK_USB;review_age(5);review_age(20);
++    assert(gemini_view.pending==GEMINI_READ_PROJECTS&&lv_obj_is_visible(codex_list));
++    review_titles_ack();review_titles_begin(single);review_titles_first(false);
++    assert(lv_obj_get_scroll_y(codex_list)==0&&!strcmp(lv_label_get_text(codex_project_caption),"New"));
++    puts("GEMINI_HANDOFF_OK USB-WiFi-USB, scroll, reorder, partial, no stale tap, removed group");
++    // No old headings survive expiration, host/session changes, explicit
++    // denial or leaving the tab, even between 202 and the first title.
++    for(int test=0;test<12;test++){
++        last_link=LINK_USB;preview_config.paired=true;
++        cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
++        gemini_review_clear(GEMINI_REVIEW_IDLE);gemini_start_catalog(esp_timer_get_time()/1000);
++        review_titles_ack();review_titles_begin(single);review_titles_first(false);
++        reads=preview_gemini_review_reads;last_link=LINK_WIFI;
++        if(test==0||test==1)cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(0));
++        review_age(1);
++        if(test==11){
++            assert(lv_obj_is_visible(codex_list)&&!gemini_view.pending);
++            cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(0));review_age(30);
++            cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(4));review_age(1300);
++            assert(!gemini_view.pending&&preview_gemini_review_reads==reads&&lv_obj_is_visible(gemini_view.retry));
++            continue;
++        }
++        review_age(30);
++        if(test<=1){
++            review_age(1600);
++            assert(!lv_obj_is_visible(codex_list)&&!gemini_view.pending&&preview_gemini_review_reads==reads);
++            if(!test){
++                cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(4));review_age(5);
++                assert(gemini_view.pending==GEMINI_READ_PROJECTS&&preview_gemini_review_reads==reads+1);
++                review_titles_ack();review_titles_begin(single);review_titles_first(false);
++            }else{
++                review_age(31000);
++                assert(lv_obj_is_visible(gemini_view.retry)&&!lv_obj_has_state(gemini_view.retry,LV_STATE_DISABLED));
++                cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(4));review_age(5);
++                assert(preview_gemini_review_reads==reads);
++            }
++            continue;
++        }
++        assert(gemini_view.pending==GEMINI_READ_PROJECTS&&lv_obj_is_visible(codex_list));
++        review_titles_ack();
++        switch(test){
++        case 2:review_age(5990);break;
++        case 3:++preview_computer_host_epoch;break;
++        case 4:preview_config.paired=false;break;
++        case 5:review_age(1300);preview_gemini_review_complete(403,"{\"error\":\"revoked\"}");break;
++        case 6:cJSON_ReplaceItemInObject(item(shown,"pcInput"),"session",cJSON_CreateString("another"));break;
++        case 7:gemini_switch_away();break;
++        case 8:cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(0));break;
++        case 9:review_age(1300);preview_gemini_review_complete(403,"{}");break;
++        case 10:review_age(1300);preview_gemini_review_complete(200,"{\"v\":2,\"share\":\"" REVIEW_GRANT "\",\"project\":{\"id\":\"" REVIEW_PROJECT "\",\"title\":\"Demo\"},\"sessions\":[]}");break;
++        }
++        review_age(1);
++        assert(!lv_obj_is_visible(codex_task_rows[0])&&!lv_label_get_text(codex_task_titles[0])[0]);
++        assert(!gemini_view.chosen&&!gemini_view.queued);
++        if(test==9)assert(lv_obj_is_visible(gemini_view.retry)&&!gemini_view.pending);
++        if(test==10)assert(gemini_view.list_valid&&!gemini_view.list.count&&!lv_obj_is_visible(gemini_view.retry));
++        if(test==7){assert(!gemini_view.active&&!gemini_view.catalog_only);google_overview_click(touch,gemini_view.tab);}
++    }
++    // USB can stop sending while still reporting configured. Expiration
++    // without a fresh heartbeat may wait for Wi-Fi, never replay on USB.
++    gemini_review_clear(GEMINI_REVIEW_IDLE);last_link=LINK_USB;gemini_start_catalog(esp_timer_get_time()/1000);
++    review_titles_ack();review_titles_begin(single);review_titles_first(false);
++    review_age(2020);assert(gemini_view.pending==GEMINI_READ_LEASE);
++    unsigned n=preview_gemini_review_reads;
++    preview_now_us+=4000000;gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(!gemini_view.list_valid&&!gemini_view.headings&&gemini_view.notice==GEMINI_REVIEW_RECONNECT);
++    review_age(1100);assert(!gemini_view.pending&&preview_gemini_review_reads==n);
++    last_link=LINK_WIFI;review_age(10);
++    assert(gemini_view.pending==GEMINI_READ_PROJECTS&&preview_gemini_review_reads==n+1);
++    review_titles_ack();review_titles_begin(single);review_titles_first(false);
++    assert(selects==preview_gemini_review_selects&&history==preview_gemini_review_history_reads&&writes==preview_submit_count);
++    puts("GEMINI_HANDOFF_GUARDS_OK lease, host, pairing, revoke, session, leave, revision, zero-then-positive, timeout");
++}
+ static void review_titles_reconnect(lv_indev_t *touch,const char *single){
+     cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
+     page(8);codex_syncing=codex_reading=codex_load_waiting=false;
+     google_overview_click(touch,gemini_view.tab);review_age(0);
+     assert(gemini_view.active&&gemini_view.grouped);
+     unsigned selects=preview_gemini_review_selects,history=preview_gemini_review_history_reads,writes=preview_submit_count;
++    link_kind original=last_link;
++    review_handoff(touch,single);
++    last_link=original;wifi_connected=original==LINK_WIFI;
++    cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(3));
++    gemini_review_clear(GEMINI_REVIEW_IDLE);gemini_start_catalog(esp_timer_get_time()/1000);
+     // First case is a second restart during the window opened by 202.
+     const int cases[]={1,0,2,3,4};
+     for(unsigned i=0;i<5;i++){
+--- a/tests/ui-preview/rpc_admission_test.c
++++ b/tests/ui-preview/rpc_admission_test.c
+@@ -3,6 +3,7 @@
+ #endif
+ #include <assert.h>
+ #include <stdbool.h>
++#include <stdatomic.h>
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -57,7 +58,7 @@
+     rpc_mailbox *m=box(link);m->out=out;m->in=in;m->generation=2;m->active=41;m->serial=41;
+     uint8_t payload[4]={1,2,3,4};size_t length=99;int status=0;
+     uint8_t *reply=exchange(link,"01234567890123456789012345678901",
+-        "0123456789012345678901234567890123456789012345678901234567890123",payload,4,&length,2,timeout,admission,7,&status);
++        "0123456789012345678901234567890123456789012345678901234567890123",payload,4,&length,2,timeout,admission,7,&status,NULL);
+     assert((reply!=NULL)==expected&&!locked&&created==deleted&&!completion(link));
+     if(expected){assert(length==4&&reply[0]==0xA3&&m->serial==42&&sends==1&&wait_budget==timeout-drain_after);}
+     else {assert(!length);if(!answer&&drain_after&&!mutation){assert(m->serial==42&&sends==1&&now==1000+timeout);}else assert(!created&&!sends&&m->serial==41);}
+@@ -65,6 +66,12 @@
+     free(reply);
+ }
+ int main(void){
++    atomic_bool cancel=true;
++    now=1000;host=7;usb=true;boxes[0].generation=2;boxes[0].out=out;boxes[0].in=in;
++    size_t size=9;int status=0;uint8_t payload[4]={0};
++    assert(!exchange(LINK_USB,"01234567890123456789012345678901",
++        "0123456789012345678901234567890123456789012345678901234567890123",payload,4,&size,2,75000,1200,7,&status,&cancel));
++    assert(!size&&!boxes[0].active&&!created&&!sends&&!locked&&now==1000);
+     // USB voice startup and recording-ready polls occupied the shared mailbox
+     // for 698 and 594 ms. Model both on the scheduler's 10 ms tick.
+     const char *kinds[]={"gemini-reply","antigravity-read"};
+--- a/tests/ui-preview/rpc_bulk_radio_test.c
++++ b/tests/ui-preview/rpc_bulk_radio_test.c
+@@ -22,7 +22,8 @@
+ #include "rpc_bulk_radio.inc"
+ static int rpc_calls;
+ static cJSON *rpc_call_impl(link_kind link,cJSON *request,int *status,char nonce[33],void *http,
+-    const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received,void *progress,void *context) {
++    const uint8_t *upload,size_t upload_size,uint8_t *download,size_t capacity,size_t *received,void *progress,void *context,const void *cancelled) {
++    assert(!cancelled);
+     (void)link;(void)request;(void)nonce;(void)http;(void)upload;(void)upload_size;
+     (void)download;(void)capacity;(void)received;(void)progress;(void)context;
+     rpc_calls++;*status=-1;return NULL;
+--- a/tests/ui-preview/rpc_exchange_test.c
++++ b/tests/ui-preview/rpc_exchange_test.c
+@@ -44,8 +44,8 @@
+ static bool device_host_changing(void){return false;}
+ #include "rpc_exchange_under_test.inc"
+ #include "usb_watch_under_test.inc"
+-typedef struct {link_kind link;uint8_t *reply;size_t size;unsigned timeout;int status;} request;
+-static DWORD WINAPI run_request(void *arg){request *r=arg;char nonce[32],proof[64];uint8_t body[28];memset(nonce,'n',32);memset(proof,'p',64);memset(body,0x35,28);xSemaphoreTake(rpc_lock,portMAX_DELAY);uint32_t generation=box(r->link)->generation;xSemaphoreGive(rpc_lock);r->reply=exchange(r->link,nonce,proof,body,sizeof(body),&r->size,generation,r->timeout,0,1,&r->status);return 0;}
++typedef struct {link_kind link;uint8_t *reply;size_t size;unsigned timeout;int status;const atomic_bool *cancel;} request;
++static DWORD WINAPI run_request(void *arg){request *r=arg;char nonce[32],proof[64];uint8_t body[28];memset(nonce,'n',32);memset(proof,'p',64);memset(body,0x35,28);xSemaphoreTake(rpc_lock,portMAX_DELAY);uint32_t generation=box(r->link)->generation;xSemaphoreGive(rpc_lock);r->reply=exchange(r->link,nonce,proof,body,sizeof(body),&r->size,generation,r->timeout,0,1,&r->status,r->cancel);return 0;}
+ static HANDLE start(request *r,link_kind link){*r=(request){.link=link,.timeout=75000};HANDLE thread=CreateThread(NULL,0,run_request,r,0,NULL);assert(thread);return thread;}
+ static uint32_t pending(link_kind link){uint8_t p[256];ULONGLONG end=GetTickCount64()+2000;do{size_t n=rpc_link_read(link,p,sizeof(p));if(n>8)return rpc_u32(p);Sleep(1);}while(GetTickCount64()<end);assert(!"request failed to publish");return 0;}
+ static void respond(link_kind link,uint32_t id){uint8_t packet[37]={2};rpc_put32(packet+1,id);rpc_put16(packet+5,0);rpc_put16(packet+7,28);memset(packet+9,0x6c,28);assert(rpc_link_write(link,packet,sizeof(packet)));}
+@@ -71,6 +71,22 @@
+     assert(rpc_link_read_wait(LINK_BLE,idle,sizeof(idle),20)==8);
+     CloseHandle(ready_read_entered);ready_read_entered=NULL;
+     puts("USB_READY_WAIT_OK production wait; publication wakes request; reset invalidates generation; stale wake bounded; low-memory/legacy/BLE fallback");
++    // The host is gone but the powered device sees neither a reset nor DTR low.
++    atomic_bool cancel=false;
++    request cancelled_read={.link=LINK_USB,.timeout=75000,.cancel=&cancel};
++    HANDLE stuck=CreateThread(NULL,0,run_request,&cancelled_read,0,NULL);assert(stuck);
++    uint32_t stale_id=pending(LINK_USB);
++    ULONGLONG cancelled_at=GetTickCount64();
++    atomic_store(&cancel,true);
++    assert(WaitForSingleObject(stuck,1000)==WAIT_OBJECT_0);
++    join(stuck,&cancelled_read,false);
++    assert(!boxes[0].active&&!completion(LINK_USB)&&completions_live==1&&rpc_ready_usb==ready_saved);
++    printf("USB_TITLES_CANCEL_OK configured=1 elapsed=%llu ms\n",GetTickCount64()-cancelled_at);
++    request fresh;HANDLE ft=start(&fresh,LINK_USB);uint32_t fresh_id=pending(LINK_USB);
++    assert(fresh_id!=stale_id);
++    uint8_t cancelled_reply[37]={2};rpc_put32(cancelled_reply+1,stale_id);rpc_put16(cancelled_reply+7,28);
++    assert(!rpc_link_write(LINK_USB,cancelled_reply,sizeof(cancelled_reply)));
++    respond(LINK_USB,fresh_id);join(ft,&fresh,true);
+     for(int i=0;i<100;i++){
+         request r;HANDLE t=start(&r,LINK_USB);uint32_t id=pending(LINK_USB);respond(LINK_USB,id);join(t,&r,true);
+     }
+@@ -117,12 +133,12 @@
+     assert(!usb_link_watch(&was_ready)&&box(LINK_USB)->generation==old_generation+1);
+     assert(link_state_active(&device_links,now)==LINK_WIFI); // State snapshot is invalidated independently of association.
+     int status=0;size_t reply_size=99;uint8_t body[28]={0};char nonce[32]={0},proof[64]={0};
+-    assert(!exchange(LINK_USB,nonce,proof,body,28,&reply_size,old_generation+1,75000,0,1,&status)&&reply_size==0);
++    assert(!exchange(LINK_USB,nonce,proof,body,28,&reply_size,old_generation+1,75000,0,1,&status,NULL)&&reply_size==0);
+     atomic_store(&usb_ready,true);assert(usb_link_watch(&was_ready));
+     rpc_link_read(LINK_USB,read_buf,sizeof(read_buf));
+     assert(rpc_link_select()==LINK_BLE); // Polling alone cannot restore authenticated freshness.
+     assert(!link_state_receive(&device_links,LINK_USB,"same-session",9,now));
+-    assert(!exchange(LINK_USB,nonce,proof,body,28,&reply_size,old_generation,75000,0,1,&status));
++    assert(!exchange(LINK_USB,nonce,proof,body,28,&reply_size,old_generation,75000,0,1,&status,NULL));
+     assert(link_state_receive(&device_links,LINK_USB,"same-session",10,now));
+     assert(rpc_link_select()==LINK_USB&&rpc_read_link_select()==LINK_USB&&rpc_ota_link_select()==LINK_USB);
+     request reconnected;HANDLE reconnected_thread=start(&reconnected,LINK_USB);uint32_t new_id=pending(LINK_USB);assert(new_id!=lost_id);

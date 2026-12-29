@@ -1,0 +1,47 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R4";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -828,7 +828,7 @@
+     visible(quota_weekly_time,false);
+     lv_obj_t *resets=quota_panels[1]=card(p,772,64,448,448);
+     // One read-only footer moves between the reset panel and Gemini's own model card.
+-    pace_note=shape(resets,6,280,388,124,SURFACE,0);
++    pace_note=shape(resets,6,280,388,132,SURFACE,0);
+     shape(pace_note,0,0,LV_PCT(100),1,TRACK,0);
+     for(int i=0;i<6;i++){
+         lv_obj_t *v=label(pace_note,"",0,0,180,false);
+@@ -957,7 +957,7 @@
+     if(lv_obj_get_parent(pace_note)!=parent)lv_obj_set_parent(pace_note,parent);
+     int width=google?lv_obj_get_style_width(google_quota_groups[0],0):388;
+     lv_obj_set_pos(pace_note,6,google?268:280);
+-    lv_obj_set_size(pace_note,width,google?78:124);
++    lv_obj_set_size(pace_note,width,google?78:132);
+     const char *values[]={week?(en?"Weekly forecast":"周额度预测"):(en?"Window forecast":"当前周期预测"),status,
+         google?estimate:(en?"Time left":"预计可用"),google?budget:estimate,en?"Daily target":"建议每日使用",budget};
+     for(int i=0;i<6;i++){
+@@ -965,7 +965,8 @@
+         bool show=i<2||(known&&(i==2||(!google&&i==3)))||(daily&&(google?i==3:i>=4));
+         visible(v,show);if(!show)continue;
+         int split=google?width/2:176;
+-        int y=i<2?10:google?42:i==2?52:i==3?48:91;
++        // Keep the daily row level with the trend dates. Gemini has a separate two-line footer.
++        int y=google?(i<2?10:42):(i<2?20:i==2?61:i==3?57:100);
+         int x=i%2?split+4:0;
+         lv_obj_set_pos(v,x,y);
+         lv_obj_set_width(v,i%2?width-x:split-4);
+@@ -1086,7 +1087,7 @@
+     int credit_y=compact?158:116+(reset_lines-1)*32;
+     if(credit_y>212)credit_y=212;
+     int credit_end=forecast?270:400;
+-    lv_obj_set_y(quota_split,credit_y-(compact?8:16));
++    lv_obj_set_y(quota_split,credit_y-14);
+     lv_obj_set_y(quota_panels[2],credit_y);
+     lv_obj_set_height(quota_panels[2],credit_end-credit_y);
+     lv_obj_set_height(credit_list,credit_end-credit_y-48);

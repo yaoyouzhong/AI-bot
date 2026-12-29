@@ -66,6 +66,8 @@
     "thirdPartyApproval": "No evidence of Google approval is on file. This record does not grant permission to publish, imply endorsement or relicense Google artwork under MIT."
   },
   "sourceAssets": {
+    "mac-app/Sources/AIBotBridge/Resources/gemini-orbit.png": "545b9ac05496caf1dd4720fb903183f7bb7f1856341dd3be1e350733024e61d7",
+    "resources/gemini-orbit.png": "545b9ac05496caf1dd4720fb903183f7bb7f1856341dd3be1e350733024e61d7",
     "mac-app/Sources/AIBotBridge/Resources/GeminiMirrorLogo.png": "d24ce9a11dc8a487d7db8d2198a910101394a7c69ffaff316d7c4853d7112657",
     "docs/assets/product-intro/github-social-preview.png": "3ff56060bf167c34b1f5822ececf92e789001dfe9e19d25c8a73bc9ea42d295c",
     "docs/assets/screens/tab5-calendar-0324.png": "06c58634933bfbadcda43ed48e3f87b495bfd7b70c21737dd62815b914ee55df",

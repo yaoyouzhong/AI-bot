@@ -219,6 +219,41 @@ internal static class SettingsWindow
 
     // A vertical, scrollable layout must follow the viewport, not its virtual
     // scroll extent. Reserve the scrollbar gutter even before it appears.
+    // WinForms can retain the previous, wider flow-layout scroll extent after
+    // FitFlow has already resized every child. Recalculate only when the real
+    // bounds fit: never suppress an actual horizontal overflow or change size.
+    internal static void RepairStaleHorizontalExtent(FlowLayoutPanel body)
+    {
+        bool queued=false,repairing=false;
+        int repairedWidth=-1;
+        void QueueRepair()
+        {
+            if(queued||repairing||body.IsDisposed||!body.IsHandleCreated)return;
+            queued=true;
+            body.BeginInvoke((Action)(()=>{
+                queued=false;
+                if(body.IsDisposed||repairing)return;
+                if(!body.HorizontalScroll.Visible){repairedWidth=-1;return;}
+                if(repairedWidth==body.Width)return;
+                int x=body.AutoScrollPosition.X;
+                int available=body.ClientSize.Width-body.Padding.Right;
+                if(body.Controls.Cast<Control>().Any(c=>c.Visible&&c.Right+c.Margin.Right-x>available))return;
+                int y=Math.Max(0,-body.AutoScrollPosition.Y);
+                repairedWidth=body.Width;repairing=true;
+                try{
+                    // Recompute the native virtual extent before restoring
+                    // the prior vertical scroll; retain real vertical scrolling.
+                    body.AutoScroll=false;body.PerformLayout();
+                    body.AutoScroll=true;body.PerformLayout();
+                    body.AutoScrollPosition=new Point(0,y);
+                }finally{repairing=false;}
+            }));
+        }
+        body.Layout+=(_,_)=>QueueRepair();
+        body.SizeChanged+=(_,_)=>QueueRepair();
+        body.HandleCreated+=(_,_)=>QueueRepair();
+    }
+
     internal static void FitFlow(FlowLayoutPanel panel,Func<int,bool>? fitsWithoutScroll=null)
     {
         bool arranging = false,queued=false;

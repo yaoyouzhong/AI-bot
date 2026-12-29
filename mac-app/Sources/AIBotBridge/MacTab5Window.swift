@@ -488,6 +488,8 @@ final class MacTab5SettingsForm: NSObject {
     private let interval = NSPopUpButton()
     private let saver = NSPopUpButton()
     private let pageRows = NSStackView()
+    private let help = NSButton(title: "", target: nil, action: nil)
+    private let overviewHint = MacBridgeSettingsStyle.noteKey("antigravity_quota.tab5_overview_hint")
     private var pageOrder: [Int]
     private var pageChecks: [NSButton] = []
     private let current: MacTab5DisplaySettings
@@ -499,8 +501,11 @@ final class MacTab5SettingsForm: NSObject {
         brightness.stringValue = String(current.brightness); volume.stringValue = String(current.volume)
         muted.state = current.muted ? .on : .off; cycle.state = current.cycle ? .on : .off; alerts.state = current.alerts ? .on : .off
         selected.addItems(withTitles: [UiText.get("desktop.automatic")] + MacTab5DisplaySettings.pages); selected.selectItem(at: current.selected + 1)
-        interval.addItems(withTitles: [UiText.get("desktop.10_seconds"), UiText.get("desktop.15_seconds"), UiText.get("desktop.30_seconds"), UiText.get("desktop.60_seconds")]); interval.selectItem(at: [10, 15, 30, 60].firstIndex(of: current.interval) ?? 1)
-        saver.addItems(withTitles: [UiText.get("common.close"), UiText.get("desktop.1_minute"), UiText.get("desktop.5_minutes"), UiText.get("desktop.10_minutes"), UiText.get("desktop.30_minutes"), UiText.get("desktop.60_minutes")])
+        let intervals = ["desktop.10_seconds", "desktop.15_seconds", "desktop.30_seconds", "desktop.60_seconds"]
+        let delays = ["common.close", "desktop.1_minute", "desktop.5_minutes", "desktop.10_minutes", "desktop.30_minutes", "desktop.60_minutes"]
+        interval.addItems(withTitles: intervals.map { UiText.get($0) })
+        interval.selectItem(at: [10, 15, 30, 60].firstIndex(of: current.interval) ?? 1)
+        saver.addItems(withTitles: delays.map { UiText.get($0) })
         saver.selectItem(at: [0, 1, 5, 10, 30, 60].firstIndex(of: current.saverMinutes) ?? 0)
         cycle.target = self; cycle.action = #selector(cycleChanged)
         selected.target = self; selected.action = #selector(modeChanged)
@@ -512,6 +517,12 @@ final class MacTab5SettingsForm: NSObject {
         }
         cycleChanged()
         UiText.bind(self, slot: "tab5-page-labels") { form in
+            form.help.title = UiText.get("display.gemini_help")
+            form.muted.title = UiText.get("desktop.mute")
+            form.cycle.title = UiText.get("desktop.enable_page_rotation")
+            form.alerts.title = UiText.get("desktop.show_notifications")
+            for (i, key) in intervals.enumerated() { form.interval.item(at: i)?.title = UiText.get(key) }
+            for (i, key) in delays.enumerated() { form.saver.item(at: i)?.title = UiText.get(key) }
             let labels = [UiText.get("display.auto")] + MacTab5DisplaySettings.pages
             for (index, label) in labels.enumerated() { form.selected.item(at: index)?.title = label }
             for (index, check) in form.pageChecks.enumerated() { check.title = labels[index + 1] }
@@ -533,26 +544,49 @@ final class MacTab5SettingsForm: NSObject {
     }
     private func makeEditor() -> MacBridgeSettingsForm {
         if let editor { return editor }
-        let editor = MacBridgeSettingsForm(UiText.get("desktop.tab5_display_settings"), subtitle: UiText.get("desktop.these_are_the_device_settings_saving_waits_for_device_confirmation"), height: 700, confirm: UiText.get("desktop.save_to_tab5"))
-        self.editor = editor; editor.fitInitialPageHeight = true
-        let page = editor.page; page.stack.spacing = 10
-        // Overview providers are device-local, not part of this eight-page
-        // remote settings transaction. Explain the actual TAB5 selector
-        // and its two host-side quota prerequisites without inventing a control.
-        let overviewHint = MacBridgeSettingsStyle.noteKey("antigravity_quota.tab5_overview_hint")
+        let editor = MacBridgeSettingsForm(UiText.text("desktop.tab5_display_settings"),
+            subtitle: UiText.text("desktop.these_are_the_device_settings_saving_waits_for_device_confirmation"),
+            height: 700, confirm: UiText.text("desktop.save_to_tab5"))
+        self.editor = editor
+        let page = editor.page
+        page.stack.spacing = 10
+        help.isBordered = false
+        help.contentTintColor = .linkColor
+        help.imagePosition = .imageLeading
+        help.image = NSImage(systemSymbolName:"chevron.right", accessibilityDescription:nil)
+        help.setAccessibilityExpanded(false)
+        help.target = self
+        help.action = #selector(toggleHelp)
+        help.identifier = NSUserInterfaceItemIdentifier("tab5-gemini-help")
         overviewHint.identifier = NSUserInterfaceItemIdentifier("antigravity-tab5-overview-hint")
+        page.add(help)
         page.add(overviewHint)
-        page.section(UiText.get("desktop.display_and_sound"))
-        let media = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.brightness_10_100")), brightness], [MacBridgeSettingsStyle.label(UiText.get("desktop.volume_0_100")), volume]])
-        media.rowSpacing = 8; media.columnSpacing = 16; page.add(media)
+        overviewHint.isHidden = true
+        func caption(_ key: String) -> NSTextField {
+            let field = MacBridgeSettingsStyle.label(UiText.get(key))
+            UiText.bind(field) { $0.stringValue = UiText.get(key) }
+            return field
+        }
+        let options = NSGridView(views: [
+            [caption("desktop.brightness_10_100"), brightness, caption("desktop.volume_0_100"), volume],
+            [caption("desktop.fixed_page"), selected, caption("display.screensaver"), saver]
+        ])
+        options.columnSpacing = 10
+        options.rowSpacing = 10
+        options.column(at: 1).width = 138
+        options.column(at: 3).width = 138
+        page.add(options)
         page.add(MacBridgeSettingsStyle.row([muted, alerts]))
-        page.section(UiText.get("desktop.page_and_rotation"))
-        page.add(cycle)
-        let display = NSGridView(views: [[MacBridgeSettingsStyle.label(UiText.get("desktop.fixed_page")), selected], [MacBridgeSettingsStyle.label(UiText.get("desktop.rotation_interval")), interval], [MacBridgeSettingsStyle.label(UiText.get("desktop.screensaver_delay")), saver]])
-        display.rowSpacing = 8; display.columnSpacing = 16; page.add(display)
+        page.add(MacBridgeSettingsStyle.row([cycle, caption("desktop.rotation_interval"), interval]))
         page.add(MacBridgeSettingsStyle.noteKey("desktop.select_pages_for_rotation_use_the_up_and_down_buttons_to_change_their_order"))
         page.add(pageRows)
         return editor
+    }
+    @objc private func toggleHelp() {
+        overviewHint.isHidden.toggle()
+        help.image = NSImage(systemSymbolName:overviewHint.isHidden ? "chevron.right" : "chevron.down", accessibilityDescription:nil)
+        help.setAccessibilityExpanded(!overviewHint.isHidden)
+        editor?.page.fitDocument()
     }
     @objc private func cycleChanged() {
         if cycle.state == .on { selected.selectItem(at: 0) }
@@ -575,7 +609,7 @@ final class MacTab5SettingsForm: NSObject {
         guard (0..<8).contains(target) else { return }
         pageOrder.swapAt(position, target); rebuildPages()
     }
-    private func value() throws -> MacTab5DisplaySettings {
+    func value() throws -> MacTab5DisplaySettings {
         guard let light = Int(brightness.stringValue), let sound = Int(volume.stringValue) else { throw MacTab5Error.invalidSettings }
         var value = current
         value.brightness = light; value.volume = sound; value.muted = muted.state == .on

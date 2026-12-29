@@ -28,6 +28,7 @@ internal sealed class MirrorForm : Form
     private readonly DisplayPolicy _fallbackPolicy=DisplayModes.Load(BridgeSettings.Load());
     private string _pageSignature="";
     private long _lastBrightness;
+    private int _deviceRead;
     private readonly Func<string,bool>? _select;
     private long _autoFeedbackUntil;
     private string _autoFeedback="",_lastSelected="auto";
@@ -167,7 +168,30 @@ internal sealed class MirrorForm : Form
         Place(_trendButton,14,461,332,26);ClientSize=new(Px(360),Px(501));
         using var outline=PreviewButton.Round(new RectangleF(0,0,Width,Height),14*scale);var previous=Region;Region=new Region(outline);previous?.Dispose();
     }
-    private async Task RefreshDevice(){if(_readDevice is null)return;var requestedAt=_lastBrightness;try{var info=await _readDevice();if(IsDisposed||!Visible||requestedAt!=_lastBrightness)return;_brightness.Value=Math.Clamp(info.Brightness,0,100);_level.Text=info.Brightness+"%";UiText.SetText(_status,"mirror.usb");UiText.ToolTip(_tips,_status,"mirror.usb");}catch(Exception ex)when(ex is IOException or TimeoutException or InvalidOperationException){if(!IsDisposed&&requestedAt==_lastBrightness){UiText.SetText(_status,"mirror.offline_short");UiText.ToolTip(_tips,_status,"mirror.offline");}}}
+    private async Task RefreshDevice()
+    {
+        if(_readDevice is null)return;
+        var read=++_deviceRead;
+        var requestedAt=_lastBrightness;
+        // A read from a previous opening may finish after a successful reconnect.
+        bool Current()=>!IsDisposed&&!Disposing&&Visible&&read==_deviceRead&&requestedAt==_lastBrightness;
+        UsbDeviceInfo info;
+        try {info=await _readDevice();}
+        catch(Exception ex) when(ex is IOException or TimeoutException or InvalidOperationException
+            or System.Net.Sockets.SocketException or HttpRequestException or OperationCanceledException
+            or System.Text.Json.JsonException)
+        {
+            if(!Current())return;
+            UiText.SetText(_status,"mirror.offline_short");
+            UiText.ToolTip(_tips,_status,"mirror.offline");
+            return;
+        }
+        if(!Current())return;
+        _brightness.Value=Math.Clamp(info.Brightness,0,100);
+        _level.Text=info.Brightness+"%";
+        UiText.SetText(_status,"mirror.usb");
+        UiText.ToolTip(_tips,_status,"mirror.usb");
+    }
     private void SendBrightness(bool final){_level.Text=_brightness.Value+"%";if(!final&&Environment.TickCount64-_lastBrightness<250)return;_lastBrightness=Environment.TickCount64;bool sent=_sendBrightness?.Invoke(_brightness.Value)==true;UiText.SetText(_status,sent?"mirror.sent":"mirror.not_sent_short");UiText.ToolTip(_tips,_status,sent?"mirror.sent":"mirror.not_sent");}
     internal void ShowAtTray(){SyncModes();LayoutShortcuts();var area=Screen.FromPoint(Cursor.Position).WorkingArea;Location=new Point(Math.Clamp(Cursor.Position.X-Width/2,area.Left+8,Math.Max(area.Left+8,area.Right-Width-8)),Math.Max(area.Top,area.Bottom-Height-8));Show();Activate();}
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData){if(keyData==Keys.Escape){Hide();return true;}return base.ProcessCmdKey(ref msg,keyData);}
@@ -405,12 +429,30 @@ internal sealed class MirrorForm : Form
         g.FillRectangle(progress, 20, 210, (float)(200 * ratio), 8);
     }
 
-    private static void DrawPet(Graphics g, StatusSnapshot s)
+    private static readonly Lazy<Bitmap> Orbit=new(()=>{
+        using var stream=typeof(MirrorForm).Assembly.GetManifestResourceStream("AIBotBridge.Orbit")!;
+        using var source=new Bitmap(stream);
+        return new Bitmap(source);
+    });
+    internal static void DrawOrbit(Graphics g,int x,int y,long ms,bool working,bool complete)
     {
-        var working = s.Codex.State == "working" || s.Claude.State == "working";
+        int frame=working?2+(int)(ms/240%2):complete?4+(int)(ms/360%2):ms%3400<150?1:0;
+        int bob=frame>=2?0:3-Math.Abs(3-(int)(ms/240%6));
+        g.DrawImage(Orbit.Value,new Rectangle(x,y+bob,112,112),new Rectangle(frame*112,0,112,112),GraphicsUnit.Pixel);
+    }
+    internal static void DrawPet(Graphics g, StatusSnapshot s)
+    {
+        var working = s.Gemini?.State=="working" || s.Codex.State == "working" || s.Claude.State == "working";
+        if(s.Gemini is {} gem && (gem.State is "working" or "idle"||gem.CompletionActive)
+           && s.Codex.State!="working" && s.Claude.State!="working"){
+            Center(g,"ORBIT",12,14,Color.Cyan,true);Center(g,"GEMINI",32,9,Color.LightGray);
+            DrawOrbit(g,64,49,s.CapturedAt.ToUnixTimeMilliseconds(),working,gem.CompletionActive);
+            Center(g,working?"WORKING":gem.CompletionActive?"DONE":"IDLE",180,16,working?Color.LimeGreen:Color.Cyan,true);
+            DrawResetCredits(g,s,200);return;
+        }
         Center(g, "BYTE SPROUT", 12, 14, working ? Color.LimeGreen : Color.Cyan, true);
         var owner = s.Codex.State == "working" && s.Claude.State == "working" ? "CODEX + CLAUDE"
-            : s.Codex.State == "working" ? "CODEX" : s.Claude.State == "working" ? "CLAUDE" : "READY";
+            : s.Codex.State == "working" ? "CODEX" : s.Claude.State == "working" ? "CLAUDE" : s.Gemini?.State=="working" ? "GEMINI" : "READY";
         Center(g, owner, 32, 9, Color.LightGray);
         if (PetAnimationStore.Shared.Draw(g, 64, 49, s.Claude.State == "working" && s.Codex.State != "working" ? "claude" : "codex", working))
         {

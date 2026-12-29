@@ -1,0 +1,266 @@
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R11";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R12";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -362,7 +362,7 @@
+         gemini_review_query query;gemini_review_cursor cursor;
+         gemini_review_lease selecting;char selecting_project[GEMINI_REVIEW_ID];
+         char read_session[40],reader_header[128];
+-        link_kind read_link;uint32_t read_tag;unsigned read_host;int64_t read_started,read_lease,renew_at,authorization_until;
++        link_kind read_link;uint32_t read_tag;unsigned read_host;int64_t read_started,read_lease,renew_at,authorization_until,open_until;
+         gemini_read_kind pending;int notice,selected_row,deferred_read;
+         bool active,list_valid,history_valid,reader_open;
+     } gemini_session;
+@@ -1495,6 +1495,7 @@
+         }
+     }
+     if(codex_load_waiting) {
++        if(gemini_session_active())return; // Do not replace the shared editor while away.
+         cJSON *view=item(item(shown,codex_sync_client?"claudeTasks":"codexTasks"),"draftView");
+         if(!strcmp(text(view,"taskId"),codex_sync_task)&&!strcmp(text(view,"requestId"),codex_sync_request)) {
+             codex_draft *d=codex_draft_for_client(codex_sync_client,codex_sync_task,false);
+@@ -1653,7 +1654,8 @@
+         bool en=ui_locale_english();
+         ui_text(lv_obj_get_child(task_toggle,0),task_overview?(en?"Back":"返回"):(en?"All tasks":"任务总览"));
+         visible(orbit_image,false);
+-        for(int i=0;i<3;i++){visible(task_rows[i],task_overview);visible(task_states[i],task_overview);}
++        for(int i=0;i<3;i++){visible(task_rows[i],task_overview);visible(task_states[i],task_overview);
++            visible(task_icons[i],task_overview);visible(task_dots[i],task_overview);visible(task_meta[i],task_overview);}
+         visible(model_state[1],!task_overview);visible(home_task_note,!task_overview);
+         visible(home_task_action,!task_overview);
+         if(task_overview){orbit_overview(fresh);return;}
+@@ -3017,7 +3019,7 @@
+                 compose_finish(page,read_code);
+                 cJSON_Delete(page);return;
+             }
+-            if(codex_read_client!=workspace_client||strcmp(codex_read_session,text(item(shown,"pcInput"),"session"))) {
++            if(gemini_session_active()||codex_read_client!=workspace_client||strcmp(codex_read_session,text(item(shown,"pcInput"),"session"))) {
+                 cJSON_Delete(codex_remote_take_read_view());return;
+             }
+             if(!strcmp(codex_read_task,codex_selected)) {
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -151,7 +151,7 @@
+ static lv_obj_t *home_task_title,*home_task_note,*home_task_action;
+ static lv_obj_t *home_system_captions[2],*home_system_values[2];
+ static bool home_task_unread,home_task_cloud,home_gemini,task_overview;
+-static lv_obj_t *pace_note,*task_toggle,*task_rows[3],*task_states[3],*orbit_image;
++static lv_obj_t *pace_note,*task_toggle,*task_rows[3],*task_states[3],*task_icons[3],*task_dots[3],*task_meta[3],*orbit_image;
+ static void toggle_overview(lv_event_t *e);
+ static char home_task_turn[64];
+ static char home_task_id[37],home_task_project[17];
+@@ -269,9 +269,14 @@
+     ui_bg_color(task_toggle,lv_color_hex(TRACK),0);
+     ui_text_color(task_toggle,lv_color_hex(INK),0);
+     for(int i=0;i<3;i++){
+-        task_rows[i]=label(task,"",8,6+68*i,340,false);
+-        task_states[i]=label(task,"",350,6+68*i,360,false);
+-        lv_obj_set_style_text_align(task_states[i],LV_TEXT_ALIGN_RIGHT,0);
++        int y=6+68*i;
++        task_icons[i]=lv_image_create(task);lv_obj_set_pos(task_icons[i],8,y-2);
++        task_rows[i]=label(task,"",58,y,160,false);
++        task_meta[i]=label(task,"",220,y,320,false);
++        lv_obj_set_style_text_align(task_meta[i],LV_TEXT_ALIGN_RIGHT,0);
++        task_dots[i]=shape(task,578,y+9,14,14,INK,LV_RADIUS_CIRCLE);
++        task_states[i]=label(task,"",606,y,108,false);
++        visible(task_icons[i],false);visible(task_dots[i],false);visible(task_meta[i],false);
+         visible(task_rows[i],false);visible(task_states[i],false);
+     }
+     orbit_image=lv_image_create(task);
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -143,7 +143,7 @@
+     gemini_review_wipe(&gemini_view.list,sizeof(gemini_view.list));
+     gemini_review_wipe(gemini_view.read_session,sizeof(gemini_view.read_session));
+     gemini_view.selected_row=-1;gemini_view.list_valid=false;
+-    gemini_view.read_lease=gemini_view.renew_at=gemini_view.authorization_until=0;gemini_view.notice=notice;tab5_draw_cache_drop();
++    gemini_view.open_until=gemini_view.read_lease=gemini_view.renew_at=gemini_view.authorization_until=0;gemini_view.notice=notice;tab5_draw_cache_drop();
+ }
+ static bool gemini_review_start(gemini_read_kind kind,const gemini_review_query *query,int64_t now) {
+     if(!(kind==GEMINI_READ_REQUEST?gemini_review_request_route(now):gemini_review_ui_route(now))||gemini_view.pending)return false;
+@@ -469,7 +469,7 @@
+     return "";
+ }
+ static void gemini_review_render(int64_t now) {
+-    bool route=gemini_review_ui_route(now),busy=gemini_view.pending!=0;
++    bool route=gemini_review_ui_route(now),busy=gemini_view.open_until||gemini_view.pending!=0;
+     gemini_review_entry *entry=gemini_review_selected();
+     gemini_session_state state=gemini_view_state(now);
+     const char *state_label=gemini_view_state_label(state);
+@@ -497,7 +497,7 @@
+     const char *empty=NULL;
+     if(!gemini_view.list_valid||!gemini_view.list.count) {
+         if(!gemini_review_request_route(now))empty=gemini_view_text("请检查设备与桥接的连接","Check the bridge connection.");
+-        else if(gemini_view.pending==GEMINI_READ_REQUEST||gemini_view.pending==GEMINI_READ_SELECT)empty=gemini_view_text("正在读取会话…","Loading sessions…");
++        else if(gemini_view.open_until||gemini_view.pending==GEMINI_READ_REQUEST||gemini_view.pending==GEMINI_READ_SELECT)empty=gemini_view_text("正在读取会话…","Loading sessions…");
+         else if(gemini_view.pending==GEMINI_READ_PROJECT_LIST)empty=gemini_view_text("正在读取项目…","Loading project…");
+         else if(awaiting)empty=gemini_view_text("正在读取会话…","Loading sessions…");
+         else if(gemini_view.notice==GEMINI_REVIEW_EXPIRED)empty=gemini_view_text("连接已过期，请重试","Connection expired. Retry.");
+@@ -536,7 +536,7 @@
+         if(entry->turn_count)ui_text_fmt(gemini_view.boundary,gemini_view_text("%u 轮 · %u 条消息　%s","%u turns · %u messages  %s"),entry->turn_count,entry->message_count,gemini_review_limits(entry));
+         else ui_text(gemini_view.boundary,gemini_review_limits(entry));
+     } else {
+-        bool requesting=gemini_view.pending==GEMINI_READ_REQUEST;
++        bool requesting=gemini_view.open_until||gemini_view.pending==GEMINI_READ_REQUEST;
+         ui_text(gemini_view.status_heading,awaiting||requesting?
+             gemini_view_text("正在读取项目","Loading project"):gemini_view_text("连接状态","Connection status"));
+         ui_text(gemini_view.scope,awaiting?
+@@ -588,6 +588,16 @@
+ }
+ static void gemini_session_refresh(int64_t now) {
+     if(!gemini_view.active||!gemini_view.right)return;
++    if(gemini_view.open_until) {
++        if(!gemini_review_request_route(now)||gemini_view.read_link!=last_link||
++           gemini_view.read_host!=device_host_epoch()||strcmp(gemini_view.read_session,text(item(shown,"pcInput"),"session")))
++            gemini_review_clear(GEMINI_REVIEW_DENIED);
++        else if(now>=gemini_view.open_until)gemini_review_clear(GEMINI_REVIEW_EXPIRED);
++        else if(!codex_reading&&!codex_syncing&&!codex_remote_busy()) {
++            gemini_view.open_until=0;
++            gemini_review_start(GEMINI_READ_REQUEST,NULL,now);
++        }
++    }
+     gemini_review_tick(now);gemini_review_render(now);
+ }
+ static void gemini_session_leave(void) {
+@@ -616,14 +626,21 @@
+             gemini_view_text("请检查桥接连接后重试","Check bridge and retry"));
+         return;
+     }
+-    if(workspace_switch_busy()||workspace_switch_pending>=0||workspace_open_target[0]){ui_text(codex_voice_hint,UI_L(67));return;}
++    if(workspace_switch_input_busy()){ui_text(codex_voice_hint,UI_L(67));return;}
++    if(!codex_save_draft())return;
++    workspace_switch_pending=-1;workspace_open_target[0]=0;
+     workspace_cancel_recent_entry();lv_dropdown_close(codex_project_picker);codex_keyboard_done(NULL);
+     gemini_view.active=true;gemini_view.selected_row=-1;
+     visible(gemini_view.original_right,false);visible(session_project_label,false);visible(codex_project_picker,false);visible(codex_list,false);
+     visible(gemini_view.left,true);visible(gemini_view.right,true);
+     workspace_tab_select(workspace_buttons[0],false);workspace_tab_select(workspace_buttons[1],false);workspace_tab_select(gemini_view.tab,true);
+     int64_t now=esp_timer_get_time()/1000;
+-    gemini_review_start(GEMINI_READ_REQUEST,NULL,now);
++    // Show the tab immediately. Only the first read waits for the shared transport.
++    if(gemini_review_request_route(now)) {
++        gemini_view.read_link=last_link;gemini_view.read_host=device_host_epoch();
++        strcpy(gemini_view.read_session,text(item(shown,"pcInput"),"session"));
++        gemini_view.open_until=now+GEMINI_REVIEW_LEASE_MS;
++    }
+     gemini_session_refresh(now);
+ }
+ static void gemini_review_outline_button(lv_obj_t *o) {
+--- a/firmware/main/ui_orbit.h
++++ b/firmware/main/ui_orbit.h
+@@ -55,6 +55,7 @@
+     bool en=ui_locale_english();
+     for(int i=0;i<3;i++){
+         cJSON *s=fresh?item(shown,keys[i]):NULL;
++        if(!s||!strcmp(text(s,"state"),"offline")){rank[i]=4;continue;}
+         cJSON *t=NULL;
+         if(fresh&&i<2){
+             cJSON_ArrayForEach(t,item(item(shown,i?"claudeTasks":"codexTasks"),"tasks")){
+@@ -73,11 +74,19 @@
+     }
+     for(int row=0;row<3;row++){
+         int i=order[row],r=rank[i];
++        const lv_image_dsc_t *logos[]={&brand_codex_image,&brand_claude_image,&brand_gemini_image};
++        if(lv_image_get_src(task_icons[row])!=logos[i])lv_image_set_src(task_icons[row],logos[i]);
+         ui_text(task_rows[row],names[i]);
+-        if(r==0&&running[i])ui_text_fmt(task_states[row],en?"%d waiting · %d working":"%d 待处理 · %d 运行中",waiting[i],running[i]);
+-        else if(r==0)ui_text_fmt(task_states[row],en?"%d waiting":"%d 待处理",waiting[i]);
+-        else if(r==1)ui_text_fmt(task_states[row],en?"%d working":"%d 运行中",running[i]);
+-        else ui_text(task_states[row],r==2?(en?"Completed":"已完成"):r==3?(en?"Idle":"待命"):(en?"Offline":"离线"));
+-        tint(task_states[row],r==0?AMBER:r==1?BLUE:r==2?GREEN:MUTED);
++        // Attention and completion belong to the task, not the client lifecycle.
++        bool active=running[i]>0||waiting[i]>0,online=r!=4;
++        uint32_t color=active?0x57DB98:online?0x66B7FF:0xEDF2F4;
++        ui_bg_color(task_dots[row],lv_color_hex(color),0);
++        ui_text(task_states[row],active?(en?"Running":"运行中"):online?(en?"Idle":"空闲"):(en?"Offline":"离线"));
++        tint(task_states[row],color);
++        if(waiting[i]&&running[i])ui_text_fmt(task_meta[row],en?"%d waiting · %d active":"%d 待处理 · %d 执行中",waiting[i],running[i]);
++        else if(waiting[i])ui_text_fmt(task_meta[row],en?"%d waiting":"%d 待处理",waiting[i]);
++        else if(running[i])ui_text_fmt(task_meta[row],en?(running[i]==1?"%d task":"%d tasks"):"%d 个任务",running[i]);
++        else ui_text(task_meta[row],r==2?(en?"Completed":"已完成"):"");
++        tint(task_meta[row],waiting[i]?AMBER:MUTED);
+     }
+ }
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -115,7 +115,24 @@
+     lv_indev_t *touch=lv_indev_create();lv_indev_set_type(touch,LV_INDEV_TYPE_POINTER);lv_indev_set_display(touch,lv_display_get_default());lv_indev_set_read_cb(touch,camera_touch_read);
+     int writes=preview_submit_count,reads=preview_reads,syncs=preview_sync_count;unsigned voices=preview_voice_starts;
+     cJSON_ReplaceItemInObject(item(shown,"antigravitySession"),"state",cJSON_CreateString("idle"));
++    codex_reading=true;
+     google_overview_click(touch,gemini_view.tab);
++    assert(gemini_session_active()&&gemini_view.open_until&&!preview_gemini_review_auth_requests);
++    gemini_session_leave();codex_reading=false;
++    gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(!gemini_view.open_until&&!preview_gemini_review_auth_requests);
++    codex_syncing=true;
++    google_overview_click(touch,gemini_view.tab);
++    assert(gemini_view.open_until);
++    last_link=LINK_NONE;
++    gemini_session_refresh(esp_timer_get_time()/1000);
++    assert(!gemini_view.open_until&&gemini_view.notice==GEMINI_REVIEW_DENIED&&!preview_gemini_review_auth_requests);
++    gemini_session_leave();last_link=LINK_WIFI;
++    google_overview_click(touch,gemini_view.tab);
++    assert(gemini_session_active()&&gemini_view.open_until&&!preview_gemini_review_auth_requests);
++    codex_syncing=false;codex_load_waiting=true;
++    gemini_session_refresh(esp_timer_get_time()/1000);gemini_session_refresh(esp_timer_get_time()/1000);
++    codex_load_waiting=false;
+     assert(gemini_session_active()&&gemini_view.pending==GEMINI_READ_REQUEST&&!preview_gemini_review_list_reads&&!preview_gemini_review_history_reads&&preview_gemini_review_auth_requests==1&&!preview_gemini_review_legacy_list_reads);
+     preview_gemini_review_complete(403,"{}");gemini_session_refresh(esp_timer_get_time()/1000);review_assert_cleared();
+     assert(gemini_view.notice==GEMINI_REVIEW_UNAUTHORIZED);
+--- a/tests/ui-preview/gemini_session_test.h
++++ b/tests/ui-preview/gemini_session_test.h
+@@ -48,6 +48,7 @@
+             assert(!strcmp(lv_label_get_text(codex_voice_hint),en?"Update bridge or use Wi-Fi":"请更新桥接或切换到 Wi-Fi"));
+         }
+         capture(en?"gemini-unavailable-en":"gemini-unavailable-zh");
++        codex_voice_waiting=true;
+         last_received=preview_now_us/1000-6001;
+         google_overview_click(touch,gemini_view.tab);
+         assert(!gemini_session_active()&&!strcmp(lv_label_get_text(codex_voice_hint),UI_L(67)));
+@@ -56,12 +57,14 @@
+         google_overview_click(touch,gemini_view.tab);
+         assert(!gemini_session_active()&&codex_syncing&&!strcmp(lv_label_get_text(codex_voice_hint),UI_L(67)));
+         share=cJSON_DetachItemFromObject(shown,"antigravitySession");
+-        codex_syncing=false;
++        codex_voice_waiting=codex_syncing=false;
+     }
+     cJSON_AddItemToObject(shown,"antigravitySession",share);
+     locale_test_select(0);last_received=preview_now_us/1000;
+     // In-flight old client operations are not interrupted by the third switch.
+-    codex_reading=true;google_overview_click(touch,lv_obj_get_child(gemini_view.tab,0));assert(!gemini_session_active()&&!strcmp(lv_label_get_text(codex_voice_hint),UI_L(67)));codex_reading=false;
++    codex_reading=true;google_overview_click(touch,lv_obj_get_child(gemini_view.tab,0));
++    assert(gemini_session_active()&&codex_reading&&a->dirty&&a->revision==before_revision);
++    gemini_session_leave();codex_reading=false;
+     int writes=preview_submit_count,syncs=preview_sync_count,reads=preview_reads;unsigned voices=preview_voice_starts;
+     google_overview_click(touch,lv_obj_get_child(gemini_view.tab,0));assert(gemini_session_active()&&workspace_client==0&&a->dirty&&a->revision==before_revision);
+     assert(!strcmp(lv_textarea_get_text(codex_input),"Codex 未发送草稿 - keep"));
+--- a/tests/ui-preview/google_quota_test.h
++++ b/tests/ui-preview/google_quota_test.h
+@@ -909,7 +909,20 @@
+             cJSON_AddTrueToObject(item(shown,"claude"),"needsInput");
+             lv_obj_send_event(task_toggle,LV_EVENT_CLICKED,NULL);
+             assert(task_overview&&!strcmp(lv_label_get_text(task_rows[0]),"Claude"));
++            assert(lv_image_get_src(task_icons[0])==&brand_claude_image&&lv_image_get_src(task_icons[1])==&brand_gemini_image&&lv_image_get_src(task_icons[2])==&brand_codex_image);
++            assert(!strcmp(lv_label_get_text(task_states[0]),lang?"Running":"运行中"));
++            assert(!strcmp(lv_label_get_text(task_states[1]),lang?"Running":"运行中"));
++            assert(!strcmp(lv_label_get_text(task_states[2]),lang?"Idle":"空闲"));
+             capture(lang?"tasks-en":"tasks-zh");
++            cJSON_SetValuestring(item(gem,"state"),"offline");
++            orbit_overview(true);
++            assert(lv_image_get_src(task_icons[2])==&brand_gemini_image&&!strcmp(lv_label_get_text(task_states[2]),lang?"Offline":"离线"));
++            capture(lang?"tasks-mixed-en":"tasks-mixed-zh");
++            cJSON_SetValuestring(item(gem,"state"),"working");
++            orbit_overview(false);
++            for(int j=0;j<3;j++)assert(!strcmp(lv_label_get_text(task_states[j]),lang?"Offline":"离线"));
++            capture(lang?"tasks-offline-en":"tasks-offline-zh");
++            orbit_overview(true);
+             cJSON_DeleteItemFromObject(item(shown,"claude"),"needsInput");
+             lv_obj_send_event(task_toggle,LV_EVENT_CLICKED,NULL);
+             assert(!task_overview&&home_gemini);

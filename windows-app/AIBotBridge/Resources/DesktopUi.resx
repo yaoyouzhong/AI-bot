@@ -1184,6 +1184,9 @@ Claude：{1}</value>
   <data xml:space="preserve" name="appearance.choose">
     <value>选择动画</value>
   </data>
+  <data xml:space="preserve" name="appearance.done">
+    <value>已完成</value>
+  </data>
   <data xml:space="preserve" name="appearance.esp_title">
     <value>ESP8266 · 外观设置</value>
   </data>
@@ -1196,8 +1199,17 @@ Claude：{1}</value>
   <data xml:space="preserve" name="appearance.general">
     <value>通用</value>
   </data>
+  <data xml:space="preserve" name="appearance.guide">
+    <value>萌宠图鉴</value>
+  </data>
+  <data xml:space="preserve" name="appearance.guide_hint">
+    <value>仅在此窗口预览，不影响小屏</value>
+  </data>
   <data xml:space="preserve" name="appearance.house">
     <value>像素小屋</value>
+  </data>
+  <data xml:space="preserve" name="appearance.idle">
+    <value>待命</value>
   </data>
   <data xml:space="preserve" name="appearance.import">
     <value>导入动画…</value>
@@ -1213,6 +1225,9 @@ Claude：{1}</value>
   </data>
   <data xml:space="preserve" name="appearance.owner">
     <value>{0} 动画</value>
+  </data>
+  <data xml:space="preserve" name="appearance.pause">
+    <value>暂停</value>
   </data>
   <data xml:space="preserve" name="appearance.pet">
     <value>天气萌宠</value>
@@ -1244,6 +1259,9 @@ Claude：{1}</value>
   <data xml:space="preserve" name="appearance.restored_owner">
     <value>{0} 已恢复默认动画</value>
   </data>
+  <data xml:space="preserve" name="appearance.resume">
+    <value>继续</value>
+  </data>
   <data xml:space="preserve" name="appearance.robot">
     <value>天气机器人</value>
   </data>
@@ -1264,6 +1282,9 @@ Claude：{1}</value>
   </data>
   <data xml:space="preserve" name="appearance.weather_saved">
     <value>天气动画自动保存，设备连接后更新。</value>
+  </data>
+  <data xml:space="preserve" name="appearance.working">
+    <value>工作中</value>
   </data>
   <data xml:space="preserve" name="approval.allow">
     <value>允许本次</value>
@@ -2839,8 +2860,18 @@ USB 配对结果未确认，请重新配对。</value>
   <data xml:space="preserve" name="display.follow">
     <value>智能跟随</value>
   </data>
+  <data xml:space="preserve" name="display.gemini_help">
+    <value>如何显示 Gemini 额度？</value>
+  </data>
+  <data xml:space="preserve" name="display.gemini_steps">
+    <value>电脑　设备数据 → 模型额度 → Google / Antigravity（5 小时、每周）
+TAB5　设置 → 内容轮播 → 总览显示的模型 → Gemini</value>
+  </data>
   <data xml:space="preserve" name="display.interval">
     <value>轮播间隔</value>
+  </data>
+  <data xml:space="preserve" name="display.interval_short">
+    <value>{0} 秒</value>
   </data>
   <data xml:space="preserve" name="display.minutes">
     <value>{0} 分钟</value>
@@ -2913,6 +2944,12 @@ USB 配对结果未确认，请重新配对。</value>
   </data>
   <data xml:space="preserve" name="display.one_page">
     <value>至少保留一个轮播页面。</value>
+  </data>
+  <data xml:space="preserve" name="display.order_down">
+    <value>下移</value>
+  </data>
+  <data xml:space="preserve" name="display.order_up">
+    <value>上移</value>
   </data>
   <data xml:space="preserve" name="display.pages">
     <value>页面</value>

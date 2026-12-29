@@ -1,0 +1,479 @@
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -344,6 +344,14 @@
+         char session[80];
+         bool rendered_cached;
+     } google_quota;
++    struct {
++        ui_chat_order order,edit;
++        unsigned count;
++        struct { uint8_t key;const char *name;lv_obj_t *tab; } clients[UI_CHAT_MAX];
++        lv_obj_t *sheet,*list,*hint,*cancel,*apply,*empty_left,*empty_right;
++        bool direct;
++        lv_obj_t *logos[UI_CHAT_MAX],*labels[UI_CHAT_MAX],*actions[UI_CHAT_MAX][3];
++    } chat_tabs;
+ #if TAB5_GEMINI_SESSION_ENABLED
+     struct {
+         lv_obj_t *tab,*badge,*left,*right,*original_right,*left_hint,*list_scroll,*left_empty,*refresh,*authorize;
+@@ -374,6 +382,7 @@
+ #endif
+ } ui_voice_workspace;
+ static ui_voice_workspace *ui_voice_work;
++#define chat_tabs_state (ui_voice_work->chat_tabs)
+ #if TAB5_GEMINI_SESSION_ENABLED
+ static bool gemini_session_active(void){return ui_voice_work&&ui_voice_work->gemini_session.active;}
+ static bool gemini_editing(void){return gemini_session_active()&&ui_voice_work->gemini_session.previous!=NULL;}
+@@ -937,7 +946,16 @@
+     settings_feedback(UI_L(14),false);
+ }
+ static void resident_control_changed(lv_event_t *e);
++#if TAB5_GEMINI_SESSION_ENABLED
++static void chat_order_finish(lv_event_t *event);
++#endif
+ static void page_select(int index,bool move_strip) {
++#if TAB5_GEMINI_SESSION_ENABLED
++    if(index!=8&&ui_voice_work){
++        if(chat_tabs_state.sheet)chat_order_finish(NULL);
++        chat_tabs_state.direct=false;
++    }
++#endif
+     resident_control_changed(NULL);
+     if(index!=8)gemini_session_leave();
+     if(index!=8)workspace_cancel_recent_entry();
+@@ -2680,7 +2698,7 @@
+     }
+     bool triple=false;
+ #if TAB5_GEMINI_SESSION_ENABLED
+-    triple=total==3&&tabs[2]==ui_voice_work->gemini_session.tab&&count==3;
++    triple=count==3&&strip==workspace_tab_strip;
+ #endif
+     // Exactly 106pt x 3 + two 12pt gaps = the original 342pt strip.
+     // The generic overflow layout and old compile-out path retain their gaps.
+@@ -2720,6 +2738,139 @@
+ }
+ #if TAB5_GEMINI_SESSION_ENABLED
+ #include "ui_gemini_session.h"
++// These keys identify the client, never its position, transport or quota provider.
++enum {CHAT_CODEX=1,CHAT_CLAUDE=2,CHAT_GEMINI=3};
++static int chat_lookup(unsigned key) {
++    for(unsigned i=0;i<chat_tabs_state.count;i++)if(chat_tabs_state.clients[i].key==(key&127u))return (int)i;
++    return -1;
++}
++static bool chat_hidden(unsigned key) {
++    ui_chat_order *o=&chat_tabs_state.order;
++    for(unsigned i=0;i<o->count;i++)if((o->keys[i]&127)==key)return (o->keys[i]&UI_CHAT_HIDE)!=0;
++    return false;
++}
++static void chat_load(void) {
++    ui_chat_order disk={0},next={0};unsigned seen=0,visible_count=0;
++    if(ui_chat_order_load(&disk)&&disk.count<=UI_CHAT_MAX){
++        for(unsigned i=0;i<disk.count;i++){
++            int index=chat_lookup(disk.keys[i]);
++            if(index<0||(seen&(1u<<index)))continue;
++            next.keys[next.count++]=disk.keys[i];seen|=1u<<index;
++            if(!(disk.keys[i]&UI_CHAT_HIDE))visible_count++;
++        }
++    }
++    for(unsigned i=0;i<chat_tabs_state.count;i++)if(!(seen&(1u<<i))){
++        next.keys[next.count++]=chat_tabs_state.clients[i].key;visible_count++;
++    }
++    if(!visible_count&&next.count)next.keys[0]&=127;
++    chat_tabs_state.order=next;
++}
++static lv_obj_t *chat_active_tab(void){
++    return gemini_session_active()?gemini_view.tab:workspace_buttons[workspace_client];
++}
++static void chat_layout(const bool *available) {
++    const ui_chat_order *o=&chat_tabs_state.order;
++    lv_obj_t *tabs[UI_CHAT_MAX];bool show[UI_CHAT_MAX];
++    unsigned selected=o->count;
++    for(unsigned i=0;i<o->count;i++){
++        int index=chat_lookup(o->keys[i]);tabs[i]=chat_tabs_state.clients[index].tab;
++        bool active=tabs[i]==chat_active_tab();
++        bool enabled=tabs[i]==workspace_buttons[0]?available[0]:tabs[i]==workspace_buttons[1]?available[1]:true;
++        // A direct notification may open a normally hidden client. Keep its context visible until leaving.
++        show[i]=!(o->keys[i]&UI_CHAT_HIDE)||(active&&enabled&&(chat_tabs_state.direct||workspace_open_target[0]));
++        if(active&&enabled&&show[i])selected=i;
++    }
++    workspace_tabs_layout(workspace_tab_strip,tabs,show,o->count,selected);
++}
++static void chat_order_update(void) {
++    ui_chat_order *o=&chat_tabs_state.edit;
++    unsigned enabled=0;
++    for(unsigned i=0;i<o->count;i++)enabled+=!(o->keys[i]&UI_CHAT_HIDE);
++    for(unsigned i=0;i<o->count;i++){
++        int index=chat_lookup(o->keys[i]);lv_obj_t *tab=chat_tabs_state.clients[index].tab;
++        bool hidden=o->keys[i]&UI_CHAT_HIDE,active=tab==chat_active_tab();
++        lv_image_set_src(chat_tabs_state.logos[i],lv_image_get_src(lv_obj_get_child(tab,0)));
++        lv_obj_set_style_opa(chat_tabs_state.logos[i],hidden?LV_OPA_50:LV_OPA_COVER,0);
++        ui_text(chat_tabs_state.labels[i],chat_tabs_state.clients[index].name);
++        tint(chat_tabs_state.labels[i],hidden?MUTED:INK);
++        lv_obj_t **a=chat_tabs_state.actions[i];
++        gemini_review_disabled(a[0],i==0);gemini_review_disabled(a[1],i+1==o->count);
++        gemini_review_disabled(a[2],!hidden&&(active||enabled==1));
++        ui_text(lv_obj_get_child(a[2],0),hidden?(ui_locale_english()?"Show":"显示"):(ui_locale_english()?"Hide":"隐藏"));
++        lv_obj_center(lv_obj_get_child(a[2],0));
++    }
++}
++static void chat_order_action(lv_event_t *event) {
++    unsigned code=(unsigned)(uintptr_t)lv_event_get_user_data(event),row=code/3,action=code%3;
++    ui_chat_order *o=&chat_tabs_state.edit;
++    if(!chat_tabs_state.sheet||row>=o->count||lv_obj_has_state(chat_tabs_state.actions[row][action],LV_STATE_DISABLED))return;
++    if(action==2)o->keys[row]^=UI_CHAT_HIDE;
++    else {
++        unsigned target=action?row+1:row-1;
++        if(target>=o->count)return;
++        uint8_t key=o->keys[row];o->keys[row]=o->keys[target];o->keys[target]=key;
++        lv_obj_scroll_to_view(chat_tabs_state.labels[target],LV_ANIM_OFF);
++    }
++    chat_order_update();
++}
++static void chat_order_finish(lv_event_t *event) {
++    if(!chat_tabs_state.sheet)return;
++    if(event&&lv_event_get_user_data(event)&&memcmp(&chat_tabs_state.order,&chat_tabs_state.edit,sizeof(ui_chat_order))){
++        if(!ui_chat_order_save(&chat_tabs_state.edit)){
++            ui_text(chat_tabs_state.hint,ui_locale_english()?"Could not save. Try again.":"保存失败，请重试");return;
++        }
++        chat_tabs_state.order=chat_tabs_state.edit;
++    }
++    lv_obj_t *panel=chat_tabs_state.sheet;chat_tabs_state.sheet=NULL;
++    visible(panel,false);lv_obj_delete_async(panel);
++    if(event)render_codex();
++}
++static void chat_order_open(lv_event_t *event) {
++    if(current_page!=8||chat_tabs_state.sheet||workspace_switch_input_busy()||
++       !lv_obj_has_flag(codex_keyboard,LV_OBJ_FLAG_HIDDEN)||gemini_view.browsing||
++       !lv_obj_has_flag(codex_reply_overlay,LV_OBJ_FLAG_HIDDEN))return;
++    lv_indev_t *input=lv_event_get_indev(event);if(input)lv_indev_wait_release(input);
++    lv_dropdown_close(codex_project_picker);lv_dropdown_close(gemini_view.picker);
++    chat_tabs_state.edit=chat_tabs_state.order;
++    bool en=ui_locale_english();
++    lv_obj_t *sheet=chat_tabs_state.sheet=card(lv_screen_active(),0,0,1280,720);
++    lv_obj_set_style_pad_all(sheet,0,0);lv_obj_set_style_radius(sheet,0,0);
++    ui_bg_color(sheet,lv_color_hex(0x10181C),0);ui_bg_opa(sheet,LV_OPA_80,0);
++    lv_obj_t *panel=card(sheet,260,88,760,544);lv_obj_set_style_pad_all(panel,28,0);
++    lv_obj_t *title=label(panel,en?"Chat clients":"对话客户端",0,0,680,false);
++    ui_text_font(title,&tab5_font_30,0);
++    chat_tabs_state.hint=muted(panel,en?"Switch clients before hiding the current one.":"调整顺序或隐藏客户端。隐藏当前客户端前，请先切换。",0,48,700);
++    ui_text_font(chat_tabs_state.hint,&tab5_font_20,0);
++    lv_obj_t *list=chat_tabs_state.list=lv_obj_create(panel);lv_obj_remove_style_all(list);
++    lv_obj_set_pos(list,0,94);lv_obj_set_size(list,704,300);lv_obj_set_scroll_dir(list,LV_DIR_VER);
++    for(unsigned i=0;i<chat_tabs_state.count;i++){
++        int y=92*i;
++        lv_obj_t *row=shape(list,0,y,692,82,0x303D42,14);
++        lv_obj_t *logo=chat_tabs_state.logos[i]=lv_image_create(row);
++        lv_obj_align(logo,LV_ALIGN_LEFT_MID,18,0);
++        chat_tabs_state.labels[i]=label(row,"",80,25,248,false);
++        lv_label_set_long_mode(chat_tabs_state.labels[i],LV_LABEL_LONG_DOT);
++        for(unsigned k=0;k<3;k++){
++            const char *name=k==0?(en?"Up":"上移"):k==1?(en?"Down":"下移"):"";
++            lv_obj_t *b=chat_tabs_state.actions[i][k]=button(row,name,340+110*k,10,k==2?120:98,chat_order_action,3*i+k);
++            lv_obj_set_height(b,62);lv_obj_center(lv_obj_get_child(b,0));
++            ui_bg_color(b,lv_color_hex(k==2?0x39545F:0x405056),0);
++        }
++    }
++    chat_tabs_state.cancel=button(panel,en?"Cancel":"取消",348,420,164,chat_order_finish,0);
++    chat_tabs_state.apply=button(panel,en?"Done":"完成",528,420,176,chat_order_finish,1);
++    lv_obj_set_height(chat_tabs_state.cancel,64);lv_obj_set_height(chat_tabs_state.apply,64);
++    lv_obj_center(lv_obj_get_child(chat_tabs_state.cancel,0));lv_obj_center(lv_obj_get_child(chat_tabs_state.apply,0));
++    ui_bg_color(chat_tabs_state.apply,lv_color_hex(BLUE),0);ui_text_color(chat_tabs_state.apply,lv_color_hex(0x173642),0);
++    chat_order_update();
++}
++static void chat_register(uint8_t key,const char *name,lv_obj_t *tab){
++    if(!key||key>=UI_CHAT_HIDE||chat_lookup(key)>=0||chat_tabs_state.count>=UI_CHAT_MAX)return;
++    unsigned i=chat_tabs_state.count++;
++    chat_tabs_state.clients[i].key=key;chat_tabs_state.clients[i].name=name;chat_tabs_state.clients[i].tab=tab;
++    lv_obj_add_event_cb(tab,chat_order_open,LV_EVENT_LONG_PRESSED,NULL);
++}
++
+ #endif
+ static bool workspace_update_clients(void) {
+     if(!workspace_buttons[0])return true;
+@@ -2738,11 +2889,6 @@
+     if(codex_drafts)for(int i=0;i<80;i++)if(codex_drafts[i].id[0]&&(codex_drafts[i].dirty||codex_drafts[i].request[0]||(codex_drafts[i].text&&codex_drafts[i].text[0])||codex_drafts[i].images[0][0]))available[codex_drafts[i].client?1:0]=true;
+     int count=available[0]+available[1];
+ #if TAB5_GEMINI_SESSION_ENABLED
+-    // Gemini is explicitly selected, never an automatic newest-task choice.
+-    lv_obj_t *view_tabs[]={workspace_buttons[0],workspace_buttons[1],gemini_view.tab};
+-    // Keep three stable, equal targets. Old clients with no catalog or
+-    // retained draft are visibly disabled, rather than shifting other logos.
+-    bool view_available[]={true,true,true};
+     for(int i=0;i<2;i++) {
+         bool disabled=lv_obj_has_state(workspace_buttons[i],LV_STATE_DISABLED);
+         if(available[i]&&disabled) {
+@@ -2754,8 +2900,21 @@
+         }
+     }
+     visible(workspace_empty_label,false);
+-    unsigned selected=gemini_view.active?2:available[workspace_client]?workspace_client:3;
+-    workspace_tabs_layout(workspace_tab_strip,view_tabs,view_available,3,selected);
++    chat_layout(available);
++    if(chat_tabs_state.sheet&&!gemini_view.active)return false;
++    if(!workspace_open_target[0]&&!chat_tabs_state.direct){
++        if(chat_hidden(CHAT_CODEX))available[0]=false;
++        if(chat_hidden(CHAT_CLAUDE))available[1]=false;
++        count=available[0]+available[1];
++    }
++    bool masked=!gemini_view.active&&!chat_tabs_state.direct&&!workspace_open_target[0]&&
++        chat_hidden(workspace_client?CHAT_CLAUDE:CHAT_CODEX);
++    visible(chat_tabs_state.empty_left,masked);visible(chat_tabs_state.empty_right,masked);
++    if(!gemini_view.active)visible(codex_list,!masked);
++    if(masked){
++        if(count==1)workspace_choose(available[1]?1:0);
++        return false;
++    }
+     if(gemini_view.active){gemini_session_refresh(now);return false;}
+ #else
+     visible(workspace_empty_label,!count);
+@@ -2770,6 +2929,7 @@
+     if(!workspace_open_target[0]||workspace_switch_busy())return;
+     if(esp_timer_get_time()/1000>workspace_open_deadline){workspace_open_target[0]=0;ui_text(codex_receipt,UI_L(68));return;}
+     if(!workspace_choose(workspace_open_client))return;
++    chat_tabs_state.direct=true;
+     cJSON *task=NULL;
+     cJSON_ArrayForEach(task,item(item(shown,workspace_key()),"tasks"))if(!strcmp(text(task,"id"),workspace_open_target)) {
+         char target[37];snprintf(target,sizeof(target),"%s",workspace_open_target);workspace_open_target[0]=0;
+@@ -2796,7 +2956,8 @@
+     if(workspace_switch_pending>=0){workspace_switch_pending=-1;ui_text(codex_voice_hint,"");}
+ }
+ static void workspace_changed(lv_event_t *e) {
+-    if(e&&lv_obj_has_state(lv_event_get_target(e),LV_STATE_DISABLED))return;
++    if(chat_tabs_state.sheet||(e&&lv_obj_has_state(lv_event_get_target(e),LV_STATE_DISABLED)))return;
++    chat_tabs_state.direct=false;
+     bool was_gemini=gemini_session_active();gemini_session_leave();
+     workspace_cancel_recent_entry();
+     workspace_open_target[0]=0;
+@@ -2848,6 +3009,10 @@
+     unsigned other=1-workspace_client;
+     cJSON *latest=workspace_latest_task(workspace_client,true);
+     cJSON *other_latest=workspace_latest_task(other,true);
++#if TAB5_GEMINI_SESSION_ENABLED
++    if(chat_hidden(other?CHAT_CLAUDE:CHAT_CODEX))other_latest=NULL;
++    if(chat_hidden(workspace_client?CHAT_CLAUDE:CHAT_CODEX))latest=NULL;
++#endif
+     // A tie keeps the current client. Missing catalogs have no candidate.
+     if(other_latest&&(!latest||num(other_latest,"updatedAt")>num(latest,"updatedAt")))return workspace_choose(other);
+     if(!latest||!codex_save_draft())return false;
+@@ -5628,6 +5793,7 @@
+     overview_domestic();render_home_task();settings_feedback(next?UI_L(260):UI_L(261),false);
+ }
+ static void workbench_go(lv_event_t *e) {
++    if(chat_tabs_state.sheet)return;
+     int target=(int)(intptr_t)lv_event_get_user_data(e);
+     if(target>=0)workspace_open_target[0]=0;
+     if(target==8){
+@@ -6335,6 +6501,17 @@
+     ui_text_color(codex_send_button,lv_color_hex(0x173642),0);
+ #if TAB5_GEMINI_SESSION_ENABLED
+     gemini_session_create(tasks_page,task_left,task_right);
++    chat_register(CHAT_CODEX,"Codex",workspace_buttons[0]);
++    chat_register(CHAT_CLAUDE,"Claude",workspace_buttons[1]);
++    chat_register(CHAT_GEMINI,"Gemini",gemini_view.tab);
++    chat_load();
++    chat_tabs_state.empty_left=shape(task_left,0,72,342,392,SURFACE,0);
++    chat_tabs_state.empty_right=card(tasks_page,414,0,806,512);
++    lv_obj_add_flag(chat_tabs_state.empty_left,LV_OBJ_FLAG_CLICKABLE);
++    lv_obj_t *empty_prompt=muted(chat_tabs_state.empty_right,ui_locale_english()?"Choose a client":"请选择上方客户端",0,0,620);
++    lv_obj_set_style_text_align(empty_prompt,LV_TEXT_ALIGN_CENTER,0);lv_obj_center(empty_prompt);
++    visible(chat_tabs_state.empty_left,false);visible(chat_tabs_state.empty_right,false);
++    lv_obj_add_event_cb(workbench_nav[1],chat_order_open,LV_EVENT_LONG_PRESSED,NULL);
+ #endif
+     lv_obj_add_event_cb(codex_voice_button,compose_track,LV_EVENT_PRESSING,NULL);
+     lv_obj_add_event_cb(codex_send_button,compose_action_feedback,LV_EVENT_CLICKED,NULL);
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -862,7 +862,7 @@
+     for(unsigned i=0;i<2;i++)workspace_tab_select(workspace_buttons[i],i==workspace_client&&!lv_obj_has_state(workspace_buttons[i],LV_STATE_DISABLED));
+ }
+ static void gemini_session_clicked(lv_event_t *e) {
+-    (void)e;if(gemini_view.active)return;
++    (void)e;if(gemini_view.active||chat_tabs_state.sheet)return;
+     // The first paired read may precede the session summary.
+     // Never infer availability from quota, stale data or another client's sync.
+     int64_t clicked_at=esp_timer_get_time()/1000;
+@@ -883,6 +883,8 @@
+     workspace_switch_pending=-1;workspace_open_target[0]=0;
+     workspace_cancel_recent_entry();lv_dropdown_close(codex_project_picker);codex_keyboard_done(NULL);
+     gemini_view.active=true;gemini_view.selected_row=-1;
++    chat_tabs_state.direct=false;
++    visible(chat_tabs_state.empty_left,false);visible(chat_tabs_state.empty_right,false);
+     visible(gemini_view.original_right,false);visible(session_project_label,false);visible(codex_project_picker,false);visible(codex_list,false);
+     visible(gemini_view.left,true);visible(gemini_view.right,true);
+     workspace_tab_select(workspace_buttons[0],false);workspace_tab_select(workspace_buttons[1],false);workspace_tab_select(gemini_view.tab,true);
+--- a/firmware/main/ui_prefs.c
++++ b/firmware/main/ui_prefs.c
+@@ -63,6 +63,19 @@
+         seen|=1u<<order[i];
+     }
+     return true;
++}
++bool ui_chat_order_load(ui_chat_order *order) {
++    nvs_handle_t h;size_t length=sizeof(*order);
++    if(nvs_open("aibot_tab5",NVS_READONLY,&h)!=ESP_OK)return false;
++    esp_err_t result=nvs_get_blob(h,"chat_order",order,&length);nvs_close(h);
++    return result==ESP_OK&&length==sizeof(*order)&&order->count<=UI_CHAT_MAX;
++}
++bool ui_chat_order_save(const ui_chat_order *order) {
++    if(!order->count||order->count>UI_CHAT_MAX)return false;
++    nvs_handle_t h;if(nvs_open("aibot_tab5",NVS_READWRITE,&h)!=ESP_OK)return false;
++    esp_err_t r=nvs_set_blob(h,"chat_order",order,sizeof(*order));
++    if(r==ESP_OK)r=nvs_commit(h);
++    nvs_close(h);return r==ESP_OK;
+ }
+ bool ui_home_order_load(uint8_t *order) {
+     uint8_t saved[UI_HOME_PROVIDERS];size_t size=sizeof(saved);
+--- a/firmware/main/ui_prefs.h
++++ b/firmware/main/ui_prefs.h
+@@ -2,6 +2,12 @@
+ #include <stdbool.h>
+ #include <stdint.h>
+ #include <stddef.h>
++// Stable client keys, independent of the quota-provider order and IPC indices.
++#define UI_CHAT_MAX 16
++#define UI_CHAT_HIDE 128
++typedef struct {uint8_t count,keys[UI_CHAT_MAX];} ui_chat_order;
++bool ui_chat_order_load(ui_chat_order *order);
++bool ui_chat_order_save(const ui_chat_order *order);
+ #define UI_CLOCK_STYLES 9
+ #define UI_HOME_GOOGLE_PROVIDER 11 // Append-only; existing persisted indices 0..10 unchanged.
+ #define UI_HOME_PROVIDERS 12
+--- a/tests/ui-preview/saver_prefs_test.c
++++ b/tests/ui-preview/saver_prefs_test.c
+@@ -6,29 +6,49 @@
+ #include "countdown.h"
+ static ui_date_countdown date_disk,date_pending;
+ static bool date_exists;
++static ui_chat_order chat_disk,chat_pending;
+ static int disk=-1,pending=-1;static bool fail_open,fail_set,fail_commit;
+ static uint8_t order_disk[UI_HOME_PROVIDERS],order_pending[UI_HOME_PROVIDERS];
+ static size_t order_len,pending_len;
+ static int model_disk=-1,model_pending=-1,legacy_models=-1;
+ static int clock_disk=-1,clock_pending=-1;
+ static int orientation_disk=-1,orientation_pending=-1;
+-int nvs_open(const char *name,int mode,nvs_handle_t *h){assert(!strcmp(name,"aibot_tab5"));(void)mode;*h=1;memcpy(order_pending,order_disk,sizeof(order_disk));pending_len=order_len;pending=disk;model_pending=model_disk;clock_pending=clock_disk;orientation_pending=orientation_disk;return fail_open?-1:0;}
++int nvs_open(const char *name,int mode,nvs_handle_t *h){assert(!strcmp(name,"aibot_tab5"));(void)mode;*h=1;chat_pending=chat_disk;memcpy(order_pending,order_disk,sizeof(order_disk));pending_len=order_len;pending=disk;model_pending=model_disk;clock_pending=clock_disk;orientation_pending=orientation_disk;return fail_open?-1:0;}
+ void nvs_close(nvs_handle_t h){(void)h;}
+ int nvs_get_u8(nvs_handle_t h,const char *key,uint8_t *value){(void)h;if(!strcmp(key,"orientation")){if(orientation_disk<0)return -1;*value=(uint8_t)orientation_disk;return 0;}if(!strcmp(key,"clock_style")){if(clock_disk<0)return -1;*value=(uint8_t)clock_disk;return 0;}if(!strcmp(key,"home_models")){if(legacy_models<0)return -1;*value=(uint8_t)legacy_models;return 0;}assert(!strcmp(key,"saver_style"));if(disk<0)return -1;*value=(uint8_t)disk;return 0;}
+ int nvs_get_u16(nvs_handle_t h,const char *key,uint16_t *value){(void)h;assert(!strcmp(key,"home_providers"));if(model_disk<0)return -1;*value=(uint16_t)model_disk;return 0;}
+ int nvs_set_u16(nvs_handle_t h,const char *key,uint16_t value){(void)h;assert(!strcmp(key,"home_providers"));if(fail_set)return -1;model_pending=value;return 0;}
+ int nvs_set_u8(nvs_handle_t h,const char *key,uint8_t value){(void)h;if(fail_set)return -1;if(!strcmp(key,"orientation"))orientation_pending=value;else if(!strcmp(key,"clock_style"))clock_pending=value;else {assert(!strcmp(key,"saver_style"));pending=value;}return 0;}
+-int nvs_get_blob(nvs_handle_t h,const char *key,void *data,size_t *length){(void)h;if(!strcmp(key,"home_order")){
++int nvs_get_blob(nvs_handle_t h,const char *key,void *data,size_t *length){(void)h;
++if(!strcmp(key,"chat_order")){
++    if(!chat_disk.count||*length<sizeof(chat_disk))return -1;
++    memcpy(data,&chat_disk,sizeof(chat_disk));*length=sizeof(chat_disk);return 0;
++}
++if(!strcmp(key,"home_order")){
+     if(!order_len||*length<order_len)return -1;
+     memcpy(data,order_disk,order_len);*length=order_len;return 0;
+ }assert(!strcmp(key,"date_countdown"));if(!date_exists)return -1;assert(*length>=sizeof(date_disk));memcpy(data,&date_disk,sizeof(date_disk));*length=sizeof(date_disk);return 0;}
+-int nvs_set_blob(nvs_handle_t h,const char *key,const void *data,size_t length){(void)h;if(!strcmp(key,"home_order")){
++int nvs_set_blob(nvs_handle_t h,const char *key,const void *data,size_t length){(void)h;
++if(!strcmp(key,"chat_order")){
++    if(fail_set||length!=sizeof(chat_pending))return -1;
++    memcpy(&chat_pending,data,length);return 0;
++}
++if(!strcmp(key,"home_order")){
+     assert(length==sizeof(order_disk));if(fail_set)return -1;
+     memcpy(order_pending,data,length);pending_len=length;return 0;
+ }assert(!strcmp(key,"date_countdown")&&length==sizeof(date_disk));if(fail_set)return -1;memcpy(&date_pending,data,length);return 0;}
+ int nvs_erase_key(nvs_handle_t h,const char *key){(void)h;(void)key;assert(!"Unexpected erase during preferences regression");return ESP_ERR_NVS_NOT_FOUND;}
+-int nvs_commit(nvs_handle_t h){(void)h;if(fail_commit)return -1;memcpy(order_disk,order_pending,sizeof(order_disk));order_len=pending_len;disk=pending;model_disk=model_pending;clock_disk=clock_pending;orientation_disk=orientation_pending;if(date_pending.version){date_disk=date_pending;date_exists=true;}return 0;}
++int nvs_commit(nvs_handle_t h){(void)h;if(fail_commit)return -1;chat_disk=chat_pending;memcpy(order_disk,order_pending,sizeof(order_disk));order_len=pending_len;disk=pending;model_disk=model_pending;clock_disk=clock_pending;orientation_disk=orientation_pending;if(date_pending.version){date_disk=date_pending;date_exists=true;}return 0;}
+ int main(void) {
++    ui_chat_order stored={0},tabs={.count=5,.keys={3,2,129,7,11}};
++    assert(!ui_chat_order_load(&stored)&&ui_chat_order_save(&tabs));
++    assert(ui_chat_order_load(&stored)&&!memcmp(&stored,&tabs,sizeof(tabs)));
++    tabs.keys[0]=4;
++    fail_commit=true;assert(!ui_chat_order_save(&tabs));fail_commit=false;
++    fail_set=true;assert(!ui_chat_order_save(&tabs));fail_set=false;
++    fail_open=true;assert(!ui_chat_order_save(&tabs));fail_open=false;
++    assert(ui_chat_order_load(&stored)&&stored.keys[0]==3);
++    puts("CHAT_ORDER_PREFS_OK separate storage and write failure recovery");
+     assert(ui_orientation_load()==0);
+     for(int mode=0;mode<=2;mode++)assert(ui_orientation_save(mode)&&ui_orientation_load()==mode);
+     fail_commit=true;assert(!ui_orientation_save(0)&&ui_orientation_load()==2);fail_commit=false;
+--- a/tests/ui-preview/ui_preview_stubs.h
++++ b/tests/ui-preview/ui_preview_stubs.h
+@@ -100,6 +100,14 @@
+ bool ui_date_countdown_load(ui_date_countdown *v){*v=preview_date_countdown;return v->version==1;}
+ bool ui_date_countdown_save(const ui_date_countdown *v){if(preview_date_save_fail)return false;preview_date_countdown=*v;return true;}
+ unsigned ui_home_models_load(void) {return (1u<<1)|(1u<<5)|(1u<<6);}
++static ui_chat_order preview_chat_saved;
++static bool preview_chat_fail;
++static int preview_chat_writes;
++bool ui_chat_order_load(ui_chat_order *o){*o=preview_chat_saved;return o->count!=0;}
++bool ui_chat_order_save(const ui_chat_order *o){
++    if(preview_chat_fail)return false;
++    preview_chat_saved=*o;preview_chat_writes++;return true;
++}
+ static unsigned preview_saved_models;
+ static uint8_t preview_order[UI_HOME_PROVIDERS];
+ static int preview_order_writes;
+--- a/tests/ui-preview/workspace_brand_tabs_test.h
++++ b/tests/ui-preview/workspace_brand_tabs_test.h
+@@ -3,6 +3,7 @@
+     (void)event;workspace_preview_clicks++;
+ }
+ 
++static void google_overview_click(lv_indev_t *,lv_obj_t *);
+ static void check_workspace_brand_tabs(void) {
+     reply_open_state_setup(1);
+     codex_draft *draft=codex_draft_for(codex_selected,false);
+@@ -21,6 +22,42 @@
+     lv_area_t disabled_bounds;lv_obj_get_coords(workspace_buttons[0],&disabled_bounds);
+     reply_pointer_tap(disabled_touch,(lv_point_t){(disabled_bounds.x1+disabled_bounds.x2)/2,(disabled_bounds.y1+disabled_bounds.y2)/2});
+     assert(workspace_client==1&&preview_submit_count==writes&&preview_reads==reads&&preview_sync_count==syncs);
++    lv_area_t long_press;lv_obj_get_coords(gemini_view.tab,&long_press);
++    camera_touch_point=(lv_point_t){long_press.x1+40,long_press.y1+28};
++    camera_touch_state=LV_INDEV_STATE_PRESSED;lv_indev_read(disabled_touch);
++    lv_tick_inc(650);lv_indev_read(disabled_touch);
++    camera_touch_state=LV_INDEV_STATE_RELEASED;lv_indev_read(disabled_touch);
++    assert(!gemini_session_active()&&workspace_client==1);
++    assert(chat_tabs_state.sheet&&lv_obj_has_state(chat_tabs_state.actions[1][2],LV_STATE_DISABLED));
++    capture("chat-clients");
++    google_overview_click(disabled_touch,chat_tabs_state.actions[2][0]);
++    google_overview_click(disabled_touch,chat_tabs_state.actions[1][0]);
++    assert(chat_tabs_state.edit.keys[0]==CHAT_GEMINI);
++    google_overview_click(disabled_touch,chat_tabs_state.actions[1][2]);
++    assert(chat_tabs_state.edit.keys[1]==(CHAT_CODEX|UI_CHAT_HIDE));
++    capture("chat-clients-custom");
++    google_overview_click(disabled_touch,chat_tabs_state.cancel);
++    assert(!chat_tabs_state.sheet&&!preview_chat_writes&&chat_tabs_state.order.keys[0]==CHAT_CODEX);
++    lv_obj_send_event(workbench_nav[1],LV_EVENT_LONG_PRESSED,NULL);
++    assert(chat_tabs_state.sheet);
++    google_overview_click(disabled_touch,chat_tabs_state.actions[2][0]);
++    google_overview_click(disabled_touch,chat_tabs_state.actions[1][0]);
++    google_overview_click(disabled_touch,chat_tabs_state.actions[1][2]);
++    preview_chat_fail=true;google_overview_click(disabled_touch,chat_tabs_state.apply);
++    assert(chat_tabs_state.sheet&&!preview_chat_writes&&chat_tabs_state.order.keys[0]==CHAT_CODEX);
++    preview_chat_fail=false;google_overview_click(disabled_touch,chat_tabs_state.apply);
++    assert(!chat_tabs_state.sheet&&preview_chat_writes==1&&workspace_client==1&&!gemini_session_active());
++    chat_load();render_codex();lv_obj_update_layout(lv_screen_active());
++    assert(lv_obj_has_flag(workspace_buttons[0],LV_OBJ_FLAG_HIDDEN)&&lv_obj_get_x(gemini_view.tab)==0&&lv_obj_get_x(workspace_buttons[1])>0);
++    capture("chat-clients-two");
++    preview_chat_saved=(ui_chat_order){.count=4,.keys={CHAT_CLAUDE,CHAT_CLAUDE,99,CHAT_CODEX}};
++    chat_load();assert(chat_tabs_state.order.count==3&&chat_tabs_state.order.keys[2]==CHAT_GEMINI);
++    preview_chat_saved=(ui_chat_order){.count=3,.keys={CHAT_GEMINI,CHAT_CODEX|UI_CHAT_HIDE,CHAT_CLAUDE|UI_CHAT_HIDE}};
++    chat_load();render_codex();lv_obj_update_layout(lv_screen_active());
++    assert(lv_obj_is_visible(chat_tabs_state.empty_right)&&lv_obj_get_width(gemini_view.tab)==342);
++    capture("chat-clients-single");
++    preview_chat_saved=(ui_chat_order){0};chat_load();render_codex();lv_obj_update_layout(lv_screen_active());
++    assert(preview_submit_count==writes&&preview_reads==reads&&preview_sync_count==syncs);
+     lv_indev_delete(disabled_touch);
+ #else
+     assert(lv_obj_get_height(workspace_buttons[1])==64&&lv_obj_get_width(workspace_buttons[1])==342);
+@@ -76,6 +113,13 @@
+     lv_obj_t *tabs[7],*badges[7];
+     bool present[7]={true,true,false,true,false,false,false};
+     for(int i=0;i<7;i++)tabs[i]=workspace_tab_create(workspace_tab_strip,logos[i],workspace_preview_tab_click,i,&badges[i]);
++#if TAB5_GEMINI_SESSION_ENABLED
++    preview_chat_saved=(ui_chat_order){.count=3,.keys={CHAT_GEMINI,CHAT_CLAUDE,CHAT_CODEX}};
++    chat_register(7,"Harness A",tabs[3]);chat_register(11,"Harness B",tabs[4]);chat_load();
++    assert(chat_tabs_state.order.count==5&&chat_tabs_state.order.keys[0]==CHAT_GEMINI&&
++           chat_tabs_state.order.keys[3]==7&&chat_tabs_state.order.keys[4]==11);
++    chat_tabs_state.count=3;preview_chat_saved=(ui_chat_order){0};chat_load();
++#endif
+     // Check the actual two client controls in the denser layout as well as
+     // generic future tabs; restore them before exercising the rest of the UI.
+     lv_obj_t *mixed[]={workspace_buttons[0],workspace_buttons[1],tabs[2],tabs[3]};

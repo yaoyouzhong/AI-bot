@@ -15,7 +15,9 @@ final class MacTab5BLEStatusTests: XCTestCase {
             "session": String(repeating: "b", count: 32), "sequence": 91,
             "data": ["fixture": String(repeating: "合成🙂", count: padding / 10)]])
     }
-    private func expand(_ wire: Data) throws -> Data {
+    private func expand(_ wire: Data) throws -> Data { try Self.expandStatus(wire) }
+    // The signed Wi-Fi firmware header negotiates the same packed envelope.
+    static func expandStatus(_ wire: Data) throws -> Data {
         let root = try MacTab5Protocol.object(wire)
         guard root["type"] as? String == "tab5_packed" else { return wire }
         let size = try XCTUnwrap(root["size"] as? Int)

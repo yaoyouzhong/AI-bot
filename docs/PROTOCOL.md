@@ -2059,6 +2059,16 @@ status headers support Wi-Fi observation. English resource catalogs omit only le
 4, 7 and 8 (28536 bytes); Chinese/unknown restores the full catalog with existing CRC deduplication.
 No control, pairing, authorization, content, resource ID or desktop language preference changes.
 
+## macOS 0.6.57 与 TAB5 337-R7、337-R10 的可选字段
+
+- v1 的 `data.gemini` 沿用客户端状态与完成字段，`running` 仅在有活动任务时发送正整数。ESP8266 只接收 `state` 和 `completionActive`，不含会话、项目或回复能力。任务总览沿用 Codex 和 Claude 的只读任务清单。
+- `data.quotaForecast[provider]` 只随已启用的 TAB5 额度源发送。`window` 取 `week` 或 `short`，`reset` 和可选的 `emptyAt` 为 Unix 秒，`risk` 为布尔值。样本不足时省略 `emptyAt`。旧版可同时省略 `daily`。
+- 337-R10 对 `codex`、`claude`、`gemini` 的有效窗口读取小写字符串 `level`。依次为 `normal`、`watch`、`tight`、`critical`，对应 1 至 4 级。只有 3、4 级的 `risk` 为真。仅实测余量为零时发送 `exhausted: true`。缺少或无法识别 `level` 时，设备沿用旧版时间和风险提示。
+- 有效周窗提供 `daily`，表示每天可用的总额度百分点。用余量除以距重置天数（最少按 1 天计），向下保留一位小数。无需预计耗尽时间。短窗不带此值。满足估算条件时可附 `emptyAt`，离散程度至少 0.30 且预计时长在 120 秒至 192 小时之间时附 `earliestAt`、`latestAt`，均为 Unix 秒。
+- 每家只发一个窗口。先选等级较高者，同级先选实测耗尽，再选有估计的窗口。同为风险且都有估计时优先更早的 `emptyAt`，其余相同优先周窗。账号、去重标识、用量习惯和提醒记录均不进入此对象。ESP8266 不接收此对象。
+- 桌面 App 目录先于下节 CLI 目录，索引无法验证主会话时关闭 App 入口。两者共用 `catalog`、`project-list`、`select` 和只读租约。重新读取使用同一行当前的快照发起 `select`，成功后必须换用新快照。计数针对完整的可读快照，过滤及截断另有标记。
+- 配对 Wi-Fi 以及下文 337-R11 起受支持的已认证自动目录通道上的 `data.geminiReplyVersion=1` 表示可查询回复状态。加密 `gemini-reply` 仅接受 `v=2,kind,op,session,issuedAt,share,id,snapshot`。操作 `lease` 只查询，`send` 另须提供非空的 `message`，上限 2000 个 UTF-8 字节。请求时间限过去 6 秒到未来 2 秒。返回 `v,share,id,snapshot,reply`。Mac 仅在核验 App 托管的 Sidecar 后声明此能力，CLI 会话始终只读。`sent` 表示客户端接收，`unknown` 表示须在电脑核对，不得重发。
+
 ## TAB5 按需查看 Gemini CLI 会话（Windows / macOS）
 
 本节取代旧的逐项目审核和整页预载流程。沿用加密的 `antigravity-read` v2 认证、时效和防重放检查，仅允许已配对、启用会话活动且有新鲜直连 Wi-Fi 心跳的设备。USB、BLE、小屏和公开状态不承载历史。无需桌面弹窗。每次打开 Gemini 页从新目录请求开始。
@@ -2072,3 +2082,76 @@ No control, pairing, authorization, content, resource ID or desktop language pre
 ### 只读交互验收
 
 沿用 1280×720 对话页、现有列表、48 像素按钮、字体、颜色和全屏阅读器。未知计数时允许点击，不显示零。确认真空会话后保留无可读文本提示。Windows 与 Mac 原生分别验证配对、轮换、拒绝过期请求及两条不同内容的会话。TAB5 使用双语 `TAB5_GEMINI_REVIEW_ONLY` 离屏触控测试核对无预读、读者切换、断连清空和旧端升级提示。实机和真实账号另验。
+
+## TAB5 337-R7 · Gemini App 原会话文字回复（Windows 开发版）
+
+- 状态 `data.geminiReplyVersion=1` 允许设备在已选详情页查询写入能力。旧桥接继续使用只读租约，旧设备可忽略此字段。`antigravity-read` 的字段及操作保持只读。
+- `kind=gemini-reply` 仅走配对 Wi-Fi 的加密 RPC。请求恰含 `v=2, kind, op, session, issuedAt, share, id, snapshot`，其中 `op=lease` 只读状态，`op=send` 另含非空 `message`（UTF-8 最多 2000 字节，允许换行、回车、制表符）。拒绝其他字段，包括本地路径和原始会话 ID。时间范围为过去 6 秒至未来 2 秒，沿用现有 nonce 防重放。仅按设备选中的本地 App 条目解析目标，发送前核验配对、授权、项目、日志修改时间和空闲状态。
+- 成功响应含 `v=2, share, id, snapshot, reply`。状态为 `readonly`（CLI 等只读来源）、`offline`、`busy`、`ready`、`pending`、`sent`（客户端已接收，模型可能仍在生成）、`failed` 或 `unknown`（需在电脑确认）。同一选择快照最多提交一次，随后仅查询回执。重新读取使用原先的 select 流程并轮换快照。USB、蓝牙、ESP8266、公开状态接口不提供写入。
+- 输入区复用 Codex 的 LVGL 控件，语音服务使用独立 owner。展开查看历史保留本次草稿，关闭阅读页、切换会话或撤销授权时清除。没有跨端草稿同步、图片或工具审批。仅在本机 Sidecar 运行时通过当前 Windows 用户专用命名管道交付。不会记录消息正文。和其他命令行参数一样，调用期间同用户进程可能看到参数。
+
+## TAB5 337-R9 额度预测 / Adaptive quota forecast
+
+Windows 0.6.57 对 TAB5 的 `data.quotaForecast` 按提供方传递每家一个窗口。`codex`、`claude` 与 `gemini` 使用相同规则。只读取账户百分比和对应的重置时间，Gemini 只取启用的 Gemini Models，按 100 减去剩余百分比计算已用量。与本机 token、次数、现金余额无关。ESP8266 帧不含这些字段。
+
+- 保留 `window`（`short` 或 `week`）、`reset`、`emptyAt`、`daily`、`risk`。时间是 Unix 秒，`daily` 是周额度建议每日可用的百分点。缺少有效时间时等待样本。
+- 可选 `earliestAt` 与 `latestAt` 成对给出波动范围，包围 `emptyAt`。这是基于速度差估算的区间，没有统计置信度承诺。显示时上限截至重置，缺失或无效时按单值处理。旧固件可继续读取 `emptyAt`。
+- 可选 `level` 为 `normal`、`watch`、`tight`、`critical`。区间跨过重置或风险未确认时只显示关注。连续两个不同采样点的耗尽上界均比重置早超过 5 分钟才设置 `risk=true`，此时单点预测剩余不超过一小时为 `critical`，其余为 `tight`。旧桥接不提供等级时沿用 `risk`。优先显示已确认风险，其次关注，再优先有预测的窗口。
+- 至少 4 个样本，短周期 15 分钟、周周期 30 分钟，累计增量至少 0.25 个百分点。过期、断档超过 11 分钟、额度回升、重置时间明显变化或已识别的账号变化后重新检查序列。重复时间戳不增加预警次数。
+- Windows 仅在本机按提供方、窗口和可用账号标识分隔近 30 天的两小时汇总，分工作日和周末，使用历史数据前至少覆盖两天、两小时。不在协议中发送账号、指纹或习惯数据。上游未提供标识时仅能根据来源、套餐、重置和读数变化判断，不能保证识别同套餐的无痕换号。
+
+The optional range and severity extend the existing TAB5 forecast without a protocol version change. Unix timestamps are seconds. Older readers can use the point estimate and risk flag. Neither local usage history nor account identifiers are added to the device frame.
+
+## TAB5 337-R10 额度等级 / Quota severity
+
+0.6.57 的四级预警修订沿用 `data.quotaForecast`。Codex、Claude、Gemini Models 的新规则替代 R9 的分级与主次顺序，估算方法、时间单位及有效性校验不变。国内提供方与 ESP8266 不变。
+
+| 等级 | level | 本周期可用量 | 桌面行为 |
+|---|---|---|---|
+| 1 用量正常 | normal | 大于 30% | 页面显示 |
+| 2 注意用量 | watch | 大于 15% 且不超过 30% | 页面显示 |
+| 3 额度紧张 | tight | 大于 5% 且不超过 15% | 建议切换模型 |
+| 4 即将耗尽 | critical | 不超过 5% | 建议为重要任务保留额度 |
+
+1. 有有效百分比和未来重置时间就能分级。`emptyAt` 和区间独立可选，缺少样本时仍显示等级。实际为零时附加可选 `exhausted=true`，仍为 4 级，提示已耗尽并等待重置。没有 `level` 的旧桥接仍走原有回退逻辑。
+2. 若估计区间下界或单值早于重置，1 级最多升为 2 级。连续两个不同时间戳的耗尽上界（无区间则为单值）均比重置早超过 5 分钟，2 级可升为 3 级，3 级仅在估计一小时内耗尽时升为 4 级。每次最多在余量基础上升一档。当距重置不超过 5 分钟且还有余量时，最多显示 2 级。已耗尽仍显示 4 级。风险字段 `risk` 为真当且仅当最终等级为 3 或 4。
+3. 短周期和周周期分别分级，每家显示较高者。同级优先已耗尽，其次有时间估计，再按既有次序选择。每家显示的窗口独立计入提醒。过期、禁用、无效读数均不产生提醒。
+4. Windows 只在本机保存提供方、窗口与账号（缺失时按套餐或来源）组合的哈希、重置时刻和已经处理的最高等级。同一周期重置时刻允许 60 秒抖动。3 级与 4 级各提醒一次，跳级只报最高级，不因回落、切换语言或重启重报。多家同轮升级合并为一条并逐行列出，后续升级不受旧的五分钟普通通知节流影响。禁用或勿扰期间的升级静默处理，退出勿扰不补弹。系统气泡实际出现与否仍受操作系统设置影响。
+
+Severity is independent of an ETA. Use the measured remaining percentage first and let sustained consumption raise the baseline by at most one level. A missing ETA must not hide the grade. The optional `exhausted` flag distinguishes an observed zero from a prediction. Keep the highest handled severity per provider, account, window and reset on the host. No alert history is included in device payloads.
+
+## TAB5 337-R13 Gemini 桌面目录
+
+从 337-R19 起，配对状态可带整数 data.geminiCatalogRevision。正值表示当前桥接进程的本机 App 目录可用。标题、工作区、会话成员或顺序变化时递增，时间戳单独变化不触发。仅在已启用活动来源、注册有效且有认证链路时采集，短暂读取失败最多沿用原索引 30 秒。0 表示不提供后台目录，缺字段沿用旧设备的对话页预取。该字段不含名称或路径，也不授予访问权。
+
+设备在唤醒且 Gemini 可见时可跨页预取，沿用认证的 projects、project-list、directory 和不带选中标识的 lease。授权绑定配对、链路、主机和会话，离线、换机或失效即清除。后台不读正文、不请求发送能力，点选后仍以当前 App 目录核对原会话。版本变化仅在未选中客户端且无草稿时换目录。查看回复可对同一授权的行与正文临时读取失败重试至多两次，绝不重发 select 或 send。
+
+配对状态中的 `geminiProjectVersion=1` 表示支持以下 v2 `antigravity-read` 扩展。旧设备的 `catalog` 保留原分页语义。新固件接旧桥接时沿用旧协议。新模式不启动 CLI，不把本机路径、会话原始 ID、标题或项目清单加入公共状态。仅已配对且开启会话活动的设备可按原通道读取。
+
+- 点 Gemini 时发 `projects`，基本字段与 `catalog` 相同。202 后按原规则等待可读的 `project-list`。桥接只列本机 App 的主会话，排除归档、子代理及无可读主记录的项目，沿用最多 96 条的索引范围。按最近活动的项目排序，每个项目内按会话活动倒序。对同名目录增加区分序号。
+- 首次 `project-list` 返回授权标识及至多一条元数据。设备用 `directory` 加 `share` 和从零开始的 `offset` 连续取回标题。响应仅含 `v, share, offset, total, entries`，每条为 `group, project, title`。每批最多 8 条，按编码大小缩小以符合 4096 字节上限。分组编号从零连续递增。设备验证同一授权、偏移、总数及组名一致后一次展示。空项目集不发目录请求。
+- 下拉切换只改本地视图。点击会话后以 `row` 加 `share, offset` 取该行最新别名，响应格式同单行 `project-list`。随后按既有 `select`、`project-list`、历史和续期流程核实选中会话及其回复能力。原始会话与目录只由主机解析。列表续期不改变下拉框或重排会话。离开、换主机、断链和撤销均清空目录。再次进入可重新取得最新快照。
+
+## TAB5 337-R12 任务总览与切换
+
+R12 延用 R11 的协议和任务排序。三个客户端共用三个主状态。绿点“运行中”表示有进行中的任务，包含尚未结束、等待输入的任务。蓝点“空闲”对应 `idle`，即原来的“待命”。白点“离线”表示明确离线或没有有效连接。历史任务和完成提示不能覆盖明确的离线状态。等待、任务数及短时完成提示仅作辅助信息。
+
+Gemini 点击切换与原客户端共用输入保护。共享通道正在读取或同步时先显示会话页，通道释放后只发起一次目录读取。离页、主机或会话变化、连接变化或超时均取消等候，不排队发送文字。
+
+## TAB5 337-R11 桌面状态与 Gemini 会话
+
+任务总览沿用三家共用的优先级。待处理（等待用户输入或被阻塞）优先，其次运行中、已完成、待命、离线。运行中显示活动任务数，完成只在完成提示期内显示。已启动、没有待处理或正在执行的任务时显示待命。客户端退出后显示离线。最近事件的时间只表示活动新旧，不能用 15 分钟无消息推断进程退出。Windows 使用当前系统会话的进程和原有任务信号，Gemini 对应 Antigravity 桌面客户端。
+
+此修订替代此前自动会话仅允许 Wi-Fi 的限制。配对状态帧新增 `data.geminiTransportVersion=1`，声明自动目录支持 USB、Wi-Fi、BLE。旧桥接缺少此字段时，仍可走配对 Wi-Fi。原有手动授权的预览继续限于 Wi-Fi。所有会话操作沿用 v2 的严格 JSON、设备和会话鉴权、时间戳与防重放，不启用二进制扩展。目录、选择、历史、续期和回复绑定同一设备及通道的有效授权。USB 和 BLE 需要各自的确认心跳，检查每个响应片段提交时的授权。切换通道或主机、断开、超时、撤销后清空旧内容，需重新读取。结果不明的发送不自动重试。
+
+All three clients share the same overview states. An idle desktop app stays ready even after a long quiet period. Paired Gemini requests stay on the originating USB, Wi-Fi or BLE link. Require a new catalog after a link change and never replay an uncertain send.
+
+## TAB5 337-R16 分组目录与回复展示
+
+沿用 v2 请求与字段。设备可在同一有效配对授权内显示已校验的连续目录前缀，剩余批次到达前不绑定尚未读取的行。断链、撤销、主机或会话变化及离页均清理。暂时失败只允许重试只读项目与目录请求及无内容列表续期，不重放选择或发送。历史传输中的 page 是同一 turn 的分片，依据 message、part、parts 按序拼接，turn 的边界仍为显式用户输入。会话级 filtered、truncated 不代表每一轮都被裁剪。桌面 App 的正文处理见 [双端交接](development/GEMINI-LINKS-HANDOFF-20261228.md)。
+
+## macOS 0.6.57 与 TAB5 337-R25 的 Gemini 会话
+
+Mac 沿用上文 R11 的通道规则及分组目录协议。首次认证可先准备索引，仍须收到有效状态确认才能读取。未选择会话且目录完整时，设备在原有效期内可以保留标题显示。换通道后，桥接按新连接重新核对权限并发放新的目录授权。旧标题不能用于选择、读取详情、续期或发送。正常退出时，桥接停止提供新的备用 Wi-Fi 目录，在最后一份备用状态失效前维持 USB 的实际采样和有效续期。此过程不延长授权。
+
+只有同一登录用户、由 Antigravity 托管且通过同构建验证的辅助进程可用时，Mac 才声明回复能力。仅可向已明确选定、工作区有效、处于空闲且步骤基线完整的 App 主会话提交文字。失联后停止声明，已提交快照仍可查询终态。CLI 始终只读，ESP8266 不接收目录和回复能力。历史记录按零基轮次与轮内分片读取，切换通道不得重放选择和发送。

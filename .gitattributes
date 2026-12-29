@@ -42,3 +42,8 @@ docs/development/tab5-335-source/335.patch -whitespace
 
 /docs/development/tab5-336-source/336.patch -text whitespace=cr-at-eol
 /docs/development/tab5-336-source/SOURCE-SHA256.txt text eol=lf
+
+/docs/development/tab5-337-gemini/*.patch -text -whitespace
+/docs/development/tab5-337-gemini/SOURCE-SHA256.txt text eol=lf
+
+/docs/development/tab5-337-gemini/R*-SOURCE-SHA256.txt text eol=lf

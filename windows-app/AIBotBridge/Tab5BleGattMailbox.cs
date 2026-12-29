@@ -97,6 +97,7 @@ internal sealed class Tab5BleGattMailbox : IDisposable
     private Task SerializeWriteAsync(Func<Task> write,CancellationToken token) =>
         SerializedAsync(async ()=>{await write();return true;},token);
     private async Task WriteAsync(byte[] bytes,bool acknowledged,CancellationToken token) {
+        Tab5BleVoice.CheckDelivery();
         using var writer=new DataWriter();writer.WriteBytes(bytes);
         long started=Environment.TickCount64;
         GattCommunicationStatus? status=null;byte? protocol=null;

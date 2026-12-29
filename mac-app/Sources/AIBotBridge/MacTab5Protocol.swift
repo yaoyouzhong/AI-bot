@@ -138,6 +138,9 @@ enum MacTab5Protocol {
                 }
             }
         }
+        if let forecast = snapshot.quotaForecast, !forecast.isEmpty {
+            data["quotaForecast"] = try object(encoder.encode(forecast))
+        }
         data["quotaDetails"] = details
         for (key, value) in additions { data[key] = value }
         let frame = try json(["version": 1, "type": "tab5_status", "deviceId": device,

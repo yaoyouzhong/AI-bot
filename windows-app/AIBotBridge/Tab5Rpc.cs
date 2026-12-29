@@ -93,7 +93,7 @@ internal sealed partial class Tab5Service
                 else if(replay)result=(409,new{error="already_submitted"});
                 else if(!opened.Data.IsEmpty&&Text(root,"kind") is not ("image-chunk" or "benchmark" or "screen-preview")&&
                     !(Text(root,"kind")=="gallery"&&(Text(root,"op") is "guideSummary" or "workSummary")))result=(400,new{error="unexpected_binary_data"});
-                else if(Text(root,"kind")=="antigravity-read")
+                else if(Text(root,"kind") is "antigravity-read" or "gemini-reply")
                     return ReadReviewedAntigravity(root,pair,key,nonce,transport,reviewedDelivery,token);
                 else if(Text(root,"kind") is "ota" or "ota_probe")result=allowOta?RpcOta(root,transport,binaryReply,bulkReply):(409,new{error="firmware_requires_ota_transport"});
                 else if(Text(root,"kind")=="screen-preview")result=ScreenPreview.Receive(root,opened.Data.ToArray(),ScreenPreviewContext,id,transport);

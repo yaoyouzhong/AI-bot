@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.57 - 2026-12-27
+
+### Windows / macOS 0.6.57
+
+**New**
+- Open Chats → Gemini on TAB5 to browse sessions by project on your paired computer. With the sending component enabled and access granted, you can reply to a selected idle desktop session. CLI sessions remain read-only.
+- Codex, Claude, and Gemini now show four quota levels. Alerts for low or nearly exhausted quota appear only when the risk level rises within the current cycle.
+- When enough usage data is available, view an estimate of time remaining and a suggested daily budget for your weekly quota.
+- Preview three animated companions in the small-screen appearance settings without changing your device settings.
+
+**Improvements**
+- The Windows TAB5 display settings use two columns, with direct control of rotation order and expandable Gemini help.
+
 ## 0.6.56 - 2026-12-26
 
 ### Windows / macOS 0.6.56

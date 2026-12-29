@@ -276,7 +276,7 @@ internal sealed partial class Tab5Service : IDisposable
         _usbHostBinding=_usbHostClaimed=false;_usbHostNonce=_usbHostEndpoint="";
         _usbHostFullStatusAt=_usbHostClaimAt=_usbHostRecoveryAt=0;
         Interlocked.Increment(ref _usbGeneration);
-        _usbUpdateReport=null;
+        _usbUpdateReport=null;ObserveReviewedMailbox("USB",null);
         Interlocked.Exchange(ref _usbAckAt,0);
         _usbOnComputerControlPage=false;
         _usbDataActive="";
@@ -333,6 +333,7 @@ internal sealed partial class Tab5Service : IDisposable
         var google=CaptureAntigravityShare(pairing);
         long quotaGeneration=QuotaGeneration();
         snapshot=QuotaProjection?.Invoke(snapshot)??snapshot;
+        if(!ActivitySourceEnabled)snapshot=snapshot with { Gemini=null };
         if(quotaGeneration!=QuotaGeneration()){Republish();return;}
         var resource=BackgroundAssetTransferPaused?null:_assets.Next(snapshot);var sequence=Interlocked.Increment(ref _sequence);
         var advertisedImage=Volatile.Read(ref _ota);
@@ -348,7 +349,7 @@ internal sealed partial class Tab5Service : IDisposable
         int maximum=Volatile.Read(ref _statusMaximum),budget=Tab5StatusCapacity.Budget(maximum);
         var codexProjection=_codexTasks.CaptureProjection(StatusTaskLimits[0]);
         object? ClaudeProjection(int limit)=>ClaudeWorkspace.Snapshot(limit,claudeSession?.GetValueOrDefault("taskId") as string,pairing.DeviceId);
-        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock,_codexTasks.CloudSnapshot(activityEnabled),google.Summary);
+        var status=Tab5Protocol.CaptureStatus(snapshot,pairing.DeviceId,_session,sequence,_assets.Ids,advertisedImage?.Offer,health,claudeSession,DiagnosticInputClock,_codexTasks.CloudSnapshot(activityEnabled),google.Summary,GeminiCatalogRevision(pairing));
         int level=0;
         var codex=codexProjection(StatusTaskLimits[level]);
         var claude=ClaudeProjection(64);
@@ -861,6 +862,7 @@ internal sealed partial class Tab5Service : IDisposable
                                 ack.RootElement.TryGetProperty("usbHostAuthenticated",out var auth)&&auth.ValueKind==JsonValueKind.True&&
                                 ack.RootElement.TryGetProperty("currentHostId",out var currentHost)&&currentHost.ValueKind==JsonValueKind.String&&
                                 currentHost.GetString()==Tab5HostBinding.Id(pairing));
+                            ObserveReviewedMailbox("USB",_usbUpdateReport.OwnerConfirmed&&_usbHostClaimed?pairing:null);
                             _usbStatus="已连接 · "+device.Port;Interlocked.Exchange(ref _usbAckAt,updateAt);
                             _usbDataActive=ack.RootElement.TryGetProperty("active",out var activeLink)&&activeLink.ValueKind==JsonValueKind.String?activeLink.GetString()??"":"";
                             Stage("connected");
@@ -913,11 +915,11 @@ internal sealed partial class Tab5Service : IDisposable
             await Task.Delay(pendingResources?40:FreshPublication()?.MusicActive==true?500:2000,token);
         }
     }
-    internal Task RunBleAsync(CancellationToken token) => new Tab5BleClient(_store,maximum=>Volatile.Read(ref _otaTransfers)>0?null:CurrentFrameForMaximum(maximum),s=>{_bleStatus=s;if(s is "已连接 · 数据已确认" or "已连接 · USB 优先待命")Interlocked.Exchange(ref _bleAckAt,Environment.TickCount64);else{_bleUpdateReport=null;Interlocked.Exchange(ref _bleAckAt,0);}},_assets.Acknowledge,s=>{_bleDiagnostic=s;if(s.StartsWith("FAILED "))_bleLastFailure=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s;},
+    internal Task RunBleAsync(CancellationToken token) => new Tab5BleClient(_store,maximum=>Volatile.Read(ref _otaTransfers)>0?null:CurrentFrameForMaximum(maximum),s=>{_bleStatus=s;if(s is "已连接 · 数据已确认" or "已连接 · USB 优先待命")Interlocked.Exchange(ref _bleAckAt,Environment.TickCount64);else{_bleUpdateReport=null;ObserveReviewedMailbox("BLE",null);Interlocked.Exchange(ref _bleAckAt,0);}},_assets.Acknowledge,s=>{_bleDiagnostic=s;if(s.StartsWith("FAILED "))_bleLastFailure=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s;},
         (nonce,proof,packet,ct)=>VoiceAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,compact:true,transport:"BLE"),
-        (nonce,proof,packet,ct)=>RpcAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,transport:"BLE"),
+        (nonce,proof,packet,ct)=>RpcAsync(_store.Current?.DeviceId??"",nonce,proof,packet,ct,transport:"BLE",reviewedDelivery:Tab5BleVoice.BindDelivery),
         (capability,interactive,maximum)=>Volatile.Read(ref _otaTransfers)>0?null:TelemetryFrame(2,capability>0,capability>=2,interactive,capability>=3,maximum),
-        s=>_bleRpcDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,()=>ResetTelemetryChannel(2),()=>ImageUploadActive||BleGalleryTransferActive,s=>_bleVoiceDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,seq=>AcknowledgeTelemetry(2,seq),version=>ObserveFirmware(_store.Current?.DeviceId??"",version),probeTrace:_bleProbeTrace,nativeLimit:()=>_bleQueueComparison.NativeLimit,bulkWriteLimit:()=>_bleQueueComparison.WriteWindow,bulkWriteSupported:n=>Volatile.Write(ref _bleWriteWindowSupported,n),standby:()=>Tab5BleClient.UsbOwnsActiveState(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),_usbDataActive),queueComparisonActive:()=>_bleQueueComparison.Active,updateFirmwareObserved:(pair,version)=>_bleUpdateReport=new(pair,version,Environment.TickCount64),statusConsentGeneration:StatusConsentGeneration).RunAsync(token);
+        s=>_bleRpcDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,()=>ResetTelemetryChannel(2),()=>ImageUploadActive||BleGalleryTransferActive,s=>_bleVoiceDiagnostic=DateTimeOffset.Now.ToString("HH:mm:ss")+" "+s,seq=>AcknowledgeTelemetry(2,seq),version=>ObserveFirmware(_store.Current?.DeviceId??"",version),probeTrace:_bleProbeTrace,nativeLimit:()=>_bleQueueComparison.NativeLimit,bulkWriteLimit:()=>_bleQueueComparison.WriteWindow,bulkWriteSupported:n=>Volatile.Write(ref _bleWriteWindowSupported,n),standby:()=>Tab5BleClient.UsbOwnsActiveState(Environment.TickCount64,Interlocked.Read(ref _usbAckAt),_usbDataActive),queueComparisonActive:()=>_bleQueueComparison.Active,updateFirmwareObserved:(pair,version)=>{_bleUpdateReport=new(pair,version,Environment.TickCount64);ObserveReviewedMailbox("BLE",pair);},statusConsentGeneration:StatusConsentGeneration).RunAsync(token);
     private static SerialPort Open(string name) {
         var port=new SerialPort(name,460800) {NewLine="\n",ReadTimeout=500,WriteTimeout=2500,DtrEnable=true,RtsEnable=false,Encoding=Encoding.UTF8};
         // Separate short transfer drains any old bulk DMA completion after

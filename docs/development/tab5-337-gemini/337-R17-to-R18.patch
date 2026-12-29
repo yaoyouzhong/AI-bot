@@ -1,0 +1,275 @@
+--- a/firmware/main/rpc_link.c
++++ b/firmware/main/rpc_link.c
+@@ -354,6 +354,13 @@
+     if(kind&&!strcmp(kind,"screen-preview"))return 100;
+     if(kind&&(!strcmp(kind,"computer-control")||!strcmp(kind,"boot-verify")))return 1000;
+     return kind&&(!strcmp(kind,"unlock-pin")||!strcmp(kind,"host-unlock"))?1000:0;
++}
++// Voice start/poll and the read-only Gemini lease share the USB/BLE mailbox.
++// Wait before publishing, never replay a send or selection. Keep the original
++// operation deadline and the independent six-second UI grant unchanged.
++static unsigned rpc_operation_admission(const char *kind,const char *op) {
++    if(kind&&op&&!strcmp(op,"lease")&&(!strcmp(kind,"gemini-reply")||!strcmp(kind,"antigravity-read")))return 1200;
++    return rpc_exchange_admission(kind);
+ }
+ static unsigned rpc_exchange_timeout(const char *kind,bool ota_probe) {
+     if(kind&&!strcmp(kind,"screen-preview"))return 3000;
+@@ -484,7 +491,8 @@
+         gallery_profiles.calls++;
+         free(packet);return result;
+     }
+-    unsigned admission_ms=rpc_exchange_admission(kind);
++    const char *op=reviewed?cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(request,"op")):NULL;
++    unsigned admission_ms=rpc_operation_admission(kind,op);
+     // Photo ranges are immutable and idempotent; bound a stalled BLE chunk
+     // separately from general commands so connection recovery can run promptly.
+     unsigned timeout_ms=link==LINK_BLE&&kind&&!strcmp(kind,"image-chunk")?15000:rpc_exchange_timeout(kind,ota_probe);
+--- a/tests/ui-preview/rpc_admission_test.c
++++ b/tests/ui-preview/rpc_admission_test.c
+@@ -1,88 +1,111 @@
+-#ifdef NDEBUG
+-#undef NDEBUG
+-#endif
+-#include <assert.h>
+-#include <stdbool.h>
+-#include <stdint.h>
+-#include <stdio.h>
+-#include <stdlib.h>
+-#include <string.h>
+-#include "../../firmware/main/rpc_mailbox.inc"
+-typedef enum {LINK_USB,LINK_WIFI,LINK_BLE} link_kind;
+-typedef struct {int kind;} semaphore;
+-typedef semaphore *SemaphoreHandle_t;
+-enum {portMAX_DELAY=0x7fffffff,pdTRUE=1,MALLOC_CAP_SPIRAM=1,MALLOC_CAP_8BIT=2};
+-#define pdMS_TO_TICKS(ms) (ms)
+-static semaphore mutex={1},ready={2};
+-static SemaphoreHandle_t rpc_lock=&mutex,rpc_ready_usb=&ready,rpc_done[2];
+-static rpc_mailbox boxes[2];
+-static uint8_t out[RPC_REQUEST_MAX],in[RPC_RESPONSE_MAX];
+-static unsigned now,host,drain,change,sends,wait_budget,created,deleted;
+-static bool locked,usb,changing,respond,ble_connected;
+-static bool ble_host_authorized(void){return true;}
+-static link_kind current_link;
+-static rpc_mailbox *box(link_kind link){return link==LINK_USB?&boxes[0]:link==LINK_BLE?&boxes[1]:NULL;}
+-static SemaphoreHandle_t completion(link_kind link){return rpc_done[link==LINK_USB?0:1];}
+-static int64_t esp_timer_get_time(void){return (int64_t)now*1000;}
+-static unsigned device_host_epoch(void){return host;}
+-static bool device_host_changing(void){return changing;}
+-static bool tab5_usb_connected(void){return usb;}
+-static void vTaskDelay(unsigned ticks){
+-    assert(!locked&&ticks>0);now+=ticks;
+-    rpc_mailbox *m=box(current_link);
+-    if(change==1&&now>=drain)m->generation++;
+-    if(change==2&&now>=drain)host++;
+-    if(change==3&&now>=drain){if(current_link==LINK_USB)usb=false;else ble_connected=false;}
+-    if(change==4&&now>=drain)changing=true;
+-    if(!change&&drain&&now>=drain)m->active=0;
+-}
+-static int xSemaphoreTake(SemaphoreHandle_t s,unsigned ticks){
+-    if(s==rpc_lock){assert(!locked);locked=true;return pdTRUE;}
+-    assert(!locked&&s&&s->kind==3);rpc_mailbox *m=box(current_link);
+-    sends++;wait_budget=ticks;assert(m->active==m->serial&&m->size==100&&m->out[96]==1);
+-    if(!respond){now+=ticks;return 0;}
+-    now+=20;m->expected=4;m->complete=true;memset(m->in,0xA3,4);return pdTRUE;
+-}
+-static void xSemaphoreGive(SemaphoreHandle_t s){if(s==rpc_lock){assert(locked);locked=false;}else assert(s==rpc_ready_usb);}
+-static SemaphoreHandle_t xSemaphoreCreateBinary(void){created++;semaphore *s=malloc(sizeof(*s));assert(s);s->kind=3;return s;}
+-static void vSemaphoreDelete(SemaphoreHandle_t s){deleted++;free(s);}
+-static void *heap_caps_malloc(size_t n,int caps){assert(caps==3);return malloc(n);}
+-#define RPC_STATUS_UNPUBLISHED_BUSY (-1011)
+-#include "rpc_admission_under_test.inc"
+-static void run(link_kind link,unsigned timeout,unsigned admission,unsigned drain_after,unsigned mutation,bool answer,bool expected){
+-    memset(boxes,0,sizeof(boxes));memset(rpc_done,0,sizeof(rpc_done));
+-    now=1000;host=7;usb=ble_connected=true;changing=locked=false;created=deleted=sends=wait_budget=0;
+-    drain=drain_after?now+drain_after:0;change=mutation;respond=answer;current_link=link;
+-    rpc_mailbox *m=box(link);m->out=out;m->in=in;m->generation=2;m->active=41;m->serial=41;
+-    uint8_t payload[4]={1,2,3,4};size_t length=99;int status=0;
+-    uint8_t *reply=exchange(link,"01234567890123456789012345678901",
+-        "0123456789012345678901234567890123456789012345678901234567890123",payload,4,&length,2,timeout,admission,7,&status);
+-    assert((reply!=NULL)==expected&&!locked&&created==deleted&&!completion(link));
+-    if(expected){assert(length==4&&reply[0]==0xA3&&m->serial==42&&sends==1&&wait_budget==timeout-drain_after);}
+-    else {assert(!length);if(!answer&&drain_after&&!mutation){assert(m->serial==42&&sends==1&&now==1000+timeout);}else assert(!created&&!sends&&m->serial==41);}
+-    if(!expected&&!admission)assert(status==RPC_STATUS_UNPUBLISHED_BUSY);
+-    free(reply);
+-}
+-int main(void){
+-    run(LINK_BLE,6000,0,40,0,true,false);
+-    run(LINK_BLE,6000,1000,40,0,true,true);
+-    run(LINK_USB,6000,1000,40,0,true,true);
+-    run(LINK_BLE,6000,1000,0,0,true,false);
+-    for(unsigned mutation=1;mutation<=4;mutation++)run(mutation==3?LINK_USB:LINK_BLE,6000,1000,40,mutation,true,false);
+-    run(LINK_BLE,6000,1000,40,0,false,false);
+-    for(int route=0;route<2;route++) {
+-        link_kind link=route?LINK_BLE:LINK_USB;
+-        // Reproduce the old immediate collision, then prove bounded admission.
+-        run(link,2000,0,40,0,true,false);
+-        run(link,2000,1000,40,0,true,true);
+-        run(link,2000,1000,990,0,true,true);
+-        run(link,2000,1000,0,0,true,false);
+-        run(link,2000,1000,40,0,false,false);
+-        for(unsigned mutation=1;mutation<=4;mutation++)
+-            run(link,2000,1000,40,mutation,true,false);
+-    }
+-    run(LINK_BLE,10000,0,1000,0,true,false);
+-    run(LINK_BLE,10000,2000,1000,0,true,true);
+-    run(LINK_BLE,10000,2000,0,0,true,false);
+-    puts("RPC_ADMISSION_OK USB/BLE host unlock collision reproduced; two-second total budget; busy control precedes one credential read; 1s bounded admission; unchanged total deadline; disconnect/host/generation/switch abort; no replay");
+-}
++#ifdef NDEBUG
++#undef NDEBUG
++#endif
++#include <assert.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "../../firmware/main/rpc_mailbox.inc"
++typedef enum {LINK_USB,LINK_WIFI,LINK_BLE} link_kind;
++typedef struct {int kind;} semaphore;
++typedef semaphore *SemaphoreHandle_t;
++enum {portMAX_DELAY=0x7fffffff,pdTRUE=1,MALLOC_CAP_SPIRAM=1,MALLOC_CAP_8BIT=2};
++#define pdMS_TO_TICKS(ms) (ms)
++static semaphore mutex={1},ready={2};
++static SemaphoreHandle_t rpc_lock=&mutex,rpc_ready_usb=&ready,rpc_done[2];
++static rpc_mailbox boxes[2];
++static uint8_t out[RPC_REQUEST_MAX],in[RPC_RESPONSE_MAX];
++static unsigned now,host,drain,change,sends,wait_budget,created,deleted;
++static bool locked,usb,changing,respond,ble_connected;
++static bool ble_host_authorized(void){return true;}
++static link_kind current_link;
++static rpc_mailbox *box(link_kind link){return link==LINK_USB?&boxes[0]:link==LINK_BLE?&boxes[1]:NULL;}
++static SemaphoreHandle_t completion(link_kind link){return rpc_done[link==LINK_USB?0:1];}
++static int64_t esp_timer_get_time(void){return (int64_t)now*1000;}
++static unsigned device_host_epoch(void){return host;}
++static bool device_host_changing(void){return changing;}
++static bool tab5_usb_connected(void){return usb;}
++static void vTaskDelay(unsigned ticks){
++    assert(!locked&&ticks>0);now+=ticks;
++    rpc_mailbox *m=box(current_link);
++    if(change==1&&now>=drain)m->generation++;
++    if(change==2&&now>=drain)host++;
++    if(change==3&&now>=drain){if(current_link==LINK_USB)usb=false;else ble_connected=false;}
++    if(change==4&&now>=drain)changing=true;
++    if(!change&&drain&&now>=drain)m->active=0;
++}
++static int xSemaphoreTake(SemaphoreHandle_t s,unsigned ticks){
++    if(s==rpc_lock){assert(!locked);locked=true;return pdTRUE;}
++    assert(!locked&&s&&s->kind==3);rpc_mailbox *m=box(current_link);
++    sends++;wait_budget=ticks;assert(m->active==m->serial&&m->size==100&&m->out[96]==1);
++    if(!respond){now+=ticks;return 0;}
++    now+=20;m->expected=4;m->complete=true;memset(m->in,0xA3,4);return pdTRUE;
++}
++static void xSemaphoreGive(SemaphoreHandle_t s){if(s==rpc_lock){assert(locked);locked=false;}else assert(s==rpc_ready_usb);}
++static SemaphoreHandle_t xSemaphoreCreateBinary(void){created++;semaphore *s=malloc(sizeof(*s));assert(s);s->kind=3;return s;}
++static void vSemaphoreDelete(SemaphoreHandle_t s){deleted++;free(s);}
++static void *heap_caps_malloc(size_t n,int caps){assert(caps==3);return malloc(n);}
++#define RPC_STATUS_UNPUBLISHED_BUSY (-1011)
++#include "rpc_admission_under_test.inc"
++#include "rpc_timeout_under_test.inc"
++static void run(link_kind link,unsigned timeout,unsigned admission,unsigned drain_after,unsigned mutation,bool answer,bool expected){
++    memset(boxes,0,sizeof(boxes));memset(rpc_done,0,sizeof(rpc_done));
++    now=1000;host=7;usb=ble_connected=true;changing=locked=false;created=deleted=sends=wait_budget=0;
++    drain=drain_after?now+drain_after:0;change=mutation;respond=answer;current_link=link;
++    rpc_mailbox *m=box(link);m->out=out;m->in=in;m->generation=2;m->active=41;m->serial=41;
++    uint8_t payload[4]={1,2,3,4};size_t length=99;int status=0;
++    uint8_t *reply=exchange(link,"01234567890123456789012345678901",
++        "0123456789012345678901234567890123456789012345678901234567890123",payload,4,&length,2,timeout,admission,7,&status);
++    assert((reply!=NULL)==expected&&!locked&&created==deleted&&!completion(link));
++    if(expected){assert(length==4&&reply[0]==0xA3&&m->serial==42&&sends==1&&wait_budget==timeout-drain_after);}
++    else {assert(!length);if(!answer&&drain_after&&!mutation){assert(m->serial==42&&sends==1&&now==1000+timeout);}else assert(!created&&!sends&&m->serial==41);}
++    if(!expected&&!admission)assert(status==RPC_STATUS_UNPUBLISHED_BUSY);
++    free(reply);
++}
++int main(void){
++    // USB voice startup and recording-ready polls occupied the shared mailbox
++    // for 698 and 594 ms. Model both on the scheduler's 10 ms tick.
++    const char *kinds[]={"gemini-reply","antigravity-read"};
++    for(unsigned i=0;i<2;i++){
++        unsigned grant=rpc_operation_admission(kinds[i],"lease");
++        assert(grant==1200);
++        assert(!rpc_operation_admission(kinds[i],"send")&&!rpc_operation_admission(kinds[i],"select"));
++        assert(!rpc_operation_admission(kinds[i],"history")&&!rpc_operation_admission(kinds[i],NULL));
++        for(int route=0;route<2;route++){
++            link_kind link=route?LINK_BLE:LINK_USB;
++            run(link,6000,0,700,0,true,false);
++            run(link,6000,grant,700,0,true,true);
++            run(link,6000,grant,600,0,true,true);
++            run(link,6000,grant,1190,0,true,true);
++            run(link,6000,grant,1210,0,true,false);
++            run(link,6000,grant,600,0,false,false);
++            for(unsigned mutation=1;mutation<=4;mutation++)
++                run(link,6000,grant,300,mutation,true,false);
++        }
++    }
++    assert(rpc_operation_admission("voice","start")==2000&&!rpc_operation_admission("other","lease"));
++    puts("VOICE_LEASE_OK USB/BLE 600/700/1190ms contention; bounded; no duplicate or stale request");
++    run(LINK_BLE,6000,0,40,0,true,false);
++    run(LINK_BLE,6000,1000,40,0,true,true);
++    run(LINK_USB,6000,1000,40,0,true,true);
++    run(LINK_BLE,6000,1000,0,0,true,false);
++    for(unsigned mutation=1;mutation<=4;mutation++)run(mutation==3?LINK_USB:LINK_BLE,6000,1000,40,mutation,true,false);
++    run(LINK_BLE,6000,1000,40,0,false,false);
++    for(int route=0;route<2;route++) {
++        link_kind link=route?LINK_BLE:LINK_USB;
++        // Reproduce the old immediate collision, then prove bounded admission.
++        run(link,2000,0,40,0,true,false);
++        run(link,2000,1000,40,0,true,true);
++        run(link,2000,1000,990,0,true,true);
++        run(link,2000,1000,0,0,true,false);
++        run(link,2000,1000,40,0,false,false);
++        for(unsigned mutation=1;mutation<=4;mutation++)
++            run(link,2000,1000,40,mutation,true,false);
++    }
++    run(LINK_BLE,10000,0,1000,0,true,false);
++    run(LINK_BLE,10000,2000,1000,0,true,true);
++    run(LINK_BLE,10000,2000,0,0,true,false);
++    puts("RPC_ADMISSION_OK USB/BLE host unlock collision reproduced; two-second total budget; busy control precedes one credential read; 1s bounded admission; unchanged total deadline; disconnect/host/generation/switch abort; no replay");
++}
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -521,6 +521,36 @@
+     review_age(0);
+     assert(gemini_editing()&&!lv_obj_is_visible(gemini_view.reader)&&!lv_obj_has_state(codex_input,LV_STATE_DISABLED)&&lv_obj_has_state(codex_camera_button,LV_STATE_DISABLED));
+     codex_set_text("Gemini draft");review_age(0);review_capture("inline");
++    // The grouped composer shares the actual mic/cancel buttons. A mailbox
++    // wait during recording must not change selection, close the editor or
++    // treat the partial transcript as an outgoing message.
++    preview_voice_start_enabled=true;
++    lv_textarea_set_cursor_pos(codex_input,LV_TEXTAREA_CURSOR_LAST);
++    google_overview_click(touch,codex_voice_button);
++    assert(codex_voice_waiting&&preview_voice_starts==voices+2);
++    strcpy(preview_voice.phase,"recording");strcpy(preview_voice.source,"dji");
++    preview_voice.busy=preview_voice.ready=true;preview_voice.level=50;
++    codex_voice_tick();
++    for(unsigned cycle=0;cycle<3;cycle++){
++        review_age(2050);
++        assert(gemini_view.pending==GEMINI_READ_LEASE&&preview_gemini_review_query.reply&&!preview_gemini_review_query.message);
++        review_age(cycle?600:700);
++        strcpy(preview_voice.text," voice");codex_voice_tick();
++        assert(codex_voice_waiting&&gemini_view.chosen==10&&lv_obj_is_visible(codex_voice_meter));
++        assert(!strcmp(lv_textarea_get_text(codex_input),"Gemini draft voice"));
++        preview_gemini_review_complete(200,"{\"v\":2,\"share\":\"" REVIEW_GRANT "\",\"id\":\"" REVIEW_ID_A "\",\"snapshot\":\"" REVIEW_SNAP_A "\",\"reply\":\"ready\"}");
++        review_age(0);codex_voice_tick();
++        assert(gemini_menu_loaded()&&!lv_obj_is_visible(gemini_view.retry)&&gemini_view.group==4);
++        assert(lv_obj_is_visible(codex_voice_cancel)&&!lv_obj_is_visible(codex_send_button));
++    }
++    review_capture("voice-lease");
++    google_overview_click(touch,codex_voice_cancel);
++    strcpy(preview_voice.phase,"cancelled");preview_voice.busy=false;
++    codex_voice_tick();review_age(0);preview_voice_start_enabled=false;
++    assert(!codex_voice_waiting&&gemini_view.chosen==10&&gemini_editing()&&preview_submit_count==writes);
++    assert(!strcmp(lv_textarea_get_text(codex_input),"Gemini draft")&&!lv_obj_has_state(gemini_view.view_reply,LV_STATE_DISABLED));
++    review_capture("voice-restored");
++    puts("GEMINI_VOICE_LEASE_OK selected row draft meter 3 renewals cancel no submit");
+     google_overview_click(touch,gemini_view.view_reply);assert(lv_obj_is_visible(gemini_view.reader));
+     assert(gemini_view.pending==GEMINI_READ_HISTORY&&preview_gemini_review_history_reads==grouped_history+1);
+     preview_gemini_review_complete(503,"{}");review_age(0);
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R17";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R18";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)

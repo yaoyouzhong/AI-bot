@@ -3,7 +3,11 @@ using System.Text.Json;
 namespace AIBotBridge;
 
 internal sealed record ToolState(string State, long? AgeSeconds, long CompletionAt = 0, long CompletionSequence = 0,
-    bool NeedsInput = false, bool CompletionActive = false, long TokensToday = 0);
+    bool NeedsInput = false, bool CompletionActive = false, long TokensToday = 0)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Running {get;init;}
+}
 internal sealed record DomesticActivitySnapshot(string ActiveProvider, string State, bool NeedsInput,
     IReadOnlyDictionary<string, LocalProviderUsage> Providers)
 {
@@ -71,6 +75,8 @@ internal sealed record ProviderQuotaSnapshot(
     DateTimeOffset UpdatedAt,
     bool Stale)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ForecastIdentity {get;init;}
     public long? PrimaryWindowSeconds { get; init; }
     public long? WeeklyWindowSeconds { get; init; }
     [System.Text.Json.Serialization.JsonIgnore]
@@ -172,8 +178,11 @@ internal sealed record StatusSnapshot(
     DisplayPolicy? DisplayPolicy = null,
     DomesticActivitySnapshot? DomesticActivity = null,
     string? FollowApp = null,
-    RuntimeHealthSnapshot? RuntimeHealth = null)
+    RuntimeHealthSnapshot? RuntimeHealth = null,
+    ToolState? Gemini = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal Dictionary<string,QuotaEstimate>? Forecasts {get;init;}
     // Local transport projection only; never expose the device's settings.
     [System.Text.Json.Serialization.JsonIgnore]
     internal IReadOnlyDictionary<string,bool>? Tab5Configuration {get;init;}

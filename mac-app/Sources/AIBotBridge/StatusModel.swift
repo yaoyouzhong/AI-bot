@@ -8,6 +8,21 @@ struct ToolState: Codable, Equatable {
     var completionSequence: Int64 = 0
     var completionAt: Int64 = 0
     var tokensToday: Int64 = 0
+    var running: Int? = nil
+
+    func withPresence(_ online: Bool?) -> Self {
+        guard let online else { return self }
+        var value = self
+        if !online {
+            value.state = "offline"
+            value.running = nil
+            value.needsInput = false
+            value.completionActive = false
+        } else if state == "offline" {
+            value.state = "idle"
+        }
+        return value
+    }
 }
 
 struct WeatherSnapshot: Codable, Equatable {
@@ -217,6 +232,15 @@ struct MacStatusSnapshot: Codable {
     var followApp: String? = nil
     var quotaTrend: MacQuotaTrend? = nil
     var tab5Configuration: [String:Bool]? = nil
+    var gemini: ToolState?
+    var quotaForecast: [String: MacQuotaEstimate]?
+
+    // Forecasts are added only to the paired TAB5 projection.
+    private enum CodingKeys: String, CodingKey {
+        case version, time, epochUtc, utcOffsetSeconds, capturedAt, codex, claude, musicPlaying
+        case weather, stocks, systemMetrics, quotas, music, displayPolicy, domesticActivity
+        case domesticQuotas, followApp, quotaTrend, tab5Configuration, gemini
+    }
 }
 
 final class SessionActivityReader {
@@ -251,8 +275,8 @@ final class SessionActivityReader {
             epochUtc: Int64(now.timeIntervalSince1970),
             utcOffsetSeconds: TimeZone.current.secondsFromGMT(for: now),
             capturedAt: now,
-            codex: MacDisplayPolicy.displayCodexState(signals.apply("codex", raw: activity.codex, now: now), epoch:Int64(now.timeIntervalSince1970)),
-            claude: claude,
+            codex: MacDisplayPolicy.displayCodexState(signals.apply("codex", raw: activity.codex, now: now), epoch:Int64(now.timeIntervalSince1970)).withPresence(activity.codexOnline),
+            claude: claude.withPresence(activity.claudeOnline),
             musicPlaying: extras.music?.playing ?? false,
             weather: extras.weather,
             stocks: extras.stocks,
@@ -264,6 +288,8 @@ final class SessionActivityReader {
         )
         snapshot.followApp=follow.update(snapshot,milliseconds:Int64(ProcessInfo.processInfo.systemUptime*1000))
         snapshot.quotaTrend = extras.quotaTrend
+        snapshot.quotaForecast = extras.quotaForecast
+        snapshot.gemini = activity.gemini
         snapshot.domesticQuotas = extras.domesticQuotas
         return snapshot
     }

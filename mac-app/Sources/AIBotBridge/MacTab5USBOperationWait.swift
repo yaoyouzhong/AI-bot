@@ -17,6 +17,14 @@ final class MacTab5USBOperationResult<Value: Sendable>: @unchecked Sendable {
     func pause(_ seconds: TimeInterval) { _ = ready.wait(timeout: .now() + seconds) }
 }
 
+// Written by the RPC worker before publishing its locked result, then read
+// only by the serial queue, including partial writes of one response fragment.
+final class MacTab5DeliveryGate {
+    private var check: (() -> Bool)?
+    func install(_ check: @escaping () -> Bool) { self.check = check }
+    func current() -> Bool { check?() ?? true }
+}
+
 enum MacTab5USBOperationWait {
     static func run<Value>(deadline: TimeInterval, clock: () -> TimeInterval,
                            poll: () -> Value?, pause: (TimeInterval) -> Void,

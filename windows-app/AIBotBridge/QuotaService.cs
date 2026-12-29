@@ -12,12 +12,15 @@ internal sealed class QuotaService
     private readonly QuotaCollectionGate _collection=new();
     private readonly Dictionary<string,ProviderConfigurationStatus> _configuration=new(StringComparer.Ordinal);
     private volatile bool _legacyGoogleUsageAllowed;
+    private readonly bool _useGoogleCache;
     internal IReadOnlyDictionary<string,ProviderConfigurationStatus> ConfigurationSnapshot { get {lock(_sync){var values=new Dictionary<string,ProviderConfigurationStatus>(_configuration,StringComparer.Ordinal);values["antigravity"]=Antigravity.ConfigurationStatus;return values;}} }
     internal bool IsSelected(string provider)=>_collection.Contains(provider);
     internal void SetSelection(IEnumerable<string> providers,bool legacyGoogleUsageAllowed){
         var selected=providers.ToHashSet(StringComparer.Ordinal);_legacyGoogleUsageAllowed=legacyGoogleUsageAllowed;
+        bool startingGoogle=_useGoogleCache&&!IsSelected("antigravity");
         _collection.Set(selected.Where(id=>id is "claude" or "codex" or "antigravity"));
         if(!selected.Contains("antigravity"))Antigravity.StopCollection();
+        else if(startingGoogle&&Antigravity.Snapshot is null)Antigravity.RestoreDisplayCache();
         lock(_sync){if(_snapshot is {} old)_snapshot=new(selected.Contains("claude")?old.Claude:Stale(old.Claude),selected.Contains("codex")?old.Codex:Stale(old.Codex));}
     }
     internal void Stop()=>SetSelection([],false);
@@ -27,6 +30,8 @@ internal sealed class QuotaService
         if(lease is null)return AntigravityQuotaDiagnostic.Empty(AntigravityQuotaOutcome.NotSelected);
         var diagnostic=await Antigravity.RefreshAsync(lease.Token,force,_legacyGoogleUsageAllowed).ConfigureAwait(false);
         if(lease.IsCancellationRequested&&!token.IsCancellationRequested)return diagnostic with{Outcome=AntigravityQuotaOutcome.Revoked,NormalizedStatus=null,SnapshotState=AntigravityQuotaSnapshotState.NoSnapshot,KnownWindowCount=0};
+        if(_useGoogleCache&&!lease.IsCancellationRequested&&diagnostic.Outcome==AntigravityQuotaOutcome.Success)
+            AntigravityQuota.SaveDisplayCache(Antigravity.Snapshot);
         return diagnostic;
     }
     internal AntigravityQuota Antigravity { get; }
@@ -41,6 +46,7 @@ internal sealed class QuotaService
             SetSelection(["antigravity"],legacyGoogleUsageAllowed:false);
             return;
         }
+        _useGoogleCache=true;
         bool? legacyGoogle=QuotaProviderSelection.LegacyGoogleChoice(BridgeSettings.Load());
         SetSelection(DeviceRegistryStore.ProviderIds.Where(id=>id!="antigravity"||legacyGoogle!=false),legacyGoogle==true);
         var cached = SnapshotCache.Load<QuotaSnapshot>("usage-cache.json");
@@ -75,7 +81,7 @@ internal sealed class QuotaService
 
     internal QuotaSnapshot? Snapshot
     {
-        get { lock (_sync) { var google=Antigravity.Snapshot; return google is null?_snapshot:(_snapshot??new QuotaSnapshot(null,null)) with {Antigravity=google}; } }
+        get { lock (_sync) { var google=IsSelected("antigravity")?Antigravity.Snapshot:null; return google is null?_snapshot:(_snapshot??new QuotaSnapshot(null,null)) with {Antigravity=google}; } }
     }
 
     internal async Task RunAsync(CancellationToken cancellationToken)
@@ -218,7 +224,11 @@ internal sealed class QuotaService
         {
             using var response = await Http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
-            return ParseClaude(await response.Content.ReadAsStringAsync(cancellationToken), credential.Value.Plan);
+            var account=credential.Value.Account;
+            return ParseClaude(await response.Content.ReadAsStringAsync(cancellationToken), credential.Value.Plan) with {
+                ForecastIdentity=string.IsNullOrWhiteSpace(account)?null:
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(account)))
+            };
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         {
@@ -238,6 +248,7 @@ internal sealed class QuotaService
             var result=await CollectCodexAsync((endpoint, ct) => SendCodexAsync(
                 "https://chatgpt.com/backend-api/wham/" + endpoint, credential.Value, ct),
                 credential.Value.Plan, fingerprint, QuotaHistory.Shared, cancellationToken);
+            if(result is not null)result=result with {ForecastIdentity=fingerprint};
             if(result is not null)CodexConnectionHealth.Shared.Observe("usage","ok",DateTimeOffset.UtcNow);
             return result;
         }
@@ -354,7 +365,7 @@ internal sealed class QuotaService
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException){return MigratedDomestic.ProviderConfigurationStatus.Unconfirmed;}
     }
 
-    private static (string Token, string? Plan)? ReadClaudeCredential()
+    private static (string Token, string? Plan, string? Account)? ReadClaudeCredential()
     {
         var path = Path.Combine(AIBotBridge.AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".claude", ".credentials.json");
@@ -364,7 +375,7 @@ internal sealed class QuotaService
             var oauth = document.RootElement.GetProperty("claudeAiOauth");
             var token = String(oauth, "accessToken");
             return string.IsNullOrWhiteSpace(token) ? null
-                : (token, String(oauth, "subscriptionType") ?? String(oauth, "subscription_type"));
+                : (token, String(oauth, "subscriptionType") ?? String(oauth, "subscription_type"), String(oauth,"accountUuid") ?? String(oauth,"account_uuid"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException)
         {

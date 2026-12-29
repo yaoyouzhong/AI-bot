@@ -6,6 +6,10 @@ enum MacESPStatus {
     static func project(_ input: [String: Any], extraCompact: Bool = false) -> [String: Any] {
         var data = input
         for key in ["capturedAt", "time", "musicPlaying", "quotaTrend"] { data.removeValue(forKey:key) }
+        for key in ["quotaForecast", "geminiTransportVersion", "geminiProjectVersion", "geminiCatalogRevision", "geminiReplyVersion", "antigravitySession"] { data[key] = nil }
+        if let gemini = data["gemini"] as? [String: Any], let state = gemini["state"] as? String {
+            data["gemini"] = ["state": state, "completionActive": gemini["completionActive"] as? Bool ?? false]
+        } else { data["gemini"] = nil }
         if var weather = data["weather"] as? [String:Any] {
             for key in ["hourly", "daily", "hourlyStale", "dailyStale"] { weather.removeValue(forKey:key) }
             data["weather"] = weather

@@ -29,9 +29,11 @@ struct MacDisplayPolicy: Codable {
         if s.domesticActivity?.needsInput == true {return "activity"}
         if s.claude.needsInput && s.codex.needsInput, let app=s.followApp,["claude","codex"].contains(app) {return app}
         if s.codex.needsInput {return "codex"};if s.claude.needsInput {return "claude"};if s.codex.completionActive {return "codex"}
+        if s.gemini?.completionActive == true && s.gemini?.state != "offline" { return "pet" }
         if cycleEnabled && !pages.isEmpty {return pages[Int(max(0,s.epochUtc-(cycleStartedAt ?? 0))/Int64(max(1,intervalSeconds)) % Int64(pages.count))]}
         if s.music?.playing==true {return "music"}
         if s.domesticActivity?.state == "working" {return "activity"}
+        if s.gemini?.state == "working", s.codex.state != "working", s.claude.state != "working" { return "pet" }
         if let app=s.followApp,["claude","codex"].contains(app) {return app}
         let codexWorking=s.codex.state=="working",claudeWorking=s.claude.state=="working"
         if codexWorking != claudeWorking {return codexWorking ? "codex":"claude"}
@@ -261,6 +263,8 @@ final class MacMirrorView:NSView {
             if let balance = q.balance { text(String(format:"%.2f %@",balance,q.currency ?? ""),18,78,210,36,24,.white) }
             else { text(deviceLanguage?()=="en" ? "5H \(percent(q.primaryPercent))":"短周期 \(percent(q.primaryPercent))",18,78,210,26,18,.white); text(deviceLanguage?()=="en" ? "WK \(percent(q.weeklyPercent))":"周额度 \(percent(q.weeklyPercent))",18,112,210,26,18,.white) }
             text(MacDomesticSources.displayName(q.plan) ?? "",18,152,210,25,13,.gray); text(q.stale ? "上次成功数据":"账户额度",18,190,210,24,13,q.stale ? .orange:.gray)
+        case "pet" where Self.orbitVisible(s):
+            if let gemini = s.gemini { drawOrbit(gemini, at: s.capturedAt) }
         default:
             let role=s.claude.state=="working" && s.codex.state != "working" ? "claude":"codex"
             text(role.uppercased(),20,20,210,22,15,.cyan);pet(role,centerY:120,animate:s.claude.state=="working" || s.codex.state=="working")
@@ -276,6 +280,39 @@ final class MacMirrorView:NSView {
     private static func providerTitle(_ id:String) -> String { MacDisplayPolicy.pageLabels.first { $0.0 == "domestic_" + id }?.1 ?? id }
     // Keep the independently rendered bridge mirror in the ESP 240x240 page's
     // coordinate system, palette, and native raster text geometry.
+    static func orbitVisible(_ snapshot: MacStatusSnapshot) -> Bool {
+        guard let gemini = snapshot.gemini, ["working", "idle"].contains(gemini.state),
+              !snapshot.codex.needsInput, !snapshot.claude.needsInput else { return false }
+        if snapshot.codex.state == "working" || snapshot.claude.state == "working" { return false }
+        return gemini.state == "working" || gemini.completionActive ||
+            (!snapshot.codex.completionActive && !snapshot.claude.completionActive)
+    }
+    static func orbitFrame(_ state: ToolState, ms: Int) -> Int {
+        if state.state == "working" { return 2 + (ms / 240) % 2 }
+        if state.completionActive { return 4 + (ms / 360) % 2 }
+        return ms % 3400 < 150 ? 1 : 0
+    }
+    // The source is tagged 96 DPI. NSImage source rectangles use points,
+    // so explicitly map the six 112-pixel frames to a 1:1 coordinate space.
+    static let orbit: NSImage? = {
+        guard let url = MacAppResources.bundle.url(forResource: "gemini-orbit", withExtension: "png"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.size = NSSize(width: 672, height: 112)
+        return image
+    }()
+    private func drawOrbit(_ state: ToolState, at date: Date) {
+        let ms = max(0, Int(date.timeIntervalSince1970 * 1000))
+        let frame = Self.orbitFrame(state, ms: ms)
+        let bob = frame < 2 ? 5 - abs(5 - ms / 120 % 10) : 0
+        text("GEMINI",20,20,210,22,15,.cyan)
+        Self.orbit?.draw(in: NSRect(x:64, y:64 + bob, width:112, height:112),
+                         from: NSRect(x:112 * frame, y:0, width:112, height:112),
+                         operation:.sourceOver, fraction:1, respectFlipped:true, hints:nil)
+        let key = frame >= 4 ? "desktop.task_completed" : frame >= 2 ? "activity.working" : "device_status.standby"
+        let caption = UiText.get(key, language: deviceLanguage?() == "en" ? "en" : "zh-CN")
+        centered(caption, NSRect(x:12,y:196,width:216,height:24), .systemFont(ofSize:14, weight:.medium),
+                 frame >= 4 ? .systemGreen : frame >= 2 ? .systemBlue : .lightGray)
+    }
     private static let geminiLogo: NSImage? = {
         guard let url=MacAppResources.bundle.url(forResource:"GeminiMirrorLogo",withExtension:"png") else { return nil }
         return NSImage(contentsOf:url)
