@@ -150,7 +150,12 @@ final class MacPetGuideTests: XCTestCase {
                 }
             }
             XCTAssertGreaterThan(guide.choices.bounds.width,400)
-            XCTAssertEqual(guide.pause.frame.maxX,guide.pause.superview?.bounds.maxX ?? 0,accuracy:2)
+            // Auto Layout aligns the bezel, excluding any native focus-ring margins.
+            let row = try XCTUnwrap(guide.pause.superview)
+            let pause = guide.pause.alignmentRect(forFrame: guide.pause.frame)
+            let choices = guide.choices.convert(guide.choices.alignmentRect(forFrame: guide.choices.bounds), to: row)
+            XCTAssertEqual(pause.maxX, row.bounds.maxX, accuracy: 2)
+            XCTAssertEqual(pause.minX - choices.maxX, 12, accuracy: 2)
             for i in 0..<3 {
                 let label = try XCTUnwrap(guide.choices.label(forSegment:i))
                 XCTAssertFalse(label.contains("appearance."))
