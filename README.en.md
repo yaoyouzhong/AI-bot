@@ -159,13 +159,16 @@ Configure up to four app/folder launchers in Device Center → TAB5 → Computer
 
 <!-- latest-product:start -->
 
-**v1.0.64** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.64)
+**v1.0.66** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.66)
 
-Current public versions: Windows 0.6.55 · Mac 0.6.55 · TAB5 0.2.335-ui · ESP8266 0.5.12
+Current public versions: Windows 0.6.57 · Mac 0.6.57 · TAB5 0.2.337-ui · ESP8266 0.5.13
 
-- **Desktop bridge 0.6.55 · Improvements:** Windows and Mac now show installation progress for art collections. The bridge removes old images only after verifying the new collection and can resend missing images during sync.
-- **TAB5 0.2.335-ui · Improvements:** Gallery sync resumes when enough memory becomes available, even if you stay on Storage Management or another page. Sync also resumes when you exit the camera.
-- **366 Selected Paintings 2026.12.23.16:** Both standard and HD editions add and correct transcriptions of inscriptions on selected Chinese paintings. The calligraphy collection remains at 2026.12.07.2.
+- **Windows bridge 0.6.57:** Open Chats → Gemini on TAB5 to browse sessions by project on your paired computer. With the sending component enabled and access granted, you can reply to a selected idle desktop session. CLI sessions remain read-only.
+- **Windows bridge 0.6.57 · Improvements:** The Windows TAB5 display settings use two columns, with direct control of rotation order and expandable Gemini help.
+- **Mac bridge 0.6.57:** Open Chats → Gemini on TAB5 to browse sessions by project on your paired computer. With the sending component enabled and access granted, you can reply to a selected idle desktop session. CLI sessions remain read-only.
+- **TAB5 firmware 337:** The home task overview prioritizes waiting and running tasks. Open Quota → Model Details for four quota levels and forecasts when available from the bridge.
+- **TAB5 firmware 337 · Improvements:** When switching from USB to Wi-Fi, TAB5 can retry loading a previously displayed Gemini list after a temporary rate limit or timeout, once the connection and permissions are verified again. Reconnecting to the original computer also prompts a recovery attempt. Messages are never resent automatically.
+- **ESP8266 firmware 0.5.13:** Orbit, a new animated companion in mirror mode, switches between idle, working, and completion animations as Gemini activity changes.
 
 <!-- latest-product:end -->
 
@@ -182,11 +185,11 @@ v1.0.61 updates only the Mac bridge. No flashing is required. If delivery is unc
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.55 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-bridge-v0.6.55-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.55 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-bridge-v0.6.55-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| ESP8266 display · first install / upgrade | 0.5.12 | [Download · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.335-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-tab5-0.2.335-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.335-ui | [Download · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-tab5-0.2.335-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.57 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.57 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| ESP8266 display · first install / upgrade | 0.5.13 | [Download · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
+| TAB5 · first install from factory system | 0.2.337-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.337-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
