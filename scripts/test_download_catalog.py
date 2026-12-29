@@ -16,6 +16,65 @@ class DownloadCatalogTests(unittest.TestCase):
     def setUp(self):
         self.data = catalog.load()
 
+    def test_committed_native_index_is_checked_by_metadata_ci(self):
+        catalog.check_update_index(self.data)
+
+    def native_index_fixture(self):
+        rows = self.releases()
+        for number, row in enumerate(rows):
+            row["id"] = 100 + number
+            for asset in row["assets"]:
+                asset.setdefault("size", 100)
+                asset["browser_download_url"] = catalog.asset_url({"tag": row["tag_name"]}, asset["name"])
+        return rows, catalog.update_index(rows, self.data)
+
+    def test_native_index_rejects_bad_hash_selection_and_rehashed_public_url(self):
+        rows, original = self.native_index_fixture()
+        catalog.validate_update_index(self.data, original, releases=rows)
+        for mode in ("mac-hash", "windows-hash", "platform", "url", "size", "checksum"):
+            with self.subTest(mode=mode):
+                index = copy.deepcopy(original)
+                if mode == "mac-hash":
+                    index["sha256"] = "0" * 64
+                elif mode == "windows-hash":
+                    index["windows"]["sha256"] = "0" * 64
+                elif mode == "platform":
+                    index["files"][0] = index["windows"]["files"][0]
+                else:
+                    parsed = json.loads(index["payload"])
+                    target = self.data["downloads"]["macos"]
+                    release = next(r for r in parsed if r["tag_name"] == target["tag"])
+                    asset = next(a for a in release["assets"] if a["name"] == target["file"])
+                    if mode == "url":
+                        asset["browser_download_url"] = "https://example.invalid/" + asset["name"]
+                    elif mode == "size":
+                        asset["size"] += 1
+                    else:
+                        release["assets"] = [a for a in release["assets"] if a["name"] != catalog.checksum_name(target)]
+                    index["payload"] = json.dumps(parsed)
+                    index["sha256"] = hashlib.sha256(index["payload"].encode()).hexdigest()
+                with self.assertRaises(ValueError):
+                    catalog.validate_update_index(self.data, index)
+
+    def test_native_index_live_head_and_history_cannot_be_self_attested(self):
+        rows, index = self.native_index_fixture()
+        changed = copy.deepcopy(index)
+        changed["head"] = changed["windows"]["head"] = 999
+        with self.assertRaisesRegex(ValueError, "public release"):
+            catalog.validate_update_index(self.data, changed, releases=rows)
+        changed = copy.deepcopy(index)
+        parsed = json.loads(changed["payload"])
+        parsed[0]["body"] += " changed"
+        changed["payload"] = json.dumps(parsed)
+        changed["sha256"] = hashlib.sha256(changed["payload"].encode()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "public release"):
+            catalog.validate_update_index(self.data, changed, releases=rows)
+
+    def test_native_index_check_command_requires_the_committed_file(self):
+        with TemporaryDirectory() as temporary, patch.object(catalog, "ROOT", Path(temporary)):
+            with self.assertRaises(FileNotFoundError):
+                catalog.check_update_index(self.data)
+
     def test_update_index_stable_independent_and_compact(self):
         rows = self.releases()
         for i, row in enumerate(rows):

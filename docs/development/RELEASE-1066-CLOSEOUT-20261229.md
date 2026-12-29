@@ -1,6 +1,6 @@
 # v1.0.66 下载与索引收尾验收 / Download and index closeout
 
-本记录承接 [#180](https://github.com/yaoyouzhong/AI-bot/pull/180) 的过时 v1.0.65 生成文件与未验清单。仅更新文档、下载目录和索引；不修改运行时、不构建产品、不改发布原包。本 PR 不关闭 #180，不执行合入。
+本记录承接 [#180](https://github.com/yaoyouzhong/AI-bot/pull/180) 的过时 v1.0.65 生成文件与未验清单。更新文档、下载目录和索引，并精确补强发布元数据分类与校验；不修改运行时、不构建产品、不改发布原包。本 PR 不关闭 #180，不执行合入。
 
 ## 发布身份与实际附件
 
@@ -49,4 +49,19 @@ Mac 维护端已回执真正匿名下载 Gitee 五包和总表并逐项校验通
 
 ## English scope
 
-This documentation-only closeout refreshes the bilingual managed homepage/download blocks, public catalog and native update index from the published v1.0.66 assets. GitHub carries the compact ESP package's independent checksum; Gitee keeps exactly five installer originals and its five-entry checksum list. Existing generation, online and Gitee metadata checks plus all 26 catalog regressions passed. HTTP availability and three historical image inspections do not establish browser rendering, playback or new native execution. The pending checks above remain open. This PR neither merges changes nor closes #180.
+This documentation and release-metadata closeout refreshes the bilingual managed homepage/download blocks, public catalog and native update index from the published v1.0.66 assets. GitHub carries the compact ESP package's independent checksum; Gitee keeps exactly five installer originals and its five-entry checksum list. Existing generation, online and Gitee metadata checks plus the existing catalog regressions passed; added index and classification guards run in standard tooling CI. HTTP availability and three historical image inspections do not establish browser rendering, playback or new native execution. The pending checks above remain open. This PR neither merges changes nor closes #180.
+
+## 精确 CI 分类与索引元数据门禁
+
+- 仅把仓库根目录 `update-index.json` 加入既有元数据路径列表，没有 JSON 通配、目录级豁免或应用运行时改动。嵌套同名文件、近似文件名与其他未知 JSON 仍走原有构建选择。
+- 项目标准 tooling 作业已有的 `test_delivery_flow.py` 覆盖：元数据本身不选产品构建；分别混入 Windows、Mac、ESP8266 源码仍选择相应端，混入真实代码时不因索引元数据豁免而取消检查。
+- `download_catalog.py check` 强制读取已提交索引，校验 schema、两个 payload 的 SHA-256、两端各自五项选包、包大小、同版校验附件与 GitHub 规范公开 URL；缺失索引直接失败。
+- `download_catalog.py verify-online` 在原有实际下载/摘要验证后，还必须与真实公开发布重新生成的索引完全一致，包含发布头与历史。离线 CI 校验不冒充在线最新发布头证明。
+- 标准 `test_download_catalog.py` 对当前仓库真实索引执行不可跳过的检查，另覆盖损坏摘要、错平台、重算摘要后的错误 URL/大小/校验附件、伪造发布头和篡改历史。原 26 项目录回归加 4 项新回归均保留。
+- 本轮隔离快照补齐既有许可证和已提交索引后，以测试进程级 UTF-8 重跑；没有修改系统区域设置、降低断言或跳过失败。PR 继续执行标准 CI；若实际路径选择额外作业，按实际结果验收，不取消或伪造通过。
+
+## 本轮浏览器补充观察
+
+当前 GitHub main 的既有中文首页已实际读取：20 个图片/GIF DOM 节点均已加载。页面刷新后，原有 128 秒视频在静音状态从 0 秒推进至约 31.99 秒，之后在约 65.68 秒暂停，播放器未报错。没有改变系统音量或解除静音，也未改视频文件。
+
+此观察只覆盖当前 main 的既有中文页面和原播放器，不证明本 PR 合入后的最终页面、英文页或 Gitee 页已完成匿名访客渲染。此前的浏览器初始化超时作为历史保留；两站所有语言和最终页面检查继续由原待验事项承接。
