@@ -6,10 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Windows / macOS 0.6.57
 
-- Show four quota levels for Codex, Claude, and Gemini. Alert only when risk rises to a higher level within the same quota window.
-- Estimate remaining usage time and suggest a daily budget for the weekly quota when enough data is available.
-- Preview three companions in the small-screen pet guide without changing the device settings.
-- Browse Gemini desktop sessions by project. Windows with the sending component enabled can send text to an idle Gemini desktop session; macOS and CLI sessions remain read-only.
+**New**
+- Open Chats → Gemini on TAB5 to browse sessions by project on your paired computer. With the sending component enabled and access granted, you can reply to a selected idle desktop session. CLI sessions remain read-only.
+- Codex, Claude, and Gemini now show four quota levels. Alerts for low or nearly exhausted quota appear only when the risk level rises within the current cycle.
+- When enough usage data is available, view an estimate of time remaining and a suggested daily budget for your weekly quota.
+- Preview three animated companions in the small-screen appearance settings without changing your device settings.
+
+**Improvements**
+- The Windows TAB5 display settings use two columns, with direct control of rotation order and expandable Gemini help.
 
 ## 0.6.56 - 2026-12-26
 
