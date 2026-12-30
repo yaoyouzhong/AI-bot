@@ -84,6 +84,9 @@ internal sealed partial class Tab5Service
         return false;
     }
 
+    internal static Task<bool> WaitForGeminiSelectionAsync(object ticket,CancellationToken stop)=>
+        ((ReadRequest)ticket).Selected.WaitAsync(400,stop);
+
     internal AntigravityTab5ReviewedShare.Selection? PendingGeminiSelection(object ticket)
     {
         lock(_reviewedLanGate)
@@ -243,7 +246,10 @@ internal sealed partial class Tab5Service
             while(!stop.IsCancellationRequested && AntigravityReadRequestCurrent(ticket) && ReviewedRequestClock()-Interlocked.Read(ref request.LastRead)<30000 &&
                 (connection is null||connection.State==AntigravitySessionState.Connected) && Heartbeat())
             {
-                if(PendingGeminiSelection(ticket) is not {} selection){await Task.Delay(400);continue;}
+                if(PendingGeminiSelection(ticket) is not {} selection){
+                    await WaitForGeminiSelectionAsync(ticket,stop);
+                    continue;
+                }
                 connection?.Dispose();
                 connection=null;
                 if(fromApp){

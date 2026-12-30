@@ -23,6 +23,7 @@ internal sealed partial class Tab5Service
         internal AntigravitySessionChoice? Target;
         internal string ReplyState="readonly";
         internal AntigravityTab5ReviewedShare.Selection? Selection;
+        internal readonly SemaphoreSlim Selected=new(0,1);
     }
     private long _reviewedRequestRevocation;
     private ReadRequest? _readRequest;
@@ -409,6 +410,7 @@ internal sealed partial class Tab5Service
                 request.Target=null;
                 request.ReplyState="readonly";
                 request.Selection=selection;
+                if(request.Selected.CurrentCount==0)request.Selected.Release();
                 Interlocked.Exchange(ref request.LastRead,ReviewedRequestClock());
             }
             return Reply(202,new{v=2,pending=true});

@@ -209,6 +209,17 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         }
         return last;
     }
+    // Hint only. Never project a title, change authorization or publish from file metadata.
+    internal bool FocusChanged(Focus focus)
+    {
+        if(!focus.Id.StartsWith(Prefix,StringComparison.Ordinal))return false;
+        var id=focus.Id[Prefix.Length..];
+        try{
+            if(!previous.TryGetValue(id,out var last))return true;
+            var file=Log(id);
+            return file==null || file.Length!=last.Length || file.LastWriteTimeUtc!=last.Updated;
+        }catch(Exception e) when(Unreadable(e)){return true;}
+    }
     // Called exclusively by the existing background scanner, never the UI thread.
     internal sealed record Focus(string Id,string Directory,string Key,string? Title,DateTimeOffset Sampled)
     {
