@@ -14,3 +14,19 @@ Windows 交接的独立 337-R27 来源为 `774e475c8e7c92fe3996e91b3c9654099c951
 - 在独立固件工程运行既有 `ui-preview`，设置 `TAB5_GEMINI_REVIEW_ONLY=1`。依次将 `TAB5_GEMINI_FOCUS_ONLY` 设为 `warm`、`cold`、`untitled`、`unknown`、`deferred`、`switch`、`idle`、`offline`、`timeout`、`interrupted`、`previous`、`host`。取消该变量再跑原完整 Gemini 套件。另设 `TAB5_GEMINI_REVIEW_EN=1` 复跑 warm、previous 及原套件。Mac 上实际运行以上 16 次均通过，测试使用合成状态和 RPC 回复。
 - 已查看 1280×720 离屏渲染。中文标题一行，较长英文标题两行，与状态和动画分离。详情标题按原布局省略，轮次、回复与返回均可辨认。点按总览进入第五组第十行，对应内容可读，第一组同名条目未被选中。返回后无自动提交。未在实体屏幕确认。
 - `previous` 先实际点击第二行 B，保留恢复行号后回到首页。活动会话 A 的标题显示在 `orbit_home`，展开 `orbit_overview` 确认 Gemini 排第一、运行中、1 个任务，返回卡片后只点一次查看。断言请求行号 9、未携带消息，阅读器显示 A，返回后提交次数不变。中英文均检查了展开视图。另测 `host` 在导航等待中切换主机代次，迟到的原授权及行号不能打开 A。
+
+## 本地构建结果
+
+桥接与独立工程补丁所在提交 `818268e53f2d1b94fd396b648c73df50589593fb`，补丁 SHA-256 为 `c4279bddd18086d62019f12bba6b240a7121cd57abb1852d2691fb140b10a66d`。仅作 338-R1 开发验证，未安装或刷机。
+
+| 检查 | 结果 |
+| --- | --- |
+| 镜像身份 | `0.2.338-ui`，唯一内嵌 `AIBOT_INTERNAL_REVISION=R1`，App 内嵌 ELF 摘要及镜像尾部摘要一致 |
+| App 与最小 OTA 槽 | 7,185,888 / 7,208,960 B，余 23,072 B。较同工具链 R27 增加 2,064 B，分区未改 |
+| 相机 SRAM | 低区余 48 B、高区余 0 B，与 R27 相同。仅静态通过，尚无真机最小空闲量及最大连续块测量 |
+| Gallery 栈 | 通过，worker 1120 B |
+| Draw | 363 个编译单元，6 个灰度入口排除、6 个彩色入口保留 |
+| ELF | 显示中断、UI 内存、BLE 接收栈和执行保护检查通过 |
+| MAP | `esp_idf_size --diff` 对比组件与对象，`ui.c.obj` 净增 2,023 B，静态 D/IRAM 总计仍为 280,268 B |
+
+开发 BIN SHA-256 为 `ad175716536278f4acb8089bc59c851ad579a253f49deb168be46d1d197b3491`，ELF 为 `7b0b8882acdee27c74a8a66c686fec3649d607ac00bb7ab7125e4f4698e80fda`。未更改正式镜像、版本登记或最新固件入口。
