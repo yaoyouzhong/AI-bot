@@ -194,6 +194,7 @@ internal sealed class QuotaHistory
     internal static QuotaDay[] Daily(IReadOnlyList<QuotaObservation> rows, DateOnly today, int days, TimeZoneInfo zone)
     {
         var result = new List<QuotaDay>();
+        var replayed = ReplayedBeforeReset(rows);
         var creditEvidence = rows.Where(x => !string.IsNullOrEmpty(x.AccountFingerprint)).SelectMany(x =>
             (x.ResetCredits ?? []).Select(e => (x.AccountFingerprint, x.Plan, Evidence: e))).DistinctBy(x => (x.AccountFingerprint, x.Evidence.IdHash)).ToArray();
         for (int d = days - 1; d >= 0; d--)
@@ -210,10 +211,11 @@ internal sealed class QuotaHistory
             bool partial = indexes.Length == 0 || day >= today || !BoundaryCovered(rows, start) || !BoundaryCovered(rows, end);
             foreach (int i in intervals)
             {
+                if (replayed.Contains(i)) { partial = true; windowChanges++; continue; }
                 if (i == 0) continue;
                 var current = rows[i];
                 int baseline = i - 1;
-                while (baseline > 0 && rows[baseline].Weekly is null &&
+                while (baseline > 0 && (replayed.Contains(baseline) || rows[baseline].Weekly is null) &&
                     !string.IsNullOrEmpty(current.AccountFingerprint) &&
                     rows[baseline].AccountFingerprint == current.AccountFingerprint && rows[baseline].Plan == current.Plan)
                     baseline--;
@@ -275,6 +277,37 @@ internal sealed class QuotaHistory
         }
         return result.ToArray();
     }
+    // A reset can be followed by a cached copy of the old window. Do not
+    // count that reading as growth or use it as the next sample's baseline.
+    // Keep the raw samples and the uncertainty flag for diagnostics.
+    private static HashSet<int> ReplayedBeforeReset(IReadOnlyList<QuotaObservation> rows)
+    {
+        var replayed = new HashSet<int>();
+        QuotaObservation? lastPositive = null;
+        bool zeroSeen = false;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (lastPositive is { } old && old.AccountFingerprint == row.AccountFingerprint &&
+                old.Plan == row.Plan && old.WeeklyReset > row.At && row.WeeklyReset > old.WeeklyReset &&
+                row.Weekly == 0 && !SameWindow(old, row))
+            {
+                zeroSeen = true;
+                continue;
+            }
+            if (zeroSeen && lastPositive is { } previous && previous.AccountFingerprint == row.AccountFingerprint &&
+                previous.Plan == row.Plan && previous.WeeklyReset > row.At && row.WeeklyReset > row.At &&
+                previous.Weekly == row.Weekly && SameWindow(previous, row) && row.ResetCredits is not { Length: > 0 })
+            {
+                replayed.Add(i);
+                continue;
+            }
+            zeroSeen = false;
+            lastPositive = row.Weekly > 0 && !string.IsNullOrEmpty(row.AccountFingerprint) ? row : null;
+        }
+        return replayed;
+    }
+
     private static bool SameWindow(QuotaObservation previous, QuotaObservation current) =>
         previous.WeeklyReset is { } previousReset && current.WeeklyReset is { } currentReset &&
         (currentReset == previousReset || previousReset > current.At && currentReset > current.At &&

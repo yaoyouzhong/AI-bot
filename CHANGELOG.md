@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.59 - 2026-12-30
+
+### Windows / macOS 0.6.59
+
+**Fixed**
+- On Windows, a cached Codex reading from the previous weekly window no longer inflates recorded daily usage after a reset to zero. This also corrects yesterday’s value on TAB5.
+- Mac and Windows quota history now count a single reset when that old reading briefly returns. Days with incomplete records remain marked as partial.
+
 ## 0.6.58 - 2026-12-30
 
 ### Windows / macOS 0.6.58

@@ -131,6 +131,7 @@ final class MacQuotaHistory {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar; formatter.timeZone = calendar.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
+        let replays = replayedReadings(rows)
         let days = (0..<min(30, max(1, count))).reversed().map { offset -> MacQuotaTrend.Day in
             let start = calendar.date(byAdding: .day, value: -offset, to: today)!
             let end = calendar.date(byAdding: .day, value: 1, to: start)!
@@ -139,9 +140,10 @@ final class MacQuotaHistory {
             var total = 0.0, carryOver = 0.0
             var comparable = 0, resets = 0, uncertainResets = 0, gaps = 0
             for i in indices where i > 0 {
+                if replays.contains(i) { partial = true; continue }
                 let after = rows[i]
                 var baseline = i - 1
-                while baseline > 0 && rows[baseline].weekly == nil && after.account != nil &&
+                while baseline > 0 && (replays.contains(baseline) || rows[baseline].weekly == nil) && after.account != nil &&
                     rows[baseline].account == after.account && rows[baseline].plan == after.plan { baseline -= 1 }
                 let before = rows[baseline]
                 let sameIdentity = before.account != nil && before.account == after.account
@@ -186,6 +188,30 @@ final class MacQuotaHistory {
                          samples: indices.count, resets: resets, uncertainResets: uncertainResets, gaps: gaps, coverage: coverage, coverageSamples:[first,last,rows.last { $0.at < start },rows.first { $0.at >= end }].map { .init(at:$0?.at,weekly:$0?.weekly) })
         }
         return MacQuotaTrend(days: days, storageWarning: warning)
+    }
+
+    // After a reset to zero the provider can briefly return the exact previous
+    // reading. Keep it for coverage, but never use it as a second reset baseline.
+    private static func replayedReadings(_ rows: [Observation]) -> Set<Int> {
+        var replays = Set<Int>()
+        var lastPositive: Observation?
+        var sawZero = false
+        for (i, row) in rows.enumerated() {
+            if let old = lastPositive, old.account == row.account, old.plan == row.plan,
+               let expiry = old.reset, expiry > row.at, let next = row.reset, next > row.at {
+                if row.weekly == 0, next > expiry, !sameWindow(old, row) {
+                    sawZero = true
+                    continue
+                }
+                if sawZero, row.weekly == old.weekly, sameWindow(old, row) {
+                    replays.insert(i)
+                    continue
+                }
+            }
+            sawZero = false
+            lastPositive = row.account?.isEmpty == false && (row.weekly ?? 0) > 0 ? row : nil
+        }
+        return replays
     }
 
     private static func sameWindow(_ a: Observation, _ b: Observation) -> Bool {
