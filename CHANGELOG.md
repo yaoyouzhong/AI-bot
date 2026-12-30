@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.58 - 2026-12-30
+
+### Windows / macOS 0.6.58
+
+**New**
+- With TAB5 0.2.338-ui, the bridge identifies the active Gemini desktop session so Overview can show its name and open its authorized details.
+
+**Improvements**
+- When one Gemini session is active, the bridge checks it separately to reduce delays while scanning other models.
+- The bridge matches delayed replies to the same turn so it can detect completion even when a long response takes time to appear in the log.
+
 ## 0.6.57 - 2026-12-27
 
 ### Windows / macOS 0.6.57

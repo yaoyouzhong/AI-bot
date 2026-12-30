@@ -11,8 +11,8 @@
     <AssemblyName>AIBotBridge</AssemblyName>
     <RootNamespace>AIBotBridge</RootNamespace>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
-    <Version>0.6.57</Version>
-    <InformationalVersion>0.6.57</InformationalVersion>
+    <Version>0.6.58</Version>
+    <InformationalVersion>0.6.58</InformationalVersion>
     <LocalArt Condition="'$(LocalArt)' == ''">false</LocalArt>
   </PropertyGroup>
   <ItemGroup>

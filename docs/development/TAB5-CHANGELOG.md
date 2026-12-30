@@ -2,6 +2,16 @@
 
 TAB5 versions are independent of the desktop bridge and ESP8266. `versions/TAB5` records the release target; the image's embedded version and matching notes must agree with it before publication.
 
+## 0.2.338-ui - 2026-12-30
+
+**New**
+- With bridge 0.6.58, Overview shows the active Gemini desktop session name. The home screen cycles through tasks when multiple models are working.
+- Tap the Gemini row in Task Overview to open the current authorized session directly. If there is no unique match, choose a session from the list.
+
+**Improvements**
+- Stay at the top of the latest turn to see the final reply refresh automatically when the task finishes. Reloading manually keeps the detail view open.
+- TAB5 preloads the authorized Gemini session list and retries after brief disconnections.
+
 ## 0.2.337-ui - 2026-12-27
 
 **New**
