@@ -101,3 +101,5 @@ R3 真机 USB 启动核验通过，用户确认相机连续 5 次正常。Gemini
 从 R3 追加 [338-R3-to-338-R4.patch](338-R3-to-338-R4.patch)，SHA-256 为 `bddba3eddcfbaaca1ffe37a7b5d8d58a7acda5864ba2be0378bf761966996366`。原 1094 项重放、SDK、配置、分区、内嵌修订、Gallery 栈、绘制后端、相机 SRAM 检查通过。开发 BIN SHA-256 为 `a168c35fdc578c778e4748be60f3b86ad9f762ada6f122f0cbb2ab646b124407`。镜像 7,074,208 B，最小 OTA 槽余 134,752 B，比 R3 增加 128 B。相机静态 SRAM 低段余 3,568 B，高段余 6,208 B，均持平。
 
 LVGL 定向回归 34/34，含切页时钟推进与仅有工作展示信号的并发场景。原生 link_state、voice-control、ota_performance 通过。真机结果另记。
+
+R2 与 R4 各运行 35 个附加场景，均通过 32 个。WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 的失败断言相同。323 张配对预览中 313 张一致，另 10 张仅有升级面板修订号区域差异（x=1097–1112，y=129–145）。R4 比 R3 额外对 display_settings.c、runtime_diagnostics.c 启用 -Os。真机回执见[交接记录](../GEMINI-OVERVIEW-HANDOFF-20261230.md)。
