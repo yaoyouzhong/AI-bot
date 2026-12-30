@@ -1,0 +1,174 @@
+diff --git a/firmware/main/CMakeLists.txt b/firmware/main/CMakeLists.txt
+index 66455229..0378751f 100644
+--- a/firmware/main/CMakeLists.txt
++++ b/firmware/main/CMakeLists.txt
+@@ -105,3 +105,6 @@ set_source_files_properties(codex_remote.c desktop_remote.c codex_read_ack.c ui_
+ set_source_files_properties(gallery_remote.c voice_remote.c gallery_store.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+ 
+ set_property(SOURCE ui.c ui_locale.c APPEND PROPERTY COMPILE_OPTIONS -fstack-usage)
++# Compact the screen controller only. LVGL draw, JPEG, camera, radio and SDK
++# translation units keep their existing target optimization and safety checks.
++set_property(SOURCE ui.c APPEND PROPERTY COMPILE_OPTIONS -Os)
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 02c6975b..1b0ae21d 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R1";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+index 3da340b9..7ae44e4e 100644
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -325,6 +325,7 @@ typedef struct {
+     char session[40];
+     unsigned host;
+ } chat_view_cache;
++typedef struct {char task[37],from[64],to[64];int direction;unsigned stamp;} codex_cached_edge;
+ // Snapshot copies and text assembly are UI task data, not DMA/ISR state.
+ // Keep distinct slots (callbacks may nest) but place the storage in PSRAM.
+ typedef struct {
+@@ -332,6 +333,9 @@ typedef struct {
+     voice_remote_state date_active,date_action,date_tick;
+     voice_remote_state quick_stop,quick_start,quick_cancel,quick_render;
+     char codex_joined[2001],date_joined[2097];
++    // UI-only data, allocated before the first render. Neither buffer is used by DMA.
++    char project_options[4096];
++    codex_cached_edge turn_cache[32];
+     ui_locale_state locale;ui_locale_ui_state locale_ui;char ota_translation[160];
+     lv_obj_t *language_selector,*language_row,*language_feedback;
+     lv_obj_t *home_model_checks[UI_HOME_PROVIDERS];
+@@ -631,8 +635,6 @@ static cJSON *codex_inline_reply;
+ typedef struct {cJSON *value;unsigned stamp;bool latest;uint8_t client;} codex_cached_page;
+ #define CODEX_CACHE_PAGES 32
+ static codex_cached_page codex_reply_cache[CODEX_CACHE_PAGES];
+-typedef struct {char task[37],from[64],to[64];int direction;unsigned stamp;} codex_cached_edge;
+-static codex_cached_edge codex_turn_cache[32];
+ static char codex_read_from_turn[64];
+ static int codex_read_turn_offset;
+ static unsigned codex_cache_stamp;
+@@ -1656,17 +1658,17 @@ static void codex_cache_edge(const char *task,const char *from,const char *to,in
+     if(!from[0]||!to[0]||!strcmp(from,"--")||!strcmp(to,"--")||!strcmp(from,to)||(direction!=-1&&direction!=1))return;
+     int slot=0;unsigned oldest=UINT32_MAX;
+     for(int i=0;i<32;i++) {
+-        codex_cached_edge *edge=&codex_turn_cache[i];
++        codex_cached_edge *edge=&ui_voice_work->turn_cache[i];
+         if(!strcmp(edge->task,task)&&!strcmp(edge->from,from)&&edge->direction==direction){slot=i;break;}
+         if(edge->stamp<oldest){oldest=edge->stamp;slot=i;}
+     }
+-    codex_cached_edge *edge=&codex_turn_cache[slot];
++    codex_cached_edge *edge=&ui_voice_work->turn_cache[slot];
+     snprintf(edge->task,sizeof(edge->task),"%s",task);snprintf(edge->from,sizeof(edge->from),"%s",from);snprintf(edge->to,sizeof(edge->to),"%s",to);
+     edge->direction=direction;edge->stamp=++codex_cache_stamp;
+ }
+ static int codex_cache_turn_index(const char *from,int direction) {
+     for(int i=0;i<32;i++) {
+-        codex_cached_edge *edge=&codex_turn_cache[i];
++        codex_cached_edge *edge=&ui_voice_work->turn_cache[i];
+         if(strcmp(edge->task,codex_selected)||strcmp(edge->from,from)||edge->direction!=direction)continue;
+         int best=-1;
+         for(int j=0;j<CODEX_CACHE_PAGES;j++) {
+@@ -2440,7 +2442,7 @@ static void render_codex(void) {
+     const char *cache_session=text(item(shown,"pcInput"),"session");
+     if(strcmp(cache_session,"--")&&strcmp(codex_cache_session,cache_session)) {
+         for(int i=0;i<CODEX_CACHE_PAGES;i++){cJSON_Delete(codex_reply_cache[i].value);codex_reply_cache[i]=(codex_cached_page){0};}
+-        memset(codex_turn_cache,0,sizeof(codex_turn_cache));
++        memset(ui_voice_work->turn_cache,0,sizeof(ui_voice_work->turn_cache));
+         if(composer)composer->id[0]=0;
+         codex_nav_revision++;
+         cJSON_Delete(codex_inline_reply);codex_inline_reply=NULL;codex_showing_cache=false;codex_refresh_wait_at=0;
+@@ -2468,8 +2470,7 @@ static void render_codex(void) {
+         }
+     }
+     codex_control_style();
+-    // LVGL callbacks share one task; a 4 KB automatic buffer exhausts its stack.
+-    static char options[4096];options[0]=0;int selected_project=-1;
++    char *options=ui_voice_work->project_options;options[0]=0;int selected_project=-1;
+     codex_project_count=0;
+     for(int i=0;i<workspace_project_groups_count&&codex_project_count<24;i++) {
+         workspace_project_group *project=&workspace_project_groups[i];
+@@ -2478,7 +2479,7 @@ static void render_codex(void) {
+         unsigned unread=session_unread_count(workspace_client,id);char prefix[16]="";
+         if(unread)snprintf(prefix,sizeof(prefix),"[%u] ",unread);
+         size_t used=strlen(options),needed=strlen(prefix)+strlen(name)+(codex_project_count?1:0);
+-        if(used+needed>=sizeof(options))break;
++        if(used+needed>=sizeof(ui_voice_work->project_options))break;
+         if(codex_project_count)options[used++]='\n';
+         size_t plen=strlen(prefix),nlen=strlen(name);
+         memcpy(options+used,prefix,plen);used+=plen;memcpy(options+used,name,nlen);used+=nlen;options[used]=0;
+@@ -2488,7 +2489,7 @@ static void render_codex(void) {
+     }
+     if(!codex_project_count) {
+         // An older bridge still supplies the global recent-task list.
+-        snprintf(options,sizeof(options),"%s",count?UI_L(50):UI_L(51));
++        snprintf(options,sizeof(ui_voice_work->project_options),"%s",count?UI_L(50):UI_L(51));
+         codex_project_ids[0][0]=0;codex_project_count=1;selected_project=0;
+     }
+     if(selected_project<0)selected_project=0;
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+index cf28dccf..2329502f 100644
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -2302,6 +2302,51 @@ static void reader_paging_test(void){
+     puts("READER_PAGES_OK exact 2200+tail, 388px restore, UTF8, 3/7 pages, ordering, retry, generation, switch, no sends");
+ }
+ 
++// Exercise both UI-only PSRAM buffers at their existing limits. Re-render
++// the project picker between seeding the page cache and looking up each turn.
++static void check_ui_workspace_storage(void){
++    reply_open_state_setup(0);
++    unsigned sends=preview_submit_count;
++    const char *task="11111111-1111-4111-8111-111111111111";
++    assert(!strcmp(codex_selected,task));
++    assert(sizeof(ui_voice_work->turn_cache)==32*sizeof(codex_cached_edge));
++    assert(sizeof(ui_voice_work->project_options)==4096);
++    cJSON *remote=item(shown,"codexTasks"),*projects=item(remote,"projects");
++    for(int i=1;i<24;i++){
++        char id[17],label[159];
++        snprintf(id,sizeof(id),"%016x",i);
++        memset(label,'a'+i,158);label[158]=0;
++        cJSON *row=cJSON_CreateObject();cJSON_AddItemToArray(projects,row);
++        cJSON_AddStringToObject(row,"id",id);cJSON_AddStringToObject(row,"name",label);
++    }
++    for(int i=0;i<32;i++){
++        char src[64],dst[64];
++        snprintf(src,sizeof(src),"turn-%02d",i);snprintf(dst,sizeof(dst),"turn-%02d",i+1);
++        codex_cache_edge(task,src,dst,1);
++        cJSON *msg=cJSON_CreateObject();
++        cJSON_AddStringToObject(msg,"taskId",task);
++        cJSON *view=cJSON_AddObjectToObject(msg,"replyView");
++        cJSON_AddStringToObject(view,"turnId",dst);cJSON_AddNumberToObject(view,"page",0);
++        cJSON_Delete(codex_reply_cache[i].value);codex_reply_cache[i].value=msg;
++    }
++    render_codex();
++    assert(codex_project_count==24);
++    size_t length=strlen(ui_voice_work->project_options);
++    assert(length>3500&&length<4096);
++    for(int i=0;i<32;i++){
++        char src[64];snprintf(src,sizeof(src),"turn-%02d",i);
++        assert(codex_cache_turn_index(src,1)==i&&codex_cache_turn_index(src,-1)==-1);
++    }
++    codex_cache_edge(task,"turn-32","turn-33",1);
++    assert(codex_cache_turn_index("turn-00",1)==-1);
++    assert(codex_cache_turn_index("turn-31",1)==31);
++    cJSON_ReplaceItemInObject(item(shown,"pcInput"),"session",cJSON_CreateString("new-session"));
++    render_codex();
++    for(int i=0;i<32;i++)assert(!ui_voice_work->turn_cache[i].stamp&&!codex_reply_cache[i].value);
++    assert(preview_submit_count==sends);
++    printf("R2_CACHE_OK projects=%d optionBytes=%zu edges=32 eviction=1 cleared=32 submits=0\n",codex_project_count,length);
++}
++
+ int main(void) {
+ #ifdef _WIN32
+     // A failed offline test must return failure to the runner instead of
+@@ -2322,6 +2367,7 @@ int main(void) {
+     assert(ui_time_value(&steady,1200000,120100,120100)==1200000); // deliberate large clock correction
+     if(getenv("TAB5_LANGUAGE_BOOT_EN")||getenv("TAB5_CHAT_EN"))preview_display_language=1;
+     lv_init(); ui_start();
++    if(getenv("TAB5_UI_STORAGE_ONLY")){check_ui_workspace_storage();return 0;}
+     if(getenv("TAB5_WEATHER_SOURCE_ONLY")){
+         const char *url="https://example.invalid/first-section/long-component/no-truncation/third-and-fourth-section/provider/license/complete-credit/terms?version=1&section=attribution#end";
+         cJSON *sample=cJSON_CreateObject();
