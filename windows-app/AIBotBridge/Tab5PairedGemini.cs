@@ -71,7 +71,10 @@ internal sealed partial class Tab5Service
                 ShareAntigravityHistory(ticket,[],recipient,project,ticket) &&
                 _reviewedAntigravity.AttachMetadata(ticket,titles,request.Grouped))
             {
-                if(request.Grouped)request.Headings=GeminiDirectory(items,titles);
+                if(request.Grouped){
+                    request.Headings=GeminiDirectory(items,titles);
+                    request.FocusMenu=items.ToArray();
+                }
                 request.Lazy=true;
                 return true;
             }
@@ -127,7 +130,7 @@ internal sealed partial class Tab5Service
     // Wake on the actual paired request, independent of the tray refresh.
     // Only one owner at a time. Coalesced requests always use the latest ticket.
     private readonly SemaphoreSlim _geminiRequested=new(0,1);
-    // Only the revision goes in status. Even a warm directory still needs a
+    // The directory stays local. Even a warm directory still needs a
     // fresh authenticated ticket. Selection always relists the local App.
     private sealed record GeminiIndex(Tab5Pairing Pair,string Registration,long Generation,
         long Revision,long At,AntigravitySessionList Catalog);
@@ -144,6 +147,19 @@ internal sealed partial class Tab5Service
     }
 
     internal long GeminiCatalogRevision(Tab5Pairing? pair)=>CurrentGeminiIndex(pair)?.Revision??0;
+
+    private object? GeminiFocus(Tab5Pairing pair,ToolState? tool)
+    {
+        if(tool is not {State:"working", Running:1, GeminiFocus:{} focus} || CurrentGeminiIndex(pair)==null)return null;
+        lock(_reviewedLanGate){
+            if(!ReferenceEquals(pair,_store.Current) || (LinkEpochLocked(pair,"USB")<0 &&
+               LinkEpochLocked(pair,"BLE")<0 && LinkEpochLocked(pair,"Wi-Fi")<0))return null;
+            var request=_reviewedGrantRequest;
+            if(request is {Grouped:true,Lazy:true} && ReferenceEquals(request.Pair,pair) && RequestCurrentLocked(request,true))
+                return focus.Projection(DateTimeOffset.UtcNow,request.FocusMenu,request.FocusShare);
+            return focus.Projection(DateTimeOffset.UtcNow,[],null);
+        }
+    }
 
     internal bool UpdateGeminiIndex(Func<AntigravitySessionList> catalog)
     {

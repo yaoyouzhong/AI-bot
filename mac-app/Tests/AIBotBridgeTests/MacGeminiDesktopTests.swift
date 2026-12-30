@@ -364,6 +364,61 @@ final class MacGeminiDesktopTests: XCTestCase {
         XCTAssertEqual(monitor.capture(now: now).state, "offline")
     }
 
+    @MainActor func testFocusUsesExactRootAndGrantedOrderWithoutLeakingToPublicStatus() throws {
+        let f = try fixture(), id = try f.add("B",rank:1)
+        try f.add("A",rank:3)
+        try f.add("B",rank:2)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(id)'")
+        let now = Date(), activity = MacGeminiActivity(desktop:f.desktop, appRunning:{ true })
+        let state = activity.capture(now:now)
+        let focus = try XCTUnwrap(state.geminiFocus)
+        XCTAssertEqual(focus.id,id)
+        XCTAssertEqual(focus.title,"Demo")
+        let browser = MacAntigravityBrowser(executable:nil, desktop:f.desktop, grouped:true,
+                                           cached:try XCTUnwrap(f.desktop.entries(names:true)).map(\.choice), current:{ true })
+        defer { browser.cancel() }
+        browser.start()
+        let menu = browser.appMenu(try XCTUnwrap(browser.catalog()))
+        XCTAssertEqual(menu.count,3)
+        let share = MacTab5Protocol.identifier()
+        let value = try XCTUnwrap(focus.projection(now:now,menu:menu,share:share))
+        XCTAssertEqual(menu[try XCTUnwrap(value["row"] as? Int)].id,id)
+        XCTAssertEqual(value["grant"] as? String,String(share.prefix(16)))
+        XCTAssertNil(focus.projection(now:now,menu:menu,share:nil)?["row"])
+        XCTAssertNil(focus.projection(now:now,menu:menu + menu,share:share)?["row"])
+        XCTAssertNil(focus.projection(now:now.addingTimeInterval(10),menu:menu,share:share))
+        let publicStatus = String(decoding:try JSONEncoder().encode(state),as:UTF8.self)
+        for privateValue in [id,"Demo",focus.key,focus.directory] { XCTAssertFalse(publicStatus.contains(privateValue)) }
+        XCTAssertNil(MacESPStatus.project(["geminiFocus":value])["geminiFocus"])
+        XCTAssertFalse(String(decoding:try MacTab5Protocol.json(value),as:UTF8.self).contains(id))
+    }
+
+    func testFocusClearsOnSwitchMultipleDisconnectAndMissingTitle() throws {
+        let f = try fixture(), a = try f.add(), b = try f.add()
+        var online = true
+        let activity = MacGeminiActivity(desktop:f.desktop, appRunning:{ online })
+        func sample() -> ToolState { activity.capture(now:Date()) }
+        XCTAssertNil(sample().geminiFocus)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(a)'")
+        let first = try XCTUnwrap(sample().geminiFocus)
+        XCTAssertEqual(sample().geminiFocus?.key,first.key)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1")
+        XCTAssertEqual(sample().running,2)
+        XCTAssertNil(sample().geminiFocus)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=(conversation_id='\(b)'), title='/private/chat.jsonl'")
+        let second = try XCTUnwrap(sample().geminiFocus)
+        XCTAssertEqual(second.id,b)
+        XCTAssertNil(second.title)
+        XCTAssertNotEqual(second.key,first.key)
+        XCTAssertEqual(sample().state,"working")
+        online = false
+        XCTAssertNil(sample().geminiFocus)
+        online = true
+        XCTAssertNotEqual(sample().geminiFocus?.key,second.key)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=0")
+        XCTAssertNil(sample().geminiFocus)
+    }
+
     func testLongQuietTaskAndReconnection() throws {
         let f = try fixture(), id = try f.add()
         let start = Date()

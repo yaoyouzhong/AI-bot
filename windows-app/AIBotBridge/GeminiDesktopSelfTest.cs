@@ -93,11 +93,19 @@ internal static class GeminiDesktopSelfTest
         var indexed=new GeminiDesktop(home,()=>online);
         var meta=new Dictionary<string,GeminiIndex.Entry>{{id,new("Demo","","CASCADE_RUN_STATUS_RUNNING",false,false)}};
         File.AppendAllText(one,Row(5,"PLANNER_RESPONSE","Ready"));
+        var working=indexed.Capture(now.AddSeconds(6),meta);
+        var focus=working.GeminiFocus??throw new InvalidOperationException("Missing active root");
+        var same=new AntigravitySessionChoice("app:"+Guid.NewGuid(),item.Directory,"Demo");
+        var view=JsonSerializer.SerializeToElement(focus.Projection(now.AddSeconds(7),[same,item],new string('a',32)));
+        Check(view.GetProperty("row").GetInt32()==1 && view.GetProperty("title").GetString()=="Demo" &&
+            !view.ToString().Contains(id) && !JsonSerializer.Serialize(working,JsonDefaults.Options).Contains(focus.Key),"opaque exact active row");
+        Check(!JsonSerializer.SerializeToElement(focus.Projection(now.AddSeconds(7),[same],new string('a',32))).TryGetProperty("row",out _) &&
+            focus.Projection(now.AddSeconds(20),[item],new string('a',32))==null,"no title matching or stale selection");
         Check(indexed.Capture(now.AddSeconds(6),meta) is {Running:1,CompletionSequence:0},"indexed busy");
         meta[id]=meta[id] with {State="CASCADE_RUN_STATUS_IDLE",Busy=true};
         Check(indexed.Capture(now.AddSeconds(7),meta).Running==1,"not fully idle");
         meta[id]=meta[id] with {Busy=false};
-        Check(indexed.Capture(now.AddSeconds(8),meta) is {Running:0,CompletionSequence:1,CompletionActive:true},"indexed completion");
+        Check(indexed.Capture(now.AddSeconds(8),meta) is {Running:0,GeminiFocus:null,CompletionSequence:1,CompletionActive:true},"indexed completion");
         Check(indexed.Capture(now.AddSeconds(9),meta).CompletionSequence==1,"no repeated alert");
         meta[id]=meta[id] with {Killed=true};
         File.AppendAllText(one,Row(10,"PLANNER_RESPONSE","Canceled"));

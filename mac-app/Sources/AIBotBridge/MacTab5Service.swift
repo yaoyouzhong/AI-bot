@@ -136,6 +136,8 @@ final class MacTab5Service {
         var grouped = false
         var catalogNotBefore: Int64?
         var lastRead:TimeInterval
+        var focusMenu = [MacAntigravitySessionChoice]()
+        var focusShare: String?
         var titleRevision = 0
         var titlePrefix = 0
         var titleCount = 0
@@ -612,6 +614,7 @@ final class MacTab5Service {
                 let now=wifiClock(),wall=reviewedWallClock()
                 if antigravityRequestCurrentLocked(request),let binding=reviewedBindingLocked(connection:request),
                    reviewedAntigravity.beginCatalog(owner:request,binding:binding,rows:page,grouped:request.grouped,now:now,notBefore:wall) {
+                    request.focusMenu = browser.appMenu(page)
                     request.catalogNotBefore = wall
                     request.authorized=true;request.lastRead=now
                 }
@@ -832,6 +835,7 @@ final class MacTab5Service {
                         lock.lock()
                         let owner = reviewedAntigravity.deliveryEpoch() == epoch ? pendingAntigravityRead : nil
                         if let owner, !catalog.sessions.contains(where: { $0.countsKnown }), start <= owner.titlePrefix {
+                            owner.focusShare = catalog.share
                             lastDirectoryTransport = transport
                             owner.titlePrefix = max(owner.titlePrefix, start + entries.count)
                             owner.titleCount = menu.count
@@ -1293,7 +1297,15 @@ final class MacTab5Service {
         } else { clockReady = true }
         if let desktop = geminiDesktop, antigravityCLI != nil, benchmarkMode == 0, antigravityRecipient(pair) != nil {
             additions["geminiProjectVersion"] = 1
-            additions["geminiCatalogRevision"] = geminiRevisionLocked(desktop)
+            let revision = geminiRevisionLocked(desktop)
+            additions["geminiCatalogRevision"] = revision
+            if indexScope != nil, revision > 0, let tool = snapshot.gemini, tool.state == "working",
+               tool.running == 1, let focus = tool.geminiFocus {
+                let request = pendingAntigravityRead.flatMap {
+                    $0.grouped && $0.authorized && $0.binding == indexScope && antigravityRequestCurrentLocked($0) ? $0 : nil
+                }
+                additions["geminiFocus"] = focus.projection(now: now, menu: request?.focusMenu ?? [], share: request?.focusShare)
+            }
             // R22 treats a ready USB/BLE route with revision zero as a terminal
             // refusal. Wait for this authenticated scope's first metadata result.
             if indexScope != nil && index.hasCompletedScan { additions["geminiTransportVersion"] = 1 }

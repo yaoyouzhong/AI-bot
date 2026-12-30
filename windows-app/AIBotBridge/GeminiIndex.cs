@@ -14,7 +14,7 @@ internal static class GeminiIndex
             return local;
         return "";
     }
-    internal static Dictionary<string,Entry>? Read(string path,bool names)
+    internal static Dictionary<string,Entry>? Read(string path,bool names,string? activeId=null)
     {
         nint db=0,statement=0;
         try{
@@ -32,6 +32,7 @@ internal static class GeminiIndex
             while((step=sqlite3_step(statement))==100){
                 var id=Column(statement,0);
                 if(!Guid.TryParseExact(id,"D",out _))continue;
+                if(activeId!=null&&!string.Equals(id,activeId,StringComparison.OrdinalIgnoreCase))continue;
                 var workspace="";
                 if(names)try{
                     var uri=JsonSerializer.Deserialize<string[]>(Column(statement,5))?.FirstOrDefault();

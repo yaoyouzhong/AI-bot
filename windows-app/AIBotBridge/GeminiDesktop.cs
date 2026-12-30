@@ -26,9 +26,9 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         return file.Exists && file.Length>0 ? file:null;
     }
     private string IndexPath=>Path.Combine(root,"conversation_summaries.db");
-    private Dictionary<string,GeminiIndex.Entry>? Index(bool names){
+    private Dictionary<string,GeminiIndex.Entry>? Index(bool names,string? activeId=null){
         if(!Directory.Exists(root)||Link(root)||Link(Path.GetDirectoryName(root)!))return null;
-        return GeminiIndex.Read(IndexPath,names);
+        return GeminiIndex.Read(IndexPath,names,activeId);
     }
     private IEnumerable<(string Id,FileInfo File)> Logs(Dictionary<string,GeminiIndex.Entry>? index)
     {
@@ -203,13 +203,29 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         return last;
     }
     // Called exclusively by the existing background scanner, never the UI thread.
+    internal sealed record Focus(string Id,string Directory,string Key,string? Title,DateTimeOffset Sampled)
+    {
+        internal object? Projection(DateTimeOffset now,AntigravitySessionChoice[] menu,string? share)
+        {
+            if((now-Sampled).TotalSeconds is <0 or >=10)return null;
+            bool Match(AntigravitySessionChoice c)=>c.Id==Id && string.Equals(c.Directory,Directory,StringComparison.OrdinalIgnoreCase);
+            int row=Array.FindIndex(menu,Match);
+            if(row>=0 && Array.FindLastIndex(menu,Match)==row && share is {Length:32})
+                return new {key=Key,title=Title,grant=share[..16],row};
+            return new {key=Key,title=Title};
+        }
+    }
+    private (string Id,string Directory,string Key)? previousRoot;
     internal ToolState Capture(DateTimeOffset now,Dictionary<string,GeminiIndex.Entry>? suppliedIndex=null)
     {
         emitted.RemoveWhere(x=>now.ToUnixTimeMilliseconds()-x.At>=15000);
         // A quiet foreground client is still present. Transcript age only
         // bounds work evidence, never the lifetime of the desktop app.
         bool online=isRunning?.Invoke()??CodexLifecycleTracker.ClientRunning("Antigravity");
+        var last=previousRoot;
+        previousRoot=null;
         if(!online)return new("offline",null,completedAt,sequence);
+        string? activeId=null;
         int running=0;
         long newest=0;
         var seen=new HashSet<string>();
@@ -223,6 +239,7 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
                 // The last step may be larger than the bounded tail or only partially flushed.
                 if(active&&now-modified>=TimeSpan.FromSeconds(-5)&&now-modified<TimeSpan.FromMinutes(10)){
                     running++;
+                    activeId=id;
                     newest=Math.Max(newest,modified.ToUnixTimeSeconds());
                 }
                 var old=previous.GetValueOrDefault(id);
@@ -243,8 +260,22 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
             }
             foreach(var id in previous.Keys.Where(id=>!seen.Contains(id)).ToArray())previous.Remove(id);
         }catch(Exception e) when(Unreadable(e)){return new("idle",null,completedAt,sequence);}
+        // Metadata is optional. A missing title column must never change activity sampling.
+        Focus? focus=null;
+        if(running==1 && activeId!=null){
+            try{
+                var info=(suppliedIndex??Index(true,activeId))?.GetValueOrDefault(activeId);
+                if(info is {Killed:false} && (info.Busy||info.State=="CASCADE_RUN_STATUS_RUNNING")){
+                    var id=Prefix+activeId;
+                    var directory=info.Workspace.Length>0?info.Workspace:Brain;
+                    var key=last is {} root && root.Id==id && root.Directory==directory?root.Key:Guid.NewGuid().ToString("N");
+                    previousRoot=(id,directory,key);
+                    focus=new(id,directory,key,AntigravityPreviewText.Safe(info.Title,96),now);
+                }
+            }catch(Exception e) when(Unreadable(e)){ /* Keep the independently proven working state. */ }
+        }
         long age=Math.Max(0,now.ToUnixTimeSeconds()-newest);
         return new(running>0?"working":"idle",newest==0?null:age,completedAt,sequence,
-            CompletionActive:sequence>0&&now.ToUnixTimeSeconds()-completedAt is >=0 and <8){Running=running};
+            CompletionActive:sequence>0&&now.ToUnixTimeSeconds()-completedAt is >=0 and <8){Running=running,GeminiFocus=focus};
     }
 }

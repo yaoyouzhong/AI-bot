@@ -5,6 +5,22 @@ final class MacGeminiActivity {
     private let desktop: MacGeminiDesktop
     private let started: Date
     private let appRunning: (() -> Bool)?
+    struct Focus: Equatable {
+        let id: String, directory: String, key: String, title: String?, sampled: Date
+
+        func projection(now: Date, menu: [MacAntigravitySessionChoice], share: String?) -> [String:Any]? {
+            guard (0..<10).contains(now.timeIntervalSince(sampled)) else { return nil }
+            var value: [String:Any] = ["key":key]
+            value["title"] = title
+            let matches = menu.indices.filter { menu[$0].id == id && menu[$0].directory == directory }
+            if matches.count == 1, let share, MacTab5Protocol.isHex(share, count: 32) {
+                value["grant"] = String(share.prefix(16))
+                value["row"] = matches[0]
+            }
+            return value
+        }
+    }
+    private var previousRoot: (id: String, directory: String, key: String)?
     private var observedBusy = Set<String>()
     private struct Event {
         let step: Int64, date: Date, done: Bool
@@ -47,6 +63,7 @@ final class MacGeminiActivity {
         guard online != false, let entries = desktop.entries(names: false) else {
             samples.removeAll()
             observedBusy.removeAll()
+            previousRoot = nil
             return ToolState(state: online == true ? "idle" : "offline", ageSeconds: nil, completionSequence: sequence, completionAt: completedAt)
         }
         var next = [String: Sample](), newest: Date?, running = 0
@@ -80,12 +97,26 @@ final class MacGeminiActivity {
                 completedAt = epoch
             }
         }
+        // Only the live root's own metadata can name it. A failed lookup never borrows a cached title.
+        let previous = previousRoot
+        previousRoot = nil
+        var focus: Focus?
+        if running == 1, let id = active.first, let original = entries.first(where: { $0.choice.id == id }),
+           let named = desktop.entries(names: true, activeID: id)?.first,
+           named.active, named.inode == original.inode {
+            let directory = named.choice.directory
+            let key = previous.flatMap { $0.id == id && $0.directory == directory ? $0.key : nil } ?? MacTab5Protocol.identifier()
+            previousRoot = (id, directory, key)
+            focus = Focus(id: id, directory: directory, key: key,
+                          title: named.choice.title == "Gemini" ? nil : named.choice.title, sampled: now)
+        }
         samples = next
         observedBusy = active
         let age = newest.map { max(0, Int64(now.timeIntervalSince($0))) }
         let state = running > 0 ? "working" : online == true || (age ?? 901) <= 900 ? "idle" : "offline"
         return ToolState(state: state, ageSeconds: age,
                          completionActive: state != "offline" && sequence > 0 && (0..<8).contains(epoch - completedAt),
-                         completionSequence: sequence, completionAt: completedAt, running: running == 0 ? nil : running)
+                         completionSequence: sequence, completionAt: completedAt, running: running == 0 ? nil : running,
+                         geminiFocus: focus)
     }
 }

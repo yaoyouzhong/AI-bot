@@ -317,6 +317,7 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
         }
         let fixture = app ? try GeminiFixture(directory) : nil
         let target = try fixture?.add()
+        let distinctTitles = groupedLink == "BLE" && !switchRoute && !managedReply
         var selectedTarget = target
         var senderOnline = true
         if let fixture, let target {
@@ -336,6 +337,9 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
                     }
                 }
                 try fixture.sql("UPDATE conversation_summaries SET title='同一段很长的中文标题 mixed English long title'")
+                if distinctTitles, let selectedTarget {
+                    try fixture.sql("UPDATE conversation_summaries SET title=CASE WHEN conversation_id='\(selectedTarget)' THEN 'Active A' ELSE 'Newer B' END")
+                }
             }
         }
         let calls = NSLock()
@@ -611,6 +615,38 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
                 let entries = try XCTUnwrap(batch.body["entries"] as? [[String:Any]])
                 XCTAssertEqual(entries.count,i==0 ? 8 : 2)
                 menu += entries
+            }
+            var focusedRow: Int?
+            if !switchRoute, let fixture, let selectedTarget {
+                // The active root is last. BLE distinguishes A/B, other routes also exercise identical names.
+                try fixture.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(selectedTarget)'")
+                let tick = Date(timeIntervalSince1970:Double(state.wall()+100)/1000)
+                var live = MacStatusSnapshot(version:1,time:snapshot.time,epochUtc:Int64(tick.timeIntervalSince1970),
+                    utcOffsetSeconds:0,capturedAt:tick,codex:snapshot.codex,claude:snapshot.claude,
+                    musicPlaying:nil,weather:nil,stocks:nil,systemMetrics:nil,quotas:nil,music:nil)
+                live.gemini = MacGeminiActivity(desktop:fixture.desktop,appRunning:{ true }).capture(now:Date())
+                service.publish(live)
+                let data = try frame()
+                let gemini = try XCTUnwrap(data["gemini"] as? [String:Any])
+                XCTAssertEqual(gemini["running"] as? Int,1)
+                XCTAssertEqual(gemini["state"] as? String,"working")
+                let focused = try XCTUnwrap(data["geminiFocus"] as? [String:Any])
+                focusedRow = try XCTUnwrap(focused["row"] as? Int)
+                XCTAssertEqual(focusedRow,9)
+                XCTAssertEqual(focused["grant"] as? String,String(share.prefix(16)))
+                if distinctTitles {
+                    XCTAssertEqual(focused["title"] as? String,"Active A")
+                    XCTAssertEqual(menu.first?["title"] as? String,"Newer B")
+                } else {
+                    XCTAssertTrue((focused["title"] as? String)?.hasPrefix("同一段") == true)
+                }
+                XCTAssertFalse(String(decoding:try MacTab5Protocol.json(focused),as:UTF8.self).contains(selectedTarget))
+                XCTAssertEqual(calls.withLock { submissions },0)
+                if managedReply {
+                    try fixture.sql("UPDATE conversation_summaries SET not_fully_idle=0")
+                    publishFresh()
+                    XCTAssertNil(try frame()["geminiFocus"])
+                }
             }
             let expectedGroups = handoff == .partial ? [0,0,0,0,0,0,1,2] : [0,0,0,0,0,0,1,2,3,4]
             XCTAssertEqual(menu.compactMap{$0["group"] as? Int},expectedGroups)
@@ -906,7 +942,7 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             }
             XCTAssertEqual(try call(offset("row",10)).status,403)
             XCTAssertEqual(try rpc(offset("row",9),transport:link=="USB" ? "BLE":"USB").status,403)
-            let selected = try row(call(offset("row",9)).body)
+            let selected = try row(call(offset("row",XCTUnwrap(focusedRow))).body)
             XCTAssertEqual(selected["title"] as? String,menu[9]["title"] as? String)
             let id = try XCTUnwrap(selected["id"] as? String)
             var select = lease(share,id,try XCTUnwrap(selected["snapshot"] as? String))
@@ -914,6 +950,7 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             XCTAssertEqual(try call(select).status,202)
             let ready = try row(list())
             let revision = try XCTUnwrap(ready["snapshot"] as? String)
+            XCTAssertEqual(service.antigravityBrowser?.appSelection?.entry.choice.id, selectedTarget)
             XCTAssertEqual(ready["turnCount"] as? Int,6)
             XCTAssertEqual(ready["id"] as? String,id)
             XCTAssertEqual(try call(select).status,403)
@@ -949,6 +986,10 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             XCTAssertEqual((latest.body["entries"] as? [[String:Any]])?.last?["text"] as? String,"Answer 5")
             XCTAssertEqual(latest.delivery?(),true)
             XCTAssertEqual(refreshes,2, "lease renewals must not force more frames")
+            XCTAssertEqual(calls.withLock { submissions },0)
+            try fixture?.sql("UPDATE conversation_summaries SET not_fully_idle=0")
+            publishFresh()
+            XCTAssertNil(try frame()["geminiFocus"])
             if link=="USB" { service.usbState("offline") }
             else if link=="BLE" { service.bleState("offline") }
             else { service.setLANReady(false); service.setLANReady(true) }

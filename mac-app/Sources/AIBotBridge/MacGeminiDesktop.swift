@@ -51,7 +51,7 @@ struct MacGeminiDesktop {
 
     // Do not infer membership by enumerating brain when the primary index
     // cannot prove an entry is a non-archived root conversation.
-    func entries(names: Bool, current: () -> Bool = { true }) -> [Entry]? {
+    func entries(names: Bool, activeID: String? = nil, current: () -> Bool = { true }) -> [Entry]? {
         let path = root.appendingPathComponent("conversation_summaries.db")
         guard current(), MacAntigravityAcp.validLocalDirectory(brain.path), file(path) != nil else { return nil }
         var db: OpaquePointer?, stmt: OpaquePointer?
@@ -111,6 +111,11 @@ struct MacGeminiDesktop {
             let id = column(0)
             guard let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id.lowercased() else { continue }
             guard seen.insert(uuid).inserted else { return nil }
+            if let activeID {
+                guard id == activeID else { continue }
+                guard sqlite3_column_type(stmt, 2) == SQLITE_INTEGER,
+                      [0, 1].contains(sqlite3_column_int(stmt, 2)) else { return nil }
+            }
             let logs = brain.appendingPathComponent(id + "/.system_generated/logs")
             let url = logs.appendingPathComponent("transcript.jsonl")
             guard MacAntigravityAcp.validLocalDirectory(logs.path), let attrs = file(url),
