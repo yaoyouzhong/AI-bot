@@ -116,6 +116,55 @@ internal static class GeminiDesktopSelfTest
         Check(indexed.Capture(now.AddHours(12),meta).State=="offline","client exit");
         online=true;
         Check(indexed.Capture(now.AddHours(12),meta).State=="idle","quiet restart");
+        // All times are simulated. The completion timestamp is the step start.
+        var slow=new GeminiDesktop(home,()=>online);
+        var root=FileFor();
+        var keyId=new FileInfo(root).Directory!.Parent!.Parent!.Name;
+        var roots=new Dictionary<string,GeminiIndex.Entry>{
+            [keyId]=new("Demo","","CASCADE_RUN_STATUS_IDLE",false,false),
+            [id]=new("Demo","","CASCADE_RUN_STATUS_IDLE",false,true)};
+        ToolState Tick(int second,string append=""){
+            if(append.Length>0){
+                File.AppendAllText(root,append);
+                File.SetLastWriteTimeUtc(root,now.AddSeconds(second).UtcDateTime);
+            }
+            return slow.Capture(now.AddSeconds(second),roots);
+        }
+        Check(Tick(20,Row(20,"USER_INPUT","test")).GeminiFocus?.Id=="app:"+keyId,"idle index user event");
+        Check(Tick(39).Running==1,"quiet turn");
+        Check(Tick(41,Row(21,"PLANNER_RESPONSE","test")) is {Running:0,CompletionSequence:1,CompletionActive:true},"20s reply");
+        Check(Tick(80).CompletionSequence==1,"no replay after TTL");
+        Check(Tick(90,Row(89,"USER_INPUT","test")+Row(90,"PLANNER_RESPONSE","test")).CompletionSequence==2,"batched rows");
+        Check(Tick(150,Row(91,"PLANNER_RESPONSE","late")).CompletionSequence==2,"unrelated delayed row");
+        Check(Tick(155,Row(155,"USER_INPUT","test")).Running==1,"next turn");
+        roots[keyId]=roots[keyId] with {Busy=true};
+        Check(Tick(156).Running==1 && Tick(850).Running==1,"observed long busy");
+        Check(Tick(851,Row(156,"PLANNER_RESPONSE","end")).CompletionSequence==2,"busy waits");
+        roots[keyId]=roots[keyId] with {Busy=false};
+        Check(Tick(852).CompletionSequence==3,"long completion");
+        Check(Tick(855,Row(855,"USER_INPUT","test")).Running==1,"new activity");
+        online=false;
+        Check(Tick(856).State=="offline","offline clears activity");
+        online=true;
+        Check(Tick(857).GeminiFocus==null,"no resurrection");
+        Check(Tick(885,Row(856,"PLANNER_RESPONSE","late")).CompletionSequence==3,"offline late event");
+        Check(Tick(886,Row(886,"USER_INPUT","test")).Running==1,"resume");
+        Check(Tick(888,Row(887,"GENERIC","","CANCELED")).Running==0,"cancel fallback");
+        Check(Tick(890,Row(890,"USER_INPUT","test")).Running==1,"repeat");
+        roots[id]=roots[id] with {Killed=false,Busy=true};
+        File.SetLastWriteTimeUtc(one,now.AddSeconds(891).UtcDateTime);
+        Check(Tick(891) is {Running:2,GeminiFocus:null},"same title two active roots");
+        roots[id]=roots[id] with {Busy=false,Killed=true};
+        Check(Tick(892).GeminiFocus?.Id=="app:"+keyId,"exact root recovered");
+        Check(Tick(895,Row(893,"PLANNER_RESPONSE","done")).CompletionSequence==4,"newer step");
+        Check(Tick(896,Row(891,"USER_INPUT","out of order")).Running==0,"old step cannot restart");
+        Check(Tick(920,Row(899,"USER_INPUT","prompt")+Row(900,"PLANNER_RESPONSE","ok")).CompletionSequence==5,"one flush after 20 seconds");
+        Check(Tick(960).CompletionSequence==5,"no stale batch");
+        Check(Tick(970,Row(902,"GENERIC","tool")).Running==0,"tool alone");
+        Check(Tick(980,Row(980,"USER_INPUT","test")).Running==1,"before revoke");
+        roots[keyId]=roots[keyId] with {Killed=true};
+        Check(Tick(981).GeminiFocus==null,"revoked during inference");
+        File.Delete(root);
         var mixed=Row(5,"USER_INPUT","<USER_REQUEST>第二轮</USER_REQUEST>")+
             Row(6,"PLANNER_RESPONSE","开头\n请看 [项目](https://example.test/private) 和 `README.md`。\n"+
                 "password: SECRET\n```\nHIDDEN\n```\n结尾\n本地 `C:\\PRIVATE\\data` 已检查")+

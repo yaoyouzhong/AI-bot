@@ -181,14 +181,17 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         }catch(Exception e) when(Unreadable(e)){return null;}
     }
 
-    private sealed record Sample(long Length,DateTime Updated,string State,long Step,long EventAt);
+    private sealed record Sample(long Length,DateTime Updated,string State,long Step,long EventAt,long PromptAt);
+    private readonly Dictionary<string,long> pending=new();
+    private readonly HashSet<string> observedBusy=new();
+    private long epochStart=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     private readonly Dictionary<string,Sample> previous=new();
     private readonly HashSet<(string Id,long Step,long At)> emitted=[];
     private long sequence,completedAt;
-    private readonly DateTimeOffset started=DateTimeOffset.UtcNow;
+
     private static Sample? Tail(FileInfo file)
     {
-        Sample? last=null;
+        Sample? last=null; long prompt=0;
         foreach(var row in Read(file,65536)){
             if(!DateTimeOffset.TryParse(Get(row,"created_at"),out var at)||
                !row.TryGetProperty("step_index",out var idx)||idx.ValueKind!=JsonValueKind.Number||!idx.TryGetInt64(out var step))continue;
@@ -198,7 +201,11 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
                 _ when User(row)||Get(row,"source")=="MODEL"=>"working",
                 _=>null
             };
-            if(state!=null)last=new(file.Length,file.LastWriteTimeUtc,state,step,at.ToUnixTimeMilliseconds());
+            if(state==null || last!=null && (step<last.Step || at.ToUnixTimeMilliseconds()<last.EventAt ||
+               step==last.Step && last.State!="working" && state=="working"))continue;
+            if(User(row))prompt=at.ToUnixTimeMilliseconds();
+            last=new(file.Length,file.LastWriteTimeUtc,state,step,at.ToUnixTimeMilliseconds(),prompt);
+            if(state!="working")prompt=0;
         }
         return last;
     }
@@ -224,7 +231,13 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         bool online=isRunning?.Invoke()??CodexLifecycleTracker.ClientRunning("Antigravity");
         var last=previousRoot;
         previousRoot=null;
-        if(!online)return new("offline",null,completedAt,sequence);
+        if(!online){
+            pending.Clear();
+            observedBusy.Clear();
+            epochStart=now.ToUnixTimeMilliseconds();
+            return new("offline",null,completedAt,sequence);
+        }
+        bool inferred=false;
         string? activeId=null;
         int running=0;
         long newest=0;
@@ -237,7 +250,15 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
                 bool active=info is {Killed:false}&&(info.Busy||info.State=="CASCADE_RUN_STATUS_RUNNING");
                 var modified=new DateTimeOffset(file.LastWriteTimeUtc);
                 // The last step may be larger than the bounded tail or only partially flushed.
-                if(active&&now-modified>=TimeSpan.FromSeconds(-5)&&now-modified<TimeSpan.FromMinutes(10)){
+                if(info?.Killed==true){
+                    pending.Remove(id);
+                    observedBusy.Remove(id);
+                }
+                bool continuing=active && observedBusy.Contains(id);
+                if(!active)observedBusy.Remove(id);
+                if(active && now-modified>=TimeSpan.FromSeconds(-5) &&
+                   (now-modified<TimeSpan.FromMinutes(10)||continuing)){
+                    observedBusy.Add(id);
                     running++;
                     activeId=id;
                     newest=Math.Max(newest,modified.ToUnixTimeSeconds());
@@ -247,17 +268,45 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
                 if(old==null||old.Length!=file.Length||old.Updated!=file.LastWriteTimeUtc){
                     try{item=Tail(file);}catch(Exception e) when(Unreadable(e)){continue;}
                     if(item==null)continue;
+                    if(item.EventAt>now.ToUnixTimeMilliseconds()+5000)continue;
+                    if(old!=null && (item.Step<old.Step || item.EventAt<old.EventAt ||
+                       item.Step==old.Step && old.State!="working" && item.State=="working"))continue;
                     previous[id]=item;
                 }
-                if(item==null||item.EventAt>now.ToUnixTimeMilliseconds()+5000)continue;
-                if(!active&&info?.Killed!=true&&item.State=="done"&&item.EventAt>started.ToUnixTimeMilliseconds()&&
-                   now.ToUnixTimeMilliseconds()-item.EventAt is >=0 and <15000&&
-                   emitted.Add((id,item.Step,item.EventAt))){
-                    sequence++;completedAt=now.ToUnixTimeSeconds();
+                if(item==null||info?.Killed==true)continue;
+                long ms=now.ToUnixTimeMilliseconds();
+                // Both rows may first become visible in a single flush. Require an
+                // advancing transcript, a new user step and a complete answer.
+                bool batch=old!=null && item.Step>old.Step && item.Length>old.Length &&
+                    item.PromptAt>Math.Max(old.EventAt,epochStart) && item.EventAt>=item.PromptAt &&
+                    ms-item.PromptAt is >=0 and <600000 && ms-modified.ToUnixTimeMilliseconds() is >=0 and <15000;
+                bool recent=item.EventAt>epochStart && ms-item.EventAt is >=0 and <15000;
+                // A fresh explicit user event anchors activity to this exact, indexed root.
+                // Neither file mtime nor an arbitrary model/tool row can start a turn.
+                if(item.State=="idle")pending.Remove(id);
+                if(item.PromptAt>epochStart && (ms-item.PromptAt is >=0 and <15000 || active && ms-item.PromptAt is >=0 and <600000) &&
+                   item.State=="working" && info is {Killed:false,State:"CASCADE_RUN_STATUS_IDLE" or "CASCADE_RUN_STATUS_RUNNING"})
+                    pending[id]=item.PromptAt;
+                bool linked=pending.TryGetValue(id,out var startAt) && item.EventAt>=startAt &&
+                    (item.PromptAt==0 || item.PromptAt==startAt);
+                if(!active && item.State=="working" && linked && ms-item.EventAt is >=0 and <600000){
+                    running++;
+                    activeId=id;
+                    inferred=true;
+                }
+                // created_at is the start of generation. A new terminal step on an
+                // observed turn may be minutes old at first complete read.
+                if(!active && item.State=="done" && ms>=item.EventAt){
+                    if((recent || batch || linked && ms-startAt<86400000) && emitted.Add((id,item.Step,item.EventAt))){
+                        sequence++;completedAt=now.ToUnixTimeSeconds();
+                    }
+                    pending.Remove(id);
                 }
                 newest=Math.Max(newest,item.EventAt/1000);
                 if(info==null&&item.State=="working"&&now.ToUnixTimeSeconds()-item.EventAt/1000<600)running++;
             }
+            observedBusy.RemoveWhere(id=>!seen.Contains(id));
+            foreach(var id in pending.Keys.Where(id=>!seen.Contains(id)).ToArray())pending.Remove(id);
             foreach(var id in previous.Keys.Where(id=>!seen.Contains(id)).ToArray())previous.Remove(id);
         }catch(Exception e) when(Unreadable(e)){return new("idle",null,completedAt,sequence);}
         // Metadata is optional. A missing title column must never change activity sampling.
@@ -265,7 +314,7 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         if(running==1 && activeId!=null){
             try{
                 var info=(suppliedIndex??Index(true,activeId))?.GetValueOrDefault(activeId);
-                if(info is {Killed:false} && (info.Busy||info.State=="CASCADE_RUN_STATUS_RUNNING")){
+                if(info is {Killed:false} && (info.Busy||info.State=="CASCADE_RUN_STATUS_RUNNING"||inferred && info.State=="CASCADE_RUN_STATUS_IDLE")){
                     var id=Prefix+activeId;
                     var directory=info.Workspace.Length>0?info.Workspace:Brain;
                     var key=last is {} root && root.Id==id && root.Directory==directory?root.Key:Guid.NewGuid().ToString("N");
