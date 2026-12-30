@@ -1,0 +1,129 @@
+diff --git a/firmware/main/CMakeLists.txt b/firmware/main/CMakeLists.txt
+index b279a8d0..0e151ab4 100644
+--- a/firmware/main/CMakeLists.txt
++++ b/firmware/main/CMakeLists.txt
+@@ -99,7 +99,7 @@ set_source_files_properties(screen_preview.c PROPERTIES COMPILE_OPTIONS "-Os")
+ 
+ # Infrequent request/feedback orchestration stays compact in the existing OTA slot.
+ # Crypto, transport drivers, rendering and image decoding keep their optimization.
+-set_source_files_properties(codex_remote.c desktop_remote.c codex_read_ack.c ui_prefs.c claude_remote.c computer_remote.c gemini_review_remote.c reply_document.c PROPERTIES COMPILE_OPTIONS "-Os")
++set_source_files_properties(codex_remote.c desktop_remote.c codex_read_ack.c ui_prefs.c claude_remote.c computer_remote.c gemini_review_remote.c reply_document.c display_settings.c runtime_diagnostics.c PROPERTIES COMPILE_OPTIONS "-Os")
+ 
+ # Keep task-stack costs reviewable; no change to optimization or runtime guards.
+ set_source_files_properties(gallery_remote.c voice_remote.c gallery_store.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 28b0cb54..a6bcd2d1 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R4";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+index 79ebacaa..f8eed947 100644
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -4808,7 +4808,9 @@ static void open_gemini_home(void) {
+     if(intent[0]&&gemini_view.active&&gemini_view.grouped&&!gemini_view.chosen){
+         strcpy(gemini_view.home_key,intent);
+         gemini_view.home_until=now+12000;
+-        gemini_session_refresh(now);
++        // Entering the tab may have started a read after the tap timestamp.
++        // Never pass an earlier clock to its lease and request checks.
++        gemini_session_refresh(esp_timer_get_time()/1000);
+     }
+ #endif
+ }
+diff --git a/firmware/main/ui_orbit.h b/firmware/main/ui_orbit.h
+index 0a7d326e..100a11e5 100644
+--- a/firmware/main/ui_orbit.h
++++ b/firmware/main/ui_orbit.h
+@@ -67,13 +67,19 @@ static bool orbit_live(int64_t now){
+     return last_link!=LINK_NONE&&offline_since<0&&now>=last_received&&now-last_received<=6000;
+ }
+ // Resolve the displayed session again at release. Never substitute a recent idle task.
++// A local desktop observer can confirm display activity without granting
++// control. Match the card only; do not mutate the task or its action state.
++static bool orbit_working(cJSON *task){
++    const char *state=gemini_review_str(task,"companionState");
++    return !strcmp(state?state:text(task,"state"),"working");
++}
+ static cJSON *orbit_task(unsigned client){
+     if(client==1)return item(shown,"claudeSession");
+     cJSON *remote=item(shown,"codexTasks"),*t=item(remote,"overviewTask");
+-    if(!strcmp(text(t,"state"),"working")&&strlen(text(t,"id"))==36)return t;
++    if(orbit_working(t)&&strlen(text(t,"id"))==36)return t;
+     cJSON *only=NULL;
+     cJSON_ArrayForEach(t,item(remote,"tasks")){
+-        if(strcmp(text(t,"state"),"working")||strlen(text(t,"id"))!=36)continue;
++        if(!orbit_working(t)||strlen(text(t,"id"))!=36)continue;
+         if(only)return NULL;
+         only=t;
+     }
+diff --git a/tests/ui-preview/gemini_reviewed_ui_test.h b/tests/ui-preview/gemini_reviewed_ui_test.h
+index 5c7f56ba..19e56a87 100644
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -842,7 +842,10 @@ static cJSON *review_click_focus(lv_indev_t *touch,const char *mode,const char *
+     if(!strncmp(mode,"parallel",8)||!strcmp(mode,"renew")){
+         cJSON_ReplaceItemInObject(item(shown,"codex"),"state",cJSON_CreateString("working"));
+         cJSON *task=cJSON_GetArrayItem(item(item(shown,"codexTasks"),"tasks"),0);
+-        cJSON_AddStringToObject(task,"state","working");
++        if(!strcmp(mode,"parallel-display")){
++            cJSON_AddStringToObject(task,"state","unknown");
++            cJSON_AddStringToObject(task,"companionState","working");
++        }else cJSON_AddStringToObject(task,"state","working");
+         render_home_task();assert(home_gemini);
+         for(int n=0;n<5;n++){
+             review_age(1000);
+@@ -874,7 +877,14 @@ static cJSON *review_click_focus(lv_indev_t *touch,const char *mode,const char *
+             assert(current_page==8&&workspace_client==second&&!strcmp(codex_selected,text(second?claude:task,"id")));
+             puts("PARALLEL_ROW_OK");return NULL;
+         }
+-        if(!strcmp(mode,"parallel-home"))google_overview_click(touch,home_task_action);
++        bool ready=!strcmp(mode,"parallel-ready")||!strcmp(mode,"parallel-ready-home");
++        if(ready){
++            // Real USB may already be available. Unlike a frozen preview clock,
++            // layout and tab changes can cross a millisecond boundary.
++            preview_gemini_review_route_ready=true;
++            preview_tick_step_us=1000;
++        }
++        if(!strcmp(mode,"parallel-home")||!strcmp(mode,"parallel-ready-home"))google_overview_click(touch,home_task_action);
+         else{
+             google_overview_click(touch,task_toggle);
+             assert(task_overview&&ui_voice_work->orbit.rows[1]==2);
+@@ -883,6 +893,7 @@ static cJSON *review_click_focus(lv_indev_t *touch,const char *mode,const char *
+             review_capture("parallel-overview");
+             google_overview_click(touch,ui_voice_work->orbit.hit[1]);
+         }
++        preview_tick_step_us=0;
+     }else lv_obj_send_event(home_task_action,LV_EVENT_CLICKED,NULL);
+     assert(current_page==8&&gemini_view.active&&!gemini_view.chosen);
+     return focus;
+@@ -1206,7 +1217,9 @@ static void gemini_reviewed_ui_probe(void) {
+     if(mode&&(!strcmp(mode,"cold")||!strcmp(mode,"interrupted")||!strncmp(mode,"parallel",8)))focus=review_click_focus(touch,mode,focus_title);
+     else google_overview_click(touch,gemini_view.tab);
+     if(mode&&(!strcmp(mode,"parallel-claude")||!strcmp(mode,"parallel-codex"))){assert(preview_submit_count==writes);return;}
+-    assert(gemini_view.active&&gemini_view.open_until&&!gemini_view.pending);
++    if(mode&&!strncmp(mode,"parallel-ready",14)){
++        assert(gemini_view.active&&gemini_view.pending==GEMINI_READ_PROJECTS&&gemini_view.home_key[0]);
++    }else assert(gemini_view.active&&gemini_view.open_until&&!gemini_view.pending);
+     review_age(200);
+     assert(preview_gemini_review_auth_requests==initial_requests);
+     preview_gemini_review_route_ready=true;review_age(50);
+diff --git a/tests/ui-preview/ui_preview_stubs.h b/tests/ui-preview/ui_preview_stubs.h
+index 3cb6ca59..e359d653 100644
+--- a/tests/ui-preview/ui_preview_stubs.h
++++ b/tests/ui-preview/ui_preview_stubs.h
+@@ -42,7 +42,8 @@ static cJSON *device_metrics[3];
+ static uint64_t device_metrics_sequence[3];
+ static bool wifi_connected=true,ble_available=true;
+ static int64_t preview_now_us=10000000;
+-static int64_t esp_timer_get_time(void) { return preview_now_us; }
++static unsigned preview_tick_step_us;
++static int64_t esp_timer_get_time(void) { return preview_now_us+=preview_tick_step_us; }
+ static device_config preview_config={.id="preview",.paired=true,.host="127.0.0.1",.ssid="家庭网络",.port=18765,.mode=-1,.brightness=80};
+ static device_config device_get_config(void) { return preview_config; }
+ static void device_set_mode(int mode) { (void)mode; }

@@ -91,3 +91,13 @@ R2 在 Mac 真机并发时首页只显示 Codex，展开后只看到 Gemini 运�
 - 原生链接后通过 Gallery 栈、绘制后端、相机 SRAM、显示 Flash 安全、UI 内存、BLE 接收栈及可执行地址检查。Mac 主机 link_state、voice-control、ota_performance 三项通过。
 - LVGL 预览 28/28，检查中英文卡片、三行布局、点击详情与返回。设置 TAB5_GEMINI_REVIEW_ONLY=1，TAB5_GEMINI_FOCUS_ONLY 分别选 parallel、parallel-home、parallel-host、parallel-claude、parallel-codex、renew。英文加 TAB5_GEMINI_REVIEW_EN=1。冷目录按正常授权流程加载，热目录在轮换期间响应续期请求，过期时不复用失效行号。
 - 其他对照场景 R2 与 R3 均为 32/35，WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 两版均在相同断言失败，单列保留。图库说明测试使用相同本地样本和页脚指引。上述为模拟和本地原生检查，真机回执另列。
+
+## 338-R4 首次打开与并发轮换
+
+R3 真机 USB 启动核验通过，用户确认相机连续 5 次正常。Gemini 标题正确，但首页与电脑状态交替，首次打开提示无法读取，手动重试可见目录。R3 未通过总览验收。
+
+沿用 R3 的横屏布局、触区、字体、颜色和 5 秒间隔。Codex 仅有桌宠工作信号时也计入展示，不扩大操作权限。切页后重新读取单调时钟，避免用早于请求启动的时间判断超时。首次打开无需手动重试。无唯一身份时保留列表入口。
+
+从 R3 追加 [338-R3-to-338-R4.patch](338-R3-to-338-R4.patch)，SHA-256 为 `bddba3eddcfbaaca1ffe37a7b5d8d58a7acda5864ba2be0378bf761966996366`。原 1094 项重放、SDK、配置、分区、内嵌修订、Gallery 栈、绘制后端、相机 SRAM 检查通过。开发 BIN SHA-256 为 `a168c35fdc578c778e4748be60f3b86ad9f762ada6f122f0cbb2ab646b124407`。镜像 7,074,208 B，最小 OTA 槽余 134,752 B，比 R3 增加 128 B。相机静态 SRAM 低段余 3,568 B，高段余 6,208 B，均持平。
+
+LVGL 定向回归 34/34，含切页时钟推进与仅有工作展示信号的并发场景。原生 link_state、voice-control、ota_performance 通过。真机结果另记。
