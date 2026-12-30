@@ -139,3 +139,21 @@ R2 与 R4 各运行 35 个附加场景，均通过 32 个。WORKSPACE_PARITY、S
 - LVGL 离屏中文 36、英文 26 项通过。运行 ui-preview 时设置 TAB5_VECTOR_FONT_RAW、TAB5_GEMINI_REVIEW_ONLY=1 和 TAB5_GEMINI_FOCUS_ONLY，英文另设 TAB5_GEMINI_REVIEW_EN=1。新增模式为 follow、follow-ready、follow-empty、follow-stale、follow-scroll、follow-multi、follow-running、follow-revoke、follow-draft、follow-id、follow-host、follow-offline、follow-back、cancel。核看双语加载、只读、同页更新截图。见[交接记录](../GEMINI-OVERVIEW-HANDOFF-20261230.md)。
 - R6 另跑 35 项，32 通过。WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 和 R5 留存结果的失败断言相同。323 张配对图中 313 张相同，另 10 张为升级界面，仅替换预览修订号为 R5 即与基线一致。
 - Wi-Fi 配置、电量估计和电池恢复测试通过。传输测试原入口依赖 Windows BCrypt，在 Mac 离屏副本以 CommonCrypto 适配后用候选 BIN 跑通 RAM 和 BLE OTA 模拟。未在 Windows 原生跑本候选。未刷机、安装或发送，未测实际无线链路、动态堆或相机。
+
+## 338-R7 统一内部升级包
+
+基于 `eb2a0ba6ebeb634f24381a1921944905eab41962` 的 R6，应用 [R6 → R7](338-R6-to-338-R7.patch)。保留 R6 总览直达和结束后读取新快照，增加列表自动恢复。已核对隔离目录中 Library 上传原件 TAB5-338-Gemini-List-Recovery-source-only.zip（241,177 B），在 R5、R6 上分别重放列表补丁并核对三份文件前后摘要。包内 64 项为 macOS LVGL 离屏记录，未在 Windows 真机执行。R6 与列表补丁无重复应用，R7 从脱敏开发源逐步重放核对 1,094 项，Mac 构建入口保留隔离包装脚本。
+
+| 文件 | SHA-256 |
+|---|---|
+| 收到的列表源码 ZIP | `e1552d24d332b9d0ec4980af727412337400e10aeccde83bb9784d69d87e89da` |
+| list-recovery.patch | `9316e34c99d5c8ae50084e5557e43d75cbaa0909c14f4caffd553d64aa0c85d7` |
+| R6 → R7 增量 | `9abbecd1a4f5dded64c16eb8731f3b6f48c631ff34b0992f88f51eb34c8bdcfc` |
+| AI-bot-tab5-338-R7-upgrade.zip（5,838,004 B） | `fd25bb1d60a9a521dc5a0d8174e8956a6d98dd510c3e366c839fb63f946e2582` |
+| aibot_tab5.bin（7,068,224 B） | `57b017cf9a17092f8c4ea5ff16f957a2367016de55ea496e2987b6c9412d5734` |
+| aibot_tab5.elf | `c87467b879076159b17962aa368260367a4bdf4d2ad8bd172fc9fbd65ff04514` |
+
+- ESP-IDF 5.4.2 增量编译。相对 R6，tab5_ime.c 与 art_orientation.c 加入原有 -Os 列表。OTA 余量 140,736 B（增加 736 B），相机 SRAM 低区 3,568 B、高区 6,208 B 持平。镜像版本、ELF、分区、C6/SDIO、Gallery 栈、绘制后端、相机、显示中断、UI 内存、BLE 栈和执行保护均通过。
+- 本轮重新跑 R6 全集并增加 recover，中文 37 项、英文 27 项均通过。另以 backoff-test-only.patch 在离屏测试副本做中英文连续失败、心跳间隔、恢复复位检查。已查看双语等待与恢复界面。附加回归 32/35，WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 仍在 R6 同一断言失败。323 张配对图中 313 张完全相同，其余 10 张仅替换预览修订号后也一致。
+- 键盘、拼音、画面方向、候选 BIN 的模拟传输检查通过。未配置原始未压缩字典基线，历史 pinyin-lossless-test 不可用。以 Mac 主机对同一版查词代码分别用 -O2 与 -Os 编译，55,365 条查询的候选、顺序、权重及消耗长度输出摘要一致。
+- 在隔离工作树用 prepare_tab5_firmware.ps1 归档并更新本地 latest，保留旧包。使用项目升级包结构和写包校验函数，只含升级应用及说明、许可、校验信息。MacTab5FirmwareImage.load 读取 ZIP 与解压 BIN 一致。Mac 加载 Windows Release 校验 DLL 复验解压 BIN 与说明通过。实际说明在 LVGL 首屏及滚动后已检查。未安装、刷机、推送或发布，真实收发、断线恢复、相机和动态堆仍需实机验证。
