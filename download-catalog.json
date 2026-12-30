@@ -2,39 +2,39 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.57",
-      "tag": "v1.0.66",
-      "file": "AI-bot-bridge-v0.6.57-windows-x64-setup.exe",
-      "size": 33575317,
-      "sha256": "959271b3367adec75d7f3f8d69db82e581aec8e8c39fbf3aab05be2a527e0964"
+      "version": "0.6.58",
+      "tag": "v1.0.67",
+      "file": "AI-bot-bridge-v0.6.58-windows-x64-setup.exe",
+      "size": 33597516,
+      "sha256": "a7373b3a6bbb83cdbf1d4c26f37dfc35304a080df3f811e3070ce161944138ea"
     },
     "macos": {
-      "version": "0.6.57",
-      "tag": "v1.0.66",
-      "file": "AI-bot-bridge-v0.6.57-macos-arm64.zip",
-      "size": 21283856,
-      "sha256": "7e35d2457eadc8ca3feb50ce516e72df9019f1cc33007342267f21b305152e78"
+      "version": "0.6.58",
+      "tag": "v1.0.67",
+      "file": "AI-bot-bridge-v0.6.58-macos-arm64.zip",
+      "size": 21316210,
+      "sha256": "be692473c20dbb398941bb0e13c630329c8c229bd5c83a56dca52dfa82736260"
     },
     "esp8266": {
       "version": "0.5.13",
-      "tag": "v1.0.66",
+      "tag": "v1.0.67",
       "file": "AI-bot-esp8266-0.5.13-flash.zip",
       "size": 419035,
       "sha256": "8d1e01efba19c5467fd7d7e52f3ba29de53d6f4bb9064525deaf3f3fc0e5e3f4"
     },
     "tab5-first": {
-      "version": "0.2.337-ui",
-      "tag": "v1.0.66",
-      "file": "AI-bot-tab5-0.2.337-ui-first-install.zip",
-      "size": 5943004,
-      "sha256": "e8b9a670d56d44825cd4758136a12135659b43bf628147893af3963224b696ce"
+      "version": "0.2.338-ui",
+      "tag": "v1.0.67",
+      "file": "AI-bot-tab5-0.2.338-ui-first-install.zip",
+      "size": 5861790,
+      "sha256": "1806b407c2c3700209075990ece945720a52b36de2ed611694a71923352505d4"
     },
     "tab5-upgrade": {
-      "version": "0.2.337-ui",
-      "tag": "v1.0.66",
-      "file": "AI-bot-tab5-0.2.337-ui-upgrade.zip",
-      "size": 5914782,
-      "sha256": "9574490f685b0a9c5a374b273f5f206830ac83211aebade206cee05d73800a1b"
+      "version": "0.2.338-ui",
+      "tag": "v1.0.67",
+      "file": "AI-bot-tab5-0.2.338-ui-upgrade.zip",
+      "size": 5833662,
+      "sha256": "41215ed6c9789268fd7f7d049c0ed14d86e33d3153e98ee74239831a164cbbc5"
     },
     "calligraphy": {
       "version": "2026.12.07.2",

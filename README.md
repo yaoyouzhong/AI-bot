@@ -2,7 +2,7 @@
 
 搭配 Windows 10/11 x64 或 macOS 13 及以上版本（Apple Silicon）的桥接程序，支持 M5Stack TAB5 触控屏和兼容的 ESP8266 小屏。
 
-> **本地开发预览**　配合Windows 0.6.57 开发桥接与 TAB5 337-R7，可在「对话 → Gemini」通过已配对的 Wi-Fi 查看 Antigravity 桌面会话。启用 [AI-bot Sidecar](docs/development/GEMINI-REPLY-HANDOFF-20261227.md) 后，打开空闲桌面会话，点「回复 → 发送」，再点「重新读取」查看新消息。首页「任务总览」集中显示三端状态，「额度 → 模型详情」显示用量预测。原创萌宠 Orbit 也支持 ESP8266 开发固件。
+> **TAB5 上查看 Gemini**　电脑桥接升级到 0.6.58、TAB5 升级到 0.2.338-ui 后，打开「总览 → 任务总览」，点 Gemini 行即可查看正在工作的 Antigravity 桌面会话。停在最新一轮，任务完成后会自动刷新回复。
 
 - **任务状态**　查看 Codex、Claude Code 是否在运行、完成或等待输入。
 - **模型额度**　查看 Codex、Claude 和 Gemini 额度、DeepSeek 余额，以及智谱 GLM、Kimi、MiniMax、阿里百炼、小米 MiMo 等服务的套餐用量或余额。可用项目取决于服务、设备和账号授权。
@@ -75,7 +75,7 @@ https://github.com/user-attachments/assets/d5bd4094-cadd-400a-88b4-7f2d4414c2c8
 
 国产服务的配置方式和验证范围见[模型额度设置](docs/DOMESTIC_QUOTA_SETUP.md)。
 
-**Gemini**　登录官方 Antigravity CLI 后，在设备的数据设置中选择 Gemini，小屏还需在显示设置中选择 Gemini 页面。订阅额度与 API 项目用量分开计算。TAB5 配对并启用会话活动后，可通过 Wi-Fi 在「对话 → Gemini」只读浏览已授权项目的 CLI 会话，点开才加载正文。以上为正式版范围。Windows 开发版的 App 支持见页首预览。
+**Gemini**　登录官方 Antigravity CLI 后，在设备的数据设置中选择 Gemini，小屏还需在显示设置中选择 Gemini 页面。订阅额度与 API 项目用量分开计算。TAB5 配对并启用会话活动后，可通过 Wi-Fi 在「对话 → Gemini」只读浏览已授权项目的 CLI 会话，点开才加载正文。已授权的桌面会话在发送助手启用且会话空闲时可发送文字。无法确定当前会话时，请从列表中选择。
 
 TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以在电脑上全屏欣赏。
 
@@ -159,20 +159,20 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 <!-- latest-product:start -->
 
-**v1.0.66** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.66)
+**v1.0.67** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.67)
 
-当前公开版本：Windows 0.6.57 · Mac 0.6.57 · TAB5 0.2.337-ui · ESP8266 0.5.13
+当前公开版本：Windows 0.6.58 · Mac 0.6.58 · TAB5 0.2.338-ui · ESP8266 0.5.13
 
-- **Windows 桥接 0.6.57 · 新增**：在 TAB5 的「对话 → Gemini」按项目浏览已配对电脑上的会话。启用发送组件并获得授权后，可向选中的空闲桌面会话回复文字。CLI 会话保持只读。
-- **Windows 桥接 0.6.57 · 优化**：Windows 的 TAB5 显示设置改为两栏，轮播顺序可直接调整，Gemini 帮助可按需展开。
-- **Mac 桥接 0.6.57 · 新增**：在 TAB5 的「对话 → Gemini」按项目浏览已配对电脑上的会话。启用发送组件并获得授权后，可向选中的空闲桌面会话回复文字。CLI 会话保持只读。
-- **TAB5 固件 337 · 新增**：首页「任务总览」优先显示待处理和正在运行的任务。进入「额度 → 模型详情」可查看桥接提供的四级额度状态和用量预测。
-- **TAB5 固件 337 · 优化**：从 USB 切到 Wi-Fi 时，如果已加载的 Gemini 目录遇到临时限流或超时，设备会在重新确认连接和权限后尝试恢复列表。接回原电脑也会尝试恢复。不会自动重发消息。
-- **ESP8266 小屏 0.5.13 · 新增**：镜像模式新增原创萌宠 Orbit，随 Gemini 的活动状态切换待命、工作和完成动画。
+- **Windows 桥接 0.6.58 · 新增**：配合 TAB5 0.2.338-ui，电脑桥接能识别正在工作的 Gemini 桌面会话，让「总览」显示会话名称并直达已授权的详情。
+- **Windows 桥接 0.6.58 · 优化**：单个 Gemini 会话运行时，桥接会单独检查它的更新，减少等待其他模型扫描的时间。
+- **Mac 桥接 0.6.58 · 新增**：配合 TAB5 0.2.338-ui，电脑桥接能识别正在工作的 Gemini 桌面会话，让「总览」显示会话名称并直达已授权的详情。
+- **Mac 桥接 0.6.58 · 优化**：单个 Gemini 会话运行时，桥接会单独检查它的更新，减少等待其他模型扫描的时间。
+- **TAB5 固件 338 · 新增**：配合电脑桥接 0.6.58，「总览」显示当前 Gemini 桌面会话名称。多个模型同时工作时，首页轮换显示任务。
+- **TAB5 固件 338 · 优化**：停留在最新一轮顶部时，任务完成后自动刷新最终回复。手动重新读取时保留当前详情。
 
 <!-- latest-product:end -->
 
-v1.0.61 仅更新 Mac 桥接，无需刷机。若发送结果待确认，请保留草稿并等待回执，避免重复发送。
+请先更新电脑桥接，再升级 TAB5。已安装 0.5.13 的 ESP8266 无需刷机。若发送结果待确认，请保留草稿并等待回执，避免重复发送。
 
 [历次产品发布](https://github.com/yaoyouzhong/AI-bot/releases) · [电脑桥接更新日志](CHANGELOG.zh.md) · [TAB5 更新日志](docs/development/TAB5-CHANGELOG.zh.md) · [ESP8266 更新日志](esp8266/CHANGELOG.zh.md) · [图库版次](docs/GALLERY-VERSIONS.md)
 
@@ -185,11 +185,11 @@ v1.0.61 仅更新 Mac 桥接，无需刷机。若发送结果待确认，请保�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.57 | [下载 · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
-| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.57 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
-| ESP8266 小屏 · 首刷／升级通用 | 0.5.13 | [下载 · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
-| TAB5 · 出厂系统首次安装 | 0.2.337-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
-| TAB5 · 已有 AI-bot 升级 | 0.2.337-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.58 | [下载 · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-bridge-v0.6.58-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
+| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.58 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-bridge-v0.6.58-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
+| ESP8266 小屏 · 首刷／升级通用 | 0.5.13 | [下载 · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
+| TAB5 · 出厂系统首次安装 | 0.2.338-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-tab5-0.2.338-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
+| TAB5 · 已有 AI-bot 升级 | 0.2.338-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-tab5-0.2.338-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
 
 ### 名画与书法
 
@@ -226,7 +226,7 @@ Windows 和 Mac 都可从「设备中心 → 桥接设置 → 软件固件」查
 
 **源码**　 [Windows 桥接](windows-app/) · [Mac 桥接](mac-app/) · [TAB5 大屏固件](tab5/) · [ESP8266 小屏固件](esp8266/)
 
-- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.61) · [更新日志](CHANGELOG.zh.md) · [Codex 发送修复与验收范围](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
+- **使用与更新：** [完整功能图鉴](docs/FEATURES.zh.md) · [本次更新明细](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.67) · [更新日志](CHANGELOG.zh.md) · [Codex 发送修复与验收范围](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
 - **数据与隐私：** [数据来源](docs/DATA_SOURCES.md) · [额度趋势统计边界](docs/QUOTA_TRENDS.md)。活动统计提取本地状态与 Token 元数据，账户额度来自厂商接口，两者分开统计。
 - **开发与源码：** [开发说明](docs/DEVELOPMENT.md) · [协议](docs/PROTOCOL.md) · [TAB5 334 源码与构建](docs/development/tab5-334-source/) · [组件独立版本](docs/COMPONENT-VERSIONS.md)
 - **素材与许可：** [来源记录](PROVENANCE.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [截图与作品署名](docs/SCREENSHOTS.md) · [可选桌宠动画包](docs/assets/pet/README.md)

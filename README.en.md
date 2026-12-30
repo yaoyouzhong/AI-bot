@@ -2,7 +2,7 @@
 
 Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your computer with the bridge for Windows 10/11 x64 or macOS 13 or later on Apple Silicon.
 
-> **Local preview** With the Windows 0.6.57 development bridge and TAB5 337-R7, open Chats → Gemini over paired Wi-Fi to read Antigravity desktop conversations. With the [AI-bot Sidecar](docs/development/GEMINI-REPLY-HANDOFF-20261227.md) enabled, open an idle desktop session, tap Reply → Send, then Reload to see new messages. The home task overview shows all three clients. Model details show quota forecasts. Orbit, an original animated companion, also runs on the development ESP8266 firmware.
+> **Gemini on TAB5** With bridge 0.6.58 and TAB5 0.2.338-ui, open Overview → Task overview and tap Gemini to read the active Antigravity desktop conversation. Stay on the latest turn to see the final reply appear automatically.
 
 - **Task status.** See when Codex or Claude Code is working, has finished, or is waiting for input.
 - **Model quotas.** Check Codex, Claude and Gemini quotas, DeepSeek balances, and plan usage or balances from Zhipu GLM, Kimi, MiniMax, Alibaba Cloud Model Studio and Xiaomi MiMo. Availability varies by service, device and account authorization.
@@ -75,7 +75,7 @@ https://github.com/user-attachments/assets/d5bd4094-cadd-400a-88b4-7f2d4414c2c8
 
 See [model account setup and verification](docs/DOMESTIC_QUOTA_SETUP.md#bridge-0635-model-accounts) for details on each Chinese AI service.
 
-**Gemini**　Sign in to the official Antigravity CLI, then select Gemini in the device’s data settings. On ESP8266, also select the Gemini page in display settings. Subscription allowances are separate from API project usage. After pairing TAB5 and enabling session activity, open Chats → Gemini over Wi-Fi to browse CLI conversations from authorized projects in read-only mode. Messages load on selection. This describes the public release. See the preview above for Windows App support.
+**Gemini**　Sign in to the official Antigravity CLI, then select Gemini in the device’s data settings. On ESP8266, also select the Gemini page in display settings. Subscription allowances are separate from API project usage. After pairing TAB5 and enabling session activity, open Chats → Gemini over Wi-Fi to browse CLI conversations from authorized projects in read-only mode. Messages load on selection. For an authorized desktop session, enable the sending helper and wait for the session to become idle before sending text. If the active session cannot be identified, select it from the list.
 
 Optional [painting and calligraphy collections](docs/GALLERY-PACKS.md) add a daily display on Tab5 and full-screen viewing on the computer.
 
@@ -159,20 +159,20 @@ Configure up to four app/folder launchers in Device Center → TAB5 → Computer
 
 <!-- latest-product:start -->
 
-**v1.0.66** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.66)
+**v1.0.67** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.67)
 
-Current public versions: Windows 0.6.57 · Mac 0.6.57 · TAB5 0.2.337-ui · ESP8266 0.5.13
+Current public versions: Windows 0.6.58 · Mac 0.6.58 · TAB5 0.2.338-ui · ESP8266 0.5.13
 
-- **Windows bridge 0.6.57:** Open Chats → Gemini on TAB5 to browse sessions by project on your paired computer. With the sending component enabled and access granted, you can reply to a selected idle desktop session. CLI sessions remain read-only.
-- **Windows bridge 0.6.57 · Improvements:** The Windows TAB5 display settings use two columns, with direct control of rotation order and expandable Gemini help.
-- **Mac bridge 0.6.57:** Open Chats → Gemini on TAB5 to browse sessions by project on your paired computer. With the sending component enabled and access granted, you can reply to a selected idle desktop session. CLI sessions remain read-only.
-- **TAB5 firmware 337:** The home task overview prioritizes waiting and running tasks. Open Quota → Model Details for four quota levels and forecasts when available from the bridge.
-- **TAB5 firmware 337 · Improvements:** When switching from USB to Wi-Fi, TAB5 can retry loading a previously displayed Gemini list after a temporary rate limit or timeout, once the connection and permissions are verified again. Reconnecting to the original computer also prompts a recovery attempt. Messages are never resent automatically.
-- **ESP8266 firmware 0.5.13:** Orbit, a new animated companion in mirror mode, switches between idle, working, and completion animations as Gemini activity changes.
+- **Windows bridge 0.6.58:** With TAB5 0.2.338-ui, the bridge identifies the active Gemini desktop session so Overview can show its name and open its authorized details.
+- **Windows bridge 0.6.58 · Improvements:** When one Gemini session is active, the bridge checks it separately to reduce delays while scanning other models.
+- **Mac bridge 0.6.58:** With TAB5 0.2.338-ui, the bridge identifies the active Gemini desktop session so Overview can show its name and open its authorized details.
+- **Mac bridge 0.6.58 · Improvements:** When one Gemini session is active, the bridge checks it separately to reduce delays while scanning other models.
+- **TAB5 firmware 338:** With bridge 0.6.58, Overview shows the active Gemini desktop session name. The home screen cycles through tasks when multiple models are working.
+- **TAB5 firmware 338 · Improvements:** Stay at the top of the latest turn to see the final reply refresh automatically when the task finishes. Reloading manually keeps the detail view open.
 
 <!-- latest-product:end -->
 
-v1.0.61 updates only the Mac bridge. No flashing is required. If delivery is uncertain, keep the draft and wait for confirmation to avoid sending twice.
+Update the bridge first, then TAB5. ESP8266 devices running 0.5.13 need no update. If delivery is uncertain, keep the draft and wait for confirmation to avoid sending twice.
 
 [All product releases](https://github.com/yaoyouzhong/AI-bot/releases) · [Desktop changelog](CHANGELOG.md) · [TAB5 changelog](docs/development/TAB5-CHANGELOG.md) · [ESP8266 changelog](esp8266/CHANGELOG.md) · [Artwork editions](docs/GALLERY-VERSIONS.md)
 
@@ -185,11 +185,11 @@ v1.0.61 updates only the Mac bridge. No flashing is required. If delivery is unc
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.57 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.57 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
-| ESP8266 display · first install / upgrade | 0.5.13 | [Download · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.337-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.337-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.58 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-bridge-v0.6.58-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.58 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-bridge-v0.6.58-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
+| ESP8266 display · first install / upgrade | 0.5.13 | [Download · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
+| TAB5 · first install from factory system | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-tab5-0.2.338-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-tab5-0.2.338-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
@@ -224,7 +224,7 @@ On Windows or Mac, open Device Center → Bridge settings → Software and firmw
 
 **Source** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.61) · [Changelog](CHANGELOG.md) · [Codex sending fixes and verification scope](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.67) · [Changelog](CHANGELOG.md) · [Codex sending fixes and verification scope](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 334 source and builds](docs/development/tab5-334-source/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)
