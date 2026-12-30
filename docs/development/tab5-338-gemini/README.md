@@ -122,3 +122,20 @@ R2 与 R4 各运行 35 个附加场景，均通过 32 个。WORKSPACE_PARITY、S
 - R4 在新增的恢复后预取断言失败。R5 中英文定向检查 34/34，包含首击无额外目录请求、撤销后停用、切换主机、失效、USB 回退和无后台发送。网络布局、link_state、voice-control、ota_performance 通过。用模拟 HTTP 和签名函数测试固件回执检查，含断线、错值、旧主机和 8 秒过期。
 - R4、R5 附加测试均为 32/35，原 WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 断言仍失败。配对预览 323 张中 313 张完全一致，10 张仅升级面板版本号区域有变化。
 - Swift 套件执行 927 项，跳过 8 项，无失败，Release 通过。补充真实本机 HTTP 测试时过早关闭监听器影响后续断线断言，修正测试生命周期后复跑 MacAntigravityReviewedShareTests 共 27 项通过。Windows x64 交叉编译通过，原生与设备检查需另验。参见[交接记录](../GEMINI-OVERVIEW-HANDOFF-20261230.md)。
+
+## 338-R6 总览直达与任务结束后更新
+
+在已验 R5 上重放 [338-R5-to-338-R6.patch](338-R5-to-338-R6.patch)，SHA-256 为 `a58e93c33436ad1b9f2d6b8aefa34a943c0612a721d34e00292a452a543e6083`。Mac 桥接基线 `4059a77f35ef84f35cd38e5323701fccd0135e5d` 未修改。沿用 R27 脱敏开发源，按 R1 至 R6 顺序逐步重放，核查 1,094 个路径，Mac 构建入口仍为隔离包装脚本。Windows R2 原会话中的修复代码、测试和交接说明已对读。私人 Library 网页未登录，未独立核验 Windows 5,374 B ZIP。未直接应用 R2 补丁。
+
+| 静态项目 | R5 | R6 | 变化 |
+|---|---:|---:|---:|
+| App 字节 | 7,070,064 | 7,068,960 | −1,104 |
+| 最小 OTA 槽余量 | 138,896 | 140,000 | +1,104 |
+| 相机 SRAM 低区余量 | 3,568 | 3,568 | 0 |
+| 相机 SRAM 高区余量 | 6,208 | 6,208 | 0 |
+
+在原有编译选项基础上对 wifi_profiles.c、wifi_probe.c 和 battery_status.c 使用 `-Os`。ESP-IDF 5.4.2 增量构建，配置、分区、依赖锁与 R5 一致。嵌入 R6、ELF 绑定、C6/SDIO、Gallery 栈、相机 SRAM、绘制后端、显示中断、UI 内存、BLE 接收栈、执行保护检查通过。BIN SHA-256 为 `9d746fce6d5ef6b46d54b5724dbfccf099c1075f16b3d80bb1bd0729c0a3f19b`，ELF SHA-256 为 `a2a0fe10ca29fcd9711de1f5fbe128ef972146c637d3f31e8ffaf830a4a7ee24`。
+
+- LVGL 离屏中文 36、英文 26 项通过。运行 ui-preview 时设置 TAB5_VECTOR_FONT_RAW、TAB5_GEMINI_REVIEW_ONLY=1 和 TAB5_GEMINI_FOCUS_ONLY，英文另设 TAB5_GEMINI_REVIEW_EN=1。新增模式为 follow、follow-ready、follow-empty、follow-stale、follow-scroll、follow-multi、follow-running、follow-revoke、follow-draft、follow-id、follow-host、follow-offline、follow-back、cancel。核看双语加载、只读、同页更新截图。见[交接记录](../GEMINI-OVERVIEW-HANDOFF-20261230.md)。
+- R6 另跑 35 项，32 通过。WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 和 R5 留存结果的失败断言相同。323 张配对图中 313 张相同，另 10 张为升级界面，仅替换预览修订号为 R5 即与基线一致。
+- Wi-Fi 配置、电量估计和电池恢复测试通过。传输测试原入口依赖 Windows BCrypt，在 Mac 离屏副本以 CommonCrypto 适配后用候选 BIN 跑通 RAM 和 BLE OTA 模拟。未在 Windows 原生跑本候选。未刷机、安装或发送，未测实际无线链路、动态堆或相机。
