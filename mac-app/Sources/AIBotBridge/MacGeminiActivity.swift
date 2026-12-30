@@ -21,6 +21,20 @@ final class MacGeminiActivity {
         }
     }
     private var previousRoot: (id: String, directory: String, key: String)?
+    private var watched: MacGeminiDesktop.Entry?
+
+    // A metadata difference is only a hint. Only capture() can grant focus.
+    func focusChanged() -> Bool {
+        guard let watched else { return false }
+        let url = watched.url
+        guard MacAntigravityAcp.validLocalDirectory(url.deletingLastPathComponent().path),
+              let file = try? FileManager.default.attributesOfItem(atPath: url.path),
+              file[.type] as? FileAttributeType == .typeRegular else { return true }
+        return file[.systemFileNumber] as? UInt64 != watched.inode ||
+            file[.size] as? Int != watched.length ||
+            file[.modificationDate] as? Date != watched.choice.updatedAt
+    }
+
     private var observedBusy = Set<String>()
     private enum Phase { case working, done, cancelled }
     private struct Event {
@@ -70,6 +84,7 @@ final class MacGeminiActivity {
     }
 
     func capture(now: Date) -> ToolState {
+        watched = nil
         let epoch = Int64(now.timeIntervalSince1970)
         emitted = emitted.filter { now.timeIntervalSince($0.value) < 15 }
         let online = appRunning?()
@@ -163,6 +178,7 @@ final class MacGeminiActivity {
            named.inode == original.inode, named.choice.id == id,
            named.active || (inferred.contains(id) && named.idle && named.length == original.length &&
                             named.choice.updatedAt == original.choice.updatedAt) {
+            watched = original
             let directory = named.choice.directory
             let key = previous.flatMap { $0.id == id && $0.directory == directory ? $0.key : nil } ?? MacTab5Protocol.identifier()
             previousRoot = (id, directory, key)
@@ -177,5 +193,70 @@ final class MacGeminiActivity {
                          completionActive: state != "offline" && sequence > 0 && (0..<8).contains(epoch - completedAt),
                          completionSequence: sequence, completionAt: completedAt, running: running == 0 ? nil : running,
                          geminiFocus: focus)
+    }
+}
+
+/// Separate serial owner so a large Codex/Claude scan never delays a Gemini poll.
+final class MacGeminiSampler {
+    private let queue = DispatchQueue(label: "AI-bot.gemini-sampling", qos: .utility)
+    private let lock = NSLock()
+    private var latest: ToolState?
+    private var sampledAt = Date.distantPast
+    private let capture: (Date) -> ToolState
+    private let changed: () -> Bool
+
+    convenience init(activity: MacGeminiActivity) {
+        self.init(capture: activity.capture, changed: activity.focusChanged)
+    }
+
+    init(capture: @escaping (Date) -> ToolState, changed: @escaping () -> Bool) {
+        self.capture = capture
+        self.changed = changed
+    }
+
+    func read(now: Date) -> ToolState? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard now.timeIntervalSince(sampledAt) <= 30, var value = latest else { return nil }
+        if Int64(now.timeIntervalSince1970) - value.completionAt >= 8 { value.completionActive = false }
+        return value
+    }
+
+    private var started = false
+    func start(refresh: @escaping @MainActor () -> Void) {
+        queue.async { [weak self] in
+            guard let self, !self.started else { return }
+            self.started = true
+            self.poll(refresh: refresh)
+        }
+    }
+
+    // Only the worker mutates the schedule. Chain work after each pass to
+    // avoid piling up timers while the index is slow or the Mac sleeps.
+    private var recheck = DispatchTime.now()
+    private var follow = false
+    private func poll(refresh: @escaping @MainActor () -> Void) {
+        let before = latest
+        let dirty = before?.geminiFocus != nil && changed()
+        if dirty || follow || DispatchTime.now() >= recheck {
+            let now = Date()
+            let result = capture(now)
+            lock.lock()
+            latest = result
+            sampledAt = now
+            lock.unlock()
+            recheck = .now() + 5
+            // The transcript may flush just before busy clears. One extra
+            // index pass per change, never a loop waiting for a reply.
+            follow = dirty && result.geminiFocus != nil
+            if result.completionSequence != (before?.completionSequence ?? 0) ||
+                result.geminiFocus?.key != before?.geminiFocus?.key {
+                DispatchQueue.main.async { refresh() }
+            }
+        }
+        let interval = latest?.geminiFocus == nil ? 5 : 1
+        queue.asyncAfter(deadline: .now() + .seconds(interval)) { [weak self] in
+            self?.poll(refresh: refresh)
+        }
     }
 }

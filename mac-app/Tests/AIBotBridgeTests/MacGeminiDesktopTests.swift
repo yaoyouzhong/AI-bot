@@ -419,6 +419,77 @@ final class MacGeminiDesktopTests: XCTestCase {
         XCTAssertNil(sample().geminiFocus)
     }
 
+    func testTargetedGeminiPollWhileGeneralScanIsBlocked() throws {
+        let f = try fixture(), a = try f.add(), b = try f.add(rank: 5)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(a)'")
+        let activity = MacGeminiActivity(desktop: f.desktop, started: Date().addingTimeInterval(-2), appRunning: { true })
+        let finished = expectation(description: "completion published")
+        let general = DispatchSemaphore(value: 0), blocked = DispatchSemaphore(value: 0)
+        defer { general.signal() }
+        var scans = 0, probes = 0
+        let start = ProcessInfo.processInfo.systemUptime
+        let worker = MacGeminiSampler(capture: { now in
+            scans += 1
+            let result = activity.capture(now: now)
+            if scans == 1 {
+                XCTAssertEqual(result.geminiFocus?.id, a)
+                do { try f.append(b, 2, "tool", user: false, extra: ["type":"GENERIC"]) } catch { XCTFail(String(describing: error)) }
+            } else if scans == 2 {
+                XCTAssertEqual(result.geminiFocus?.id, a)
+                XCTAssertEqual(result.completionSequence, 0)
+                do { try f.sql("UPDATE conversation_summaries SET not_fully_idle=0") } catch { XCTFail(String(describing: error)) }
+            } else {
+                XCTAssertEqual(scans, 3)
+                XCTAssertEqual(probes, 3)
+                XCTAssertEqual(result.completionSequence, 1)
+                XCTAssertNil(result.geminiFocus)
+                print("GEMINI_TARGETED scans=\(scans) probes=\(probes) elapsed=\(ProcessInfo.processInfo.systemUptime - start)")
+            }
+            return result
+        }, changed: {
+            probes += 1
+            if probes == 2 { do { try f.append(a, 2, "answer", user: false) } catch { XCTFail(String(describing: error)) } }
+            let changed = activity.focusChanged()
+            XCTAssertEqual(changed, probes == 2)
+            return changed
+        })
+        let sampler = MacActivitySampler(gemini: worker, scan: { _ in
+            blocked.signal()
+            _ = general.wait(timeout: .now() + 10)
+            return MacActivityTotals()
+        })
+        _ = sampler.capture(now: Date())
+        XCTAssertEqual(blocked.wait(timeout: .now() + 2), .success)
+        worker.start { [weak sampler] in
+            if sampler?.capture(now: Date()).gemini?.completionSequence == 1 { finished.fulfill() }
+        }
+        wait(for: [finished], timeout: 7)
+        XCTAssertTrue(sampler.capture(now: Date()).gemini?.completionActive == true)
+        XCTAssertEqual(worker.read(now: Date().addingTimeInterval(9))?.completionActive, false)
+        XCTAssertNil(worker.read(now: Date().addingTimeInterval(31)))
+    }
+
+    func testQuietGeminiPollRetainsPeriodicIndexCheck() {
+        let done = expectation(description: "quiet index rechecked")
+        var scans = 0, probes = 0
+        let start = ProcessInfo.processInfo.systemUptime
+        let worker = MacGeminiSampler(capture: { now in
+            scans += 1
+            if scans == 1 {
+                return ToolState(state: "working", ageSeconds: 0, running: 1,
+                                 geminiFocus: .init(id: "test", directory: "fixture", key: "key", title: nil, sampled: now))
+            }
+            XCTAssertEqual(scans, 2)
+            XCTAssertEqual(probes, 5)
+            print("GEMINI_QUIET scans=\(scans) probes=\(probes) elapsed=\(ProcessInfo.processInfo.systemUptime - start)")
+            done.fulfill()
+            return ToolState(state: "idle", ageSeconds: 0)
+        }, changed: { probes += 1; return false })
+        worker.start {}
+        for _ in 0..<10000 { _ = worker.read(now: Date()) }
+        withExtendedLifetime(worker) { wait(for: [done], timeout: 8) }
+    }
+
     func testGeminiTurnWithoutMarkerAndWithBusyIndex() throws {
         for marker in ["idle", "late", "busy"] {
             for delay in [2, 21, 700] {

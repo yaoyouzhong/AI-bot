@@ -21,11 +21,13 @@ final class MacWeatherSourceFields: NSObject {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
-    private let reader = SessionActivityReader(metadata: MacActivitySampler(
-        gemini: MacGeminiActivity(desktop: .init(home: FileManager.default.homeDirectoryForCurrentUser)) {
+    private let geminiSampler = MacGeminiSampler(activity: MacGeminiActivity(
+        desktop: .init(home: FileManager.default.homeDirectoryForCurrentUser)) {
             NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.antigravity")
                 .contains { !$0.isTerminated }
-        }, detectClients: true))
+        })
+    private lazy var reader = SessionActivityReader(metadata: MacActivitySampler(
+        gemini: geminiSampler, detectClients: true))
     private let recentActivity = MacRecentActivity()
     private let devices = MacDeviceRegistry.shared
     private var stocksWindow: MacStocksWindow?
@@ -130,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             tab5.publish(self.devices.filter(sample, kind: "tab5"))
             self.tab5USB?.requestStatusRefresh()
         }
+        geminiSampler.start { [weak tab5] in tab5?.refreshGeminiStatus?() }
         residentChecks = try? MacTab5ResidentIPC(service: tab5) { [weak self] in
             guard let self, let device = self.devices.device("esp8266"), device.enabled else { throw MacTab5Error.unavailable }
             let snapshot = self.devices.filter(self.reader.capture(extras:self.dataStore.snapshot()), kind:"esp8266")

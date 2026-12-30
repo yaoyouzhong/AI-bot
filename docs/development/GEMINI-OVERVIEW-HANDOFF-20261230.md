@@ -149,3 +149,17 @@ Mac 定向入口为 `cd mac-app && swift test --filter MacGeminiDesktopTests`。
 待验收：Mac、Windows｜运行识别及完成刷新
 
 双方在各自获准的桥接上保留 TAB5 338-R8。用非敏感会话 A 分别执行短任务和超过 20 秒的任务，另有同名但空闲的 B。检查总览显示 A，点击直达 A，完成后收到一次提醒，详情停在最新轮时自动刷新。双任务同时运行不得误入 B。重连后不得重报旧完成。回填桥接源码和包摘要、R8 修订、任务耗时、显示与点击结果，不记录会话正文。Windows 既有原生结果按同树复用，Mac 上的 .NET 回放只作补充。
+
+## 338-R8 配套桥接 · 降低 Gemini 完成识别等待
+
+Windows R3 与 R8 已由用户确认可显示运行会话、直达详情、自动刷新最终回复。用户仍观察到 10–20 秒以上等待。该次主日志最后修改为 18:09:21.274，桥接完成时间为 18:09:24（秒级）。首次对外状态、详情请求、分页和屏幕提交均缺少时间记录，无法归因其余等待。
+
+共同基线为 `64952e65f5f24953b96f488f92e715fc3453c3fb`。按 Windows 原会话生成记录恢复延迟增量 ZIP，4,934 B，SHA-256 `500918b92dc454fc4f2c912bb96bc5fc8c304cc4c72719024e2e4835f73fcfe6`。六文件回放后 windows-app 为 `7355198c06f9b18b1f4722a38703119fd6b91f8c`。Windows 合法选择直接唤醒对应请求，保留超时心跳。Mac 原有 selectCatalogRow 经授权和快照验证后已直接调度 browser.select，异步加载前后核对当前授权与所选会话，不增加额外轮询。
+
+Mac 将 Gemini 从其他模型的慢扫描中分离。唯一活动会话每秒探测一次自身日志元数据，变化时复核索引及会话。若仍活动，下一秒最多多查一次。安静时每 5 秒常规复核，状态读取只取内存缓存。确认焦点切换或完成序号变化后沿用已有 TAB5 授权刷新入口。元数据不直接产生标题、完成事件或读取许可。R8 原有回复补读次数、手动阅读位置、草稿、发送限制和展示设置均不变。
+
+Mac 定向入口为 `cd mac-app && swift test --filter 'MacGeminiDesktopTests|ActivitySamplingTests|MacAntigravityReviewedShareTests'`。重点检查 testTargetedGeminiPollWhileGeneralScanIsBlocked、testQuietGeminiPollRetainsPeriodicIndexCheck 及分组 USB、Wi-Fi、BLE 授权选择测试。Windows 复用该源码树的五组原生回执，含 --self-test-activity-cache。
+
+待验收：Mac、Windows｜更新后等待时间
+
+获准切换各自桥接后保留 R8。分别记录同一测试任务最终回复落盘、完成序号首次对外可见、详情请求及分页完成、最终上屏的相对时间和返回码。先停留在最新一轮顶部，再复验滚动历史、带草稿、切换会话或撤权，无自动跳转及误发。区分桥接识别与端到端时间，离线采样耗时不可代替真机结果。
