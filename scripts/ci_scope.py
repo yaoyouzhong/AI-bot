@@ -29,7 +29,7 @@ def classify(paths, desktop_platform="all"):
         elif path == "VERSION":
             result["windows"] |= desktop_platform in ("windows", "all")
             result["macos"] |= desktop_platform in ("macos", "all")
-        elif path.startswith(("scripts/", "tools/", ".github/", "licenses/")) or path in ("release-manifest.json", "download-catalog.json", "gallery-hd-downloads.json"):
+        elif path.startswith(("scripts/", "tools/", ".github/", "licenses/")) or path in ("release-manifest.json", "download-catalog.json", "gallery-hd-downloads.json", "update-index.json"):
             pass
         elif path.startswith("docs/") or Path(path).suffix.lower() in (".md", ".png", ".jpg", ".jpeg", ".svg") or path in ("LICENSE", "THIRD_PARTY_NOTICES.md", "versions/TAB5", ".gitignore", ".gitattributes"):
             result["docs"] = True

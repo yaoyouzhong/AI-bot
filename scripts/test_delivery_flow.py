@@ -26,6 +26,22 @@ def git(root, *args):
 
 
 class MetadataCITests(unittest.TestCase):
+    def test_exact_root_update_index_is_metadata_without_hiding_native_changes(self):
+        metadata = {"update-index.json", "download-catalog.json", "README.md", "scripts/ci_scope.py"}
+        self.assertEqual({key for key, value in ci_scope.classify(metadata).items() if value}, {"tools", "docs"})
+        native = {"windows": "windows-app/AIBotBridge/Program.cs",
+                  "macos": "mac-app/Sources/AIBotBridge/Main.swift",
+                  "firmware": "esp8266/src/main.cpp"}
+        for selected, path in native.items():
+            with self.subTest(path=path):
+                actual = ci_scope.classify(metadata | {path})
+                self.assertTrue(actual[selected])
+                self.assertEqual({key for key in native if actual[key]}, {selected})
+        for path in ("nested/update-index.json", "update-index.json.bak", "other.json"):
+            with self.subTest(path=path):
+                actual = ci_scope.classify({path})
+                self.assertTrue(all(actual[key] for key in native))
+
     def test_shared_wire_vectors_select_only_the_desktop_targets(self):
         def targets(path):
             return {name for name, selected in ci_scope.classify([path]).items() if selected}

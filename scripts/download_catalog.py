@@ -315,6 +315,66 @@ def _native_index(releases, catalog, platform, suffixes):
             "payload": payload, "sha256": hashlib.sha256(payload.encode()).hexdigest()}
 
 
+def validate_update_index(data, index, *, releases=None):
+    """Check committed native metadata; live verification also binds its head/history."""
+    fields = {"schema", "head", "files", "payload", "sha256"}
+    if (not isinstance(index, dict) or set(index) != fields | {"windows"}
+            or len(json.dumps(index, ensure_ascii=False).encode()) > 512 * 1024):
+        raise ValueError("Invalid native update index")
+    for platform, entry in (("macos", index), ("windows", index["windows"])):
+        slots = (platform, "esp8266", "tab5-upgrade", "painting", "calligraphy")
+        selected = [data["downloads"][key] for key in slots]
+        if (not isinstance(entry, dict)
+                or set(entry) != fields | ({"windows"} if platform == "macos" else set())
+                or type(entry["schema"]) is not int or entry["schema"] != 1
+                or type(entry["head"]) is not int or entry["head"] <= 0
+                or entry["head"] != index["head"]
+                or entry["files"] != [item["file"] for item in selected]
+                or not isinstance(entry["payload"], str)
+                or not isinstance(entry["sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+                or hashlib.sha256(entry["payload"].encode()).hexdigest() != entry["sha256"]):
+            raise ValueError("Native update index identity/hash/selection mismatch")
+        rows = json.loads(entry["payload"])
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("Invalid native update history")
+        packages = {}
+        seen = set()
+        for row in rows:
+            if (not isinstance(row, dict) or set(row) != {"draft", "prerelease", "tag_name", "body", "assets"}
+                    or row["draft"] is not False or row["prerelease"] is not False
+                    or not isinstance(row["tag_name"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", row["tag_name"])
+                    or row["tag_name"] in seen or not isinstance(row["body"], str)
+                    or not isinstance(row["assets"], list)):
+                raise ValueError("Invalid native update release")
+            seen.add(row["tag_name"])
+            for asset in row["assets"]:
+                if (not isinstance(asset, dict) or set(asset) != {"name", "size", "browser_download_url"}
+                        or not isinstance(asset["name"], str)
+                        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", asset["name"])
+                        or type(asset["size"]) is not int or asset["size"] <= 0
+                        or asset["browser_download_url"] != asset_url({"tag": row["tag_name"]}, asset["name"])
+                        or (row["tag_name"], asset["name"]) in packages):
+                    raise ValueError("Invalid native update public asset")
+                packages[row["tag_name"], asset["name"]] = asset
+        for item in selected:
+            pack = packages.get((item["tag"], item["file"]))
+            if (pack is None or pack["size"] != item["size"]
+                    or (item["tag"], checksum_name(item)) not in packages):
+                raise ValueError("Native update package/checksum differs from catalog")
+    if releases is not None and index != update_index(releases, data):
+        raise ValueError("Native update index differs from public release head/history")
+    return index
+
+
+def check_update_index(data, *, releases=None):
+    path = ROOT / "update-index.json"
+    if path.is_symlink():
+        raise ValueError("Unexpected update index link")
+    return validate_update_index(data, json.loads(path.read_text(encoding="utf-8")), releases=releases)
+
+
 def read_sums(item, filename="SHA256SUMS.txt"):
     with request(asset_url(item, filename)) as response:
         lines = response.read().decode("utf-8-sig").splitlines()
@@ -566,16 +626,21 @@ def main():
         index = ROOT / "update-index.json"
         if index.is_symlink():
             raise ValueError("Unexpected update index link")
-        index.write_text(json.dumps(update_index(releases, data), ensure_ascii=False) + "\n", encoding="utf-8")
+        generated = validate_update_index(data, update_index(releases, data), releases=releases)
+        index.write_text(json.dumps(generated, ensure_ascii=False) + "\n", encoding="utf-8")
         CATALOG.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     else:
         data = load()
         if args.command == "verify-online":
-            verify_online(data)
+            releases = public_releases()
+            verify_online(data, releases=releases)
+            check_update_index(data, releases=releases)
         elif args.command == "verify-gitee":
             verify_gitee_mirror(data)
         else:
             sync(data, check=args.command == "check")
+            if args.command == "check":
+                check_update_index(data)
     print("DOWNLOAD_CATALOG_OK " + args.command)
 
 

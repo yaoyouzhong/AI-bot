@@ -159,13 +159,16 @@ TAB5 可选装[每日名画和书法图库](docs/GALLERY-PACKS.md)，也可以�
 
 <!-- latest-product:start -->
 
-**v1.0.64** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.64)
+**v1.0.66** · [完整更新说明](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.66)
 
-当前公开版本：Windows 0.6.55 · Mac 0.6.55 · TAB5 0.2.335-ui · ESP8266 0.5.12
+当前公开版本：Windows 0.6.57 · Mac 0.6.57 · TAB5 0.2.337-ui · ESP8266 0.5.13
 
-- **桌面桥接 0.6.55 · 优化**：Windows 和 Mac 现在会显示书画图库安装进度。确认新图库可用后再回收旧图，同步时可补传缺失的图片。
-- **TAB5 大屏 0.2.335-ui · 优化**：在存储管理等页面等待可用内存时，内存足够后图库同步会自动继续，无需切换页面。退出相机后也会恢复同步。
-- **366 精选名画 2026.12.23.16**：普通版和高清版均补录并校订了部分中国名画的题跋释文。书法图库仍沿用 2026.12.07.2。
+- **Windows 桥接 0.6.57 · 新增**：在 TAB5 的「对话 → Gemini」按项目浏览已配对电脑上的会话。启用发送组件并获得授权后，可向选中的空闲桌面会话回复文字。CLI 会话保持只读。
+- **Windows 桥接 0.6.57 · 优化**：Windows 的 TAB5 显示设置改为两栏，轮播顺序可直接调整，Gemini 帮助可按需展开。
+- **Mac 桥接 0.6.57 · 新增**：在 TAB5 的「对话 → Gemini」按项目浏览已配对电脑上的会话。启用发送组件并获得授权后，可向选中的空闲桌面会话回复文字。CLI 会话保持只读。
+- **TAB5 固件 337 · 新增**：首页「任务总览」优先显示待处理和正在运行的任务。进入「额度 → 模型详情」可查看桥接提供的四级额度状态和用量预测。
+- **TAB5 固件 337 · 优化**：从 USB 切到 Wi-Fi 时，如果已加载的 Gemini 目录遇到临时限流或超时，设备会在重新确认连接和权限后尝试恢复列表。接回原电脑也会尝试恢复。不会自动重发消息。
+- **ESP8266 小屏 0.5.13 · 新增**：镜像模式新增原创萌宠 Orbit，随 Gemini 的活动状态切换待命、工作和完成动画。
 
 <!-- latest-product:end -->
 
@@ -182,11 +185,11 @@ v1.0.61 仅更新 Mac 桥接，无需刷机。若发送结果待确认，请保�
 
 | 用途 | 版本 | 下载 | SHA-256 |
 | --- | --- | --- | --- |
-| Windows 桥接 · Windows 10/11 x64 | 0.6.55 | [下载 · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-bridge-v0.6.55-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.55 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-bridge-v0.6.55-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| ESP8266 小屏 · 首刷／升级通用 | 0.5.12 | [下载 · 393 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.58/AI-bot-esp8266-0.5.12-flash.zip.sha256) |
-| TAB5 · 出厂系统首次安装 | 0.2.335-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-tab5-0.2.335-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
-| TAB5 · 已有 AI-bot 升级 | 0.2.335-ui | [下载 · 5 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/AI-bot-tab5-0.2.335-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.64/SHA256SUMS.txt) |
+| Windows 桥接 · Windows 10/11 x64 | 0.6.57 | [下载 · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| Mac 桥接 · macOS 13+ / Apple Silicon | 0.6.57 | [下载 · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-bridge-v0.6.57-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| ESP8266 小屏 · 首刷／升级通用 | 0.5.13 | [下载 · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
+| TAB5 · 出厂系统首次安装 | 0.2.337-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
+| TAB5 · 已有 AI-bot 升级 | 0.2.337-ui | [下载 · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/AI-bot-tab5-0.2.337-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.66/SHA256SUMS.txt) |
 
 ### 名画与书法
 
