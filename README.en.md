@@ -2,7 +2,7 @@
 
 Use an M5Stack Tab5 or a compatible ESP8266 display as a dashboard beside your computer with the bridge for Windows 10/11 x64 or macOS 13 or later on Apple Silicon.
 
-> **Gemini on TAB5** With bridge 0.6.58 and TAB5 0.2.338-ui, open Overview → Task overview and tap Gemini to read the active Antigravity desktop conversation. Stay on the latest turn to see the final reply appear automatically.
+> **Gemini on TAB5** With bridge 0.6.58 or later and TAB5 0.2.338-ui, open Overview → Task overview and tap Gemini to read the active Antigravity desktop conversation. Stay on the latest turn to see the final reply appear automatically.
 
 - **Task status.** See when Codex or Claude Code is working, has finished, or is waiting for input.
 - **Model quotas.** Check Codex, Claude and Gemini quotas, DeepSeek balances, and plan usage or balances from Zhipu GLM, Kimi, MiniMax, Alibaba Cloud Model Studio and Xiaomi MiMo. Availability varies by service, device and account authorization.
@@ -159,20 +159,16 @@ Configure up to four app/folder launchers in Device Center → TAB5 → Computer
 
 <!-- latest-product:start -->
 
-**v1.0.67** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.67)
+**v1.0.68** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.68)
 
-Current public versions: Windows 0.6.58 · Mac 0.6.58 · TAB5 0.2.338-ui · ESP8266 0.5.13
+Current public versions: Windows 0.6.59 · Mac 0.6.59 · TAB5 0.2.338-ui · ESP8266 0.5.13
 
-- **Windows bridge 0.6.58:** With TAB5 0.2.338-ui, the bridge identifies the active Gemini desktop session so Overview can show its name and open its authorized details.
-- **Windows bridge 0.6.58 · Improvements:** When one Gemini session is active, the bridge checks it separately to reduce delays while scanning other models.
-- **Mac bridge 0.6.58:** With TAB5 0.2.338-ui, the bridge identifies the active Gemini desktop session so Overview can show its name and open its authorized details.
-- **Mac bridge 0.6.58 · Improvements:** When one Gemini session is active, the bridge checks it separately to reduce delays while scanning other models.
-- **TAB5 firmware 338:** With bridge 0.6.58, Overview shows the active Gemini desktop session name. The home screen cycles through tasks when multiple models are working.
-- **TAB5 firmware 338 · Improvements:** Stay at the top of the latest turn to see the final reply refresh automatically when the task finishes. Reloading manually keeps the detail view open.
+- **Windows bridge 0.6.59:** On Windows, a cached Codex reading from the previous weekly window no longer inflates recorded daily usage after a reset to zero. This also corrects yesterday’s value on TAB5.
+- **Mac bridge 0.6.59:** Quota history now counts a single reset when that old reading briefly returns. Days with incomplete records remain marked as partial.
 
 <!-- latest-product:end -->
 
-Update the bridge first, then TAB5. ESP8266 devices running 0.5.13 need no update. If delivery is uncertain, keep the draft and wait for confirmation to avoid sending twice.
+Update only the desktop bridge. Neither display needs a firmware update. If delivery is uncertain, keep the draft and wait for confirmation to avoid sending twice.
 
 [All product releases](https://github.com/yaoyouzhong/AI-bot/releases) · [Desktop changelog](CHANGELOG.md) · [TAB5 changelog](docs/development/TAB5-CHANGELOG.md) · [ESP8266 changelog](esp8266/CHANGELOG.md) · [Artwork editions](docs/GALLERY-VERSIONS.md)
 
@@ -185,11 +181,11 @@ Update the bridge first, then TAB5. ESP8266 devices running 0.5.13 need no updat
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.58 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-bridge-v0.6.58-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.58 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-bridge-v0.6.58-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
-| ESP8266 display · first install / upgrade | 0.5.13 | [Download · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-tab5-0.2.338-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/AI-bot-tab5-0.2.338-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.67/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.59 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-bridge-v0.6.59-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.59 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-bridge-v0.6.59-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
+| ESP8266 display · first install / upgrade | 0.5.13 | [Download · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
+| TAB5 · first install from factory system | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-tab5-0.2.338-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-tab5-0.2.338-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
@@ -224,7 +220,7 @@ On Windows or Mac, open Device Center → Bridge settings → Software and firmw
 
 **Source** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.67) · [Changelog](CHANGELOG.md) · [Codex sending fixes and verification scope](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.68) · [Changelog](CHANGELOG.md) · [Codex sending fixes and verification scope](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 334 source and builds](docs/development/tab5-334-source/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)

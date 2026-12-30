@@ -2,36 +2,36 @@
   "schemaVersion": 1,
   "downloads": {
     "windows": {
-      "version": "0.6.58",
-      "tag": "v1.0.67",
-      "file": "AI-bot-bridge-v0.6.58-windows-x64-setup.exe",
-      "size": 33597516,
-      "sha256": "a7373b3a6bbb83cdbf1d4c26f37dfc35304a080df3f811e3070ce161944138ea"
+      "version": "0.6.59",
+      "tag": "v1.0.68",
+      "file": "AI-bot-bridge-v0.6.59-windows-x64-setup.exe",
+      "size": 33592909,
+      "sha256": "4207941b4cbc1198443687f8317fabc48b174330155c582e70b4478f89a021bd"
     },
     "macos": {
-      "version": "0.6.58",
-      "tag": "v1.0.67",
-      "file": "AI-bot-bridge-v0.6.58-macos-arm64.zip",
-      "size": 21316210,
-      "sha256": "be692473c20dbb398941bb0e13c630329c8c229bd5c83a56dca52dfa82736260"
+      "version": "0.6.59",
+      "tag": "v1.0.68",
+      "file": "AI-bot-bridge-v0.6.59-macos-arm64.zip",
+      "size": 21317099,
+      "sha256": "6a777a37cf81169119acf5e3cada3f52534bb993fb7aa350b94c4f5ec71bb2eb"
     },
     "esp8266": {
       "version": "0.5.13",
-      "tag": "v1.0.67",
+      "tag": "v1.0.68",
       "file": "AI-bot-esp8266-0.5.13-flash.zip",
       "size": 419035,
       "sha256": "8d1e01efba19c5467fd7d7e52f3ba29de53d6f4bb9064525deaf3f3fc0e5e3f4"
     },
     "tab5-first": {
       "version": "0.2.338-ui",
-      "tag": "v1.0.67",
+      "tag": "v1.0.68",
       "file": "AI-bot-tab5-0.2.338-ui-first-install.zip",
       "size": 5861790,
       "sha256": "1806b407c2c3700209075990ece945720a52b36de2ed611694a71923352505d4"
     },
     "tab5-upgrade": {
       "version": "0.2.338-ui",
-      "tag": "v1.0.67",
+      "tag": "v1.0.68",
       "file": "AI-bot-tab5-0.2.338-ui-upgrade.zip",
       "size": 5833662,
       "sha256": "41215ed6c9789268fd7f7d049c0ed14d86e33d3153e98ee74239831a164cbbc5"
