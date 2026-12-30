@@ -1614,7 +1614,17 @@ final class MacTab5Service {
             return Self.freshWiFiSample(lease.sampled, now:wifiClock()) &&
                 reviewedAntigravity.deliveryEpoch() == lease.epoch
         }
-        guard let publication, !standby || validStandby(), publication.activityAccess == wifiActivityAccess(pair),
+        // Confirm only this authenticated poll. No status, catalog grant, or
+        // transport timestamp crosses the USB chat duplicate-poll barrier.
+        if standby && !validStandby() {
+            guard headers["x-tab5-wifi-standby"] == "1", wifiLock.withLock({
+                generation == wifiGeneration && !wifiBlocked && !endingStandby &&
+                deviceEnabled() && (0..<8).contains(wifiClock() - usbChatAck)
+            }) else { return (503, Data()) }
+            let receipt = MacTab5Protocol.proof(key: pair.key, message: "WIFI-STANDBY|\(device)|\(nonce)")
+            return (503, Data(receipt.utf8))
+        }
+        guard let publication, publication.activityAccess == wifiActivityAccess(pair),
               antigravityAccessCurrent(generation:publication.sessionGeneration,carries:publication.carriesAntigravitySession,sampledAt:publication.sampledAt,pair:pair),
               Self.freshWiFiSample(publication.sampledAt, now: wifiClock()) else { return (503, Data()) }
         do {

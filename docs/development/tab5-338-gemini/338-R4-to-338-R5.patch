@@ -1,0 +1,253 @@
+diff --git a/firmware/main/CMakeLists.txt b/firmware/main/CMakeLists.txt
+index 0e151ab4..76a80da5 100644
+--- a/firmware/main/CMakeLists.txt
++++ b/firmware/main/CMakeLists.txt
+@@ -99,7 +99,7 @@ set_source_files_properties(screen_preview.c PROPERTIES COMPILE_OPTIONS "-Os")
+ 
+ # Infrequent request/feedback orchestration stays compact in the existing OTA slot.
+ # Crypto, transport drivers, rendering and image decoding keep their optimization.
+-set_source_files_properties(codex_remote.c desktop_remote.c codex_read_ack.c ui_prefs.c claude_remote.c computer_remote.c gemini_review_remote.c reply_document.c display_settings.c runtime_diagnostics.c PROPERTIES COMPILE_OPTIONS "-Os")
++set_source_files_properties(codex_remote.c desktop_remote.c codex_read_ack.c ui_prefs.c claude_remote.c computer_remote.c gemini_review_remote.c reply_document.c display_settings.c runtime_diagnostics.c tab5_keyboard.c wifi_link.c device.c PROPERTIES COMPILE_OPTIONS "-Os")
+ 
+ # Keep task-stack costs reviewable; no change to optimization or runtime guards.
+ set_source_files_properties(gallery_remote.c voice_remote.c gallery_store.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index a6bcd2d1..2b46d0db 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R4";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R5";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+index f8eed947..3a293cb4 100644
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -5046,7 +5046,9 @@ static void network_host_render(void) {
+     char id[33],name[TRUSTED_HOST_NAME];link_kind link;
+     device_host_status(id,name,&link);int64_t now=esp_timer_get_time()/1000;
+     tab5_wifi_status diagnostic;tab5_wifi_status_read(&diagnostic);
+-    ui_text(network_details,diagnostic.bridge);tint(network_details,diagnostic.authenticated?GREEN:AMBER);
++    bool wifi_standby=diagnostic.connected&&!diagnostic.authenticated&&link_visual_state[LINK_WIFI]==3;
++    ui_text(network_details,wifi_standby?(ui_locale_english()?"Standby · USB active":"待命 · USB 优先"):diagnostic.bridge);
++    tint(network_details,diagnostic.authenticated?GREEN:wifi_standby?0xA9C9D0:AMBER);
+     ui_text(network_diag_state,diagnostic.state);tint(network_diag_state,diagnostic.connected?GREEN:AMBER);
+     ui_text(network_diag_name,diagnostic.network);ui_text(network_diag_ip,diagnostic.address);
+     ui_text(network_diag_host,name[0]?name:UI_L(164));
+@@ -5417,15 +5419,17 @@ static void flash_action(lv_event_t *e) {
+     lv_obj_add_state(flash_start,LV_STATE_DISABLED);lv_obj_add_state(flash_close,LV_STATE_DISABLED);
+ }
+ // Grey: disconnected; amber: physical link awaiting data; green: fresh data.
+-// Pale blue: authenticated BLE standby reported by a fresh USB snapshot.
++// Pale blue: authenticated standby while USB owns fresh data.
+ // This display-only state never renews BLE data or changes transport selection.
+ static bool link_standby_report(cJSON *frame,link_kind source,int64_t received,int64_t now) {
+     return source==LINK_USB&&received>=0&&now>=received&&now-received<8000&&
+         cJSON_IsTrue(item(item(frame,"connectionHealth"),"bleStandby"));
+ }
+-static void links_render(const bool connected[3],const bool ready[3],bool ble_standby) {
++enum { STANDBY_BLE=1, STANDBY_WIFI=2 };
++static void links_render(const bool connected[3],const bool ready[3],unsigned standby) {
+     for(int i=0;i<3;i++) {
+-        int state=connected[i]?(ready[i]?2:i==LINK_BLE&&ble_standby&&connected[LINK_USB]&&ready[LINK_USB]?3:1):0;
++        bool waiting=(i==LINK_BLE&&(standby&STANDBY_BLE))||(i==LINK_WIFI&&(standby&STANDBY_WIFI));
++        int state=connected[i]?(ready[i]?2:waiting&&connected[LINK_USB]&&ready[LINK_USB]?3:1):0;
+         if(link_visual_state[i]==state)continue;
+         link_visual_state[i]=state;
+         tint(link_symbols[i],state==2?GREEN:state==3?0xA9C9D0:state==1?0xE6B65C:0x68787F);
+@@ -5508,6 +5512,10 @@ static void tick_work(lv_timer_t *timer) {
+     now = esp_timer_get_time() / 1000;
+     link_kind active = link_state_active(&device_links, now);
+     if(device_info_link)ui_text(device_info_link,active==LINK_USB?"USB":active==LINK_WIFI?"Wi-Fi":active==LINK_BLE?UI_L(170):UI_L(231));
++    unsigned standby=0;
++#ifndef TAB5_UI_PREVIEW
++    if(active==LINK_USB&&tab5_wifi_standby_locked(now))standby=STANDBY_WIFI;
++#endif
+     bool ready_links[3];
+     for(int i=0;i<3;i++)ready_links[i]=device_links.received_ms[i]>=0&&
+         now>=device_links.received_ms[i]&&now-device_links.received_ms[i]<8000;
+@@ -5593,7 +5601,7 @@ static void tick_work(lv_timer_t *timer) {
+     }
+     bool connected_links[3]={tab5_usb_connected(),wifi_connected,ble_connected};
+     bool ble_standby=link_standby_report(shown,last_link,last_received,now);
+-    links_render(connected_links,ready_links,ble_standby);
++    links_render(connected_links,ready_links,standby|(ble_standby?STANDBY_BLE:0));
+     if(changed)render_pending=true;
+     if(changed)compose_status_update();
+     // Keep the cached strip stable for the duration of a gesture. The newest
+diff --git a/firmware/main/ui_gemini_session.h b/firmware/main/ui_gemini_session.h
+index 6c0efe11..d06c1809 100644
+--- a/firmware/main/ui_gemini_session.h
++++ b/firmware/main/ui_gemini_session.h
+@@ -1368,8 +1368,10 @@ static void gemini_session_refresh(int64_t now) {
+        (gemini_view.directory_revision&&num(shown,"geminiCatalogRevision")<=0&&
+         !gemini_view.pending&&!gemini_view.list_valid&&!gemini_view.authorization_until)||saver||chat_hidden(CHAT_GEMINI)||
+        num(shown,"geminiProjectVersion")!=1)){
+-        if(gemini_view.directory_revision>0&&num(shown,"geminiCatalogRevision")<=0)
+-            gemini_view.catalog_paused=true;
++        // Discard all titles on sleep or a missing revision. A new positive
++        // revision on a live route can start a fresh, titles-only acquisition.
++        // Explicit refusal remains paused by gemini_review_clear.
++        gemini_view.prepare_once=false;
+         gemini_review_clear(GEMINI_REVIEW_IDLE);return;
+     }
+     if(gemini_view.titles_visible_until){
+diff --git a/firmware/main/wifi_link.c b/firmware/main/wifi_link.c
+index 0be26702..a4527398 100644
+--- a/firmware/main/wifi_link.c
++++ b/firmware/main/wifi_link.c
+@@ -35,7 +35,12 @@ static atomic_int status_open_error,status_socket_error;
+ static atomic_bool reconnect_requested,status_pending;
+ static TaskHandle_t wifi_task;
+ void tab5_wifi_wake(void){if(wifi_task)xTaskNotifyGive(wifi_task);}
+-static char local_ip[16];
++// Group the display-only receipt in the former 16-byte address buffer budget.
++static struct { int64_t at; unsigned owner; } standby;
++bool tab5_wifi_standby_locked(int64_t now) {
++    return standby.at>0&&now>=standby.at&&now-standby.at<8000&&
++           standby.owner==device_host_epoch()&&!device_host_changing();
++}
+ static int64_t last_valid_status;
+ #include "wifi_connection_diagnostics.inc"
+ #include "wifi_path_diagnostics.inc"
+@@ -49,7 +54,8 @@ void tab5_wifi_status_read(tab5_wifi_status *out) {
+     device_config cfg=device_get_config();char ip[16];int64_t received;
+     // Host selection invalidates these authenticated timestamps immediately;
+     // the previous host's HTTP success must not label the new target ready.
+-    xSemaphoreTake(device_mutex,portMAX_DELAY);strcpy(ip,local_ip);received=device_links.received_ms[LINK_WIFI];xSemaphoreGive(device_mutex);
++    xSemaphoreTake(device_mutex,portMAX_DELAY);uint32_t addr=htonl(atomic_load(&status_local));received=device_links.received_ms[LINK_WIFI];xSemaphoreGive(device_mutex);
++    if(!addr||!inet_ntop(AF_INET,&addr,ip,sizeof(ip)))ip[0]=0;
+     int reason=atomic_load(&disconnect_reason),http=atomic_load(&http_status);
+     bool connected=wifi_connected;int64_t now=esp_timer_get_time()/1000;
+     out->connected=cfg.ssid[0]&&connected;
+@@ -76,17 +82,17 @@ static void event(void *arg,esp_event_base_t base,int32_t id,void *data) {
+     }
+     if(base==IP_EVENT&&id==IP_EVENT_STA_GOT_IP) {
+         ip_event_got_ip_t *got=data;
+-        xSemaphoreTake(device_mutex,portMAX_DELAY);snprintf(local_ip,sizeof(local_ip),IPSTR,IP2STR(&got->ip_info.ip));xSemaphoreGive(device_mutex);
++        xSemaphoreTake(device_mutex,portMAX_DELAY);standby.at=0;xSemaphoreGive(device_mutex);
+         atomic_store(&status_local,ntohl(got->ip_info.ip.addr));
+         atomic_store(&disconnect_reason,0);wifi_connection_phase(0);wifi_connected=true;
+     }
+     if(base==WIFI_EVENT&&id==WIFI_EVENT_STA_DISCONNECTED) {
+         wifi_connected=false;wifi_connection_phase(0);atomic_store(&disconnect_reason,((wifi_event_sta_disconnected_t *)data)->reason);
+-        xSemaphoreTake(device_mutex,portMAX_DELAY);local_ip[0]=0;last_valid_status=0;xSemaphoreGive(device_mutex);
++        xSemaphoreTake(device_mutex,portMAX_DELAY);atomic_store(&status_local,0);standby.at=0;last_valid_status=0;xSemaphoreGive(device_mutex);
+     }
+     if(base==WIFI_EVENT&&id==WIFI_EVENT_STA_STOP) {
+         wifi_connected=false;wifi_connection_phase(0);
+-        xSemaphoreTake(device_mutex,portMAX_DELAY);local_ip[0]=0;last_valid_status=0;xSemaphoreGive(device_mutex);
++        xSemaphoreTake(device_mutex,portMAX_DELAY);atomic_store(&status_local,0);standby.at=0;last_valid_status=0;xSemaphoreGive(device_mutex);
+     }
+ }
+ static void discover_bridge(void) {
+@@ -160,6 +166,7 @@ static void poll_status(void) {
+     camera_preview_diagnostics(camera_diag,sizeof(camera_diag));
+     size_t used_diag=strlen(diag);snprintf(diag+used_diag,sizeof(diag)-used_diag,",%s",camera_diag);
+     esp_http_client_set_header(client,"X-Tab5-Diag",diag);
++    esp_http_client_set_header(client,"X-Tab5-Wifi-Standby","1");
+     atomic_store(&status_host,ntohl(inet_addr(cfg->host)));atomic_store(&status_port,cfg->port);
+     atomic_fetch_add(&status_attempts,1);
+     esp_err_t opened=esp_http_client_open(client,0);
+@@ -170,7 +177,23 @@ static void poll_status(void) {
+     if(opened==ESP_OK) {
+         int64_t size=esp_http_client_fetch_headers(client);
+         atomic_store(&http_status,esp_http_client_get_status_code(client));
+-        if(esp_http_client_get_status_code(client)==200&&size>=28&&size<=TAB5_MAX_FRAME) {
++        if(esp_http_client_get_status_code(client)==503&&size==64) {
++            // This receipt is specific to this GET. No application data, no
++            // link selection, catalog renewal or permission side effects.
++            char receipt[64];
++            snprintf(message,sizeof(message),"WIFI-STANDBY|%.12s|%s",cfg->id,nonce);
++            if(!device_proof(message,proof)&&esp_http_client_read_response(client,receipt,sizeof(receipt))==64){
++                unsigned difference=0;
++                for(int i=0;i<64;i++)difference|=(unsigned char)receipt[i]^(unsigned char)proof[i];
++                if(!difference){
++                    xSemaphoreTake(device_mutex,portMAX_DELAY);
++                    if(wifi_connected&&owner==device_host_epoch()&&!device_host_changing()){
++                        standby.owner=owner;standby.at=esp_timer_get_time()/1000;
++                    }
++                    xSemaphoreGive(device_mutex);
++                }
++            }
++        }else if(esp_http_client_get_status_code(client)==200&&size>=28&&size<=TAB5_MAX_FRAME) {
+             uint8_t *bytes=heap_caps_malloc((size_t)size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);int used=0;
+             if(bytes) {
+                 int64_t deadline=esp_timer_get_time()/1000+3000;
+diff --git a/firmware/main/wifi_status.h b/firmware/main/wifi_status.h
+index b98c9a11..54b66739 100644
+--- a/firmware/main/wifi_status.h
++++ b/firmware/main/wifi_status.h
+@@ -1,6 +1,9 @@
+ #pragma once
+ #include <stddef.h>
+ #include <stdbool.h>
++#include <stdint.h>
++// Read under device_mutex. This is never a transport heartbeat.
++bool tab5_wifi_standby_locked(int64_t now);
+ extern volatile bool tab5_wifi_initialized;
+ // Display-only snapshot: no credentials, transport commands or wire changes.
+ typedef struct {
+diff --git a/tests/ui-preview/gemini_reviewed_ui_test.h b/tests/ui-preview/gemini_reviewed_ui_test.h
+index 19e56a87..d3bffd89 100644
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -405,6 +405,39 @@ static void review_usb_status_first(lv_indev_t *touch,const char *single){
+         assert(lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty)&&preview_gemini_review_reads==n+3);
+     }
+     assert(history==preview_gemini_review_history_reads&&selects==preview_gemini_review_selects&&writes==preview_submit_count);
++    for(int t=0;t<2;t++){
++        gemini_review_clear(GEMINI_REVIEW_IDLE);gemini_view.catalog_paused=false;gemini_view.prepare_once=false;
++        page(0);last_link=LINK_USB;
++        cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(8));
++        chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++        assert(gemini_view.pending==GEMINI_READ_PROJECTS);
++        review_titles_ack();review_titles_begin(single);review_titles_first(false);
++        unsigned before=preview_gemini_review_reads;
++        if(t)saver=true;
++        else cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(0));
++        review_age(10);
++        assert(!gemini_view.list_valid&&!gemini_view.headings);
++        saver=false;
++        cJSON_ReplaceItemInObject(shown,"geminiCatalogRevision",cJSON_CreateNumber(9));
++        review_age(300);chat_prepare_directory(esp_timer_get_time()/1000);review_age(0);
++        assert(gemini_view.pending==GEMINI_READ_PROJECTS&&preview_gemini_review_reads==before+1);
++        review_titles_ack();review_titles_begin(single);review_titles_first(false);
++        unsigned prepared=preview_gemini_review_reads;
++        page(8);google_overview_click(touch,gemini_view.tab);
++        assert(lv_obj_is_visible(codex_list)&&!lv_obj_is_visible(gemini_view.left_empty));
++        assert(!gemini_view.pending&&preview_gemini_review_reads==prepared);
++        assert(history==preview_gemini_review_history_reads&&selects==preview_gemini_review_selects&&writes==preview_submit_count);
++        if(t)review_capture("r5-wake-first");
++    }
++    const bool up[3]={true,true,true},usb[3]={true,false,false},none[3]={0};
++    links_render(up,usb,STANDBY_WIFI|STANDBY_BLE);
++    assert(link_visual_state[LINK_WIFI]==3&&link_visual_state[LINK_BLE]==3);
++    review_capture("r5-standby");
++    links_render(up,none,STANDBY_WIFI);assert(link_visual_state[LINK_WIFI]==1);
++    links_render(up,up,STANDBY_WIFI);assert(link_visual_state[LINK_WIFI]==2);
++    links_render(usb,usb,STANDBY_WIFI);assert(link_visual_state[LINK_WIFI]==0);
++    links_render(up,usb,STANDBY_BLE);assert(link_visual_state[LINK_WIFI]==1);
++    puts("R5_WARM_OK fresh catalog after wake and revision recovery");
+     puts("GEMINI_STATUS_FIRST_OK status before RPC, lease bound, unpair, host, delayed cold prefetch, explicit revoke, first tap");
+ }
+ 
+diff --git a/tests/ui-preview/preview.c b/tests/ui-preview/preview.c
+index 2329502f..3e76b7e5 100644
+--- a/tests/ui-preview/preview.c
++++ b/tests/ui-preview/preview.c
+@@ -1922,6 +1922,12 @@ static void preview_network_workflow(void) {
+         lv_text_get_size(&measured,lv_label_get_text(network_details),&tab5_font_30,0,0,538,LV_TEXT_FLAG_NONE);
+         assert(measured.y<=80);
+     }
++    const bool r5links[3]={true,true,false},r5usb[3]={true,false,false};
++    links_render(r5links,r5usb,STANDBY_WIFI);network_host_render();
++    assert(strstr(lv_label_get_text(network_details),"USB"));
++    capture("network-wifi-usb-standby");
++    links_render(r5links,r5usb,0);network_host_render();
++    assert(!strstr(lv_label_get_text(network_details),"USB"));
+     preview_wifi_diagnostic_case=0;network_host_render();
+     puts("NETWORK_DIAGNOSTIC_SCOPE_OK wifi_and_bridge_only_reconnect_and_feedback_bounds");
+     lv_obj_t *back=preview_network_button(network_diag_window,"返回");assert(back);

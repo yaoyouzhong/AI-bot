@@ -996,6 +996,11 @@ USB 已鉴权且有效时，Windows 在完整请求之间暂停蓝牙语音／RP
 
 The optional authenticated `connectionHealth.bleStandby` boolean is display-only. Windows and macOS report true only while USB owns the active state and both its ACK and the authenticated live BLE session confirmation remain fresh. The device additionally requires a connected BLE link, fresh USB data and a fresh USB snapshot carrying this flag before showing pale-blue standby. Fresh BLE data stays green, a physical connection awaiting data amber, and a disconnected link grey. This flag neither renews BLE data nor changes routing or authorization. Missing fields retain legacy display behavior.
 
+338-R5 的 Wi-Fi 状态 GET 可带 `X-Tab5-Wifi-Standby: 1`。USB 主用对话期间，若不能重复下发目录快照，Mac 可在鉴权通过的同一请求上保留 HTTP 503，正文仅为现有配对密钥对 `WIFI-STANDBY|<deviceId>|<nonce>` 的 HMAC-SHA256（64 字节小写十六进制 ASCII）。其他 503 和旧客户端沿用原语义。Windows 正常返回加密的 200，不需要产生待命回执。设备核对本次请求、当前主机和完整回执。仅在 USB 主用且状态新鲜、Wi-Fi 物理连接且回执未满 8 秒时显示浅蓝待命。新鲜 Wi-Fi 状态优先显示绿色。断线、切换主机或过期不可继续使用回执。回执不刷新 Wi-Fi 数据年龄，不续租目录，不改变路由和操作授权。
+
+A 338-R5 Wi-Fi status GET may include `X-Tab5-Wifi-Standby: 1`. When USB chat owns the session and duplicate snapshots are unavailable, macOS may return HTTP 503 with only the existing pairing-key HMAC-SHA256 of `WIFI-STANDBY|<deviceId>|<nonce>` as 64 lowercase ASCII hex bytes after authenticating the poll. Other errors and legacy requests retain their existing behavior. Windows continues returning encrypted 200 responses. A matching receipt is display-only for less than eight seconds on the same host with a connected Wi-Fi interface and fresh active USB. Fresh Wi-Fi data takes precedence. A receipt cannot refresh data, extend a catalog lease, switch transports or authorize actions.
+
+
 
 ### Gallery receive/write acceptance samples / 图库同步测速
 

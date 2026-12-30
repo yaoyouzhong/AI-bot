@@ -290,6 +290,7 @@ internal static class Tab5SelfTest
                 await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));using var client=new HttpClient {Timeout=TimeSpan.FromSeconds(5)};
                 using var request=new HttpRequestMessage(HttpMethod.Get,$"http://127.0.0.1:{port}/tab5/v1/status");
                 request.Headers.Add("X-AIBot-Device",pair.DeviceId);request.Headers.Add("X-AIBot-Nonce",nonce);request.Headers.Add("X-AIBot-Proof",Tab5Protocol.Proof(key,"GET|"+pair.DeviceId+"|"+nonce));
+                request.Headers.Add("X-Tab5-Wifi-Standby","1"); // A full authenticated Windows status still wins.
                 request.Headers.Add("X-Tab5-Firmware","0.2.6-ui");
                 request.Headers.Add("X-Tab5-Firmware-Proof",Tab5Protocol.Proof(key,"FIRMWARE|"+nonce+"|0.2.6-ui"));
                 using var response=await client.SendAsync(request);Check(response.StatusCode==HttpStatusCode.OK,"authenticated HTTP endpoint");

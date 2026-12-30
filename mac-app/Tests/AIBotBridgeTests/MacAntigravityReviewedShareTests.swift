@@ -409,6 +409,45 @@ final class MacAntigravityReviewedShareTests: XCTestCase {
             ack(8,"Wi-Fi"); try observeLink()
             ack(saver:1); try observeLink()
             ack(); XCTAssertEqual(status(),503)
+            let challenge = MacTab5Protocol.identifier()
+            let auth = MacTab5Protocol.proof(key:key,message:"GET|\(device)|\(challenge)")
+            func pollStandby(_ proof: String, _ flag: String) -> (Int,Data) {
+                service.status(device:device,nonce:challenge,proof:proof,headers:["x-tab5-wifi-standby":flag])
+            }
+            let receipt = pollStandby(auth,"1")
+            XCTAssertEqual(receipt.0,503)
+            XCTAssertEqual(receipt.1,Data(MacTab5Protocol.proof(key:key,message:"WIFI-STANDBY|\(device)|\(challenge)").utf8))
+            XCTAssertTrue(pollStandby(auth,"0").1.isEmpty)
+            XCTAssertEqual(pollStandby("invalid","1").0,401)
+            XCTAssertTrue(pollStandby("invalid","1").1.isEmpty)
+            // Keep the listener alive through USB loss and the first normal poll.
+            let server = HTTPStatusServer(port:0,token:{ nil },tab5:service,loopbackOnly:true,snapshot:{ Data() })
+            try server.start()
+            defer { server.stop() }
+            for _ in 0..<100 where server.boundPort == nil {
+                RunLoop.current.run(until:Date().addingTimeInterval(0.02))
+            }
+            let port = try XCTUnwrap(server.boundPort)
+            let url = try XCTUnwrap(URL(string:"http://127.0.0.1:\(port)/tab5/v1/status"))
+            var request = URLRequest(url:url,timeoutInterval:2)
+            let nonce = MacTab5Protocol.identifier()
+            request.setValue(device,forHTTPHeaderField:"X-AIBot-Device")
+            request.setValue(nonce,forHTTPHeaderField:"X-AIBot-Nonce")
+            request.setValue(MacTab5Protocol.proof(key:key,message:"GET|\(device)|\(nonce)"),forHTTPHeaderField:"X-AIBot-Proof")
+            request.setValue("1",forHTTPHeaderField:"X-Tab5-Wifi-Standby")
+            let expected = Data(MacTab5Protocol.proof(key:key,message:"WIFI-STANDBY|\(device)|\(nonce)").utf8)
+            XCTAssertNotEqual(expected,receipt.1)
+            let done = expectation(description:"USB owns chat, Wi-Fi receipt only")
+            let client = URLSession(configuration:.ephemeral)
+            defer { client.invalidateAndCancel() }
+            client.dataTask(with:request) { data,response,_ in
+                defer { done.fulfill() }
+                XCTAssertEqual((response as? HTTPURLResponse)?.statusCode,503)
+                XCTAssertEqual(response?.expectedContentLength,64)
+                XCTAssertEqual(data,expected)
+            }.resume()
+            wait(for:[done],timeout:3)
+
             service.usbState("disconnected"); try observeLink()
             ack(); XCTAssertEqual(status(),503)
             service.rejectUSBHost(); try observeLink()
