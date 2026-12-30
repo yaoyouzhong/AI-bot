@@ -419,6 +419,83 @@ final class MacGeminiDesktopTests: XCTestCase {
         XCTAssertNil(sample().geminiFocus)
     }
 
+    func testGeminiTurnWithoutMarkerAndWithBusyIndex() throws {
+        for marker in ["idle", "late", "busy"] {
+            for delay in [2, 21, 700] {
+                let f = try fixture(), a = try f.add(), b = try f.add(rank: 5)
+                let start = Date()
+                func at(_ second: Int) -> Date { start.addingTimeInterval(Double(second)) }
+                let monitor = MacGeminiActivity(desktop: f.desktop, started: start, appRunning: { true })
+                func tick(_ second: Int) -> ToolState { monitor.capture(now: at(second)) }
+                func busy(_ value: Int) throws {
+                    try f.sql("UPDATE conversation_summaries SET not_fully_idle=\(value) WHERE conversation_id='\(a)'")
+                }
+                XCTAssertNil(tick(0).running)
+                if marker == "busy" { try busy(1) }
+                try f.append(a, 2, "input", date: at(20))
+                try f.append(b, 2, "tool", user: false, date: at(21), extra: ["type":"GENERIC"])
+                XCTAssertEqual(tick(21).geminiFocus?.id, a)
+                if marker == "late" { try busy(1) }
+                XCTAssertEqual(tick(21).running, 1)
+                if delay == 700 {
+                    XCTAssertEqual(tick(719).running, marker == "idle" ? nil : 1)
+                }
+                try f.append(a, 3, "answer", user: false, date: at(21))
+                if marker != "idle" {
+                    XCTAssertEqual(tick(20 + delay).completionSequence, 0)
+                    try busy(0)
+                }
+                let done = tick(21 + delay)
+                XCTAssertNil(done.running)
+                XCTAssertTrue(done.completionActive)
+                XCTAssertEqual(done.completionSequence, 1)
+                try f.append(a, 3, "repeat", user: false, date: at(21))
+                try f.append(a, 2, "older", date: at(20))
+                XCTAssertNil(tick(22 + delay).running)
+                XCTAssertEqual(tick(50 + delay).completionSequence, 1)
+            }
+        }
+    }
+
+    func testGeminiBatchAndInvalidation() throws {
+        let f = try fixture(), a = try f.add(), b = try f.add()
+        let start = Date()
+        var online = true
+        let monitor = MacGeminiActivity(desktop: f.desktop, started: start, appRunning: { online })
+        func at(_ s: Int) -> Date { start.addingTimeInterval(Double(s)) }
+        func tick(_ s: Int) -> ToolState { monitor.capture(now: at(s)) }
+        XCTAssertNil(tick(0).running)
+        try f.append(a, 2, "input", date: at(20))
+        try f.append(a, 3, "answer", user: false, date: at(21))
+        try FileManager.default.setAttributes([.modificationDate: at(42)], ofItemAtPath: f.log(a).path)
+        XCTAssertEqual(tick(42).completionSequence, 1)
+        XCTAssertEqual(tick(43).completionSequence, 1)
+        try f.append(a, 4, "new", date: at(50))
+        try f.append(b, 2, "other", date: at(51))
+        XCTAssertEqual(tick(52).running, 2)
+        XCTAssertNil(tick(52).geminiFocus)
+        try f.append(b, 3, "stop", user: false, status: "CANCELED", date: at(53))
+        XCTAssertEqual(tick(54).geminiFocus?.id, a)
+        online = false
+        XCTAssertEqual(tick(55).state, "offline")
+        online = true
+        XCTAssertNil(tick(56).running)
+        try f.append(a, 5, "late", user: false, date: at(54))
+        XCTAssertEqual(tick(57).completionSequence, 1)
+        try f.append(a, 6, "again", date: at(60))
+        XCTAssertEqual(tick(61).running, 1)
+        try f.sql("UPDATE conversation_summaries SET killed=1")
+        XCTAssertNil(tick(62).geminiFocus)
+        try f.sql("UPDATE conversation_summaries SET killed=0")
+        XCTAssertNil(tick(63).running)
+        try f.append(a, 7, "fresh", date: at(65))
+        XCTAssertEqual(tick(66).geminiFocus?.id, a)
+        try f.sql("UPDATE conversations_fts SET archived=1")
+        XCTAssertNil(tick(67).running)
+        try f.sql("UPDATE conversations_fts SET archived=0")
+        XCTAssertNil(tick(68).running)
+    }
+
     func testLongQuietTaskAndReconnection() throws {
         let f = try fixture(), id = try f.add()
         let start = Date()
