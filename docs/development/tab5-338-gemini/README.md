@@ -157,3 +157,20 @@ R2 与 R4 各运行 35 个附加场景，均通过 32 个。WORKSPACE_PARITY、S
 - 本轮重新跑 R6 全集并增加 recover，中文 37 项、英文 27 项均通过。另以 backoff-test-only.patch 在离屏测试副本做中英文连续失败、心跳间隔、恢复复位检查。已查看双语等待与恢复界面。附加回归 32/35，WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 仍在 R6 同一断言失败。323 张配对图中 313 张完全相同，其余 10 张仅替换预览修订号后也一致。
 - 键盘、拼音、画面方向、候选 BIN 的模拟传输检查通过。未配置原始未压缩字典基线，历史 pinyin-lossless-test 不可用。以 Mac 主机对同一版查词代码分别用 -O2 与 -Os 编译，55,365 条查询的候选、顺序、权重及消耗长度输出摘要一致。
 - 在隔离工作树用 prepare_tab5_firmware.ps1 归档并更新本地 latest，保留旧包。使用项目升级包结构和写包校验函数，只含升级应用及说明、许可、校验信息。MacTab5FirmwareImage.load 读取 ZIP 与解压 BIN 一致。Mac 加载 Windows Release 校验 DLL 复验解压 BIN 与说明通过。实际说明在 LVGL 首屏及滚动后已检查。未安装、刷机、推送或发布，真实收发、断线恢复、相机和动态堆仍需实机验证。
+
+## 338-R8 详情更新私测
+
+在 R7 提交 `c91fd3d0d3280f01c29bfcc5083942727acc5270` 上对照 Windows 实机回执。接收的 R7-detail-refresh.patch 为 11,439 B，SHA-256 为 `c8bd2f64822e5b76170a7bb38851ccfe5188eed2ad328bfb0969b04353921308`，单独重放两文件后逐字节一致。[R7 → R8 统一增量](338-R7-to-338-R8.patch) 包含该补丁，无需叠加。对空闲时省略 running、直接或续期中的手动重读、重新进入仍运行的会话和延迟落盘按[交接步骤](../GEMINI-OVERVIEW-HANDOFF-20261230.md)复核。
+
+- LVGL 离屏中文 49 项、英文 39 项通过，覆盖交接记录中的全部 80 项和新增的 follow-active、follow-late、follow-late-scroll、follow-late-back 双语场景。补充两种语言的列表退避和补读上限压力测试。第二次仍是旧内容时，连续 12 次续期未再请求正文。内容摘要只用于减少多余请求，授权与身份检查仍由原读取流程完成。
+- 35 项附加对照通过 32 项。WORKSPACE_PARITY、SESSION_SOURCE、SESSION_UNREAD 失败断言与 R7 相同。323 张配对图中 313 张一致，另 10 张在仅替换预览修订号后也一致。中英文阅读面板、忙碌和更新后实际渲染已检查。
+- 为保持空间，对 voice_remote.c 使用 -Os 并保留栈报告。相对 R7，capture_task、run_session、run_task 的静态局部栈帧分别减少 16、32、16 B。语音控制、ADPCM、语音恢复、BLE 语音、权限提示、来源标签、停止触控七项通过。实际声音采集、相机、动态内存、原生 Windows 和硬件更新仍待验证。
+- 固件在现有隔离缓存增量编译，配置、依赖锁与分区和 R7 相同。最小 OTA 槽余量 141,888 B，比 R7 多 1,152 B。相机低、高区静态余量保持 3,568 B 和 6,208 B。修订号、ELF、C6/SDIO、相机、Gallery 栈、绘制后端、显示中断、UI 内存、BLE 接收栈、执行保护及模拟传输均通过。
+- 使用 prepare_tab5_firmware.ps1 归档，保留 R7。Mac 原生加载器直接读 ZIP，Windows Release 校验 DLL 在 Mac 读取解压 BIN 和同目录说明，与原始编译产物一致。已检查实际 sidecar 的 LVGL 首屏和滚动预览。仅限已安装 AI-bot 的 TAB5，Windows 解压后选 aibot_tab5.bin，保留同目录说明文件。
+
+| 私测文件 | SHA-256 |
+|---|---|
+| 338-R7-to-338-R8.patch | `a6dd8358ecde3d9d5664136bd5659496e284835c40ca27ae0bb3f1cb2d62d3d3` |
+| AI-bot-tab5-338-R8-upgrade.zip（5,837,116 B） | `35592e584f5ed6451f4e4c9654e7a418e43e1f7a25056db1924dde15e7a125bf` |
+| aibot_tab5.bin（7,067,072 B） | `3212929bdd593ba054d41b0bf02a4dee72b9769e59e1ae1f34bb9b8854cf7a2f` |
+| aibot_tab5.elf | `c01dd6c792ecb0d08ee59e13f5e4cfd2424eedf7cddfd852feac4908b7208196` |
