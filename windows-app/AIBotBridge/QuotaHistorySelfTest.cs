@@ -2,8 +2,26 @@ namespace AIBotBridge;
 
 internal static class QuotaHistorySelfTest
 {
+    internal static void VerifyReplayedWindow()
+    {
+        var at = new DateTimeOffset(2026, 12, 29, 7, 24, 0, TimeSpan.FromHours(8));
+        var old = new QuotaObservation(at, "PRO", 32, at.AddDays(6), null, null, "fixture");
+        var zero = old with { At = at.AddMinutes(2), Weekly = 0, WeeklyReset = at.AddDays(7) };
+        var late = old with { At = at.AddMinutes(6) };
+        var rows = new[] { old, zero, zero with { At = at.AddMinutes(4), WeeklyReset = at.AddDays(7).AddMinutes(2) },
+            late, zero with { At = at.AddMinutes(8) }, zero with { At = at.AddMinutes(10), Weekly = 73 } };
+        var day = QuotaHistory.Daily(rows, new(2026,12,29), 1, QuotaHistory.StatisticsZone)[0];
+        if (day is not { Growth: 73, Resets: 1, Partial: true, WindowChanges: 1 } ||
+            Tab5QuotaTrend.Build(rows, at.AddDays(1)).Days[^2].Used != 73)
+            throw new InvalidOperationException("Old quota window rebound was counted twice.");
+        rows[3] = late with { WeeklyReset = zero.WeeklyReset };
+        if (QuotaHistory.Daily(rows[..4], new(2026,12,29), 1, QuotaHistory.StatisticsZone)[0].Growth != 32)
+            throw new InvalidOperationException("Genuine consumption in the new window was suppressed.");
+    }
+
     internal static void Run()
     {
+        VerifyReplayedWindow();
         var folder = Path.Combine(Environment.CurrentDirectory, "artifacts", "quota-history-test-" + Guid.NewGuid().ToString("N"));
         var history = new QuotaHistory(folder);
         var at = new DateTimeOffset(2026, 9, 10, 10, 0, 0, TimeSpan.Zero);

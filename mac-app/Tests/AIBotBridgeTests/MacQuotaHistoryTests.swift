@@ -18,6 +18,27 @@ final class MacQuotaHistoryTests: XCTestCase {
               resetCreditsAvailable: 3, resetCreditExpiresAt: [], updatedAt: at, stale: stale,
               weeklyWindowSeconds: 604800)
     }
+    func testOldWindowReplayAfterResetIsNotASecondReset() {
+        let old = row(10, 32), zero = row(130, 0, reset: 700000)
+        let rows = [old, zero, row(250, 0, reset: 700120), row(370, 32),
+                    row(490, 32), row(610, 0, reset: 700120), row(730, 73, reset: 700120)]
+        let yesterday = MacQuotaHistory.build(rows, now: midnight.addingTimeInterval(86500)).days[5]
+        XCTAssertEqual(yesterday.used, 73)
+        XCTAssertEqual(yesterday.resets, 1)
+        XCTAssertTrue(yesterday.partial)
+        XCTAssertEqual(yesterday.samples, rows.count)
+        XCTAssertEqual(day([old, zero, row(250, 32), row(370, 5, reset: 700000)]).used, 5)
+    }
+
+    func testReplayRequiresMatchingAccountAndOldWindow() {
+        let old = row(10, 32), zero = row(130, 0, reset: 700000)
+        XCTAssertEqual(day([old, zero, row(250, 32, reset: 700000)]).used, 32)
+        XCTAssertEqual(day([old, zero, row(250, 32), row(370, 80, reset: 700000),
+                            row(490, 0, reset: 800000), row(610, 25, reset: 800000)]).used, 105)
+        XCTAssertEqual(day([old, zero, row(250, 32, account: "other"), row(370, 5, reset: 700000)]).used, 0)
+        XCTAssertEqual(day([old, zero, row(250, 33), row(370, 0, reset: 800000)]).resets, 2)
+    }
+
     func testUnknownHistoryIsNotZeroAndOnlyObservedGrowthIsCounted() {
         let empty = MacQuotaHistory.build([], now: midnight)
         XCTAssertEqual(empty.days.count, 7)
