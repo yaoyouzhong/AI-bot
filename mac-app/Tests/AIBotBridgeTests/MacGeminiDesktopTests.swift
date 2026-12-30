@@ -364,6 +364,210 @@ final class MacGeminiDesktopTests: XCTestCase {
         XCTAssertEqual(monitor.capture(now: now).state, "offline")
     }
 
+    @MainActor func testFocusUsesExactRootAndGrantedOrderWithoutLeakingToPublicStatus() throws {
+        let f = try fixture(), id = try f.add("B",rank:1)
+        try f.add("A",rank:3)
+        try f.add("B",rank:2)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(id)'")
+        let now = Date(), activity = MacGeminiActivity(desktop:f.desktop, appRunning:{ true })
+        let state = activity.capture(now:now)
+        let focus = try XCTUnwrap(state.geminiFocus)
+        XCTAssertEqual(focus.id,id)
+        XCTAssertEqual(focus.title,"Demo")
+        let browser = MacAntigravityBrowser(executable:nil, desktop:f.desktop, grouped:true,
+                                           cached:try XCTUnwrap(f.desktop.entries(names:true)).map(\.choice), current:{ true })
+        defer { browser.cancel() }
+        browser.start()
+        let menu = browser.appMenu(try XCTUnwrap(browser.catalog()))
+        XCTAssertEqual(menu.count,3)
+        let share = MacTab5Protocol.identifier()
+        let value = try XCTUnwrap(focus.projection(now:now,menu:menu,share:share))
+        XCTAssertEqual(menu[try XCTUnwrap(value["row"] as? Int)].id,id)
+        XCTAssertEqual(value["grant"] as? String,String(share.prefix(16)))
+        XCTAssertNil(focus.projection(now:now,menu:menu,share:nil)?["row"])
+        XCTAssertNil(focus.projection(now:now,menu:menu + menu,share:share)?["row"])
+        XCTAssertNil(focus.projection(now:now.addingTimeInterval(10),menu:menu,share:share))
+        let publicStatus = String(decoding:try JSONEncoder().encode(state),as:UTF8.self)
+        for privateValue in [id,"Demo",focus.key,focus.directory] { XCTAssertFalse(publicStatus.contains(privateValue)) }
+        XCTAssertNil(MacESPStatus.project(["geminiFocus":value])["geminiFocus"])
+        XCTAssertFalse(String(decoding:try MacTab5Protocol.json(value),as:UTF8.self).contains(id))
+    }
+
+    func testFocusClearsOnSwitchMultipleDisconnectAndMissingTitle() throws {
+        let f = try fixture(), a = try f.add(), b = try f.add()
+        var online = true
+        let activity = MacGeminiActivity(desktop:f.desktop, appRunning:{ online })
+        func sample() -> ToolState { activity.capture(now:Date()) }
+        XCTAssertNil(sample().geminiFocus)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(a)'")
+        let first = try XCTUnwrap(sample().geminiFocus)
+        XCTAssertEqual(sample().geminiFocus?.key,first.key)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1")
+        XCTAssertEqual(sample().running,2)
+        XCTAssertNil(sample().geminiFocus)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=(conversation_id='\(b)'), title='/private/chat.jsonl'")
+        let second = try XCTUnwrap(sample().geminiFocus)
+        XCTAssertEqual(second.id,b)
+        XCTAssertNil(second.title)
+        XCTAssertNotEqual(second.key,first.key)
+        XCTAssertEqual(sample().state,"working")
+        online = false
+        XCTAssertNil(sample().geminiFocus)
+        online = true
+        XCTAssertNotEqual(sample().geminiFocus?.key,second.key)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=0")
+        XCTAssertNil(sample().geminiFocus)
+    }
+
+    func testTargetedGeminiPollWhileGeneralScanIsBlocked() throws {
+        let f = try fixture(), a = try f.add(), b = try f.add(rank: 5)
+        try f.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(a)'")
+        // Both fixture histories predate the sampler. Only A has a busy marker.
+        let activity = MacGeminiActivity(desktop: f.desktop, appRunning: { true })
+        let finished = expectation(description: "completion published")
+        let general = DispatchSemaphore(value: 0), blocked = DispatchSemaphore(value: 0)
+        defer { general.signal() }
+        var scans = 0, probes = 0
+        let start = ProcessInfo.processInfo.systemUptime
+        let worker = MacGeminiSampler(capture: { now in
+            scans += 1
+            let result = activity.capture(now: now)
+            if scans == 1 {
+                XCTAssertEqual(result.geminiFocus?.id, a)
+                do { try f.append(b, 2, "tool", user: false, extra: ["type":"GENERIC"]) } catch { XCTFail(String(describing: error)) }
+            } else if scans == 2 {
+                XCTAssertEqual(result.geminiFocus?.id, a)
+                XCTAssertEqual(result.completionSequence, 0)
+                do { try f.sql("UPDATE conversation_summaries SET not_fully_idle=0") } catch { XCTFail(String(describing: error)) }
+            } else {
+                XCTAssertEqual(scans, 3)
+                XCTAssertEqual(probes, 3)
+                XCTAssertEqual(result.completionSequence, 1)
+                XCTAssertNil(result.geminiFocus)
+                print("GEMINI_TARGETED scans=\(scans) probes=\(probes) elapsed=\(ProcessInfo.processInfo.systemUptime - start)")
+            }
+            return result
+        }, changed: {
+            probes += 1
+            if probes == 2 { do { try f.append(a, 2, "answer", user: false) } catch { XCTFail(String(describing: error)) } }
+            let changed = activity.focusChanged()
+            XCTAssertEqual(changed, probes == 2)
+            return changed
+        })
+        let sampler = MacActivitySampler(gemini: worker, scan: { _ in
+            blocked.signal()
+            _ = general.wait(timeout: .now() + 10)
+            return MacActivityTotals()
+        })
+        _ = sampler.capture(now: Date())
+        XCTAssertEqual(blocked.wait(timeout: .now() + 2), .success)
+        worker.start { [weak sampler] in
+            if sampler?.capture(now: Date()).gemini?.completionSequence == 1 { finished.fulfill() }
+        }
+        wait(for: [finished], timeout: 7)
+        XCTAssertTrue(sampler.capture(now: Date()).gemini?.completionActive == true)
+        XCTAssertEqual(worker.read(now: Date().addingTimeInterval(9))?.completionActive, false)
+        XCTAssertNil(worker.read(now: Date().addingTimeInterval(31)))
+    }
+
+    func testQuietGeminiPollRetainsPeriodicIndexCheck() {
+        let done = expectation(description: "quiet index rechecked")
+        var scans = 0, probes = 0
+        let start = ProcessInfo.processInfo.systemUptime
+        let worker = MacGeminiSampler(capture: { now in
+            scans += 1
+            if scans == 1 {
+                return ToolState(state: "working", ageSeconds: 0, running: 1,
+                                 geminiFocus: .init(id: "test", directory: "fixture", key: "key", title: nil, sampled: now))
+            }
+            XCTAssertEqual(scans, 2)
+            XCTAssertEqual(probes, 5)
+            print("GEMINI_QUIET scans=\(scans) probes=\(probes) elapsed=\(ProcessInfo.processInfo.systemUptime - start)")
+            done.fulfill()
+            return ToolState(state: "idle", ageSeconds: 0)
+        }, changed: { probes += 1; return false })
+        worker.start {}
+        for _ in 0..<10000 { _ = worker.read(now: Date()) }
+        withExtendedLifetime(worker) { wait(for: [done], timeout: 8) }
+    }
+
+    func testGeminiTurnWithoutMarkerAndWithBusyIndex() throws {
+        for marker in ["idle", "late", "busy"] {
+            for delay in [2, 21, 700] {
+                let f = try fixture(), a = try f.add(), b = try f.add(rank: 5)
+                let start = Date()
+                func at(_ second: Int) -> Date { start.addingTimeInterval(Double(second)) }
+                let monitor = MacGeminiActivity(desktop: f.desktop, started: start, appRunning: { true })
+                func tick(_ second: Int) -> ToolState { monitor.capture(now: at(second)) }
+                func busy(_ value: Int) throws {
+                    try f.sql("UPDATE conversation_summaries SET not_fully_idle=\(value) WHERE conversation_id='\(a)'")
+                }
+                XCTAssertNil(tick(0).running)
+                if marker == "busy" { try busy(1) }
+                try f.append(a, 2, "input", date: at(20))
+                try f.append(b, 2, "tool", user: false, date: at(21), extra: ["type":"GENERIC"])
+                XCTAssertEqual(tick(21).geminiFocus?.id, a)
+                if marker == "late" { try busy(1) }
+                XCTAssertEqual(tick(21).running, 1)
+                if delay == 700 {
+                    XCTAssertEqual(tick(719).running, marker == "idle" ? nil : 1)
+                }
+                try f.append(a, 3, "answer", user: false, date: at(21))
+                if marker != "idle" {
+                    XCTAssertEqual(tick(20 + delay).completionSequence, 0)
+                    try busy(0)
+                }
+                let done = tick(21 + delay)
+                XCTAssertNil(done.running)
+                XCTAssertTrue(done.completionActive)
+                XCTAssertEqual(done.completionSequence, 1)
+                try f.append(a, 3, "repeat", user: false, date: at(21))
+                try f.append(a, 2, "older", date: at(20))
+                XCTAssertNil(tick(22 + delay).running)
+                XCTAssertEqual(tick(50 + delay).completionSequence, 1)
+            }
+        }
+    }
+
+    func testGeminiBatchAndInvalidation() throws {
+        let f = try fixture(), a = try f.add(), b = try f.add()
+        let start = Date()
+        var online = true
+        let monitor = MacGeminiActivity(desktop: f.desktop, started: start, appRunning: { online })
+        func at(_ s: Int) -> Date { start.addingTimeInterval(Double(s)) }
+        func tick(_ s: Int) -> ToolState { monitor.capture(now: at(s)) }
+        XCTAssertNil(tick(0).running)
+        try f.append(a, 2, "input", date: at(20))
+        try f.append(a, 3, "answer", user: false, date: at(21))
+        try FileManager.default.setAttributes([.modificationDate: at(42)], ofItemAtPath: f.log(a).path)
+        XCTAssertEqual(tick(42).completionSequence, 1)
+        XCTAssertEqual(tick(43).completionSequence, 1)
+        try f.append(a, 4, "new", date: at(50))
+        try f.append(b, 2, "other", date: at(51))
+        XCTAssertEqual(tick(52).running, 2)
+        XCTAssertNil(tick(52).geminiFocus)
+        try f.append(b, 3, "stop", user: false, status: "CANCELED", date: at(53))
+        XCTAssertEqual(tick(54).geminiFocus?.id, a)
+        online = false
+        XCTAssertEqual(tick(55).state, "offline")
+        online = true
+        XCTAssertNil(tick(56).running)
+        try f.append(a, 5, "late", user: false, date: at(54))
+        XCTAssertEqual(tick(57).completionSequence, 1)
+        try f.append(a, 6, "again", date: at(60))
+        XCTAssertEqual(tick(61).running, 1)
+        try f.sql("UPDATE conversation_summaries SET killed=1")
+        XCTAssertNil(tick(62).geminiFocus)
+        try f.sql("UPDATE conversation_summaries SET killed=0")
+        XCTAssertNil(tick(63).running)
+        try f.append(a, 7, "fresh", date: at(65))
+        XCTAssertEqual(tick(66).geminiFocus?.id, a)
+        try f.sql("UPDATE conversations_fts SET archived=1")
+        XCTAssertNil(tick(67).running)
+        try f.sql("UPDATE conversations_fts SET archived=0")
+        XCTAssertNil(tick(68).running)
+    }
+
     func testLongQuietTaskAndReconnection() throws {
         let f = try fixture(), id = try f.add()
         let start = Date()

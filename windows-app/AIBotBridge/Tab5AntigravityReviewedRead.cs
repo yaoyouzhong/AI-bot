@@ -18,9 +18,12 @@ internal sealed partial class Tab5Service
         internal long LastRead=Created;
         internal bool Lazy,Grouped;
         internal GeminiHeading[] Headings=[];
+        internal AntigravitySessionChoice[] FocusMenu=[];
+        internal string? FocusShare;
         internal AntigravitySessionChoice? Target;
         internal string ReplyState="readonly";
         internal AntigravityTab5ReviewedShare.Selection? Selection;
+        internal readonly SemaphoreSlim Selected=new(0,1);
     }
     private long _reviewedRequestRevocation;
     private ReadRequest? _readRequest;
@@ -343,6 +346,7 @@ internal sealed partial class Tab5Service
                         return Reply(403,new{error="review_unavailable"});
                     if(op=="directory"){
                         // Titles only, from this grant's immutable App index. Never resolve a path from the device.
+                        menu.FocusShare=catalog.Share;
                         var entries=menu.Headings.Skip(offset).Take(8).ToArray();
                         while(entries.Length>1 && JsonSerializer.SerializeToUtf8Bytes(entries,JsonDefaults.Options).Length>3800)
                             entries=entries[..^1];
@@ -406,6 +410,7 @@ internal sealed partial class Tab5Service
                 request.Target=null;
                 request.ReplyState="readonly";
                 request.Selection=selection;
+                if(request.Selected.CurrentCount==0)request.Selected.Release();
                 Interlocked.Exchange(ref request.LastRead,ReviewedRequestClock());
             }
             return Reply(202,new{v=2,pending=true});

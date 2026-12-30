@@ -226,13 +226,15 @@ internal static class AntigravityTab5ReviewedRpcSelfTest
             !row.TryGetProperty("messageCount",out _))&&service.PendingGeminiSelection(automatic) is null&&
             Rpc(History(pageShare,RowId(directRows[0]),RowToken(directRows[0]))).Status==403,
             "unknown counts, no selected load or history before tap");
+        var wake=Tab5Service.WaitForGeminiSelectionAsync(automatic,CancellationToken.None);
         var wrongRow=SelectRow(directRows[0]);wrongRow["snapshot"]=RowToken(directRows[1]);
         var wrongPage=SelectRow(directRows[0]);wrongPage["share"]=new string('0',32);
         var staleClick=SelectRow(directRows[0]);staleClick["issuedAt"]=wall-7000;
         Check(Rpc(wrongRow).Status==403&&Rpc(wrongPage).Status==403&&Rpc(staleClick).Status==409&&
             Rpc(SelectRow(directRows[0]),"USB").Status==403&&service.PendingGeminiSelection(automatic) is null,
             "stale, foreign, unpaired transport and mixed aliases rejected before load");
-        Check(Rpc(SelectRow(directRows[0])).Status==202&&direct.Delivery?.Invoke()==false&&
+        Check(!wake.IsCompleted,"invalid request must not wake reader");
+        Check(Rpc(SelectRow(directRows[0])).Status==202&&wake.GetAwaiter().GetResult()&&direct.Delivery?.Invoke()==false&&
             Rpc(Request("project-list")).Status==403&&Rpc(SelectRow(directRows[0])).Status==403,"single pending selection");
         Check(!LoadSelected([new(alpha,"C:/Other",null)])&&!LoadSelected([items[1]])&&loads==0,
             "workspace and session must still match before load");

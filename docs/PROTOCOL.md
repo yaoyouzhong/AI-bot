@@ -992,9 +992,14 @@ Fresh authenticated USB ownership also pauses Windows idle BLE voice/RPC mailbox
 
 USB 已鉴权且有效时，Windows 在完整请求之间暂停蓝牙语音／RPC 空闲轮询；进行中的响应完成后才待命，USB 失效后恢复轮询。保留会话／物理连接检查，不改变协议、鉴权或通知窗口。
 
-认证状态的可选 `connectionHealth.bleStandby` 布尔值仅说明显示状态。Windows 只有在 USB 为当前通道、USB 确认和本地已鉴权 BLE 活连接确认均未过期时才声明 `true`。设备还必须确认 BLE 物理连接、USB 数据新鲜，且此标记来自未过期的 USB 状态，才显示浅蓝色待命图标。正在接收 BLE 数据仍显示绿色，物理连接等待数据显示黄色，断开显示灰色。标记不刷新 BLE 数据时间，不改变路由或授权；缺失字段（包括旧桥接和未实现此能力的 Mac）沿用原状态显示。
+认证状态的可选 `connectionHealth.bleStandby` 布尔值仅说明显示状态。Windows 和 macOS 只有在 USB 为当前通道、USB 确认和本地已鉴权 BLE 活连接确认均未过期时才声明 `true`。设备还必须确认 BLE 物理连接、USB 数据新鲜，且此标记来自未过期的 USB 状态，才显示浅蓝色待命图标。正在接收 BLE 数据仍显示绿色，物理连接等待数据显示黄色，断开显示灰色。标记不刷新 BLE 数据时间，不改变路由或授权；缺失字段（包括旧桥接）沿用原状态显示。
 
-The optional authenticated `connectionHealth.bleStandby` boolean is display-only. Windows reports true only while USB owns the active state and both its ACK and the authenticated live BLE session confirmation remain fresh. The device additionally requires a connected BLE link, fresh USB data and a fresh USB snapshot carrying this flag before showing pale-blue standby. Fresh BLE data stays green, a physical connection awaiting data amber, and a disconnected link grey. This flag neither renews BLE data nor changes routing or authorization. Missing fields retain legacy display behavior.
+The optional authenticated `connectionHealth.bleStandby` boolean is display-only. Windows and macOS report true only while USB owns the active state and both its ACK and the authenticated live BLE session confirmation remain fresh. The device additionally requires a connected BLE link, fresh USB data and a fresh USB snapshot carrying this flag before showing pale-blue standby. Fresh BLE data stays green, a physical connection awaiting data amber, and a disconnected link grey. This flag neither renews BLE data nor changes routing or authorization. Missing fields retain legacy display behavior.
+
+338-R5 的 Wi-Fi 状态 GET 可带 `X-Tab5-Wifi-Standby: 1`。USB 主用对话期间，若不能重复下发目录快照，Mac 可在鉴权通过的同一请求上保留 HTTP 503，正文仅为现有配对密钥对 `WIFI-STANDBY|<deviceId>|<nonce>` 的 HMAC-SHA256（64 字节小写十六进制 ASCII）。其他 503 和旧客户端沿用原语义。Windows 正常返回加密的 200，不需要产生待命回执。设备核对本次请求、当前主机和完整回执。仅在 USB 主用且状态新鲜、Wi-Fi 物理连接且回执未满 8 秒时显示浅蓝待命。新鲜 Wi-Fi 状态优先显示绿色。断线、切换主机或过期不可继续使用回执。回执不刷新 Wi-Fi 数据年龄，不续租目录，不改变路由和操作授权。
+
+A 338-R5 Wi-Fi status GET may include `X-Tab5-Wifi-Standby: 1`. When USB chat owns the session and duplicate snapshots are unavailable, macOS may return HTTP 503 with only the existing pairing-key HMAC-SHA256 of `WIFI-STANDBY|<deviceId>|<nonce>` as 64 lowercase ASCII hex bytes after authenticating the poll. Other errors and legacy requests retain their existing behavior. Windows continues returning encrypted 200 responses. A matching receipt is display-only for less than eight seconds on the same host with a connected Wi-Fi interface and fresh active USB. Fresh Wi-Fi data takes precedence. A receipt cannot refresh data, extend a catalog lease, switch transports or authorize actions.
+
 
 
 ### Gallery receive/write acceptance samples / 图库同步测速
@@ -2131,6 +2136,15 @@ Severity is independent of an ETA. Use the measured remaining percentage first a
 - 点 Gemini 时发 `projects`，基本字段与 `catalog` 相同。202 后按原规则等待可读的 `project-list`。桥接只列本机 App 的主会话，排除归档、子代理及无可读主记录的项目，沿用最多 96 条的索引范围。按最近活动的项目排序，每个项目内按会话活动倒序。对同名目录增加区分序号。
 - 首次 `project-list` 返回授权标识及至多一条元数据。设备用 `directory` 加 `share` 和从零开始的 `offset` 连续取回标题。响应仅含 `v, share, offset, total, entries`，每条为 `group, project, title`。每批最多 8 条，按编码大小缩小以符合 4096 字节上限。分组编号从零连续递增。设备验证同一授权、偏移、总数及组名一致后一次展示。空项目集不发目录请求。
 - 下拉切换只改本地视图。点击会话后以 `row` 加 `share, offset` 取该行最新别名，响应格式同单行 `project-list`。随后按既有 `select`、`project-list`、历史和续期流程核实选中会话及其回复能力。原始会话与目录只由主机解析。列表续期不改变下拉框或重排会话。离开、换主机、断链和撤销均清空目录。再次进入可重新取得最新快照。
+
+## TAB5 338-R1 总览中的 Gemini 活动会话
+
+配对的 `tab5_status.data` 可选带 `geminiFocus`。仅启用活动来源、配对注册和认证链路有效、`geminiProjectVersion=1`、`geminiCatalogRevision>0` 时使用。公共状态、ESP8266 和诊断摘要不携带此对象。旧固件忽略扩展，旧桥接仍显示工作状态并进入列表。
+
+- 只有 `gemini.state=working`、`gemini.running=1` 且本次桌面 App 的活动根会话可确认时才提供。单独的 CLI/ACP 连接、窗口、最近记录、项目、文件名和历史目录都不能提供当前身份。多个任务、活动停止、采样过期或身份不明时清空，工作状态独立计算。
+- `key` 为连续活动期间的随机 32 位小写十六进制标识。可选 `title` 来自同一根会话的当前标题，经既有隐私过滤，最多 96 个 UTF-8 字节。无标题时仍可按身份直达。桥接只用不足 10 秒的采样，设备只用 6 秒内的状态帧。
+- 桥接在本次目录授权内用本地会话 ID 与工作区匹配唯一一行。仅在已响应分组目录后，才可附加 `grant`（本次目录 share 的前 16 位，仅关联）及 `row`（该目录从 0 起的全局行号）。原始 ID、目录路径、完整授权和消息正文不进入状态。两个字段均不授予读取或发送能力。
+- 点按时校验屏幕显示的身份，最多等待 12 秒取得同一身份、连接、主机、输入会话及有效授权的完整目录。匹配后复用原有行查询、选择和历史阅读流程，桥接仍需复核目标。身份改变、目录无匹配、超时或用户手动选行时取消自动定位。普通 Gemini 标签保留原入口。跳转不创建任务、不提交文本。
 
 ## TAB5 337-R12 任务总览与切换
 

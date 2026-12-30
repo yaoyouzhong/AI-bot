@@ -47,3 +47,5 @@ docs/development/tab5-335-source/335.patch -whitespace
 /docs/development/tab5-337-gemini/SOURCE-SHA256.txt text eol=lf
 
 /docs/development/tab5-337-gemini/R*-SOURCE-SHA256.txt text eol=lf
+
+/docs/development/tab5-338-gemini/*.patch -text -whitespace

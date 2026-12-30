@@ -7,6 +7,8 @@ internal sealed record ToolState(string State, long? AgeSeconds, long Completion
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int Running {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal GeminiDesktop.Focus? GeminiFocus {get;init;}
 }
 internal sealed record DomesticActivitySnapshot(string ActiveProvider, string State, bool NeedsInput,
     IReadOnlyDictionary<string, LocalProviderUsage> Providers)

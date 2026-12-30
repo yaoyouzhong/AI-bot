@@ -18,6 +18,17 @@ internal static class ActivityCacheSelfTest
         await CheckClaudeAsync(new(new("offline", null), working), "working");
         Console.WriteLine("CLAUDE_TERMINAL_ACTIVITY_OK blank idle session, exited or stale session, active work fallback");
 
+        var focus=new GeminiDesktop.Focus("app:fixture","fixture","key",null,DateTimeOffset.UtcNow);
+        int scans=0,probes=0;
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        var sampler=new GeminiSampler(
+            ()=>Interlocked.Increment(ref scans)<3 ? new ToolState("working",0){Running=1,GeminiFocus=focus} : new ToolState("idle",0,CompletionSequence:1),
+            f=>ReferenceEquals(f,focus) && Interlocked.Increment(ref probes)==2);
+        await sampler.Initialize();
+        while(sampler.Read()?.CompletionSequence!=1 && timer.ElapsedMilliseconds<4800)await Task.Delay(20);
+        if(scans!=3 || probes!=3 || sampler.Read()?.CompletionSequence!=1)throw new Exception("targeted sample / bounded follow");
+        Console.WriteLine($"GEMINI_PROBE_OK elapsedMs={timer.ElapsedMilliseconds} scans={scans} probes={probes}");
+
         using var release = new ManualResetEventSlim();
         using var entered = new ManualResetEventSlim();
         var calls = 0;
@@ -34,7 +45,9 @@ internal static class ActivityCacheSelfTest
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (!ReferenceEquals(cache.Read(), sample) && DateTime.UtcNow < deadline) await Task.Delay(10);
         if (!ReferenceEquals(cache.Read(), sample)) throw new Exception("Initial sample was not published.");
-        await Task.Delay(5100);
+        var baseline=System.Diagnostics.Stopwatch.StartNew();
+        while(!entered.IsSet && baseline.ElapsedMilliseconds<6000){cache.Read();await Task.Delay(20);}
+        Console.WriteLine($"FULL_SCAN_RECHECK_MS={baseline.ElapsedMilliseconds}");
         cache.Read();
         if (!entered.Wait(5000)) throw new Exception("Slow scan did not start.");
         var probe = new TcpListener(IPAddress.Loopback, 0);

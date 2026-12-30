@@ -12,6 +12,8 @@ internal static class SessionActivityReader
     private static readonly BackgroundActivityCache Cache = new(Scan);
 
     private static readonly Lazy<GeminiDesktop> Gemini=new(()=>GeminiDesktop.Local);
+    private static readonly GeminiSampler FastGemini=new(
+        ()=>Gemini.Value.Capture(DateTimeOffset.UtcNow),focus=>Gemini.Value.FocusChanged(focus));
     private static ActivitySample Scan()
     {
         var home = AppPaths.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -24,15 +26,16 @@ internal static class SessionActivityReader
             _nextUsageScan = Environment.TickCount64 + 5000;
         }
         long? claudeIdleAt = ClaudeNativeTerminal.AllLiveSessionsIdle() ? Environment.TickCount64 : null;
-        return new(codex, _usage, claudeIdleAt, Gemini.Value.Capture(DateTimeOffset.UtcNow),
+        return new(codex, _usage, claudeIdleAt, null,
             CodexLifecycleTracker.ClientRunning("claude"));
     }
 
     internal static object Diagnostics() => Cache.Diagnostics();
     internal static IReadOnlyList<CodexLifecycleTracker.TaskActivity> TaskActivities=>CodexLifecycle.TaskActivities;
-    internal static Task WaitForInitialScanAsync() => Cache.WaitForInitialScanAsync();
+    internal static Task WaitForInitialScanAsync() =>
+        Task.WhenAll(Cache.WaitForInitialScanAsync(),FastGemini.Initialize());
 
-    internal static StatusSnapshot Capture() => Capture(Cache);
+    internal static StatusSnapshot Capture() => Capture(Cache) with {Gemini=FastGemini.Read()};
 
     internal static StatusSnapshot Capture(BackgroundActivityCache cache)
     {
@@ -79,4 +82,42 @@ internal static class SessionActivityReader
         return new(latest.Key??"",age<=900?state.State:"offline",age<=900&&state.NeedsInput,values);
     }
 
+}
+
+// Read() never touches disk. One background owner for the stateful Gemini scanner.
+// During a single identified turn, probe only that file. Keep periodic index checks
+// for idle transitions, permissions and other sessions even when the file is quiet.
+internal sealed class GeminiSampler(Func<ToolState> capture,Func<GeminiDesktop.Focus,bool> changed)
+{
+    private readonly TaskCompletionSource first=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private long next,full;
+    private int scanning,follow;
+    private ToolState? latest;
+    internal Task Initialize(){Read();return first.Task.WaitAsync(TimeSpan.FromSeconds(30));}
+    internal ToolState? Read(){
+        if(Environment.TickCount64>=Volatile.Read(ref next) &&
+           Interlocked.CompareExchange(ref scanning,1,0)==0)_=Task.Run(Scan);
+        return Volatile.Read(ref latest);
+    }
+    private void Scan(){
+        try{
+            var active=latest?.GeminiFocus;
+            bool dirty=active!=null && changed(active);
+            if(!dirty && follow==0 && Environment.TickCount64<full)return;
+            var result=capture();
+            Volatile.Write(ref latest,result);
+            full=Environment.TickCount64+5000;
+            // A complete row can arrive just before the status switches to idle.
+            // At most one extra index pass per changed file sample.
+            follow=dirty && result.GeminiFocus!=null ? 1 : 0;
+        }catch(Exception){
+            follow=0;
+            Volatile.Write(ref latest,null);
+            full=0;
+        }finally{
+            Volatile.Write(ref next,Environment.TickCount64+(latest?.GeminiFocus==null?5000:1000));
+            Volatile.Write(ref scanning,0);
+            first.TrySetResult();
+        }
+    }
 }

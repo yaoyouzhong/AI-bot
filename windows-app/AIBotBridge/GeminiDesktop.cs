@@ -26,9 +26,9 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         return file.Exists && file.Length>0 ? file:null;
     }
     private string IndexPath=>Path.Combine(root,"conversation_summaries.db");
-    private Dictionary<string,GeminiIndex.Entry>? Index(bool names){
+    private Dictionary<string,GeminiIndex.Entry>? Index(bool names,string? activeId=null){
         if(!Directory.Exists(root)||Link(root)||Link(Path.GetDirectoryName(root)!))return null;
-        return GeminiIndex.Read(IndexPath,names);
+        return GeminiIndex.Read(IndexPath,names,activeId);
     }
     private IEnumerable<(string Id,FileInfo File)> Logs(Dictionary<string,GeminiIndex.Entry>? index)
     {
@@ -181,14 +181,17 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
         }catch(Exception e) when(Unreadable(e)){return null;}
     }
 
-    private sealed record Sample(long Length,DateTime Updated,string State,long Step,long EventAt);
+    private sealed record Sample(long Length,DateTime Updated,string State,long Step,long EventAt,long PromptAt);
+    private readonly Dictionary<string,long> pending=new();
+    private readonly HashSet<string> observedBusy=new();
+    private long epochStart=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     private readonly Dictionary<string,Sample> previous=new();
     private readonly HashSet<(string Id,long Step,long At)> emitted=[];
     private long sequence,completedAt;
-    private readonly DateTimeOffset started=DateTimeOffset.UtcNow;
+
     private static Sample? Tail(FileInfo file)
     {
-        Sample? last=null;
+        Sample? last=null; long prompt=0;
         foreach(var row in Read(file,65536)){
             if(!DateTimeOffset.TryParse(Get(row,"created_at"),out var at)||
                !row.TryGetProperty("step_index",out var idx)||idx.ValueKind!=JsonValueKind.Number||!idx.TryGetInt64(out var step))continue;
@@ -198,18 +201,55 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
                 _ when User(row)||Get(row,"source")=="MODEL"=>"working",
                 _=>null
             };
-            if(state!=null)last=new(file.Length,file.LastWriteTimeUtc,state,step,at.ToUnixTimeMilliseconds());
+            if(state==null || last!=null && (step<last.Step || at.ToUnixTimeMilliseconds()<last.EventAt ||
+               step==last.Step && last.State!="working" && state=="working"))continue;
+            if(User(row))prompt=at.ToUnixTimeMilliseconds();
+            last=new(file.Length,file.LastWriteTimeUtc,state,step,at.ToUnixTimeMilliseconds(),prompt);
+            if(state!="working")prompt=0;
         }
         return last;
     }
+    // Hint only. Never project a title, change authorization or publish from file metadata.
+    internal bool FocusChanged(Focus focus)
+    {
+        if(!focus.Id.StartsWith(Prefix,StringComparison.Ordinal))return false;
+        var id=focus.Id[Prefix.Length..];
+        try{
+            if(!previous.TryGetValue(id,out var last))return true;
+            var file=Log(id);
+            return file==null || file.Length!=last.Length || file.LastWriteTimeUtc!=last.Updated;
+        }catch(Exception e) when(Unreadable(e)){return true;}
+    }
     // Called exclusively by the existing background scanner, never the UI thread.
+    internal sealed record Focus(string Id,string Directory,string Key,string? Title,DateTimeOffset Sampled)
+    {
+        internal object? Projection(DateTimeOffset now,AntigravitySessionChoice[] menu,string? share)
+        {
+            if((now-Sampled).TotalSeconds is <0 or >=10)return null;
+            bool Match(AntigravitySessionChoice c)=>c.Id==Id && string.Equals(c.Directory,Directory,StringComparison.OrdinalIgnoreCase);
+            int row=Array.FindIndex(menu,Match);
+            if(row>=0 && Array.FindLastIndex(menu,Match)==row && share is {Length:32})
+                return new {key=Key,title=Title,grant=share[..16],row};
+            return new {key=Key,title=Title};
+        }
+    }
+    private (string Id,string Directory,string Key)? previousRoot;
     internal ToolState Capture(DateTimeOffset now,Dictionary<string,GeminiIndex.Entry>? suppliedIndex=null)
     {
         emitted.RemoveWhere(x=>now.ToUnixTimeMilliseconds()-x.At>=15000);
         // A quiet foreground client is still present. Transcript age only
         // bounds work evidence, never the lifetime of the desktop app.
         bool online=isRunning?.Invoke()??CodexLifecycleTracker.ClientRunning("Antigravity");
-        if(!online)return new("offline",null,completedAt,sequence);
+        var last=previousRoot;
+        previousRoot=null;
+        if(!online){
+            pending.Clear();
+            observedBusy.Clear();
+            epochStart=now.ToUnixTimeMilliseconds();
+            return new("offline",null,completedAt,sequence);
+        }
+        bool inferred=false;
+        string? activeId=null;
         int running=0;
         long newest=0;
         var seen=new HashSet<string>();
@@ -221,8 +261,17 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
                 bool active=info is {Killed:false}&&(info.Busy||info.State=="CASCADE_RUN_STATUS_RUNNING");
                 var modified=new DateTimeOffset(file.LastWriteTimeUtc);
                 // The last step may be larger than the bounded tail or only partially flushed.
-                if(active&&now-modified>=TimeSpan.FromSeconds(-5)&&now-modified<TimeSpan.FromMinutes(10)){
+                if(info?.Killed==true){
+                    pending.Remove(id);
+                    observedBusy.Remove(id);
+                }
+                bool continuing=active && observedBusy.Contains(id);
+                if(!active)observedBusy.Remove(id);
+                if(active && now-modified>=TimeSpan.FromSeconds(-5) &&
+                   (now-modified<TimeSpan.FromMinutes(10)||continuing)){
+                    observedBusy.Add(id);
                     running++;
+                    activeId=id;
                     newest=Math.Max(newest,modified.ToUnixTimeSeconds());
                 }
                 var old=previous.GetValueOrDefault(id);
@@ -230,21 +279,63 @@ internal sealed class GeminiDesktop(string home,Func<bool>? isRunning=null)
                 if(old==null||old.Length!=file.Length||old.Updated!=file.LastWriteTimeUtc){
                     try{item=Tail(file);}catch(Exception e) when(Unreadable(e)){continue;}
                     if(item==null)continue;
+                    if(item.EventAt>now.ToUnixTimeMilliseconds()+5000)continue;
+                    if(old!=null && (item.Step<old.Step || item.EventAt<old.EventAt ||
+                       item.Step==old.Step && old.State!="working" && item.State=="working"))continue;
                     previous[id]=item;
                 }
-                if(item==null||item.EventAt>now.ToUnixTimeMilliseconds()+5000)continue;
-                if(!active&&info?.Killed!=true&&item.State=="done"&&item.EventAt>started.ToUnixTimeMilliseconds()&&
-                   now.ToUnixTimeMilliseconds()-item.EventAt is >=0 and <15000&&
-                   emitted.Add((id,item.Step,item.EventAt))){
-                    sequence++;completedAt=now.ToUnixTimeSeconds();
+                if(item==null||info?.Killed==true)continue;
+                long ms=now.ToUnixTimeMilliseconds();
+                // Both rows may first become visible in a single flush. Require an
+                // advancing transcript, a new user step and a complete answer.
+                bool batch=old!=null && item.Step>old.Step && item.Length>old.Length &&
+                    item.PromptAt>Math.Max(old.EventAt,epochStart) && item.EventAt>=item.PromptAt &&
+                    ms-item.PromptAt is >=0 and <600000 && ms-modified.ToUnixTimeMilliseconds() is >=0 and <15000;
+                bool recent=item.EventAt>epochStart && ms-item.EventAt is >=0 and <15000;
+                // A fresh explicit user event anchors activity to this exact, indexed root.
+                // Neither file mtime nor an arbitrary model/tool row can start a turn.
+                if(item.State=="idle")pending.Remove(id);
+                if(item.PromptAt>epochStart && (ms-item.PromptAt is >=0 and <15000 || active && ms-item.PromptAt is >=0 and <600000) &&
+                   item.State=="working" && info is {Killed:false,State:"CASCADE_RUN_STATUS_IDLE" or "CASCADE_RUN_STATUS_RUNNING"})
+                    pending[id]=item.PromptAt;
+                bool linked=pending.TryGetValue(id,out var startAt) && item.EventAt>=startAt &&
+                    (item.PromptAt==0 || item.PromptAt==startAt);
+                if(!active && item.State=="working" && linked && ms-item.EventAt is >=0 and <600000){
+                    running++;
+                    activeId=id;
+                    inferred=true;
+                }
+                // created_at is the start of generation. A new terminal step on an
+                // observed turn may be minutes old at first complete read.
+                if(!active && item.State=="done" && ms>=item.EventAt){
+                    if((recent || batch || linked && ms-startAt<86400000) && emitted.Add((id,item.Step,item.EventAt))){
+                        sequence++;completedAt=now.ToUnixTimeSeconds();
+                    }
+                    pending.Remove(id);
                 }
                 newest=Math.Max(newest,item.EventAt/1000);
                 if(info==null&&item.State=="working"&&now.ToUnixTimeSeconds()-item.EventAt/1000<600)running++;
             }
+            observedBusy.RemoveWhere(id=>!seen.Contains(id));
+            foreach(var id in pending.Keys.Where(id=>!seen.Contains(id)).ToArray())pending.Remove(id);
             foreach(var id in previous.Keys.Where(id=>!seen.Contains(id)).ToArray())previous.Remove(id);
         }catch(Exception e) when(Unreadable(e)){return new("idle",null,completedAt,sequence);}
+        // Metadata is optional. A missing title column must never change activity sampling.
+        Focus? focus=null;
+        if(running==1 && activeId!=null){
+            try{
+                var info=(suppliedIndex??Index(true,activeId))?.GetValueOrDefault(activeId);
+                if(info is {Killed:false} && (info.Busy||info.State=="CASCADE_RUN_STATUS_RUNNING"||inferred && info.State=="CASCADE_RUN_STATUS_IDLE")){
+                    var id=Prefix+activeId;
+                    var directory=info.Workspace.Length>0?info.Workspace:Brain;
+                    var key=last is {} root && root.Id==id && root.Directory==directory?root.Key:Guid.NewGuid().ToString("N");
+                    previousRoot=(id,directory,key);
+                    focus=new(id,directory,key,AntigravityPreviewText.Safe(info.Title,96),now);
+                }
+            }catch(Exception e) when(Unreadable(e)){ /* Keep the independently proven working state. */ }
+        }
         long age=Math.Max(0,now.ToUnixTimeSeconds()-newest);
         return new(running>0?"working":"idle",newest==0?null:age,completedAt,sequence,
-            CompletionActive:sequence>0&&now.ToUnixTimeSeconds()-completedAt is >=0 and <8){Running=running};
+            CompletionActive:sequence>0&&now.ToUnixTimeSeconds()-completedAt is >=0 and <8){Running=running,GeminiFocus=focus};
     }
 }

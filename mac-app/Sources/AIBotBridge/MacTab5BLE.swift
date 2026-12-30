@@ -219,7 +219,11 @@ final class MacTab5BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         // Defer only while the device actually selects USB; a management ACK
         // must not suppress an explicitly selected BLE/Wi-Fi mode.
         // No replay or channel switching of an in-flight RPC.
-        guard !service.usbOwnsActiveState else { service.bleState("已认证 · USB 优先待命"); return }
+        guard !service.usbOwnsActiveState else {
+            guard peer?.state == .connected else { reset("蓝牙连接已断开"); return }
+            service.bleState("已认证 · USB 优先待命", standbyFor: pair)
+            return
+        }
         // Establish the legacy owner path with an acknowledged encrypted state
         // before attempting subscription. This alone does not resolve ATT/8.
         if !voiceSubscriptionAttempted, lastFrame.isFinite {

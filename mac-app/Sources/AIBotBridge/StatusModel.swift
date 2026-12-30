@@ -9,6 +9,11 @@ struct ToolState: Codable, Equatable {
     var completionAt: Int64 = 0
     var tokensToday: Int64 = 0
     var running: Int? = nil
+    // Local correlation only. Never serialize App IDs, paths or labels in a public snapshot.
+    var geminiFocus: MacGeminiActivity.Focus? = nil
+    private enum CodingKeys: String, CodingKey {
+        case state, ageSeconds, needsInput, completionActive, completionSequence, completionAt, tokensToday, running
+    }
 
     func withPresence(_ online: Bool?) -> Self {
         guard let online else { return self }
@@ -16,6 +21,7 @@ struct ToolState: Codable, Equatable {
         if !online {
             value.state = "offline"
             value.running = nil
+            value.geminiFocus = nil
             value.needsInput = false
             value.completionActive = false
         } else if state == "offline" {

@@ -156,6 +156,12 @@ final class MacAntigravityBrowser {
         }
         return groups.isEmpty ? []:groups[index % groups.count]
     }
+    // Same immutable order as the grouped directory, never a fresh sort by time or title.
+    func appMenu(_ page: [Row]) -> [MacAntigravitySessionChoice] {
+        let matched = page.compactMap { choices[$0.id] }
+        return grouped && matched.count == page.count ? matched : []
+    }
+
     func catalog()->[Row]? { valid() ? rows:nil }
 
     /// Only an explicit selection may call this method. Revalidate the

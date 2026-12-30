@@ -35,6 +35,7 @@ struct MacDomesticActivity: Codable {
 final class MacActivitySampler {
     private let lock = NSLock()
     private let queue: DispatchQueue
+    private let gemini: MacGeminiSampler?
     private let scan: (Date) -> MacActivityTotals
     private var latest = MacActivityTotals(codex: ToolState(state: "unknown", ageSeconds: nil),
                                            claude: ToolState(state: "unknown", ageSeconds: nil))
@@ -43,12 +44,12 @@ final class MacActivitySampler {
     private var scanning = false
 
     init(queue: DispatchQueue = DispatchQueue(label: "AI-bot.activity-sampling", qos: .utility),
-         gemini: MacGeminiActivity? = nil, detectClients: Bool = false, scan: ((Date) -> MacActivityTotals)? = nil) {
+         gemini: MacGeminiSampler? = nil, detectClients: Bool = false, scan: ((Date) -> MacActivityTotals)? = nil) {
         self.queue = queue
+        self.gemini = gemini
         let metadata = MacActivityMetadata()
         self.scan = scan ?? { now in
             var result = metadata.capture(now: now)
-            result.gemini = gemini?.capture(now: now)
             if detectClients {
                 (result.codexOnline, result.claudeOnline) = MacDesktopPresence.capture()
                 if result.claudeTerminalIdle { result.claudeOnline = true }
@@ -98,6 +99,7 @@ final class MacActivitySampler {
                 lock.unlock()
             }
         }
+        if let gemini { value.gemini = gemini.read(now: now) }
         return value
     }
 }

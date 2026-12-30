@@ -1,0 +1,321 @@
+diff --git a/firmware/main/CMakeLists.txt b/firmware/main/CMakeLists.txt
+index 0378751f..b279a8d0 100644
+--- a/firmware/main/CMakeLists.txt
++++ b/firmware/main/CMakeLists.txt
+@@ -99,7 +99,7 @@ set_source_files_properties(screen_preview.c PROPERTIES COMPILE_OPTIONS "-Os")
+ 
+ # Infrequent request/feedback orchestration stays compact in the existing OTA slot.
+ # Crypto, transport drivers, rendering and image decoding keep their optimization.
+-set_source_files_properties(codex_remote.c desktop_remote.c codex_read_ack.c ui_prefs.c PROPERTIES COMPILE_OPTIONS "-Os")
++set_source_files_properties(codex_remote.c desktop_remote.c codex_read_ack.c ui_prefs.c claude_remote.c computer_remote.c gemini_review_remote.c reply_document.c PROPERTIES COMPILE_OPTIONS "-Os")
+ 
+ # Keep task-stack costs reviewable; no change to optimization or runtime guards.
+ set_source_files_properties(gallery_remote.c voice_remote.c gallery_store.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+diff --git a/firmware/main/build_revision.h b/firmware/main/build_revision.h
+index 1b0ae21d..28b0cb54 100644
+--- a/firmware/main/build_revision.h
++++ b/firmware/main/build_revision.h
+@@ -1,4 +1,4 @@
+ // Internal candidates keep the public/protocol version unchanged.
+ // This marker also binds the package's revision metadata to the image bytes.
+-static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R2";
++static const char tab5_build_revision[]="AIBOT_INTERNAL_REVISION=R3";
+ #define TAB5_INTERNAL_REVISION (tab5_build_revision+sizeof("AIBOT_INTERNAL_REVISION=")-1)
+diff --git a/firmware/main/ui.c b/firmware/main/ui.c
+index 7ae44e4e..79ebacaa 100644
+--- a/firmware/main/ui.c
++++ b/firmware/main/ui.c
+@@ -403,6 +403,12 @@ typedef struct {
+         lv_obj_t *directory_rows[GEMINI_DIRECTORY_CAP];
+     } gemini_session;
+ #endif
++    struct {
++        lv_obj_t *hit[3];
++        int64_t next;
++        unsigned mask,client,rows[3];
++        char ids[2][37];
++    } orbit;
+ } ui_voice_workspace;
+ static ui_voice_workspace *ui_voice_work;
+ #define chat_tabs_state (ui_voice_work->chat_tabs)
+@@ -1703,13 +1709,14 @@ static void render_home_task(void) {
+         bool en=ui_locale_english();
+         ui_text(lv_obj_get_child(task_toggle,0),task_overview?(en?"Back":"返回"):(en?"All tasks":"任务总览"));
+         visible(orbit_image,false);
+-        for(int i=0;i<3;i++){visible(task_rows[i],task_overview);visible(task_states[i],task_overview);
++        for(int i=0;i<3;i++){visible(ui_voice_work->orbit.hit[i],task_overview);visible(task_rows[i],task_overview);visible(task_states[i],task_overview);
+             visible(task_icons[i],task_overview);visible(task_dots[i],task_overview);visible(task_meta[i],task_overview);}
+         visible(model_state[1],!task_overview);visible(home_task_note,!task_overview);
+         visible(home_task_action,!task_overview);
+         if(task_overview){orbit_overview(fresh);return;}
+     }
+-    if(fresh)home_companion_provider=companion_provider_resolve(shown,home_models);
++    int rotation=orbit_rotate(fresh,esp_timer_get_time()/1000);
++    if(fresh)home_companion_provider=rotation>=0&&rotation<2?rotation:companion_provider_resolve(shown,home_models);
+     claude_mood_update(claude_client_mood(shown,fresh),esp_timer_get_time()/1000);
+     cJSON *remote=item(shown,"codexTasks"),*recent=item(remote,"overviewTask");
+     if(!cJSON_IsObject(recent)) {
+@@ -1744,7 +1751,16 @@ static void render_home_task(void) {
+         (!strcmp(text(cloud,"state"),"pending")||!valid||num(cloud,"updatedAt")>num(recent,"updatedAt"));
+     cJSON *gem=item(shown,"gemini");
+     bool gem_active=companion_busy(gem)||yes(gem,"completionActive");
+-    if(fresh&&(!home_models||(home_models&(1u<<11)))&&!local_priority&&!show_cloud&&
++    if(rotation==2){orbit_home(gem);return;}
++    if(rotation>=0){
++        show_cloud=false;
++        if(rotation==1){
++            recent=orbit_task(0);
++            valid=strlen(text(recent,"id"))==36;
++            home_task_unread=false;home_task_turn[0]=0;
++        }
++    }
++    if(rotation<0&&fresh&&(!home_models||(home_models&(1u<<11)))&&!local_priority&&!show_cloud&&
+        !companion_busy(item(shown,"codex"))&&!companion_busy(item(shown,"claude"))&&
+        !companion_busy(item(shown,"domesticActivity"))&&
+        (gem_active||(!strcmp(text(gem,"state"),"idle")&&
+@@ -4796,6 +4812,14 @@ static void open_gemini_home(void) {
+     }
+ #endif
+ }
++static void orbit_open_row(lv_event_t *e) {
++    unsigned row=(unsigned)(uintptr_t)lv_event_get_user_data(e);
++    if(!task_overview||current_page!=0||row>=3||!orbit_live(esp_timer_get_time()/1000))return;
++    unsigned client=ui_voice_work->orbit.rows[row];
++    if(client==2){open_gemini_home();return;}
++    const char *id=ui_voice_work->orbit.ids[client];
++    if(*id&&!strcmp(id,text(orbit_task(client),client?"taskId":"id")))workspace_open_task(client,id,0);
++}
+ static void codex_notice_open(lv_event_t *e) {
+     if(health_banner_active&&esp_timer_get_time()/1000>=alert_until){
+         char key[sizeof(health_notice_key)];snprintf(key,sizeof(key),"%s",health_notice_key);
+@@ -5544,7 +5568,7 @@ static void tick_work(lv_timer_t *timer) {
+     if(!interacting) {
+         if((changed&&saver)||((home_task_cloud||home_gemini)&&active==LINK_NONE))render_home_task();
+         if(home_gemini&&active!=LINK_NONE&&!saver&&current_page==0)orbit_tick(item(shown,"gemini"),now);
+-        if(task_overview&&current_page==0&&(changed||active==LINK_NONE))orbit_overview(active!=LINK_NONE);
++        if(task_overview&&current_page==0&&(changed||active==LINK_NONE||frame_age>6000))orbit_overview(active!=LINK_NONE&&frame_age<=6000);
+         cJSON *current=item(item(shown,"codexTasks"),"overviewTask");
+         if(strcmp(text(current,"id"),home_task_id)) {
+             current=NULL;cJSON *candidate=NULL;
+@@ -5554,7 +5578,9 @@ static void tick_work(lv_timer_t *timer) {
+             ?cloud_companion_value(cloud_activity(shown))
+             :codex_companion_resolve(shown,current,active!=LINK_NONE,home_task_unread,home_task_turn);
+         companion_set_value(mood,now);
+-        int provider=active!=LINK_NONE?companion_provider_resolve(shown,home_models):home_companion_provider;
++        if(current_page==0&&!saver&&!task_overview&&ui_voice_work->orbit.mask&&
++           (now>=ui_voice_work->orbit.next||active==LINK_NONE||frame_age>6000))render_home_task();
++        int provider=active!=LINK_NONE&&!ui_voice_work->orbit.mask&&!task_overview?companion_provider_resolve(shown,home_models):home_companion_provider;
+         if(provider!=home_companion_provider){home_companion_provider=provider;render_home_task();}
+         claude_mood_update(claude_client_mood(shown,active!=LINK_NONE),now);
+         if(!home_gemini&&!task_overview&&home_companion_provider==0){ui_text(model_state[1],claude_companion_label(claude_mood));tint(model_state[1],companion_color(claude_mood));}
+diff --git a/firmware/main/ui_dashboard.h b/firmware/main/ui_dashboard.h
+index fad83809..ae9663ef 100644
+--- a/firmware/main/ui_dashboard.h
++++ b/firmware/main/ui_dashboard.h
+@@ -60,6 +60,7 @@ static lv_obj_t *home_brand_labels[3],*home_brand_marks[3];
+ // Preserve the original quotaDetails indices 0..10, append Google only to
+ // this local selector (read its separate quotas.antigravity contract). Zero means auto.
+ static unsigned home_models;
++static void orbit_open_row(lv_event_t *e);
+ static void render_quota(void);
+ // Overview-only names; do not change shared locale IDs or quotaDetails names.
+ static const char *home_provider_names[]={"Claude","Codex",UI_K(690),"Kimi","MiniMax","DeepSeek","GLM",UI_K(692),"千帆","MiMo",UI_K(695),"Gemini"};
+@@ -272,7 +273,15 @@ static UI_INIT_SMALL void overview_create(lv_obj_t *p) {
+         int y=6+68*i;
+         task_icons[i]=lv_image_create(task);lv_obj_set_pos(task_icons[i],8,y-2);
+         task_rows[i]=label(task,"",58,y,160,false);
+-        task_meta[i]=label(task,"",220,y,320,false);
++        task_meta[i]=label(task,"",192,y,356,false);
++        lv_label_set_long_mode(task_meta[i],LV_LABEL_LONG_DOT);
++        lv_obj_set_height(task_meta[i],44);
++        lv_obj_t *hit=ui_voice_work->orbit.hit[i]=lv_obj_create(task);
++        lv_obj_remove_style_all(hit);
++        lv_obj_set_pos(hit,0,y-6);lv_obj_set_size(hit,720,62);
++        lv_obj_remove_flag(hit,LV_OBJ_FLAG_SCROLLABLE);
++        lv_obj_add_event_cb(hit,orbit_open_row,LV_EVENT_CLICKED,(void *)(intptr_t)i);
++        visible(hit,false);
+         lv_obj_set_style_text_align(task_meta[i],LV_TEXT_ALIGN_RIGHT,0);
+         task_dots[i]=shape(task,578,y+9,14,14,INK,LV_RADIUS_CIRCLE);
+         task_states[i]=label(task,"",606,y,108,false);
+diff --git a/firmware/main/ui_orbit.h b/firmware/main/ui_orbit.h
+index 51b04f04..0a7d326e 100644
+--- a/firmware/main/ui_orbit.h
++++ b/firmware/main/ui_orbit.h
+@@ -63,7 +63,45 @@ static void orbit_home(cJSON *gem){
+     lv_obj_remove_state(home_task_action,LV_STATE_DISABLED);
+     orbit_tick(gem,esp_timer_get_time()/1000);
+ }
++static bool orbit_live(int64_t now){
++    return last_link!=LINK_NONE&&offline_since<0&&now>=last_received&&now-last_received<=6000;
++}
++// Resolve the displayed session again at release. Never substitute a recent idle task.
++static cJSON *orbit_task(unsigned client){
++    if(client==1)return item(shown,"claudeSession");
++    cJSON *remote=item(shown,"codexTasks"),*t=item(remote,"overviewTask");
++    if(!strcmp(text(t,"state"),"working")&&strlen(text(t,"id"))==36)return t;
++    cJSON *only=NULL;
++    cJSON_ArrayForEach(t,item(remote,"tasks")){
++        if(strcmp(text(t,"state"),"working")||strlen(text(t,"id"))!=36)continue;
++        if(only)return NULL;
++        only=t;
++    }
++    return only;
++}
++// Provider order follows companion_provider_resolve: Claude, Codex, Gemini.
++// Only advance on a completed interval, never on a new status packet.
++static int orbit_rotate(bool fresh,int64_t now){
++    typeof(ui_voice_work->orbit) *o=&ui_voice_work->orbit;
++    unsigned mask=0;
++    if(fresh&&orbit_live(now)){
++        if(companion_busy(item(shown,"claude"))||companion_busy(item(shown,"domesticActivity")))mask|=1;
++        if(companion_busy(item(shown,"codex")))mask|=2;
++        if(companion_busy(item(shown,"gemini")))mask|=4;
++    }
++    if(!(mask&(mask-1))){o->mask=0;return -1;}
++    if(!o->mask||!(mask&(1u<<o->client))){
++        o->client=(mask&4)?2:1;o->next=now+5000;
++    }else if(now>=o->next&&!gesture_active()){
++        do{o->client=(o->client+1)%3;}while(!(mask&(1u<<o->client)));
++        o->next=now+5000;
++    }
++    o->mask=mask;
++    return o->client;
++}
+ static void orbit_overview(bool fresh){
++    int64_t now=esp_timer_get_time()/1000;
++    fresh=fresh&&orbit_live(now);
+     orbit_hide_old();visible(home_task_title,false);
+     const char *names[]={"Codex","Claude","Gemini"},*keys[]={"codex","claude","gemini"};
+     int order[]={0,1,2},rank[3],running[3]={0},waiting[3]={0};
+@@ -102,6 +140,22 @@ static void orbit_overview(bool fresh){
+         else if(waiting[i])ui_text_fmt(task_meta[row],en?"%d waiting":"%d 待处理",waiting[i]);
+         else if(running[i])ui_text_fmt(task_meta[row],en?(running[i]==1?"%d task":"%d tasks"):"%d 个任务",running[i]);
+         else ui_text(task_meta[row],r==2?(en?"Completed":"已完成"):"");
+-        tint(task_meta[row],waiting[i]?AMBER:MUTED);
++        ui_voice_work->orbit.rows[row]=i;
++        cJSON *target=NULL;
++        if(i==2){
++#if TAB5_GEMINI_SESSION_ENABLED
++            target=orbit_focus(now);
++            strcpy(ui_voice_work->gemini_session.home_card,target?text(target,"key"):"");
++#endif
++        }else{
++            if(active&&fresh)target=orbit_task(i);
++            const char *id=text(target,i?"taskId":"id");
++            if(strlen(id)!=36||(i&&!cJSON_IsObject(item(shown,"claudeTasks"))))target=NULL;
++            strcpy(ui_voice_work->orbit.ids[i],target?id:"");
++        }
++        const char *title=gemini_review_str(target,"title");
++        if(title&&*title&&(i!=2||gemini_review_text_valid(title,GEMINI_REVIEW_TITLE-1,false)))
++            ui_text(task_meta[row],title);
++        tint(task_meta[row],target?BLUE:waiting[i]?AMBER:MUTED);
+     }
+ }
+diff --git a/tests/ui-preview/gemini_reviewed_ui_test.h b/tests/ui-preview/gemini_reviewed_ui_test.h
+index 7bc40855..5c7f56ba 100644
+--- a/tests/ui-preview/gemini_reviewed_ui_test.h
++++ b/tests/ui-preview/gemini_reviewed_ui_test.h
+@@ -805,7 +805,7 @@ static void review_wait_selection(unsigned row) {
+ static void review_same_coords(lv_obj_t *a,lv_obj_t *b) {
+     lv_area_t x,y;lv_obj_get_coords(a,&x);lv_obj_get_coords(b,&y);assert(!memcmp(&x,&y,sizeof(x)));
+ }
+-static cJSON *review_click_focus(const char *mode,const char *title){
++static cJSON *review_click_focus(lv_indev_t *touch,const char *mode,const char *title){
+     cJSON_DeleteItemFromObject(shown,"geminiCatalogRevision");
+     cJSON_AddNumberToObject(shown,"geminiCatalogRevision",1);
+     cJSON_DeleteItemFromObject(shown,"gemini");
+@@ -823,7 +823,7 @@ static cJSON *review_click_focus(const char *mode,const char *title){
+         assert(task_overview&&!lv_obj_is_visible(home_task_action)&&!lv_obj_is_visible(home_task_title));
+         assert(!strcmp(lv_label_get_text(task_rows[0]),"Gemini"));
+         assert(!strcmp(lv_label_get_text(task_states[0]),review_en?"Running":"运行中"));
+-        assert(!strcmp(lv_label_get_text(task_meta[0]),review_en?"1 task":"1 个任务"));
++        assert(!strncmp(lv_label_get_text(task_meta[0]),title,6));
+         review_capture("focus-overview");
+         lv_obj_send_event(task_toggle,LV_EVENT_CLICKED,NULL);
+         assert(!task_overview&&home_gemini&&!strcmp(lv_label_get_text(home_task_title),title));
+@@ -839,7 +839,51 @@ static cJSON *review_click_focus(const char *mode,const char *title){
+     render_home_task();
+     if(!strcmp(mode,"unknown")||!strcmp(mode,"untitled"))assert(strcmp(lv_label_get_text(home_task_title),title));
+     if(!strcmp(mode,"deferred"))cJSON_ReplaceItemInObject(focus,"key",cJSON_CreateString(REVIEW_ID_A));
+-    lv_obj_send_event(home_task_action,LV_EVENT_CLICKED,NULL);
++    if(!strncmp(mode,"parallel",8)||!strcmp(mode,"renew")){
++        cJSON_ReplaceItemInObject(item(shown,"codex"),"state",cJSON_CreateString("working"));
++        cJSON *task=cJSON_GetArrayItem(item(item(shown,"codexTasks"),"tasks"),0);
++        cJSON_AddStringToObject(task,"state","working");
++        render_home_task();assert(home_gemini);
++        for(int n=0;n<5;n++){
++            review_age(1000);
++            if(gemini_view.pending==GEMINI_READ_LEASE)review_lease(4);
++        }
++        render_home_task();
++        assert(!home_gemini&&!strcmp(lv_label_get_text(home_task_title),"Codex fixture"));
++        review_capture("parallel-codex");
++        for(int n=0;n<5;n++){
++            review_age(1000);
++            if(gemini_view.pending==GEMINI_READ_LEASE)review_lease(4);
++        }
++        render_home_task();
++        assert(home_gemini&&!strcmp(lv_label_get_text(home_task_title),title));
++        review_capture("parallel-gemini");
++        if(!strcmp(mode,"parallel-claude")||!strcmp(mode,"parallel-codex")){
++            cJSON_ReplaceItemInObject(item(shown,"claude"),"state",cJSON_CreateString("working"));
++            cJSON *claude=cJSON_GetArrayItem(item(item(shown,"claudeTasks"),"tasks"),0);
++            cJSON_AddStringToObject(claude,"state","working");
++            cJSON *session=cJSON_AddObjectToObject(shown,"claudeSession");
++            cJSON_AddStringToObject(session,"title","Claude fixture");
++            cJSON_AddStringToObject(session,"taskId",text(claude,"id"));
++            review_age(5000);render_home_task();
++            assert(!home_gemini&&!strcmp(lv_label_get_text(home_task_title),"Claude fixture"));
++            google_overview_click(touch,task_toggle);review_capture("parallel-three");
++            bool second=!strcmp(mode,"parallel-claude");
++            assert(!strcmp(lv_label_get_text(task_meta[1]),"Claude fixture"));
++            google_overview_click(touch,ui_voice_work->orbit.hit[second]);
++            assert(current_page==8&&workspace_client==second&&!strcmp(codex_selected,text(second?claude:task,"id")));
++            puts("PARALLEL_ROW_OK");return NULL;
++        }
++        if(!strcmp(mode,"parallel-home"))google_overview_click(touch,home_task_action);
++        else{
++            google_overview_click(touch,task_toggle);
++            assert(task_overview&&ui_voice_work->orbit.rows[1]==2);
++            assert(!strcmp(lv_label_get_text(task_meta[0]),"Codex fixture"));
++            assert(!strncmp(lv_label_get_text(task_meta[1]),title,6));
++            review_capture("parallel-overview");
++            google_overview_click(touch,ui_voice_work->orbit.hit[1]);
++        }
++    }else lv_obj_send_event(home_task_action,LV_EVENT_CLICKED,NULL);
+     assert(current_page==8&&gemini_view.active&&!gemini_view.chosen);
+     return focus;
+ }
+@@ -1159,8 +1203,9 @@ static void gemini_reviewed_ui_probe(void) {
+     const char *focus_title=review_en?"Checking clock labels and display settings across multiple devices":"检查不同设备的时钟标签和显示设置";
+     cJSON *focus=NULL;
+     unsigned initial_requests=preview_gemini_review_auth_requests;
+-    if(mode&&(!strcmp(mode,"cold")||!strcmp(mode,"interrupted")))focus=review_click_focus(mode,focus_title);
++    if(mode&&(!strcmp(mode,"cold")||!strcmp(mode,"interrupted")||!strncmp(mode,"parallel",8)))focus=review_click_focus(touch,mode,focus_title);
+     else google_overview_click(touch,gemini_view.tab);
++    if(mode&&(!strcmp(mode,"parallel-claude")||!strcmp(mode,"parallel-codex"))){assert(preview_submit_count==writes);return;}
+     assert(gemini_view.active&&gemini_view.open_until&&!gemini_view.pending);
+     review_age(200);
+     assert(preview_gemini_review_auth_requests==initial_requests);
+@@ -1225,18 +1270,18 @@ static void gemini_reviewed_ui_probe(void) {
+     if(mode){
+         if(!focus){
+             gemini_view.directory_revision=1;
+-            focus=review_click_focus(mode,focus_title);
++            focus=review_click_focus(touch,mode,focus_title);
+         }
+         assert(!gemini_view.chosen&&!gemini_view.browsing);
+         if(!strcmp(mode,"switch"))cJSON_ReplaceItemInObject(focus,"key",cJSON_CreateString(REVIEW_ID_A));
+         if(!strcmp(mode,"idle"))cJSON_ReplaceItemInObject(item(shown,"gemini"),"state",cJSON_CreateString("idle"));
+-        if(!strcmp(mode,"host"))++preview_computer_host_epoch;
++        if(!strcmp(mode,"host")||!strcmp(mode,"parallel-host"))++preview_computer_host_epoch;
+         if(!strcmp(mode,"offline"))last_link=LINK_NONE;
+         if(!strcmp(mode,"timeout"))review_age(12001);
+         review_age(0);
+         if(!gemini_view.home_key[0]){
+             assert(!strcmp(mode,"unknown")||!strcmp(mode,"deferred")||!strcmp(mode,"switch")||!strcmp(mode,"idle")||
+-                   !strcmp(mode,"offline")||!strcmp(mode,"host")||!strcmp(mode,"timeout"));
++                   !strcmp(mode,"offline")||!strcmp(mode,"host")||!strcmp(mode,"parallel-host")||!strcmp(mode,"timeout"));
+             cJSON_AddStringToObject(focus,"grant","aaaaaaaaaaaaaaaa");
+             cJSON_AddNumberToObject(focus,"row",9);review_age(0);
+             assert(!gemini_view.chosen&&!gemini_view.browsing&&preview_submit_count==writes);
