@@ -30,6 +30,33 @@ final class MacTab5Tests: XCTestCase {
         let service = MacTab5Service(port: 8765, host: { "192.168.1.20" }, computer: computer, load: { pair }, save: { _ in })
         service.publish(snapshot()); service.usbState("fixture", confirmed: true); return service
     }
+    func testBLEStandbyNeedsMatchingPeerAndLiveUSBOwnership() throws {
+        let bridge = service()
+        defer { bridge.stop() }
+        func standby() throws -> Bool {
+            let root = try MacTab5Protocol.object(bridge.frame())
+            let data = try XCTUnwrap(root["data"] as? [String: Any])
+            return (data["connectionHealth"] as? [String: Any])?["bleStandby"] as? Bool == true
+        }
+        let pair = try XCTUnwrap(bridge.currentPairing)
+        bridge.observeUSBInfo(["deviceId":device,"active":"USB"])
+        bridge.bleState("authenticated")
+        XCTAssertFalse(try standby())
+        bridge.bleState("standby", standbyFor: MacTab5Pairing(deviceId:"ffffffffffff", usbPath:pair.usbPath, key:key, confirmed:true))
+        XCTAssertFalse(try standby())
+        bridge.bleState("standby", standbyFor:pair)
+        XCTAssertTrue(try standby())
+        XCTAssertNil(bridge.bootTransport)
+        bridge.observeUSBInfo(["deviceId":device,"active":"Wi-Fi"])
+        XCTAssertFalse(try standby())
+        bridge.usbState("lost")
+        bridge.usbState("restored",confirmed:true)
+        bridge.observeUSBInfo(["deviceId":device,"active":"USB"])
+        XCTAssertFalse(try standby())
+        bridge.bleState("standby", standbyFor:pair)
+        bridge.bleState("disconnected")
+        XCTAssertFalse(try standby())
+    }
     func testHostInputTimestampAdvancesOnlyForNewInput() throws {
         let pair = MacTab5Pairing(deviceId: device, usbPath: "/dev/cu.fixture", key: key, confirmed: true)
         var input: (uptime: TimeInterval, idle: TimeInterval) = (100, 60)

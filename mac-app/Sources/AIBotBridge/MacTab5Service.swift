@@ -192,6 +192,7 @@ final class MacTab5Service {
         wifiLock.lock(); defer { wifiLock.unlock() }; return wifiSeen
     }
     private var lastBLE: TimeInterval = -.infinity
+    private var bleStandbyAt: TimeInterval = -.infinity
     private var bleNote = "尚未启用"
     private var firmware: String?
     // Keep the diagnostic cache, but compare only a fresh confirmed report.
@@ -1111,8 +1112,11 @@ final class MacTab5Service {
         if ready { requestWiFiPublication() }
     }
     func setDiscoveryState(_ note: String) { lock.lock(); discoveryNote = note; lock.unlock() }
-    func bleState(_ note: String, confirmed: Bool = false) {
-        lock.lock(); bleNote = note; lastBLE = confirmed ? ProcessInfo.processInfo.systemUptime : -.infinity; if !confirmed { bleUpdateReport = nil; observeGeminiLinkLocked("BLE", confirmed:false) }; lock.unlock()
+    func bleState(_ note: String, confirmed: Bool = false, standbyFor peer: MacTab5Pairing? = nil) {
+        lock.lock()
+        // An authenticated peripheral is not an acknowledgement of BLE data.
+        bleStandbyAt = !confirmed && peer != nil && peer == pairing ? ProcessInfo.processInfo.systemUptime : -.infinity
+        bleNote = note; lastBLE = confirmed ? ProcessInfo.processInfo.systemUptime : -.infinity; if !confirmed { bleUpdateReport = nil; observeGeminiLinkLocked("BLE", confirmed:false) }; lock.unlock()
         if !confirmed { unlock.cancel(transport:"BLE") }
     }
     func observeBLEInfo(_ root: [String: Any], nonce: String, statusConfirmed: Bool = false) {
@@ -1200,7 +1204,7 @@ final class MacTab5Service {
         }
         usbNote = note
         lastUSB = confirmed ? ProcessInfo.processInfo.systemUptime : -.infinity
-        if !confirmed { observeGeminiLinkLocked("USB", confirmed:false); recordUSBChat(false); usbReportedActive = nil; usbUpdateReport = nil }
+        if !confirmed { bleStandbyAt = -.infinity; observeGeminiLinkLocked("USB", confirmed:false); recordUSBChat(false); usbReportedActive = nil; usbUpdateReport = nil }
         if confirmed { usbAuthenticationRejected = false }
         lock.unlock()
         if !confirmed { unlock.cancel(transport:"USB") }
@@ -1241,7 +1245,7 @@ final class MacTab5Service {
         }
         let record = MacTab5Pairing(deviceId: device, usbPath: path, key: key, confirmed: false)
         try record.validate(); antigravityStatus.revoke(); reviewedAntigravity.revokeAll(); try savePairing(record)
-        pairing = record; lastUSB = -.infinity; usbUpdateReport = nil; bleUpdateReport = nil; resetWiFiLocked()
+        pairing = record; bleStandbyAt = -.infinity; lastUSB = -.infinity; usbUpdateReport = nil; bleUpdateReport = nil; resetWiFiLocked()
         return record
     }
     func confirmPairing(_ record: MacTab5Pairing) throws {
@@ -1336,6 +1340,11 @@ final class MacTab5Service {
         let offer = firmwareControl.projection(frameEpochMilliseconds:Int64(snapshot.capturedAt.timeIntervalSince1970*1000))
         additions["ota"] = offer.offer.map { $0 as Any } ?? NSNull()
         var health = offer.health
+        let uptime = ProcessInfo.processInfo.systemUptime
+        if !wifi && !usbAuthenticationRejected && (0..<6).contains(uptime - bleStandbyAt) &&
+            MacTab5USBDisplayOwnership.owns(now: uptime, acknowledgedAt: lastUSB, active: usbReportedActive) {
+            health["bleStandby"] = true
+        }
         health["otaReceiptPreserveDraft"] = 1
         health["hostBindingVersion"] = 1; health["hostId"] = MacTab5HostBinding.id(pair)
         health["hostName"] = MacTab5HostBinding.name(ProcessInfo.processInfo.hostName)

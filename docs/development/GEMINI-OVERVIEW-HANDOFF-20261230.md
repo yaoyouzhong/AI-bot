@@ -53,3 +53,9 @@ dotnet run --project windows-app\AIBotBridge\AIBotBridge.csproj -- --self-test-a
 ## 接收端结果
 
 待 Windows 原执行端与获准的设备验收端回填。
+
+## 蓝牙待命标记
+
+待验收：Windows｜USB 主用时的蓝牙待命图标
+
+Windows 已有 Tab5BleClient.ReportStandby 和 Tab5Service 对应处理。Mac 补齐现有 bleStandby，须为同一已认证设备，连接确认在 6 秒内、USB 主用且确认有效。USB 主用下应为浅蓝待命，BLE 有新鲜数据时绿色，连接等待数据时黄色，断开灰色。断开、换机、USB 确认失效不得沿用标记。待命不延长 BLE 数据有效期或授权。Wi-Fi 单独验证。
