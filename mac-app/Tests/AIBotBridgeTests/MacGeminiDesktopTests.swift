@@ -422,7 +422,8 @@ final class MacGeminiDesktopTests: XCTestCase {
     func testTargetedGeminiPollWhileGeneralScanIsBlocked() throws {
         let f = try fixture(), a = try f.add(), b = try f.add(rank: 5)
         try f.sql("UPDATE conversation_summaries SET not_fully_idle=1 WHERE conversation_id='\(a)'")
-        let activity = MacGeminiActivity(desktop: f.desktop, started: Date().addingTimeInterval(-2), appRunning: { true })
+        // Both fixture histories predate the sampler. Only A has a busy marker.
+        let activity = MacGeminiActivity(desktop: f.desktop, appRunning: { true })
         let finished = expectation(description: "completion published")
         let general = DispatchSemaphore(value: 0), blocked = DispatchSemaphore(value: 0)
         defer { general.signal() }
