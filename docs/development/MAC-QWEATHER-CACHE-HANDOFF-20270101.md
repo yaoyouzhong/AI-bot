@@ -1,6 +1,6 @@
 # macOS 和风天气请求复用与本机用量
 
-本地开发基于 GitHub main `0e742dc0217f5a376ee0b2c4eb2fcfcd9cc218b8`。分支 `codex/mac-qweather-cache-1230`，用 `git log -1 --format='%H %T' -- mac-app/Sources/AIBotBridge/MacQWeatherCache.swift` 核对实现提交和树。本轮只做 Mac 代码与测试。Windows 已单独并行，未推送，未指定发布版本。无界面、设备协议或固件变更。
+本地开发基于 GitHub main `0e742dc0217f5a376ee0b2c4eb2fcfcd9cc218b8`。分支 `codex/mac-qweather-cache-1230`，用 `git log -1 --format='%H %T' -- mac-app/Sources/AIBotBridge/MacQWeatherCache.swift` 核对实现提交和树。本轮只改 Mac 桥接，已授权本地测试版覆盖安装。Windows 已单独并行，未推送，未指定发布版本。无界面、设备协议或固件变更。
 
 ## 刷新与回退
 
@@ -23,11 +23,11 @@
 defaults read io.github.yaoyouzhong.aibot.bridge qweather_usage_v1
 ```
 
-按 Mac 本地请求批次日期、接口、原因查看最近 30 个有记录日期。接口为 `geo`、`geoAdjusted`、`current`、`daily`、`hourly`、`air`。原因包括 `startup`、`timer`、`settings`、`authorization`、`movement`、`retry`、`preview`。自动重试归入 retry。started 统计交给网络层的次数，succeeded 统计 HTTP 成功且解析通过的次数。缓存命中不计数。此表不含位置、密钥、Host、请求或响应内容。供应商计费以其控制台为准。
+按 Mac 本地请求批次日期、接口、原因查看最近 30 个有记录日期。接口为 `geo`、`geoAdjusted`、`current`、`daily`、`hourly`、`air`。原因包括 `startup`、`timer`、`settings`、`authorization`、`movement`、`retry`、`reconnect`、`preview`。自动重试归入 retry。started 统计交给网络层的次数，succeeded 统计 HTTP 成功且解析通过的次数。缓存命中不计数。此表不含位置、密钥、Host、请求或响应内容。供应商计费以其控制台为准。
 
 ## 验收与交接
 
-在 mac-app 下执行 `swift test --filter Weather`，然后执行 `swift test` 和 `swift build -c release`。新增 MacQWeatherCacheTests 经实际刷新入口使用假时钟、模拟定位和 URLProtocol。以下为稳定地点的模拟 HTTP 请求次数。
+在 mac-app 下执行 `swift test --filter Weather`，然后执行 `swift test` 和 `swift build -c release`。新增 MacQWeatherCacheTests 经实际刷新入口使用假时钟、模拟定位和 URLProtocol。以下为有在线天气需求、地点稳定时的模拟 HTTP 请求次数。
 
 | 地点来源 | 0 分钟 | 15 | 30 | 45 | 60 | 24 小时 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -37,8 +37,17 @@ defaults read io.github.yaoyouzhong.aibot.bridge qweather_usage_v1
 
 全天从冷启计至第 24 小时之前，共 96 轮实况，逐日、逐小时和空气各 24 次。无失败、移动、手动预览，不计系统定位调用。首行另测每分钟强刷，第 5 分钟重建服务与存储对象。独立覆盖并发、漂移、换地点、同名不同坐标、切换配置及迟到响应、预览、限流、无效数据、气压趋势、跨日和计数保留。检查模拟 Geo 独有地名、ID、坐标及舍入值未进入序列化天气缓存、快照、诊断、计数和气压标识。断网用模拟 Geo 503 验证，重启用同一隔离偏好域重建服务验证。
 
-Mac 原生结果（arm64，Swift 6.4.4）为天气专项 39 项全通过，全量 946 项中 938 项通过、8 项跳过、0 失败。跳过项均不涉及天气。Release 编译通过。
+前一候选 1d7d783d 的 Mac 原生结果（arm64，Swift 6.4.4）为天气专项 39 项全通过，全量 946 项中 938 项通过、8 项跳过、0 失败。跳过项均不涉及天气。Release 编译通过。
 
 待验收：Windows｜沿用并行事项回填同场景请求数、失败恢复与本机用量入口。此文不触发重复派单。
 
-待验收：macOS｜后续获准后核对真实定位、和风服务与账单、应用进程重启、设备天气显示。此次未使用真实密钥、定位或天气服务，未替换日用应用。
+## 仅在需要天气的屏幕在线时自动查询
+
+从本地已装 `1d7d783d38c08b94fbc9f2c606cca7b1933974ad` 继续，保留 0.6.59 和历史额度修正。沿用每 5 秒一次的刷新入口。只有同一台设备同时启用、勾选天气且有新鲜通信证据时才自动取数。任一台满足即可。不会为了获取天气中断设备心跳，也不要求设备先有天气。
+
+- TAB5 要求配对已确认、登记身份相符，并有 8 秒内的 USB 状态回执、认证 Wi-Fi 状态响应或 BLE 状态确认。仅发现设备、蓝牙待机、主机认证被拒的 USB 均不算。
+- ESP8266 遵守连接模式。USB 使用通过版本、类型和设备校验的 pong，按现有 5 或 30 秒探测间隔另留 8 秒，断开即清除。Wi-Fi 只接受 8 秒内通过 token 验证的非回环 GET /status。旧协议允许缺省设备 ID 或版本。没有 ID 的旧屏只能按现有单小屏登记和有效通信识别，不能替代已绑定硬件 ID 的屏。
+- 全部失去需求时取消自动任务，不触发系统定位、反查、和风或 Open-Meteo 网络补读。重新具备需求时按时效补缺，失败退避继续生效。和风重连请求记为 reconnect，已有失败项的重试仍记 retry。用户主动测试天气不受此限制，不刷新自动任务缓存。
+- `swift test --filter Weather` 共 47 项通过。模拟覆盖无设备、仅登记、关天气、其他屏在线、双屏、多链路、身份冲突、无效和过期回执、重连补取、退避、未完成定位迟到和离线手动测试。测试使用隔离配置、合成协议、假时钟与模拟网络。
+
+待验收：macOS｜安装后分别记录进程和文件身份、签名、配置与图库保留、自然请求计数。连接与显示需真实设备确认，模拟结果不作真机回执。

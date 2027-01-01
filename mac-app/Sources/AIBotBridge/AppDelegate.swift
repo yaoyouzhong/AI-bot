@@ -47,7 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
     private var preparingPermissions = true
     private let dataStore = MacDataStore(quotaHistory: MacQuotaHistory(), habits: MacQuotaHabits.live())
-    private lazy var dataService = MacDataService(store: dataStore, demanded: { MacDeviceRegistry.shared.demanded($0) })
+    private lazy var dataService = MacDataService(store: dataStore, demanded: { [weak tab5, weak serial, weak server] source in
+        let registry = MacDeviceRegistry.shared
+        guard source == "weather" else { return registry.demanded(source) }
+        return registry.weatherDemanded(tab5: { tab5?.weatherOnline($0) == true },
+                                       usb: { serial?.weatherOnline($0) == true },
+                                       wifi: { server?.weatherOnline($0) == true })
+    })
     private lazy var quotaService = MacQuotaService(store:dataStore,collection:devices.quotaCollection)
     private lazy var domesticQuotaService = MacDomesticQuotaService(store:dataStore,collection:devices.quotaCollection)
     private var domesticQuotaWindow: MacDomesticQuotaWindow?

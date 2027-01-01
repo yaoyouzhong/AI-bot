@@ -5,7 +5,7 @@ import Foundation
 // including retry deadlines. A preview works on its own unsaved copy.
 struct MacQWeatherCache: Codable {
     typealias Forecast = MacWeatherForecast
-    enum Reason: String { case startup, timer, settings, authorization, movement, retry, preview }
+    enum Reason: String { case startup, timer, reconnect, settings, authorization, movement, retry, preview }
     enum Endpoint: String { case geo, geoAdjusted, current, hourly, daily, air }
 
     struct Backoff: Codable {

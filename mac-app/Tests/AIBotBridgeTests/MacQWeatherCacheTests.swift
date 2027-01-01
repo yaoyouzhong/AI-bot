@@ -32,6 +32,11 @@ final class MacQWeatherCacheTests: XCTestCase {
     private var regions = [String]()
     private var geoQueries = [String]()
     private var paths = [String]()
+    private var online: () -> Bool = { true }
+    private var locationCalls = 0
+    private var nameCalls = 0
+    private var waitForFix: (() async -> Void)?
+    private var afterFix: (() -> Void)?
     private var locationUnavailable = false
     private var days = 3
     private var lag = 0.0
@@ -60,14 +65,23 @@ final class MacQWeatherCacheTests: XCTestCase {
         store = MacDataStore(defaults: defaults)
         service = MacDataService(store: store, qweather: MacQWeatherService(session: URLSession(configuration: config)),
             clock: { [unowned self] in self.now }, locate: { [unowned self] _ in
+                self.locationCalls += 1
+                await self.waitForFix?()
+                self.afterFix?()
                 if self.locationUnavailable { throw URLError(.notConnectedToInternet) }
                 return self.point
             },
-            systemPlace: { [unowned self] _, _, _ in self.system },
-            credential: { _ in "synthetic-weather-key" }, demanded: { $0 == "weather" })
+            systemPlace: { [unowned self] _, _, _ in self.nameCalls += 1; return self.system },
+            credential: { _ in "synthetic-weather-key" }, weatherSession: URLSession(configuration: config),
+            demanded: { [unowned self] in $0 == "weather" && self.online() })
     }
 
     private func respond(_ request: URLRequest) -> (Int, [String: Any]) {
+        if request.url?.host?.hasSuffix("open-meteo.com") == true {
+            calls.append(request.url!.path)
+            return (200, ["current": ["temperature_2m": 20, "relative_humidity_2m": 50, "weather_code": 1],
+                          "daily": ["temperature_2m_max": [23], "temperature_2m_min": [15]]])
+        }
         let path = request.url!.pathComponents
         let endpoint = path[1] == "geo" ? "geo" : path[1] == "airquality" ? "air" : path[3]
         calls.append(endpoint)
@@ -382,5 +396,167 @@ final class MacQWeatherCacheTests: XCTestCase {
             for item in ["daily", "hourly", "air"] { XCTAssertEqual(calls.filter { $0 == item }.count, 24) }
             try checkPersistence()
         }
+    }
+
+    func testOnlineDemandPerScreenAndReconnectTTL() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let registry = MacDeviceRegistry(directory: directory, defaults: defaults)
+        var tab = false, usb = false, wifi = false
+        online = { registry.weatherDemanded(tab5: { _ in tab }, usb: { _ in usb }, wifi: { _ in wifi }) }
+        await service.refreshDue(force: true, weatherReason: .startup)
+        try registry.add("tab5")
+        try registry.add("esp8266")
+        await advance(90)
+        var esp = try XCTUnwrap(registry.device("esp8266"))
+        esp.sources.removeAll { $0 == "weather" }
+        try registry.update(esp)
+        usb = true
+        await service.weatherAuthorizationGranted()
+        await service.refreshDue(force: true, weatherReason: .settings)
+        XCTAssertEqual(locationCalls, 0)
+        XCTAssertEqual(nameCalls, 0)
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertTrue(registry.demanded("stocks"))
+        XCTAssertTrue(usage.isEmpty)
+        esp.sources.append("weather")
+        esp.enabled = false
+        try registry.update(esp)
+        await advance(1)
+        XCTAssertEqual(locationCalls, 0)
+        esp.enabled = true
+        esp.connection = "wifi"
+        try registry.update(esp)
+        await advance(1)
+        XCTAssertEqual(locationCalls, 0)
+        wifi = true
+        await advance(0)
+        XCTAssertEqual(calls.count, 4)
+        XCTAssertEqual(usage.values.first?["current"]?["reconnect"]?["started"], 1)
+        tab = true
+        esp.connection = "auto"
+        try registry.update(esp)
+        await advance(1)
+        usb = false
+        await advance(1)
+        wifi = false
+        await advance(1)
+        tab = false
+        await advance(1)
+        usb = true
+        await advance(1)
+        XCTAssertEqual(calls.count, 4)
+        usb = false
+        await advance(0)
+        let fixes = locationCalls
+        await advance(10)
+        XCTAssertEqual(locationCalls, fixes)
+        tab = true
+        await advance(0)
+        XCTAssertEqual(calls.count, 5)
+        XCTAssertEqual(calls.last, "current")
+        tab = false
+        await advance(0)
+        await advance(60)
+        XCTAssertEqual(calls.count, 5)
+        usb = true; wifi = true; tab = true
+        await advance(0)
+        XCTAssertEqual(calls.count, 9)
+    }
+
+    func testOfflinePreviewAndRetryOnlyWhenDue() async throws {
+        var connected = false
+        online = { connected }
+        await advance(0)
+        _ = try await service.previewWeather(prefs, draftKey: "synthetic-preview")
+        XCTAssertEqual(calls.count, 4)
+        XCTAssertNil(weather)
+        XCTAssertNil(defaults.data(forKey: MacQWeatherCache.storageKey))
+        connected = true
+        errors["air"] = 503
+        await advance(0)
+        XCTAssertEqual(calls.count, 8)
+        connected = false
+        await advance(0)
+        connected = true
+        await advance(0)
+        XCTAssertEqual(calls.count, 8)
+        connected = false
+        await advance(2)
+        XCTAssertEqual(calls.count, 8)
+        errors = [:]; connected = true
+        await advance(0)
+        XCTAssertEqual(calls.count, 9)
+        XCTAssertEqual(calls.last, "air")
+        XCTAssertEqual(usage.values.first?["air"]?["retry"]?["succeeded"], 1)
+    }
+
+    func testDisconnectAfterFixStopsLookupAndReconnectIsImmediate() async {
+        var connected = true
+        online = { connected }
+        afterFix = { connected = false }
+        await advance(0)
+        XCTAssertEqual(locationCalls, 1)
+        XCTAssertEqual(nameCalls, 0)
+        XCTAssertTrue(calls.isEmpty)
+        afterFix = nil
+        connected = true
+        await advance(0)
+        XCTAssertEqual(calls.count, 4)
+    }
+
+    func testReconnectDoesNotWaitForCancelledLocationOrUseLateFix() async {
+        var connected = true
+        online = { connected }
+        let started = expectation(description: "first automatic location pending")
+        var release: CheckedContinuation<Void, Never>?
+        waitForFix = {
+            await withCheckedContinuation { continuation in
+                release = continuation
+                started.fulfill()
+            }
+        }
+        let old = Task { await service.refreshDue() }
+        await fulfillment(of: [started], timeout: 3)
+        waitForFix = nil
+        connected = false
+        await service.refreshDue()
+        connected = true
+        let finished = expectation(description: "fresh request while previous fix blocked")
+        let current = Task { await service.refreshDue(); finished.fulfill() }
+        await fulfillment(of: [finished], timeout: 3)
+        release?.resume()
+        await old.value
+        await current.value
+        XCTAssertEqual(calls.count, 4)
+        XCTAssertEqual(locationCalls, 2)
+        XCTAssertEqual(nameCalls, 1)
+        XCTAssertEqual(weather?.temperature, 21)
+    }
+
+    func testOfflineOpenMeteoAndManualPreview() async throws {
+        var connected = false
+        online = { connected }
+        prefs.weatherProvider = "open-meteo"
+        prefs.save(defaults)
+        await service.refreshDue(force: true, weatherReason: .settings)
+        await service.weatherAuthorizationGranted()
+        XCTAssertEqual(locationCalls, 0)
+        prefs = MacDataPreferences(city: "Test", latitude: 20, longitude: 110, symbols: [])
+        prefs.save(defaults)
+        await advance(60)
+        XCTAssertTrue(calls.isEmpty)
+        _ = try await service.previewWeather(prefs)
+        XCTAssertEqual(calls.count, 2)
+        connected = true
+        await advance(0)
+        XCTAssertEqual(calls.count, 4)
+        connected = false
+        await advance(1)
+        connected = true
+        await advance(1)
+        XCTAssertEqual(calls.count, 4)
+        await advance(13)
+        XCTAssertEqual(calls.count, 6)
     }
 }

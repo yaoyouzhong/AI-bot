@@ -181,6 +181,7 @@ actor MacQWeatherService {
         let now: Date
         let reason: Cache.Reason
         let store: MacDataStore?
+        var allowed: () -> Bool = { true }
     }
 
     // Actor isolation serializes the two updates, even for overlapping HTTP calls.
@@ -204,6 +205,7 @@ actor MacQWeatherService {
                 count(store.weatherDefaults, day: day, endpoint: endpoint, reason: reason, field: field)
             }
         }
+        guard !Task.isCancelled, context.allowed() else { throw CancellationError() }
         record("started")
         let result = try parse(await get(url))
         record("succeeded")

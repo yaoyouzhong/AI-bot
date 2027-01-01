@@ -203,6 +203,22 @@ final class MacTab5Service {
     }
     private var usbUpdateReport: UpdateFirmwareReport?, bleUpdateReport: UpdateFirmwareReport?
     private var wifiUpdateReport: UpdateFirmwareReport? // protected by wifiLock
+    // Only completed status exchanges count. Discovery and standby are insufficient.
+    func weatherOnline(_ hardwareID: String?, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !stopped, !maintenance, deviceEnabled(), let pair = pairing, pair.confirmed,
+              hardwareID == nil || hardwareID == pair.deviceId else { return false }
+        func fresh(_ report: UpdateFirmwareReport?) -> Bool {
+            guard let report else { return false }
+            return report.pair == pair && (0..<8).contains(now - report.tick)
+        }
+        if !usbAuthenticationRejected && usbWeatherAllowed && fresh(usbUpdateReport) { return true }
+        if fresh(bleUpdateReport) && (0..<8).contains(now - lastBLE) { return true }
+        wifiLock.lock(); defer { wifiLock.unlock() }
+        return lanReady && !wifiBlocked && wifiPair == pair && fresh(wifiUpdateReport)
+    }
+    private var usbWeatherAllowed = false
+
     var updateFirmwareStatus: (online: Bool, current: String?, last: String?) {
         lock.lock(); defer { lock.unlock() }
         let now = ProcessInfo.processInfo.systemUptime
@@ -1176,6 +1192,9 @@ final class MacTab5Service {
                 MacTab5Protocol.integer(root["uiPage"]) == 8 && MacTab5Protocol.integer(root["saverActive"]) == 0 &&
                 geminiDesktop != nil && antigravityCLI != nil && benchmarkMode == 0 && antigravityRecipient(pair) != nil)
             observeGeminiLinkLocked("USB",confirmed:true)
+            // Older authenticated USB sessions may omit host-ownership fields.
+            usbWeatherAllowed = (root["usbHostAuthenticated"] == nil || root["usbHostAuthenticated"] as? Bool == true)
+                && (root["currentHostId"] == nil || root["currentHostId"] as? String == MacTab5HostBinding.id(pair))
             usbUpdateReport = .init(pair: pair, version: version, tick: ProcessInfo.processInfo.systemUptime)
             if indexScope == nil, let desktop = geminiDesktop, antigravityCLI != nil,
                usbReportedActive == "USB", !usbAuthenticationRejected {

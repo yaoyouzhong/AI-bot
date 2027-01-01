@@ -593,6 +593,8 @@ actor MacDataService {
     private var pressureHistory = MacWeatherPressureHistory()
     private var lastStockAttempt = Date.distantPast
     private var weatherTask: Task<Void, Never>?
+    private var weatherPaused = false
+    private var weatherGeneration = 0
     private var weatherScope: Data?
     private var parts: MacQWeatherCache
     private let clock: () -> Date
@@ -609,6 +611,7 @@ actor MacDataService {
              await MacWeatherLocation.shared.systemPlace(latitude: $0, longitude: $1, now: $2)
          },
          credential: @escaping (String) throws -> String = { try MacWeatherCredentialStore.shared.read(host: $0) },
+         weatherSession: URLSession? = nil,
          demanded: @escaping (String) -> Bool = { _ in true }) {
         self.clock = clock
         self.locate = locate
@@ -621,11 +624,11 @@ actor MacDataService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 8
         configuration.timeoutIntervalForResource = 12
-        session = URLSession(configuration: configuration)
+        session = weatherSession ?? URLSession(configuration: configuration)
     }
 
     func refreshDue(force: Bool = false, weatherReason: MacQWeatherCache.Reason = .timer) async {
-        if demanded("weather") { await refreshWeather(force: force, reason: weatherReason) }
+        await refreshWeather(force: force, reason: weatherReason)
         let now = Date()
         if demanded("stocks") && (force || now.timeIntervalSince(lastStockAttempt) >= 5) {
             lastStockAttempt = now
@@ -634,7 +637,7 @@ actor MacDataService {
     }
 
     func weatherAuthorizationGranted() async {
-        guard demanded("weather"), MacDataPreferences.load(store.weatherDefaults).automaticLocation else { return }
+        guard MacDataPreferences.load(store.weatherDefaults).automaticLocation else { return }
         await refreshWeather(force: true, reason: .authorization)
     }
 
@@ -644,17 +647,30 @@ actor MacDataService {
     }
 
     private func refreshWeather(force: Bool, reason: MacQWeatherCache.Reason) async {
+        guard demanded("weather") else {
+            weatherPaused = true
+            weatherTask?.cancel()
+            weatherTask = nil
+            return
+        }
         if let running = weatherTask { await running.value; return }
+        let resumed = weatherPaused
+        weatherPaused = false
+        if resumed { lastWeatherAttempt = -.infinity }
+        weatherGeneration &+= 1
+        let generation = weatherGeneration
         let task = Task {
-            var trigger = reason
-            repeat {
+            defer { if generation == weatherGeneration { weatherTask = nil } }
+            var trigger: MacQWeatherCache.Reason = resumed ? .reconnect : reason
+            while !Task.isCancelled && demanded("weather") {
                 let p = MacDataPreferences.load(store.weatherDefaults)
                 let identity = scope(p)
                 await refresh(p, scope: identity, force: force, reason: trigger)
-                if identity == scope(MacDataPreferences.load(store.weatherDefaults)) { break }
+                guard !Task.isCancelled else { return }
+                if !demanded("weather") { weatherPaused = true; return }
+                if identity == scope(MacDataPreferences.load(store.weatherDefaults)) { return }
                 trigger = .settings
-            } while demanded("weather")
-            weatherTask = nil
+            }
         }
         weatherTask = task
         await task.value
@@ -679,7 +695,9 @@ actor MacDataService {
         lastWeatherAttempt = tick
         wasQWeather = q
         weatherScope = identity
-        func stillCurrent() -> Bool { identity == scope(MacDataPreferences.load(store.weatherDefaults)) }
+        func stillCurrent() -> Bool {
+            !Task.isCancelled && demanded("weather") && identity == scope(MacDataPreferences.load(store.weatherDefaults))
+        }
         do {
             let point = preferences.automaticLocation ? try await locate(false) : nil
             guard stillCurrent() else { return }
@@ -695,7 +713,8 @@ actor MacDataService {
                 }
                 let context = MacQWeatherService.Context(host: preferences.qweatherHost,
                     key: try credential(preferences.qweatherHost), now: now,
-                    reason: moved && !changed ? .movement : reason, store: store)
+                    reason: moved && !changed ? .movement : reason, store: store,
+                    allowed: { [demanded] in demanded("weather") })
                 let place = await displayPlace(preferences, stable, now)
                 guard stillCurrent() else { return }
                 let next = try await qweather.collect(parts, settings: preferences, point: stable,
@@ -705,9 +724,9 @@ actor MacDataService {
                 parts.save(store.weatherDefaults)
                 value = try parts.snapshot(now: now, label: place.name)
             } else {
-                guard weatherSchedule.shouldFetch(query, now: tick, force: force || changed) else { return }
+                guard weatherSchedule.shouldFetch(query, now: tick, force: changed) else { return }
                 store.weatherDiagnostic("天气：正在查询…")
-                value = try await fetchMeteo(preferences, point: point)
+                value = try await fetchMeteo(preferences, point: point, automatic: true)
                 guard stillCurrent() else { return }
                 weatherSchedule.succeeded(query, now: tick)
             }
@@ -749,7 +768,11 @@ actor MacDataService {
         return .init(name: preferences.city.isEmpty ? "当前位置" : preferences.city)
     }
 
-    private func fetchMeteo(_ preferences: MacDataPreferences, point: (Double, Double)?) async throws -> WeatherSnapshot {
+    private func fetchMeteo(_ preferences: MacDataPreferences, point: (Double, Double)?, automatic: Bool = false) async throws -> WeatherSnapshot {
+        func checkDemand() throws {
+            if automatic && (Task.isCancelled || !demanded("weather")) { throw CancellationError() }
+        }
+        try checkDemand()
         let location: (latitude: Double, longitude: Double, label: String)
         if let (latitude, longitude) = point {
             location = (latitude, longitude, await MacWeatherLocation.shared.placeName(latitude: latitude, longitude: longitude))
@@ -762,10 +785,12 @@ actor MacDataService {
                                 location.latitude, location.longitude)
         let forecast = URL(string: "https://api.open-meteo.com/v1/forecast?\(coordinate)&current=temperature_2m,relative_humidity_2m,weather_code,pressure_msl&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,daylight_duration&forecast_days=7&timezone=auto")!
         let air = URL(string: "https://air-quality-api.open-meteo.com/v1/air-quality?\(coordinate)&current=us_aqi,pm2_5,us_aqi_pm2_5")!
+        try checkDemand()
         let (forecastData, forecastResponse) = try await session.data(from: forecast)
         guard (forecastResponse as? HTTPURLResponse)?.statusCode == 200 else {
             throw DataError.invalidResponse
         }
+        try checkDemand()
         var airData: Data?
         if let (data, response) = try? await session.data(from: air),
            (response as? HTTPURLResponse)?.statusCode == 200 {
