@@ -41,18 +41,15 @@ final class MacWeatherLocationTests: XCTestCase {
         XCTAssertEqual(air.url?.path, "/airquality/v1/current/39.91/116.40")
     }
 
-    func testQWeatherAutomaticLabelKeepsCityAndDistrictWithoutRenamingManualResult() throws {
-        func city(_ name: String, parent: String) throws -> MacQWeatherService.City {
-            let row = ["name": name, "adm2": parent, "id": "fixture-id", "lat": "31.0", "lon": "120.0",
-                       "country": "中国", "adm1": "示例省"]
-            return try MacQWeatherService.parseCity(JSONSerialization.data(withJSONObject: ["code":"200", "location":[row]]))
+    func testGeoWithoutRegionDoesNotGuessCoordinateSystem() throws {
+        func classify(_ row: [String: String]) throws -> Bool {
+            try MacQWeatherService.geoMainland(JSONSerialization.data(withJSONObject: ["code":"200", "location":[row]]))
         }
-        let district = try city("示例区", parent:"合成市")
-        XCTAssertEqual(district.automaticLabel, "合成市 示例区")
-        XCTAssertEqual(district.name, "示例区")
-        XCTAssertEqual(district.id, "fixture-id")
-        XCTAssertEqual(try city("合成市", parent:"合成市").automaticLabel, "合成市")
-        XCTAssertEqual(try city("示例区", parent:" ").automaticLabel, "示例区")
+        XCTAssertThrowsError(try classify(["name":"合成市", "id":"fixture-id"]))
+        XCTAssertThrowsError(try classify(["country":"中国"]))
+        XCTAssertTrue(try classify(["country":"中国", "adm1":"示例省"]))
+        XCTAssertFalse(try classify(["country":"中国", "adm1":"澳门特别行政区"]))
+        XCTAssertFalse(try classify(["country":"Japan"]))
     }
 
     func testWeatherCadenceUsesLastSuccessfulQueryAndRetriesAfterLocationRecovery() {

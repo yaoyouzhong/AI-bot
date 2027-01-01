@@ -597,6 +597,7 @@ actor MacDataService {
     private var parts: MacQWeatherCache
     private let clock: () -> Date
     private let locate: (Bool) async throws -> (Double, Double)
+    private let systemPlace: (Double, Double, Date) async -> MacWeatherLocation.SystemPlace
     private let credential: (String) throws -> String
     private let qweather: MacQWeatherService
     private let demanded: (String) -> Bool
@@ -604,10 +605,14 @@ actor MacDataService {
     init(store: MacDataStore, qweather: MacQWeatherService = MacQWeatherService(),
          clock: @escaping () -> Date = Date.init,
          locate: @escaping (Bool) async throws -> (Double, Double) = { try await MacWeatherLocation.shared.locate(prompt: $0) },
+         systemPlace: @escaping (Double, Double, Date) async -> MacWeatherLocation.SystemPlace = {
+             await MacWeatherLocation.shared.systemPlace(latitude: $0, longitude: $1, now: $2)
+         },
          credential: @escaping (String) throws -> String = { try MacWeatherCredentialStore.shared.read(host: $0) },
          demanded: @escaping (String) -> Bool = { _ in true }) {
         self.clock = clock
         self.locate = locate
+        self.systemPlace = systemPlace
         self.credential = credential
         parts = MacQWeatherCache.restore(store.weatherDefaults)
         self.store = store
@@ -691,16 +696,14 @@ actor MacDataService {
                 let context = MacQWeatherService.Context(host: preferences.qweatherHost,
                     key: try credential(preferences.qweatherHost), now: now,
                     reason: moved && !changed ? .movement : reason, store: store)
-                let (next, id) = try await qweather.collect(parts, settings: preferences, point: stable, context: context)
+                let place = await displayPlace(preferences, stable, now)
                 guard stillCurrent() else { return }
-                if parts.geo.value != nil && parts.geo.value != next.geo.value {
-                    store.clearWeather()
-                    pressureHistory = MacWeatherPressureHistory()
-                }
+                let next = try await qweather.collect(parts, settings: preferences, point: stable,
+                                                      mainland: place.mainland, context: context)
+                guard stillCurrent() else { return }
                 parts = next
                 parts.save(store.weatherDefaults)
-                value = try parts.snapshot(now: now)
-                value.pressureLocation = id
+                value = try parts.snapshot(now: now, label: place.name)
             } else {
                 guard weatherSchedule.shouldFetch(query, now: tick, force: force || changed) else { return }
                 store.weatherDiagnostic("天气：正在查询…")
@@ -708,12 +711,13 @@ actor MacDataService {
                 guard stillCurrent() else { return }
                 weatherSchedule.succeeded(query, now: tick)
             }
-            let pressureKey = value.pressureLocation.map { "\(value.source)|\(value.pressureKind ?? "")|\($0)" } ?? ""
-            if !q || parts.current.failures == 0 {
+            // Weather scope and movement already reset history. No provider coordinates in the key.
+            let pressureKey = q ? "qweather" : value.pressureLocation.map { "\(value.source)|\(value.pressureKind ?? "")|\($0)" } ?? ""
+            if !q || !parts.currentStale {
                 value.pressureChange3hHpa = pressureHistory.observe(identity: pressureKey, at: value.pressureObservedAt,
                                                                     pressure: value.pressureHpa, now: now)
             }
-            let saved = store.update(weather: value, reuseSeries: !q, currentStale: q ? parts.current.failures > 0 : nil)
+            let saved = store.update(weather: value, reuseSeries: !q, currentStale: q ? parts.currentStale : nil)
             store.weatherDiagnostic(Self.forecastNote(saved))
         } catch {
             guard stillCurrent() else { return }
@@ -733,10 +737,16 @@ actor MacDataService {
         let host = preferences.qweatherHost
         let context = MacQWeatherService.Context(host: host, key: try draftKey ?? credential(host),
                                                  now: clock(), reason: .preview, store: store)
-        let (cache, id) = try await qweather.collect(MacQWeatherCache(), settings: preferences, point: point, context: context)
-        var result = try cache.snapshot(now: context.now)
-        result.pressureLocation = id
-        return result
+        let place = await displayPlace(preferences, point, context.now)
+        let cache = try await qweather.collect(MacQWeatherCache(), settings: preferences, point: point,
+                                               mainland: place.mainland, context: context)
+        return try cache.snapshot(now: context.now, label: place.name)
+    }
+
+    private func displayPlace(_ preferences: MacDataPreferences, _ point: (Double, Double)?,
+                              _ now: Date) async -> MacWeatherLocation.SystemPlace {
+        if let point { return await systemPlace(point.0, point.1, now) }
+        return .init(name: preferences.city.isEmpty ? "当前位置" : preferences.city)
     }
 
     private func fetchMeteo(_ preferences: MacDataPreferences, point: (Double, Double)?) async throws -> WeatherSnapshot {

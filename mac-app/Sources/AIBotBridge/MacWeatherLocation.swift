@@ -10,8 +10,12 @@ final class MacWeatherLocation: NSObject, CLLocationManagerDelegate {
     private var pending: [CheckedContinuation<(Double, Double), Error>] = []
     private var canPrompt = false
     private var timeout: Task<Void, Never>?
-    private let reverseLookup: (Double, Double) async -> String?
-    private var place: (latitude: Double, longitude: Double, name: String, updatedAt: Date)?
+    struct SystemPlace {
+        var name = "当前位置"
+        var mainland: Bool?
+    }
+    private let reverseLookup: (Double, Double) async -> SystemPlace?
+    private var place: (latitude: Double, longitude: Double, value: SystemPlace?, updatedAt: Date)?
     var authorizationChanged: (() -> Void)?
     var authorizationStatus: CLAuthorizationStatus { manager.authorizationStatus }
     enum Failure: LocalizedError {
@@ -25,7 +29,9 @@ final class MacWeatherLocation: NSObject, CLLocationManagerDelegate {
         }
     }
     init(reverseLookup: ((Double, Double) async -> String?)? = nil) {
-        self.reverseLookup = reverseLookup ?? Self.reverseGeocode
+        if let reverseLookup {
+            self.reverseLookup = { lat, lon in await reverseLookup(lat, lon).map { SystemPlace(name: $0) } }
+        } else { self.reverseLookup = Self.reverseGeocode }
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -36,16 +42,21 @@ final class MacWeatherLocation: NSObject, CLLocationManagerDelegate {
         return (grid.0, grid.1, await placeName(latitude: point.0, longitude: point.1))
     }
     func placeName(latitude: Double, longitude: Double, now: Date = Date()) async -> String {
-        let sameGrid = place?.latitude == latitude && place?.longitude == longitude
-        if sameGrid, let place, (0..<21_600).contains(now.timeIntervalSince(place.updatedAt)) { return place.name }
-        if let name = await reverseLookup(latitude, longitude), !name.isEmpty {
-            place = (latitude, longitude, name, now); return name
-        }
-        // A naming failure must neither erase a known name for this grid nor
-        // label a different location with the previous city's name.
-        return sameGrid ? place?.name ?? "当前位置" : "当前位置"
+        await systemPlace(latitude: latitude, longitude: longitude, now: now).name
     }
-    private static func reverseGeocode(latitude: Double, longitude: Double) async -> String? {
+
+    // This cache only accepts Core Location results, never provider responses.
+    func systemPlace(latitude: Double, longitude: Double, now: Date) async -> SystemPlace {
+        let old = place.flatMap { $0.latitude == latitude && $0.longitude == longitude ? $0 : nil }
+        if let old, (0..<(old.value == nil ? 900.0 : 21_600.0)).contains(now.timeIntervalSince(old.updatedAt)) {
+            return old.value ?? SystemPlace()
+        }
+        let result = await reverseLookup(latitude, longitude) ?? old?.value
+        place = (latitude, longitude, result, now)
+        return result ?? SystemPlace()
+    }
+
+    private static func reverseGeocode(latitude: Double, longitude: Double) async -> SystemPlace? {
         let geocoder = CLGeocoder()
         let deadline = Task {
             do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
@@ -54,7 +65,17 @@ final class MacWeatherLocation: NSObject, CLLocationManagerDelegate {
         defer { deadline.cancel() }
         guard let mark = try? await geocoder.reverseGeocodeLocation(
             CLLocation(latitude: latitude, longitude: longitude), preferredLocale: Locale(identifier: "zh_CN")).first else { return nil }
-        return placeLabel(city: mark.locality ?? mark.subAdministrativeArea, district: mark.subLocality, region: mark.administrativeArea)
+        let name = placeLabel(city: mark.locality ?? mark.subAdministrativeArea, district: mark.subLocality,
+                              region: mark.administrativeArea)
+        return SystemPlace(name: name ?? "当前位置",
+                           mainland: mainland(iso: mark.isoCountryCode, region: mark.administrativeArea))
+    }
+
+    nonisolated static func mainland(iso: String?, region: String?) -> Bool? {
+        guard let iso, iso.count == 2 else { return nil }
+        guard iso.uppercased() == "CN" else { return false }
+        guard let region, !region.isEmpty else { return nil }
+        return MacQWeatherService.isMainland(country: "China", region: region)
     }
     nonisolated static func placeLabel(city: String?, district: String?, region: String?) -> String? {
         func clean(_ value: String?) -> String? {

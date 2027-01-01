@@ -8,18 +8,15 @@ struct MacQWeatherCache: Codable {
     enum Reason: String { case startup, timer, settings, authorization, movement, retry, preview }
     enum Endpoint: String { case geo, geoAdjusted, current, hourly, daily, air }
 
-    struct Part<T: Codable>: Codable {
-        var value: T?
-        var updated: Date?
+    struct Backoff: Codable {
         var failures = 0
         var retryAt: Date?
         var error: MacQWeatherService.Failure?
-        enum CodingKeys: CodingKey { case value, updated, failures, retryAt }
+        enum CodingKeys: CodingKey { case failures, retryAt }
 
-        func due(at now: Date, ttl: TimeInterval) -> Bool {
-            if let retryAt, (0...900).contains(retryAt.timeIntervalSince(now)), now < retryAt { return false }
-            guard let updated, value != nil else { return true }
-            return !(0..<ttl).contains(now.timeIntervalSince(updated))
+        func ready(_ now: Date) -> Bool {
+            guard let retryAt else { return true }
+            return !(0...900).contains(retryAt.timeIntervalSince(now)) || now >= retryAt
         }
 
         mutating func failed(_ failure: Error, now: Date) {
@@ -31,24 +28,31 @@ struct MacQWeatherCache: Codable {
         }
     }
 
-    // Only city-name searches need the coordinates returned by Geo on disk.
-    // Automatic fixes are reconstructed from a new location reading.
-    struct Place: Codable, Equatable {
-        let label: String
-        var adjusted = false
-        var latitude: Double?
-        var longitude: Double?
+    struct Part<T: Codable>: Codable {
+        var value: T?
+        var updated: Date?
+        var retry = Backoff()
+        var failures: Int { retry.failures }
+        var error: MacQWeatherService.Failure? { retry.error }
+
+        func due(at now: Date, ttl: TimeInterval) -> Bool {
+            guard retry.ready(now) else { return false }
+            guard let updated, value != nil else { return true }
+            return !(0..<ttl).contains(now.timeIntervalSince(updated))
+        }
     }
+
     var scope = Data()
     var anchor: Data?
-    var geo = Part<Place>()
+    var lookupRetry = Backoff()
     var current = Part<Forecast.Reading<Forecast.Current>>()
     var daily = Part<Forecast.Reading<[MacWeatherDay]>>()
     var hourly = Part<Forecast.Reading<[MacWeatherHour]>>()
     var air = Part<Forecast.Reading<Forecast.Air>>()
 
-    static let storageKey = "qweather_parts_v1"
+    static let storageKey = "qweather_parts_v2"
     static func restore(_ defaults: UserDefaults) -> Self {
+        defaults.removeObject(forKey: "qweather_parts_v1")
         guard let data = defaults.data(forKey: storageKey), data.count <= 512_000,
               let cache = try? PropertyListDecoder().decode(Self.self, from: data) else { return Self() }
         return cache
@@ -77,16 +81,18 @@ struct MacQWeatherCache: Codable {
         return (Double(lat)/1000, Double(lon)/1000)
     }
 
-    func snapshot(now: Date) throws -> WeatherSnapshot {
-        guard let place = geo.value else { throw geo.error ?? MacQWeatherService.Failure.response }
+    var currentStale: Bool { lookupRetry.failures > 0 || current.failures > 0 }
+
+    func snapshot(now: Date, label: String) throws -> WeatherSnapshot {
+        if current.value == nil, let failure = lookupRetry.error { throw failure }
         guard let observation = current.value, let updated = current.updated else {
             throw current.error ?? MacQWeatherService.Failure.response
         }
         guard let days = daily.value else { throw daily.error ?? MacQWeatherService.Failure.response }
         var result = try Forecast.snapshot(current: observation, daily: days, hourly: hourly.value,
-                                           city: place.label, now: now, updated: updated)
+                                           city: label, now: now, updated: updated)
         if let reading = air.value { Forecast.apply(reading, to: &result) }
-        result.stale = geo.failures > 0 || current.failures > 0 || (air.failures > 0 && air.value != nil)
+        result.stale = currentStale || (air.failures > 0 && air.value != nil)
         result.dailyStale = daily.failures > 0
         if result.hourly != nil { result.hourlyStale = hourly.failures > 0 }
         return result

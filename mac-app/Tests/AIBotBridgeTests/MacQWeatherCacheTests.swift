@@ -28,6 +28,10 @@ final class MacQWeatherCacheTests: XCTestCase {
     private var service: MacDataService!
     private var calls = [String]()
     private var errors = [String: Int]()
+    private var system = MacWeatherLocation.SystemPlace(name: "系统市 系统区", mainland: true)
+    private var regions = [String]()
+    private var geoQueries = [String]()
+    private var paths = [String]()
     private var locationUnavailable = false
     private var days = 3
     private var lag = 0.0
@@ -59,6 +63,7 @@ final class MacQWeatherCacheTests: XCTestCase {
                 if self.locationUnavailable { throw URLError(.notConnectedToInternet) }
                 return self.point
             },
+            systemPlace: { [unowned self] _, _, _ in self.system },
             credential: { _ in "synthetic-weather-key" }, demanded: { $0 == "weather" })
     }
 
@@ -66,14 +71,21 @@ final class MacQWeatherCacheTests: XCTestCase {
         let path = request.url!.pathComponents
         let endpoint = path[1] == "geo" ? "geo" : path[1] == "airquality" ? "air" : path[3]
         calls.append(endpoint)
+        XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+        if endpoint != "geo" { paths.append(request.url!.path) }
         if let status = errors[endpoint] { return (status, [:]) }
         let hour = MacWeatherForecast.formatter("yyyy-MM-dd'T'HH:mmXXXXX", offset: 28800)
         let date = MacWeatherForecast.formatter("yyyy-MM-dd", offset: 28800)
         func temperature(_ n: Int) -> [String: Any] { ["value": n, "unit": "°C"] }
         switch endpoint {
         case "geo":
-            return (200, ["code": "200", "location": [["lat": "30", "lon": "115", "name": "测试区",
-                                                      "adm1": "示例省", "country": "中国"]]])
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+            geoQueries.append(query.first { $0.name == "location" }!.value!)
+            let region = regions.isEmpty ? "示例省" : regions.removeFirst()
+            return (200, ["code": "200", "location": [["lat": "31.87654", "lon": "118.54321",
+                "name": "Geo独有区", "adm2": "Geo独有市", "id": "Geo-unique-317",
+                "adm1": region, "country": "中国"]]])
         case "current":
             onCurrent?()
             return (200, ["validTime": hour.string(from: now.addingTimeInterval(-lag)),
@@ -104,7 +116,7 @@ final class MacQWeatherCacheTests: XCTestCase {
         defaults.set(Dictionary(uniqueKeysWithValues: (1...30).map { (String(format: "2026-12-%02d", $0), ["geo": ["timer": ["started": 1]]]) }),
                      forKey: "qweather_usage_v1")
         await service.refreshDue(force: true, weatherReason: .startup)
-        XCTAssertEqual(calls.count, 6)
+        XCTAssertEqual(calls.count, 4)
         XCTAssertEqual(weather?.pressureHpa, 1010)
         for minute in 1...60 {
             let before = calls.count
@@ -117,8 +129,8 @@ final class MacQWeatherCacheTests: XCTestCase {
         XCTAssertEqual(usage.count, 30)
         let stats = usage.sorted { $0.key < $1.key }.last!.value
         XCTAssertEqual(stats["current"]?["timer"]?["succeeded"], 4)
-        XCTAssertEqual(stats["geoAdjusted"]?["startup"]?["started"], 1)
-        XCTAssertEqual(stats.count, 6)
+        XCTAssertNil(stats["geoAdjusted"])
+        XCTAssertEqual(stats.count, 4)
         for privateValue in ["115", "测试区", "qweatherapi", "synthetic"] {
             XCTAssertFalse(String(describing: stats).contains(privateValue))
         }
@@ -128,15 +140,16 @@ final class MacQWeatherCacheTests: XCTestCase {
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<10 { group.addTask { await self.service.refreshDue(force: true) } }
         }
-        XCTAssertEqual(calls.count, 6)
+        XCTAssertEqual(calls.count, 4)
         let cache = defaults.data(forKey: MacQWeatherCache.storageKey)
         _ = try await service.previewWeather(prefs, draftKey: "synthetic-draft")
-        XCTAssertEqual(calls.count, 12)
+        XCTAssertEqual(calls.count, 8)
         XCTAssertEqual(usage.values.first?["current"]?["preview"]?["succeeded"], 1)
         XCTAssertEqual(cache, defaults.data(forKey: MacQWeatherCache.storageKey))
     }
 
     func testMovementFailureAndConfiguration() async {
+        system = .init()
         await advance(0)
         point = (30.001, 114.999)
         restart()
@@ -159,6 +172,7 @@ final class MacQWeatherCacheTests: XCTestCase {
     }
 
     func testChangeDuringRequestDiscardsLateResult() async {
+        system = .init()
         onCurrent = {
             self.onCurrent = nil
             self.prefs.qweatherHost = "other.qweatherapi.com"
@@ -179,17 +193,17 @@ final class MacQWeatherCacheTests: XCTestCase {
         XCTAssertEqual(weather?.airQualityIndex, 42)
         restart()
         await advance(0)
-        XCTAssertEqual(calls.count, 10)
+        XCTAssertEqual(calls.count, 8)
         await advance(1)
         XCTAssertEqual(calls.last, "hourly")
         errors = [:]
         await advance(1)
-        XCTAssertEqual(calls.count, 11)
+        XCTAssertEqual(calls.count, 9)
         await advance(1)
-        XCTAssertEqual(calls.count, 12)
+        XCTAssertEqual(calls.count, 10)
         XCTAssertEqual(weather?.hourlyStale, false)
         await advance(12)
-        XCTAssertEqual(calls.count, 14)
+        XCTAssertEqual(calls.count, 12)
         XCTAssertEqual(weather?.stale, false)
         let retries = usage.values.first?["hourly"]?["retry"]
         XCTAssertEqual(retries?["started"], 2)
@@ -203,7 +217,7 @@ final class MacQWeatherCacheTests: XCTestCase {
         XCTAssertEqual(weather?.daily?.first?.date, "2027-01-02")
         XCTAssertEqual(weather?.daily?.first?.low, 11)
         XCTAssertEqual(weather?.hourly?.first?.temperature, 21)
-        XCTAssertEqual(calls.count, 6)
+        XCTAssertEqual(calls.count, 4)
     }
 
     func testMissingNextDayCannotReuseYesterday() async {
@@ -213,7 +227,7 @@ final class MacQWeatherCacheTests: XCTestCase {
         errors["daily"] = 503
         await advance(5)
         XCTAssertNil(weather)
-        XCTAssertEqual(calls.count, 7)
+        XCTAssertEqual(calls.count, 5)
         errors = [:]
         await advance(1)
         XCTAssertEqual(weather?.daily?.first?.date, "2027-01-02")
@@ -227,7 +241,7 @@ final class MacQWeatherCacheTests: XCTestCase {
         XCTAssertEqual(weather?.temperature, 21)
         lag = 0
         await advance(1)
-        XCTAssertEqual(calls.count, 8)
+        XCTAssertEqual(calls.count, 6)
         XCTAssertEqual(weather?.stale, false)
     }
 
@@ -237,15 +251,16 @@ final class MacQWeatherCacheTests: XCTestCase {
         await advance(0)
         XCTAssertEqual(calls.count, 5)
         await advance(15)
-        XCTAssertEqual(calls.count, 6)
+        XCTAssertEqual(calls.count, 7)
         for latitude in [20.0, 21.0] {
             prefs = MacDataPreferences(city: "Test", latitude: latitude, longitude: 110, symbols: [],
                                        weatherProvider: "qweather", qweatherHost: prefs.qweatherHost)
             prefs.save(defaults)
             await advance(0)
         }
-        XCTAssertEqual(calls.count, 14)
-        XCTAssertEqual(calls.filter { $0 == "geo" }.count, 1)
+        XCTAssertEqual(calls.count, 15)
+        XCTAssertEqual(calls.filter { $0 == "geo" }.count, 2)
+        XCTAssertTrue(paths.last!.hasSuffix("/21.00/110.00"))
         locationUnavailable = true
         prefs.weatherProvider = "open-meteo"
         prefs.automaticLocation = true
@@ -255,7 +270,8 @@ final class MacQWeatherCacheTests: XCTestCase {
         XCTAssertNil(defaults.data(forKey: MacQWeatherCache.storageKey))
     }
 
-    func testPressureTrendDuringPartialFailureAndGeoRenewal() async {
+    func testPressureTrendDuringPartialFailureAndLiveGeo() async {
+        system = .init()
         await advance(0)
         errors["air"] = 503
         await advance(180)
@@ -263,8 +279,108 @@ final class MacQWeatherCacheTests: XCTestCase {
         XCTAssertEqual(weather?.pressureChange3hHpa, 0)
         errors = [:]
         await advance(21*60)
-        XCTAssertEqual(calls.filter { $0 == "geo" }.count, 4)
+        XCTAssertEqual(calls.filter { $0 == "geo" }.count, 6)
         XCTAssertEqual(weather?.stale, false)
         XCTAssertEqual(usage.count, 2)
+    }
+
+    private func checkPersistence() throws {
+        let data = try XCTUnwrap(defaults.data(forKey: MacQWeatherCache.storageKey))
+        let parts = try PropertyListSerialization.propertyList(from: data, format: nil) as! [String: Any]
+        XCTAssertNil(parts["geo"])
+        let output = try JSONEncoder().encode(XCTUnwrap(weather))
+        let visible = String(decoding: output, as: UTF8.self)
+        let stored = String(describing: parts) + String(describing: usage) + visible + store.weatherDiagnostic
+        for forbidden in ["Geo独有", "Geo-unique-317", "示例省", "31.87654", "118.54321",
+                          "31.88", "118.54", "adjusted", "mainland", "synthetic-weather-key"] {
+            XCTAssertFalse(stored.contains(forbidden), forbidden)
+        }
+        XCTAssertNil(weather?.pressureLocation)
+    }
+
+    func testManualCityOfflineRestartNoGeoResidue() async throws {
+        prefs.automaticLocation = false
+        prefs.save(defaults)
+        defaults.set(Data("Geo独有区".utf8), forKey: "qweather_parts_v1")
+        restart()
+        XCTAssertNil(defaults.object(forKey: "qweather_parts_v1"))
+        await advance(0)
+        XCTAssertEqual(geoQueries, ["Test"])
+        XCTAssertTrue(paths.allSatisfy { $0.hasSuffix("/31.88/118.54") })
+        XCTAssertEqual(weather?.city, "Test")
+        try checkPersistence()
+        restart()
+        errors["geo"] = 503
+        await advance(5)
+        XCTAssertEqual(calls.count, 5)
+        XCTAssertEqual(weather?.temperature, 21)
+        await advance(10)
+        XCTAssertEqual(calls.count, 6)
+        XCTAssertEqual(weather?.stale, true)
+        restart()
+        await advance(0)
+        XCTAssertEqual(calls.count, 6)
+        XCTAssertEqual(weather?.city, "Test")
+        errors = [:]
+        await advance(1)
+        XCTAssertEqual(calls.count, 8)
+        XCTAssertEqual(geoQueries, ["Test", "Test"])
+        try checkPersistence()
+    }
+
+    func testSystemAndFallbackBorderAndOverseas() async throws {
+        point = (39.909, 116.397)
+        await advance(0)
+        XCTAssertEqual(weather?.city, "系统市 系统区")
+        XCTAssertTrue(paths.allSatisfy { $0.hasSuffix("/39.91/116.40") })
+        XCTAssertEqual(geoQueries, [])
+        system = .init()
+        regions = ["示例省", "香港特别行政区"]
+        point = (22.301, 114.171)
+        await advance(1)
+        XCTAssertEqual(geoQueries.first, "114.1710,22.3010")
+        XCTAssertEqual(geoQueries.count, 2)
+        XCTAssertEqual(weather?.city, "当前位置")
+        XCTAssertTrue(paths.suffix(4).allSatisfy { $0.hasSuffix("/22.30/114.17") })
+        try checkPersistence()
+        await advance(14)
+        XCTAssertEqual(geoQueries.count, 2)
+        await advance(1)
+        XCTAssertEqual(geoQueries.count, 4)
+        let shifted = MacQWeatherService.mainlandCoordinate(point.0, point.1)
+        XCTAssertTrue(paths.last!.hasSuffix(String(format: "%.2f/%.2f", locale: Locale(identifier: "en_US_POSIX"), shifted.0, shifted.1)))
+        point = (48.8, 2.3)
+        await advance(1)
+        XCTAssertEqual(geoQueries.count, 4)
+        XCTAssertTrue(paths.last!.hasSuffix("/48.80/2.30"))
+        point = (25.041, 121.531)
+        system = .init(name: "系统地名", mainland: false)
+        await advance(1)
+        XCTAssertEqual(geoQueries.count, 4)
+        XCTAssertTrue(paths.last!.hasSuffix("/25.04/121.53"))
+        XCTAssertEqual(MacWeatherLocation.mainland(iso: "CN", region: "香港特别行政区"), false)
+        XCTAssertEqual(MacWeatherLocation.mainland(iso: "CN", region: "示例省"), true)
+        XCTAssertNil(MacWeatherLocation.mainland(iso: nil, region: nil))
+    }
+
+    func testStable24HoursWithAndWithoutSystemRegion() async throws {
+        for scenario in 0...2 {
+            calls = []
+            if scenario == 1 { system = .init() }
+            if scenario == 2 { prefs.automaticLocation = false; prefs.save(defaults) }
+            defaults.set("scenario-\(scenario)", forKey: "qweather_key_revision")
+            var first = [Int]()
+            for slot in 0..<96 {
+                let before = calls.count
+                await advance(slot == 0 ? 0 : 15)
+                if slot < 5 { first.append(calls.count - before) }
+            }
+            let expected = [[4,1,1,1,4], [6,3,3,3,6], [5,2,2,2,5]]
+            XCTAssertEqual(first, expected[scenario])
+            XCTAssertEqual(calls.count, [168, 360, 264][scenario])
+            XCTAssertEqual(calls.filter { $0 == "current" }.count, 96)
+            for item in ["daily", "hourly", "air"] { XCTAssertEqual(calls.filter { $0 == item }.count, 24) }
+            try checkPersistence()
+        }
     }
 }
