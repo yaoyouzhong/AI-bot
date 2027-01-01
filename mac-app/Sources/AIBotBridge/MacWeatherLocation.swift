@@ -1,3 +1,4 @@
+import CryptoKit
 import CoreLocation
 import Foundation
 
@@ -135,5 +136,28 @@ final class MacWeatherLocation: NSObject, CLLocationManagerDelegate {
         pending.removeAll(); canPrompt = false; timeout?.cancel(); timeout = nil
         manager.stopUpdatingLocation()
         requests.forEach { $0.resume(with: result) }
+    }
+}
+
+extension MacWeatherLocation {
+    nonisolated static func gridID(_ lat: Int, _ lon: Int) -> Data {
+        Data(SHA256.hash(data: Data("\(lat),\(lon)".utf8)))
+    }
+
+    // Match against the original fix, not the previous sample. Two grid steps
+    // absorb GPS noise without making a series of small moves unbounded.
+    nonisolated static func stableGrid(_ point: (Double, Double), matching anchor: Data?) throws -> (Int, Int) {
+        guard (-90...90).contains(point.0), (-180...180).contains(point.1) else {
+            throw MacQWeatherService.Failure.configuration
+        }
+        let lat = Int((point.0 * 1000).rounded()), lon = Int((point.1 * 1000).rounded())
+        if let anchor {
+            for i in -2...2 {
+                for j in -2...2 where i*i + j*j <= 5 {
+                    if gridID(lat+i, lon+j) == anchor { return (lat+i, lon+j) }
+                }
+            }
+        }
+        return (lat, lon)
     }
 }

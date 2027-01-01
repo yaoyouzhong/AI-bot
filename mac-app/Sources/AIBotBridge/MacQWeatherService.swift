@@ -128,12 +128,6 @@ actor MacQWeatherService {
         }
     }
 
-    func resolveCity(_ city: String, host: String, key: String) async throws -> City {
-        guard !city.isEmpty else { throw Failure.configuration }
-        let data = try await get(Self.geoRequest(host: host, key: key, location: city))
-        return try Self.parseCity(data)
-    }
-
     nonisolated static func parseCity(_ data: Data) throws -> City {
         let root = try MacWeatherForecast.qRoot(data)
         guard let rows = root["location"] as? [[String: Any]], let row = rows.first,
@@ -172,36 +166,144 @@ actor MacQWeatherService {
                 longitude + east*180/(axis/root*cos(radians) * .pi))
     }
 
-    func fetchAutomatic(host: String, key: String, latitude: Double, longitude: Double) async throws -> WeatherSnapshot {
-        func lookup(_ lat: Double, _ lon: Double) async throws -> City {
-            try await resolveCity(String(format: "%.4f,%.4f", locale: Locale(identifier: "en_US_POSIX"), lon, lat),
-                                  host: host, key: key)
-        }
-        var city = try await lookup(latitude, longitude)
-        var lat = latitude, lon = longitude
-        if city.mainland {
-            let (shiftedLat, shiftedLon) = Self.mainlandCoordinate(latitude, longitude)
-            if shiftedLat != latitude || shiftedLon != longitude {
-                let shiftedCity = try await lookup(shiftedLat, shiftedLon)
-                if shiftedCity.mainland { city = shiftedCity; lat = shiftedLat; lon = shiftedLon }
+    typealias Cache = MacQWeatherCache
+    typealias Forecast = MacWeatherForecast
+
+    struct Context {
+        let host: String
+        let key: String
+        let now: Date
+        let reason: Cache.Reason
+        let store: MacDataStore?
+    }
+
+    // Actor isolation serializes the two updates, even for overlapping HTTP calls.
+    // Use a closed vocabulary. Never persist the URL, request, response or error.
+    private func count(_ defaults: UserDefaults, day: String, endpoint: Cache.Endpoint,
+                       reason: Cache.Reason, field: String) {
+        let key = "qweather_usage_v1"
+        var history = defaults.dictionary(forKey: key) as? [String: [String: [String: [String: Int]]]] ?? [:]
+        history[day, default: [:]][endpoint.rawValue, default: [:]][reason.rawValue, default: ["started": 0, "succeeded": 0]][field, default: 0] += 1
+        for old in history.keys.sorted().dropLast(30) { history.removeValue(forKey: old) }
+        defaults.set(history, forKey: key)
+    }
+
+    private func request<T>(_ endpoint: Cache.Endpoint, _ url: URLRequest, _ context: Context,
+                            retry: Bool, parse: (Data) throws -> T) async throws -> T {
+        let reason = retry ? Cache.Reason.retry : context.reason
+        let day = MacWeatherForecast.formatter("yyyy-MM-dd", offset: TimeZone.current.secondsFromGMT(for: context.now))
+            .string(from: context.now)
+        func record(_ field: String) {
+            if let store = context.store {
+                count(store.weatherDefaults, day: day, endpoint: endpoint, reason: reason, field: field)
             }
         }
-        // v1 accepts coordinates only; retain district lookup for the visible label.
-        return try await fetch(host: host, key: key, latitude: lat, longitude: lon, label: city.automaticLabel)
+        record("started")
+        let result = try parse(await get(url))
+        record("succeeded")
+        return result
+    }
+
+    private func resolve(_ settings: MacDataPreferences, point: (Double, Double)?, context: Context,
+                         retry: Bool) async throws -> Cache.Place {
+        func lookup(_ location: String, _ endpoint: Cache.Endpoint) async throws -> City {
+            guard !location.isEmpty else { throw Failure.configuration }
+            let url = try Self.geoRequest(host: context.host, key: context.key, location: location)
+            return try await request(endpoint, url, context, retry: retry, parse: Self.parseCity)
+        }
+        func query(_ lat: Double, _ lon: Double) -> String {
+            String(format: "%.4f,%.4f", locale: Locale(identifier: "en_US_POSIX"), lon, lat)
+        }
+        if let (lat, lon) = point {
+            let city = try await lookup(query(lat, lon), .geo)
+            if city.mainland {
+                let (x,y) = Self.mainlandCoordinate(lat, lon)
+                if x != lat || y != lon {
+                    let adjusted = try await lookup(query(x,y), .geoAdjusted)
+                    if adjusted.mainland { return Cache.Place(label: adjusted.automaticLabel, adjusted: true) }
+                }
+            }
+            return Cache.Place(label: city.automaticLabel)
+        }
+        if settings.latitude != nil, settings.longitude != nil {
+            return Cache.Place(label: settings.city.isEmpty ? "当前位置" : settings.city)
+        }
+        let city = try await lookup(settings.city, .geo)
+        return Cache.Place(label: city.name.isEmpty ? "当前位置" : city.name,
+                           latitude: city.latitude, longitude: city.longitude)
+    }
+
+    private func load<T>(_ part: Cache.Part<T>, _ endpoint: Cache.Endpoint,
+                         _ url: URLRequest, _ context: Context, parse: (Data) throws -> T) async -> Cache.Part<T> {
+        guard part.due(at: context.now, ttl: endpoint == .current ? 900 : 3600) else { return part }
+        do {
+            let value = try await request(endpoint, url, context, retry: part.failures > 0, parse: parse)
+            return Cache.Part(value: value, updated: context.now)
+        } catch {
+            var result = part
+            result.failed(error, now: context.now)
+            return result
+        }
+    }
+
+    func collect(_ previous: Cache, settings: MacDataPreferences, point: (Double, Double)?,
+                 context c: Context) async throws -> (Cache, String?) {
+        var cache = previous
+        if cache.geo.due(at: c.now, ttl: 86400) {
+            do {
+                let place = try await resolve(settings, point: point, context: c, retry: cache.geo.failures > 0)
+                if place != cache.geo.value { cache = Cache(scope: cache.scope, anchor: cache.anchor) }
+                cache.geo = .init(value: place, updated: c.now)
+            } catch {
+                cache.geo.failed(error, now: c.now)
+            }
+        }
+        guard let place = cache.geo.value else { return (cache, nil) }
+        let lat: Double, lon: Double
+        if let point {
+            (lat,lon) = place.adjusted ? Self.mainlandCoordinate(point.0, point.1) : point
+        } else if let x = place.latitude ?? settings.latitude, let y = place.longitude ?? settings.longitude {
+            (lat,lon) = (x,y)
+        } else { throw Failure.configuration }
+
+        let id = try Self.coordinates(lat, lon)
+        if let days = cache.daily.value, let offset = cache.current.value?.data.offset {
+            let today = Forecast.formatter("yyyy-MM-dd", offset: offset).string(from: c.now)
+            if !days.data.contains(where: { $0.date == today && $0.high != nil && $0.low != nil }) {
+                cache.daily.value = nil
+            }
+        }
+        if let hours = cache.hourly.value, let last = hours.data.last, !Forecast.isLiveHour(last, now: c.now) {
+            cache.hourly.value = nil
+        }
+        let currentRequest = try Self.weatherRequest(.current, host: c.host, key: c.key, latitude: lat, longitude: lon)
+        let dailyRequest = try Self.weatherRequest(.daily, host: c.host, key: c.key, latitude: lat, longitude: lon)
+        let hourlyRequest = try Self.weatherRequest(.hourly, host: c.host, key: c.key, latitude: lat, longitude: lon)
+        let airRequest = try Self.airRequest(host: c.host, key: c.key, latitude: lat, longitude: lon)
+        let parts = cache
+        async let current = load(parts.current, .current, currentRequest, c) { data in
+            let reading = try Forecast.qCurrent(data)
+            if let previous = parts.current.value, reading.data.observed < previous.data.observed,
+               previous.data.observed <= c.now {
+                throw Failure.response
+            }
+            return reading
+        }
+        async let daily = load(parts.daily, .daily, dailyRequest, c) { try Forecast.qDays($0, now: c.now) }
+        async let hourly = load(parts.hourly, .hourly, hourlyRequest, c) { try Forecast.qHours($0, now: c.now) }
+        async let air = load(parts.air, .air, airRequest, c, parse: Forecast.qAir)
+        (cache.current, cache.daily, cache.hourly, cache.air) = await (current, daily, hourly, air)
+        return (cache, id)
     }
 
     func fetch(host: String, key: String, latitude: Double, longitude: Double, label: String,
                now: Date = Date()) async throws -> WeatherSnapshot {
-        let currentRequest = try Self.weatherRequest(.current, host: host, key: key, latitude: latitude, longitude: longitude)
-        let dailyRequest = try Self.weatherRequest(.daily, host: host, key: key, latitude: latitude, longitude: longitude)
-        let hourlyRequest = try Self.weatherRequest(.hourly, host: host, key: key, latitude: latitude, longitude: longitude)
-        async let current = get(currentRequest)
-        async let daily = get(dailyRequest)
-        async let hourly = try? get(hourlyRequest)
-        async let air = try? get(Self.airRequest(host: host, key: key, latitude: latitude, longitude: longitude))
-        var value = try await MacWeatherForecast.qweather(current: current, daily: daily, hourly: hourly, city: label, now: now)
-        value.pressureLocation = try Self.coordinates(latitude, longitude)
-        MacWeatherForecast.addQAir(await air, to: &value)
+        let settings = MacDataPreferences(city: label, latitude: latitude, longitude: longitude, symbols: [],
+                                          weatherProvider: "qweather", qweatherHost: host)
+        let (cache, id) = try await collect(Cache(), settings: settings, point: nil,
+            context: Context(host: host, key: key, now: now, reason: .preview, store: nil))
+        var value = try cache.snapshot(now: now)
+        value.pressureLocation = id
         return value
     }
 }

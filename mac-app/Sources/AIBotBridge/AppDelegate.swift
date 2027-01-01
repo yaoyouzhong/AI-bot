@@ -208,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             Task { await self.musicService.refreshIfEnabled() }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.updateTitle() }
-        Task { await self.dataService.refreshDue(force: true) }
+        Task { await self.dataService.refreshDue(force: true, weatherReason: .startup) }
         Task { await self.quotaService.refresh() }
         Task { await self.domesticQuotaService.refresh() }
         prepareDomesticQuotas(); domesticQuotaWindow?.startBackgroundRefresh()
@@ -1067,14 +1067,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
                     try MainActor.assumeIsolated { try MacWeatherLocation.shared.requireAuthorization() }
                 }
                 if value.weatherProvider == "qweather" {
-                    if !editor.weatherKey.stringValue.isEmpty { try MacWeatherCredentialStore.shared.save(editor.weatherKey.stringValue,host:value.qweatherHost) }
+                    if !editor.weatherKey.stringValue.isEmpty {
+                        try MacWeatherCredentialStore.shared.save(editor.weatherKey.stringValue, host: value.qweatherHost)
+                        UserDefaults.standard.set(UUID().uuidString, forKey: "qweather_key_revision")
+                    }
                     _ = try MacWeatherCredentialStore.shared.read(host:value.qweatherHost)
                 }
                 editor.weatherKey.stringValue = ""; preferences = value; return nil
             } catch { return error.localizedDescription }
         }), let preferences else { return }
         preferences.save()
-        Task { await self.dataService.refreshDue(force: true) }
+        Task { await self.dataService.refreshDue(force: true, weatherReason: .settings) }
         show(UiText.get("app.saved"), UiText.get("app.weather_saved"))
     }
     private func prepareDomesticQuotas() {
