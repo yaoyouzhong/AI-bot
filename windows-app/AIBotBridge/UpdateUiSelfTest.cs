@@ -84,7 +84,8 @@ internal static class UpdateUiSelfTest
         };
         var clock=new UpdateSelfTest.Clock();
         using var service=new UpdateService(handler,clock);
-        var (manager,esp)=EspUpdateSelfTest.Fixture();EspUpdateSelfTest.Usb(manager,"0.5.0");
+        using var runtime=new BridgeRuntime(startRefresh:false);
+        var (manager,esp)=EspUpdateSelfTest.Fixture(runtime);EspUpdateSelfTest.Usb(manager,"0.5.0");
         UpdateDevice[] devices=[new("bridge","电脑端 AI-bot",releasedBridge,"运行中",true,"bridge","安装程序"),new("tab","M5Stack TAB5","0.2.131-ui","在线",true,"upgrade-tab5","在设备上确认安装",true),UpdateDevice.From(esp,manager.View(esp))];
         int handoffs=0;string? target=null;
         using var form=new UpdateCenterForm(()=>devices,(d,p)=>{p.VerifyUnchanged();target=d.Id;if(d.Component=="bridge")return Task.FromResult(false);handoffs++;return Task.FromResult(true);},service);
