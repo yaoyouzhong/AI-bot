@@ -19,13 +19,13 @@ internal static class WeatherLocationSelfTest
         Check(schedule.ShouldFetch(query,false,false,now),"First weather fetch skipped");
         schedule.Succeeded(query,false,now);
         Check(!schedule.ShouldFetch(query,false,false,now.AddMinutes(1)),"Old location fetched every minute");
-        Check(schedule.ShouldFetch(query,true,false,now.AddSeconds(2)),"Permission recovery waited for weather cadence");
+        Check(!schedule.ShouldFetch(query,true,false,now.AddSeconds(2)),"Permission recovery bypassed fresh weather");
         schedule.Succeeded(query,true,now);
         Check(!schedule.ShouldFetch(query,true,false,now.AddMinutes(14)),"Stationary cadence lost");
         Check(schedule.ShouldFetch(query,true,false,now.AddMinutes(15)),"Stationary weather never refreshed");
         schedule.Succeeded(query,true,now);
         Check(!schedule.ShouldFetch(query,false,false,now.AddMinutes(1)),"Temporary location loss discarded weather cadence");
-        Check(schedule.ShouldFetch(query,true,false,now.AddMinutes(2)),"Location recovery with unchanged coordinates reused stale weather");
+        Check(!schedule.ShouldFetch(query,true,false,now.AddMinutes(2)),"Same-place recovery bypassed cadence");
         foreach(var changed in new[]{query with{Latitude=33},query with{Longitude=120},query with{City="other"},
             query with{Automatic=false},query with{Provider="qweather"},query with{Host="example.qweatherapi.com"}})
             Check(schedule.ShouldFetch(changed,true,false,now.AddSeconds(1)),"Updated setting kept old-location weather");

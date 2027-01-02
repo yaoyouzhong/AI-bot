@@ -51,6 +51,17 @@ final class MacDeviceRegistry {
     func enabled(_ kind: String) -> Bool { device(kind)?.enabled == true }
     func source(_ source: String, kind: String) -> Bool { guard let d = device(kind), d.enabled else { return false }; return d.sources.contains(source) }
     func demanded(_ source: String) -> Bool { source == "quotas" || (try? file.read())?.contains { $0.enabled && $0.sources.contains(source) } == true }
+    // Match the enabled source and live transport on the same registration.
+    func weatherDemanded(tab5: (String?) -> Bool, usb: (String?) -> Bool, wifi: (String?) -> Bool) -> Bool {
+        guard let devices = try? file.read() else { return false }
+        return devices.contains { device in
+            guard device.enabled, device.sources.contains("weather") else { return false }
+            if device.kind == "tab5" { return tab5(device.hardwareID) }
+            return (device.connection != "wifi" && usb(device.hardwareID)) ||
+                   (device.connection != "usb" && wifi(device.hardwareID))
+        }
+    }
+
     func add(_ kind: String, hardwareID: String? = nil) throws {
         antigravityLock.lock(); defer { antigravityLock.unlock() }
         try file.update { values in

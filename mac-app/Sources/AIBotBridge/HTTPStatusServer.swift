@@ -20,6 +20,13 @@ final class HTTPStatusServer {
     private var wanted = false, listenerGeneration: UInt64 = 0
     private var listenerRecovery = MacHTTPListenerRecovery()
     private let observationLock = NSLock()
+    private var weatherESP: (id: String?, tick: TimeInterval)?
+    func weatherOnline(_ id: String?, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        guard espEnabled() else { return false }
+        observationLock.lock(); defer { observationLock.unlock() }
+        guard let sample = weatherESP, id == nil || id == sample.id else { return false }
+        return (0..<8).contains(now - sample.tick)
+    }
     private var lastESP: Date?, reportedESPVersion: String?,reportedLanguage: String?
     private let statusDiagnosticLock = NSLock()
     private var statusRequests = 0, statusResponses = 0, statusSends = 0, statusSendErrors = 0
@@ -37,7 +44,7 @@ final class HTTPStatusServer {
     }
     func invalidateESPUpdateStatus() {
         observationLock.lock(); defer { observationLock.unlock() }
-        lastESP = nil
+        lastESP = nil; weatherESP = nil
     }
     var reportedESPLanguage: String? {
         observationLock.lock();defer{observationLock.unlock()}
@@ -350,7 +357,12 @@ final class HTTPStatusServer {
                 func header(_ key: String) -> String? { lines.dropFirst().first { $0.lowercased().hasPrefix(key.lowercased()+":") }.map { $0.dropFirst(key.count+1).trimmingCharacters(in:.whitespaces) } }
                 let id=header("X-AIBot-Device-Id"),language=header("X-AIBot-Display-Language")
                 let valid=id.map { $0.range(of:"^esp8266-[0-9a-f]{12}$",options:.regularExpression) != nil && $0 != "esp8266-000000000000" && $0 != "esp8266-ffffffffffff" } ?? false
-                observationLock.lock();lastESP=Date();reportedESPVersion=firmware;reportedLanguage=valid && MacDeviceDisplayLanguage.supported(language) ? language:nil;observationLock.unlock()
+                observationLock.lock()
+                lastESP = Date(); reportedESPVersion = firmware
+                reportedLanguage = valid && MacDeviceDisplayLanguage.supported(language) ? language : nil
+                // Only authenticated non-loopback GET /status. Legacy clients omit both optional headers.
+                if id == nil || valid { weatherESP = (id, ProcessInfo.processInfo.systemUptime) }
+                observationLock.unlock()
             }
             return http(status: "200 OK", body: snapshot())
         }

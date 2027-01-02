@@ -254,6 +254,18 @@ internal sealed partial class Tab5Service : IDisposable
     private bool BusyExceptOtaLease=>Volatile.Read(ref _benchmarkRunning)>0||Volatile.Read(ref _rpcRequests)>0||Volatile.Read(ref _voiceRequests)>0||Volatile.Read(ref _otaTransfers)>0||Volatile.Read(ref _installBusy)>0||(_voice as Tab5VoiceHost)?.Busy==true;
     internal bool Busy=>BusyExceptOtaLease||Environment.TickCount64<Interlocked.Read(ref _rpcOtaUntil);
     internal string? PairedId=>_store.Current?.DeviceId;
+    internal bool WeatherOnline {
+        get {
+            var pair=_store.Current;
+            if(pair is null) return false;
+            var usb=_usbUpdateReport;
+            return DeviceDataDemand.TabWeather(Environment.TickCount64,
+                usb?.Pair==pair ? Interlocked.Read(ref _usbAckAt) : 0,
+                _wifiUpdateReport?.Pair==pair ? Interlocked.Read(ref _wifiRequestAt) : 0,
+                _bleUpdateReport?.Pair==pair ? Interlocked.Read(ref _bleAckAt) : 0,
+                !_usbAuthenticationRejected && (!_usbHostBinding || (_usbHostClaimed && usb?.OwnerConfirmed==true)));
+        }
+    }
     internal DeviceView DeviceView { get {long now=Environment.TickCount64;bool Recent(long at)=>at>0&&now-at<15000;bool usb=Recent(Interlocked.Read(ref _usbAckAt)),wifi=WifiBridgeReady(now,Interlocked.Read(ref _wifiRequestAt)),ble=Recent(Interlocked.Read(ref _bleAckAt));string wifiStatus=WifiConnectionStatus;return new(usb||wifi||ble,Busy?"正在处理":usb||wifi||ble?"在线":"离线",$"USB：{(usb?"已连接":"未连接")}  Wi-Fi：{wifiStatus}  蓝牙：{(ble?"已连接":"未连接")}\n当前通道：{(usb?"USB":wifi?"Wi-Fi":ble?"蓝牙":"无")}",_firmware.LastVersion(PairedId),usb?"已连接":"未连接",wifiStatus,ble?"已连接":"未连接",usb?"USB":wifi?"Wi-Fi":ble?"蓝牙":"无",CurrentUpdateFirmware(now,usb,wifi,ble));}}
     private volatile bool _wifiReportedConnected;
     private static bool WifiBridgeReady(long now,long request)=>request>0&&now>=request&&now-request<8000;

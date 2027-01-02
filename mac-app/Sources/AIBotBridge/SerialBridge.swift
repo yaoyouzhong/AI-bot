@@ -130,6 +130,10 @@ final class SerialBridge {
         return (snapshot.port, snapshot.handshake?.deviceId, snapshot.handshake?.firmware)
     }
     var deviceHost: String? { connectionState.snapshot().host }
+    func weatherOnline(_ id: String?) -> Bool {
+        !isStopped && enabled() && connectionState.weatherOnline(id)
+    }
+
     var espVerifiedHandshake: MacESPVerifiedHandshake? { connectionState.verifiedHandshake() }
 
     func start(deferringFirstProbeOf port: String? = nil) {
@@ -574,6 +578,13 @@ final class MacSerialConnectionState {
         lock.lock(); defer { lock.unlock() }
         self.port = port; self.host = host; self.handshake = handshake
         verifiedAt = port != nil && handshake != nil ? ProcessInfo.processInfo.systemUptime : nil
+    }
+    // The existing worker polls pong every 30 s (5 s without a LAN address).
+    // Allow one scheduling/response window. Disconnect clears the evidence immediately.
+    func weatherOnline(_ id: String?, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard port != nil, let handshake, let verifiedAt, id == nil || id == handshake.deviceId else { return false }
+        return (0..<(handshake.deviceHost == nil ? 13.0 : 38.0)).contains(now - verifiedAt)
     }
     func verifiedHandshake() -> MacESPVerifiedHandshake? {
         lock.lock(); defer { lock.unlock() }

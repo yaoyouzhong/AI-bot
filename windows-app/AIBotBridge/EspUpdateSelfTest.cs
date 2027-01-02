@@ -6,8 +6,8 @@ namespace AIBotBridge;
 internal static class EspUpdateSelfTest
 {
     private static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
-    internal static (DeviceServiceManager Manager, RegisteredDevice Device) Fixture() {
-        var manager=new DeviceServiceManager(null!,0,CancellationToken.None);
+    internal static (DeviceServiceManager Manager, RegisteredDevice Device) Fixture(BridgeRuntime runtime) {
+        var manager=new DeviceServiceManager(runtime,0,CancellationToken.None);
         var device=DeviceRegistryStore.Create(HardwareKind.Esp8266,"Test ESP",null);
         return (manager,device);
     }
@@ -19,7 +19,8 @@ internal static class EspUpdateSelfTest
     }
     private static void Set(object value,string name,object? field)=>value.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(value,field);
     internal static void Run() {
-        var (manager,device)=Fixture();
+        using var runtime=new BridgeRuntime(startRefresh:false);
+        var (manager,device)=Fixture(runtime);
         var package=new UpdateAsset("AI-bot-0.6.0-firmware-materials.zip",new Uri("https://github.com/yaoyouzhong/AI-bot/releases/download/esp8266-v0.6.0/AI-bot-0.6.0-firmware-materials.zip"),1);
         var release=new ComponentUpdate("esp8266","0.6.0",new Version(0,6,0),"",package,package);
         UpdateDevice Capture()=>UpdateDevice.From(device,manager.View(device));
@@ -119,7 +120,8 @@ internal static class EspUpdateSelfTest
             var until=DateTime.UtcNow.AddSeconds(5);
             while(DateTime.UtcNow<until){if(SerialPublisher.TryParsePong(port.ReadLine().Trim(),out _,out version)){received=true;break;}}
             Check(received,"No real ESP8266 pong");
-            var (manager,target)=Fixture();Set(manager.Serial,"_portName",portName);Set(manager.Serial,"_lastStatusWrittenAt",Environment.TickCount64);Set(manager.Serial,"_usbFirmwareVersion",version);
+            using var runtime=new BridgeRuntime(startRefresh:false);
+            var (manager,target)=Fixture(runtime);Set(manager.Serial,"_portName",portName);Set(manager.Serial,"_lastStatusWrittenAt",Environment.TickCount64);Set(manager.Serial,"_usbFirmwareVersion",version);
             var row=UpdateDevice.From(target,manager.View(target));
             using var updates=new UpdateService();await updates.CheckAsync(stop.Token);var release=updates.Available["esp8266"];
             string? blocked=UpdateService.PreparationBlocked(row,release);

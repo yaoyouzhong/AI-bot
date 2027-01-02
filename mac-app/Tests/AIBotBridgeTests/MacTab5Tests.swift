@@ -396,6 +396,75 @@ final class MacTab5Tests: XCTestCase {
         XCTAssertGreaterThan(recovered ?? 0, cachedSequence)
     }
 
+    func testWeatherAuthenticatedUSBAndBLEReports() {
+        let bridge = service()
+        defer { bridge.stop() }
+        XCTAssertFalse(bridge.weatherOnline(nil))
+        bridge.observeUSBInfo(["deviceId":device, "usbHostAuthenticated":false], requestStarted: 0, sequence: 1)
+        XCTAssertFalse(bridge.weatherOnline(device))
+        bridge.observeUSBInfo(["deviceId":device, "usbHostAuthenticated":true], requestStarted: 0, sequence: 2)
+        XCTAssertTrue(bridge.weatherOnline(device))
+        XCTAssertFalse(bridge.weatherOnline("ffffffffffff"))
+        XCTAssertFalse(bridge.weatherOnline(nil, now: ProcessInfo.processInfo.systemUptime + 9))
+        bridge.rejectUSBHost()
+        XCTAssertFalse(bridge.weatherOnline(nil))
+        bridge.bleState("fixture", confirmed:true)
+        XCTAssertFalse(bridge.weatherOnline(nil))
+        bridge.observeBLEInfo([:], nonce:"fixture", statusConfirmed:true)
+        XCTAssertTrue(bridge.weatherOnline(nil))
+        bridge.bleState("fixture")
+        XCTAssertFalse(bridge.weatherOnline(nil))
+    }
+
+    func testWeatherWiFiNeedsAuthenticatedStatusWithoutWeatherPayload() async throws {
+        let bridge = service()
+        defer { bridge.stop() }
+        bridge.usbState("offline")
+        bridge.setLANReady(true)
+        _ = bridge.status(device:device, nonce:MacTab5Protocol.identifier(), proof:"invalid", headers:[:])
+        XCTAssertFalse(bridge.weatherOnline(nil))
+        for _ in 0..<100 {
+            let n = MacTab5Protocol.identifier()
+            let proof = MacTab5Protocol.proof(key:key, message:"GET|\(device)|\(n)")
+            if bridge.status(device:device, nonce:n, proof:proof, headers:[:]).0 == 200 { break }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertTrue(bridge.weatherOnline(device))
+        XCTAssertFalse(bridge.weatherOnline(nil,now:ProcessInfo.processInfo.systemUptime+9))
+        bridge.setLANReady(false)
+        XCTAssertFalse(bridge.weatherOnline(nil))
+    }
+
+    func testWeatherSmallScreenPongAndAuthenticatedStatus() throws {
+        let usb = MacSerialConnectionState()
+        usb.setConnection(port:"fixture", host:nil)
+        XCTAssertFalse(usb.weatherOnline(nil))
+        let pong = try XCTUnwrap(SerialBridge.parsePong(#"@AIBOT {"version":1,"type":"pong","device":"esp8266"}"#))
+        usb.setConnection(port:"fixture", host:nil, handshake:pong)
+        XCTAssertTrue(usb.weatherOnline(nil))
+        XCTAssertFalse(usb.weatherOnline("other"))
+        XCTAssertFalse(usb.weatherOnline(nil,now:ProcessInfo.processInfo.systemUptime+14))
+        usb.setConnection(port:nil, host:nil)
+        XCTAssertFalse(usb.weatherOnline(nil))
+        let token = String(repeating:"x",count:32)
+        let server = HTTPStatusServer(port:0,token:{token},snapshot:{Data()})
+        func poll(_ provided:String, _ extra:String = "", local:Bool = false) {
+            _ = server.response(for:"GET /status HTTP/1.1\r\nHost: fixture\r\nX-AIBot-Token: \(provided)\r\n\(extra)\r\n",loopback:local)
+        }
+        poll("bad")
+        poll(token, local:true)
+        poll(token,"X-AIBot-Device-Id: invalid\r\n")
+        XCTAssertFalse(server.weatherOnline(nil))
+        poll(token)
+        XCTAssertTrue(server.weatherOnline(nil))
+        XCTAssertFalse(server.weatherOnline(nil,now:ProcessInfo.processInfo.systemUptime+9))
+        poll(token,"X-AIBot-Device-Id: esp8266-112233445566\r\n")
+        XCTAssertTrue(server.weatherOnline("esp8266-112233445566"))
+        XCTAssertFalse(server.weatherOnline("esp8266-112233445567"))
+        server.invalidateESPUpdateStatus()
+        XCTAssertFalse(server.weatherOnline(nil))
+    }
+
     func testWiFiStatusSuppressesCachedResourcesDuringBenchmarkAndHonorsSignedAck() throws {
         final class BuilderGate: @unchecked Sendable {
             private let lock = NSLock()
