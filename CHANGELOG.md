@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.60 - 2027-01-02
+
+### Windows / macOS 0.6.60
+
+**Improvements**
+- The bridge checks the weather automatically only while a connected display has weather enabled. When a display reconnects, the bridge fetches only missing or expired data.
+- QWeather updates current conditions every 15 minutes and hourly forecasts, daily forecasts and air quality independently every 60 minutes. You can still test the weather settings manually at any time.
+- On Windows, automatic location filters brief position changes to avoid repeated weather requests caused by drift.
+
+**Added**
+- The bridge records QWeather request and success counts locally by date, endpoint and trigger.
+
 ## 0.6.59 - 2026-12-30
 
 ### Windows / macOS 0.6.59
