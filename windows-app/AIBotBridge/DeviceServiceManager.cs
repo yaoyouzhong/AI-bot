@@ -65,6 +65,22 @@ internal sealed class DeviceServiceManager
         _worker=worker;
         _runtime=runtime;_port=port;_shutdown=shutdown;Serial=new(null,BridgeSettings.Load().Get("serial_port"));
         Serial.ReservedPort=()=>Tab5?.ReservedPort;
+        runtime.Weather.AutomaticDemand=()=>!_shutdown.IsCancellationRequested &&
+            DeviceDataDemand.NeedsWeather(QuotaRegistryCapture?.Invoke()??Volatile.Read(ref _quotaRegistry),WeatherOnline);
+    }
+    private long _weatherLanAt;
+    private bool WeatherOnline(RegisteredDevice d) {
+        if(d.Kind==HardwareKind.Tab5)
+            return Tab5 is { } tab && tab.PairedId==d.HardwareId && tab.WeatherOnline;
+        return d.Kind==HardwareKind.Esp8266 && EspEnabled && Serial.ExpectedEspDeviceId==d.EspDeviceId &&
+            DeviceDataDemand.EspWeather(_espMode,Serial.UsbDataActive,Environment.TickCount64,Interlocked.Read(ref _weatherLanAt));
+    }
+    // The legacy server invokes this only after a successful authenticated response.
+    private void ObserveEspResponse(string? id,string? language) {
+        Serial.ObserveLanLanguage(id,language);
+        if(EspLanEnabled && (string.IsNullOrEmpty(id) || Serial.ExpectedEspDeviceId is null ||
+            EspUsbRecovery.Matches(Serial.ExpectedEspDeviceId,id)))
+            Interlocked.Exchange(ref _weatherLanAt,Environment.TickCount64);
     }
     internal async Task ApplyAsync(DeviceRegistry registry) {
         await _change.WaitAsync(_shutdown);
@@ -78,10 +94,10 @@ internal sealed class DeviceServiceManager
             var tab=registry.Devices.SingleOrDefault(d=>d.Enabled&&d.Kind==HardwareKind.Tab5);
             if((EspEnabled&&!esp||Tab5 is not null&&tab is null)&&Busy)throw new InvalidOperationException("设备正在录音、升级或安装，请完成后再停用或移除。");
             if(mode!=_espMode&&Serial.FlashBusy)throw new InvalidOperationException("小屏正在升级，请完成后再切换连接方式。");
-            if(mode!=_espMode){_espStarted=Environment.TickCount64;Interlocked.Exchange(ref _legacyLanAt,0);}
+            if(mode!=_espMode){_espStarted=Environment.TickCount64;Interlocked.Exchange(ref _legacyLanAt,0);Interlocked.Exchange(ref _weatherLanAt,0);}
             Volatile.Write(ref _quotaRegistry,registry);
             _espMode=mode;Serial.UsbDataEnabled=mode!=EspConnectionMode.Wifi;
-            if(!esp&&_espStop is not null){EspEnabled=false;await StopAsync(_espStop,_espTasks);_espStop=null;Serial.SetPairing(null);Interlocked.Exchange(ref _legacyLanAt,0);}
+            if(!esp&&_espStop is not null){EspEnabled=false;await StopAsync(_espStop,_espTasks);_espStop=null;Serial.SetPairing(null);Interlocked.Exchange(ref _legacyLanAt,0);Interlocked.Exchange(ref _weatherLanAt,0);}
             if(tab is null&&_tabStop is not null){var old=Tab5;old?.BeginStop();Tab5=null;await StopAsync(_tabStop,_tabTasks);_tabStop=null;old?.Dispose();}
             if(esp&&_espStop is null) {
                 Serial.ExpectedUsbIdentity=espDevice!.UsbIdentity;Serial.ExpectedEspDeviceId=espDevice.EspDeviceId;Serial.ReloadPort();_espStarted=Environment.TickCount64;EspEnabled=true;_espStop=CancellationTokenSource.CreateLinkedTokenSource(_shutdown);var token=_espStop.Token;
@@ -110,7 +126,7 @@ internal sealed class DeviceServiceManager
                 _lanStop=CancellationTokenSource.CreateLinkedTokenSource(_shutdown);var token=_lanStop.Token;
                 var discovery=new LanDiscoveryServer{Tab5Response=(request,address)=>Tab5?.Discover(request,address),LegacyEnabled=()=>EspLanEnabled};
                 _lanTasks=[Start("discovery",discovery.RunAsync,token),Start("lan",ct=>LanBindingManager.RunAsync(_port,Serial,CaptureEsp,_runtime.Resources,ct,discovery:discovery,
-                    tab5Provider:()=>Tab5,legacyEnabled:()=>EspLanEnabled,legacyActivity:()=>Interlocked.Exchange(ref _legacyLanAt,Environment.TickCount64),legacyFirmware:Serial.ObserveLanFirmware,legacyLanguage:Serial.ObserveLanLanguage),token)];
+                    tab5Provider:()=>Tab5,legacyEnabled:()=>EspLanEnabled,legacyActivity:()=>Interlocked.Exchange(ref _legacyLanAt,Environment.TickCount64),legacyFirmware:Serial.ObserveLanFirmware,legacyLanguage:ObserveEspResponse),token)];
             }
             if(!esp&&tab is null&&_lanStop is not null){await StopAsync(_lanStop,_lanTasks);_lanStop=null;}
             if(failed is not null)throw failed;
@@ -125,7 +141,7 @@ internal sealed class DeviceServiceManager
                 if(Serial.FlashBusy)throw new InvalidOperationException("小屏正在升级，请稍后再试。");
                 var stop=_espStop;_espStop=null;EspEnabled=false;
                 if(stop is not null)await StopAsync(stop,_espTasks,true);
-                _espTasks=[];Interlocked.Exchange(ref _legacyLanAt,0);
+                _espTasks=[];Interlocked.Exchange(ref _legacyLanAt,0);Interlocked.Exchange(ref _weatherLanAt,0);
             } else {
                 var old=Tab5;old?.BeginStop(); // Atomically rejects active recording, RPC and upgrades.
                 var stop=_tabStop;_tabStop=null;Tab5=null;

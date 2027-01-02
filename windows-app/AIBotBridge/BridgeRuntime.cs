@@ -110,7 +110,7 @@ internal sealed class BridgeRuntime : IDisposable
         return id=="antigravity"?_quotas.Antigravity.ConfigurationStatus:_domesticQuotas.LocalConfigurationStatus(id);
     }
     internal void ReloadSettings() => _stocks.ReloadSettings(BridgeSettings.Load());
-    internal Task RefreshAsync() { var tasks=new List<Task>();if(_sources.Contains("quotas")){_domesticQuotas.RefreshNow();tasks.Add(_quotas.RefreshAsync(_shutdown.Token));}if(_sources.Contains("weather"))tasks.Add(_weather.Monitor.Refresh());if(_sources.Contains("stocks"))tasks.Add(_stocks.RefreshAsync(_shutdown.Token));return Task.WhenAll(tasks); }
+    internal Task RefreshAsync() { var tasks=new List<Task>();if(_sources.Contains("quotas")){_domesticQuotas.RefreshNow();tasks.Add(_quotas.RefreshAsync(_shutdown.Token));}if(_sources.Contains("weather"))tasks.Add(_weather.Monitor.Refresh("general"));if(_sources.Contains("stocks"))tasks.Add(_stocks.RefreshAsync(_shutdown.Token));return Task.WhenAll(tasks); }
 
     internal void ApplyDomesticResponse(string provider, string json) =>
         _domesticQuotas.ApplyCapturedResponse(provider, json);

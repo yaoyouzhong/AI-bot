@@ -22,7 +22,36 @@ sealed class WeatherMonitor
     const string LatitudeKey = "weather_latitude";
     const string LongitudeKey = "weather_longitude";
     const string ProviderKey = "weather_provider";
-    const double LocationUpdateThresholdMeters = 100;
+    // Unconfirmed automatic fixes live only for this uninterrupted demand period.
+    WindowsLocation.Result _anchor;
+    DateTimeOffset _lastVote;
+    int _votes, _generation, _seenGeneration, _seenRevision;
+    void ResetVotes() { _anchor=null; _votes=0; }
+
+    bool ConfirmMove(WindowsLocation.Result fix,double lat,double lon)
+    {
+        var accuracy=fix.AccuracyMeters;
+        var stamp=fix.Timestamp;
+        var now=_clock();
+        if (!double.IsFinite(accuracy) || accuracy<=0 || accuracy>1000 ||
+            stamp>now || now-stamp>TimeSpan.FromMinutes(2) ||
+            DistanceMeters(lat,lon,fix.Latitude,fix.Longitude)<Math.Max(250,2*accuracy))
+        {
+            ResetVotes();
+            return false;
+        }
+        if (stamp<=_lastVote) return false;
+        if (stamp-_lastVote>TimeSpan.FromMinutes(2)) ResetVotes();
+        if (_anchor!=null && DistanceMeters(_anchor.Latitude,_anchor.Longitude,
+                fix.Latitude,fix.Longitude)>Math.Clamp(accuracy+_anchor.AccuracyMeters,100,250))
+            ResetVotes();
+        if (_anchor!=null && stamp-_lastVote<TimeSpan.FromSeconds(20)) return false;
+        _anchor??=fix;
+        _lastVote=stamp;
+        if (++_votes<3) return false;
+        ResetVotes();
+        return true;
+    }
     const string CredentialTarget = "AI-bot/QWeatherApiKey";
     static readonly HttpClient Http = new(new HttpClientHandler
     {
@@ -31,10 +60,12 @@ sealed class WeatherMonitor
                                | DecompressionMethods.Deflate
                                | DecompressionMethods.Brotli,
     }) { Timeout = TimeSpan.FromSeconds(15) };
-    static readonly string CachePath = Path.Combine(AIBotBridge.AppPaths.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AI-bot", "weather-provider-cache.json");
+    readonly string _root;
+    string CachePath => Path.Combine(_root,"weather-provider-cache-v2.json");
 
     public sealed class Snapshot
     {
+        public WeatherRefreshSchedule.Query QueryScope { get; set; }
         public string City { get; set; } = "";
         public string ConfiguredCity { get; set; } = "";
         public string Condition { get; set; } = "";
@@ -76,10 +107,22 @@ sealed class WeatherMonitor
 
     readonly HttpClient _weatherHttp;
     public WeatherMonitor() : this(Http) { }
-    internal WeatherMonitor(HttpClient weatherHttp) => _weatherHttp = weatherHttp;
+    internal sealed record Input(WeatherRefreshSchedule.Query Query,string Key);
+    readonly Func<Input> _input;
+    readonly Func<DateTimeOffset> _clock;
+    readonly Func<Task<WindowsLocation.Result>> _locate;
+    internal WeatherMonitor(HttpClient weatherHttp,Func<Input> input=null,Func<DateTimeOffset> clock=null,
+        string root=null,Func<Task<WindowsLocation.Result>> locate=null)
+    {
+        _weatherHttp=weatherHttp;
+        _clock=clock??(()=>DateTimeOffset.UtcNow);
+        _input=input;
+        _locate=locate;
+        _root=root??Path.Combine(AppPaths.GetFolderPath(Environment.SpecialFolder.ApplicationData),"AI-bot");
+    }
 
     readonly object _lock = new();
-    readonly WeatherPressureHistory _pressureHistory = new();
+    WeatherPressureHistory _pressureHistory = new();
     Snapshot _snapshot = new();
     byte[] _headerBitmap = new byte[HeaderW * HeaderH * 2];
     byte[] _dateBitmap = new byte[DateW * DateH * 2];
@@ -124,7 +167,7 @@ sealed class WeatherMonitor
     public void Start()
     {
         LoadCache();
-        _ = Refresh();
+        _ = Refresh("startup");
         // Check movement each minute; stationary weather retains its 15-minute cadence.
         _timer = new System.Threading.Timer(_ => _ = Refresh(false), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
@@ -132,7 +175,7 @@ sealed class WeatherMonitor
     public void SetCity(string city)
     {
         City = city;
-        _ = Refresh();
+        SettingsChanged();
     }
 
     public void ApplySettings(string host, string city, bool autoLocation,
@@ -153,6 +196,15 @@ sealed class WeatherMonitor
             SaveCoordinates(latitude, longitude);
         }
         Settings.Set(ProviderKey,provider);
+        SettingsChanged();
+    }
+
+    void SettingsChanged()
+    {
+        lock (_lock) {
+            Interlocked.Increment(ref _settingsRevision);
+            _snapshot=new();
+        }
         _ = Refresh();
     }
 
@@ -179,54 +231,136 @@ sealed class WeatherMonitor
         });
     }
 
+    internal Func<bool> AutomaticDemand {get;set;}=()=>false;
+    internal bool HasDemand=>AutomaticDemand();
+    private CancellationTokenSource _active;
+    internal void PauseAutomatic() {
+        Interlocked.Increment(ref _generation);
+        try { Volatile.Read(ref _active)?.Cancel(); } catch(ObjectDisposedException) { }
+    }
+    // Only automatic requests carry a token. Settings previews never share this scope.
+    CancellationToken CheckDemand(CancellationToken token) {
+        if(token.CanBeCanceled && !HasDemand) PauseAutomatic();
+        token.ThrowIfCancellationRequested();
+        return token;
+    }
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
-    public async Task Refresh(bool force=true)
+    private int _settingsRevision;
+    private int _appliedRevision;
+    private WeatherParts _parts;
+    private DateTimeOffset _retryAt;
+    private DateTimeOffset _lastTick;
+
+    public Task Refresh(bool force=true) => Refresh(force ? "refresh" : "timer");
+
+    internal async Task Refresh(string trigger)
     {
-        if(!force) {if(!await _refreshGate.WaitAsync(0))return;}
-        else await _refreshGate.WaitAsync();
-        try { await RefreshCore(force); }
-        finally { _refreshGate.Release(); }
+        // Recheck deadlines after admission. A queued general refresh never bypasses TTLs.
+        if(!HasDemand)return;
+        await _refreshGate.WaitAsync();
+        using var activeRequest=new CancellationTokenSource();
+        var token=activeRequest.Token;
+        Volatile.Write(ref _active,activeRequest);
+        try {
+            CheckDemand(token);
+            int revision = Volatile.Read(ref _settingsRevision);
+            var input = _input?.Invoke() ?? new Input(new(AutoLocation,City,Provider,QWeatherApiHost,Latitude,Longitude),null);
+            var query = input.Query;
+            int generation=Volatile.Read(ref _generation);
+            if (!query.Automatic || _seenGeneration!=generation || _seenRevision!=revision)
+                ResetVotes();
+            _seenGeneration=generation;
+            _seenRevision=revision;
+            bool moved=false;
+            if (!query.Automatic) {
+                LocationStatus="手动地区";
+                LocationNeedsPermission=false;
+                _locationAvailable=false;
+                query=query with { Latitude=0, Longitude=0 };
+            } else if (_locate != null || _input == null) {
+                var point=await RefreshAutomaticLocation(query.Latitude,query.Longitude,revision,token);
+                CheckDemand(token);
+                moved=(query.Latitude!=0 || query.Longitude!=0) && (query.Latitude!=point.Latitude || query.Longitude!=point.Longitude);
+                query=query with { Latitude=point.Latitude, Longitude=point.Longitude };
+            } else _locationAvailable=true;
+
+            if (revision!=Volatile.Read(ref _settingsRevision)) return;
+            var now=_clock();
+            _parts ??= WeatherParts.Load(_root);
+            bool changed=revision!=_appliedRevision || !WeatherRefreshSchedule.SamePlace(_parts.Scope,query);
+            if (changed) {
+                _parts=new WeatherParts { Scope=query };
+                _parts.Invalidate(_root);
+                _retryAt=default;
+                _appliedRevision=revision;
+                lock (_lock) { _snapshot=new(); _pressureHistory=new(); }
+            }
+            var active=_parts.Scope;
+            if (query.City.Length==0 && !query.Automatic) return;
+            if (query.Automatic && query.Latitude==0 && query.Longitude==0) return;
+            bool q=query.Provider=="qweather";
+            bool due=_refreshSchedule.ShouldFetch(active,_locationAvailable,changed,now);
+            if (!changed && now>=_lastTick && now<_retryAt) return;
+            if (!changed && _lastTick!=default && now>=_lastTick &&
+                (q ? now<_parts.Next && !CrossedBoundary(now) : !due)) return;
+            if (_lastTick!=default && now<_lastTick) _parts=new WeatherParts { Scope=query };
+            _lastTick=now;
+            var reason=!changed ? trigger : moved ? "movement" :
+                trigger is "startup" or "reconnect" ? trigger : "settings";
+            _parts.Next=now.AddMinutes(15);
+            try {
+                var key=input.Key ?? (q ? CredentialStore.Read(CredentialTarget) : "");
+                var snapshot=await FetchSelectedProvider(query.Provider, query.Host, key, query.City,
+                    query.Automatic, query.Latitude, query.Longitude, q ? _parts : null,reason,token);
+                CheckDemand(token);
+                if (revision!=Volatile.Read(ref _settingsRevision)) return;
+                snapshot.QueryScope=active;
+                if (!SetSnapshot(snapshot,revision)) return;
+                WeatherStorage.Write(CachePath,snapshot);
+                _refreshSchedule.Succeeded(active,_locationAvailable,now);
+                _retryAt=default;
+            } finally { if (q && revision==Volatile.Read(ref _settingsRevision)) _parts.Save(_root); }
+        } catch (OperationCanceledException) when(token.IsCancellationRequested) {
+            _refreshSchedule.Failed();
+            _lastTick=default;
+        } catch (Exception ex) {
+            _refreshSchedule.Failed();
+            _retryAt=_clock().AddMinutes(5);
+            if (_parts!=null) _parts.Next=_retryAt;
+            lock (_lock) {
+                if (_snapshot.UpdatedUtc>0) _snapshot.Stale=true;
+                if (_snapshot.Source=="qweather" && CrossedBoundary(_clock())) {
+                    var now=_clock();
+                    var date=now.ToOffset(TimeSpan.FromSeconds(_snapshot.UtcOffsetS)).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+                    if (_snapshot.Daily.FirstOrDefault()?.Date!=date) _snapshot=new();
+                    else _snapshot.Hourly=_snapshot.Hourly.Where(h=>DateTimeOffset.TryParse(h.Time,out var t) && t>now.AddHours(-1)).ToArray();
+                }
+            }
+            System.Diagnostics.Trace.WriteLine("Weather refresh failed: "+ex.GetType().Name);
+        } finally { Volatile.Write(ref _active,null); _refreshGate.Release(); }
     }
 
-    private async Task RefreshCore(bool force)
+    bool CrossedBoundary(DateTimeOffset now)
     {
-        var city = City;
-        var autoLocation = AutoLocation;
-        if(!autoLocation){LocationStatus="手动地区";LocationNeedsPermission=false;_locationAvailable=false;}
-        if (city.Length == 0 && !autoLocation) return;
-        try
-        {
-            var latitude = Latitude;
-            var longitude = Longitude;
-            if (autoLocation)
-                (latitude, longitude) = await RefreshAutomaticLocation(latitude, longitude);
-            var host = QWeatherApiHost;
-            var provider = Provider;
-            var query = new WeatherRefreshSchedule.Query(autoLocation,city,provider,host,latitude,longitude);
-            if(!_refreshSchedule.ShouldFetch(query,_locationAvailable,force,DateTimeOffset.UtcNow))return;
-            if (autoLocation && latitude == 0 && longitude == 0)
-                throw new InvalidOperationException("尚未取得 Windows 定位坐标。 ");
-
-            var apiKey = CredentialStore.Read(CredentialTarget);
-            var snapshot = await FetchSelectedProvider(provider, host, apiKey, city, autoLocation, latitude, longitude);
-            SetSnapshot(snapshot);
-            SaveCache(snapshot);
-            _refreshSchedule.Succeeded(query,_locationAvailable,DateTimeOffset.UtcNow);
-        }
-        catch
-        {
-            _refreshSchedule.Failed();
-            lock (_lock) if (_snapshot.UpdatedUtc > 0) _snapshot.Stale = true;
+        lock (_lock) {
+            if (_snapshot.Source!="qweather") return false;
+            var date=now.ToOffset(TimeSpan.FromSeconds(_snapshot.UtcOffsetS)).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+            return _snapshot.Daily.FirstOrDefault()?.Date!=date ||
+                (_snapshot.Hourly.FirstOrDefault() is WeatherHour hour &&
+                 DateTimeOffset.TryParse(hour.Time,out var time) && time<=now.AddHours(-1));
         }
     }
 
     async Task<(double Latitude, double Longitude)> RefreshAutomaticLocation(
-        double savedLatitude, double savedLongitude)
+        double savedLatitude, double savedLongitude, int revision,CancellationToken token)
     {
         try
         {
-            var current = await WindowsLocation.LocateSilently();
-            bool recovered = !_locationAvailable;
+            var current = await (_locate?.Invoke() ?? WindowsLocation.LocateSilently()).WaitAsync(token);
+            CheckDemand(token);
+            if (revision!=Volatile.Read(ref _settingsRevision)) return (savedLatitude,savedLongitude);
+            if (!(current.Latitude is >= -90 and <= 90 && current.Longitude is >= -180 and <= 180)
+                || (current.Latitude==0 && current.Longitude==0)) throw new InvalidDataException();
             _locationAvailable=true;
             LocationNeedsPermission=false;
             LocationStatus=current.AccuracyMeters>1000
@@ -234,17 +368,19 @@ sealed class WeatherMonitor
                 : "Windows 自动定位";
             if (savedLatitude != 0 || savedLongitude != 0)
             {
-                var distance = DistanceMeters(savedLatitude, savedLongitude,
-                    current.Latitude, current.Longitude);
-                if (!recovered && distance < LocationUpdateThresholdMeters)
-                    return (savedLatitude, savedLongitude);
+                if (!ConfirmMove(current,savedLatitude,savedLongitude))
+                    return (savedLatitude,savedLongitude);
             }
+            else ResetVotes();
 
-            SaveCoordinates(current.Latitude,current.Longitude);
-            return (current.Latitude, current.Longitude);
+            var lat=Math.Round(current.Latitude,6);
+            var lon=Math.Round(current.Longitude,6);
+            if (_input==null && revision==Volatile.Read(ref _settingsRevision)) SaveCoordinates(lat,lon);
+            return (lat,lon);
         }
-        catch(Exception ex)
+        catch(Exception ex) when (!token.IsCancellationRequested)
         {
+            ResetVotes();
             _locationAvailable=false;
             LocationNeedsPermission=ex is UnauthorizedAccessException;
             LocationStatus=LocationNeedsPermission
@@ -310,63 +446,78 @@ sealed class WeatherMonitor
     }
 
     internal async Task<Snapshot> FetchSelectedProvider(string provider,string host,string apiKey,string city,
-                                                         bool autoLocation,double latitude,double longitude)
+                                                         bool autoLocation,double latitude,double longitude,WeatherParts cache=null,string trigger="refresh",CancellationToken token=default)
     {
         if (provider=="qweather"&&host.Length>0&&apiKey.Length>0) {
-            try {return await FetchQWeather(host,apiKey,city,autoLocation,latitude,longitude);}
-            catch { /* provider fallback below */ }
+            try {return await FetchQWeather(host,apiKey,city,autoLocation,latitude,longitude,cache,trigger,token);}
+            catch when(!token.IsCancellationRequested) { /* provider fallback below */ }
         }
-        return await FetchOpenMeteo(city,autoLocation,latitude,longitude);
+        return await FetchOpenMeteo(city,autoLocation,latitude,longitude,token);
     }
 
-    async Task<Snapshot> FetchQWeather(string host, string apiKey, string city,
-                                               bool autoLocation, double latitude, double longitude)
+    private sealed record Place(string Name,double Lat,double Lon);
+    private sealed record Observation(DateTimeOffset Observed,double Temperature,int Humidity,string Condition,
+        string Icon,double? Pressure,string[] Credits);
+    private sealed record Forecast<T>(T[] Rows,string[] Credits,int OffsetSeconds=0);
+    private sealed record Air(double? Index,string Category,string Code,double Pm,int? PmIndex,string Standard,string[] Credits);
+
+    async Task<Snapshot> FetchQWeather(string host,string apiKey,string city,bool autoLocation,
+        double latitude,double longitude,WeatherParts cache=null,string trigger="test",CancellationToken token=default)
     {
-        if (host.Length == 0) throw new InvalidOperationException("请输入 API Host。 ");
-        var locationQuery = autoLocation
-            ? $"{longitude.ToString("F4", CultureInfo.InvariantCulture)},{latitude.ToString("F4", CultureInfo.InvariantCulture)}"
-            : city;
-        if (locationQuery.Length == 0) throw new InvalidOperationException("请输入地区或使用自动定位。 ");
-
-        using var geo = await QWeatherJson(host, apiKey,
-            "/geo/v2/city/lookup?number=1&lang=zh&location=" + Uri.EscapeDataString(locationQuery));
-        if (!geo.RootElement.TryGetProperty("code", out var geoCode) || geoCode.GetString() != "200"
-            || !geo.RootElement.TryGetProperty("location", out var locations) || locations.GetArrayLength() == 0)
-            throw new InvalidOperationException("和风天气没有找到该地区。 ");
-        var location = locations[0].Clone();
-        if(autoLocation&&QWeatherCoordinates.IsMainland(location)) {
-            var corrected=QWeatherCoordinates.FromWgs84(latitude,longitude);
-            using var correctedGeo=await QWeatherJson(host,apiKey,
-                "/geo/v2/city/lookup?number=1&lang=zh&location="+Uri.EscapeDataString(
-                    FormattableString.Invariant($"{corrected.Longitude:F4},{corrected.Latitude:F4}")));
-            RequireCode(correctedGeo.RootElement,"定位地区");
-            if(!correctedGeo.RootElement.TryGetProperty("location",out var correctedLocations)||correctedLocations.GetArrayLength()==0)
-                throw new InvalidOperationException("和风天气没有找到当前位置。");
-            location=correctedLocations[0].Clone();
+        if (host.Length==0) throw new InvalidOperationException("请输入 API Host。");
+        var at=_clock();
+        bool scheduled=cache!=null;
+        cache ??= new WeatherParts { Next=DateTimeOffset.MaxValue };
+        async Task<T> Request<T>(string endpoint,string path,Func<JsonElement,T> parse) {
+            ValidateQWeatherHost(host);
+            CheckDemand(token);
+            var started=_clock();
+            if (_weatherHttp==Http || _input!=null) WeatherUsage.Record(_root,started,endpoint,trigger,false);
+            using var doc=await QWeatherJson(host,apiKey,path,token);
+            var result=parse(doc.RootElement);
+            if (_weatherHttp==Http || _input!=null) WeatherUsage.Record(_root,started,endpoint,trigger,true);
+            return result;
         }
-        var id = location.GetProperty("id").GetString() ?? throw new InvalidOperationException("地区缺少 LocationID。 ");
-        if (OptionalNumber(location,"lat") is not double resolvedLat||resolvedLat is <-90 or >90||
-            OptionalNumber(location,"lon") is not double resolvedLon||resolvedLon is <-180 or >180)
-            throw new InvalidOperationException("和风天气地区缺少有效坐标。");
-        var displayCity = QWeatherDisplayCity(location, city);
-        var offsetSeconds=ParseUtcOffset(WeatherForecast.QText(location,"utcOffset"));
-        var fallbackOffset=TimeSpan.FromSeconds(offsetSeconds);
-        var zone=WeatherForecast.QTimeZone(WeatherForecast.QText(location,"tz"));
-        var coordinate=FormattableString.Invariant($"{resolvedLat:F2}/{resolvedLon:F2}");
 
-        async Task<(WeatherHour[] Data,string[] Attributions)> Hours() {
-            try {
-                using var doc=await QWeatherJson(host,apiKey,$"/weather/v1/hourly/{coordinate}?hours=24&localTime=true&lang=zh");
-                var hours=WeatherForecast.QHours(doc.RootElement,zone,fallbackOffset);
-                return (hours,hours.Length==0?[]:ReadAttributions(doc.RootElement));
+        Task<JsonElement> Lookup(string point,string endpoint) =>
+            Request(endpoint,"/geo/v2/city/lookup?number=1&lang=zh&location="+Uri.EscapeDataString(point),root=>{
+                RequireCode(root,"定位地区");
+                var place=root.GetProperty("location")[0];
+                if(string.IsNullOrWhiteSpace(place.GetProperty("id").GetString()) ||
+                    OptionalNumber(place,"lat") is not (>=-90 and <=90) ||
+                    OptionalNumber(place,"lon") is not (>=-180 and <=180))
+                    throw new InvalidDataException("和风天气地区缺少有效坐标。");
+                return place.Clone();
+            });
+
+        async Task<Place> Resolve() {
+            // Manually entered QWeather coordinates are already in provider order and datum.
+            if (!autoLocation && city.Split(',') is [var x,var y] &&
+                double.TryParse(x,NumberStyles.Float,CultureInfo.InvariantCulture,out var lon) &&
+                double.TryParse(y,NumberStyles.Float,CultureInfo.InvariantCulture,out var lat) &&
+                lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
+                return new("指定位置",lat,lon);
+            var location=await Lookup(autoLocation ? FormattableString.Invariant($"{longitude:F4},{latitude:F4}") : city,"geo");
+            if(autoLocation && QWeatherCoordinates.IsMainland(location)) {
+                var point=QWeatherCoordinates.FromWgs84(latitude,longitude);
+                location=await Lookup(FormattableString.Invariant($"{point.Longitude:F4},{point.Latitude:F4}"),"geo-refine");
             }
-            catch {return ([],[]);}
+            return new(scheduled ? "" : QWeatherDisplayCity(location,autoLocation ? "当前位置" : city),
+                OptionalNumber(location,"lat").Value,OptionalNumber(location,"lon").Value);
         }
-        async Task<(T Data,string[] Attributions)> Read<T>(string path,Func<JsonElement,T> parse) {
-            using var doc=await QWeatherJson(host,apiKey,path);
-            return (parse(doc.RootElement),ReadAttributions(doc.RootElement));
+
+        // A cache hit never starts Geo. One lazy lookup per request wave, never held by WeatherParts.
+        var live=new Lazy<Task<Place>>(Resolve);
+        async Task<string> Coordinate() {
+            var p=await live.Value;
+            return FormattableString.Invariant($"{p.Lat:F2}/{p.Lon:F2}");
         }
-        var currentTask = Read($"/weather/v1/current/{coordinate}?lang=zh", root => {
+        string DateAt(Forecast<WeatherDay> data) =>
+            at.ToOffset(TimeSpan.FromSeconds(data.OffsetSeconds)).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+
+        bool ValidCurrent(Observation value) => value.Humidity is >=0 and <=100 &&
+            (!scheduled || (value.Observed<=at.AddMinutes(15) && value.Observed>=at.AddHours(-3)));
+        Observation ParseCurrent(JsonElement root) {
             var observed=WeatherForecast.QTime(root,"validTime")
                 ??throw new InvalidOperationException("和风实时天气缺少有效观测时刻。");
             var temperature=WeatherForecast.Quantity(root,"temperature","°C")
@@ -374,58 +525,89 @@ sealed class WeatherMonitor
             var humidity=WeatherForecast.RatioPercent(root,"humidity") is double rh
                 ?(int)Math.Round(rh,MidpointRounding.AwayFromZero):throw new InvalidOperationException("和风实时天气缺少有效湿度。");
             var condition=WeatherForecast.Child(root,"condition");
-            return (Observed:observed,Temperature:temperature,Humidity:humidity,
-                Condition:WeatherForecast.QText(condition,"text"),Icon:WeatherForecast.QText(condition,"code"),
-                Pressure:WeatherForecast.Quantity(root,"pressure","hPa"));
-        });
-        var dailyTask=Read($"/weather/v1/daily/{coordinate}?days=7&localTime=true&lang=zh",
-            root=>WeatherForecast.QDays(root,zone,fallbackOffset));
-        var hoursTask=Hours();
-        await Task.WhenAll(currentTask,dailyTask,hoursTask);
-        var (now,currentAttributions)=await currentTask;
-        var (daily,dailyAttributions)=await dailyTask;
-        var (hours,hourlyAttributions)=await hoursTask;
-        var date=WeatherForecast.QLocal(DateTimeOffset.UtcNow,zone,fallbackOffset).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
-        var today=daily.FirstOrDefault(day=>day.Date==date)??daily.FirstOrDefault();
-        if(today?.High is not double high||today.Low is not double low)
-            throw new InvalidOperationException("和风每日预报缺少当地日期的最高或最低温度。");
+            var value=new Observation(observed,temperature,humidity,WeatherForecast.QText(condition,"text"),
+                WeatherForecast.QText(condition,"code"),WeatherForecast.Quantity(root,"pressure","hPa"),ReadAttributions(root));
+            if(!ValidCurrent(value)) throw new InvalidDataException("和风观测时刻无效。");
+            return value;
+        }
+        WeatherDay Today(Forecast<WeatherDay> data) => data.Rows.FirstOrDefault(d=>d.Date==DateAt(data))
+            ?? (scheduled ? null : data.Rows.FirstOrDefault());
+        bool ValidDays(Forecast<WeatherDay> data) => Today(data) is { High:double hi, Low:double lo } && hi>=lo;
+        Forecast<WeatherDay> ParseDays(JsonElement root) {
+            var first=root.GetProperty("days")[0];
+            var localStart=WeatherForecast.QTime(first,"forecastStartTime")
+                ?? WeatherForecast.QTime(WeatherForecast.Child(first,"daytime"),"forecastStartTime")
+                ?? throw new InvalidDataException("Missing daily forecast timestamp");
+            var days=new Forecast<WeatherDay>(WeatherForecast.QDays(root,null,TimeSpan.Zero),
+                ReadAttributions(root),(int)localStart.Offset.TotalSeconds);
+            if (!ValidDays(days)) throw new InvalidDataException("和风每日预报缺少当地日期的最高或最低温度。");
+            return days;
+        }
+        bool Usable(WeatherHour hour) => hour.Temperature.HasValue && (!scheduled ||
+            (DateTimeOffset.TryParse(hour.Time,CultureInfo.InvariantCulture,DateTimeStyles.None,out var t) &&
+             t>at.AddHours(-1) && t<at.AddHours(25)));
+        Forecast<WeatherHour> ParseHours(JsonElement root) {
+            var hours=WeatherForecast.QHours(root,null,TimeSpan.Zero);
+            if(!hours.Any(Usable)) throw new InvalidDataException("和风逐小时预报无效。");
+            return new(hours,ReadAttributions(root));
+        }
+        Air ParseAir(JsonElement root) {
+            var aqi=AirIndex(root);
+            var pm=QPm25(root,aqi.Code);
+            if(!double.IsFinite(aqi.Value) && pm.Concentration<0) throw new InvalidDataException("和风空气质量无效。");
+            return new(double.IsFinite(aqi.Value)?aqi.Value:null,aqi.Category,aqi.Code,
+                pm.Concentration,pm.Index,pm.Standard,ReadAttributions(root));
+        }
 
-        string[] airAttributions=[];
-        var aqi = (Value: double.NaN, Category: "", Code: "");
-        var pm = (Concentration:-1.0,Index:(int?)null,Standard:(string)null);
-        try
-        {
-            using var airDoc = await QWeatherJson(host, apiKey,$"/airquality/v1/current/{coordinate}?lang=zh");
-            aqi = AirIndex(airDoc.RootElement);
-            pm = QPm25(airDoc.RootElement,aqi.Code);
-            if(double.IsFinite(aqi.Value)||pm.Concentration>=0)airAttributions=ReadAttributions(airDoc.RootElement);
-        }
-        catch
-        {
+        async Task<(Forecast<WeatherHour> Value,bool Stale)> Hours() {
             try {
-                var fallbackAir = await FetchOpenMeteoAir(resolvedLat, resolvedLon);
-                aqi = (fallbackAir.Aqi, "", "us-epa");
-                pm = (fallbackAir.Pm25,fallbackAir.Pm25Index,fallbackAir.Pm25Index.HasValue?"us-epa":null);
-            } catch { /* An air-quality outage does not discard successful weather. */ }
+                return await cache.Read("hourly",60,at,
+                    async ()=>await Request("hourly",$"/weather/v1/hourly/{await Coordinate()}?hours=24&localTime=true&lang=zh",ParseHours),
+                    h=>h.Rows.Any(Usable),true);
+            } catch { return (new([],[]),true); }
         }
-        var updated = now.Observed.ToUnixTimeSeconds();
-        return new Snapshot
-        {
-            City = displayCity, ConfiguredCity = city,
-            Condition = CompactCondition(now.Condition.Length==0?"--":now.Condition),
-            AirQuality = CompactAirCategory(aqi.Category, aqi.Value),
-            AirQualityIndex = double.IsFinite(aqi.Value)?aqi.Value:null, AirQualityStandard=aqi.Code,
-            PressureHpa = now.Pressure, PressureKind="sea_level",
-            PressureObservedUtc=updated,PressureLocation=id,
-            Temperature = now.Temperature, High = high, Low = low,
-            Pm25=pm.Concentration,Pm25Index=pm.Index,Pm25Standard=pm.Standard,Humidity=now.Humidity,
-            Icon = QWeatherIcon(now.Icon),
-            EpochUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            UtcOffsetS = zone is null?offsetSeconds:(int)zone.GetUtcOffset(DateTimeOffset.UtcNow).TotalSeconds,
-            UpdatedUtc = updated, Source = "qweather",
-            Hourly=hours,Daily=daily,ForecastLocation=id,
-            QWeatherCurrentAttributions=currentAttributions,QWeatherDailyAttributions=dailyAttributions,
-            QWeatherHourlyAttributions=hourlyAttributions,QWeatherAirAttributions=airAttributions,
+        async Task<Air> Quality() {
+            try {
+                return (await cache.Read("air",60,at,
+                    async ()=>await Request("air",$"/airquality/v1/current/{await Coordinate()}?lang=zh",ParseAir),
+                    a=>a.Index>=0 || a.Pm>=0)).Value;
+            } catch {
+                try {
+                    if (!live.IsValueCreated) throw;
+                    var point=await live.Value;
+                    var fallback=await FetchOpenMeteoAir(point.Lat,point.Lon,token);
+                    return new(double.IsFinite(fallback.Aqi)?fallback.Aqi:null,"","us-epa",fallback.Pm25,
+                        fallback.Pm25Index,fallback.Pm25Index.HasValue?"us-epa":null,[]);
+                } catch { return new(null,"","",-1,null,null,[]); }
+            }
+        }
+        var currentTask=cache.Read("current",15,at,
+            async ()=>await Request("current",$"/weather/v1/current/{await Coordinate()}?lang=zh",ParseCurrent),ValidCurrent);
+        var dailyTask=cache.Read("daily",60,at,
+            async ()=>await Request("daily",$"/weather/v1/daily/{await Coordinate()}?days=7&localTime=true&lang=zh",ParseDays),ValidDays,true);
+        var hoursTask=Hours();
+        var airTask=Quality();
+        await Task.WhenAll(currentTask,dailyTask,hoursTask,airTask);
+        var (now,_)=await currentTask;
+        var (daily,daysStale)=await dailyTask;
+        var (hours,hoursStale)=await hoursTask;
+        var air=await airTask;
+        var today=Today(daily);
+        var updated=now.Observed.ToUnixTimeSeconds();
+        return new Snapshot {
+            City=scheduled ? (autoLocation ? "当前位置" : city.Contains(',') ? "指定位置" : city) : (await live.Value).Name,ConfiguredCity=city,Condition=CompactCondition(now.Condition.Length==0?"--":now.Condition),
+            AirQuality=CompactAirCategory(air.Category,air.Index??double.NaN),
+            AirQualityIndex=air.Index,AirQualityStandard=air.Code,
+            PressureHpa=now.Pressure,PressureKind="sea_level",PressureObservedUtc=updated,PressureLocation="active-query",
+            Temperature=now.Temperature,High=today.High.Value,Low=today.Low.Value,
+            Pm25=air.Pm,Pm25Index=air.PmIndex,Pm25Standard=air.Standard,Humidity=now.Humidity,
+            Icon=QWeatherIcon(now.Icon),EpochUtc=at.ToUnixTimeSeconds(),
+            UtcOffsetS=daily.OffsetSeconds,
+            UpdatedUtc=updated,Source="qweather",
+            Hourly=hours.Rows.Where(Usable).ToArray(),HourlyStale=hoursStale,
+            Daily=daily.Rows.Where(d=>!scheduled || string.CompareOrdinal(d.Date,DateAt(daily))>=0).ToArray(),DailyStale=daysStale,
+            QWeatherCurrentAttributions=now.Credits,QWeatherDailyAttributions=daily.Credits,
+            QWeatherHourlyAttributions=hours.Credits,QWeatherAirAttributions=air.Credits
         };
     }
 
@@ -459,7 +641,7 @@ sealed class WeatherMonitor
         return value;
     }
 
-    async Task<Snapshot> FetchOpenMeteo(string city, bool autoLocation, double latitude, double longitude)
+    async Task<Snapshot> FetchOpenMeteo(string city, bool autoLocation, double latitude, double longitude,CancellationToken token=default)
     {
         double lat = latitude, lon = longitude;
         // Auto-location coordinates need not match the manually configured city.
@@ -468,7 +650,7 @@ sealed class WeatherMonitor
         if (!autoLocation)
         {
             var geoUrl = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=zh&name=" + Uri.EscapeDataString(city);
-            using var geoDoc = JsonDocument.Parse(await _weatherHttp.GetStringAsync(geoUrl));
+            using var geoDoc = JsonDocument.Parse(await _weatherHttp.GetStringAsync(geoUrl,CheckDemand(token)));
             if (!geoDoc.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0)
                 throw new InvalidOperationException("Open-Meteo 没有找到该地区。 ");
             var result = results[0];
@@ -478,8 +660,8 @@ sealed class WeatherMonitor
         }
         var query = $"latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}";
         var weatherTask = _weatherHttp.GetStringAsync("https://api.open-meteo.com/v1/forecast?" + query
-            + "&current=temperature_2m,relative_humidity_2m,weather_code,pressure_msl&hourly=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,precipitation_sum,sunrise,sunset,daylight_duration&forecast_days=7&timezone=auto");
-        var airTask = _weatherHttp.GetStringAsync("https://air-quality-api.open-meteo.com/v1/air-quality?" + query + "&current=us_aqi,pm2_5,us_aqi_pm2_5");
+            + "&current=temperature_2m,relative_humidity_2m,weather_code,pressure_msl&hourly=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,precipitation_sum,sunrise,sunset,daylight_duration&forecast_days=7&timezone=auto",CheckDemand(token));
+        var airTask = _weatherHttp.GetStringAsync("https://air-quality-api.open-meteo.com/v1/air-quality?" + query + "&current=us_aqi,pm2_5,us_aqi_pm2_5",CheckDemand(token));
         await Task.WhenAll(weatherTask, airTask);
         using var weatherDoc = JsonDocument.Parse(await weatherTask);
         using var airDoc = JsonDocument.Parse(await airTask);
@@ -517,11 +699,11 @@ sealed class WeatherMonitor
         };
     }
 
-    async Task<(double Aqi, double Pm25,int? Pm25Index)> FetchOpenMeteoAir(double latitude, double longitude)
+    async Task<(double Aqi, double Pm25,int? Pm25Index)> FetchOpenMeteoAir(double latitude, double longitude,CancellationToken token)
     {
         var query = $"latitude={latitude.ToString(CultureInfo.InvariantCulture)}&longitude={longitude.ToString(CultureInfo.InvariantCulture)}";
         using var document = JsonDocument.Parse(await _weatherHttp.GetStringAsync(
-            "https://air-quality-api.open-meteo.com/v1/air-quality?" + query + "&current=us_aqi,pm2_5,us_aqi_pm2_5"));
+            "https://air-quality-api.open-meteo.com/v1/air-quality?" + query + "&current=us_aqi,pm2_5,us_aqi_pm2_5",CheckDemand(token)));
         if (!document.RootElement.TryGetProperty("current", out var current)) return (double.NaN, -1,null);
         if(current.ValueKind!=JsonValueKind.Object)return(double.NaN,-1,null);
         var aqi = OptionalNumber(current,"us_aqi")??double.NaN;
@@ -529,16 +711,17 @@ sealed class WeatherMonitor
         return (aqi,pm25,double.IsFinite(pm25)&&pm25>=0?PollutantIndex(current,"us_aqi_pm2_5"):null);
     }
 
-    void SetSnapshot(Snapshot snapshot)
+    bool SetSnapshot(Snapshot snapshot,int revision)
     {
         snapshot.Stale = false;
         lock (_lock) {
+            if (revision!=Volatile.Read(ref _settingsRevision)) return false;
             string pressureKey=snapshot.PressureLocation.Length==0?"":$"{snapshot.Source}|{snapshot.PressureKind}|{snapshot.PressureLocation}";
             snapshot.PressureChange3hHpa=_pressureHistory.Observe(pressureKey,snapshot.PressureObservedUtc,snapshot.PressureHpa,
-                                                                 DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            bool samePlace=snapshot.Source==_snapshot.Source&&snapshot.ForecastLocation.Length>0&&snapshot.ForecastLocation==_snapshot.ForecastLocation;
-            snapshot.HourlyStale=snapshot.Hourly.Length==0;
-            snapshot.DailyStale=snapshot.Daily.Length==0;
+                                                                 _clock().ToUnixTimeSeconds());
+            bool samePlace=snapshot.Source!="qweather"&&snapshot.Source==_snapshot.Source&&snapshot.ForecastLocation.Length>0&&snapshot.ForecastLocation==_snapshot.ForecastLocation;
+            snapshot.HourlyStale|=snapshot.Hourly.Length==0;
+            snapshot.DailyStale|=snapshot.Daily.Length==0;
             if(samePlace&&snapshot.HourlyStale) {
                 snapshot.Hourly=_snapshot.Hourly;
                 snapshot.QWeatherHourlyAttributions=_snapshot.QWeatherHourlyAttributions;
@@ -550,6 +733,7 @@ sealed class WeatherMonitor
             _snapshot = snapshot;
         }
         RenderText(snapshot);
+        return true;
     }
 
     void RenderText(Snapshot snapshot)
@@ -735,28 +919,23 @@ sealed class WeatherMonitor
     {
         try
         {
-            var cached = JsonSerializer.Deserialize<Snapshot>(File.ReadAllText(File.Exists(CachePath) ? CachePath : Path.Combine(AIBotBridge.AppPaths.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AIClockBridge", "weather-cache.json")));
-            var configuredCity = City;
-            if (configuredCity.Length > 0 && cached?.UpdatedUtc > 0
-                && (string.Equals(cached.ConfiguredCity, configuredCity, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(cached.City, configuredCity, StringComparison.OrdinalIgnoreCase)))
+            var cached = JsonSerializer.Deserialize<Snapshot>(File.ReadAllText(CachePath));
+            var query=_input?.Invoke().Query??new WeatherRefreshSchedule.Query(AutoLocation,City,Provider,QWeatherApiHost,Latitude,Longitude);
+            if (cached?.UpdatedUtc>0 && WeatherRefreshSchedule.SamePlace(cached.QueryScope,query) &&
+                cached.Hourly!=null && cached.Daily!=null)
             {
+                if (cached.Source=="qweather") {
+                    var now=_clock();
+                    var date=now.ToOffset(TimeSpan.FromSeconds(cached.UtcOffsetS)).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+                    if (cached.Daily.FirstOrDefault()?.Date!=date) return;
+                    cached.Hourly=cached.Hourly.Where(h=>DateTimeOffset.TryParse(h.Time,out var t) && t>now.AddHours(-1)).ToArray();
+                }
                 if (cached.Condition == "毛毛雨") cached.Condition = "细雨";
                 if (string.IsNullOrEmpty(cached.Source)) cached.Source = "open-meteo";
                 cached.Stale = true;
                 lock (_lock) _snapshot = cached;
                 RenderText(cached);
             }
-        }
-        catch { }
-    }
-
-    static void SaveCache(Snapshot snapshot)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
-            File.WriteAllText(CachePath, JsonSerializer.Serialize(snapshot));
         }
         catch { }
     }
@@ -777,12 +956,14 @@ sealed class WeatherMonitor
         QWeatherAirAttributions=value.QWeatherAirAttributions?.ToArray()??[],
     };
 
-    async Task<JsonDocument> QWeatherJson(string host, string apiKey, string path)
+    async Task<JsonDocument> QWeatherJson(string host, string apiKey, string path,CancellationToken token)
     {
         ValidateQWeatherHost(host);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://{host}{path}");
         request.Headers.Add("X-QW-Api-Key", apiKey);
-        using var response = await _weatherHttp.SendAsync(request);
+        if (path.StartsWith("/geo/",StringComparison.Ordinal))
+            request.Headers.CacheControl=new() { NoCache=true, NoStore=true };
+        using var response = await _weatherHttp.SendAsync(request,token);
         var body = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"和风天气请求失败（HTTP {(int)response.StatusCode}）。");
@@ -885,14 +1066,6 @@ sealed class WeatherMonitor
         if (code is >= 302 and <= 304) return 6;
         if (code is >= 300 and <= 399) return 4;
         return 2;
-    }
-
-    static int ParseUtcOffset(string value)
-    {
-        if (TimeSpan.TryParse(value?.TrimStart('+'), CultureInfo.InvariantCulture, out var offset)
-            && offset.TotalSeconds is >=-43200 and <=50400 && offset.TotalSeconds % 60 == 0)
-            return (int)offset.TotalSeconds;
-        return 0; // Unknown provider zone: never substitute the PC time zone.
     }
 
     static double ParseDouble(string value) =>

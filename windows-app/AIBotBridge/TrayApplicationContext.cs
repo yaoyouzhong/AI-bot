@@ -46,7 +46,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private string? _updateBalloonDevice;
     private bool _healthBalloon;
     private bool _weatherBalloon,_weatherLocationNoticeShown;
-    private bool _requestingWeatherLocation;
+    private bool _requestingWeatherLocation, _weatherConsentDeferred;
     private string _healthSession="";
     private long _healthSequence;
     private readonly BridgeNotifications _notifications=new();
@@ -220,6 +220,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     alerts.Any(a=>a.State=="error")?ToolTipIcon.Error:ToolTipIcon.Warning);
             }
             _services.ObserveConnections(_devices.Snapshot);
+            if(_weatherConsentDeferred && _runtime.Weather.HasDemand) _=RequestStartupWeatherLocationAsync();
             timing.Step("connections");
             RefreshUpdateEntry();
             PollUpdates();
@@ -809,7 +810,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task RequestStartupWeatherLocationAsync()
     {
+        _weatherConsentDeferred=false;
         if(AppPaths.IsPublicSelfTest||!MigratedWeather.WeatherMonitor.AutoLocation)return;
+        if(!_runtime.Weather.HasDemand) { _weatherConsentDeferred=true; return; }
         const string requested="weather_location_prompted_for";
         var settings=BridgeSettings.Load();
         var identity=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(

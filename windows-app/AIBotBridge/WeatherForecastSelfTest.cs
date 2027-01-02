@@ -78,6 +78,7 @@ internal static class WeatherForecastSelfTest
         Check(pressure.Observe("qweather|station|a",t+3*3600,1012,t+3*3600) is double delta&&Math.Abs(delta+1.2)<0.001);
         Check(pressure.Observe("qweather|sea_level|a",t+3*3600,1012,t+3*3600) is null);
         Check(pressure.Observe("qweather|sea_level|b",t+3*3600,1014,t+3*3600) is null);
+        if (AppPaths.IsPublicSelfTest) MigratedWeatherTest.VerifyWeatherReuse().GetAwaiter().GetResult();
         MigratedWeatherTest.VerifyQWeatherV1Async().GetAwaiter().GetResult();
         Console.WriteLine("WEATHER_LIVE_FACTS_OK matching_pm25_subindex valid_pressure_history isolated_station optional_wire_fields");
         Console.WriteLine("WEATHER_SOLAR_WIRE_OK shared_TAB5_USB_WiFi_BLE fields timezone polar_values bounded_frame legacy_unchanged");

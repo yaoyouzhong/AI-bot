@@ -2,8 +2,11 @@ namespace AIBotBridge;
 
 internal sealed class MigratedWeatherService
 {
-    private readonly MigratedWeather.WeatherMonitor _monitor = new();
-    internal MigratedWeatherService() => _monitor.LoadCache();
+    private readonly MigratedWeather.WeatherMonitor _monitor;
+    internal MigratedWeatherService(MigratedWeather.WeatherMonitor? monitor=null) {
+        _monitor=monitor??new();
+        _monitor.LoadCache();
+    }
     internal MigratedWeather.WeatherMonitor Monitor => _monitor;
     internal WeatherSnapshot? Snapshot
     {
@@ -25,9 +28,32 @@ internal sealed class MigratedWeatherService
     }
     internal async Task RunAsync(CancellationToken cancellationToken)
     {
-        await _monitor.Refresh();
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
-        while (await timer.WaitForNextTickAsync(cancellationToken)) await _monitor.Refresh(false);
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        Task pending=Task.CompletedTask;
+        try {
+            do {
+                if(pending.IsCompleted) pending=PollAsync(Environment.TickCount64);
+                else if(!_monitor.HasDemand) { _online=false; _monitor.PauseAutomatic(); }
+            } while(await timer.WaitForNextTickAsync(cancellationToken));
+        } finally {
+            _monitor.PauseAutomatic();
+            await pending;
+            _online=false;
+        }
+    }
+    private bool _online,_started;
+    private long _next;
+    internal Task PollAsync(long ticks) {
+        if(!_monitor.HasDemand) {
+            _online=false;
+            _monitor.PauseAutomatic();
+            return Task.CompletedTask;
+        }
+        if(_online && ticks<_next)return Task.CompletedTask;
+        var reason=!_started?"startup":_online?"timer":"reconnect";
+        _started=_online=true;
+        _next=ticks+60000;
+        return _monitor.Refresh(reason);
     }
     internal IReadOnlyList<ResourcePayload> Resources()
     {

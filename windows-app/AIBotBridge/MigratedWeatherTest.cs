@@ -1,6 +1,6 @@
 namespace AIBotBridge;
 
-internal static class MigratedWeatherTest
+internal static partial class MigratedWeatherTest
 {
     internal static void DiagnosePosition(string output)
     {
@@ -42,7 +42,7 @@ internal static class MigratedWeatherTest
             var snapshot=await new MigratedWeather.WeatherMonitor().TestQWeather(
                 MigratedWeather.WeatherMonitor.QWeatherApiHost,"",MigratedWeather.WeatherMonitor.City,true,
                 position.Latitude,position.Longitude);
-            result=new{status="ok",city=snapshot.City};
+            result=new{status="ok",observed=snapshot.UpdatedUtc};
         } catch(Exception ex) {result=new{status="failed",error=ex.GetType().Name,hresult=ex.HResult};}
         // Numeric/status diagnostics only. Never write coordinates, provider host or credentials.
         using var stream=new FileStream(output,FileMode.CreateNew,FileAccess.Write);
