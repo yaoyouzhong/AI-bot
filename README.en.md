@@ -159,12 +159,14 @@ Configure up to four app/folder launchers in Device Center → TAB5 → Computer
 
 <!-- latest-product:start -->
 
-**v1.0.68** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.68)
+**v1.0.69** · [Full release notes](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.69)
 
-Current public versions: Windows 0.6.59 · Mac 0.6.59 · TAB5 0.2.338-ui · ESP8266 0.5.13
+Current public versions: Windows 0.6.60 · Mac 0.6.60 · TAB5 0.2.338-ui · ESP8266 0.5.13
 
-- **Windows bridge 0.6.59:** On Windows, a cached Codex reading from the previous weekly window no longer inflates recorded daily usage after a reset to zero. This also corrects yesterday’s value on TAB5.
-- **Mac bridge 0.6.59:** Quota history now counts a single reset when that old reading briefly returns. Days with incomplete records remain marked as partial.
+- **Windows bridge 0.6.60 · Added:** The bridge records QWeather request and success counts locally by date, endpoint and trigger.
+- **Windows bridge 0.6.60 · Improvements:** The bridge checks the weather automatically only while a connected display has weather enabled. When a display reconnects, the bridge fetches only missing or expired data.
+- **Mac bridge 0.6.60 · Added:** The bridge records QWeather request and success counts locally by date, endpoint and trigger.
+- **Mac bridge 0.6.60 · Improvements:** The bridge checks the weather automatically only while a connected display has weather enabled. When a display reconnects, the bridge fetches only missing or expired data.
 
 <!-- latest-product:end -->
 
@@ -181,11 +183,11 @@ Update only the desktop bridge. Neither display needs a firmware update. If deli
 
 | Use | Version | Download | SHA-256 |
 | --- | --- | --- | --- |
-| Windows bridge · Windows 10/11 x64 | 0.6.59 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-bridge-v0.6.59-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
-| Mac bridge · macOS 13+ / Apple Silicon | 0.6.59 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-bridge-v0.6.59-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
-| ESP8266 display · first install / upgrade | 0.5.13 | [Download · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
-| TAB5 · first install from factory system | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-tab5-0.2.338-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
-| TAB5 · upgrade existing AI-bot | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/AI-bot-tab5-0.2.338-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.68/SHA256SUMS.txt) |
+| Windows bridge · Windows 10/11 x64 | 0.6.60 | [Download · 32 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/AI-bot-bridge-v0.6.60-windows-x64-setup.exe) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/SHA256SUMS.txt) |
+| Mac bridge · macOS 13+ / Apple Silicon | 0.6.60 | [Download · 20 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/AI-bot-bridge-v0.6.60-macos-arm64.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/SHA256SUMS.txt) |
+| ESP8266 display · first install / upgrade | 0.5.13 | [Download · 409 KiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/AI-bot-esp8266-0.5.13-flash.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/AI-bot-esp8266-0.5.13-flash.zip.sha256) |
+| TAB5 · first install from factory system | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/AI-bot-tab5-0.2.338-ui-first-install.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/SHA256SUMS.txt) |
+| TAB5 · upgrade existing AI-bot | 0.2.338-ui | [Download · 6 MiB](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/AI-bot-tab5-0.2.338-ui-upgrade.zip) | [SHA-256](https://github.com/yaoyouzhong/AI-bot/releases/download/v1.0.69/SHA256SUMS.txt) |
 
 ### Painting and calligraphy
 
@@ -220,7 +222,7 @@ On Windows or Mac, open Device Center → Bridge settings → Software and firmw
 
 **Source** [Windows bridge](windows-app/) · [Mac bridge](mac-app/) · [TAB5 firmware](tab5/) · [ESP8266 firmware](esp8266/)
 
-- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.68) · [Changelog](CHANGELOG.md) · [Codex sending fixes and verification scope](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
+- **Use and updates:** [Feature gallery](docs/FEATURES.zh.md) · [Changes by component](https://github.com/yaoyouzhong/AI-bot/releases/tag/v1.0.69) · [Changelog](CHANGELOG.md) · [Codex sending fixes and verification scope](docs/development/WINDOWS-CODEX-SEND-HANDOFF-20261218.md)
 - **Data and privacy:** [Data sources](docs/DATA_SOURCES.md) · [Quota-history boundaries](docs/QUOTA_TRENDS.md). Activity statistics extract local status and token metadata; account quotas come from provider interfaces and are counted separately.
 - **Development and source:** [Development guide](docs/DEVELOPMENT.md) · [Protocol](docs/PROTOCOL.md) · [TAB5 334 source and builds](docs/development/tab5-334-source/) · [Independent component versions](docs/COMPONENT-VERSIONS.md)
 - **Materials and licenses:** [Provenance](PROVENANCE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Screenshots and art credits](docs/SCREENSHOTS.md) · [Optional pet animation pack](docs/assets/pet/README.md)
